@@ -322,7 +322,7 @@ export default function WineDetail() {
           {proseText.foodPairings.length > 0 && (
             <div className="bd-ai-pairings">
               <span className="bd-ai-pairings__label">{t('wineDetail.pairsWith', 'Pairs with')}:</span>
-              {proseLang ? <span lang={proseLang}>{proseText.foodPairings.join(' · ')}</span> : proseText.foodPairings.join(' · ')}
+              {proseLang ? <span lang={proseLang}>{proseText.foodPairings.join('\u00a0· ')}</span> : proseText.foodPairings.join('\u00a0· ')}
             </div>
           )}
           <ServingLine serving={wine.serving} user={user} t={t} />
