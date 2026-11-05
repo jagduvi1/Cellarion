@@ -2108,7 +2108,23 @@
     "bulkArriveDetail_one": "{{done}} of {{count}} bottle arrived",
     "bulkArriveDetail_other": "{{done}} of {{count}} bottles arrived",
     "bulkRestoreDetail_one": "{{done}} of {{count}} bottle moved back",
-    "bulkRestoreDetail_other": "{{done}} of {{count}} bottles moved back"
+    "bulkRestoreDetail_other": "{{done}} of {{count}} bottles moved back",
+    "field": {
+      "price": "price",
+      "currency": "currency",
+      "purchaseDate": "purchase date",
+      "purchaseLocation": "purchase location",
+      "purchaseUrl": "purchase link",
+      "reservedFor": "reserved for",
+      "reservedUntil": "reserved until",
+      "drinkFrom": "drink from",
+      "drinkTo": "drink until",
+      "peakFrom": "peak from",
+      "peakUntil": "peak until",
+      "notes": "notes",
+      "barcode": "barcode",
+      "expectedArrival": "expected arrival"
+    }
   },
   "roles": {
     "viewer": "Viewer",
@@ -3104,6 +3120,10 @@
         "dry": "Dry",
         "offdry": "Off-dry",
         "sweet": "Sweet"
+      },
+      "descriptor": {
+        "tannin": "{{value}} tannin",
+        "acidity": "{{value}} acidity"
       }
     }
   },
