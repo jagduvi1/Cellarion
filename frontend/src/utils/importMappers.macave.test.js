@@ -1,9 +1,10 @@
 /**
  * Ma Cave à Vins import — one flat ";" file whose column names follow the
- * app's language (German here), "-" in every empty cell, litre sizes with a
- * decimal comma, day-first dates, one row per wine with its bottle count.
+ * app's language (German, English and French below), "-" in every empty cell,
+ * litre sizes with a decimal comma, day-first dates, one row per wine with its
+ * bottle count.
  *
- * The header row is the app's own; the wines are invented. The file is built
+ * The header rows are the app's own; the wines are invented. The file is built
  * the way the app writes it: CR CR LF between rows, a comment with a line
  * break inside quotes.
  */
@@ -199,6 +200,65 @@ describe('Ma Cave à Vins: the photo links', () => {
     expect(resumedImportWarnings([{ code: 'vintage-missing', count: 2 }, { code: 'macave-photos', count: 3 }]))
       .toEqual([{ code: 'vintage-missing', count: 2 }, { code: 'macave-photos-need-file', count: 3 }]);
     expect(resumedImportWarnings(undefined)).toEqual([]);
+  });
+});
+
+describe('Ma Cave à Vins: the English and French exports', () => {
+  const EN = 'Name;Category;Vintage;Country;Region;Sub-Region;Appellation;Winery;Location;Purchase price;Market value;Currency;Quantity;Purchase price total;Market value total;Capacity;Consumed;Score (/5);Cellaring;Alcohol content;Grape Varieties;Food and wine pairings;Comment;Added on;Photo';
+  const FR = "Nom;Catégorie;Millésime;Pays;Région;Sous-Région;Appellation;Vigneron / Domaine;Emplacement;Prix d'achat;Valeur marché;Devise;Quantité;Prix d'achat total;Valeur marché totale;Capacité;Consommées;Score (/5);Garde;Taux d'alcool;Cépages;Accords mets et vins;Commentaire;Date d'ajout;Photo";
+  const file = (header, rows) => [header, ...rows].join('\r\r\n') + '\r\r\n';
+
+  const EN_ROWS = [
+    `Example Riesling;White;2021;Germany;Mosel;Bernkastel;-;Example;Shelf 2;12,5;-;EUR;2;25;-;0,75;1;4;5 years;11;Riesling;Fish;-;03-10-2026;${PHOTO}`,
+    'Brut Rosé;Sparkling Rosé;-;France;Champagne;-;Champagne;Maison Exemple;-;-;-;EUR;1;-;-;1,5;-;;-;12;Pinot Noir;-;-;04-10-2026;',
+  ];
+  const FR_ROWS = [
+    `Cuvée Exemple;Rouge;2019;Chili;Vallée du Maule;-;-;Domaine Exemple;Cave A;9,9;-;EUR;3;29,7;-;0,75;2;;10 ans;13,5;Carignan;Agneau;-;05-10-2026;${PHOTO}`,
+    'Sauvignon;Blanc;2023;Allemagne;Pfalz;-;-;Exemple;-;-;-;EUR;0;0;-;0,75;1;;-;12;Sauvignon Blanc;-;-;06-10-2026;',
+    'Cuvée Rosée;Effervescent rosé;-;France;Alsace;-;Crémant d\'Alsace;Domaine Exemple;-;-;-;EUR;1;-;-;0,75;-;;-;12;Pinot Noir;-;-;07-10-2026;',
+  ];
+
+  it('recognises both as this app\'s file, the English one not as Vivino', () => {
+    expect(detectFormat(EN.split(';'))).toBe('macave');
+    expect(detectFormat(FR.split(';'))).toBe('macave');
+  });
+
+  it('reads the English columns and categories', () => {
+    const { items, warnings } = parseAndMap(file(EN, EN_ROWS));
+    const riesling = items.filter((it) => it.wineName === 'Riesling');
+    expect(riesling).toHaveLength(2);
+    expect(riesling[0]).toMatchObject({
+      producer: 'Example', vintage: '2021', country: 'Germany', region: 'Mosel', appellation: 'Bernkastel',
+      type: 'white', grapes: ['Riesling'], price: 12.5, currency: 'EUR', bottleSize: '750ml',
+      location: 'Shelf 2', rating: 4, ratingScale: '5', dateAdded: '2026-10-03',
+      notes: 'Food and wine pairings: Fish\nCellaring: 5 years',
+    });
+    expect(riesling[0].photoRef).toMatch(/^photo-/);
+    expect(items.find((it) => it.wineName === 'Brut Rosé')).toMatchObject({ type: 'sparkling', bottleSize: '1500ml' });
+    expect(warnings).toContainEqual({ code: 'macave-consumed-not-imported', count: 1, column: 'Consumed' });
+  });
+
+  it('reads the French columns and categories', () => {
+    const { items, warnings } = parseAndMap(file(FR, FR_ROWS));
+    const cuvee = items.filter((it) => it.wineName === 'Cuvée Exemple');
+    expect(cuvee).toHaveLength(3);
+    expect(cuvee[0]).toMatchObject({
+      producer: 'Domaine Exemple', vintage: '2019', country: 'Chili', region: 'Vallée du Maule',
+      type: 'red', grapes: ['Carignan'], price: 9.9, location: 'Cave A', dateAdded: '2026-10-05',
+      notes: 'Accords mets et vins: Agneau\nGarde: 10 ans',
+    });
+    expect(items.filter((it) => it.wineName === 'Sauvignon')).toHaveLength(0);
+    expect(items.find((it) => it.wineName === 'Cuvée Rosée')).toMatchObject({ type: 'sparkling', appellation: "Crémant d'Alsace" });
+    expect(warnings).toContainEqual({ code: 'macave-consumed-not-imported', count: 2, column: 'Consommées' });
+    expect(warnings).toContainEqual({ code: 'macave-none-left', count: 1 });
+    expect(warnings).toContainEqual({ code: 'macave-photos', count: 1, include: false });
+  });
+
+  it('reads a French white and a curled apostrophe in a header', () => {
+    expect(parseAndMap(file(FR, [FR_ROWS[1].replace(';0;0;', ';1;0;')])).items[0].type).toBe('white');
+    const curled = FR.replace(/'/g, '’');
+    expect(detectMaCaveFile(curled.split(';'))).toBe(true);
+    expect(parseAndMap(file(curled, [FR_ROWS[0]])).items[0]).toMatchObject({ price: 9.9, dateAdded: '2026-10-05' });
   });
 });
 

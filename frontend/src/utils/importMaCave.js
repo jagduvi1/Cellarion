@@ -8,18 +8,25 @@ import { startPhotoLinks, photoRefFor } from './importPhotoLinks';
 //
 // Ma Cave à Vins ("My wines cellar" in English) exports one flat file, one row
 // per wine with its bottle count, separated by ";". The column NAMES follow the
-// language the app runs in. The German export is the one known so far; another
+// language the app runs in: German, English and French are known; another
 // language joins by adding its names to MA_CAVE_COLUMNS, and is recognised by
-// the same fields.
+// the same fields. The category cell follows the app's language too, and so do
+// most country and region cells, but a value the owner typed (the keeping
+// time, at times the country) stays in the language it was typed in.
 //
 // Every empty cell is written "-". Sizes are litres with a decimal comma
 // ("0,75"), dates day first ("24-09-2026").
+//
+// The quantity is the bottles still in the cellar; the consumed column counts
+// the bottles already drunk on top of it.
 //
 // Not imported: the market value and the two totals (a bottle has no value
 // field, and the totals follow from price × count), the alcohol content (the
 // import has no ABV field), and the consumed count, which carries no date to
 // file a drunk bottle under. A file with consumed counts, or with wines that
-// have no bottle left, says so in a notice instead of losing them unseen.
+// have no bottle left, says so in a notice instead of losing them unseen. The
+// keeping time ("5 Jahre", how long the wine keeps) is free text with no
+// stated starting year, so it joins the note rather than a drink window.
 //
 // The photo column links each wine to the photo its owner took in the app. The
 // link stays in this browser (utils/importPhotoLinks): the row carries a
@@ -30,55 +37,60 @@ import { startPhotoLinks, photoRefFor } from './importPhotoLinks';
 //
 // utils/importMappers.js re-exports the public names.
 
-/** Header names per field, in every language seen; compared as headerKey reads them. */
+/** Header names per field, in every language seen (German, English, French); compared as headerKey reads them. */
 const MA_CAVE_COLUMNS = {
-  name: ['Name'],
-  category: ['Kategorie'],
-  vintage: ['Jahrgang'],
-  country: ['Land'],
-  region: ['Region'],
-  subregion: ['Unterregion'],
+  name: ['Name', 'Nom'],
+  category: ['Kategorie', 'Category', 'Catégorie'],
+  vintage: ['Jahrgang', 'Vintage', 'Millésime'],
+  country: ['Land', 'Country', 'Pays'],
+  region: ['Region', 'Région'],
+  subregion: ['Unterregion', 'Sub-Region', 'Sous-Région'],
   appellation: ['Appellation'],
-  producer: ['Winzer / Weingut'],
-  location: ['Standort'],
-  price: ['Kaufpreis'],
-  currency: ['Währung'],
-  quantity: ['Menge'],
-  size: ['Kapazität'],
-  consumed: ['Konsumiert'],
-  rating: ['Bewertung (/5)'],
-  keeping: ['Lagerung'],
-  grapes: ['Rebsorten'],
-  pairings: ['Speise- und Weinpaarungen'],
-  comment: ['Kommentar'],
-  added: ['Hinzufügedatum'],
-  photo: ['Foto'],
+  producer: ['Winzer / Weingut', 'Winery', 'Vigneron / Domaine'],
+  location: ['Standort', 'Location', 'Emplacement'],
+  price: ['Kaufpreis', 'Purchase price', "Prix d'achat"],
+  currency: ['Währung', 'Currency', 'Devise'],
+  quantity: ['Menge', 'Quantity', 'Quantité'],
+  size: ['Kapazität', 'Capacity', 'Capacité'],
+  consumed: ['Konsumiert', 'Consumed', 'Consommées'],
+  rating: ['Bewertung (/5)', 'Score (/5)'],
+  keeping: ['Lagerung', 'Cellaring', 'Garde'],
+  grapes: ['Rebsorten', 'Grape Varieties', 'Cépages'],
+  pairings: ['Speise- und Weinpaarungen', 'Food and wine pairings', 'Accords mets et vins'],
+  comment: ['Kommentar', 'Comment', 'Commentaire'],
+  added: ['Hinzufügedatum', 'Added on', "Date d'ajout"],
+  photo: ['Foto', 'Photo'],
 };
 
 // The columns no other export has together. A file is this app's when every
 // one of them is there in one language.
 const FINGERPRINT = ['producer', 'vintage', 'quantity', 'size', 'consumed', 'added'];
 
-// The words of the category column, matched word by word, style before
-// colour: "Schaumwein rosé" is a sparkling wine. English words fall through
-// to the shared mapWineType.
-const SPARKLING = ['schaumwein', 'sekt', 'perlwein', 'crémant', 'cremant', 'champagner', 'spumante', 'prosecco', 'cava'];
-const DESSERT = ['süßwein', 'süsswein', 'suesswein', 'dessertwein', 'edelsüß', 'edelsüss', 'süß', 'süss', 'eiswein', 'beerenauslese', 'trockenbeerenauslese'];
-const FORTIFIED = ['likörwein', 'likoerwein', 'portwein', 'sherry', 'madeira', 'marsala'];
+// The words of the category column in German, English and French, matched
+// word by word, style before colour: "Schaumwein rosé" and "Sparkling Rosé"
+// are sparkling wines. Other words fall through to the shared mapWineType.
+const SPARKLING = ['schaumwein', 'sekt', 'perlwein', 'crémant', 'cremant', 'champagner', 'spumante', 'prosecco', 'cava',
+  'sparkling', 'champagne', 'effervescent', 'pétillant', 'petillant', 'mousseux'];
+const DESSERT = ['süßwein', 'süsswein', 'suesswein', 'dessertwein', 'edelsüß', 'edelsüss', 'süß', 'süss', 'eiswein', 'beerenauslese', 'trockenbeerenauslese',
+  'sweet', 'dessert', 'liquoreux', 'moelleux'];
+const FORTIFIED = ['likörwein', 'likoerwein', 'portwein', 'sherry', 'madeira', 'marsala',
+  'fortified', 'port', 'porto', 'xérès', 'xeres'];
 const ROSE = ['rosé', 'rose', 'roséwein', 'rosewein', 'weißherbst', 'weissherbst', 'rotling'];
-const WHITE = ['weiß', 'weiss', 'weißwein', 'weisswein'];
-const RED = ['rot', 'rotwein'];
+const WHITE = ['weiß', 'weiss', 'weißwein', 'weisswein', 'white', 'blanc'];
+const RED = ['rot', 'rotwein', 'red', 'rouge'];
 // Not a wine at all: such a row is flagged, never given a wine colour.
-const NOT_WINE = ['spirituose', 'spirituosen', 'schnaps', 'weinbrand', 'obstbrand', 'likör', 'likoer', 'wodka', 'bier', 'grappa'];
+const NOT_WINE = ['spirituose', 'spirituosen', 'schnaps', 'weinbrand', 'obstbrand', 'likör', 'likoer', 'wodka', 'bier', 'grappa',
+  'spiritueux', 'bière', 'biere', 'beer'];
 
 const CURRENCY_SYMBOLS = { '€': 'EUR', '£': 'GBP' };
 
 // "-" and the other dashes a spreadsheet may turn it into.
 const DASH_ONLY = /^[-–—−]+$/;
 
-// A file saved on a Mac may write "ä" as "a" plus a combining mark, and a
-// re-typed header may drop the spaces around the "/" of "Winzer / Weingut".
-const headerKey = (h) => normHeader(String(h).normalize('NFC')).replace(/ ?\/ ?/g, '/');
+// A file saved on a Mac may write "ä" as "a" plus a combining mark, a
+// re-typed header may drop the spaces around the "/" of "Winzer / Weingut",
+// and a spreadsheet may curl the apostrophe of "Prix d'achat".
+const headerKey = (h) => normHeader(String(h).normalize('NFC')).replace(/ ?\/ ?/g, '/').replace(/[‘’]/g, "'");
 
 /** The header each field has in this file (its own spelling), or undefined. */
 function resolveColumns(headers) {
