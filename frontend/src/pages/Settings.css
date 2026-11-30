@@ -314,8 +314,13 @@
   border-bottom: none;
 }
 
-/* A row with three buttons (light controllers): on a phone the buttons go
-   under the name and its details instead of squeezing them. */
+/* A row with three buttons (light controllers): a two-word label stays on
+   one line, and on a phone the buttons go under the name and its details
+   instead of squeezing them. */
+.api-token-row--three .btn {
+  white-space: nowrap;
+}
+
 @media (max-width: 600px) {
   .api-token-row--three {
     flex-wrap: wrap;
