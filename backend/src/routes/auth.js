@@ -28,6 +28,7 @@ const {
 const { resolvePendingShares } = require('../services/pendingShares');
 const { setSignupBinding, hasSignupBinding, clearSignupBinding } = require('../services/signupBinding');
 const { createDemoAccountWithinCeiling } = require('../services/demoAccount');
+const { demoEnabled } = require('../config/demo');
 
 const router = express.Router();
 
@@ -239,7 +240,15 @@ router.post('/register', authLimiter, async (req, res) => {
 // isDemo short-circuits), and it is fully erased by the demoSweepJob reaper once
 // demoExpiresAt passes. Volume is bounded by demoLimiter (per-IP) plus a durable
 // global ceiling (demo.globalMax; set to 0 to disable demos entirely).
-router.post('/demo-login', demoLimiter, async (req, res) => {
+//
+// An install that switched the demo off (DEMO_ENABLED=false, config/demo) is
+// refused first, ahead of the limiter: an attempt that can never start a demo
+// is not one to count or to audit as a rate-limit hit.
+const requireDemoEnabled = (req, res, next) => (
+  demoEnabled() ? next() : res.status(403).json(errorBody('demo_disabled'))
+);
+
+router.post('/demo-login', requireDemoEnabled, demoLimiter, async (req, res) => {
   try {
     // Durable global ceiling — the real backstop against DB-bloat abuse, since
     // the in-memory per-IP limiter resets on restart. The count-check and the

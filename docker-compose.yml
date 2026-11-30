@@ -114,6 +114,10 @@ services:
       # cookie is dropped (Secure is otherwise inferred from NODE_ENV=production).
       # The env block enumerates vars, so it must be forwarded to be settable.
       - COOKIE_SECURE=${COOKIE_SECURE:-}
+      # "Try the live demo" on the front page gives any visitor a throwaway
+      # account. A private install sets DEMO_ENABLED=false; left unset it
+      # arrives here as an empty value, which keeps the demo on.
+      - DEMO_ENABLED=${DEMO_ENABLED:-}
       # Reverse-proxy hop count for req.ip resolution (security audit M-3).
       # Default 1 matches this shipped single-hop chain (nginx → backend). The
       # hosted CF→Traefik→nginx deploy sets TRUST_PROXY_HOPS=2 in its .env.

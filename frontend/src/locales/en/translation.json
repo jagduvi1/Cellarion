@@ -149,6 +149,7 @@
       "consent_required": "To create an account, accept the Privacy Policy and agree to the processing of your personal data.",
       "verification_token_invalid": "This confirmation link is invalid or has expired. Ask for a new confirmation email.",
       "reset_token_invalid": "This reset link is invalid or has expired. Ask for a new one from the login page.",
+      "demo_disabled": "The demo is switched off on this server.",
       "wishlist_shop_url_invalid": "The shop link must be a web address, such as https://shop.example/wine.",
       "bridge_not_connected": "This install is not connected to the shared registry.",
       "contribution_wine_ids_invalid": "Choose between 1 and {{max}} wines to offer.",
