@@ -449,6 +449,46 @@ describe('SupportTicket export', () => {
   });
 });
 
+describe('LightController — export and erasure', () => {
+  const LightController = require('../models/LightController');
+  const entry = REGISTRY.find((e) => e.model === LightController);
+
+  test('the export carries what the row says about the device, and never its token', async () => {
+    const c = {};
+    c.limit = jest.fn(() => c);
+    c.lean = jest.fn(async () => [{
+      _id: 'lc1', user: 'u1', token: 'tok1', name: 'Cellar rack', cellar: 'cellar1', firmware: '1.0.0',
+      outputs: [{ leds: 145, kind: 'rgb' }], budgetMa: 500, lastSeenAt: 's1', lastRssi: -70, createdAt: 'c1',
+    }]);
+    const findSpy = jest.spyOn(LightController, 'find').mockReturnValue(c);
+    try {
+      const frag = await entry.exportFragment({ userId: 'u1', truncated: {} });
+      expect(findSpy).toHaveBeenCalledWith({ user: 'u1' });
+      expect(frag).toEqual({ lightControllers: [{
+        name: 'Cellar rack', cellar: 'cellar1', firmware: '1.0.0', outputs: [{ leds: 145, kind: 'rgb' }],
+        budgetMa: 500, lastSeenAt: 's1', lastRssi: -70, createdAt: 'c1',
+      }] });
+    } finally {
+      findSpy.mockRestore();
+    }
+  });
+
+  test('erasing the account removes its controllers; their tokens go with the ApiToken entry before it', async () => {
+    const deleteSpy = jest.spyOn(LightController, 'deleteMany').mockResolvedValue({});
+    try {
+      await entry.purge({ userId: 'u1' });
+      expect(deleteSpy).toHaveBeenCalledWith({ user: 'u1' });
+    } finally {
+      deleteSpy.mockRestore();
+    }
+    const ApiToken = require('../models/ApiToken');
+    const names = REGISTRY.map((e) => e.model.modelName);
+    expect(names.indexOf('ApiToken')).toBeGreaterThan(-1);
+    expect(names.indexOf('ApiToken')).toBeLessThan(names.indexOf('LightController'));
+    expect(typeof REGISTRY.find((e) => e.model === ApiToken).purge).toBe('function');
+  });
+});
+
 // A curator's undo snapshot (McpActionLog.prev) can hold ANOTHER person's
 // data: the stamp and note of whoever wrote a drink window, the members who
 // asked for a price. Those rows belong to the curator, so the ledger purge

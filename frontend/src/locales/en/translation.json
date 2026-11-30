@@ -161,7 +161,13 @@
       "blog_translation_same_language": "A translation must be in another language than its original.",
       "blog_translation_exists": "The original already has a translation in this language.",
       "blog_original_has_translations": "This post has translations of its own, so it cannot be a translation.",
-      "blog_language_taken_by_translation": "A translation of this post is already in that language."
+      "blog_language_taken_by_translation": "A translation of this post is already in that language.",
+      "password_confirmation_required": "Enter your account password to confirm.",
+      "password_incorrect": "That password is not right. Check it and try again.",
+      "lights_controller_name_invalid": "Give the light controller a name of at most {{max}} characters.",
+      "lights_controller_limit": "An account can have {{max}} light controllers. Remove one to add another.",
+      "lights_cellar_not_found": "That cellar was not found, or it is shared with you for viewing only.",
+      "lights_controller_not_found": "This light controller is no longer there."
     }
   },
   "auth": {
@@ -495,6 +501,7 @@
       "scope_read": "read",
       "scope_consume": "consume",
       "scope_climate": "climate device",
+      "scope_lights": "light controller",
       "scopeDesc_read": "Read — view your cellars and the ones shared with you: bottles, racks, personal fields, statistics and notifications",
       "scopeDesc_consume": "Consume — drink or take bottles out of the cellar",
       "passwordLabel": "Confirm with your password",
@@ -652,6 +659,39 @@
       "errorGeneric": "Something went wrong. Please try again.",
       "errorWrongPassword": "Your password is incorrect.",
       "errorRateLimited": "Too many attempts. Please wait a few minutes and try again."
+    },
+    "lightControllers": {
+      "title": "Light controllers",
+      "hint": "A light controller is a small device on your Wi-Fi that drives an LED strip behind your bottles. Adding one here gives it its own access token, shown once. That token cannot read or change anything in your cellars.",
+      "empty": "No light controllers yet.",
+      "addBtn": "Add controller",
+      "atCap": "An account can have {{max}} light controllers. Remove one to add another.",
+      "createTitle": "Add light controller",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. Cellar rack",
+      "cellarLabel": "Cellar",
+      "noCellar": "Not placed in a cellar",
+      "passwordLabel": "Confirm with your password",
+      "passwordHint": "Adding a controller creates an access token, so it asks for your account password.",
+      "createConfirmBtn": "Add controller",
+      "creatingBtn": "Adding…",
+      "createdShowOnce": "Copy the controller's token now. It is not shown again. Enter it on the controller's own set-up page.",
+      "copyBtn": "Copy",
+      "copiedBtn": "Copied!",
+      "doneBtn": "Done",
+      "notConnected": "Not connected yet",
+      "lastSeen": "Last seen {{when}}",
+      "leds_one": "{{count}} LED",
+      "leds_other": "{{count}} LEDs",
+      "firmware": "Firmware {{version}}",
+      "editBtn": "Edit",
+      "editTitle": "Edit light controller",
+      "saveBtn": "Save",
+      "savingBtn": "Saving…",
+      "deleteBtn": "Remove",
+      "deleteTitle": "Remove light controller",
+      "deleteConfirm": "Remove \"{{name}}\"? Its token stops working at once.",
+      "deletingBtn": "Removing…"
     },
     "defaultRatingScale": "Default Rating Scale",
     "ratingScaleHint": "Choose which rating scale to use by default when adding ratings. You can always override per bottle.",
@@ -6400,6 +6440,11 @@
         "name": "A wall built from boxes",
         "description": "Draw a whole wall of shelving as one rack. The wall is a grid of cells, and each box in it holds what yours does: an X of four triangles, a diagonal, a rack of single slots, shelves, an open bin, or a closed cupboard. A box can be several cells wide or high.",
         "where": "On a cellar's Racks page, choose New rack and pick the type Wall."
+      },
+      "cellarLights": {
+        "name": "Cellar lights",
+        "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. So far a controller can be added and placed in a cellar; lighting a bottle's place is not there yet.",
+        "where": "In Settings, under AI & connections: Light controllers."
       }
     }
   },

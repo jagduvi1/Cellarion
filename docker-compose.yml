@@ -140,6 +140,8 @@ services:
       - CLIMATE_MAX_DEVICES_PER_USER=${CLIMATE_MAX_DEVICES_PER_USER:-}
       - CLIMATE_SUGGESTED_INTERVAL_S=${CLIMATE_SUGGESTED_INTERVAL_S:-}
       - CLIMATE_MAX_READINGS_PER_DAY=${CLIMATE_MAX_READINGS_PER_DAY:-}
+      # Cellar lights (optional; unset keeps the in-code default).
+      - LIGHTS_MAX_CONTROLLERS_PER_USER=${LIGHTS_MAX_CONTROLLERS_PER_USER:-}
       - LOG_LEVEL=${LOG_LEVEL:-}
       - AUDIT_TTL_DAYS=${AUDIT_TTL_DAYS:-}
       # Capacity knobs (all optional; unset or empty keeps the in-code defaults).

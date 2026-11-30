@@ -18,7 +18,13 @@ const crypto = require('crypto');
 //   userDataRegistry.js.
 
 const TOKEN_PREFIX = 'cel_';
-const TOKEN_SCOPES = ['read', 'consume', 'write', 'climate'];
+const TOKEN_SCOPES = ['read', 'consume', 'write', 'climate', 'lights'];
+// Scopes of a token that IS a device: minted together with its device row
+// (a ClimateDevice, a LightController) and ended with it, never created or
+// revoked by itself. Each device kind has its own cap, so these tokens are
+// not counted among a person's own tokens below.
+const DEVICE_SCOPES = ['climate', 'lights'];
+// How many tokens a person may hold that they created themselves.
 const MAX_ACTIVE_TOKENS_PER_USER = 10;
 
 const apiTokenSchema = new mongoose.Schema({
@@ -176,4 +182,5 @@ apiTokenSchema.statics.generateRefreshToken = function () {
 module.exports = mongoose.model('ApiToken', apiTokenSchema);
 module.exports.TOKEN_PREFIX = TOKEN_PREFIX;
 module.exports.TOKEN_SCOPES = TOKEN_SCOPES;
+module.exports.DEVICE_SCOPES = DEVICE_SCOPES;
 module.exports.MAX_ACTIVE_TOKENS_PER_USER = MAX_ACTIVE_TOKENS_PER_USER;

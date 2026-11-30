@@ -90,6 +90,7 @@ const bridgeV1Route = require('./routes/bridgeV1');
 const bridgeLocalRoute = require('./routes/bridge');
 const eventsRoute = require('./routes/events');
 const climateRoute = require('./routes/climate');
+const lightsRoute = require('./routes/lights');
 const mcpRoute = require('./routes/mcp');
 const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
@@ -444,6 +445,7 @@ app.use('/api/bridge/v1', bridgeV1Route);
 app.use('/api/bridge', bridgeLocalRoute);
 app.use('/api/events', eventsRoute);
 app.use('/api/climate', climateRoute);
+app.use('/api/lights', lightsRoute);
 // OAuth 2.1 authorization server for the MCP connector (DCR + PKCE + token
 // exchange). Mounted BEFORE /api/mcp so /api/mcp/oauth/* resolves here and does
 // not fall through to the (exact-path) MCP endpoint router.

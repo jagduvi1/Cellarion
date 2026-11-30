@@ -8,18 +8,21 @@ const eventBus = require('../services/eventBus');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const { deprecatedUseView } = require('../services/apiDeprecationNotices');
 
-const { TOKEN_SCOPES, MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
+const { TOKEN_SCOPES, DEVICE_SCOPES, MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
 
 // Token creation verifies the account password, so it is a password-guessing
 // surface exactly like login/change-password. It shares ONE limiter store with
-// the other password-confirm surfaces (climate device creation) so the auth
-// budget can't be multiplied across endpoints — see the middleware.
+// the other password-confirm surfaces (climate device and light controller
+// creation) so the auth budget can't be multiplied across endpoints — see the
+// middleware.
 const authLimiter = passwordConfirmLimiter;
 
-// Device tokens (scope 'climate') are minted only by POST /api/climate/devices,
-// which binds each to a ClimateDevice. A climate scope minted here would have
-// no device and 404 on every ingest, so it is not user-mintable via this route.
-const USER_MINTABLE_SCOPES = TOKEN_SCOPES.filter(s => s !== 'climate');
+// A device token is minted only together with its device: scope 'climate'
+// by POST /api/climate/devices (a ClimateDevice), scope 'lights' by
+// POST /api/lights/controllers (a LightController). Minted here it would
+// belong to no device and be refused everywhere, so neither scope is
+// user-mintable via this route.
+const USER_MINTABLE_SCOPES = TOKEN_SCOPES.filter(s => !DEVICE_SCOPES.includes(s));
 
 // NOTE: of these routes only DELETE /self appears in the API-token scope
 // allowlist (middleware/apiTokenAuth.js) — a token may end ITSELF and nothing
@@ -71,7 +74,9 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Password is incorrect' });
     }
 
-    const activeCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null });
+    // The person's own tokens only: a device token is bounded by the cap of
+    // its device kind and takes none of these places.
+    const activeCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null, scopes: { $nin: DEVICE_SCOPES } });
     if (activeCount >= MAX_ACTIVE_TOKENS_PER_USER) {
       return res.status(400).json({ error: `Maximum of ${MAX_ACTIVE_TOKENS_PER_USER} active tokens reached — revoke one first` });
     }
@@ -136,13 +141,18 @@ router.delete('/self', requireAuth, async (req, res) => {
     if (!req.apiToken) {
       return res.status(400).json({ error: 'Only a personal API token can revoke itself — from a signed-in session use DELETE /api/tokens/:id' });
     }
-    // A climate device token is bound to a ClimateDevice row: it is minted
-    // and retired through the device routes (DELETE /api/climate/devices/:id
-    // revokes + purges + deletes). Ending only the token here would leave a
-    // device that can never post again, still counted and still alerting
-    // "offline".
-    if ((req.apiToken.scopes || []).includes('climate')) {
+    // A device token is bound to its device row: it is minted and retired
+    // through the device's own routes (DELETE /api/climate/devices/:id,
+    // DELETE /api/lights/controllers/:id), which also remove the device.
+    // Ending only the token here would leave a device that can never connect
+    // again, still listed and still counted; a climate device would go on
+    // alerting "offline".
+    const scopes = req.apiToken.scopes || [];
+    if (scopes.includes('climate')) {
       return res.status(403).json({ error: 'A climate device token is retired by deleting its device (DELETE /api/climate/devices/:id), not by revoking the token alone' });
+    }
+    if (scopes.includes('lights')) {
+      return res.status(403).json({ error: 'A light controller token is retired by removing its controller (DELETE /api/lights/controllers/:id), not by revoking the token alone' });
     }
     const token = await ApiToken.findOne({ _id: req.apiToken.id, user: req.user.id, revokedAt: null });
     if (!token) {

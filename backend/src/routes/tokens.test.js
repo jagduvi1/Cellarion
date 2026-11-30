@@ -26,7 +26,8 @@ jest.mock('../models/ApiToken', () => {
     hashToken: (raw) => crypto.createHash('sha256').update(raw).digest('hex'),
     generateToken: () => 'cel_' + crypto.randomBytes(32).toString('hex'),
     TOKEN_PREFIX: 'cel_',
-    TOKEN_SCOPES: ['read', 'consume'],
+    TOKEN_SCOPES: ['read', 'consume', 'climate', 'lights'],
+    DEVICE_SCOPES: ['climate', 'lights'],
     MAX_ACTIVE_TOKENS_PER_USER: 10,
   };
   return mock;
@@ -108,6 +109,22 @@ describe('POST /api/tokens', () => {
     ApiToken.countDocuments.mockResolvedValue(10);
     const res = await request('POST', '/api/tokens', validBody);
     expect(res.status).toBe(400);
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
+  test('the cap counts the tokens the person made: a device token takes none of the places', async () => {
+    User.findById.mockResolvedValue({ _id: 'u1', password: 'bcrypt-hash', comparePassword: jest.fn().mockResolvedValue(true) });
+    ApiToken.countDocuments.mockResolvedValue(0);
+    ApiToken.create.mockImplementation(async (doc) => ({ ...doc, _id: 't1', createdAt: new Date() }));
+    await request('POST', '/api/tokens', validBody);
+    expect(ApiToken.countDocuments).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, scopes: { $nin: ['climate', 'lights'] } });
+  });
+
+  test.each([['climate'], ['lights']])('a %s token cannot be made here: it is minted with its device', async (scope) => {
+    const res = await request('POST', '/api/tokens', { ...validBody, scopes: [scope] });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Scopes must be a non-empty subset of: read, consume');
+    expect(User.findById).not.toHaveBeenCalled();
     expect(ApiToken.create).not.toHaveBeenCalled();
   });
 
@@ -262,12 +279,12 @@ describe('DELETE /api/tokens/self', () => {
 });
 
 describe('DELETE /api/tokens/self refuses a climate device token (post-ship audit 2026-09-12)', () => {
-  test('a device token is retired through its device, not here — 403 and no write', async () => {
+  const selfRevokeAs = (scopes) => {
     const app = express();
     app.use(express.json());
-    app.use((req, _res, next) => { req.apiToken = { id: 't5', scopes: ['climate'] }; next(); });
+    app.use((req, _res, next) => { req.apiToken = { id: 't5', scopes }; next(); });
     app.use('/api/tokens', tokensRouter);
-    const { status, body } = await new Promise((resolve) => {
+    return new Promise((resolve) => {
       const s = http.createServer(app);
       s.listen(0, async () => {
         const res = await fetch(`http://127.0.0.1:${s.address().port}/api/tokens/self`, { method: 'DELETE', headers: { Authorization: authHeader() } });
@@ -276,8 +293,19 @@ describe('DELETE /api/tokens/self refuses a climate device token (post-ship audi
         resolve({ status: res.status, body: b });
       });
     });
+  };
+
+  test('a device token is retired through its device, not here — 403 and no write', async () => {
+    const { status, body } = await selfRevokeAs(['climate']);
     expect(status).toBe(403);
     expect(body.error).toMatch(/climate\/devices/);
+    expect(ApiToken.findOne).not.toHaveBeenCalled();
+  });
+
+  test('a light controller token is retired by removing its controller — 403 and no write', async () => {
+    const { status, body } = await selfRevokeAs(['lights']);
+    expect(status).toBe(403);
+    expect(body.error).toMatch(/lights\/controllers/);
     expect(ApiToken.findOne).not.toHaveBeenCalled();
   });
 });

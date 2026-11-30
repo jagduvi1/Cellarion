@@ -1,6 +1,7 @@
 // User-data registry entries: keys, tokens and what the account used. Bridge
 // keys and their usage, API tokens, export links, idempotent-write records,
-// OAuth codes, the MCP action ledger, climate devices, imports and receipts,
+// OAuth codes, the MCP action ledger, climate devices, light controllers,
+// imports and receipts,
 // AI and chat usage, value snapshots, price tracking and cellar invites.
 // One part of the REGISTRY of services/userDataRegistry.js, which documents the
 // entry shape and runs the entries in order.
@@ -16,6 +17,7 @@ const McpActionLog = require('../../models/McpActionLog');
 const AiUsage = require('../../models/AiUsage');
 const ClimateDevice = require('../../models/ClimateDevice');
 const ClimateReading = require('../../models/ClimateReading');
+const LightController = require('../../models/LightController');
 const CellarValueSnapshot = require('../../models/CellarValueSnapshot');
 const ChatUsage = require('../../models/ChatUsage');
 const ImportSession = require('../../models/ImportSession');
@@ -167,6 +169,27 @@ module.exports = [
           .map(r => ({ ts: r.ts, device: r.meta?.device, channel: r.meta?.channel, type: r.meta?.type, value: r.value })),
       };
     },
+  },
+
+  // ── Cellar lights ───────────────────────────────────────────────────────
+  {
+    // A controller's API token is hard-deleted by the ApiToken entry above.
+    // The export carries what the row holds about the device, never the token.
+    model: LightController, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => LightController.deleteMany({ user: ctx.userId }),
+    exportFragment: async (ctx) => ({
+      lightControllers: markTrunc(ctx, 'lightControllers', await LightController.find({ user: ctx.userId }).limit(EXPORT_MAX).lean())
+        .map(c => ({
+          name: c.name,
+          cellar: c.cellar,
+          firmware: c.firmware,
+          outputs: (c.outputs || []).map(o => ({ leds: o.leds, kind: o.kind })),
+          budgetMa: c.budgetMa,
+          lastSeenAt: c.lastSeenAt,
+          lastRssi: c.lastRssi,
+          createdAt: c.createdAt,
+        })),
+    }),
   },
 
   // ── Import & usage ──────────────────────────────────────────────────────

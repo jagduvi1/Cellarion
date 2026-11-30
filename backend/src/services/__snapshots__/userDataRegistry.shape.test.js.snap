@@ -46,6 +46,7 @@ exports[`the user-data registry lists its entries in this order, with these fiel
   "OAuthAuthCode [personal-data] user | purge, no export",
   "McpActionLog [personal-data] user | purge, export",
   "ClimateDevice [personal-data] user | purge, export",
+  "LightController [personal-data] user | purge, export",
   "ImportSession [personal-data] user | purge, export",
   "ImportArchive [personal-data] user | purge, export",
   "ReceiptScan [personal-data] user | purge, export",

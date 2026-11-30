@@ -23,6 +23,7 @@ const ImportArchive = require('../models/ImportArchive');
 const PendingShare = require('../models/PendingShare');
 const WineList = require('../models/WineList');
 const ClimateDevice = require('../models/ClimateDevice');
+const LightController = require('../models/LightController');
 const Cellar = require('../models/Cellar');
 const WineRequest = require('../models/WineRequest');
 const { deleteLogoFilesFor } = require('./wineListLogos');
@@ -95,11 +96,12 @@ async function purgeCellarPermanently(cellarId) {
     ImportArchive.deleteMany({ cellar: cellarId }),
     PendingShare.deleteMany({ cellar: cellarId }),
     WineList.deleteMany({ cellar: cellarId }),
-    // Detach any climate device that was assigned to this cellar — the device
-    // itself belongs to the user, not the cellar, so it survives; leaving the
-    // ref would point it at a nonexistent cellar. Same as the
-    // member-remove/downgrade detach paths in routes/cellars.js.
+    // Detach any climate device or light controller that was assigned to
+    // this cellar — the device itself belongs to the user, not the cellar, so
+    // it survives; leaving the ref would point it at a nonexistent cellar.
+    // Same as the member-remove/downgrade detach paths in routes/cellarMembers.js.
     ClimateDevice.updateMany({ cellar: cellarId }, { $set: { cellar: null } }),
+    LightController.updateMany({ cellar: cellarId }, { $set: { cellar: null } }),
   ]);
 
   await Cellar.deleteOne({ _id: cellarId });

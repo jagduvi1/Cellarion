@@ -180,8 +180,9 @@ Notifications use the normal Cellarion channels (in-app, web push).
 - Deleting a device deletes its readings. Deleting your account deletes
   devices, tokens, and readings (and the data export includes them) — see
   `backend/src/services/userDataRegistry.js`.
-- Devices are capped at 5 per user (`CLIMATE_MAX_DEVICES_PER_USER`); each
-  device consumes one of the account's API-token slots.
+- Devices are capped at 5 per user (`CLIMATE_MAX_DEVICES_PER_USER`). A
+  device's token is its own: it takes none of the API tokens you may create
+  yourself.
 
 ## Self-hosting notes
 

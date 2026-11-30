@@ -50,6 +50,9 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             one. Every other write is an MCP write tool behind POST /api/mcp.
  *   climate — POST /api/climate/ingest only: the sensor-device credential.
  *             A leaked device token can post readings and nothing else.
+ *   lights  — a light controller's credential (models/LightController). It
+ *             reaches no route: the controller is managed from a signed-in
+ *             session under /api/lights.
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -117,6 +120,7 @@ const SCOPE_ALLOWLIST = {
   climate: [
     { method: 'POST', pattern: /^\/api\/climate\/ingest$/ },
   ],
+  lights: [],
 };
 
 /**

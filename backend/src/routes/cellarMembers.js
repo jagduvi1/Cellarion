@@ -13,6 +13,7 @@ const Cellar = require('../models/Cellar');
 const User = require('../models/User');
 const PendingShare = require('../models/PendingShare');
 const ClimateDevice = require('../models/ClimateDevice');
+const LightController = require('../models/LightController');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
 const { sendCellarInviteEmail } = require('../services/mailgun');
@@ -174,14 +175,16 @@ router.put('/:id/members/:userId', async (req, res) => {
     await cellar.save();
     bumpDataVersion(req.params.userId);
 
-    // Assigning a climate device to a cellar requires owner/editor. If this
-    // member is downgraded to viewer, detach any device they had assigned here
-    // so a demoted collaborator can't keep writing readings into the cellar.
+    // Assigning a climate device or a light controller to a cellar requires
+    // owner/editor. If this member is downgraded to viewer, detach any they
+    // had assigned here, so a demoted collaborator can't keep writing readings
+    // into the cellar or keep a controller of theirs placed in it.
     if (previousRole === 'editor' && role === 'viewer') {
-      await ClimateDevice.updateMany(
-        { cellar: cellar._id, user: req.params.userId },
-        { $set: { cellar: null } }
-      );
+      const theirs = { cellar: cellar._id, user: req.params.userId };
+      await Promise.all([
+        ClimateDevice.updateMany(theirs, { $set: { cellar: null } }),
+        LightController.updateMany(theirs, { $set: { cellar: null } }),
+      ]);
     }
 
     logAudit(req, 'cellar.share.update',
@@ -224,10 +227,12 @@ router.delete('/:id/members/:userId', async (req, res) => {
     // cellar — otherwise their token keeps posting readings into a cellar they
     // no longer have access to, and their alerts keep leaking its live name and
     // thresholds (device assignment was role-checked only at assignment time).
-    await ClimateDevice.updateMany(
-      { cellar: cellar._id, user: req.params.userId },
-      { $set: { cellar: null } }
-    );
+    // Their light controllers leave with them for the same reason.
+    const theirs = { cellar: cellar._id, user: req.params.userId };
+    await Promise.all([
+      ClimateDevice.updateMany(theirs, { $set: { cellar: null } }),
+      LightController.updateMany(theirs, { $set: { cellar: null } }),
+    ]);
 
     logAudit(req, 'cellar.share.remove',
       { type: 'cellar', id: cellar._id, cellarId: cellar._id },

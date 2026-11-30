@@ -1,0 +1,201 @@
+/**
+ * Light controllers — the ONE implementation behind REST /api/lights/controllers
+ * (routes/lights.js). A controller is a device that shows light in a cellar
+ * (models/LightController); adding one mints its lights-scoped API token, and
+ * removing it ends that token.
+ *
+ * Returns { error: { status, message, code?, …fields } } | { …result } like
+ * wishlistOps. `code` is set where the REST answer carries an error code.
+ */
+const LightController = require('../models/LightController');
+const ApiToken = require('../models/ApiToken');
+const Cellar = require('../models/Cellar');
+const User = require('../models/User');
+const { getCellarRole } = require('../utils/cellarAccess');
+const { isValidId } = require('../utils/validation');
+const { stripHtml } = require('../utils/sanitize');
+const { errorBody } = require('../config/errorCodes');
+const { logAudit, logger } = require('./audit');
+const eventBus = require('./eventBus');
+
+const { MAX_CONTROLLERS_PER_USER, NAME_MAX } = LightController;
+
+const err = (status, message, extra = {}) => ({ error: { status, message, ...extra } });
+// A refusal with a listed code (config/errorCodes.js), so the app can show it
+// in the person's language.
+const coded = (status, body) => {
+  const { error, ...rest } = body;
+  return err(status, error, rest);
+};
+const nameInvalid = () => coded(400, errorBody('lights_controller_name_invalid', { max: NAME_MAX }));
+const cellarNotFound = () => coded(400, errorBody('lights_cellar_not_found'));
+const notFound = () => coded(404, errorBody('lights_controller_not_found'));
+
+function parseName(raw) {
+  const name = typeof raw === 'string' ? stripHtml(raw).trim() : '';
+  return name && name.length <= NAME_MAX ? name : null;
+}
+
+// A populated cellar that was soft-deleted reads as "not placed": nothing
+// else treats a deleted cellar as live, so the list must not either.
+function cellarRef(cellar) {
+  if (!cellar) return null;
+  if (cellar.name !== undefined) return cellar.deletedAt ? null : { id: cellar._id, name: cellar.name };
+  return { id: cellar }; // an id that was not populated
+}
+
+function controllerView(controller, cellar = controller.cellar) {
+  return {
+    id: controller._id,
+    name: controller.name,
+    cellar: cellarRef(cellar),
+    firmware: controller.firmware || '',
+    outputs: (controller.outputs || []).map((o) => ({ leds: o.leds, kind: o.kind })),
+    budgetMa: controller.budgetMa ?? null,
+    lastSeenAt: controller.lastSeenAt ?? null,
+    lastRssi: controller.lastRssi ?? null,
+    createdAt: controller.createdAt,
+  };
+}
+
+// A controller may be placed in a live cellar its owner owns or edits.
+async function assignableCellar(cellarId, userId) {
+  if (!isValidId(cellarId)) return null;
+  const cellar = await Cellar.findOne({ _id: cellarId, deletedAt: null });
+  const role = cellar && getCellarRole(cellar, userId);
+  return role === 'owner' || role === 'editor' ? cellar : null;
+}
+
+const findOwn = (userId, id) => (isValidId(id)
+  ? LightController.findOne({ _id: id, user: userId }).populate('cellar', 'name deletedAt')
+  : null);
+
+const viaDetail = (via) => (via ? { via } : {});
+
+/**
+ * The user's light controllers, newest first, with the cap.
+ * REST: GET /api/lights/controllers. Returns { controllers, maxControllers }.
+ */
+async function listControllers(userId) {
+  const controllers = await LightController.find({ user: userId })
+    .sort({ createdAt: -1 })
+    .populate('cellar', 'name deletedAt');
+  return { controllers: controllers.map((c) => controllerView(c)), maxControllers: MAX_CONTROLLERS_PER_USER };
+}
+
+/**
+ * Add a controller and mint its lights-scoped token. The account password is
+ * confirmed first, as for any durable credential (routes/tokens.js).
+ * REST: POST /api/lights/controllers. Returns { controller, token }: the raw
+ * token, which is never readable again.
+ */
+async function createController({ req, via }, userId, { name, cellarId, password } = {}) {
+  const controllerName = parseName(name);
+  if (!controllerName) return nameInvalid();
+  if (!password || typeof password !== 'string') return coded(400, errorBody('password_confirmation_required'));
+
+  const user = await User.findById(userId);
+  if (!user) return err(404, 'User not found');
+  // An account that only signs in through Google has no password to confirm
+  // with. The app reads the code and offers to set one.
+  if (!user.password) {
+    logAudit(req, 'lights.controller.create_failed', { type: 'user', id: user._id }, { ...viaDetail(via), reason: 'no_password' });
+    return err(403, 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then add the controller.', { code: 'no_password' });
+  }
+  if (!(await user.comparePassword(password))) {
+    logAudit(req, 'lights.controller.create_failed', { type: 'user', id: user._id }, { ...viaDetail(via), reason: 'incorrect_password' });
+    // 403, never 401: the session is fine, and the app answers a 401 by
+    // refreshing the session and sending the request again.
+    return coded(403, errorBody('password_incorrect'));
+  }
+
+  if (await LightController.countDocuments({ user: userId }) >= MAX_CONTROLLERS_PER_USER) {
+    return coded(400, errorBody('lights_controller_limit', { max: MAX_CONTROLLERS_PER_USER }));
+  }
+
+  let cellar = null;
+  if (cellarId) {
+    cellar = await assignableCellar(cellarId, userId);
+    if (!cellar) return cellarNotFound();
+  }
+
+  const rawToken = ApiToken.generateToken();
+  const token = await ApiToken.create({
+    user: userId,
+    name: `Light controller: ${controllerName}`.slice(0, 100),
+    tokenHash: ApiToken.hashToken(rawToken),
+    scopes: ['lights'],
+  });
+
+  let controller;
+  try {
+    controller = await LightController.create({
+      user: userId,
+      cellar: cellar ? cellar._id : null,
+      name: controllerName,
+      token: token._id,
+    });
+  } catch (error) {
+    // A token whose controller was never saved would be a live credential
+    // that belongs to nothing.
+    await ApiToken.deleteOne({ _id: token._id })
+      .catch((cleanupError) => logger.warn({ err: cleanupError, tokenId: token._id }, 'Could not remove the token of a light controller that was not saved'));
+    throw error;
+  }
+
+  logAudit(req, 'lights.controller.created', { type: 'lightController', id: controller._id },
+    { ...viaDetail(via), name: controller.name, cellar: cellar ? cellar._id : null, tokenId: token._id });
+
+  return { controller: controllerView(controller, cellar), token: rawToken };
+}
+
+/**
+ * Rename a controller, place it in a cellar or take it out of one
+ * (cellarId null or '').
+ * REST: PUT /api/lights/controllers/:id. Returns { controller }.
+ */
+async function updateController({ req, via }, userId, id, { name, cellarId } = {}) {
+  const controller = await findOwn(userId, id);
+  if (!controller) return notFound();
+  let cellar = controller.cellar;
+
+  if (name !== undefined) {
+    const controllerName = parseName(name);
+    if (!controllerName) return nameInvalid();
+    controller.name = controllerName;
+  }
+  if (cellarId !== undefined) {
+    if (cellarId === null || cellarId === '') {
+      cellar = null;
+    } else {
+      cellar = await assignableCellar(cellarId, userId);
+      if (!cellar) return cellarNotFound();
+    }
+    controller.cellar = cellar ? cellar._id : null;
+  }
+
+  await controller.save();
+  const view = controllerView(controller, cellar);
+  logAudit(req, 'lights.controller.updated', { type: 'lightController', id: controller._id },
+    { ...viaDetail(via), name: controller.name, cellar: view.cellar ? view.cellar.id : null });
+  return { controller: view };
+}
+
+/**
+ * Remove a controller: its token stops working at once, and any open stream
+ * that token holds is closed.
+ * REST: DELETE /api/lights/controllers/:id. Returns { message }.
+ */
+async function removeController({ req, via }, userId, id) {
+  const controller = await findOwn(userId, id);
+  if (!controller) return notFound();
+
+  await ApiToken.updateOne({ _id: controller.token }, { $set: { revokedAt: new Date() } });
+  eventBus.dropToken(controller.token);
+  await controller.deleteOne();
+
+  logAudit(req, 'lights.controller.deleted', { type: 'lightController', id: controller._id }, { ...viaDetail(via), name: controller.name });
+  return { message: 'Light controller removed' };
+}
+
+module.exports = { listControllers, createController, updateController, removeController };

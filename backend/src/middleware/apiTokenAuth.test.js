@@ -37,6 +37,7 @@ const {
   authenticateApiToken,
   isRequestAllowed,
   classifyRequest,
+  SCOPE_ALLOWLIST,
 } = require('./apiTokenAuth');
 const { SUNSET } = require('../config/apiDeprecations');
 
@@ -228,6 +229,32 @@ describe('isRequestAllowed (default-deny)', () => {
     // And the other scopes never grant ingest.
     expect(isRequestAllowed(READ, 'POST', '/api/climate/ingest')).toBe(false);
     expect(isRequestAllowed(BOTH, 'POST', '/api/climate/ingest')).toBe(false);
+  });
+
+  test('lights scope reaches no route: a controller is managed from a signed-in session', () => {
+    const LIGHTS = ['lights'];
+    expect(SCOPE_ALLOWLIST.lights).toEqual([]);
+    for (const [method, path] of [
+      ['GET', '/api/lights/controllers'],
+      ['POST', '/api/lights/controllers'],
+      ['PUT', `/api/lights/controllers/${oid}`],
+      ['DELETE', `/api/lights/controllers/${oid}`],
+      ['POST', '/api/climate/ingest'],
+      ['GET', '/api/stats/overview'],
+      ['GET', '/api/cellars'],
+      ['GET', '/api/racks'],
+      ['GET', '/api/events/stream'],
+      ['POST', '/api/mcp'],
+      ['GET', '/api/users/me/export'],
+    ]) {
+      expect([method, path, isRequestAllowed(LIGHTS, method, path)]).toEqual([method, path, false]);
+    }
+    // And no other scope reaches the controller routes.
+    for (const scope of ['read', 'consume', 'write', 'climate']) {
+      expect(isRequestAllowed([scope], 'GET', '/api/lights/controllers')).toBe(false);
+      expect(isRequestAllowed([scope], 'POST', '/api/lights/controllers')).toBe(false);
+      expect(isRequestAllowed([scope], 'DELETE', `/api/lights/controllers/${oid}`)).toBe(false);
+    }
   });
 
   test('POST /api/mcp is granted by read AND consume — per-tool authz lives inside the MCP registry', () => {
@@ -649,13 +676,15 @@ describe('authenticateApiToken', () => {
 });
 
 describe('self-revoke (DELETE /api/tokens/self) is reachable by every scope, and nothing else under /api/tokens is', () => {
-  test.each([['read'], ['consume'], ['write'], ['climate']])('scope %s may revoke its own token', (scope) => {
+  // A device token passes this allowlist too; the route itself then refuses
+  // it (routes/tokens.js), because a device is retired with its device row.
+  test.each([['read'], ['consume'], ['write'], ['climate'], ['lights']])('scope %s may revoke its own token', (scope) => {
     expect(isRequestAllowed([scope], 'DELETE', '/api/tokens/self')).toBe(true);
     expect(isRequestAllowed([scope], 'DELETE', '/api/tokens/self/')).toBe(true);
   });
 
   test('the token list, another token by id, and creating tokens stay session-only', () => {
-    for (const scope of ['read', 'consume', 'write', 'climate']) {
+    for (const scope of ['read', 'consume', 'write', 'climate', 'lights']) {
       expect(isRequestAllowed([scope], 'GET', '/api/tokens')).toBe(false);
       expect(isRequestAllowed([scope], 'DELETE', `/api/tokens/${'a'.repeat(24)}`)).toBe(false);
       expect(isRequestAllowed([scope], 'DELETE', '/api/tokens/selfish')).toBe(false);
