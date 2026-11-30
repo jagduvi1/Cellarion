@@ -4,12 +4,14 @@
  * routes/lights.test.js pins every refusal through HTTP. This suite keeps the
  * two things a second caller of the same functions relies on: the result is
  * always { error: { status, message, … } } or the plain answer, never a
- * throw for a refusal; and each function writes its own audit row, saying who
- * called it when a caller names itself (`via`).
+ * throw for a refusal; and each function that changes stored data writes its
+ * own audit row, saying who called it when a caller names itself (`via`).
+ * The test pattern changes nothing stored and writes none.
  */
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./eventBus', () => ({ dropToken: jest.fn() }));
+jest.mock('./lightBus', () => ({ isConnected: jest.fn(() => false), setFrame: jest.fn(), dropController: jest.fn() }));
 jest.mock('../utils/cellarAccess', () => ({ getCellarRole: jest.fn(() => 'owner') }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
@@ -32,7 +34,8 @@ jest.mock('../models/LightController', () => ({
 const User = require('../models/User');
 const LightController = require('../models/LightController');
 const { logAudit } = require('./audit');
-const { listControllers, createController, updateController, removeController } = require('./lightControllerOps');
+const lightBus = require('./lightBus');
+const { listControllers, createController, updateController, removeController, testController } = require('./lightControllerOps');
 
 const OID = 'a'.repeat(24);
 const REQ = { ip: '203.0.113.7' };
@@ -61,6 +64,10 @@ test('a refusal is an answer, not a throw: status, the English and the code', as
   expect(await removeController({ req: REQ }, 'u1', 'not-an-id')).toEqual({
     error: { status: 404, message: 'Light controller not found', code: 'lights_controller_not_found' },
   });
+  LightController.findOne.mockReturnValue(found(controller()));
+  expect(await testController({ req: REQ }, 'u1', OID)).toEqual({
+    error: { status: 409, message: 'The light controller is not connected right now.', code: 'lights_controller_not_connected' },
+  });
   expect(logAudit).not.toHaveBeenCalled();
 });
 
@@ -76,6 +83,25 @@ test('the list is the caller\'s only and carries the cap', async () => {
   expect(LightController.find).toHaveBeenCalledWith({ user: 'u1' });
   expect(result.maxControllers).toBe(5);
   expect(result.controllers.map((c) => c.name)).toEqual(['Cellar rack']);
+  expect(result.controllers[0].connected).toBe(false);
+});
+
+test('the test pattern goes to the light store and is answered with the frame sent; nothing is audited', async () => {
+  LightController.findOne.mockReturnValue(found(controller({ outputs: [{ leds: 60, kind: 'rgb' }] })));
+  lightBus.isConnected.mockReturnValueOnce(true);
+  lightBus.setFrame.mockImplementation((id, { layers, ttlS }) => ({ frame: { rev: 7, ttl: ttlS, layers } }));
+
+  const result = await testController({ req: REQ, via: 'mcp' }, 'u1', OID);
+
+  expect(result).toEqual({ frame: { rev: 7, ttl: 30, layers: [{ color: '00FF40', effect: 'pulse', level: 100, leds: [[0, 0, 3]] }] } });
+  expect(logAudit).not.toHaveBeenCalled();
+});
+
+test('a test pattern that would break the protocol is a bug, thrown, never sent quietly', async () => {
+  LightController.findOne.mockReturnValue(found(controller()));
+  lightBus.isConnected.mockReturnValueOnce(true);
+  lightBus.setFrame.mockReturnValueOnce({ problems: ['ttl must be 1 to 3600 seconds'] });
+  await expect(testController({ req: REQ }, 'u1', OID)).rejects.toThrow(/broke the lights protocol/);
 });
 
 describe('each function writes its own audit row, with the request it was given', () => {

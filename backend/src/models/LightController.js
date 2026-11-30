@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { LIMITS } = require('../utils/lightFrames');
 
 // A light controller: a small device on the owner's network (an ESP32 with
 // LED strips behind the bottles, or any client that speaks the same protocol)
@@ -9,19 +10,23 @@ const mongoose = require('mongoose');
 // device has its climate token (models/ClimateDevice). The token is minted
 // with the controller and ends with it (services/lightControllerOps).
 //
-// firmware, outputs, budgetMa, lastRssi and lastSeenAt are what the device
-// says about itself. No person types them in: how long a strip is and how
-// much current it may draw are facts of the physical build, so the device is
-// their one source and Cellarion only keeps the last report to show it.
+// firmware, outputs, budgetMa and lastRssi are what the device says about
+// itself in its status report, lastSeenAt when Cellarion last heard from it
+// (routes/lightsDevice.js). No person types them in: how long a strip is and
+// how much current it may draw are facts of the physical build, so the device
+// is their one source and Cellarion only keeps the last report to show it.
 
 const MAX_CONTROLLERS_PER_USER = Math.max(1, parseInt(process.env.LIGHTS_MAX_CONTROLLERS_PER_USER, 10) || 5);
 // One controller drives at most this many strips, and this many LEDs on all
-// of them together. Both are limits of the lights protocol, not of one board.
-const MAX_OUTPUTS = 8;
-const MAX_LEDS = 2048;
+// of them together. Both are limits of the lights protocol (utils/lightFrames),
+// not of one board.
+const MAX_OUTPUTS = LIMITS.outputs;
+const MAX_LEDS = LIMITS.leds;
 // rgb: three colours for each LED; rgbw: a white LED beside them.
 const OUTPUT_KINDS = ['rgb', 'rgbw'];
 const NAME_MAX = 100;
+const FIRMWARE_MAX = 100;
+const MAX_BUDGET_MA = 100000;
 
 const outputSchema = new mongoose.Schema({
   leds: { type: Number, required: true, min: 1, max: MAX_LEDS },
@@ -56,7 +61,7 @@ const lightControllerSchema = new mongoose.Schema({
     required: true,
     unique: true,
   },
-  firmware: { type: String, trim: true, maxlength: 100, default: '' },
+  firmware: { type: String, trim: true, maxlength: FIRMWARE_MAX, default: '' },
   outputs: {
     type: [outputSchema],
     default: [],
@@ -69,7 +74,7 @@ const lightControllerSchema = new mongoose.Schema({
     ],
   },
   // The most current the device lets its strips draw, in mA.
-  budgetMa: { type: Number, min: 0, max: 100000, default: null },
+  budgetMa: { type: Number, min: 0, max: MAX_BUDGET_MA, default: null },
   lastRssi: { type: Number, default: null },
   lastSeenAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
@@ -81,3 +86,5 @@ module.exports.MAX_OUTPUTS = MAX_OUTPUTS;
 module.exports.MAX_LEDS = MAX_LEDS;
 module.exports.OUTPUT_KINDS = OUTPUT_KINDS;
 module.exports.NAME_MAX = NAME_MAX;
+module.exports.FIRMWARE_MAX = FIRMWARE_MAX;
+module.exports.MAX_BUDGET_MA = MAX_BUDGET_MA;

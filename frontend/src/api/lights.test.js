@@ -3,6 +3,7 @@ import {
   createLightController,
   updateLightController,
   deleteLightController,
+  testLightController,
 } from './lights';
 
 // The api/ modules are the single place URLs and payload shapes live — pages
@@ -42,5 +43,10 @@ describe('api/lights', () => {
   test('deleteLightController DELETEs the controller id', () => {
     deleteLightController(apiFetch, 'lc1');
     expect(apiFetch).toHaveBeenCalledWith('/api/lights/controllers/lc1', { method: 'DELETE' });
+  });
+
+  test('testLightController POSTs to the controller\'s test, with no body', () => {
+    testLightController(apiFetch, 'lc1');
+    expect(apiFetch).toHaveBeenCalledWith('/api/lights/controllers/lc1/test', { method: 'POST' });
   });
 });

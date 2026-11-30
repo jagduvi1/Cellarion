@@ -2,7 +2,8 @@
  * Light controllers — the ONE implementation behind REST /api/lights/controllers
  * (routes/lights.js). A controller is a device that shows light in a cellar
  * (models/LightController); adding one mints its lights-scoped API token, and
- * removing it ends that token.
+ * removing it ends that token. What a controller shows, and whether it is
+ * connected, lives in memory (services/lightBus).
  *
  * Returns { error: { status, message, code?, …fields } } | { …result } like
  * wishlistOps. `code` is set where the REST answer carries an error code.
@@ -17,8 +18,13 @@ const { stripHtml } = require('../utils/sanitize');
 const { errorBody } = require('../config/errorCodes');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
+const lightBus = require('./lightBus');
 
 const { MAX_CONTROLLERS_PER_USER, NAME_MAX } = LightController;
+
+// The test pattern: the first LEDs of each strip pulse green for half a
+// minute, long enough to walk to the rack and look.
+const TEST_PATTERN = Object.freeze({ color: '00FF40', leds: 3, ttlS: 30 });
 
 const err = (status, message, extra = {}) => ({ error: { status, message, ...extra } });
 // A refusal with a listed code (config/errorCodes.js), so the app can show it
@@ -54,6 +60,8 @@ function controllerView(controller, cellar = controller.cellar) {
     budgetMa: controller.budgetMa ?? null,
     lastSeenAt: controller.lastSeenAt ?? null,
     lastRssi: controller.lastRssi ?? null,
+    // A stream is open right now (services/lightBus).
+    connected: lightBus.isConnected(controller._id),
     createdAt: controller.createdAt,
   };
 }
@@ -192,10 +200,40 @@ async function removeController({ req, via }, userId, id) {
 
   await ApiToken.updateOne({ _id: controller.token }, { $set: { revokedAt: new Date() } });
   eventBus.dropToken(controller.token);
+  lightBus.dropController(controller._id);
   await controller.deleteOne();
 
   logAudit(req, 'lights.controller.deleted', { type: 'lightController', id: controller._id }, { ...viaDetail(via), name: controller.name });
   return { message: 'Light controller removed' };
 }
 
-module.exports = { listControllers, createController, updateController, removeController };
+// Every strip the controller reported; the first one when it has reported
+// none yet (a device may connect before it sends its status). A strip shorter
+// than the pattern lights what it has.
+function testPatternLayers(outputs) {
+  const strips = outputs && outputs.length ? outputs : [{ leds: TEST_PATTERN.leds }];
+  return [{
+    color: TEST_PATTERN.color,
+    effect: 'pulse',
+    level: 100,
+    leds: strips.map((strip, output) => [output, 0, Math.min(TEST_PATTERN.leds, strip.leds || TEST_PATTERN.leds)]),
+  }];
+}
+
+/**
+ * Show the test pattern on a connected controller: the first three LEDs of
+ * each strip pulse green for 30 seconds. A frame is not stored data, so
+ * there is no audit row.
+ * REST: POST /api/lights/controllers/:id/test. Returns { frame }: what was sent.
+ */
+async function testController(_ctx, userId, id) {
+  const controller = await findOwn(userId, id);
+  if (!controller) return notFound();
+  if (!lightBus.isConnected(controller._id)) return coded(409, errorBody('lights_controller_not_connected'));
+  const { frame, problems } = lightBus.setFrame(controller._id, { layers: testPatternLayers(controller.outputs), ttlS: TEST_PATTERN.ttlS });
+  // The pattern keeps to the protocol by construction; a problem here is a bug.
+  if (problems) throw new Error(`The test pattern broke the lights protocol: ${problems.join('; ')}`);
+  return { frame };
+}
+
+module.exports = { listControllers, createController, updateController, removeController, testController };

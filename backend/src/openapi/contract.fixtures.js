@@ -6,7 +6,8 @@
  * Two members: `alice` (the caller) owns "Home" with a wine fridge (cabinet)
  * and a grid rack, and is an editor of `bob`'s "Shared" cellar. Bottles cover
  * the states a client meets: placed in each rack type, a free-text place, one
- * waiting on a wine request, drunk and on order. One API token per scope.
+ * waiting on a wine request, drunk and on order. One API token per scope;
+ * the climate and lights tokens belong to a device each.
  */
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -25,6 +26,7 @@ const PersonalDataEntry = require('../models/PersonalDataEntry');
 const Notification = require('../models/Notification');
 const ApiToken = require('../models/ApiToken');
 const ClimateDevice = require('../models/ClimateDevice');
+const LightController = require('../models/LightController');
 const ExchangeRateSnapshot = require('../models/ExchangeRateSnapshot');
 
 const PASSWORD = 'Contract-Test-Passw0rd!';
@@ -154,12 +156,16 @@ async function seedContractData() {
     climate: await token(alice, 'contract climate', ['climate']),
     // A climate token whose device is gone: ingest answers 404.
     climateOrphan: await token(alice, 'contract climate orphan', ['climate']),
+    lights: await token(alice, 'contract lights', ['lights']),
+    // A lights token whose controller is gone: its routes answer 404.
+    lightsOrphan: await token(alice, 'contract lights orphan', ['lights']),
     revoked: await token(alice, 'contract revoked', ['read'], { revokedAt: new Date() }),
     selfRevoke: await token(alice, 'contract self-revoke', ['read']),
     bobRead: await token(bob, 'bob read', ['read']),
     carolRead: await token(carol, 'carol read', ['read']),
   };
   await ClimateDevice.create({ user: alice._id, name: 'Fridge sensor', token: tokens.climate.doc._id, cellar: home._id });
+  const rackLights = await LightController.create({ user: alice._id, name: 'Rack lights', token: tokens.lights.doc._id, cellar: home._id });
 
   return {
     users: { alice, bob, carol },
@@ -167,6 +173,7 @@ async function seedContractData() {
     racks: { fridge, grid, wall },
     wines: { red, white },
     bottles: { b1, b2, b3, b4, drunk, ordered, consumable, late, cleared, bobs },
+    controllers: { rackLights },
     tokens,
   };
 }

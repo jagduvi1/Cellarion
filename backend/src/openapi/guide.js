@@ -26,6 +26,7 @@ The stable REST API for **your own Cellarion data**: your cellars and the ones s
 | Something that should react when the cellar changes | The **event stream**, \`GET /api/events/stream\`, then refetch |
 | An AI assistant (Claude, ChatGPT and others) | **MCP**: see [Connect an AI assistant](/connect-ai) |
 | A temperature or humidity sensor | **Climate ingest**, \`POST /api/climate/ingest\` |
+| A light controller: LED strips behind the bottles | **Cellar lights**, \`GET /api/lights/stream\` (experimental; see *Building a light client*) |
 
 The API gives you your own data. It does not expose Cellarion's AI features (label scanning, enrichment, the cellar chat); those stay in the app, and nothing in this reference spends AI credits.
 
@@ -64,6 +65,7 @@ Send the token in the \`Authorization\` header: \`Authorization: Bearer cel_…\
 | \`read\` | Reading your cellars and the ones shared with you: bottles, racks, personal fields, statistics, notifications, and the event stream |
 | \`consume\` | Taking bottles out of the cellar |
 | \`climate\` | Posting sensor readings. Device tokens get it when you add a climate device in the app |
+| \`lights\` | A light controller's own stream, frame and status report, nothing else. Device tokens get it when you add a light controller in the app. Experimental |
 | \`write\` | Moving a bottle to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust |
 
 A request outside the token's scopes answers \`403\`. An unknown or revoked token answers \`401\`.
@@ -98,9 +100,22 @@ Every answer carries \`RateLimit-Limit\`, \`RateLimit-Remaining\`, \`RateLimit-R
 
 \`GET /api/events/stream\` is a Server-Sent Events stream. It sends \`stats_changed\`, \`racks_changed\`, \`notification\` or \`climate\` when your data changes: it says *that* something changed, not what, so refetch what you show. A \`: hb\` comment arrives every 25 seconds; reconnect with backoff after 90 seconds of silence. Authenticate with the \`Authorization\` header (a browser \`EventSource\` cannot send headers; use a client that can).
 
+## Building a light client (experimental)
+
+Cellar lights puts LED strips behind the bottles. A light controller, a small board on the home network or anything else that speaks the protocol, holds one connection to Cellarion and shows what it is told: Cellarion decides what is lit.
+
+1. **Get a token.** Add a controller in the app (*Settings → Light controllers*) and copy the token shown once. It carries only the \`lights\` scope and finds its controller by itself.
+2. **Start dark**, then open \`GET /api/lights/stream\` and keep it open. After \`hello\` comes the current \`frame\`, then a new \`frame\` whenever it changes.
+3. **Show every frame.** Paint the layers in order (a later one wins where two overlap), each range \`[output, first LED, how many]\` in the layer's colour, effect and level. Ignore LEDs you do not have.
+4. **Keep the time yourself.** \`ttl\` counts seconds from when the frame arrives. When it runs out, go dark, with or without a connection.
+5. **Reconnect patiently.** Treat 90 seconds without a byte as a lost connection; wait 1 second, then longer, up to 60 seconds between tries. A new connection with the same token ends the old one.
+6. **Report what you are** with \`POST /api/lights/status\` when you start, when your settings change and a few times a day.
+
+A client that cannot hold a stream reads \`GET /api/lights/frame\` instead. The whole protocol, with its limits, is in [docs/cellar-lights.md](https://github.com/jagduvi1/Cellarion/blob/main/docs/cellar-lights.md).
+
 ## Revoking a token
 
-When a user removes your integration, revoke its token with the token itself: \`DELETE /api/tokens/self\`. Users can also revoke any token under *Settings → API tokens*.
+When a user removes your integration, revoke its token with the token itself: \`DELETE /api/tokens/self\`. Users can also revoke any token under *Settings → API tokens*. A device token (a climate device's or a light controller's) ends when its device is removed in the app.
 
 ## Stability and versioning
 
@@ -111,6 +126,10 @@ What is in this reference is **stable**:
 - A removal or breaking change is announced in the [release notes](https://github.com/jagduvi1/Cellarion/releases) and on this page, its answers carry \`Deprecation\` and \`Sunset\` headers, and it takes effect **no sooner than six months later**.
 - \`GET /api/inventory\` carries a \`schema\` number that changes only with a breaking change.
 - Anything a token can reach that is **not** in this reference is internal and may change without notice. Please don't build on it. If you need something that isn't here, [open an issue](https://github.com/jagduvi1/Cellarion/issues).
+
+### Experimental operations
+
+An operation whose description starts with **Experimental** is the one exception to these promises. It belongs to a feature still in early access and may change, or go away, without the six months' notice while the feature is there. When the feature leaves early access the label goes, and from then on the promises above apply to it. Today that is the three cellar-lights operations.
 
 **Self-hosted servers** update on their owner's schedule, so they can be older than cellarion.app. Read a server's version from \`GET /api/health\`, or treat a \`404\` or \`403\` on a documented endpoint as "not supported on this server" and carry on without it.
 
@@ -225,6 +244,32 @@ function codeSamples(base) {
     ingestClimate: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"readings": [{"channel": "fridge", "type": "temperature", "value": 12.4}]}' \\\n  -H "Authorization: Bearer $CELLARION_DEVICE_TOKEN" "${base}/api/climate/ingest"`),
       python(PY_PLAIN(base, '/api/climate/ingest', { method: 'POST', body: '{"readings": [{"channel": "fridge", "type": "temperature", "value": 12.4}]}' })),
+    ],
+    streamLights: [
+      curl(`curl -N -H "Accept: text/event-stream" \\\n  -H "Authorization: Bearer $CELLARION_DEVICE_TOKEN" "${base}/api/lights/stream"`),
+      python(`import json, urllib.request
+
+req = urllib.request.Request(
+    "${base}/api/lights/stream",
+    headers={"Authorization": "Bearer cel_…", "Accept": "text/event-stream"},
+)
+with urllib.request.urlopen(req, timeout=90) as res:
+    event = None
+    for raw in res:
+        line = raw.decode("utf-8").rstrip("\\r\\n")
+        if line.startswith("event:"):
+            event = line[6:].strip()
+        elif line.startswith("data:") and event == "frame":
+            frame = json.loads(line[5:])
+            print(frame["rev"], frame["ttl"], len(frame["layers"]), "layer(s)")`),
+    ],
+    getLightFrame: [
+      curl(`curl -H "Authorization: Bearer $CELLARION_DEVICE_TOKEN" "${base}/api/lights/frame"`),
+      python(PY_PLAIN(base, '/api/lights/frame')),
+    ],
+    reportLightStatus: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"protocol": 1, "firmware": "1.0.0", "outputs": [{"leds": 300, "kind": "rgb"}], "budgetMa": 500}' \\\n  -H "Authorization: Bearer $CELLARION_DEVICE_TOKEN" "${base}/api/lights/status"`),
+      python(PY_PLAIN(base, '/api/lights/status', { method: 'POST', body: '{"protocol": 1, "firmware": "1.0.0", "outputs": [{"leds": 300, "kind": "rgb"}], "budgetMa": 500}' })),
     ],
     revokeOwnToken: [
       curl(`curl -X DELETE ${H(base)}/api/tokens/self"`),

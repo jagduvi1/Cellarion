@@ -139,6 +139,17 @@ function onDropUser(hook) { dropUserHooks.push(hook); }
 /** Register a hook invoked with (tokenId) whenever dropToken fires. */
 function onDropToken(hook) { dropTokenHooks.push(hook); }
 
+// Other long-lived streams of this process (the light controllers' streams,
+// services/lightBus) share MAX_STREAMS_GLOBAL with the event streams: each
+// store registers a function that says how many it holds open.
+const streamCounters = [];
+/** Count another store's open streams toward the global cap. */
+function addStreamCounter(count) { streamCounters.push(count); }
+/** Every open stream of the process: event streams and the other stores'. */
+function streamsInUse() {
+  return streamCounters.reduce((total, count) => total + count(), totalStreams);
+}
+
 /**
  * Register an open SSE response. tokenId is set when the stream was
  * authenticated by a personal API token, so dropToken() can find it.
@@ -147,7 +158,7 @@ function onDropToken(hook) { dropTokenHooks.push(hook); }
 let lastGlobalCapWarn = 0;
 
 function register(userId, res, tokenId = null) {
-  if (totalStreams >= MAX_STREAMS_GLOBAL) {
+  if (streamsInUse() >= MAX_STREAMS_GLOBAL) {
     // The cap silently degrades every OTHER user to polling — make sure the
     // operator can see it happening (throttled so reconnect storms don't spam).
     if (Date.now() - lastGlobalCapWarn > 60_000) {
@@ -263,6 +274,8 @@ module.exports = {
   addListener,
   onDropUser,
   onDropToken,
+  addStreamCounter,
+  streamsInUse,
   dropUser,
   dropToken,
   closeAll,

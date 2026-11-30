@@ -1,0 +1,151 @@
+# Cellar lights — the device protocol
+
+> **Experimental.** This is the first version. It may change until cellar lights leaves early access; until then nothing here carries the six months' notice of the stable API. When it leaves early access this note says so.
+
+Cellar lights puts LED strips behind the bottles. A **light controller** (a small board on the home network, or any program that speaks this protocol) holds one connection to Cellarion and shows what it is told. Cellarion decides what is lit: the controller knows nothing about racks, bottles or wines. It only shows **frames**.
+
+This note is for someone writing their own controller or client. The same routes are in the API reference at `/developers`, under *Cellar lights*.
+
+## Words
+
+| Word | Meaning |
+|---|---|
+| Controller | One device with one or more LED strips. It belongs to one person and is placed in one cellar. |
+| Output | One strip, numbered from 0. |
+| Frame | Everything one controller must show right now. |
+| Layer | One colour, one effect and one brightness, on a list of ranges. |
+| Range | `[output, first LED, how many]`. LEDs are numbered from 0 on each output. |
+
+## The token
+
+Add a controller in the app under *Settings → Light controllers*. Cellarion shows its token once (`cel_…`). Enter it in the controller and send it on every request:
+
+```
+Authorization: Bearer cel_…
+```
+
+The token carries only the scope `lights` and reaches exactly three requests, the ones below. It cannot read or change anything in a cellar, and it finds its controller by itself: a request never names a controller. Removing the controller in the app ends the token at once and closes its stream.
+
+| Request | What it is for |
+|---|---|
+| `GET /api/lights/stream` | The live connection: frames arrive as they change |
+| `GET /api/lights/frame` | The current frame as one answer, for a client that cannot hold a stream |
+| `POST /api/lights/status` | The controller says what it is |
+
+## The stream
+
+`GET /api/lights/stream` is a long-lived `text/event-stream` (Server-Sent Events):
+
+```
+retry: 5000
+
+event: hello
+data: {"protocol":1,"controller":{"id":"66f0a1b2c3d4e5f6a7b8c90e","name":"Cellar rack"},"heartbeatS":25}
+
+event: frame
+data: {"rev":41,"ttl":0,"layers":[]}
+
+event: frame
+data: {"rev":42,"ttl":180,"layers":[{"color":"00FF40","effect":"pulse","level":100,"leds":[[0,12,3]]}]}
+
+: hb
+```
+
+- After `hello` comes the current frame, then a new `frame` every time it changes, also when its time runs out.
+- `: hb` is a comment, sent every 25 seconds (`heartbeatS`). When nothing at all has arrived for **90 seconds**, treat the connection as lost.
+- **Reconnect patiently**: wait 1 second, then double the wait each time, up to 60 seconds. A Wi-Fi far from the router drops often; that is normal.
+- **One stream for each controller.** A new connection with the same token ends the old one. So a half-dead connection never blocks a reconnect, and two devices must never share a token.
+- Cellarion closes a stream after 24 hours, and when the token ends. Reconnect as usual.
+- A server that holds as many live connections as it can answers `429` with `Retry-After: 60`. Wait that long.
+- Ignore event names you do not know.
+
+## The frame
+
+```json
+{
+  "rev": 42,
+  "ttl": 180,
+  "layers": [
+    { "color": "FF8000", "effect": "steady", "level": 25,  "leds": [[0, 57, 3], [0, 63, 3]] },
+    { "color": "00FF40", "effect": "pulse",  "level": 100, "leds": [[0, 12, 3]] }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `rev` | A counter for logs. Show every frame you get: the number starts again when the server restarts. |
+| `ttl` | Seconds the frame stays on, counted **from when it arrives**. Never a clock time: a small board has no clock until it asks for one. |
+| `layers` | Painted in order; a later layer wins where two overlap. An empty list is dark. |
+| `color` | Red, green and blue as six hex digits. Turn it into what your strip needs (colour order, a white LED). |
+| `effect` | `steady`, `pulse` (a slow breath) or `blink` (on and off). Show an effect you do not know as `steady`. |
+| `level` | Brightness of the layer, 1 to 100. You may dim further (your own top brightness, your power budget), never go above it. |
+| `leds` | Ranges `[output, first LED, how many]`. Ignore LEDs you do not have. |
+
+**Limits.** A frame never has more than 8 outputs, 2,048 LEDs, 32 layers, 1,024 ranges or 16 kB of JSON, and `ttl` is at most 3,600. Size your buffers by them.
+
+**How to show a frame**
+
+1. Start dark. Nothing is lit until a frame arrives.
+2. Show every frame as it comes, without flicker between the old and the new one.
+3. When `ttl` runs out, go dark by yourself, with or without a connection. A dark frame (`"ttl": 0, "layers": []`) also arrives on the stream when the time is up, but do not wait for it.
+4. Keep your power budget: add up what a frame would draw and dim it until it fits.
+
+The exact timing of `pulse` and `blink` is not part of this first version.
+
+**How it may grow.** Fields are only added, never renamed. Ignore fields you do not know, in the frame and in each layer.
+
+## The frame as one answer
+
+`GET /api/lights/frame` answers the same frame as JSON, with `ttl` as the seconds left from now. It is for a script, a home-automation rule or `curl` while testing. It is limited to 60 requests for each controller in 15 minutes: hold the stream when you can.
+
+## The status report
+
+`POST /api/lights/status` tells Cellarion what the controller is:
+
+```json
+{ "protocol": 1, "firmware": "1.0.0", "outputs": [{ "leds": 300, "kind": "rgb" }], "budgetMa": 500, "rssi": -61, "uptimeS": 5400 }
+```
+
+| Field | Meaning |
+|---|---|
+| `protocol` | The protocol version you speak: 1. |
+| `firmware` | Your name and version, at most 100 characters. |
+| `outputs` | Your strips, by output number: `leds` (1 to 2,048) and `kind` (`rgb`, or `rgbw` for a strip with a white LED). At most 8 strips and 2,048 LEDs together. |
+| `budgetMa` | The most current you let the strips draw, in mA. |
+| `rssi` | Your Wi-Fi signal in dBm. |
+| `uptimeS` | Seconds since you started. Not kept. |
+
+- Send it when you start, when your settings change, and a few times a day. It is limited to 30 reports for each controller in 15 minutes.
+- Every field is optional. A field you send replaces the stored one; a field you leave out keeps its value. Fields Cellarion does not know are ignored.
+- The answer is `{ "ok": true }`. A report that breaks a limit answers `400` with `code: "lights_status_invalid"` and the `problems` listed, and nothing of it is kept.
+- Cellarion keeps the firmware, the strips, the budget, the signal and when it last heard from the controller, and shows them in *Settings*. The strips tell it how long each output is. It keeps no address of the device.
+
+## Answers that are not 200
+
+| Status | Means | What to do |
+|---|---|---|
+| `401` | No token, or the token ended (the controller was removed) | Stop and ask for a new token. Retrying does not help. |
+| `403` | Not a controller's token: a token of another scope, or a signed-in session (that answer carries `code: lights_device_token_required`) | Use the controller's own token. |
+| `404` | No controller belongs to this token (`code: lights_controller_not_found`) | As for `401`. |
+| `400` | A status report that breaks a limit (`code: lights_status_invalid`) | Fix the report. |
+| `429` | Too many requests, or the server is full | Wait `Retry-After` seconds. |
+
+## What Cellarion keeps
+
+The controller and what it last reported are stored with the account: they are in the data export and are deleted with it. A frame and the open connection are held only in the server's memory. After a restart the lights stay as they are until `ttl` runs out, and the controller reconnects to a dark frame.
+
+## What lights up so far
+
+A controller can be added, connected and tested: *Test lights* in Settings makes the first three LEDs of every strip pulse green for 30 seconds. Lighting a bottle's place is not there yet.
+
+## Key files
+
+| Concept | File |
+|---|---|
+| The frame, its limits and effects | `backend/src/utils/lightFrames.js` |
+| Frames and streams in memory | `backend/src/services/lightBus.js` |
+| The three device routes | `backend/src/routes/lightsDevice.js` |
+| The controller and its stored report | `backend/src/models/LightController.js` |
+| Adding, removing and testing a controller | `backend/src/services/lightControllerOps.js`, `backend/src/routes/lights.js` |
+| The API reference entries | `backend/src/openapi/lights.js` |

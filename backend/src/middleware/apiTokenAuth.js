@@ -37,7 +37,8 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  * (GET /api/openapi.json, cellarion.app/developers); openapi/allowlist.test.js
  * fails when a rule here and the document disagree.
  *
- * Scopes (docs/ha-push-events.md §3; climate: docs/climate-monitoring.md):
+ * Scopes (docs/ha-push-events.md §3; climate: docs/climate-monitoring.md;
+ * lights: docs/cellar-lights.md):
  *   read    — the GETs the Home Assistant integration uses: stats, cellars,
  *             bottles, notifications, the rack list (summary form only),
  *             the SSE event stream, the inventory, and /auth/whoami
@@ -50,9 +51,10 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             one. Every other write is an MCP write tool behind POST /api/mcp.
  *   climate — POST /api/climate/ingest only: the sensor-device credential.
  *             A leaked device token can post readings and nothing else.
- *   lights  — a light controller's credential (models/LightController). It
- *             reaches no route: the controller is managed from a signed-in
- *             session under /api/lights.
+ *   lights  — a light controller's credential (models/LightController):
+ *             its stream, its frame and its status report
+ *             (routes/lightsDevice.js), nothing else. The controller itself
+ *             is managed from a signed-in session under /api/lights.
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -120,7 +122,13 @@ const SCOPE_ALLOWLIST = {
   climate: [
     { method: 'POST', pattern: /^\/api\/climate\/ingest$/ },
   ],
-  lights: [],
+  // Exact-anchored: a leaked controller token reads what that controller
+  // shows and describes it, and can never reach a cellar.
+  lights: [
+    { method: 'GET', pattern: /^\/api\/lights\/stream$/ },
+    { method: 'GET', pattern: /^\/api\/lights\/frame$/ },
+    { method: 'POST', pattern: /^\/api\/lights\/status$/ },
+  ],
 };
 
 /**

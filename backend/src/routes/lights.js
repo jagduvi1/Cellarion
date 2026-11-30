@@ -2,7 +2,7 @@ const express = require('express');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const asyncHandler = require('../utils/asyncHandler');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
-const { listControllers, createController, updateController, removeController } = require('../services/lightControllerOps');
+const { listControllers, createController, updateController, removeController, testController } = require('../services/lightControllerOps');
 
 // Cellar lights: the light controllers of the signed-in user. Each route is a
 // thin wrapper over services/lightControllerOps. Open to every member: the
@@ -10,7 +10,8 @@ const { listControllers, createController, updateController, removeController } 
 //
 // Signed-in sessions only. No route here is in the API-token allowlist
 // (middleware/apiTokenAuth.js), so no token, a controller's own included, can
-// list, add or remove controllers.
+// list, add, remove or test controllers. A controller's own routes (its
+// stream, frame and status) are routes/lightsDevice.js, mounted first.
 
 const router = express.Router();
 router.use(requireAuth);
@@ -43,6 +44,12 @@ router.put('/controllers/:id', asyncHandler(async (req, res) => {
 // DELETE /api/lights/controllers/:id — also ends the controller's token
 router.delete('/controllers/:id', asyncHandler(async (req, res) => {
   send(res, await removeController({ req }, req.user.id, req.params.id));
+}));
+
+// POST /api/lights/controllers/:id/test → { frame } — the test pattern for 30
+// seconds; 409 when the controller is not connected.
+router.post('/controllers/:id/test', asyncHandler(async (req, res) => {
+  send(res, await testController({ req }, req.user.id, req.params.id));
 }));
 
 module.exports = router;

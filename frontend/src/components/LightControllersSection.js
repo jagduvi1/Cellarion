@@ -5,14 +5,15 @@ import { useFeature } from '../utils/featureFlags';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
-import { listLightControllers, createLightController, updateLightController, deleteLightController } from '../api/lights';
+import { listLightControllers, createLightController, updateLightController, deleteLightController, testLightController } from '../api/lights';
 import { listCellars } from '../api/cellars';
 
 // Light controllers (Settings card): the devices that drive LED strips behind
 // the bottles. Adding one mints its own access token (password-confirmed,
 // plaintext shown once), as ClimateDevicesSection does for a sensor. What a
-// controller says about itself (firmware, LEDs, when it was last seen) is
-// shown as reported; none of it is edited here.
+// controller says about itself (its strips, firmware and power budget, when
+// it was last seen) is shown as reported; none of it is edited here. While a
+// controller is connected, "Test lights" makes the start of each strip pulse.
 //
 // Early access (flag cellarLights): without it the card is not rendered and
 // nothing is fetched.
@@ -50,6 +51,10 @@ function LightControllers() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Test lights
+  const [testingId, setTestingId] = useState(null);
+  const [testNotice, setTestNotice] = useState(null);
+
   // The latest list request wins; one that answers after a newer one was
   // sent, or after the card is gone, is dropped.
   const listSeq = useRef(0);
@@ -77,10 +82,24 @@ function LightControllers() {
     return () => { listSeq.current += 1; };
   }, [load]);
 
+  // A controller is connected from its own set-up page, usually in another
+  // tab or on a phone: read the list again when this page is shown again, so
+  // "Connected" appears without a reload.
+  useEffect(() => {
+    const onShown = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onShown);
+    return () => document.removeEventListener('visibilitychange', onShown);
+  }, [load]);
+
   // The cellar list only fills the dropdown of the two dialogs, which most
   // visitors of Settings never open: fetch it when a dialog first opens.
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    // Set here as well as cleared: StrictMode runs the cleanup and then the
+    // effect again, and a ref only cleared would stay false for good.
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   const cellarsLoaded = useRef(false);
   const ensureCellars = useCallback(() => {
     if (cellarsLoaded.current) return;
@@ -179,6 +198,30 @@ function LightControllers() {
     }
   };
 
+  const handleTest = async (controller) => {
+    setTestingId(controller.id);
+    setTestNotice(null);
+    setListError(null);
+    try {
+      const res = await testLightController(apiFetch, controller.id);
+      const data = await res.json().catch(() => null);
+      if (!alive.current) return;
+      if (!res.ok) {
+        const reason = messageForResponse(res, data, undefined, t);
+        // It went away since the list was read: show it as it is now (a list
+        // that reads well clears the card's error), then say why.
+        if (res.status === 409) await load();
+        if (alive.current) setListError(reason);
+        return;
+      }
+      setTestNotice(t('settings.lightControllers.testSent', 'The first three LEDs of each strip on "{{name}}" pulse green for 30 seconds.', { name: controller.name }));
+    } catch (err) {
+      if (alive.current) setListError(friendlyError(err, t));
+    } finally {
+      if (alive.current) setTestingId(null);
+    }
+  };
+
   // A controller may be placed where its owner may edit, so a cellar that is
   // only shared for viewing is not offered. One already chosen stays listed.
   const cellarSelect = (value, onChange, id) => (
@@ -188,14 +231,24 @@ function LightControllers() {
     </select>
   );
 
-  // What the device has said about itself, or that it has not connected yet.
+  // Whether the device is connected now, and what it has said about itself.
   const reported = (controller) => {
-    if (!controller.lastSeenAt) return t('settings.lightControllers.notConnected', 'Not connected yet');
-    const leds = (controller.outputs || []).reduce((sum, o) => sum + (o.leds || 0), 0);
+    let state = t('settings.lightControllers.notConnected', 'Not connected yet');
+    if (controller.connected) state = t('settings.lightControllers.connected', 'Connected');
+    else if (controller.lastSeenAt) state = t('settings.lightControllers.lastSeen', 'Last seen {{when}}', { when: new Date(controller.lastSeenAt).toLocaleString() });
+    const strips = controller.outputs || [];
+    const leds = strips.reduce((sum, o) => sum + (o.leds || 0), 0);
+    let ledText = null;
+    if (strips.length > 1) {
+      ledText = t('settings.lightControllers.ledsOnStrips', { count: strips.length, leds, defaultValue: `${leds} LEDs on ${strips.length} strips` });
+    } else if (leds > 0) {
+      ledText = t('settings.lightControllers.leds', { count: leds, defaultValue: leds === 1 ? '1 LED' : `${leds} LEDs` });
+    }
     return [
-      t('settings.lightControllers.lastSeen', 'Last seen {{when}}', { when: new Date(controller.lastSeenAt).toLocaleString() }),
-      leds > 0 ? t('settings.lightControllers.leds', { count: leds, defaultValue: leds === 1 ? '1 LED' : `${leds} LEDs` }) : null,
+      state,
+      ledText,
       controller.firmware ? t('settings.lightControllers.firmware', 'Firmware {{version}}', { version: controller.firmware }) : null,
+      controller.budgetMa != null ? t('settings.lightControllers.budget', 'Power budget {{ma}} mA', { ma: controller.budgetMa }) : null,
     ].filter(Boolean).join(' · ');
   };
 
@@ -209,13 +262,14 @@ function LightControllers() {
       </p>
 
       {listError && <div className="alert alert-error">{listError}</div>}
+      {testNotice && <div className="alert alert-success" role="status">{testNotice}</div>}
 
       {controllers.length === 0 ? (
         <p className="settings-hint">{t('settings.lightControllers.empty', 'No light controllers yet.')}</p>
       ) : (
         <ul className="api-token-list">
           {controllers.map((controller) => (
-            <li key={controller.id} className="api-token-row">
+            <li key={controller.id} className="api-token-row api-token-row--three">
               <div className="api-token-info">
                 <strong>{controller.name}</strong>
                 <span className="api-token-meta">
@@ -224,6 +278,15 @@ function LightControllers() {
                   {reported(controller)}
                 </span>
               </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={() => handleTest(controller)}
+                disabled={!controller.connected || testingId !== null}
+                title={controller.connected ? undefined : t('settings.lightControllers.testNeedsConnection', 'The controller must be connected to test its lights.')}
+              >
+                {testingId === controller.id ? t('settings.lightControllers.testingBtn', 'Testing…') : t('settings.lightControllers.testBtn', 'Test lights')}
+              </button>
               <button type="button" className="btn btn-secondary btn-small" onClick={() => openEdit(controller)}>
                 {t('settings.lightControllers.editBtn', 'Edit')}
               </button>

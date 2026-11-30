@@ -61,6 +61,11 @@ const ERROR_CODES = {
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',
   lights_cellar_not_found: 'That cellar was not found, or you may not edit it.',
   lights_controller_not_found: 'Light controller not found',
+  lights_controller_not_connected: 'The light controller is not connected right now.',
+  // Cellar lights: the device routes (/api/lights/stream, /frame, /status)
+  lights_device_token_required: 'This route is for a light controller: send its own token.',
+  lights_status_invalid: 'The status report does not fit the protocol.',
+  lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

@@ -231,10 +231,24 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(BOTH, 'POST', '/api/climate/ingest')).toBe(false);
   });
 
-  test('lights scope reaches no route: a controller is managed from a signed-in session', () => {
+  test('lights scope reaches its controller\'s stream, frame and status report, and nothing else', () => {
     const LIGHTS = ['lights'];
-    expect(SCOPE_ALLOWLIST.lights).toEqual([]);
+    expect(SCOPE_ALLOWLIST.lights).toHaveLength(3);
     for (const [method, path] of [
+      ['GET', '/api/lights/stream'],
+      ['GET', '/api/lights/frame'],
+      ['POST', '/api/lights/status'],
+      ['GET', '/api/lights/Stream/'],
+    ]) {
+      expect([method, path, isRequestAllowed(LIGHTS, method, path)]).toEqual([method, path, true]);
+    }
+    for (const [method, path] of [
+      ['POST', '/api/lights/stream'],
+      ['POST', '/api/lights/frame'],
+      ['GET', '/api/lights/status'],
+      ['GET', '/api/lights/stream/x'],
+      ['GET', '/api/lights/frames'],
+      ['POST', `/api/lights/controllers/${oid}/test`],
       ['GET', '/api/lights/controllers'],
       ['POST', '/api/lights/controllers'],
       ['PUT', `/api/lights/controllers/${oid}`],
@@ -249,11 +263,15 @@ describe('isRequestAllowed (default-deny)', () => {
     ]) {
       expect([method, path, isRequestAllowed(LIGHTS, method, path)]).toEqual([method, path, false]);
     }
-    // And no other scope reaches the controller routes.
+    // And no other scope reaches the controller routes or the device routes.
     for (const scope of ['read', 'consume', 'write', 'climate']) {
       expect(isRequestAllowed([scope], 'GET', '/api/lights/controllers')).toBe(false);
       expect(isRequestAllowed([scope], 'POST', '/api/lights/controllers')).toBe(false);
       expect(isRequestAllowed([scope], 'DELETE', `/api/lights/controllers/${oid}`)).toBe(false);
+      expect(isRequestAllowed([scope], 'POST', `/api/lights/controllers/${oid}/test`)).toBe(false);
+      expect(isRequestAllowed([scope], 'GET', '/api/lights/stream')).toBe(false);
+      expect(isRequestAllowed([scope], 'GET', '/api/lights/frame')).toBe(false);
+      expect(isRequestAllowed([scope], 'POST', '/api/lights/status')).toBe(false);
     }
   });
 

@@ -450,15 +450,52 @@ describeWithMongo('public API contract', () => {
     await expectContract('ingestClimate', 404, { token: 'climateOrphan', body: { readings: [{ channel: 'a', type: 'temperature', value: 10 }] } });
   });
 
+  test('cellar lights: the stream, the frame and the status report, with the controller\'s own token only', async () => {
+    const LightController = require('../models/LightController');
+    const controllerId = String(world.controllers.rackLights._id);
+
+    const stream = await expectContract('streamLights', 200, { token: 'lights', headers: { Accept: 'text/event-stream' }, stream: true });
+    expect(stream.body.startsWith('retry: 5000\n\nevent: hello\n')).toBe(true);
+    const hello = JSON.parse(stream.body.match(/event: hello\ndata: (.*)\n/)[1]);
+    expect(hello).toEqual({ protocol: 1, controller: { id: controllerId, name: 'Rack lights' }, heartbeatS: 25 });
+    await expectContract('streamLights', 401, { token: 'revoked' });
+    await expectContract('streamLights', 403, { token: 'read' });
+    await expectContract('streamLights', 404, { token: 'lightsOrphan' });
+
+    const frame = await expectContract('getLightFrame', 200, { token: 'lights' });
+    expect(frame.body).toMatchObject({ ttl: 0, layers: [] });
+    expect(frame.headers['cache-control']).toBe('no-store');
+    await expectContract('getLightFrame', 401, { token: 'revoked' });
+    await expectContract('getLightFrame', 403, { token: 'climate' });
+    await expectContract('getLightFrame', 404, { token: 'lightsOrphan' });
+
+    // What a test firmware sends: the protocol's fields and some of its own.
+    const status = { protocol: 1, firmware: 'contract-1.0', outputs: [{ leds: 145, kind: 'rgb' }], budgetMa: 500, rssi: -70, uptimeS: 60, heap: 215000, ip: '192.0.2.10' };
+    const kept = await expectContract('reportLightStatus', 200, { token: 'lights', body: status });
+    expect(kept.body).toEqual({ ok: true });
+    const stored = await LightController.findById(controllerId).lean();
+    expect(stored).toMatchObject({ firmware: 'contract-1.0', outputs: [{ leds: 145, kind: 'rgb' }], budgetMa: 500, lastRssi: -70 });
+    expect(stored.lastSeenAt).toBeInstanceOf(Date);
+    expect(JSON.stringify(stored)).not.toContain('192.0.2.10');
+
+    const tooMany = await expectContract('reportLightStatus', 400, { token: 'lights', body: { outputs: [{ leds: 2000 }, { leds: 49 }] } });
+    expect(tooMany.body.code).toBe('lights_status_invalid');
+    expect((await LightController.findById(controllerId).lean()).outputs).toEqual([{ leds: 145, kind: 'rgb' }]);
+    await expectContract('reportLightStatus', 401, { token: 'revoked', body: status });
+    await expectContract('reportLightStatus', 403, { token: 'read', body: status });
+    await expectContract('reportLightStatus', 404, { token: 'lightsOrphan', body: status });
+  });
+
   test('images: an unknown thumbnail is a 404', async () => {
     await expectContract('getThumbnail', 404, { params: { folder: 'processed', file: '00000000-aaaa-4bbb-8ccc-dddddddddddd.webp.webp' } });
   });
 
-  test('tokens: a token revokes itself; a climate token cannot', async () => {
+  test('tokens: a token revokes itself; a device token cannot', async () => {
     const res = await expectContract('revokeOwnToken', 200, { token: 'selfRevoke' });
     expect(res.body.id).toBe(String(world.tokens.selfRevoke.doc._id));
     await expectContract('revokeOwnToken', 401, { token: 'selfRevoke' });
     await expectContract('revokeOwnToken', 403, { token: 'climate' });
+    await expectContract('revokeOwnToken', 403, { token: 'lights' });
   });
 
   // Until the sunset a route a token used to reach still answers, announces

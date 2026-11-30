@@ -91,6 +91,7 @@ const bridgeLocalRoute = require('./routes/bridge');
 const eventsRoute = require('./routes/events');
 const climateRoute = require('./routes/climate');
 const lightsRoute = require('./routes/lights');
+const lightsDeviceRoute = require('./routes/lightsDevice');
 const mcpRoute = require('./routes/mcp');
 const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
@@ -204,6 +205,8 @@ app.use('/api/bridge/v1/contributions', express.json({ limit: '700kb' }));
 // A climate post may carry 100 readings (routes/climate INGEST_MAX_READINGS):
 // with timestamps and long channel names that passes 10 kB.
 app.use('/api/climate/ingest', express.json({ limit: '32kb' }));
+// A light controller's status report is a few hundred bytes (routes/lightsDevice).
+app.use('/api/lights/status', express.json({ limit: '4kb' }));
 // SuperAdmin → AI: a prompt save posts the whole prompt, and the longest cap
 // (config/constants PROMPT_MAX_LENGTHS, in characters) passes 10 kB once
 // accents and dashes take two or three bytes each.
@@ -445,6 +448,9 @@ app.use('/api/bridge/v1', bridgeV1Route);
 app.use('/api/bridge', bridgeLocalRoute);
 app.use('/api/events', eventsRoute);
 app.use('/api/climate', climateRoute);
+// The device routes first: the signed-in routes under the same prefix
+// authenticate every request they see (routes/lights.js router.use).
+app.use('/api/lights', lightsDeviceRoute);
 app.use('/api/lights', lightsRoute);
 // OAuth 2.1 authorization server for the MCP connector (DCR + PKCE + token
 // exchange). Mounted BEFORE /api/mcp so /api/mcp/oauth/* resolves here and does

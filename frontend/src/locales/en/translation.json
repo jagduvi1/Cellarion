@@ -167,7 +167,11 @@
       "lights_controller_name_invalid": "Give the light controller a name of at most {{max}} characters.",
       "lights_controller_limit": "An account can have {{max}} light controllers. Remove one to add another.",
       "lights_cellar_not_found": "That cellar was not found, or it is shared with you for viewing only.",
-      "lights_controller_not_found": "This light controller is no longer there."
+      "lights_controller_not_found": "This light controller is no longer there.",
+      "lights_controller_not_connected": "The light controller is not connected right now. Check that it is switched on and on your Wi-Fi, then try again.",
+      "lights_device_token_required": "Only a light controller can use this, with its own token.",
+      "lights_status_invalid": "The light controller sent a status report Cellarion cannot read.",
+      "lights_streams_full": "The server is busy. Try again in a minute."
     }
   },
   "auth": {
@@ -680,10 +684,18 @@
       "copiedBtn": "Copied!",
       "doneBtn": "Done",
       "notConnected": "Not connected yet",
+      "connected": "Connected",
       "lastSeen": "Last seen {{when}}",
       "leds_one": "{{count}} LED",
       "leds_other": "{{count}} LEDs",
+      "ledsOnStrips_one": "{{leds}} LEDs on {{count}} strip",
+      "ledsOnStrips_other": "{{leds}} LEDs on {{count}} strips",
       "firmware": "Firmware {{version}}",
+      "budget": "Power budget {{ma}} mA",
+      "testBtn": "Test lights",
+      "testingBtn": "Testing…",
+      "testNeedsConnection": "The controller must be connected to test its lights.",
+      "testSent": "The first three LEDs of each strip on \"{{name}}\" pulse green for 30 seconds.",
       "editBtn": "Edit",
       "editTitle": "Edit light controller",
       "saveBtn": "Save",
@@ -6443,7 +6455,7 @@
       },
       "cellarLights": {
         "name": "Cellar lights",
-        "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. So far a controller can be added and placed in a cellar; lighting a bottle's place is not there yet.",
+        "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. So far a controller can be added, placed in a cellar, connected and tested; lighting a bottle's place is not there yet.",
         "where": "In Settings, under AI & connections: Light controllers."
       }
     }

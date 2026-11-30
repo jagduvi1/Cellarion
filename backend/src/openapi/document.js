@@ -10,6 +10,11 @@
  * release notes and on /developers, carries Deprecation and Sunset headers,
  * and takes effect no sooner than six months later.
  *
+ * The one exception is an operation whose description starts with
+ * "Experimental" (the cellar-lights operations, openapi/lights.js): it belongs
+ * to a feature in early access and may change until the feature leaves it.
+ * The guide says so to clients under "Experimental operations".
+ *
  * Three tests keep this honest:
  *  - openapi/contract.test.js calls every operation on the real app against
  *    a real MongoDB and validates each answer against the schemas below;
@@ -23,6 +28,7 @@
  */
 
 const { guideMarkdown, codeSamples } = require('./guide');
+const { lightsSection } = require('./lights');
 
 const OBJECT_ID = { type: 'string', pattern: '^[a-f0-9]{24}$', examples: ['66f0c0ffee0123456789abcd'] };
 const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
@@ -81,6 +87,9 @@ const errors = (...codes) => Object.fromEntries(codes.map((c) => [String(c), { $
 }[c]}` }]));
 
 const scope = (s) => [{ apiToken: [s] }];
+
+// Cellar lights: experimental operations, written in openapi/lights.js.
+const lights = lightsSection({ ref, json, ok, errors, scope });
 
 // ── Example ids (fictional) ────────────────────────────────────────────────
 const ID = {
@@ -774,6 +783,8 @@ const schemas = {
     },
   },
 
+  ...lights.schemas,
+
   TokenRevoked: {
     type: 'object',
     required: ['message', 'id', 'name'],
@@ -1117,12 +1128,13 @@ const paths = {
       },
     },
   },
+  ...lights.paths,
   '/api/tokens/self': {
     delete: {
       operationId: 'revokeOwnToken',
       tags: ['Tokens'],
       summary: 'Revoke the token making this request',
-      description: 'Any personal token may revoke itself, whatever its scopes, for example when an integration is removed. Its event streams close too. A climate device token is retired by deleting the device in the app instead (403).',
+      description: 'Any personal token may revoke itself, whatever its scopes, for example when an integration is removed. Its event streams close too. The token of a climate device or a light controller is retired by removing its device in the app instead (403).',
       security: [{ apiToken: [] }],
       responses: {
         200: ok('Revoked.', ref('TokenRevoked'), { message: 'Token revoked', id: ID.token, name: 'Home Assistant' }),
@@ -1199,6 +1211,7 @@ const components = {
         '- `read`: read your cellars, bottles, racks, personal fields, statistics and notifications, and the event stream.',
         '- `consume`: take bottles out of the cellar.',
         '- `climate`: post sensor readings (device tokens, made when you add a climate device).',
+        '- `lights`: a light controller\'s stream, frame and status report, nothing else (device tokens, made when you add a light controller). Experimental.',
         '- `write`: move a bottle to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust.',
         '',
         'A request the token\'s scopes don\'t cover answers 403. A revoked or unknown token answers 401.',
@@ -1248,6 +1261,7 @@ const TAGS = [
   { name: 'Statistics', description: 'Totals and drink-window counts for dashboards.' },
   { name: 'Notifications', description: 'Restock suggestions, drink-window reminders and other notices.' },
   { name: 'Climate sensors', description: 'Temperature and humidity from a sensor in your cellar.' },
+  lights.tag,
   { name: 'Images', description: 'Thumbnails referenced by other answers.' },
   { name: 'Tokens', description: 'The token itself: who it belongs to, and revoking it.' },
   { name: 'Server', description: 'Health, version and this document.' },

@@ -138,6 +138,19 @@ describe('caps', () => {
     expect(eventBus.streamCounts().total).toBe(eventBus.MAX_STREAMS_GLOBAL);
   });
 
+  test('the streams another store holds open count toward the global cap', () => {
+    let lightStreams = eventBus.MAX_STREAMS_GLOBAL - 1;
+    eventBus.addStreamCounter(() => lightStreams);
+    expect(eventBus.streamsInUse()).toBe(eventBus.MAX_STREAMS_GLOBAL - 1);
+    expect(eventBus.register('u1', mockRes()).ok).toBe(true);
+    expect(eventBus.streamsInUse()).toBe(eventBus.MAX_STREAMS_GLOBAL);
+    expect(eventBus.register('u2', mockRes())).toEqual({ ok: false, reason: 'global_cap' });
+    // They are not a user's streams: the per-user count is the bus's own.
+    expect(eventBus.streamCounts()).toEqual({ total: 1, users: 1 });
+    lightStreams -= 1;
+    expect(eventBus.register('u2', mockRes()).ok).toBe(true);
+  });
+
   test('unregister frees capacity and cleans up per-user state', () => {
     const rs = Array.from({ length: eventBus.MAX_STREAMS_PER_USER }, () => mockRes());
     rs.forEach(r => eventBus.register('u1', r));
