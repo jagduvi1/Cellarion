@@ -42,6 +42,7 @@ const { IDENTITY_BLOCKING_CROSS_FIELD_CHECK_IDS, resolveCrossFieldCheck } = requ
 // lazy), so it adds no module tree to the curation queue.
 const { stampPromotedScanRetention } = require('./labelScanAccess');
 const { isValidId } = require('../utils/validation');
+const { logAudit } = require('./audit');
 const { DRAFT_EXCLUDED } = require('./wineVisibility');
 // Not curation work either: a row quarantined as not wine (the Other
 // category) keeps pendingIdentity but never gets an identity completed,
@@ -111,11 +112,17 @@ const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai'];
  * @param {'needs_check'|'needs_identity'} [opts.kind] one half of the queue:
  *   the wines taken from a member's own data that wait for a curator's check
  *   (models/WineDefinition.uncheckedIdentity), OLDEST first, because their
- *   owners are waiting in the order they imported; or the rows with an
- *   incomplete identity only. Omitted: both, newest first.
- * @returns {{ rows, total, pendingTotal, unavailableTotal, uncheckedTotal }}
+ *   owners are waiting in the order they imported — the ones a curator has
+ *   deferred (deferPendingCheck) after all the others, least recently
+ *   deferred first, so a pass from the top reaches wines nobody has tried yet;
+ *   or the rows with an incomplete identity only. Omitted: both, newest first.
+ * @param {boolean} [opts.deferred] true = only the waiting wines a curator
+ *   has deferred, false = only the ones nobody has; omitted = both. What the
+ *   curator who asks the owners works from: the wines the checking pass could
+ *   not settle, each with its reason.
+ * @returns {{ rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal }}
  */
-async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, includeUnavailable = false, kind = null } = {}) {
+async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, includeUnavailable = false, kind = null, deferred = null } = {}) {
   // A private draft is pending too (model invariant) but is NOT curation
   // work — it is hidden from curators until its creator publishes it.
   const filter = { pendingIdentity: true, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED };
@@ -123,14 +130,18 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
   const needsCheck = kind === 'needs_check';
   if (needsCheck) filter.uncheckedIdentity = true;
   else if (kind === 'needs_identity') filter.uncheckedIdentity = { $ne: true };
+  if (deferred === true || deferred === false) filter['checkDeferral.at'] = { $exists: deferred };
   // Literal from the static array, never raw input (CodeQL query-injection
   // rule, the aiBudgetRequests pattern).
   const viaIdx = CREATED_VIA_FILTERS.indexOf(String(createdVia || ''));
   if (viaIdx !== -1) filter.createdVia = CREATED_VIA_FILTERS[viaIdx];
 
-  const [wines, total, pendingTotal, unavailableTotal, uncheckedTotal] = await Promise.all([
+  const WAITING = { pendingIdentity: true, uncheckedIdentity: true, identityUnavailable: { $ne: true }, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED };
+  const [wines, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal] = await Promise.all([
     WineDefinition.find(filter)
-      .sort(needsCheck ? { createdAt: 1, _id: 1 } : { createdAt: -1, _id: -1 })
+      // An ascending sort puts a missing value before every date: the wines
+      // nobody has deferred come first.
+      .sort(needsCheck ? { 'checkDeferral.at': 1, createdAt: 1, _id: 1 } : { createdAt: -1, _id: -1 })
       .skip(offset)
       .limit(limit)
       .populate('country', 'name')
@@ -143,7 +154,8 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
     // still say how many of those there are.
     WineDefinition.countDocuments({ pendingIdentity: true, identityUnavailable: { $ne: true }, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED }),
     WineDefinition.countDocuments({ pendingIdentity: true, identityUnavailable: true, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED }),
-    WineDefinition.countDocuments({ pendingIdentity: true, uncheckedIdentity: true, identityUnavailable: { $ne: true }, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED }),
+    WineDefinition.countDocuments(WAITING),
+    WineDefinition.countDocuments({ ...WAITING, 'checkDeferral.at': { $exists: true } }),
   ]);
 
   const ids = wines.map((w) => w._id);
@@ -232,6 +244,11 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
       // identity is usually complete, and the row leaves the queue only on a
       // fix that sends identityChecked.
       unchecked: w.uncheckedIdentity === true,
+      // A curator's earlier "could not settle it" (deferPendingCheck): when,
+      // how often and why, so the next curator starts from it.
+      checkDeferral: w.checkDeferral && w.checkDeferral.at
+        ? { at: w.checkDeferral.at, count: w.checkDeferral.count || 1, reason: w.checkDeferral.reason || null }
+        : null,
       createdAt: w.createdAt,
       createdVia: w.createdVia || null,
       bottleCount: countBy.get(String(w._id)) || 0,
@@ -252,7 +269,7 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
     };
   });
 
-  return { rows, total, pendingTotal, unavailableTotal, uncheckedTotal };
+  return { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal };
 }
 
 /**
@@ -810,8 +827,60 @@ async function mergePendingInto(wine, targetWineId, { req = null } = {}) {
   return { ok: true, target: merged.target, bottlesMoved: merged.bottlesMoved };
 }
 
+const DEFER_REASON_MAX = 300;
+
+/**
+ * A curator looked at a wine waiting for a check and could not settle it this
+ * time: record when and why, and count it. The wine, its bottles and its
+ * owners are untouched; the needs_check queue (queryPendingWines) lists it
+ * after the wines nobody has deferred, so the next pass from the top reaches
+ * those. It comes round again once they are done.
+ *
+ * Only a wine waiting for a check, with or without a producer (the needs_check
+ * half of the queue): a wine from an unreadable label is worked from its label
+ * or its owners, and leaves the work list through identityUnavailable. Atomic,
+ * and refused if the wine was checked or merged in the meantime. Writes the
+ * audit row (wine.check_deferred).
+ *
+ * Called by the MCP tool defer_pending_wine.
+ *
+ * @param {object} wine  the queue row, from loadPendingWine
+ * @param {string} reason  why it could not be settled, 1–300 characters
+ * @param {{ req?: object, via?: string }} [opts] req for audit attribution
+ * @returns {{ ok:true, count, at }} | {{ ok:false, code, message }}
+ */
+async function deferPendingCheck(wine, reason, { req = null, via = null } = {}) {
+  const text = typeof reason === 'string' ? reason.trim().replace(/\s+/g, ' ') : '';
+  if (!text) return { ok: false, code: 'invalid_input', message: 'Say why the wine cannot be settled yet — the next curator starts from it' };
+  if (text.length > DEFER_REASON_MAX) {
+    return { ok: false, code: 'invalid_input', message: `The reason must be at most ${DEFER_REASON_MAX} characters` };
+  }
+  if (wine.uncheckedIdentity !== true) {
+    return {
+      ok: false,
+      code: 'conflict',
+      message: 'Only a wine waiting for a check can be deferred. A wine from an unreadable label stays until its label is read; ask its owners (ask_bottle_owner).',
+    };
+  }
+  const at = new Date();
+  const updated = await WineDefinition.findOneAndUpdate(
+    // A private draft is never a waiting wine: excluded like at every queue read.
+    { _id: wine._id, pendingIdentity: true, uncheckedIdentity: true, ...DRAFT_EXCLUDED },
+    { $set: { 'checkDeferral.at': at, 'checkDeferral.reason': text }, $inc: { 'checkDeferral.count': 1 } },
+    { new: true, projection: { checkDeferral: 1 } }
+  ).lean();
+  if (!updated) {
+    return { ok: false, code: 'conflict', message: 'That wine is no longer waiting for a check — someone checked or merged it meanwhile.' };
+  }
+  const count = updated.checkDeferral?.count || 1;
+  logAudit(req, 'wine.check_deferred', { type: 'wine', id: wine._id }, { ...(via ? { via } : {}), count, reason: text });
+  return { ok: true, count, at };
+}
+
 module.exports = {
   queryPendingWines,
+  deferPendingCheck,
+  DEFER_REASON_MAX,
   mergePendingInto,
   validatePendingFix,
   applyPendingFix,
