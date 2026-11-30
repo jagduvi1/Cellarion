@@ -62,6 +62,8 @@ jest.mock('../services/pendingWineOps', () => ({
   validatePendingFix: jest.fn(),
   applyPendingFix: jest.fn(),
   mergePendingInto: jest.fn(),
+  deferPendingCheck: jest.fn(),
+  DEFER_REASON_MAX: 300,
   loadPendingWine: jest.fn(),
   CREATED_VIA_FILTERS: ['ui', 'import', 'mcp', 'ai'],
   FIELD_MAX: 200,
@@ -91,7 +93,7 @@ const Bottle = require('../models/Bottle');
 const McpActionLog = require('../models/McpActionLog');
 const { logAudit } = require('../services/audit');
 const {
-  queryPendingWines, validatePendingFix, applyPendingFix, mergePendingInto, loadPendingWine,
+  queryPendingWines, validatePendingFix, applyPendingFix, mergePendingInto, deferPendingCheck, loadPendingWine,
 } = require('../services/pendingWineOps');
 const { allTools, toolsForScopes } = require('./registry');
 require('./tools');
@@ -950,5 +952,89 @@ describe('wines from a member\u2019s file, waiting for a check', () => {
       expect(t.description).toMatch(/Not undoable/);
       expect(t.annotations.destructiveHint).toBe(true);
     });
+  });
+});
+
+describe('defer_pending_wine — a waiting wine the curator cannot settle yet', () => {
+  const waitingWine = { _id: W1, name: 'Cellar', producer: 'Esempio Wine Cellars', pendingIdentity: true, uncheckedIdentity: true };
+  const AT = new Date('2026-11-30T07:00:00Z');
+
+  beforeEach(() => {
+    loadPendingWine.mockResolvedValue({ ok: true, wine: waitingWine });
+    deferPendingCheck.mockResolvedValue({ ok: true, count: 1, at: AT });
+  });
+
+  test('is a curator write tool: invisible to members and to a read-only token, refused if reached', async () => {
+    expect(toolsForScopes(['read', 'write'], ['user']).map((t) => t.name)).not.toContain('defer_pending_wine');
+    expect(toolsForScopes(['read'], ['somm']).map((t) => t.name)).not.toContain('defer_pending_wine');
+    expect(toolsForScopes(['read', 'write'], ['somm']).map((t) => t.name)).toContain('defer_pending_wine');
+    const res = await tool('defer_pending_wine').handler({ wine_id: W1, reason: 'Which Cabernet?' }, USER_CTX);
+    expect(parse(res).error.code).toBe('forbidden_scope');
+    expect(deferPendingCheck).not.toHaveBeenCalled();
+  });
+
+  test('records the reason through the shared service and logs the action', async () => {
+    const body = parse(await tool('defer_pending_wine').handler({ wine_id: W1, reason: 'Which Cabernet?' }, SOMM_CTX));
+
+    expect(deferPendingCheck).toHaveBeenCalledWith(waitingWine, 'Which Cabernet?', { req: SOMM_CTX.req, via: 'mcp' });
+    expect(body.data).toMatchObject({ wine_id: W1, deferred: { times: 1 } });
+    expect(body.summary).toMatch(/Esempio Wine Cellars — Cellar: left waiting \(deferred 1 time\(s\)\)/);
+    expect(body.data.note).toMatch(/next wine/);
+    expect(McpActionLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      tool: 'defer_pending_wine', action: 'somm_pending_defer', detail: { wineId: W1, count: 1 },
+    }));
+  });
+
+  test('a wine deferred before points at its owners', async () => {
+    deferPendingCheck.mockResolvedValue({ ok: true, count: 2, at: AT });
+    const body = parse(await tool('defer_pending_wine').handler({ wine_id: W1, reason: 'Still unclear' }, SOMM_CTX));
+    expect(body.data.note).toMatch(/ask_bottle_owner/);
+  });
+
+  test('a refused deferral logs nothing', async () => {
+    loadPendingWine.mockResolvedValue({ ok: false, code: 'conflict', message: 'That wine is not in the pending-identity queue' });
+    expect(parse(await tool('defer_pending_wine').handler({ wine_id: W1, reason: 'x' }, SOMM_CTX)).error.code).toBe('conflict');
+    expect(deferPendingCheck).not.toHaveBeenCalled();
+
+    loadPendingWine.mockResolvedValue({ ok: true, wine: waitingWine });
+    deferPendingCheck.mockResolvedValue({ ok: false, code: 'conflict', message: 'Only a wine waiting for a check can be deferred.' });
+    expect(parse(await tool('defer_pending_wine').handler({ wine_id: W1, reason: 'x' }, SOMM_CTX)).error.code).toBe('conflict');
+    expect(McpActionLog.create).not.toHaveBeenCalled();
+  });
+
+  test('a reason is required and bounded by the shared limit', () => {
+    const schema = tool('defer_pending_wine').inputSchema.reason;
+    expect(schema.safeParse('').success).toBe(false);
+    expect(schema.safeParse(undefined).success).toBe(false);
+    expect(schema.safeParse('x'.repeat(300)).success).toBe(true);
+    expect(schema.safeParse('x'.repeat(301)).success).toBe(false);
+  });
+
+  test('the list shows an earlier deferral on its row, and nothing on a wine nobody deferred', async () => {
+    queryPendingWines.mockResolvedValue({
+      rows: [
+        { ...ROW, unchecked: true, checkDeferral: { at: AT, count: 2, reason: 'Which Cabernet?' } },
+        { ...ROW, _id: oid('e'), unchecked: true, checkDeferral: null },
+      ],
+      total: 2, pendingTotal: 2, uncheckedTotal: 2,
+    });
+    const body = parse(await tool('list_pending_wines').handler({ kind: 'needs_check', limit: 20, offset: 0 }, SOMM_CTX));
+    expect(body.data[0].deferred).toEqual({ times: 2, last_at: AT.toISOString(), reason: 'Which Cabernet?' });
+    expect(body.data[1].deferred).toBeUndefined();
+  });
+
+  test('the list can show only the deferred wines and says how many there are', async () => {
+    queryPendingWines.mockResolvedValue({ rows: [], total: 0, pendingTotal: 9, uncheckedTotal: 6, deferredTotal: 4 });
+    const body = parse(await tool('list_pending_wines').handler({ kind: 'needs_check', deferred: true, limit: 20, offset: 0 }, SOMM_CTX));
+    expect(queryPendingWines).toHaveBeenCalledWith(expect.objectContaining({ kind: 'needs_check', deferred: true }));
+    expect(body.summary).toMatch(/6 of them from a member's file, waiting for a check \(4 of those deferred\)/);
+
+    await tool('list_pending_wines').handler({ kind: 'needs_check', limit: 20, offset: 0 }, SOMM_CTX);
+    expect(queryPendingWines).toHaveBeenLastCalledWith(expect.not.objectContaining({ deferred: expect.anything() }));
+  });
+
+  test('the tools that leave a wine waiting point to it', () => {
+    expect(tool('list_pending_wines').description).toMatch(/defer_pending_wine/);
+    expect(tool('fix_pending_wine').inputSchema.identity_checked.description).toMatch(/defer_pending_wine/);
   });
 });

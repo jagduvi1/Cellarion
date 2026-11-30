@@ -683,6 +683,21 @@ const wineDefinitionSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // A curator looked at this waiting wine and could not settle it this time:
+  // no source confirms it, or the file names one of several wines its producer
+  // makes. Written by services/pendingWineOps.deferPendingCheck and read by the
+  // needs_check queue, which lists the wines nobody has deferred first and the
+  // deferred ones after them, least recently deferred first. Without it a
+  // curator who works the queue from the top meets the same unsettled wines on
+  // every pass and never reaches the ones behind them.
+  // Meaningful only while uncheckedIdentity is set: the pre-validate hook
+  // removes it when the wine is published. A curation note about the wine,
+  // never about its owner.
+  checkDeferral: {
+    at: { type: Date },
+    count: { type: Number },
+    reason: { type: String, maxlength: 300 }
+  },
   // The original label photo this wine was minted from, kept so a curator can
   // READ the label instead of guessing (the whole point of the pending queue).
   // Curation-visible only — never public, never in a bottle gallery; the
@@ -1009,6 +1024,8 @@ wineDefinitionSchema.pre('validate', function(next) {
     // A wine WITH a producer cannot be one whose producer is unavailable. The
     // disposition is a statement about a row in the queue; the row has left.
     this.identityUnavailable = false;
+    // The same for a deferred check: it described a wine still waiting.
+    if (this.checkDeferral && this.checkDeferral.at) this.checkDeferral = undefined;
     // Remember the TRANSITION for the post('save') hook below. $locals (not a
     // schema path) because this is per-save bookkeeping, never stored — and
     // isModified() is not readable in post('save'), where the stamp must run.

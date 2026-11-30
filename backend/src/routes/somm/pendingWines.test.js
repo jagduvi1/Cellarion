@@ -389,14 +389,14 @@ describe('wines waiting for a check', () => {
   });
   const leanDoc = (doc) => ({ select: () => ({ lean: async () => doc }) });
 
-  test('?kind=needs_check lists only them, oldest first, and the envelope counts them', async () => {
+  test('?kind=needs_check lists only them, oldest first with the deferred ones last, and the envelope counts them', async () => {
     const chain = leanChain([{ ...WINE_ROW, producer: 'Cave de Kaysersberg', uncheckedIdentity: true, createdVia: 'import' }]);
     WineDefinition.find.mockReturnValue(chain);
 
     const body = await (await get(tokenFor(['somm']), '?kind=needs_check')).json();
 
     expect(WineDefinition.find.mock.calls[0][0]).toMatchObject({ pendingIdentity: true, uncheckedIdentity: true });
-    expect(chain.sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
+    expect(chain.sort).toHaveBeenCalledWith({ 'checkDeferral.at': 1, createdAt: 1, _id: 1 });
     expect(body.wines[0]).toMatchObject({ unchecked: true, producer: 'Cave de Kaysersberg' });
     expect(body.uncheckedTotal).toBe(1);
   });

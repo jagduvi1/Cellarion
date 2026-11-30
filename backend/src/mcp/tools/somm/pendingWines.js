@@ -16,6 +16,8 @@ const {
   validatePendingFix,
   applyPendingFix,
   mergePendingInto,
+  deferPendingCheck,
+  DEFER_REASON_MAX,
   loadPendingWine,
   CREATED_VIA_FILTERS,
   FIELD_MAX,
@@ -27,8 +29,8 @@ const {
 // Wines minted at bottle-commit from an INCOMPLETE identity: no producer, a
 // sentinel one ("Unknown", "N/A"), or a geography typed into the producer box.
 // The bottle saved instantly (never make adding harder); the registry row is
-// hidden from everyone but its creator until a curator completes it. All three
-// tools ride services/pendingWineOps, so REST and MCP cannot drift on
+// hidden from everyone but its creator until a curator completes it. Every tool
+// here rides services/pendingWineOps, so REST and MCP cannot drift on
 // projection, taxonomy resolution or conflict semantics.
 //
 // ANONYMISED like the owner inquiries: the curator gets the wine, its
@@ -58,7 +60,8 @@ registerTool({
     'true), on a server that checks imported wines before they are public. Those usually have a complete identity ' +
     'and no photo: the row is what the file said. Pass kind "needs_check" to work them, OLDEST first (their owners ' +
     'are waiting in that order). For each: verify the wine exists as written, correct what is wrong, and publish it ' +
-    'with fix_pending_wine identity_checked: true; when it is a wine the registry already holds, merge_pending_wine.',
+    'with fix_pending_wine identity_checked: true; when it is a wine the registry already holds, merge_pending_wine; ' +
+    'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred.',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -66,7 +69,9 @@ registerTool({
     created_via: z.enum(CREATED_VIA_FILTERS).optional()
       .describe('Narrow to one entry surface — the practical way to work a large import burst'),
     kind: z.enum(['needs_check', 'needs_identity']).optional()
-      .describe('One half of the queue: "needs_check" = wines from a member\'s file waiting for a curator\'s check, oldest first; "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
+      .describe('One half of the queue: "needs_check" = wines from a member\'s file waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first); "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
+    deferred: z.boolean().optional()
+      .describe('With kind "needs_check": true lists only the waiting wines a curator deferred (each with its reason and how often), false only the ones nobody has deferred. Omit for both.'),
     include_unavailable: z.boolean().optional()
       .describe('Also list rows already recorded as having NO producer on the label (excluded by default — they have no work left). Use it to review or reverse that disposition.'),
     limit: z.number().int().min(1).max(50).default(20),
@@ -76,9 +81,10 @@ registerTool({
     const denied = requireSomm(ctx);
     if (denied) return denied;
     const { limit, offset } = pageParams(args, 20, 50);
-    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal } = await queryPendingWines({
+    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal } = await queryPendingWines({
       limit, offset, createdVia: args.created_via, kind: args.kind,
       includeUnavailable: args.include_unavailable === true,
+      ...(typeof args.deferred === 'boolean' ? { deferred: args.deferred } : {}),
     });
     const data = rows.map((r) => ({
       wine_id: r._id,
@@ -96,6 +102,11 @@ registerTool({
       // From a member's file, waiting for a check: published only by
       // fix_pending_wine identity_checked (or ended by merge_pending_wine).
       waiting_for_check: r.unchecked,
+      // A curator's earlier "could not settle it" (defer_pending_wine).
+      // Omitted on a wine nobody has deferred.
+      ...(r.checkDeferral
+        ? { deferred: { times: r.checkDeferral.count, last_at: r.checkDeferral.at, reason: r.checkDeferral.reason } }
+        : {}),
       scan_image_id: r.scanImageId,
       // The optional BACK label of the same bottle: present when the front scan
       // came back incomplete and the owner took the rescue photo.
@@ -113,6 +124,7 @@ registerTool({
     return ok(
       `${pendingTotal} wine(s) in the pending queue (showing ${data.length} of ${total}${args.created_via ? ` via ${args.created_via}` : ''}${args.kind ? `, ${args.kind}` : ''})` +
       (uncheckedTotal ? `; ${uncheckedTotal} of them from a member's file, waiting for a check` : '') +
+      (deferredTotal ? ` (${deferredTotal} of those deferred)` : '') +
       (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : ''),
       data,
       { page: { limit, offset, total } }
@@ -419,7 +431,7 @@ registerTool({
         'For a wine with waiting_for_check: true only. You verified that this wine exists as the record states it ' +
         'after this call (producer, name, place, type): publish it. Send it alone to confirm the record unchanged, ' +
         'or with the fields you corrected. Do not send it for a record you could not verify; leave the wine ' +
-        'waiting, or ask its owners (ask_bottle_owner). Only true is accepted: a check is not taken back, a ' +
+        'waiting and record why with defer_pending_wine, or ask its owners (ask_bottle_owner). Only true is accepted: a check is not taken back, a ' +
         'published wine that turns out wrong is corrected like any registry wine.'
       ),
     identity_unavailable: z.boolean().optional()
@@ -576,6 +588,59 @@ registerTool({
       tool: 'merge_pending_wine',
       action: 'somm_pending_merge',
       detail: { wineId: String(args.wine_id), intoWineId: String(target._id), bottlesMoved },
+      result: envelope,
+    });
+    return ok(envelope.summary, envelope.data);
+  },
+});
+
+registerTool({
+  name: 'defer_pending_wine',
+  title: 'Sommelier: leave a wine waiting for a check, and say why',
+  description:
+    'For a wine waiting for a check (waiting_for_check: true) that you looked at and cannot settle this time: no ' +
+    'source confirms it, or the file names one of several wines its producer makes. Records why and moves it ' +
+    'behind every waiting wine nobody has deferred, so the next list_pending_wines kind "needs_check" from the top ' +
+    'reaches those instead of showing you this one again. It comes round again once they are done, and its row then ' +
+    'carries deferred (how many times, when, why) for whoever looks next. The wine, its bottles and its owners are ' +
+    'untouched. Call it for every waiting wine you leave. A wine deferred more than once is one to ask its owners ' +
+    'about (ask_bottle_owner). Not for a wine you can verify (fix_pending_wine identity_checked), one the registry ' +
+    'already holds (merge_pending_wine), or a wine from an unreadable label (kind "needs_identity"), which is ' +
+    'worked from its label or its owners.',
+  scope: 'write',
+  requireRole: SOMM_ROLES,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  inputSchema: {
+    wine_id: objectId.describe('The waiting wine, from list_pending_wines kind "needs_check"'),
+    reason: z.string().min(1).max(DEFER_REASON_MAX)
+      .describe('Why it cannot be settled yet, for the next curator: what you searched and what is missing, e.g. "the producer makes three Cabernets; the file does not say which"'),
+  },
+  handler: async (args, ctx) => {
+    const denied = requireSomm(ctx);
+    if (denied) return denied;
+
+    const loaded = await loadPendingWine(args.wine_id);
+    if (!loaded.ok) return fail(loaded.code, loaded.message);
+    const { wine } = loaded;
+
+    const deferred = await deferPendingCheck(wine, args.reason, { req: ctx.req, via: 'mcp' });
+    if (!deferred.ok) return fail(deferred.code, deferred.message);
+
+    const label = [wine.producer, wine.name].filter(Boolean).join(' — ');
+    const envelope = {
+      summary: `${label}: left waiting (deferred ${deferred.count} time(s)) — the queue lists it after the wines nobody has deferred`,
+      data: {
+        wine_id: String(wine._id),
+        deferred: { times: deferred.count, last_at: deferred.at },
+        note: deferred.count > 1
+          ? 'Deferred before: ask its owners (ask_bottle_owner) what the label says.'
+          : 'Still waiting for a check. Continue with the next wine in list_pending_wines kind "needs_check".',
+      },
+    };
+    await logAction(ctx, {
+      tool: 'defer_pending_wine',
+      action: 'somm_pending_defer',
+      detail: { wineId: String(wine._id), count: deferred.count },
       result: envelope,
     });
     return ok(envelope.summary, envelope.data);
