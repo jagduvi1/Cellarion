@@ -285,6 +285,10 @@ connectDB().then(async () => {
     },
     closeStreams: () => {
       eventBus.closeAll();
+      // The light controllers' streams. Required here, not at the top, as
+      // the drains below: it logs through services/audit, which loads the
+      // models, and the routes have loaded it already.
+      require('./src/services/lightBus').closeAll();
       mcpSessions.closeAllSessions('shutdown');
     },
     // The import's photo queue finishes the photo in hand. Required here, not

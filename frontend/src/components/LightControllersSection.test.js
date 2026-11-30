@@ -3,7 +3,8 @@ import { render, screen, within, fireEvent, waitFor, act } from '@testing-librar
 // Settings → Light controllers. The card is early access (flag cellarLights):
 // without the flag it renders nothing and asks the server nothing. With it, a
 // controller is added with the account password and its token is shown once;
-// what the device says about itself is shown as reported.
+// what the device says about itself is shown as reported, and a connected
+// controller can be told to show its test pattern.
 
 vi.mock('react-i18next', () => {
   // Components pass English fallbacks inline (a string, or defaultValue for
@@ -29,7 +30,7 @@ const LightControllersSection = (await import('./LightControllersSection')).defa
 const answer = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
 const controller = (over = {}) => ({
   id: 'lc1', name: 'Cellar rack', cellar: null, firmware: '', outputs: [], budgetMa: null,
-  lastSeenAt: null, lastRssi: null, createdAt: '2026-01-10T09:00:00.000Z', ...over,
+  lastSeenAt: null, lastRssi: null, connected: false, createdAt: '2026-01-10T09:00:00.000Z', ...over,
 });
 const CELLARS = { cellars: [
   { _id: 'c1', name: 'Home cellar', userRole: 'owner' },
@@ -234,4 +235,103 @@ test('a list answer that arrives after the card is gone is dropped', async () =>
 
   expect(errors).not.toHaveBeenCalled();
   errors.mockRestore();
+});
+
+describe('connected, and the test pattern', () => {
+  const live = controller({
+    cellar: { id: 'c1', name: 'Home cellar' }, connected: true, firmware: '1.0.0', budgetMa: 500,
+    outputs: [{ leds: 100, kind: 'rgb' }, { leds: 45, kind: 'rgbw' }], lastSeenAt: '2026-02-01T10:00:00.000Z',
+  });
+  const away = controller({ id: 'lc2', name: 'Hall shelf', outputs: [{ leds: 60, kind: 'rgb' }], lastSeenAt: '2026-02-01T10:00:00.000Z' });
+  const testButton = (name) => within(screen.getByText(name).closest('li')).getByRole('button', { name: 'Test lights' });
+
+  test('a connected controller says so, with its strips, firmware and power budget; one that is not says when it was last seen', async () => {
+    renderWith({ 'GET /api/lights/controllers': () => answer(200, { maxControllers: 5, controllers: [live, away, controller({ id: 'lc3', name: 'New one' })] }) });
+
+    const row = (await screen.findByText('Cellar rack')).closest('li');
+    expect(row).toHaveTextContent('Home cellar · Connected · 145 LEDs on 2 strips · Firmware 1.0.0 · Power budget 500 mA');
+    expect(screen.getByText('Hall shelf').closest('li')).toHaveTextContent('Not placed in a cellar · Last seen ');
+    expect(screen.getByText('Hall shelf').closest('li')).toHaveTextContent('60 LEDs');
+    expect(screen.getByText('Hall shelf').closest('li')).not.toHaveTextContent('Power budget');
+    expect(screen.getByText('New one').closest('li')).toHaveTextContent('Not connected yet');
+
+    // Test lights only while connected.
+    expect(testButton('Cellar rack')).toBeEnabled();
+    expect(testButton('Hall shelf')).toBeDisabled();
+    expect(testButton('Hall shelf')).toHaveAttribute('title', 'The controller must be connected to test its lights.');
+    expect(testButton('New one')).toBeDisabled();
+  });
+
+  test('Test lights asks the server for the pattern and says what to look for', async () => {
+    const { apiFetch } = renderWith({
+      'GET /api/lights/controllers': () => answer(200, { maxControllers: 5, controllers: [live] }),
+      'POST /api/lights/controllers/lc1/test': () => answer(200, { frame: { rev: 1, ttl: 30, layers: [] } }),
+    });
+    await screen.findByText('Cellar rack');
+    fireEvent.click(testButton('Cellar rack'));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The first three LEDs of each strip on "Cellar rack" pulse green for 30 seconds.');
+    expect(calls(apiFetch, 'POST /api/lights/controllers/lc1/test')).toHaveLength(1);
+    expect(testButton('Cellar rack')).toBeEnabled();
+  });
+
+  test('a controller that went away since the list was read: the reason is shown and the list read again', async () => {
+    let listed = [live];
+    const { apiFetch } = renderWith({
+      'GET /api/lights/controllers': () => answer(200, { maxControllers: 5, controllers: listed }),
+      'POST /api/lights/controllers/lc1/test': () => {
+        listed = [{ ...live, connected: false }];
+        return answer(409, { error: 'The light controller is not connected right now.', code: 'lights_controller_not_connected' });
+      },
+    });
+    await screen.findByText('Cellar rack');
+    fireEvent.click(testButton('Cellar rack'));
+
+    expect(await screen.findByText('The light controller is not connected right now.')).toBeInTheDocument();
+    await waitFor(() => expect(testButton('Cellar rack')).toBeDisabled());
+    expect(calls(apiFetch, 'GET /api/lights/controllers')).toHaveLength(2);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  test('coming back to the page reads the list again, so a controller that just connected shows', async () => {
+    let listed = [controller()];
+    const { apiFetch } = renderWith({ 'GET /api/lights/controllers': () => answer(200, { maxControllers: 5, controllers: listed }) });
+    expect(await screen.findByText('Cellar rack')).toBeInTheDocument();
+    expect(testButton('Cellar rack')).toBeDisabled();
+
+    listed = [controller({ connected: true, lastSeenAt: '2026-02-01T10:00:00.000Z' })];
+    let shown = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => shown });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+
+    await waitFor(() => expect(testButton('Cellar rack')).toBeEnabled());
+    expect(screen.getByText('Cellar rack').closest('li')).toHaveTextContent('Connected');
+    expect(calls(apiFetch, 'GET /api/lights/controllers')).toHaveLength(2);
+
+    // Hidden again: nothing is read.
+    shown = 'hidden';
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(calls(apiFetch, 'GET /api/lights/controllers')).toHaveLength(2);
+    delete document.visibilityState;
+  });
+
+  test('a card that is gone neither listens for the page coming back nor shows a late test answer', async () => {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { apiFetch, unmount } = renderWith({
+      'GET /api/lights/controllers': () => answer(200, { maxControllers: 5, controllers: [live] }),
+      'POST /api/lights/controllers/lc1/test': () => held,
+    });
+    await screen.findByText('Cellar rack');
+    fireEvent.click(testButton('Cellar rack'));
+    unmount();
+
+    await act(async () => { release(answer(200, { frame: {} })); await held; });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(calls(apiFetch, 'GET /api/lights/controllers')).toHaveLength(1);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
 });

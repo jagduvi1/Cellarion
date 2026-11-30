@@ -14,6 +14,8 @@ const { TOKEN_SCOPES } = require('../models/ApiToken');
 const { TYPES: PERSONAL_TYPES } = require('../utils/personalDataTypes');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { CATEGORIES: SWEETNESS_CATEGORIES, BASES: SWEETNESS_BASES } = require('../services/sweetnessCategory');
+const { EFFECTS, LIMITS } = require('../utils/lightFrames');
+const LightController = require('../models/LightController');
 
 const doc = buildOpenApiDocument({ version: '9.9.9', serverUrl: 'https://cellar.example.org' });
 const v = createValidator(doc);
@@ -118,4 +120,26 @@ test('enums are the code\'s', () => {
     expect(values(schema.properties.sweetnessCategoryBasis)).toEqual(SWEETNESS_BASES);
   }
   for (const o of v.operations()) for (const s of o.scopes.flat()) expect(TOKEN_SCOPES).toContain(s);
+  expect(values(S.LightLayer.properties.effect)).toEqual(EFFECTS);
+  expect(values(S.LightStatus.properties.outputs.items.properties.kind)).toEqual(LightController.OUTPUT_KINDS);
+});
+
+test('a frame\'s limits are the lights protocol\'s', () => {
+  expect(S.LightFrame.properties.layers.maxItems).toBe(LIMITS.layers);
+  expect(S.LightFrame.properties.ttl.maximum).toBe(LIMITS.ttl);
+  expect(S.LightLayer.properties.leds.maxItems).toBe(LIMITS.ranges);
+  expect(S.LightRange.prefixItems.map((p) => p.maximum)).toEqual([LIMITS.outputs - 1, LIMITS.leds - 1, LIMITS.leds]);
+  expect(S.LightStatus.properties.outputs.maxItems).toBe(LIMITS.outputs);
+  expect(S.LightStatus.properties.outputs.items.properties.leds.maximum).toBe(LIMITS.leds);
+  expect(S.LightStatus.properties.firmware.maxLength).toBe(LightController.FIRMWARE_MAX);
+  expect(S.LightStatus.properties.budgetMa.maximum).toBe(LightController.MAX_BUDGET_MA);
+});
+
+test('the cellar-lights operations, and only they, say first that they are experimental', () => {
+  const experimental = v.operations().filter((o) => (o.op.description || '').startsWith('**Experimental:**')).map((o) => o.operationId).sort();
+  expect(experimental).toEqual(['getLightFrame', 'reportLightStatus', 'streamLights']);
+  expect(v.operations().filter((o) => o.op.tags.includes('Cellar lights')).map((o) => o.operationId).sort()).toEqual(experimental);
+  for (const o of v.operations().filter((op) => experimental.includes(op.operationId))) expect(o.scopes).toEqual([['lights']]);
+  // The label is explained once, in the guide.
+  expect(doc.info.description).toContain('### Experimental operations');
 });

@@ -7,16 +7,23 @@
  * raw token out exactly once and store only its hash, and (d) leave no token
  * behind when the controller itself could not be saved. A controller may only
  * be placed in a cellar its owner owns or edits. Removing one ends its token
- * and closes what that token holds open. Every refusal a person can meet
+ * and closes what that token holds open. The test pattern lights only a
+ * connected controller of the caller's own. Every refusal a person can meet
  * carries its error code.
  *
- * The real router and the real ops service; the models are mocked.
+ * The real router and the real ops service; the models and the in-memory
+ * light store (services/lightBus, its own suite) are mocked.
  */
 
 process.env.JWT_SECRET = 'test-secret';
 
 jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/eventBus', () => ({ dropToken: jest.fn() }));
+jest.mock('../services/lightBus', () => ({
+  isConnected: jest.fn(() => false),
+  setFrame: jest.fn(),
+  dropController: jest.fn(),
+}));
 jest.mock('../config/rateLimits', () => ({
   get: () => ({ auth: { max: 1000 }, api: { max: 1000 }, write: { max: 1000 } }),
 }));
@@ -62,6 +69,7 @@ const LightController = require('../models/LightController');
 const { getCellarRole } = require('../utils/cellarAccess');
 const { logAudit, logger } = require('../services/audit');
 const eventBus = require('../services/eventBus');
+const lightBus = require('../services/lightBus');
 const lightsRouter = require('./lights');
 
 let server, baseUrl;
@@ -123,6 +131,7 @@ describe('signed-in sessions only', () => {
     ['POST', '/api/lights/controllers'],
     ['PUT', `/api/lights/controllers/${OID}`],
     ['DELETE', `/api/lights/controllers/${OID}`],
+    ['POST', `/api/lights/controllers/${OID}/test`],
   ])('%s %s without a session → 401', async (method, path) => {
     const res = await fetch(`${baseUrl}${path}`, { method });
     expect(res.status).toBe(401);
@@ -151,11 +160,20 @@ describe('GET /api/lights/controllers', () => {
     expect(body.controllers[0]).toEqual({
       id: OID, name: 'Cellar rack', cellar: { id: CELLAR_ID, name: 'Home cellar' },
       firmware: '1.0.0', outputs: [{ leds: 145, kind: 'rgb' }], budgetMa: 500,
-      lastSeenAt: '2026-02-01T10:00:00.000Z', lastRssi: -70, createdAt: '2026-01-10T09:00:00.000Z',
+      lastSeenAt: '2026-02-01T10:00:00.000Z', lastRssi: -70, connected: false, createdAt: '2026-01-10T09:00:00.000Z',
     });
     // A cellar in the trash is not a placement.
     expect(body.controllers[1].cellar).toBeNull();
     expect(JSON.stringify(body)).not.toContain('tok1');
+  });
+
+  test('says which controllers hold their stream open right now', async () => {
+    LightController.find.mockReturnValue(listed([fakeController(), fakeController({ _id: 'b'.repeat(24), name: 'Hall shelf' })]));
+    lightBus.isConnected.mockImplementation((id) => String(id) === 'b'.repeat(24));
+
+    const { body } = await request('GET', '/api/lights/controllers');
+
+    expect(body.controllers.map((c) => [c.name, c.connected])).toEqual([['Cellar rack', false], ['Hall shelf', true]]);
   });
 });
 
@@ -389,6 +407,7 @@ describe('DELETE /api/lights/controllers/:id', () => {
     expect(body).toEqual({ message: 'Light controller removed' });
     expect(ApiToken.updateOne).toHaveBeenCalledWith({ _id: 'tok1' }, { $set: { revokedAt: expect.any(Date) } });
     expect(eventBus.dropToken).toHaveBeenCalledWith('tok1');
+    expect(lightBus.dropController).toHaveBeenCalledWith(OID);
     expect(controller.deleteOne).toHaveBeenCalledTimes(1);
     expect(auditOf('lights.controller.deleted')).toEqual([[{ type: 'lightController', id: OID }, { name: 'Cellar rack' }]]);
   });
@@ -399,10 +418,62 @@ describe('DELETE /api/lights/controllers/:id', () => {
     expect([status, body.code]).toEqual([404, 'lights_controller_not_found']);
     expect(ApiToken.updateOne).not.toHaveBeenCalled();
     expect(eventBus.dropToken).not.toHaveBeenCalled();
+    expect(lightBus.dropController).not.toHaveBeenCalled();
   });
 
   test('an id that is not one → 404 without a query', async () => {
     const { status } = await request('DELETE', '/api/lights/controllers/not-an-id');
+    expect(status).toBe(404);
+    expect(LightController.findOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/lights/controllers/:id/test', () => {
+  const sent = (layers) => ({ frame: { rev: 1, ttl: 30, layers } });
+  beforeEach(() => {
+    lightBus.isConnected.mockReturnValue(true);
+    lightBus.setFrame.mockImplementation((id, { layers }) => sent(layers));
+  });
+
+  test('pulses the first three LEDs of every strip the controller reported, green, for 30 seconds; no audit row', async () => {
+    LightController.findOne.mockReturnValue(found(fakeController({ outputs: [{ leds: 145, kind: 'rgb' }, { leds: 2, kind: 'rgbw' }] })));
+
+    const { status, body } = await request('POST', `/api/lights/controllers/${OID}/test`);
+
+    expect(status).toBe(200);
+    expect(LightController.findOne).toHaveBeenCalledWith({ _id: OID, user: 'u1' });
+    expect(lightBus.isConnected).toHaveBeenCalledWith(OID);
+    const layers = [{ color: '00FF40', effect: 'pulse', level: 100, leds: [[0, 0, 3], [1, 0, 2]] }];
+    expect(lightBus.setFrame).toHaveBeenCalledWith(OID, { layers, ttlS: 30 });
+    expect(body).toEqual(sent(layers));
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  test('a controller that has not reported its strips yet lights the start of the first one', async () => {
+    LightController.findOne.mockReturnValue(found(fakeController({ outputs: [] })));
+    await request('POST', `/api/lights/controllers/${OID}/test`);
+    expect(lightBus.setFrame.mock.calls[0][1].layers[0].leds).toEqual([[0, 0, 3]]);
+  });
+
+  test('a controller that is not connected → 409 with its code, nothing sent', async () => {
+    LightController.findOne.mockReturnValue(found(fakeController()));
+    lightBus.isConnected.mockReturnValue(false);
+
+    const { status, body } = await request('POST', `/api/lights/controllers/${OID}/test`);
+
+    expect([status, body.code, body.error]).toEqual([409, 'lights_controller_not_connected', 'The light controller is not connected right now.']);
+    expect(lightBus.setFrame).not.toHaveBeenCalled();
+  });
+
+  test('someone else\'s controller, or none → 404, nothing sent', async () => {
+    LightController.findOne.mockReturnValue(found(null));
+    const { status, body } = await request('POST', `/api/lights/controllers/${OID}/test`);
+    expect([status, body.code]).toEqual([404, 'lights_controller_not_found']);
+    expect(lightBus.setFrame).not.toHaveBeenCalled();
+  });
+
+  test('an id that is not one → 404 without a query', async () => {
+    const { status } = await request('POST', '/api/lights/controllers/not-an-id/test');
     expect(status).toBe(404);
     expect(LightController.findOne).not.toHaveBeenCalled();
   });

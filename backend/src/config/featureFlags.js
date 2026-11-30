@@ -66,9 +66,10 @@ const FEATURES = Object.freeze([
   }),
   // Cellar lights: LED strips behind the bottles, driven by a light
   // controller (models/LightController, /api/lights). Off, because what is
-  // there is only the first part: a controller can be added in Settings and
-  // nothing lights up yet. The controllers and the API are there for
-  // everyone; the flag only decides who sees the Settings section.
+  // there is only the start: a controller can be added in Settings, connect
+  // and show a test pattern, but lighting a bottle's place is not there yet.
+  // The controllers and the API are there for everyone; the flag only
+  // decides who sees the Settings section.
   Object.freeze({
     key: 'cellarLights',
     title: 'Cellar lights',
