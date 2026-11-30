@@ -5428,7 +5428,7 @@
       "plocTitle": "Ploc",
       "plocDesc": "Ploc exports several files — select them all at once. The wines file carries your bottles, the cellars file their exact slot positions, and the purchases-and-consumptions file your purchase dates, prices and drinking history.",
       "maCaveTitle": "Ma Cave à Vins",
-      "maCaveDesc": "The file the Ma Cave à Vins app (My wines cellar) exports, as it is. Its German column names are read today; if yours are in another language, send us a sample and we will add it.",
+      "maCaveDesc": "The file the Ma Cave à Vins app (My wines cellar) exports, as it is. Its German, English and French column names are read; if yours are in another language, send us a sample and we will add it.",
       "dropHereMulti": "Drop your file here or click to browse — select several at once for a Ploc export"
     },
     "wholeImport": {
