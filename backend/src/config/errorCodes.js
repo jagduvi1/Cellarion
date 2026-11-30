@@ -36,6 +36,8 @@ const ERROR_CODES = {
   // Email confirmation and password reset
   verification_token_invalid: 'Invalid or expired verification token',
   reset_token_invalid: 'Invalid or expired reset token',
+  // The public demo
+  demo_disabled: 'The demo is switched off on this server.',
   // Wishlist
   wishlist_shop_url_invalid: 'The shop link must be a web address (http:// or https://)',
   // Offering wines made on a self-hosted install to the shared registry

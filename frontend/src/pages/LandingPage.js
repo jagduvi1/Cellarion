@@ -9,10 +9,18 @@ import { FRONT_PAGE_ALTERNATES, frontPagePath, frontPageLanguageSwitch } from '.
 import SEOHead from '../components/SEOHead';
 import DiscussionsFeedWidget from '../components/DiscussionsFeedWidget';
 import SITE_URL from '../config/siteUrl';
+import { getPublicSettings } from '../api/settings';
+import { messageForCode } from '../utils/friendlyError';
+import { readStored, writeStored, removeStored } from '../utils/safeStorage';
 import './LandingPage.css';
 
 const LOGO_LIGHT = '/cellarion-logo-light.png';
 const LOGO_DARK  = '/cellarion-logo-dark.png';
+
+// Set once this server has said it offers no demo (GET /api/settings,
+// `demoOffered`), so the next visit opens without the demo button instead of
+// showing it until the settings arrive.
+const NO_DEMO_KEY = 'cellarion-no-demo';
 
 // `pageLanguage`: the language of this address — 'en' at "/", or one of
 // FRONT_PAGE_LANGUAGES at its own address, such as /fr (config/frontPages.js).
@@ -24,6 +32,9 @@ export default function LandingPage({ pageLanguage = 'en' }) {
   const [contactEmail, setContactEmail] = useState(null);
   const [demoStarting, setDemoStarting] = useState(false);
   const [demoError, setDemoError] = useState(null);
+  // The demo button shows unless this server says it offers no demo: a server
+  // that does not answer, or one that predates the setting, keeps it.
+  const [demoOffered, setDemoOffered] = useState(() => readStored(NO_DEMO_KEY) !== '1');
 
   // Start an ephemeral demo session and drop the visitor straight into a
   // populated cellar — the frictionless "try before you sign up" entry point.
@@ -36,9 +47,13 @@ export default function LandingPage({ pageLanguage = 'en' }) {
       navigate('/cellars');
     } else {
       setDemoStarting(false);
-      // Only surface a backend-issued message (e.g. "at capacity"); transport/
-      // proxy failures fall back to friendly localized copy — never raw error text.
-      setDemoError(res.serverIssued ? res.error : t('demo.startError'));
+      // The demo was switched off after this page opened: the button goes, the
+      // reason stays.
+      if (res.code === 'demo_disabled') setDemoOffered(false);
+      // A coded refusal reads in the visitor's language. Otherwise only a
+      // backend-issued message is shown (e.g. "at capacity"); transport/proxy
+      // failures fall back to friendly localized copy — never raw error text.
+      setDemoError(messageForCode({ code: res.code }, t) || (res.serverIssued ? res.error : t('demo.startError')));
     }
   };
 
@@ -84,10 +99,18 @@ export default function LandingPage({ pageLanguage = 'en' }) {
   }, [pageLanguage, user, loading, i18n]);
 
   useEffect(() => {
-    fetch('/api/settings')
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.contactEmail) setContactEmail(d.contactEmail); })
-      .catch(() => {});
+    const request = new AbortController();
+    getPublicSettings({ signal: request.signal })
+      .then((settings) => {
+        if (!settings) return;
+        if (settings.contactEmail) setContactEmail(settings.contactEmail);
+        const offered = settings.demoOffered !== false;
+        setDemoOffered(offered);
+        if (offered) removeStored(NO_DEMO_KEY);
+        else writeStored(NO_DEMO_KEY, '1');
+      })
+      .catch(() => { /* no answer: the page stays as it opened */ });
+    return () => request.abort();
   }, []);
 
   const lang = i18n.language?.split('-')[0] || 'en';
@@ -192,14 +215,16 @@ export default function LandingPage({ pageLanguage = 'en' }) {
                 <Link to="/login?mode=register" className="btn-landing-primary btn-landing-large">
                   {t('landing.getStarted')}
                 </Link>
-                <button
-                  type="button"
-                  className="btn-landing-ghost btn-landing-large"
-                  onClick={handleTryDemo}
-                  disabled={demoStarting}
-                >
-                  {demoStarting ? t('demo.starting') : t('demo.tryDemo')}
-                </button>
+                {demoOffered && (
+                  <button
+                    type="button"
+                    className="btn-landing-ghost btn-landing-large"
+                    onClick={handleTryDemo}
+                    disabled={demoStarting}
+                  >
+                    {demoStarting ? t('demo.starting') : t('demo.tryDemo')}
+                  </button>
+                )}
               </>
             )}
           </div>
