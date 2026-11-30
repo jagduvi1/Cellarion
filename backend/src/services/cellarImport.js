@@ -34,6 +34,7 @@ const Bottle = require('../models/Bottle');
 const Rack = require('../models/Rack');
 const { RACK_TYPES } = require('../models/Rack');
 const CellarLayout = require('../models/CellarLayout');
+const RackLightMap = require('../models/RackLightMap');
 const BottleImage = require('../models/BottleImage');
 const { findOrCreatePendingRequest, pickImportHints } = require('./wineRequestIntake');
 const { currencyOrFallback } = require('../config/currencies');
@@ -262,6 +263,9 @@ async function clearCellarContents(cellarId) {
     await Review.deleteMany({ bottle: { $in: bottleIds } });
     await Bottle.deleteMany({ cellar: cellarId });
   }
+  // The racks are replaced by new ones, so their light maps name racks that
+  // are gone; the lights are set up again on the new racks.
+  await RackLightMap.deleteMany({ cellar: cellarId });
   await Rack.deleteMany({ cellar: cellarId });
   await CellarLayout.deleteMany({ cellar: cellarId });
 }

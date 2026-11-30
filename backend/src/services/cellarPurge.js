@@ -24,6 +24,7 @@ const PendingShare = require('../models/PendingShare');
 const WineList = require('../models/WineList');
 const ClimateDevice = require('../models/ClimateDevice');
 const LightController = require('../models/LightController');
+const RackLightMap = require('../models/RackLightMap');
 const Cellar = require('../models/Cellar');
 const WineRequest = require('../models/WineRequest');
 const { deleteLogoFilesFor } = require('./wineListLogos');
@@ -102,6 +103,8 @@ async function purgeCellarPermanently(cellarId) {
     // Same as the member-remove/downgrade detach paths in routes/cellarMembers.js.
     ClimateDevice.updateMany({ cellar: cellarId }, { $set: { cellar: null } }),
     LightController.updateMany({ cellar: cellarId }, { $set: { cellar: null } }),
+    // A light map belongs to its rack: it goes with the cellar's racks.
+    RackLightMap.deleteMany({ cellar: cellarId }),
   ]);
 
   await Cellar.deleteOne({ _id: cellarId });

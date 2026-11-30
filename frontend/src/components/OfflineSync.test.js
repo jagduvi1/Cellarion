@@ -41,6 +41,7 @@ describe('changesOfflineCopy', () => {
   test.each([
     '/api/notifications/n1/read', '/api/notifications/read-all', '/api/users/preferences',
     '/api/support', '/api/discussions/d1/replies', '/api/journal', '/api/bottles-archive',
+    '/api/racks/r1/light-map', '/api/racks/r1/light-map/probe', '/api/racks/r1/light-map/suggest',
   ])('%s does not', (url) => expect(changesOfflineCopy(url)).toBe(false));
 
   test('a write the event does not name counts as a change', () => {

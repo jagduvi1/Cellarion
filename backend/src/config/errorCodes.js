@@ -66,6 +66,22 @@ const ERROR_CODES = {
   lights_device_token_required: 'This route is for a light controller: send its own token.',
   lights_status_invalid: 'The status report does not fit the protocol.',
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
+  // Racks
+  rack_not_found: 'Rack not found',
+  // Cellar lights: a rack's light map and its set-up (/api/racks/:id/light-map)
+  lights_rack_not_supported: 'Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.',
+  lights_map_edit_denied: 'Only an owner or an editor of the cellar can set up its lights.',
+  lights_controller_not_here: "That light controller is not placed in this rack's cellar.",
+  lights_map_not_yours: 'Another member set up the lights of this rack with their own light controller. Only they can change them.',
+  lights_map_not_found: 'This rack has no light map.',
+  lights_map_invalid: 'The light map is not complete, or it does not fit the rack.',
+  lights_map_past_strip: 'Row {{row}} goes past the end of the strip, which has {{count}} LEDs.',
+  lights_map_row_too_short: 'Row {{row}} needs at least one LED for each place between its first and its last LED.',
+  lights_map_leds_too_wide: 'The places of row {{row}} are too close together for {{count}} LEDs each. Choose fewer LEDs for each bottle.',
+  lights_map_rows_overlap: 'Rows {{row}} and {{otherRow}} use the same LEDs.',
+  lights_suggest_needs_rows: 'Mark the first and the last LED of rows 1 and 2 first.',
+  lights_probe_led_invalid: 'Choose an LED from 0 to {{max}}.',
+  lights_probe_place_not_mapped: 'Place {{place}} is not in a row whose LEDs are marked yet.',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

@@ -6,7 +6,8 @@
  *  - cellars soft-deleted more than RETENTION_DAYS ago, via the same
  *    purgeCellarPermanently cascade the admin permanent-delete route uses
  *  - individually soft-deleted racks (their cellar is still active) past the
- *    same window — these have no restore path, only the retention grace
+ *    same window — these have no restore path, only the retention grace —
+ *    with their light maps
  *
  * It also frees NFC tags still held by soft-deleted racks inside the window:
  * the unique index on rfidTag has no deletedAt filter, so a tag stays claimed
@@ -14,6 +15,7 @@
  */
 const Cellar = require('../models/Cellar');
 const Rack = require('../models/Rack');
+const RackLightMap = require('../models/RackLightMap');
 const { purgeCellarPermanently } = require('./cellarPurge');
 const { logAudit } = require('./audit');
 
@@ -49,8 +51,14 @@ async function runCellarRetentionPurge() {
     }
   }
 
-  // Expired individually-deleted racks (cellar-cascaded ones are gone above).
-  const rackResult = await Rack.deleteMany({ deletedAt: { $type: 'date', $lt: cutoff } });
+  // Expired individually-deleted racks (cellar-cascaded ones are gone above),
+  // their light maps first: a map names its rack and nothing else would find
+  // it once the rack is gone. The cutoff is fixed for the run, so both
+  // queries see the same racks.
+  const expiredRacks = { deletedAt: { $type: 'date', $lt: cutoff } };
+  const expiredRackIds = await Rack.find(expiredRacks).distinct('_id');
+  if (expiredRackIds.length > 0) await RackLightMap.deleteMany({ rack: { $in: expiredRackIds } });
+  const rackResult = await Rack.deleteMany(expiredRacks);
 
   if (cellarsPurged > 0 || rackResult.deletedCount > 0 || tagResult.modifiedCount > 0) {
     console.log(`[cellarRetention] purged ${cellarsPurged} cellar(s), ${rackResult.deletedCount} rack(s); freed ${tagResult.modifiedCount} NFC tag(s)`);

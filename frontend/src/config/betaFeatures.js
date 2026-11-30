@@ -28,8 +28,8 @@ export function betaFeatureText(t, key) {
     case 'cellarLights':
       return {
         name: t('earlyAccess.features.cellarLights.name', 'Cellar lights'),
-        description: t('earlyAccess.features.cellarLights.description', 'LED strips behind your bottles, driven by a small controller on your Wi-Fi. So far a controller can be added, placed in a cellar, connected and tested; lighting a bottle\'s place is not there yet.'),
-        where: t('earlyAccess.features.cellarLights.where', 'In Settings, under AI & connections: Light controllers.'),
+        description: t('earlyAccess.features.cellarLights.description', 'LED strips behind your bottles, driven by a small controller on your Wi-Fi. So far a controller can be added, placed in a cellar, connected and tested, and set up for a rack: which LEDs sit behind which place. Lighting a bottle\'s place comes next.'),
+        where: t('earlyAccess.features.cellarLights.where', 'In Settings, under AI & connections: Light controllers. Then on a cellar\'s Racks page, in a rack\'s tools (⋮): Set up lights.'),
       };
     default:
       return { name: key, description: '', where: '' };

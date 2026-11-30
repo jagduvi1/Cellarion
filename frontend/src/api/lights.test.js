@@ -4,6 +4,11 @@ import {
   updateLightController,
   deleteLightController,
   testLightController,
+  getRackLightMap,
+  saveRackLightMap,
+  deleteRackLightMap,
+  suggestRackLightRows,
+  probeRackLights,
 } from './lights';
 
 // The api/ modules are the single place URLs and payload shapes live — pages
@@ -48,5 +53,43 @@ describe('api/lights', () => {
   test('testLightController POSTs to the controller\'s test, with no body', () => {
     testLightController(apiFetch, 'lc1');
     expect(apiFetch).toHaveBeenCalledWith('/api/lights/controllers/lc1/test', { method: 'POST' });
+  });
+
+  describe('a rack\'s light map', () => {
+    const draft = { controllerId: 'lc1', output: 0, rows: [{ row: 1, ledFirst: 125, ledLast: 143 }], ledsPerPlace: 1, nudges: [{ place: 3, by: -1 }] };
+    const sent = (n = 0) => {
+      const [url, opts = {}] = apiFetch.mock.calls[n];
+      return { url, method: opts.method || 'GET', headers: opts.headers, body: opts.body === undefined ? undefined : JSON.parse(opts.body) };
+    };
+
+    test('getRackLightMap GETs the rack\'s map', () => {
+      getRackLightMap(apiFetch, 'r1');
+      expect(apiFetch).toHaveBeenCalledWith('/api/racks/r1/light-map');
+    });
+
+    test('saveRackLightMap PUTs the draft as it is', () => {
+      saveRackLightMap(apiFetch, 'r1', draft);
+      expect(sent()).toEqual({ url: '/api/racks/r1/light-map', method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: draft });
+    });
+
+    test('deleteRackLightMap DELETEs it', () => {
+      deleteRackLightMap(apiFetch, 'r1');
+      expect(apiFetch).toHaveBeenCalledWith('/api/racks/r1/light-map', { method: 'DELETE' });
+    });
+
+    test('suggestRackLightRows POSTs the controller, the strip and the marked rows', () => {
+      suggestRackLightRows(apiFetch, 'r1', { controllerId: 'lc1', output: 0, marked: draft.rows, extra: 'dropped' });
+      expect(sent()).toEqual({
+        url: '/api/racks/r1/light-map/suggest', method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: { controllerId: 'lc1', output: 0, marked: draft.rows },
+      });
+    });
+
+    test('probeRackLights POSTs one LED or one place of a draft', () => {
+      probeRackLights(apiFetch, 'r1', { controllerId: 'lc1', output: 0, led: 42 });
+      probeRackLights(apiFetch, 'r1', { draft, place: 8 });
+      expect(sent(0)).toMatchObject({ url: '/api/racks/r1/light-map/probe', method: 'POST', body: { controllerId: 'lc1', output: 0, led: 42 } });
+      expect(sent(1).body).toEqual({ draft, place: 8 });
+    });
   });
 });

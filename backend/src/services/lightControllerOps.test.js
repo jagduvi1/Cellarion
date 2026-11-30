@@ -6,12 +6,14 @@
  * always { error: { status, message, … } } or the plain answer, never a
  * throw for a refusal; and each function that changes stored data writes its
  * own audit row, saying who called it when a caller names itself (`via`).
- * The test pattern changes nothing stored and writes none.
+ * The test pattern changes nothing stored and writes none. Removing a
+ * controller takes its light maps with it (lightMapOps, its own suite).
  */
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./eventBus', () => ({ dropToken: jest.fn() }));
 jest.mock('./lightBus', () => ({ isConnected: jest.fn(() => false), setFrame: jest.fn(), dropController: jest.fn() }));
+jest.mock('./lightMapOps', () => ({ removeMapsOfController: jest.fn(async () => 0) }));
 jest.mock('../utils/cellarAccess', () => ({ getCellarRole: jest.fn(() => 'owner') }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
@@ -35,6 +37,7 @@ const User = require('../models/User');
 const LightController = require('../models/LightController');
 const { logAudit } = require('./audit');
 const lightBus = require('./lightBus');
+const { removeMapsOfController } = require('./lightMapOps');
 const { listControllers, createController, updateController, removeController, testController } = require('./lightControllerOps');
 
 const OID = 'a'.repeat(24);
@@ -124,6 +127,14 @@ describe('each function writes its own audit row, with the request it was given'
     await removeController({ req: REQ }, 'u1', OID);
     expect(logAudit).toHaveBeenCalledWith(REQ, 'lights.controller.deleted', { type: 'lightController', id: OID },
       { name: 'Cellar rack' });
+  });
+
+  test('remove takes the controller\'s light maps with it, passing the request on for their audit rows', async () => {
+    const doc = controller();
+    LightController.findOne.mockReturnValue(found(doc));
+    await removeController({ req: REQ, via: 'mcp' }, 'u1', OID);
+    expect(removeMapsOfController).toHaveBeenCalledWith({ req: REQ, via: 'mcp' }, OID);
+    expect(removeMapsOfController.mock.invocationCallOrder[0]).toBeLessThan(doc.deleteOne.mock.invocationCallOrder[0]);
   });
 
   test('a caller that names itself is named in the row, failed attempts included', async () => {

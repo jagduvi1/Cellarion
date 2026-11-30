@@ -45,6 +45,7 @@ const importRoute = require('./routes/import');
 const importReceiptRoute = require('./routes/importReceipt');
 const cellarImportRoute = require('./routes/cellarImport');
 const racksRoute = require('./routes/racks');
+const rackLightMapRoute = require('./routes/rackLightMap');
 const offlineRoute = require('./routes/offline');
 const openapiRoute = require('./routes/openapi');
 const inventoryRoute = require('./routes/inventory');
@@ -175,6 +176,9 @@ app.use('/api/wine-lists', express.json({ limit: '1mb' }));
 // Pick lists: up to 500 bottle ids per request (~14 kB of JSON) — past the
 // 10 kb default.
 app.use('/api/pick-lists', express.json({ limit: '32kb' }));
+// A rack's light map: one row for each rack row and a nudge for at most every
+// place (routes/rackLightMap). Above the rack rule below: the first parser wins.
+app.use('/api/racks/:id/light-map', express.json({ limit: '32kb' }));
 // Racks: a wall's shape (up to 400 boxes), a zone's positions, and an
 // arrangement (the old and the new slot of every bottle in the rack, up to
 // routes/racks MAX_RACK_SLOTS of each) all pass the 10 kb default long
@@ -296,6 +300,19 @@ const isMcp = (req) => {
     || p === '/api/bridge/v1' || p.startsWith('/api/bridge/v1/');
 };
 
+// The light-map set-up (routes/rackLightMap.js) lights one LED or one place
+// for every move of its slider and every step of its walk-through: a few
+// hundred requests in one sitting, and none of them stores anything. The
+// probe has its own limits there, for each address and for each person; the
+// guess of the rows changes nothing, a read sent as a POST like
+// /analytics/query below, so it counts as a read.
+const LIGHT_SET_UP = /^\/api\/racks\/[a-f0-9]{24}\/light-map\/(probe|suggest)$/;
+const lightSetUpStep = (req) => {
+  if (req.method !== 'POST') return null;
+  const m = LIGHT_SET_UP.exec(req.originalUrl.split('?')[0]);
+  return m ? m[1] : null;
+};
+
 // Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
 const apiLimiter = rateLimit({
@@ -304,7 +321,7 @@ const apiLimiter = rateLimit({
   keyGenerator: (req) => rateLimitKey(req),
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req),
+  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe',
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'api', limit: rateLimitsConfig.get().api.max });
     res.status(429).json({ error: 'Too many requests, please try again later' });
@@ -334,6 +351,7 @@ const writeLimiter = rateLimit({
   // until real writes 429. It stays under apiLimiter like every other read.
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
     || (req.method === 'POST' && req.path === '/analytics/query')
+    || lightSetUpStep(req) !== null
     || isCookielessRefresh(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'write', limit: rateLimitsConfig.get().write.max });
@@ -400,6 +418,9 @@ app.use('/api/wine-reports', wineReportsRoute);
 app.use('/api/bottles/import/receipt', importReceiptRoute);
 app.use('/api/bottles/import', importRoute);
 app.use('/api/cellar-import', cellarImportRoute);
+// Before the rack routes: they authenticate every request they see
+// (routes/racks.js router.use).
+app.use('/api/racks/:id/light-map', rackLightMapRoute);
 app.use('/api/racks', racksRoute);
 app.use('/api/offline', offlineRoute);
 // The integrations' inventory (Home Assistant): read-only, token-reachable
