@@ -17,7 +17,6 @@ const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter
 const { rateLimitKey } = require('../utils/clientIp');
 
 const { READING_TYPES, MAX_CHANNELS_PER_DEVICE, MAX_DEVICES_PER_USER, CHANNEL_KEY_RE } = ClimateDevice;
-const { MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
 
 // Ingest contract constants (docs/climate-monitoring.md - PUBLIC API:
 // evolve additively only; renames/removals need a deprecation cycle).
@@ -55,8 +54,8 @@ const ingestLimiter = rateLimit({
 
 // Device creation confirms the account password (it mints a durable
 // credential). It shares ONE limiter store with the other password-confirm
-// surfaces (personal token creation) so the auth guessing budget can't be
-// multiplied by spreading attempts across endpoints — see
+// surfaces (personal token and light controller creation) so the auth
+// guessing budget can't be multiplied by spreading attempts across endpoints — see
 // middleware/passwordConfirmLimiter.js.
 const authLimiter = passwordConfirmLimiter;
 
@@ -343,15 +342,12 @@ router.post('/devices', requireAuth, authLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Password is incorrect' });
     }
 
+    // The device cap is the only cap: a device's token is not one of the
+    // person's own tokens (ApiToken.DEVICE_SCOPES).
     const deviceCount = await ClimateDevice.countDocuments({ user: req.user.id });
     if (deviceCount >= MAX_DEVICES_PER_USER) {
       return res.status(400).json({ error: `Maximum of ${MAX_DEVICES_PER_USER} climate devices reached - delete one first` });
     }
-    const tokenCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null });
-    if (tokenCount >= MAX_ACTIVE_TOKENS_PER_USER) {
-      return res.status(400).json({ error: `Maximum of ${MAX_ACTIVE_TOKENS_PER_USER} active API tokens reached - revoke one first (each device uses one token)` });
-    }
-
     let cellar = null;
     if (cellarId) {
       const resolved = await resolveAssignableCellar(cellarId, req.user.id);

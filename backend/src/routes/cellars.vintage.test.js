@@ -45,6 +45,7 @@ jest.mock('../models/User', () => ({}));
 jest.mock('../models/AuditLog', () => ({}));
 jest.mock('../models/PendingShare', () => ({}));
 jest.mock('../models/ClimateDevice', () => ({}));
+jest.mock('../models/LightController', () => ({}));
 jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));

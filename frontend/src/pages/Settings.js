@@ -22,6 +22,7 @@ import { PASSWORD_POLICY } from '../utils/accountRules';
 import SetPasswordNotice from '../components/SetPasswordNotice';
 import McpActivitySection from '../components/McpActivitySection';
 import ClimateDevicesSection from '../components/ClimateDevicesSection';
+import LightControllersSection from '../components/LightControllersSection';
 import { journalPromptOptedOut, setJournalPromptOptOut } from '../components/JournalPrompt';
 import OfflineSettings from '../components/OfflineSettings';
 import EarlyAccessSettings from '../components/EarlyAccessSettings';
@@ -878,6 +879,8 @@ function Settings() {
             on a self-hosted install it shows this server's own connection */}
         {isHostedOrigin(window.location.origin) ? <SelfHostedBridgeSection /> : <RegistryConnectionSection />}
         <ClimateDevicesSection />
+        {/* Early access (flag cellarLights): renders nothing without it */}
+        <LightControllersSection />
       </SettingsGroup>
       )}
 

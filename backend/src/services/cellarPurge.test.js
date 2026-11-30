@@ -25,6 +25,7 @@ jest.mock('../models/ImportArchive', () => ({ deleteMany: jest.fn() }));
 jest.mock('../models/PendingShare', () => ({ deleteMany: jest.fn() }));
 jest.mock('../models/WineList', () => ({ deleteMany: jest.fn() }));
 jest.mock('../models/ClimateDevice', () => ({ updateMany: jest.fn() }));
+jest.mock('../models/LightController', () => ({ updateMany: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ deleteOne: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({ deleteMany: jest.fn() }));
 jest.mock('./wineListLogos', () => ({ deleteLogoFilesFor: jest.fn() }));
@@ -41,6 +42,7 @@ const ImportArchive = require('../models/ImportArchive');
 const PendingShare = require('../models/PendingShare');
 const WineList = require('../models/WineList');
 const ClimateDevice = require('../models/ClimateDevice');
+const LightController = require('../models/LightController');
 const Cellar = require('../models/Cellar');
 const WineRequest = require('../models/WineRequest');
 const { deleteLogoFilesFor } = require('./wineListLogos');
@@ -106,6 +108,8 @@ describe('purgeCellarPermanently', () => {
     expect(WineList.deleteMany).toHaveBeenCalledWith(cellarFilter);
     // Climate devices belong to the user, not the cellar → detached, not deleted (M12).
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith(cellarFilter, { $set: { cellar: null } });
+    // A light controller is the user's too: taken out of the cellar, kept.
+    expect(LightController.updateMany).toHaveBeenCalledWith(cellarFilter, { $set: { cellar: null } });
     expect(Cellar.deleteOne).toHaveBeenCalledWith({ _id: CELLAR_ID });
   });
 

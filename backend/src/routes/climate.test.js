@@ -33,7 +33,6 @@ jest.mock('../models/ApiToken', () => {
     generateToken: () => 'cel_' + crypto.randomBytes(32).toString('hex'),
     TOKEN_PREFIX: 'cel_',
     TOKEN_SCOPES: ['read', 'consume', 'climate'],
-    MAX_ACTIVE_TOKENS_PER_USER: 10,
   };
 });
 jest.mock('../models/Cellar', () => ({
@@ -441,13 +440,15 @@ describe('POST /api/climate/devices', () => {
     expect((await res.json()).error).toContain('devices');
   });
 
-  test('active-token cap → 400 (each device consumes a token slot)', async () => {
+  test('a device takes none of the person\'s own token places: ten tokens, and the device is still added', async () => {
     User.findById.mockResolvedValue({ _id: 'u1', password: 'bcrypt-hash', comparePassword: jest.fn().mockResolvedValue(true) });
     ClimateDevice.countDocuments.mockResolvedValue(0);
     ApiToken.countDocuments.mockResolvedValue(10);
+    ApiToken.create.mockImplementation(async (doc) => ({ ...doc, _id: 'tok9' }));
+    ClimateDevice.create.mockImplementation(async (doc) => fakeDevice({ ...doc, _id: OID }));
     const res = await request('POST', '/api/climate/devices', validBody);
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('token');
+    expect(res.status).toBe(201);
+    expect(ApiToken.countDocuments).not.toHaveBeenCalled();
   });
 
   test('happy path mints a climate-scoped token (shown once) and creates the device', async () => {

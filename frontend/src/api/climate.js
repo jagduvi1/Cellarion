@@ -9,7 +9,7 @@ export const listClimateDevices = (apiFetch) => apiFetch('/api/climate/devices')
 
 // POST /api/climate/devices — body: { name, cellarId?, password }.
 // Returns { device, token } where `token` is the plaintext shown exactly ONCE.
-// Errors: 400 (validation / device or token cap), 403 (wrong password — NOT
+// Errors: 400 (validation / device cap), 403 (wrong password — NOT
 // 401, which apiFetch treats as session expiry), 429 (auth limit).
 export const createClimateDevice = (apiFetch, { name, cellarId, password }) =>
   apiFetch('/api/climate/devices', {

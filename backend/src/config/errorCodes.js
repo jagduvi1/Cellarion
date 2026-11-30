@@ -53,6 +53,14 @@ const ERROR_CODES = {
   blog_translation_exists: 'The original already has a translation in this language.',
   blog_original_has_translations: 'This post has translations of its own, so it cannot be a translation.',
   blog_language_taken_by_translation: 'A translation of this post is already in that language.',
+  // Confirming an action with the account password
+  password_confirmation_required: 'Password confirmation is required',
+  password_incorrect: 'Password is incorrect',
+  // Cellar lights: light controllers
+  lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
+  lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',
+  lights_cellar_not_found: 'That cellar was not found, or you may not edit it.',
+  lights_controller_not_found: 'Light controller not found',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

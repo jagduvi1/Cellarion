@@ -64,6 +64,17 @@ const FEATURES = Object.freeze([
     defaultState: 'beta',
     since: '2026-11-27',
   }),
+  // Cellar lights: LED strips behind the bottles, driven by a light
+  // controller (models/LightController, /api/lights). Off, because what is
+  // there is only the first part: a controller can be added in Settings and
+  // nothing lights up yet. The controllers and the API are there for
+  // everyone; the flag only decides who sees the Settings section.
+  Object.freeze({
+    key: 'cellarLights',
+    title: 'Cellar lights',
+    defaultState: 'off',
+    since: '2026-11-30',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

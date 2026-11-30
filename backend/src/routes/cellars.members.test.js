@@ -11,9 +11,10 @@
  *     account may send only so many invitations a day
  *   - a demo account cannot invite at all
  *   - a role change is the owner's; an editor made a viewer loses the climate
- *     devices they had assigned to the cellar
+ *     devices and light controllers they had assigned to the cellar
  *   - the owner removes a member, and a member may remove themself, never
- *     someone else; a removed member's climate devices are detached
+ *     someone else; a removed member's climate devices and light controllers
+ *     are detached
  *   - every change is audited
  *
  * Real router and requireAuth (HS256 test tokens); the models are mocked.
@@ -40,6 +41,7 @@ jest.mock('../models/User', () => ({ findOne: jest.fn(), findById: jest.fn(), ex
 jest.mock('../models/AuditLog', () => ({}));
 jest.mock('../models/PendingShare', () => ({ findOne: jest.fn(), countDocuments: jest.fn(), create: jest.fn() }));
 jest.mock('../models/ClimateDevice', () => ({ updateMany: jest.fn() }));
+jest.mock('../models/LightController', () => ({ updateMany: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
@@ -52,6 +54,7 @@ const Cellar = require('../models/Cellar');
 const User = require('../models/User');
 const PendingShare = require('../models/PendingShare');
 const ClimateDevice = require('../models/ClimateDevice');
+const LightController = require('../models/LightController');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
 const { sendCellarInviteEmail } = require('../services/mailgun');
@@ -130,6 +133,7 @@ beforeEach(() => {
   PendingShare.countDocuments.mockResolvedValue(0);
   PendingShare.create.mockResolvedValue({});
   ClimateDevice.updateMany.mockResolvedValue({});
+  LightController.updateMany.mockResolvedValue({});
   sendCellarInviteEmail.mockResolvedValue(undefined);
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -321,6 +325,7 @@ describe('PUT /api/cellars/:id/members/:userId', () => {
     expect(body.members).toHaveLength(2);
     // Made an editor: nothing to detach.
     expect(ClimateDevice.updateMany).not.toHaveBeenCalled();
+    expect(LightController.updateMany).not.toHaveBeenCalled();
   });
 
   test('an editor made a viewer loses the climate devices they assigned to this cellar', async () => {
@@ -328,6 +333,13 @@ describe('PUT /api/cellars/:id/members/:userId', () => {
 
     expect(status).toBe(200);
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
+  });
+
+  test('an editor made a viewer loses the light controllers they placed in this cellar', async () => {
+    const { status } = await put(MEMBER_ID, 'viewer');
+
+    expect(status).toBe(200);
+    expect(LightController.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
   });
 
   test('a role that is not viewer or editor, a malformed id and an unknown member are refused', async () => {
@@ -364,6 +376,7 @@ describe('DELETE /api/cellars/:id/members/:userId', () => {
     expect(cellar.save).toHaveBeenCalledTimes(1);
     expect(getDataVersion(MEMBER_ID)).not.toBe(before);
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
+    expect(LightController.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
     expect(auditOf('cellar.share.remove')[0].slice(2)).toEqual([CELLAR_REF, { removedUserId: MEMBER_ID }]);
   });
 
@@ -383,6 +396,7 @@ describe('DELETE /api/cellars/:id/members/:userId', () => {
     expect(cellar.members).toHaveLength(2);
     expect(cellar.save).not.toHaveBeenCalled();
     expect(ClimateDevice.updateMany).not.toHaveBeenCalled();
+    expect(LightController.updateMany).not.toHaveBeenCalled();
   });
 
   test('someone who is not a member, a missing cellar and a malformed id', async () => {

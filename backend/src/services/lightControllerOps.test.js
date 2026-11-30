@@ -1,0 +1,113 @@
+/**
+ * services/lightControllerOps — the contract its callers build on.
+ *
+ * routes/lights.test.js pins every refusal through HTTP. This suite keeps the
+ * two things a second caller of the same functions relies on: the result is
+ * always { error: { status, message, … } } or the plain answer, never a
+ * throw for a refusal; and each function writes its own audit row, saying who
+ * called it when a caller names itself (`via`).
+ */
+
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
+jest.mock('./eventBus', () => ({ dropToken: jest.fn() }));
+jest.mock('../utils/cellarAccess', () => ({ getCellarRole: jest.fn(() => 'owner') }));
+jest.mock('../models/User', () => ({ findById: jest.fn() }));
+jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
+jest.mock('../models/ApiToken', () => ({
+  create: jest.fn(async (doc) => ({ ...doc, _id: 'tok9' })),
+  updateOne: jest.fn(async () => ({})),
+  deleteOne: jest.fn(async () => ({})),
+  hashToken: () => 'hash',
+  generateToken: () => 'cel_raw',
+}));
+jest.mock('../models/LightController', () => ({
+  find: jest.fn(),
+  findOne: jest.fn(),
+  countDocuments: jest.fn(async () => 0),
+  create: jest.fn(),
+  MAX_CONTROLLERS_PER_USER: 5,
+  NAME_MAX: 100,
+}));
+
+const User = require('../models/User');
+const LightController = require('../models/LightController');
+const { logAudit } = require('./audit');
+const { listControllers, createController, updateController, removeController } = require('./lightControllerOps');
+
+const OID = 'a'.repeat(24);
+const REQ = { ip: '203.0.113.7' };
+
+const controller = (over = {}) => ({
+  _id: OID, user: 'u1', cellar: null, name: 'Cellar rack', token: 'tok1', outputs: [],
+  createdAt: new Date('2026-01-10T09:00:00.000Z'),
+  save: jest.fn(async () => {}), deleteOne: jest.fn(async () => {}), ...over,
+});
+const found = (doc) => ({ populate: jest.fn(async () => doc) });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  User.findById.mockResolvedValue({ _id: 'u1', password: 'hash', comparePassword: jest.fn(async () => true) });
+  LightController.create.mockImplementation(async (doc) => controller(doc));
+});
+
+test('a refusal is an answer, not a throw: status, the English and the code', async () => {
+  expect(await createController({ req: REQ }, 'u1', { password: 'pw' })).toEqual({
+    error: { status: 400, message: 'A light controller needs a name of at most 100 characters.', code: 'lights_controller_name_invalid', max: 100 },
+  });
+  LightController.findOne.mockReturnValue(found(null));
+  expect(await updateController({ req: REQ }, 'u1', OID, { name: 'Hall rack' })).toEqual({
+    error: { status: 404, message: 'Light controller not found', code: 'lights_controller_not_found' },
+  });
+  expect(await removeController({ req: REQ }, 'u1', 'not-an-id')).toEqual({
+    error: { status: 404, message: 'Light controller not found', code: 'lights_controller_not_found' },
+  });
+  expect(logAudit).not.toHaveBeenCalled();
+});
+
+test('an account that is gone is answered, not crashed on', async () => {
+  User.findById.mockResolvedValue(null);
+  expect(await createController({ req: REQ }, 'u1', { name: 'Cellar rack', password: 'pw' }))
+    .toEqual({ error: { status: 404, message: 'User not found' } });
+});
+
+test('the list is the caller\'s only and carries the cap', async () => {
+  LightController.find.mockReturnValue({ sort: () => ({ populate: async () => [controller()] }) });
+  const result = await listControllers('u1');
+  expect(LightController.find).toHaveBeenCalledWith({ user: 'u1' });
+  expect(result.maxControllers).toBe(5);
+  expect(result.controllers.map((c) => c.name)).toEqual(['Cellar rack']);
+});
+
+describe('each function writes its own audit row, with the request it was given', () => {
+  test('create', async () => {
+    const result = await createController({ req: REQ }, 'u1', { name: 'Cellar rack', password: 'pw' });
+    expect(result.token).toBe('cel_raw');
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'lights.controller.created', { type: 'lightController', id: OID },
+      { name: 'Cellar rack', cellar: null, tokenId: 'tok9' });
+  });
+
+  test('update', async () => {
+    LightController.findOne.mockReturnValue(found(controller()));
+    await updateController({ req: REQ }, 'u1', OID, { name: 'Hall rack' });
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'lights.controller.updated', { type: 'lightController', id: OID },
+      { name: 'Hall rack', cellar: null });
+  });
+
+  test('remove', async () => {
+    LightController.findOne.mockReturnValue(found(controller()));
+    await removeController({ req: REQ }, 'u1', OID);
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'lights.controller.deleted', { type: 'lightController', id: OID },
+      { name: 'Cellar rack' });
+  });
+
+  test('a caller that names itself is named in the row, failed attempts included', async () => {
+    await createController({ req: REQ, via: 'mcp' }, 'u1', { name: 'Cellar rack', password: 'pw' });
+    expect(logAudit.mock.calls[0][3]).toEqual({ via: 'mcp', name: 'Cellar rack', cellar: null, tokenId: 'tok9' });
+
+    logAudit.mockClear();
+    User.findById.mockResolvedValue({ _id: 'u1', password: 'hash', comparePassword: jest.fn(async () => false) });
+    await createController({ req: REQ, via: 'mcp' }, 'u1', { name: 'Cellar rack', password: 'pw' });
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'lights.controller.create_failed', { type: 'user', id: 'u1' },
+      { via: 'mcp', reason: 'incorrect_password' });
+  });
+});
