@@ -375,6 +375,7 @@ async function sendCellarInviteEmail(toEmail, senderName, senderEmail, cellarNam
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+  // The app answers /register with the sign-up form (frontend App.js).
   const registerLink = `${frontendUrl}/register`;
   // The shared cellar exists only on this instance, and the Google Play app is
   // bound to cellarion.app: only the hosted service offers the app.

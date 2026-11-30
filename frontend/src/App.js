@@ -132,6 +132,9 @@ function AppRoutes() {
         {/* Public routes */}
         <Route path="/login" element={user ? <Navigate to="/cellars" replace /> : <Login />} />
         <Route path="/login/callback" element={<OAuthCallback />} />
+        {/* The address the cellar invitation email gives someone who has no
+            account yet (backend services/mailgun sendCellarInviteEmail). */}
+        <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
         {/* OAuth 2.1 consent for MCP AI connectors. NOT ProtectedRoute — the page
             renders an inline login when logged out so the OAuth params survive
             (a /login bounce would drop them). */}
