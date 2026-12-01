@@ -113,21 +113,19 @@ router.get('/stream', ...device(streamLimiter), (req, res) => {
   });
   res.flushHeaders();
   const hello = { protocol: PROTOCOL_VERSION, controller: { id: controllerId, name: controller.name }, heartbeatS: HEARTBEAT_MS / 1000 };
-  res.write(`retry: 5000\n\n${lightBus.sseEvent('hello', hello)}${lightBus.sseEvent('frame', lightBus.getFrame(controllerId))}`);
+  // Every write goes through the store's writer, which closes a stream whose
+  // device stopped reading; and the stream is closed by destroying it, never
+  // by ending it, so 'close' fires and clears these timers even then.
+  lightBus.writeStream(res, `retry: 5000\n\n${lightBus.sseEvent('hello', hello)}${lightBus.sseEvent('frame', lightBus.getFrame(controllerId))}`);
   markSeen(controllerId);
 
-  const heartbeat = setInterval(() => {
-    if (res.destroyed || res.writableEnded) return;
-    try { res.write(': hb\n\n'); } catch { /* the close handler cleans up */ }
-  }, HEARTBEAT_MS);
+  const heartbeat = setInterval(() => lightBus.writeStream(res, ': hb\n\n'), HEARTBEAT_MS);
 
-  const maxAge = setTimeout(() => {
-    try { res.end(); } catch { /* already gone */ }
-  }, MAX_AGE_MS);
+  const maxAge = setTimeout(() => lightBus.closeStream(res), MAX_AGE_MS);
 
   const revalidate = setInterval(() => {
     streamStillValid(controllerId, req.user.id, tokenId)
-      .then((valid) => { if (!valid) res.end(); })
+      .then((valid) => { if (!valid) lightBus.closeStream(res); })
       .catch((err) => logger.warn({ err, controllerId }, 'Could not recheck a light controller stream; it stays open until the next check'));
   }, REVALIDATE_MS);
 

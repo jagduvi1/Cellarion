@@ -7,6 +7,9 @@
  * half-dead connection), a frame must end by itself even when nobody asks, a
  * stream must close the moment its controller, token or owner's sessions end,
  * and the light streams must not let the process pass its stream budget.
+ * A stream is closed by destroying it, never by ending it: an end waits for a
+ * device that may never read again, and a stream that stops reading is
+ * closed before it holds more than MAX_UNREAD_BYTES.
  */
 
 jest.mock('./audit', () => ({ logger: { warn: jest.fn() } }));
@@ -15,9 +18,17 @@ const mockRes = () => ({
   written: [],
   destroyed: false,
   writableEnded: false,
+  writableLength: 0,
   write(text) { this.written.push(text); },
   end() { this.writableEnded = true; },
+  destroy() { this.destroyed = true; },
 });
+// A device that stopped reading: everything written stays in the buffer.
+const stalledRes = () => {
+  const res = mockRes();
+  res.write = function write(text) { this.written.push(text); this.writableLength += Buffer.byteLength(text); };
+  return res;
+};
 
 // The frames a stream received, parsed.
 const framesOf = (res) => res.written
@@ -232,13 +243,14 @@ describe('sources: a rack view, a found bottle and a set-up step make one frame'
 });
 
 describe('streams', () => {
-  test('one stream for each controller: a new one ends the old one', () => {
+  test('one stream for each controller: a new one destroys the old one, so its socket closes even if its device never reads', () => {
     const first = mockRes();
     const second = mockRes();
     expect(attach('c1', first)).toEqual({ ok: true });
     expect(attach('c1', second)).toEqual({ ok: true });
-    expect(first.writableEnded).toBe(true);
-    expect(second.writableEnded).toBe(false);
+    expect(first.destroyed).toBe(true);
+    expect(first.writableEnded).toBe(false); // destroyed, not ended
+    expect(second.destroyed).toBe(false);
     expect(lightBus.counts().streams).toBe(1);
 
     // The old stream's close handler runs later and must not detach the new one.
@@ -271,7 +283,7 @@ describe('streams', () => {
     attach('c1', res);
     lightBus.setFrame('c1', { layers: [GREEN], ttlS: 30 });
     lightBus.dropController('c1');
-    expect(res.writableEnded).toBe(true);
+    expect(res.destroyed).toBe(true);
     expect(lightBus.isConnected('c1')).toBe(false);
     expect(lightBus.getFrame('c1')).toEqual({ rev: 0, ttl: 0, layers: [] });
     expect(lightBus.counts()).toEqual({ streams: 0, lit: 0 });
@@ -285,8 +297,8 @@ describe('streams', () => {
     attach('c1', mine, { tokenId: 'tokA' });
     attach('c2', other, { tokenId: 'tokB' });
     eventBus.dropToken('tokA');
-    expect(mine.writableEnded).toBe(true);
-    expect(other.writableEnded).toBe(false);
+    expect(mine.destroyed).toBe(true);
+    expect(other.destroyed).toBe(false);
     expect([lightBus.isConnected('c1'), lightBus.isConnected('c2')]).toEqual([false, true]);
   });
 
@@ -299,9 +311,50 @@ describe('streams', () => {
     attach('c3', theirs, { userId: 'u2' });
     lightBus.setFrame('c1', { layers: [GREEN], ttlS: 30 });
     eventBus.dropUser('u1');
-    expect([a.writableEnded, b.writableEnded, theirs.writableEnded]).toEqual([true, true, false]);
+    expect([a.destroyed, b.destroyed, theirs.destroyed]).toEqual([true, true, false]);
     expect(lightBus.counts()).toEqual({ streams: 1, lit: 1 });
     expect(lightBus.getFrame('c1').layers).toEqual([GREEN]);
+  });
+
+  test('a stream whose device stopped reading is destroyed once more than MAX_UNREAD_BYTES wait in it, and gets nothing more', () => {
+    // 300 LEDs lit one by one, apart: a large frame, about 3 kB.
+    const big = { color: 'FF8000', leds: Array.from({ length: 300 }, (_, i) => [0, i * 2, 1]) };
+    const stalled = stalledRes();
+    const reading = mockRes();
+    attach('c1', stalled);
+    attach('c2', reading);
+    let sent = 0;
+    while (!stalled.destroyed && sent < 1000) {
+      lightBus.setFrame('c1', { layers: [big], ttlS: 60 });
+      lightBus.setFrame('c2', { layers: [big], ttlS: 60 });
+      sent += 1;
+    }
+    expect(stalled.destroyed).toBe(true);
+    const held = stalled.writableLength;
+    expect(held).toBeGreaterThan(lightBus.MAX_UNREAD_BYTES);
+    // At most one frame past the limit: it was closed on the write that passed it.
+    expect(held - Buffer.byteLength(stalled.written.at(-1))).toBeLessThanOrEqual(lightBus.MAX_UNREAD_BYTES);
+    const count = stalled.written.length;
+    lightBus.setFrame('c1', { layers: [big], ttlS: 60 });
+    expect(stalled.written).toHaveLength(count);
+    // A device that reads is never closed, however many frames it gets.
+    for (let i = 0; i < 100; i++) lightBus.setFrame('c2', { layers: [big], ttlS: 60 });
+    expect(reading.destroyed).toBe(false);
+    expect(framesOf(reading).length).toBe(sent + 100);
+  });
+
+  test('writeStream and closeStream, for the route: a heartbeat to a stalled stream closes it; closing twice is harmless', () => {
+    const stalled = stalledRes();
+    stalled.writableLength = lightBus.MAX_UNREAD_BYTES;
+    lightBus.writeStream(stalled, ': hb\n\n');
+    expect(stalled.destroyed).toBe(true);
+    lightBus.writeStream(stalled, ': hb\n\n');
+    expect(stalled.written).toEqual([': hb\n\n']);
+    const res = mockRes();
+    res.destroy = jest.fn(() => { res.destroyed = true; });
+    lightBus.closeStream(res);
+    lightBus.closeStream(res);
+    expect(res.destroy).toHaveBeenCalledTimes(1);
   });
 
   test('closeAll ends every stream with a longer retry and forgets every frame', () => {

@@ -255,6 +255,45 @@ describe('GET /api/lights/stream', () => {
     lightBus.dropController(CONTROLLER);
   });
 
+  test('a replaced stream whose device never reads is closed on the server at once, not kept for the device to read', async () => {
+    const net = require('net');
+    const serverSockets = new Map(); // the client's port → the server's end of it
+    const remember = (socket) => serverSockets.set(socket.remotePort, socket);
+    server.on('connection', remember);
+    const until = async (check, what) => {
+      for (let i = 0; i < 200; i++) {
+        if (check()) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error(`timed out waiting for ${what}`);
+    };
+    // A board that sends its request and then reads nothing more.
+    const stalledDevice = () => new Promise((resolve) => {
+      const socket = net.connect(server.address().port, '127.0.0.1', () => {
+        socket.write(`GET /api/lights/stream HTTP/1.1\r\nHost: test\r\nAuthorization: Bearer ${RAW.lights}\r\n\r\n`);
+        socket.pause();
+        resolve(socket);
+      });
+    });
+    try {
+      const first = await stalledDevice();
+      await until(() => lightBus.isConnected(CONTROLLER), 'the first stream');
+      const firstOnServer = serverSockets.get(first.localPort);
+      const second = await stalledDevice();
+      // Ended, the first socket would stay open until the device reads (and
+      // then for the keep-alive time): destroyed, it closes now.
+      await until(() => firstOnServer.destroyed, 'the first stream\'s socket to close on the server');
+      expect(serverSockets.get(second.localPort).destroyed).toBe(false);
+      expect(lightBus.counts().streams).toBe(1);
+      first.destroy();
+      second.destroy();
+      await until(() => !lightBus.isConnected(CONTROLLER), 'the second stream to be let go');
+    } finally {
+      server.off('connection', remember);
+      lightBus.dropController(CONTROLLER);
+    }
+  });
+
   test('revoking the token closes the stream at once', async () => {
     const stream = await openStream(auth(RAW.lights));
     await stream.until(() => stream.events().length >= 2, 'hello');
