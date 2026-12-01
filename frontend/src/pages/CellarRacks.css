@@ -16,6 +16,19 @@
   color: var(--color-text);
 }
 
+.new-rack-intro {
+  margin: -0.5rem 0 1rem 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.new-rack-help {
+  display: block;
+  max-width: 16rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
 .new-rack-fields {
   display: flex;
   align-items: flex-end;

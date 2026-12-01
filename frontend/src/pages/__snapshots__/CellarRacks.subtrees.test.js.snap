@@ -78,6 +78,11 @@ exports[`the new-rack form > for a grid, the type the form opens on 1`] = `
     <h3>
       racks.newRackTitle
     </h3>
+    <p
+      class="new-rack-intro"
+    >
+      racks.newRackIntro
+    </p>
     <div
       data-rack-type="grid"
     >
@@ -204,6 +209,11 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
     <h3>
       racks.newRackTitle
     </h3>
+    <p
+      class="new-rack-intro"
+    >
+      racks.newRackIntro
+    </p>
     <div
       data-rack-type="cabinet"
     >
