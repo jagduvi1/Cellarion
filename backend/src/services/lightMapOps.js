@@ -1,0 +1,529 @@
+/**
+ * Light maps — the ONE implementation behind REST /api/racks/:id/light-map
+ * (routes/rackLightMap.js): which LEDs of a light controller sit behind which
+ * place of a rack (models/RackLightMap), and the set-up steps that make one:
+ * guess the rows from a few marked ones, and light one LED or one place of a
+ * draft for a minute so it can be checked at the rack.
+ *
+ * Who may: every member of the rack's cellar reads its map. Only the owner of
+ * a light controller sets up or removes a map with it, from a cellar they own
+ * or edit, with the controller placed in that cellar. A map whose controller
+ * has left the cellar lights nothing, and any owner or editor may remove or
+ * replace it.
+ *
+ * The browser never works out a place or an LED: the server builds the runs
+ * from the rack's numbering (utils/rackLightRows) and lights a place of a
+ * draft with the same sums a saved map uses (utils/lightMapping).
+ *
+ * Returns { error: { status, message, code?, …fields } } | { …result } like
+ * lightControllerOps. `code` is set where the REST answer carries an error
+ * code.
+ */
+const Rack = require('../models/Rack');
+const Cellar = require('../models/Cellar');
+const LightController = require('../models/LightController');
+const RackLightMap = require('../models/RackLightMap');
+const { getCellarRole } = require('../utils/cellarAccess');
+const { isValidId } = require('../utils/validation');
+const { getMaxPosition } = require('../utils/rackGeometry');
+const { LIMITS } = require('../utils/lightFrames');
+const { validateMap, suggestRows, ledsForPlace, isLedsPerPlace, MAX_NUDGE } = require('../utils/lightMapping');
+const { lightRows, rackShape, sameShape } = require('../utils/rackLightRows');
+const { errorBody } = require('../config/errorCodes');
+const { logAudit } = require('./audit');
+const lightBus = require('./lightBus');
+
+// A set-up step lights for a minute: long enough to walk to the rack, short
+// enough that a forgotten one goes dark by itself.
+const PROBE_TTL_S = 60;
+// The slider's LED, and a place of the draft during the walk-through.
+const PROBE_LED = Object.freeze({ color: 'FFFFFF', level: 60 });
+const PROBE_PLACE = Object.freeze({ color: '00FF40', level: 60 });
+const MAX_PROBE_COUNT = 10;
+// The set-up asks "LEDs for each bottle" and starts at one.
+const DEFAULT_LEDS_PER_PLACE = 1;
+const COLOR_RE = /^[0-9a-fA-F]{6}$/;
+
+const err = (status, message, extra = {}) => ({ error: { status, message, ...extra } });
+// A refusal with a listed code (config/errorCodes.js), so the app can show it
+// in the person's language.
+const coded = (status, body) => {
+  const { error, ...rest } = body;
+  return err(status, error, rest);
+};
+const rackNotFound = () => coded(404, errorBody('rack_not_found'));
+const notSupported = () => coded(409, errorBody('lights_rack_not_supported'));
+const invalid = (problems) => coded(400, errorBody('lights_map_invalid', { problems }));
+const notConnected = () => coded(409, errorBody('lights_controller_not_connected'));
+
+const viaDetail = (via) => (via ? { via } : {});
+const sameId = (a, b) => a != null && b != null && String(a) === String(b);
+const isLed = (v) => Number.isInteger(v) && v >= 0 && v < LIMITS.leds;
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const mayEdit = (role) => role === 'owner' || role === 'editor';
+
+// What the screens show of each placed bottle: its wine's name and producer
+// and its vintage, never the whole bottle.
+const SLOT_WINES = {
+  path: 'slots.bottle',
+  select: 'wineDefinition pendingWineRequest vintage',
+  options: { lean: true },
+  populate: [
+    { path: 'wineDefinition', select: 'name producer' },
+    { path: 'pendingWineRequest', select: 'wineName producer' },
+  ],
+};
+
+/**
+ * The rack and the caller's role on its cellar. A rack in the trash, a
+ * cellar in the trash and a cellar the caller is no member of read alike:
+ * "rack not found", as on the other rack routes. `need: 'edit'` refuses a
+ * member who only views.
+ */
+async function loadRack(userId, rackId, need) {
+  if (!isValidId(rackId)) return rackNotFound();
+  const rack = await Rack.findOne({ _id: rackId, deletedAt: null });
+  if (!rack) return rackNotFound();
+  const cellar = await Cellar.findOne({ _id: rack.cellar, deletedAt: null });
+  const role = cellar ? getCellarRole(cellar, userId) : null;
+  if (!role) return rackNotFound();
+  if (need === 'edit' && !mayEdit(role)) return coded(403, errorBody('lights_map_edit_denied'));
+  return { rack, cellar, role };
+}
+
+// The caller's own controller, placed in the rack's cellar.
+async function ownControllerHere(userId, controllerId, rack) {
+  const controller = isValidId(controllerId) ? await LightController.findOne({ _id: controllerId, user: userId }) : null;
+  if (!controller) return coded(404, errorBody('lights_controller_not_found'));
+  if (!sameId(controller.cellar, rack.cellar)) return coded(409, errorBody('lights_controller_not_here'));
+  return { controller };
+}
+
+// Each strip's length as the device reported it, or null when it has
+// reported none (then nothing is checked against a length).
+function ledCountsOf(controller) {
+  const outputs = controller.outputs || [];
+  return outputs.length ? outputs.map((o) => o.leds) : null;
+}
+
+// A map made by someone else whose controller still lights this rack's
+// cellar. A map whose controller has left the cellar lights nothing.
+async function heldByAnother(map, rack, userId) {
+  if (sameId(map.user, userId)) return false;
+  return !!(await LightController.exists({ _id: map.controller, cellar: rack.cellar }));
+}
+
+/**
+ * What a draft says, checked for shape: { draft, problems }. The draft is
+ * { controllerId, output, ledsPerPlace, rows: [{ row, ledFirst, ledLast }],
+ * nudges: [{ place, by }] }; rows not given are left out of the map, a nudge
+ * of 0 is dropped.
+ */
+function parseDraft(body, layout) {
+  if (!isObject(body)) return { draft: null, problems: ['The map must be a JSON object'] };
+  const problems = [];
+  const rowCount = layout.rows.length;
+
+  const output = body.output === undefined ? 0 : body.output;
+  if (!(Number.isInteger(output) && output >= 0 && output < LIMITS.outputs)) problems.push(`output must be 0 to ${LIMITS.outputs - 1}`);
+
+  const ledsPerPlace = body.ledsPerPlace === undefined ? DEFAULT_LEDS_PER_PLACE : body.ledsPerPlace;
+  if (!isLedsPerPlace(ledsPerPlace)) problems.push('ledsPerPlace must be 1, 2, 3 or null');
+
+  const rows = [];
+  if (!Array.isArray(body.rows) || body.rows.length === 0 || body.rows.length > rowCount) {
+    problems.push(`rows must list 1 to ${rowCount} rows`);
+  } else {
+    const seen = new Set();
+    for (const r of body.rows) {
+      if (!isObject(r) || !Number.isInteger(r.row) || r.row < 1 || r.row > rowCount || !isLed(r.ledFirst) || !isLed(r.ledLast)) {
+        problems.push(`Each row is { row: 1 to ${rowCount}, ledFirst and ledLast: LED numbers 0 to ${LIMITS.leds - 1} }`);
+        break;
+      }
+      if (seen.has(r.row)) { problems.push(`Row ${r.row} is given twice`); break; }
+      seen.add(r.row);
+      rows.push({ row: r.row, ledFirst: r.ledFirst, ledLast: r.ledLast });
+    }
+  }
+
+  const nudges = [];
+  const given = body.nudges === undefined ? [] : body.nudges;
+  const placeCount = layout.rows.reduce((n, r) => n + r.places.length, 0);
+  if (!Array.isArray(given) || given.length > placeCount) {
+    problems.push(`nudges must be a list of at most ${placeCount}`);
+  } else {
+    const seen = new Set();
+    for (const n of given) {
+      if (!isObject(n) || !Number.isInteger(n.place) || n.place < 1 || !Number.isInteger(n.by) || Math.abs(n.by) > MAX_NUDGE) {
+        problems.push(`Each nudge is { place, by: a whole number within ±${MAX_NUDGE} }`);
+        break;
+      }
+      if (seen.has(n.place)) { problems.push(`Place ${n.place} is nudged twice`); break; }
+      seen.add(n.place);
+      if (n.by !== 0) nudges.push({ place: n.place, by: n.by });
+    }
+  }
+  return { draft: { controllerId: body.controllerId, output, ledsPerPlace, rows, nudges }, problems };
+}
+
+/**
+ * The map a draft makes on this rack: one run for each given row, its places
+ * from the rack's numbering. Returns { map, rowOfRun }: the rack row each run
+ * was built from, to word a refusal in rows.
+ */
+function buildMap(draft, layout) {
+  const placesOf = new Map(layout.rows.map((r) => [r.row, r.places]));
+  const rows = [...draft.rows].sort((a, b) => a.row - b.row);
+  return {
+    rowOfRun: rows.map((r) => r.row),
+    map: {
+      runs: rows.map((r) => ({
+        output: draft.output,
+        ledFirst: r.ledFirst,
+        ledLast: r.ledLast,
+        places: placesOf.get(r.row).map((place) => [place]),
+      })),
+      ledsPerPlace: draft.ledsPerPlace,
+      nudges: draft.nudges,
+    },
+  };
+}
+
+/**
+ * The refusal for a built map that does not fit the strip or the rack, worded
+ * in the rack's rows for the problems a person can fix at the rack, or null
+ * when it fits.
+ */
+function checkMap({ map, rowOfRun }, controller, rack) {
+  const counts = ledCountsOf(controller);
+  const output = map.runs[0] ? map.runs[0].output : 0;
+  if (counts && output >= counts.length) {
+    return invalid([`The controller has reported ${counts.length} strip(s), numbered from 0`]);
+  }
+  const problems = validateMap(map, { ledCounts: counts, maxPlace: getMaxPosition(rack) });
+  if (!problems.length) return null;
+  for (const p of problems) {
+    const row = rowOfRun[p.run];
+    switch (p.code) {
+      case 'past_strip': return coded(400, errorBody('lights_map_past_strip', { row, count: p.leds }));
+      case 'same_led':
+      case 'too_dense': return coded(400, errorBody('lights_map_row_too_short', { row }));
+      case 'too_wide': return coded(400, errorBody('lights_map_leds_too_wide', { row, count: p.count }));
+      case 'overlap': return coded(400, errorBody('lights_map_rows_overlap', { row, otherRow: rowOfRun[p.other] }));
+      default: break;
+    }
+  }
+  return invalid(problems.map((p) => p.text));
+}
+
+// A stored shape as the rack it describes, to read a saved map's runs in the
+// rows they were saved in (rackLightRows.numberingConfig wrote its config).
+function layoutOfShape(shape) {
+  let typeConfig = {};
+  try { typeConfig = shape.config ? JSON.parse(shape.config) : {}; } catch { return null; }
+  return lightRows({ type: shape.type, rows: shape.rows, cols: shape.cols, isModular: shape.isModular, typeConfig });
+}
+
+/**
+ * Whether a stored map may light its rack now: 'usable', or why not —
+ * 'none' (no map), 'rack_gone' (the rack is in the trash or another one),
+ * 'controller_away' (the controller is gone, or no longer placed in the
+ * rack's cellar), 'stale' (the rack changed shape since the map was saved).
+ * `controller` is the map's controller as read, or null. Callers: the
+ * answer of getLightMap and saveLightMap. Returns the state as a string.
+ */
+function mapState(map, rack, controller) {
+  if (!map) return 'none';
+  if (!rack || rack.deletedAt || !sameId(map.rack, rack._id)) return 'rack_gone';
+  if (!controller || !sameId(controller.cellar, rack.cellar) || !sameId(map.cellar, rack.cellar)) return 'controller_away';
+  if (!sameShape(map.shape, rack)) return 'stale';
+  return 'usable';
+}
+
+function bottleView(slot) {
+  const b = slot.bottle;
+  const wine = b.wineDefinition || null;
+  const pending = b.pendingWineRequest || null;
+  return {
+    place: slot.position,
+    id: b._id,
+    name: (wine && wine.name) || (pending && pending.wineName) || '',
+    producer: (wine && wine.producer) || (pending && pending.producer) || '',
+    vintage: b.vintage || '',
+  };
+}
+
+// The answer of GET and PUT: the rack's rows of places with what Cellarion has
+// in each, and the map as the set-up screen fills its table from it.
+function answer(rack, map, controller, userId) {
+  const layout = lightRows(rack);
+  const state = mapState(map, rack, controller);
+  let mapView = null;
+  if (map) {
+    const saved = layoutOfShape(map.shape);
+    const rowOfPlace = new Map();
+    for (const r of (saved ? saved.rows : [])) for (const p of r.places) rowOfPlace.set(p, r.row);
+    mapView = {
+      controller: controller ? {
+        id: controller._id,
+        name: controller.name,
+        connected: lightBus.isConnected(controller._id),
+        mine: sameId(controller.user, userId),
+        here: sameId(controller.cellar, rack.cellar),
+      } : null,
+      output: map.runs.length ? map.runs[0].output : 0,
+      ledsPerPlace: map.ledsPerPlace ?? null,
+      rows: map.runs
+        .map((run) => ({ row: rowOfPlace.get(run.places[0] && run.places[0][0]), ledFirst: run.ledFirst, ledLast: run.ledLast }))
+        .filter((r) => r.row !== undefined),
+      nudges: (map.nudges || []).map((n) => ({ place: n.place, by: n.by })),
+      updatedAt: map.updatedAt || null,
+    };
+  }
+  return {
+    rack: { id: rack._id, name: rack.name, type: rack.type || 'grid', rows: rack.rows, cols: rack.cols },
+    supported: !!layout,
+    layout,
+    bottles: (rack.slots || []).filter((s) => s.bottle && s.bottle._id).map(bottleView),
+    disabled: [...(rack.disabledPositions || [])],
+    map: mapView,
+    stale: !!map && !sameShape(map.shape, rack),
+    usable: state === 'usable',
+  };
+}
+
+/**
+ * A rack's light map with what the set-up screen needs: the rack's rows of
+ * places, the bottles in them, the map (or null), whether it is stale and
+ * whether it lights anything. Any member of the rack's cellar.
+ * REST: GET /api/racks/:id/light-map.
+ */
+async function getLightMap(_ctx, userId, rackId) {
+  const at = await loadRack(userId, rackId, 'read');
+  if (at.error) return at;
+  const { rack } = at;
+  await rack.populate(SLOT_WINES);
+  const map = await RackLightMap.findOne({ rack: rack._id }).lean();
+  const controller = map ? await LightController.findById(map.controller).select('name cellar user').lean() : null;
+  return answer(rack, map, controller, userId);
+}
+
+/**
+ * Save a rack's light map from a draft: { controllerId, output, rows:
+ * [{ row, ledFirst, ledLast }], ledsPerPlace, nudges }. The server builds the
+ * runs and their places from the rack's numbering, checks them against the
+ * strips the controller reported and the rack's places, and stores them with
+ * the rack's shape. Replaces the rack's map, unless another member's
+ * controller still lights it.
+ * REST: PUT /api/racks/:id/light-map. Returns what getLightMap returns.
+ */
+async function saveLightMap({ req, via }, userId, rackId, body) {
+  const at = await loadRack(userId, rackId, 'edit');
+  if (at.error) return at;
+  const { rack } = at;
+  const layout = lightRows(rack);
+  if (!layout) return notSupported();
+  const { draft, problems } = parseDraft(body, layout);
+  if (problems.length) return invalid(problems);
+  const own = await ownControllerHere(userId, draft.controllerId, rack);
+  if (own.error) return own;
+  const { controller } = own;
+
+  const existing = await RackLightMap.findOne({ rack: rack._id }).select('user controller').lean();
+  if (existing && await heldByAnother(existing, rack, userId)) return coded(403, errorBody('lights_map_not_yours'));
+
+  const built = buildMap(draft, layout);
+  const refused = checkMap(built, controller, rack);
+  if (refused) return refused;
+
+  const saved = await RackLightMap.findOneAndUpdate(
+    { rack: rack._id },
+    {
+      $set: {
+        cellar: rack.cellar,
+        controller: controller._id,
+        user: controller.user,
+        shape: rackShape(rack),
+        runs: built.map.runs,
+        ledsPerPlace: built.map.ledsPerPlace,
+        nudges: built.map.nudges,
+      },
+    },
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+  );
+
+  logAudit(req, 'lights.map.saved', { type: 'rack', id: rack._id, cellarId: rack.cellar }, {
+    ...viaDetail(via),
+    controller: controller._id,
+    rows: built.rowOfRun.length,
+    ledsPerPlace: built.map.ledsPerPlace,
+    nudges: built.map.nudges.length,
+    replaced: !!existing,
+  });
+
+  await rack.populate(SLOT_WINES);
+  const view = typeof controller.toObject === 'function' ? controller.toObject() : controller;
+  return answer(rack, saved.toObject(), view, userId);
+}
+
+/**
+ * Remove a rack's light map: the owner of its controller, or any owner or
+ * editor once that controller has left the cellar.
+ * REST: DELETE /api/racks/:id/light-map. Returns { message }.
+ */
+async function removeLightMap({ req, via }, userId, rackId) {
+  const at = await loadRack(userId, rackId, 'edit');
+  if (at.error) return at;
+  const { rack } = at;
+  const map = await RackLightMap.findOne({ rack: rack._id }).select('user controller').lean();
+  if (!map) return coded(404, errorBody('lights_map_not_found'));
+  if (await heldByAnother(map, rack, userId)) return coded(403, errorBody('lights_map_not_yours'));
+  await RackLightMap.deleteOne({ _id: map._id });
+  logAudit(req, 'lights.map.removed', { type: 'rack', id: rack._id, cellarId: rack.cellar },
+    { ...viaDetail(via), controller: map.controller });
+  return { message: 'Light map removed' };
+}
+
+/**
+ * Guess every row from a few marked ones: { controllerId, output?, marked:
+ * [{ row, ledFirst, ledLast }] } with rows 1 and 2 marked, better also the
+ * last. Changes nothing.
+ * REST: POST /api/racks/:id/light-map/suggest. Returns { rows: [{ row,
+ * ledFirst, ledLast, marked }], alternates, warnings: [{ code, text, … }] }.
+ */
+async function suggestLightRows(_ctx, userId, rackId, body) {
+  const at = await loadRack(userId, rackId, 'edit');
+  if (at.error) return at;
+  const { rack } = at;
+  const layout = lightRows(rack);
+  if (!layout) return notSupported();
+  const rowCount = layout.rows.length;
+
+  const input = isObject(body) ? body : {};
+  const output = input.output === undefined ? 0 : input.output;
+  const problems = [];
+  if (!(Number.isInteger(output) && output >= 0 && output < LIMITS.outputs)) problems.push(`output must be 0 to ${LIMITS.outputs - 1}`);
+  const marked = [];
+  if (!Array.isArray(input.marked) || input.marked.length > rowCount) {
+    problems.push(`marked must list at most ${rowCount} rows`);
+  } else {
+    const seen = new Set();
+    for (const m of input.marked) {
+      if (!isObject(m) || !Number.isInteger(m.row) || m.row < 1 || m.row > rowCount || !isLed(m.ledFirst) || !isLed(m.ledLast) || seen.has(m.row)) {
+        problems.push(`Each marked row is { row: 1 to ${rowCount}, once, ledFirst and ledLast: LED numbers }`);
+        break;
+      }
+      seen.add(m.row);
+      marked.push({ row: m.row, ledFirst: m.ledFirst, ledLast: m.ledLast });
+    }
+  }
+  if (problems.length) return invalid(problems);
+
+  const own = await ownControllerHere(userId, input.controllerId, rack);
+  if (own.error) return own;
+  const rows = new Set(marked.map((m) => m.row));
+  if (!rows.has(1) || !rows.has(2)) return coded(400, errorBody('lights_suggest_needs_rows'));
+
+  const result = suggestRows(marked, rowCount);
+  const counts = ledCountsOf(own.controller);
+  const length = counts && Number.isInteger(counts[output]) ? counts[output] : null;
+  if (length !== null && result.rows.some((r) => Math.max(r.ledFirst, r.ledLast) >= length)) {
+    result.warnings.push({ code: 'past_last_led', count: length, text: `Some rows would end past the last LED of the strip, which has ${length}` });
+  }
+  return result;
+}
+
+function show(controller, { color, level }, range) {
+  const { frame, problems } = lightBus.setFrame(controller._id, {
+    layers: [{ color, effect: 'steady', level, leds: [range] }],
+    ttlS: PROBE_TTL_S,
+  });
+  // The ranges are checked above; a problem here is a bug.
+  if (problems) throw new Error(`A set-up step broke the lights protocol: ${problems.join('; ')}`);
+  return frame;
+}
+
+async function probeLed(rack, userId, body) {
+  const output = body.output === undefined ? 0 : body.output;
+  const count = body.count === undefined ? 1 : body.count;
+  const color = body.color === undefined ? PROBE_LED.color : body.color;
+  const problems = [];
+  if (!(Number.isInteger(output) && output >= 0 && output < LIMITS.outputs)) problems.push(`output must be 0 to ${LIMITS.outputs - 1}`);
+  if (!Number.isInteger(body.led) || body.led < 0) problems.push('led must be an LED number');
+  if (!(Number.isInteger(count) && count >= 1 && count <= MAX_PROBE_COUNT)) problems.push(`count must be 1 to ${MAX_PROBE_COUNT}`);
+  if (typeof color !== 'string' || !COLOR_RE.test(color)) problems.push('color must be six hex digits');
+  if (problems.length) return invalid(problems);
+
+  const own = await ownControllerHere(userId, body.controllerId, rack);
+  if (own.error) return own;
+  const { controller } = own;
+  if (!lightBus.isConnected(controller._id)) return notConnected();
+  const counts = ledCountsOf(controller);
+  if (counts && output >= counts.length) return invalid([`The controller has reported ${counts.length} strip(s), numbered from 0`]);
+  const length = counts ? counts[output] : LIMITS.leds;
+  if (body.led >= length) return coded(400, errorBody('lights_probe_led_invalid', { max: length - 1 }));
+  return { frame: show(controller, { ...PROBE_LED, color: color.toUpperCase() }, [output, body.led, Math.min(count, length - body.led)]) };
+}
+
+async function probePlace(rack, layout, userId, body) {
+  const { draft, problems } = parseDraft(body.draft, layout);
+  if (!Number.isInteger(body.place) || body.place < 1) problems.push('place must be a place number');
+  if (problems.length) return invalid(problems);
+
+  const own = await ownControllerHere(userId, draft.controllerId, rack);
+  if (own.error) return own;
+  const { controller } = own;
+  if (!lightBus.isConnected(controller._id)) return notConnected();
+  const built = buildMap(draft, layout);
+  const refused = checkMap(built, controller, rack);
+  if (refused) return refused;
+  const leds = ledsForPlace(built.map, body.place, ledCountsOf(controller));
+  if (!leds) return coded(400, errorBody('lights_probe_place_not_mapped', { place: body.place }));
+  const frame = show(controller, PROBE_PLACE, [leds.output, leds.first, leds.count]);
+  return { frame, leds: { output: leds.output, first: leds.first, count: leds.count } };
+}
+
+/**
+ * One set-up step, lit for a minute on a connected controller: one LED (the
+ * slider: { controllerId, output?, led, count?, color? }) or one place of a
+ * draft map (the walk-through: { draft: <the body of PUT>, place }). The
+ * frame replaces what the controller showed; nothing is stored, so there is
+ * no audit row.
+ * REST: POST /api/racks/:id/light-map/probe. Returns { frame }, and for a
+ * place { frame, leds: { output, first, count } }.
+ */
+async function probeLights(_ctx, userId, rackId, body) {
+  const at = await loadRack(userId, rackId, 'edit');
+  if (at.error) return at;
+  const { rack } = at;
+  const layout = lightRows(rack);
+  if (!layout) return notSupported();
+  if (!isObject(body)) return invalid(['The body must be a JSON object']);
+  return body.draft !== undefined ? probePlace(rack, layout, userId, body) : probeLed(rack, userId, body);
+}
+
+/**
+ * The maps lit by a controller that is being removed go with it, each with
+ * its audit row. Caller: lightControllerOps.removeController. Returns how
+ * many there were.
+ */
+async function removeMapsOfController({ req, via }, controllerId) {
+  const maps = await RackLightMap.find({ controller: controllerId }).select('rack cellar').lean();
+  await RackLightMap.deleteMany({ controller: controllerId });
+  for (const map of maps) {
+    logAudit(req, 'lights.map.removed', { type: 'rack', id: map.rack, cellarId: map.cellar },
+      { ...viaDetail(via), controller: controllerId, reason: 'controller_removed' });
+  }
+  return maps.length;
+}
+
+module.exports = {
+  getLightMap,
+  saveLightMap,
+  removeLightMap,
+  suggestLightRows,
+  probeLights,
+  removeMapsOfController,
+  mapState,
+  PROBE_TTL_S,
+};

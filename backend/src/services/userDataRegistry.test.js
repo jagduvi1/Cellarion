@@ -489,6 +489,45 @@ describe('LightController — export and erasure', () => {
   });
 });
 
+describe('RackLightMap — export and erasure', () => {
+  const RackLightMap = require('../models/RackLightMap');
+  const entry = REGISTRY.find((e) => e.model === RackLightMap);
+
+  test('the export carries the maps the account made, as stored', async () => {
+    const c = {};
+    c.limit = jest.fn(() => c);
+    c.lean = jest.fn(async () => [{
+      _id: 'm1', user: 'u1', rack: 'rack1', cellar: 'cellar1', controller: 'lc1',
+      shape: { type: 'grid', rows: 2, cols: 2, isModular: false, renumberedAt: null, config: '{"doubleHeightRows":[]}' },
+      runs: [{ output: 0, ledFirst: 4, ledLast: 7, places: [[1], [2]] }, { output: 0, ledFirst: 13, ledLast: 10, places: [[3], [4]], shares: true }],
+      ledsPerPlace: 1, nudges: [{ place: 2, by: -1 }], createdAt: 'c1', updatedAt: 'u1', __v: 0,
+    }]);
+    const findSpy = jest.spyOn(RackLightMap, 'find').mockReturnValue(c);
+    try {
+      const frag = await entry.exportFragment({ userId: 'u1', truncated: {} });
+      expect(findSpy).toHaveBeenCalledWith({ user: 'u1' });
+      expect(frag).toEqual({ lightMaps: [{
+        rack: 'rack1', cellar: 'cellar1', controller: 'lc1',
+        shape: { type: 'grid', rows: 2, cols: 2, isModular: false, renumberedAt: null, config: '{"doubleHeightRows":[]}' },
+        runs: [{ output: 0, ledFirst: 4, ledLast: 7, places: [[1], [2]] }, { output: 0, ledFirst: 13, ledLast: 10, places: [[3], [4]], shares: true }],
+        ledsPerPlace: 1, nudges: [{ place: 2, by: -1 }], createdAt: 'c1', updatedAt: 'u1',
+      }] });
+    } finally {
+      findSpy.mockRestore();
+    }
+  });
+
+  test('erasing the account removes the maps it made and the maps of the racks in its own cellars', async () => {
+    const deleteSpy = jest.spyOn(RackLightMap, 'deleteMany').mockResolvedValue({});
+    try {
+      await entry.purge({ userId: 'u1', cellarIds: ['cellar1', 'cellar2'] });
+      expect(deleteSpy).toHaveBeenCalledWith({ $or: [{ user: 'u1' }, { cellar: { $in: ['cellar1', 'cellar2'] } }] });
+    } finally {
+      deleteSpy.mockRestore();
+    }
+  });
+});
+
 // A curator's undo snapshot (McpActionLog.prev) can hold ANOTHER person's
 // data: the stamp and note of whoever wrote a drink window, the members who
 // asked for a price. Those rows belong to the curator, so the ledger purge

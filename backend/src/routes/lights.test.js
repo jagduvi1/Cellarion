@@ -24,6 +24,8 @@ jest.mock('../services/lightBus', () => ({
   setFrame: jest.fn(),
   dropController: jest.fn(),
 }));
+// A removed controller's light maps go with it: services/lightMapOps, its own suite.
+jest.mock('../services/lightMapOps', () => ({ removeMapsOfController: jest.fn(async () => 0) }));
 jest.mock('../config/rateLimits', () => ({
   get: () => ({ auth: { max: 1000 }, api: { max: 1000 }, write: { max: 1000 } }),
 }));
@@ -70,6 +72,7 @@ const { getCellarRole } = require('../utils/cellarAccess');
 const { logAudit, logger } = require('../services/audit');
 const eventBus = require('../services/eventBus');
 const lightBus = require('../services/lightBus');
+const { removeMapsOfController } = require('../services/lightMapOps');
 const lightsRouter = require('./lights');
 
 let server, baseUrl;
@@ -408,6 +411,7 @@ describe('DELETE /api/lights/controllers/:id', () => {
     expect(ApiToken.updateOne).toHaveBeenCalledWith({ _id: 'tok1' }, { $set: { revokedAt: expect.any(Date) } });
     expect(eventBus.dropToken).toHaveBeenCalledWith('tok1');
     expect(lightBus.dropController).toHaveBeenCalledWith(OID);
+    expect(removeMapsOfController).toHaveBeenCalledWith(expect.objectContaining({ req: expect.any(Object) }), OID);
     expect(controller.deleteOne).toHaveBeenCalledTimes(1);
     expect(auditOf('lights.controller.deleted')).toEqual([[{ type: 'lightController', id: OID }, { name: 'Cellar rack' }]]);
   });
@@ -419,6 +423,7 @@ describe('DELETE /api/lights/controllers/:id', () => {
     expect(ApiToken.updateOne).not.toHaveBeenCalled();
     expect(eventBus.dropToken).not.toHaveBeenCalled();
     expect(lightBus.dropController).not.toHaveBeenCalled();
+    expect(removeMapsOfController).not.toHaveBeenCalled();
   });
 
   test('an id that is not one → 404 without a query', async () => {

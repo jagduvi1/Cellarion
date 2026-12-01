@@ -19,6 +19,7 @@ const { errorBody } = require('../config/errorCodes');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
 const lightBus = require('./lightBus');
+const { removeMapsOfController } = require('./lightMapOps');
 
 const { MAX_CONTROLLERS_PER_USER, NAME_MAX } = LightController;
 
@@ -190,8 +191,9 @@ async function updateController({ req, via }, userId, id, { name, cellarId } = {
 }
 
 /**
- * Remove a controller: its token stops working at once, and any open stream
- * that token holds is closed.
+ * Remove a controller: its token stops working at once, any open stream that
+ * token holds is closed, and the light maps it lit go with it
+ * (lightMapOps.removeMapsOfController, which audits each).
  * REST: DELETE /api/lights/controllers/:id. Returns { message }.
  */
 async function removeController({ req, via }, userId, id) {
@@ -201,6 +203,7 @@ async function removeController({ req, via }, userId, id) {
   await ApiToken.updateOne({ _id: controller.token }, { $set: { revokedAt: new Date() } });
   eventBus.dropToken(controller.token);
   lightBus.dropController(controller._id);
+  await removeMapsOfController({ req, via }, controller._id);
   await controller.deleteOne();
 
   logAudit(req, 'lights.controller.deleted', { type: 'lightController', id: controller._id }, { ...viaDetail(via), name: controller.name });

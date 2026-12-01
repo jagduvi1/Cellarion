@@ -131,13 +131,32 @@ The exact timing of `pulse` and `blink` is not part of this first version.
 | `400` | A status report that breaks a limit (`code: lights_status_invalid`) | Fix the report. |
 | `429` | Too many requests, or the server is full | Wait `Retry-After` seconds. |
 
+## Setting up a rack
+
+A controller lights places, so Cellarion needs to know which LEDs sit behind which place of a rack: the rack's **light map**. A controller knows nothing of it; it only ever gets frames. The map is set up in the app, with the controller connected and the strip in place:
+
+1. On the cellar's *Racks* page, open the rack's tools (⋮) and choose *Set up lights*. It is there when you have a controller placed in that cellar and the rack is one the set-up can number yet: a grid, or a shelf with one bottle in each place.
+2. Choose the controller (and the strip, if it has several) and how many LEDs light behind one bottle: 1, 2 or 3.
+3. Move the slider until the lit LED sits behind the first bottle of row 1, and press *First*; then the last bottle, *Last*. Do the same for row 2 and for the last row. The numbers can be typed too.
+4. *Guess the other rows*. Rows 1 and 2 tell Cellarion how far apart the rows are along the strip and whether it turns at the end of each row (a strip that snakes) or not; the last row spreads the small differences that bends add up. The strip may start anywhere, top or bottom.
+5. Walk through the places. The grid is the rack as Cellarion numbers it (place 1 top left, row by row) with your bottles in it. Tapping a place lights it the way the map would, saved or not. *Nudge* moves a place that is off by an LED.
+6. *Save*.
+
+What is stored, for each rack: the controller, the stretches of strip behind each row with the places in them (stored as they are, so a later change in Cellarion's rack drawing never moves your lights), the LEDs for each bottle, the nudges, and the rack's shape when it was saved. When the rack is resized, changes type or is renumbered, the map is shown as changed and lights nothing until it is checked and saved again. A map also lights nothing while its controller is not placed in the rack's cellar.
+
+Only the owner of a controller sets up and removes a map with it, in a cellar they own or edit. Every member of the cellar can read it. Removing the controller removes its maps; a map goes with its rack and its cellar when they are deleted for good.
+
+A rack's map is part of the app, not of this protocol: its routes (`/api/racks/{id}/light-map`) take a signed-in session only, and no API token reaches them. While setting up, each step lights for 60 seconds: the slider one white LED, the walk-through one place in green.
+
+The top layer of a double-height grid row and the back row of a shelf are not lit yet.
+
 ## What Cellarion keeps
 
-The controller and what it last reported are stored with the account: they are in the data export and are deleted with it. A frame and the open connection are held only in the server's memory. After a restart the lights stay as they are until `ttl` runs out, and the controller reconnects to a dark frame.
+The controller and what it last reported are stored with the account, and so are the light maps you made: they are in the data export and are deleted with it. A frame and the open connection are held only in the server's memory. After a restart the lights stay as they are until `ttl` runs out, and the controller reconnects to a dark frame.
 
 ## What lights up so far
 
-A controller can be added, connected and tested: *Test lights* in Settings makes the first three LEDs of every strip pulse green for 30 seconds. Lighting a bottle's place is not there yet.
+A controller can be added, connected and tested: *Test lights* in Settings makes the first three LEDs of every strip pulse green for 30 seconds. A rack's lights can be set up (above). Lighting a bottle's place is not there yet.
 
 ## Key files
 
@@ -148,4 +167,7 @@ A controller can be added, connected and tested: *Test lights* in Settings makes
 | The three device routes | `backend/src/routes/lightsDevice.js` |
 | The controller and its stored report | `backend/src/models/LightController.js` |
 | Adding, removing and testing a controller | `backend/src/services/lightControllerOps.js`, `backend/src/routes/lights.js` |
+| The light map, its places and its shape | `backend/src/models/RackLightMap.js`, `backend/src/utils/rackLightRows.js` |
+| The mapping sums (place → LEDs, the guess of the rows) | `backend/src/utils/lightMapping.js` |
+| Setting up a rack's lights | `backend/src/services/lightMapOps.js`, `backend/src/routes/rackLightMap.js`, `frontend/src/components/racks/RackLightsSetup.js` |
 | The API reference entries | `backend/src/openapi/lights.js` |

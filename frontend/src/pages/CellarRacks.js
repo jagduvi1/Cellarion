@@ -19,6 +19,8 @@ import ShelfView from '../components/racks/ShelfView';
 // Lazy: ShelfView3D pulls in three.js (~250 kB gzip) — only load it when the
 // user actually switches to the 3D view, not on every visit to the racks page.
 const ShelfView3D = lazy(() => import('../components/racks/ShelfView3D'));
+const RackLightsSetup = lazy(() => import('../components/racks/RackLightsSetup')); // early access, few open it
+import { rackTakesLights, useLightControllersHere } from '../components/racks/rackLights';
 import { TYPE_DIMENSIONS } from '../components/racks/RackTypeSelector';
 import { createRackTypeConfig, defaultTypeConfig } from '../utils/rackTypeConfig';
 import { ConsumeModal } from '../components/ConsumeModal';
@@ -199,6 +201,8 @@ function CellarRacks() {
 
   // Rack tools (⋮) dropdown in the lens toolbar
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [lightsOpen, setLightsOpen] = useState(false); // "Set up lights" (cellar lights)
+  const lightControllers = useLightControllersHere(id);
 
   // "Move bottles to another rack" (MoveRackBottlesModal). Holds the SOURCE
   // rack's id while open — pinned, because reloading the racks after the move
@@ -845,6 +849,11 @@ function CellarRacks() {
                 {t('audit.openBtn', 'Audit')}
               </button>
             )}
+            {rackTakesLights(rack) && lightControllers.length > 0 && (
+              <button type="button" role="menuitem" onClick={() => { setToolsOpen(false); setLightsOpen(true); }}>
+                {t('rackLights.menuItem', 'Set up lights…')}
+              </button>
+            )}
           </div>
         </>
       )}
@@ -1438,6 +1447,10 @@ function CellarRacks() {
           onClearSlot={(position) => auditClearSlot(rack._id, position)}
           onClose={() => setAuditOpen(false)}
         />
+      )}
+
+      {lightsOpen && rack && (
+        <Suspense fallback={null}><RackLightsSetup rack={rack} onClose={() => setLightsOpen(false)} /></Suspense>
       )}
 
       {/* Rename / regroup */}

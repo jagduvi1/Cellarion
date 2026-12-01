@@ -6,15 +6,19 @@
  *    (exact cutoff-date query shape);
  *  - NFC tags are freed on ALL soft-deleted racks (no cutoff — self-heals
  *    racks deleted before the soft-delete route started unsetting the tag);
- *  - a purge failure on one cellar never blocks the remaining cellars.
+ *  - a purge failure on one cellar never blocks the remaining cellars;
+ *  - an expired rack's light map goes before the rack, which is the only
+ *    thing that names it.
  */
 jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
-jest.mock('../models/Rack', () => ({ updateMany: jest.fn(), deleteMany: jest.fn() }));
+jest.mock('../models/Rack', () => ({ updateMany: jest.fn(), deleteMany: jest.fn(), find: jest.fn() }));
+jest.mock('../models/RackLightMap', () => ({ deleteMany: jest.fn() }));
 jest.mock('./cellarPurge', () => ({ purgeCellarPermanently: jest.fn() }));
 jest.mock('./audit', () => ({ logAudit: jest.fn() }));
 
 const Cellar = require('../models/Cellar');
 const Rack = require('../models/Rack');
+const RackLightMap = require('../models/RackLightMap');
 const { purgeCellarPermanently } = require('./cellarPurge');
 const { logAudit } = require('./audit');
 const { runCellarRetentionPurge, RETENTION_DAYS } = require('./cellarRetentionJob');
@@ -24,9 +28,11 @@ const CUTOFF = new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000);
 
 const PURGE_COUNTS = { racksDeleted: 1, bottlesDeleted: 4, imagesDeleted: 2 };
 
-function setupMocks({ expired = [], racksDeleted = 0, tagsFreed = 0 } = {}) {
+function setupMocks({ expired = [], racksDeleted = 0, tagsFreed = 0, expiredRackIds = [] } = {}) {
   Rack.updateMany.mockResolvedValue({ modifiedCount: tagsFreed });
   Rack.deleteMany.mockResolvedValue({ deletedCount: racksDeleted });
+  Rack.find.mockReturnValue({ distinct: jest.fn().mockResolvedValue(expiredRackIds) });
+  RackLightMap.deleteMany.mockResolvedValue({ deletedCount: 0 });
   Cellar.find.mockReturnValue({
     select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(expired) }),
   });
@@ -164,6 +170,24 @@ describe('runCellarRetentionPurge', () => {
       deletedAt: { $type: 'date', $lt: CUTOFF },
     });
     expect(result.racksPurged).toBe(3);
+  });
+
+  test('the light maps of the expired racks go first: the rack is the only thing that names them', async () => {
+    setupMocks({ racksDeleted: 2, expiredRackIds: ['rack-1', 'rack-2'] });
+    const order = [];
+    RackLightMap.deleteMany.mockImplementation(async () => { order.push('maps'); return { deletedCount: 1 }; });
+    Rack.deleteMany.mockImplementation(async () => { order.push('racks'); return { deletedCount: 2 }; });
+
+    await runCellarRetentionPurge();
+
+    expect(Rack.find).toHaveBeenCalledWith({ deletedAt: { $type: 'date', $lt: CUTOFF } });
+    expect(RackLightMap.deleteMany).toHaveBeenCalledWith({ rack: { $in: ['rack-1', 'rack-2'] } });
+    expect(order).toEqual(['maps', 'racks']);
+  });
+
+  test('no expired rack: no light map is looked for', async () => {
+    await runCellarRetentionPurge();
+    expect(RackLightMap.deleteMany).not.toHaveBeenCalled();
   });
 
   test('returns the purge summary { cellarsPurged, racksPurged, tagsFreed }', async () => {
