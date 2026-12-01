@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { CELLAR_COLORS } from '../utils/cellarColors';
 
 /**
@@ -7,12 +8,13 @@ import { CELLAR_COLORS } from '../utils/cellarColors';
  *   onChange — called with hex string or null
  */
 function CellarColorPicker({ value, onChange }) {
+  const { t } = useTranslation();
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
       {/* None option */}
       <button
         type="button"
-        aria-label="No color"
+        aria-label={t('cellarColor.none', 'No color')}
         onClick={() => onChange(null)}
         style={{
           width: 28,
@@ -37,7 +39,7 @@ function CellarColorPicker({ value, onChange }) {
         <button
           key={color}
           type="button"
-          aria-label={`Color ${color}`}
+          aria-label={t('cellarColor.color', 'Color {{color}}', { color })}
           onClick={() => onChange(color)}
           style={{
             width: 28,

@@ -1,5 +1,6 @@
 import React from 'react';
-import { allScales, convertRating, formatRating, SCALE_META } from '../utils/ratingUtils';
+import { useTranslation } from 'react-i18next';
+import { allScales, convertRating, formatRating, scaleLabel, SCALE_META } from '../utils/ratingUtils';
 import './RatingDisplay.css';
 
 /**
@@ -15,6 +16,7 @@ import './RatingDisplay.css';
  *   preferredScale {string} — viewer's preferred scale (from user preferences)
  */
 export default function RatingDisplay({ value, scale, preferredScale }) {
+  const { t } = useTranslation();
   if (value == null || isNaN(value)) return <span className="rating-display rating-display--empty">—</span>;
 
   const resolvedScale = SCALE_META[scale] ? scale : '5';
@@ -40,7 +42,7 @@ export default function RatingDisplay({ value, scale, preferredScale }) {
 
   return (
     <span className="rating-display">
-      <span className="rating-display__original" aria-label={`Recorded as ${meta.label}`}>
+      <span className="rating-display__original" aria-label={t('rating.recordedAs', 'Recorded as {{scale}}', { scale: scaleLabel(resolvedScale, t) })}>
         {resolvedScale === '5' && (
           <span className="rating-display__stars" aria-hidden="true">
             <span className="rating-display__stars-bg">★★★★★</span>
@@ -49,15 +51,15 @@ export default function RatingDisplay({ value, scale, preferredScale }) {
         )}
         <span className="rating-display__value">{originalFormatted}</span>
         {showPreferred && (
-          <span className="rating-display__preferred" aria-label={`Your scale: ${SCALE_META[prefScale].label}`}>
+          <span className="rating-display__preferred" aria-label={t('rating.yourScale', 'Your scale: {{scale}}', { scale: scaleLabel(prefScale, t) })}>
             ({preferredFormatted})
           </span>
         )}
       </span>
       <span className="rating-display__all-scales">
-        {resolvedScale !== '5'   && <span aria-label="Star Rating">{scales.star}</span>}
-        {resolvedScale !== '20'  && <span aria-label="Davis 20-Point">{scales.davis}</span>}
-        {resolvedScale !== '100' && <span aria-label="Parker 100-Point">{scales.parker}</span>}
+        {resolvedScale !== '5'   && <span aria-label={scaleLabel('5', t)}>{scales.star}</span>}
+        {resolvedScale !== '20'  && <span aria-label={scaleLabel('20', t)}>{scales.davis}</span>}
+        {resolvedScale !== '100' && <span aria-label={scaleLabel('100', t)}>{scales.parker}</span>}
       </span>
     </span>
   );

@@ -90,7 +90,7 @@ export function EmptySlotContent({ position, place, zone, apiFetch, cellarId, ca
             </span>
           )}
         </span>
-        <button className="slot-popup-close" onClick={onClose} aria-label="Close">&times;</button>
+        <button className="slot-popup-close" onClick={onClose} aria-label={t('common.close', 'Close')}>&times;</button>
       </div>
       <input
         ref={searchRef}
@@ -233,7 +233,7 @@ export function DisabledSlotContent({ position, canEdit, onEnable, onClose }) {
     <>
       <div className="slot-popup-header">
         <span className="slot-popup-title" id="slot-popup-heading">{t('racks.disabledSlotTitle', { position })}</span>
-        <button className="slot-popup-close" onClick={onClose} aria-label="Close">&times;</button>
+        <button className="slot-popup-close" onClick={onClose} aria-label={t('common.close', 'Close')}>&times;</button>
       </div>
       <p className="slot-disabled-note">{t('racks.disabledSlotNote')}</p>
       {canEdit && (
@@ -266,7 +266,7 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, onRemo
             </span>
           )}
         </span>
-        <button className="slot-popup-close" onClick={onClose} aria-label="Close">&times;</button>
+        <button className="slot-popup-close" onClick={onClose} aria-label={t('common.close', 'Close')}>&times;</button>
       </div>
 
       <div className="slot-bottle-detail">

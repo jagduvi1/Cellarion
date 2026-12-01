@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useBackToClose } from '../utils/useBackToClose';
 import './Drawer.css';
 
@@ -13,6 +14,7 @@ import './Drawer.css';
  *   </Drawer>
  */
 function Drawer({ title, onClose, children, footer, width }) {
+  const { t } = useTranslation();
   // The phone's Back closes the panel instead of leaving the page.
   useBackToClose(onClose);
   useEffect(() => {
@@ -33,7 +35,7 @@ function Drawer({ title, onClose, children, footer, width }) {
       >
         <div className="drawer-header">
           <h2>{title}</h2>
-          <button type="button" className="drawer-close" onClick={onClose} aria-label="Close">
+          <button type="button" className="drawer-close" onClick={onClose} aria-label={t('common.close', 'Close')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>

@@ -8,7 +8,7 @@ import { changePassword } from '../api/auth';
 import { CURRENCIES } from '../config/currencies';
 import { findLanguage } from '../config/locales';
 import { planName, planDescription } from '../config/plans';
-import { SCALE_META, VALID_SCALES } from '../utils/ratingUtils';
+import { scaleLabel, SCALE_META, VALID_SCALES } from '../utils/ratingUtils';
 import { isPushSupported, getPushPermissionState, subscribeToPush, unsubscribeFromPush, getCurrentEndpoint, getDeviceStatus, sendTestPush } from '../utils/pushSubscription';
 import { downloadBlobObject } from '../utils/downloadBlob';
 import { friendlyError, httpError } from '../utils/friendlyError';
@@ -781,7 +781,7 @@ function Settings() {
             >
               {VALID_SCALES.map(s => (
                 <option key={s} value={s}>
-                  {SCALE_META[s].label} ({SCALE_META[s].min}–{SCALE_META[s].max}{SCALE_META[s].suffix})
+                  {scaleLabel(s, t)} ({SCALE_META[s].min}–{SCALE_META[s].max}{SCALE_META[s].suffix})
                 </option>
               ))}
             </select>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { SCALE_META, VALID_SCALES } from '../utils/ratingUtils';
+import { useTranslation } from 'react-i18next';
+import { scaleLabel, SCALE_META, VALID_SCALES } from '../utils/ratingUtils';
 import './RatingInput.css';
 
 /**
@@ -13,6 +14,7 @@ import './RatingInput.css';
  *   allowScaleOverride {boolean}     — show the scale picker (default false)
  */
 export default function RatingInput({ value, scale, onChange, onScaleChange, allowScaleOverride = false }) {
+  const { t } = useTranslation();
   const resolvedScale = VALID_SCALES.includes(scale) ? scale : '5';
   const meta = SCALE_META[resolvedScale];
   const numVal = value !== '' && value !== null && value !== undefined ? Number(value) : null;
@@ -46,7 +48,7 @@ export default function RatingInput({ value, scale, onChange, onScaleChange, all
           value={numVal != null ? numVal : ''}
           onChange={handleChange}
           placeholder={`${meta.min}–${meta.max}`}
-          aria-label={`Rating (${meta.min}–${meta.max})`}
+          aria-label={t('rating.inputLabel', 'Rating ({{min}}–{{max}})', { min: meta.min, max: meta.max })}
         />
         {resolvedScale === '5' && (
           <div className="rating-stars-preview" aria-hidden="true">
@@ -63,16 +65,16 @@ export default function RatingInput({ value, scale, onChange, onScaleChange, all
             className="rating-input__scale-select"
             value={resolvedScale}
             onChange={handleScaleChange}
-            aria-label="Change rating scale"
+            aria-label={t('rating.changeScale', 'Change rating scale')}
           >
             {VALID_SCALES.map(s => (
-              <option key={s} value={s}>{SCALE_META[s].label}</option>
+              <option key={s} value={s}>{scaleLabel(s, t)}</option>
             ))}
           </select>
         )}
       </div>
       <div className="rating-input__hint">
-        {meta.label} · {meta.min}–{meta.max}
+        {scaleLabel(resolvedScale, t)} · {meta.min}–{meta.max}
       </div>
     </div>
   );

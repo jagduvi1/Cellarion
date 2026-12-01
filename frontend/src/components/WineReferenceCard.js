@@ -48,7 +48,7 @@ export default function WineReferenceCard({ wine }) {
 
   return (
     <>
-      <button type="button" className="wine-ref-card" onClick={handleClick} title="View wine details">
+      <button type="button" className="wine-ref-card" onClick={handleClick} title={t('wineReference.viewDetails', 'View wine details')}>
         <span className={`wine-ref-card__dot ${swatchType(wine, '')}`} />
         <div className="wine-ref-card__info">
           <span className="wine-ref-card__name">{wine.name}</span>
