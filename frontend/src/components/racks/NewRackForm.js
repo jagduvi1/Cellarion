@@ -90,6 +90,9 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
   return (
     <form className="card new-rack-form" onSubmit={onSubmit}>
       <h3>{t('racks.newRackTitle')}</h3>
+      <p className="new-rack-intro">
+        {t('racks.newRackIntro', 'A rack is one piece of furniture: a wine rack, a shelf unit or a wine cabinet. Each place in it holds its own bottles, so one rack holds many different wines.')}
+      </p>
 
       <RackTypeSelector value={newRack.type} onChange={onTypeChange} />
       {dims.showWall && (
@@ -243,6 +246,9 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
               value={newRack.typeConfig?.bottlesPerCell || 1}
               onCommit={bottlesPerCell => setNewRack({ ...newRack, typeConfig: { ...newRack.typeConfig, bottlesPerCell } })}
             />
+            <small className="new-rack-help">
+              {t('racks.bottlesPerCellHelp', 'How many bottles share one place, for example a bin that holds 6.')}
+            </small>
           </div>
         )}
 
