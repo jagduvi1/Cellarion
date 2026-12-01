@@ -1120,7 +1120,7 @@ function ImportBottles() {
     return (
       <div className="receipt-summary">
         <p className="receipt-summary-head">
-          <strong>{t('importBottles.receipt.summary', { count: r.bottles, lines: r.lines })}</strong>
+          <strong>{t('importBottles.receipt.summary', { count: r.bottles, lines: t('importBottles.receipt.lines', { count: r.lines }) })}</strong>
           {(r.store || r.purchaseDate) && (
             <span className="receipt-summary-meta">{[r.store, r.purchaseDate].filter(Boolean).join(' · ')}</span>
           )}
@@ -1175,7 +1175,7 @@ function ImportBottles() {
           {t('importBottles.rackAutoMap.patternWithDetail', {
             pattern: t(CT_PATTERN_LABEL_KEYS[auto.pattern] || 'importBottles.rackAutoMap.patternGeneric'),
             detail: auto.rows && auto.cols
-              ? t('importBottles.rackAutoMap.detectedDims', { rows: auto.rows, cols: auto.cols, count: auto.binCount })
+              ? t('importBottles.rackAutoMap.detectedDims', { rows: t('importBottles.rackAutoMap.rows', { count: auto.rows }), cols: t('importBottles.rackAutoMap.columns', { count: auto.cols }), count: auto.binCount })
               : t('importBottles.rackAutoMap.detectedSeq', { count: auto.binCount }),
           })}
         </div>

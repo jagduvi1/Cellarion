@@ -24,3 +24,30 @@ describe('plural forms where a noun follows the number (#1798, item 12)', () => 
     expect(t(key, { ...vars, count: 2 })).toBe(other);
   });
 });
+
+describe('strings with more than one counted noun: each number fills its own counted key', () => {
+  it('import result: bottles and racks', () => {
+    const line = (b, r) => t('importCellar.resultBottlesRacks', { bottles: t('importCellar.bottles', { count: b }), racks: t('importCellar.racks', { count: r }) });
+    expect(line(1, 1)).toBe('1 bottle, 1 rack');
+    expect(line(12, 2)).toBe('12 bottles, 2 racks');
+  });
+
+  it('export summary: cellars, bottles and racks', () => {
+    const line = (c, b, r) => t('exportCellar.summaryLine1', {
+      cellars: t('exportCellar.cellars', { count: c }), bottles: t('exportCellar.bottles', { count: b }), racks: t('exportCellar.racks', { count: r }),
+    });
+    expect(line(1, 1, 3)).toBe('1 cellar · 1 bottle · 3 racks');
+  });
+
+  it('rearrange summary: the verb follows the bottles', () => {
+    const line = (n) => t('arrange.summary', { count: n, bottles: t('arrange.bottles', { count: n }), moves: t('arrange.moves', { count: n }) });
+    expect(line(1)).toBe('1 bottle changes place (1 move):');
+    expect(line(4)).toBe('4 bottles change place (4 moves):');
+  });
+
+  it('detected rack size: rows, columns and bin codes', () => {
+    expect(t('importBottles.rackAutoMap.detectedDims', {
+      rows: t('importBottles.rackAutoMap.rows', { count: 1 }), cols: t('importBottles.rackAutoMap.columns', { count: 6 }), count: 1,
+    })).toBe('1 row × 6 columns detected from 1 bin code');
+  });
+});
