@@ -100,19 +100,19 @@ function formatDetail(action, detail, t) {
   }
   // The one summary row a bulk action writes on top of its per-bottle rows.
   if (action === 'bottle.bulk_move') {
-    return t('cellarAudit.bulkMoveDetail', { moved: detail.moved ?? 0, requested: detail.requested ?? 0 });
+    return t('cellarAudit.bulkMoveDetail', { moved: detail.moved ?? 0, count: detail.requested ?? 0 });
   }
   if (action === 'bottle.bulk_arrive') {
-    return t('cellarAudit.bulkArriveDetail', { done: detail.done ?? 0, requested: detail.requested ?? 0 });
+    return t('cellarAudit.bulkArriveDetail', { done: detail.done ?? 0, count: detail.requested ?? 0 });
   }
   if (action === 'bottle.bulk_restore') {
-    return t('cellarAudit.bulkRestoreDetail', { done: detail.done ?? 0, requested: detail.requested ?? 0 });
+    return t('cellarAudit.bulkRestoreDetail', { done: detail.done ?? 0, count: detail.requested ?? 0 });
   }
   if (action === 'bottle.bulk_update' || action === 'bottle.bulk_consume') {
     const what = action === 'bottle.bulk_update'
       ? (Array.isArray(detail.fields) ? detail.fields.join(', ') : '')
       : (detail.reason || '');
-    return t('cellarAudit.bulkDoneDetail', { done: detail.done ?? 0, requested: detail.requested ?? 0, what });
+    return t('cellarAudit.bulkDoneDetail', { done: detail.done ?? 0, count: detail.requested ?? 0, what });
   }
   if (action === 'cellar.share.add') {
     return t('cellarAudit.sharedAs', { user: detail.sharedWith, role: t(`roles.${detail.role}`, detail.role) });

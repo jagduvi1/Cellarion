@@ -1940,7 +1940,7 @@ function ImportBottles() {
               <p className="ai-budget-usage">
                 {t('importBottles.aiBudget.usage', {
                   used: aiBudgetStatus.usedToday,
-                  max: aiBudgetStatus.dailyMax
+                  count: aiBudgetStatus.dailyMax
                 })}
                 {aiBudgetStatus.override && (
                   <> {t('importBottles.aiBudget.overrideActive', {

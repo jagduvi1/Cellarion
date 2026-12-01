@@ -212,7 +212,7 @@ function WineDrafts() {
                       {d.grapes?.length ? ` · ${d.grapes.join(', ')}` : ''}
                     </div>
                     <div className="wine-draft-meta">
-                      {t('draftWine.bottleCount', '{{count}} bottle(s)', { count: d.bottleCount || 0 })}
+                      {t('draftWine.bottleCount', '{{count}} bottles', { count: d.bottleCount || 0 })}
                       {d.recentlyDeletedCount > 0 && ` · ${t('draftWine.recentlyDeleted', { count: d.recentlyDeletedCount, defaultValue: '{{count}} in Recently deleted' })}`}
                       {d.draftExpiresAt && !(d.recentlyDeletedCount > 0 && !d.bottleCount) && ` · ${d.bottleCount ? t('draftWine.autoPublishes', 'publishes by itself on {{date}}', { date: new Date(d.draftExpiresAt).toLocaleDateString() }) : t('draftWine.expires', 'expires {{date}}', { date: new Date(d.draftExpiresAt).toLocaleDateString() })}`}
                     </div>

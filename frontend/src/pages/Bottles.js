@@ -240,7 +240,7 @@ function Bottles() {
           <p className="page-subtitle">
             {loading
               ? t('bottles.loading', 'Loading…')
-              : t('bottles.summary', '{{count}} of {{total}} bottles', { count: data.count, total })}
+              : t('bottles.summary', '{{shown}} of {{count}} bottles', { shown: data.count, count: total })}
           </p>
         </div>
         <div className="header-actions">
