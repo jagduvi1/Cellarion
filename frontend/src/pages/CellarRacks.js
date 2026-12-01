@@ -95,7 +95,7 @@ function CellarRacks() {
     }
   };
 
-  const rackLens = useRackLens(racks);
+  const rackLens = useRackLens(racks, id);
   const { getSlotStyle, matchCounts } = rackLens;
 
   // active popup: { rackId, position, slot: slotData|null } — rendered as fixed modal
@@ -1096,7 +1096,7 @@ function CellarRacks() {
             <RackLensToolbar
               lens={rackLens.lens} setLens={rackLens.setLens}
               rackSearch={rackLens.rackSearch} setRackSearch={rackLens.setRackSearch} searchActive={rackLens.searchActive}
-              toolsMenu={rackToolsMenu} canEdit={canEdit}
+              toolsMenu={rackToolsMenu} canEdit={canEdit} lights={rackLens.lights}
             />
           )}
           {shelf3d && rackToolsMenu && <div className="rack-tools-row">{rackToolsMenu}</div>}

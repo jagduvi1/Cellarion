@@ -9,6 +9,8 @@ import {
   deleteRackLightMap,
   suggestRackLightRows,
   probeRackLights,
+  getCellarLights,
+  setLightScene,
 } from './lights';
 
 // The api/ modules are the single place URLs and payload shapes live — pages
@@ -91,5 +93,25 @@ describe('api/lights', () => {
       expect(sent(0)).toMatchObject({ url: '/api/racks/r1/light-map/probe', method: 'POST', body: { controllerId: 'lc1', output: 0, led: 42 } });
       expect(sent(1).body).toEqual({ draft, place: 8 });
     });
+  });
+
+  test('getCellarLights GETs what the lights of a cellar can do', () => {
+    getCellarLights(apiFetch, 'c1');
+    expect(apiFetch).toHaveBeenCalledWith('/api/cellars/c1/lights');
+  });
+
+  test('setLightScene POSTs the scene as it is', () => {
+    setLightScene(apiFetch, 'c1', { scene: 'lens', lens: 'type', bottles: ['b1', 'b2'] });
+    const [url, opts] = apiFetch.mock.calls[0];
+    expect(url).toBe('/api/cellars/c1/lights/scene');
+    expect(opts.method).toBe('POST');
+    expect(opts.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(opts.body)).toEqual({ scene: 'lens', lens: 'type', bottles: ['b1', 'b2'] });
+    expect(opts.keepalive).toBeUndefined();
+  });
+
+  test('setLightScene can outlive the page, for the off sent when it closes', () => {
+    setLightScene(apiFetch, 'c1', { scene: 'off', layer: 'base' }, { keepalive: true });
+    expect(apiFetch.mock.calls[0][1].keepalive).toBe(true);
   });
 });

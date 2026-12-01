@@ -81,3 +81,27 @@ export const probeRackLights = (apiFetch, rackId, body, { signal } = {}) =>
     body: JSON.stringify(body),
     signal,
   });
+
+// ── What a cellar's lights show (scenes) ─────────────────────────────────
+// The server works out every colour and LED; a scene names bottles.
+
+// GET /api/cellars/:id/lights — any member: { controllers: [{ id, name,
+// connected }], racks: [{ id, name, state: usable | stale | controller_away,
+// controller, connected }], scene: { base, highlight } } (each null, or
+// { scene, lens, bottles, secondsLeft }).
+export const getCellarLights = (apiFetch, cellarId) => apiFetch(`/api/cellars/${cellarId}/lights`);
+
+// POST /api/cellars/:id/lights/scene — any member. The body is
+// { scene: 'locate', bottles: [ids] } (they pulse, 3 minutes), { scene:
+// 'lens', lens: 'type' | 'maturity' | 'age' | 'rating', bottles?: [ids] }
+// (the rack view, 5 minutes) or { scene: 'off', layer?: 'highlight' | 'base' }.
+// At most 500 bottles. Answers { layer, secondsLeft, lit, notShown: { reason:
+// count }, notShownBottles: [{ id, reason }], superseded? }, or { off }.
+// `keepalive` lets an `off` sent while the page closes still arrive.
+export const setLightScene = (apiFetch, cellarId, body, { keepalive } = {}) =>
+  apiFetch(`/api/cellars/${cellarId}/lights/scene`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+    ...(keepalive ? { keepalive: true } : {}),
+  });

@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { getLensLegend } from '../../utils/rackLens';
+import LightsLensSwitch, { LightsLensNote } from './LightsLensSwitch';
 
 // The search box, the "Color by" lens tabs, the rack tools menu and the
-// legend above a rack. State comes from `useRackLens`; the Racks page leaves
-// this out for shelves and wine cabinets drawn in 3D.
-export default function RackLensToolbar({ lens, setLens, rackSearch, setRackSearch, searchActive, toolsMenu, canEdit }) {
+// legend above a rack, and "Show on lights" when the cellar's lights can.
+// State comes from `useRackLens`; the Racks page leaves this out for shelves
+// and wine cabinets drawn in 3D.
+export default function RackLensToolbar({ lens, setLens, rackSearch, setRackSearch, searchActive, toolsMenu, canEdit, lights }) {
   const { t } = useTranslation();
   return (
     <>
@@ -44,8 +46,10 @@ export default function RackLensToolbar({ lens, setLens, rackSearch, setRackSear
             {t('rackLens.lensRating', 'My rating')}
           </button>
         </div>
+        <LightsLensSwitch lights={lights} />
         {toolsMenu}
       </div>
+      <LightsLensNote lights={lights} />
       <div className="rack-lens-legend" aria-hidden="true">
         {getLensLegend(lens).map(e => (
           <span key={e.tKey} className="rack-lens-chip">

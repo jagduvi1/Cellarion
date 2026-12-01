@@ -172,6 +172,7 @@
       "lights_device_token_required": "Only a light controller can use this, with its own token.",
       "lights_status_invalid": "The light controller sent a status report Cellarion cannot read.",
       "lights_streams_full": "The server is busy. Try again in a minute.",
+      "cellar_not_found": "This cellar is no longer there, or it is not shared with you.",
       "rack_not_found": "This rack is no longer there.",
       "lights_rack_not_supported": "Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.",
       "lights_map_edit_denied": "Only an owner or an editor of this cellar can set up its lights.",
@@ -183,9 +184,11 @@
       "lights_map_row_too_short": "Row {{row}} needs at least one LED for each place between its first and its last LED.",
       "lights_map_leds_too_wide": "The places of row {{row}} are too close together for {{count}} LEDs each. Choose fewer LEDs for each bottle.",
       "lights_map_rows_overlap": "Rows {{row}} and {{otherRow}} use the same LEDs. Check their first and last LEDs.",
+      "lights_map_overlaps_rack": "Row {{row}} uses LEDs that the lights of {{rack}} already use on the same strip. Check its first and its last LED.",
       "lights_suggest_needs_rows": "Mark the first and the last LED of rows 1 and 2 first.",
       "lights_probe_led_invalid": "Choose an LED from 0 to {{max}}.",
-      "lights_probe_place_not_mapped": "Place {{place}} is not in a row whose LEDs are marked yet."
+      "lights_probe_place_not_mapped": "Place {{place}} is not in a row whose LEDs are marked yet.",
+      "lights_scene_invalid": "The lights cannot show that. Reload the page and try again."
     }
   },
   "auth": {
@@ -6471,9 +6474,39 @@
       },
       "cellarLights": {
         "name": "Cellar lights",
-        "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. So far a controller can be added, placed in a cellar, connected and tested, and set up for a rack: which LEDs sit behind which place. Lighting a bottle's place comes next.",
-        "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights."
+        "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.",
+        "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights. A bottle's page has Show in cellar in its ⋮ menu, and the Racks page a Show on lights switch."
       }
+    }
+  },
+  "cellarLights": {
+    "showInCellar": "Show in cellar",
+    "locateLit": "Its place in {{rack}} is lit. It goes dark by itself in {{minutes}} min.",
+    "superseded": "Someone else lit the cellar at the same moment. Try again.",
+    "turnOff": "Turn off",
+    "showOnLights": "Show on lights",
+    "showOnLightsHint": "The racks with lights show these colours, or what the search found, for five minutes.",
+    "firstFound": "Only the first {{max}} found bottles are lit.",
+    "notShown": "Not shown: {{list}}",
+    "why": {
+      "not_in_rack": "This bottle is not in a rack.",
+      "rack_without_lights": "Its rack has no lights set up.",
+      "map_stale": "Its rack changed since its lights were set up. Set them up again on the Racks page.",
+      "place_without_light": "Its place has no LED in the light map of its rack.",
+      "controller_away": "The light controller of its rack is not connected right now.",
+      "not_in_cellar": "This bottle is no longer in the cellar.",
+      "frame_full": "Too many bottles to light at once.",
+      "other": "It could not be shown on the lights."
+    },
+    "whyShort": {
+      "not_in_rack": "not in a rack",
+      "rack_without_lights": "in racks without lights",
+      "map_stale": "in racks that changed since their lights were set up",
+      "place_without_light": "in places without an LED",
+      "controller_away": "light controller not connected",
+      "not_in_cellar": "no longer in the cellar",
+      "frame_full": "too many to light at once",
+      "other": "could not be shown"
     }
   },
   "rackLights": {

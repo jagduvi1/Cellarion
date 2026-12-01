@@ -13,10 +13,11 @@ const RESEND_EVERY_MS = 30 * 1000;
 // bottle photos. Marking a notification read, saving a setting or posting in
 // the forum does not, and must not rebuild the whole copy. Nor does a rack's
 // light map (its set-up lights an LED for every step, and the copy holds no
-// map). A write the event doesn't name (the offline queue's own sends) counts
-// as a change.
+// map), nor what a cellar's lights show (the rack view sends it on every
+// change of its search). A write the event doesn't name (the offline queue's
+// own sends) counts as a change.
 const COPY_PATHS = /^\/api\/(bottles|cellars|racks|images)(\/|$)/;
-const NOT_IN_COPY = /^\/api\/racks\/[^/]+\/light-map(\/|$)/;
+const NOT_IN_COPY = /^\/api\/(racks\/[^/]+\/light-map|cellars\/[^/]+\/lights)(\/|$)/;
 export function changesOfflineCopy(url) {
   if (!url) return true;
   try {

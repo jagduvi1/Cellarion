@@ -10,6 +10,10 @@
  * All fills are chosen to read against the wood rack background (#DCC8A4).
  * Maturity hues match the .maturity-badge--* colors in BottleCard.css so the
  * rack speaks the same color language as the bottle list.
+ *
+ * The cellar's lights show the same views (backend config/lightPalette.js):
+ * same tone names, same age and rating bands, their own LED colours. The test
+ * rackLens.lightPalette.test.js fails when the two drift apart.
  */
 import { toNormalized } from './ratingUtils';
 
@@ -18,7 +22,7 @@ export const LENSES = ['type', 'maturity', 'age', 'rating'];
 const NEUTRAL = { fill: '#A89880', stroke: '#8A7A64', text: '#fff' };
 
 // ── Maturity (drink window) ──────────────────────────────────────────
-const MATURITY_STYLES = {
+export const MATURITY_STYLES = {
   'not-ready': { fill: '#6A1B9A', stroke: '#4A148C', text: '#fff' },
   early:       { fill: '#1565C0', stroke: '#0D47A1', text: '#fff' },
   peak:        { fill: '#2E7D32', stroke: '#1B5E20', text: '#fff' },
@@ -28,7 +32,7 @@ const MATURITY_STYLES = {
 };
 
 // ── Age (years since vintage) — single-hue ramp, young → old ─────────
-const AGE_BUCKETS = [
+export const AGE_BUCKETS = [
   { max: 2,        key: 'age0to2',   fill: '#90CAF9', stroke: '#5B9BD5', text: '#0D2F4C' },
   { max: 5,        key: 'age3to5',   fill: '#42A5F5', stroke: '#1E88E5', text: '#fff' },
   { max: 10,       key: 'age6to10',  fill: '#1E88E5', stroke: '#1565C0', text: '#fff' },
@@ -37,7 +41,7 @@ const AGE_BUCKETS = [
 ];
 
 // ── Rating (normalized 0–100) — diverging ramp, low → high ───────────
-const RATING_BUCKETS = [
+export const RATING_BUCKETS = [
   { min: 85, key: 'ratingExcellent', fill: '#2E7D32', stroke: '#1B5E20', text: '#fff' },
   { min: 70, key: 'ratingGood',      fill: '#7CB342', stroke: '#558B2F', text: '#233300' },
   { min: 50, key: 'ratingAverage',   fill: '#F9A825', stroke: '#C17900', text: '#3A2A00' },
@@ -72,7 +76,7 @@ export function getLensStyle(lens, bottle, currentYear) {
 }
 
 // Wine-type legend colors mirror RackRenderer's compact-view palette.
-const TYPE_LEGEND = [
+export const TYPE_LEGEND = [
   { key: 'red',       fill: '#8A1028' },
   { key: 'white',     fill: '#C8B850' },
   { key: 'rosé',      fill: '#D06888' },
