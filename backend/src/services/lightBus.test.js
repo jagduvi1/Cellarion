@@ -132,6 +132,105 @@ describe('frames', () => {
   });
 });
 
+describe('sources: a rack view, a found bottle and a set-up step make one frame', () => {
+  const VIEW = { color: 'FF8000', effect: 'steady', level: 35, leds: [[0, 0, 1], [0, 3, 1]] };
+  const FOUND = { color: 'FFFFFF', effect: 'pulse', level: 100, leds: [[0, 3, 1]] };
+  const PROBE = { color: '00FF40', effect: 'steady', level: 60, leds: [[0, 9, 1]] };
+
+  test('painted base, then highlight, then set-up, whatever order they came in; ttl is the time to the first end', () => {
+    lightBus.setFrame('c1', { layers: [PROBE], ttlS: 60 });
+    lightBus.setSource('c1', 'highlight', { layers: [FOUND], ttlS: 180 });
+    const { frame } = lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    expect(frame).toEqual({ rev: 3, ttl: 60, layers: [VIEW, FOUND, PROBE] });
+  });
+
+  test('a set-up step during a rack view lights over it for its minute, then the rack view is back', () => {
+    const res = mockRes();
+    attach('c1', res);
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    lightBus.setFrame('c1', { layers: [PROBE], ttlS: 60 });
+    expect(framesOf(res).at(-1)).toEqual({ rev: 2, ttl: 60, layers: [VIEW, PROBE] });
+
+    jest.advanceTimersByTime(60_000);
+    expect(framesOf(res).at(-1)).toEqual({ rev: 3, ttl: 240, layers: [VIEW] });
+    jest.advanceTimersByTime(240_000);
+    expect(framesOf(res).at(-1)).toEqual({ rev: 4, ttl: 0, layers: [] });
+    expect(framesOf(res)).toHaveLength(4);
+  });
+
+  test('finding a bottle does not end the rack view, and ending the find leaves the rack view', () => {
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    lightBus.setSource('c1', 'highlight', { layers: [FOUND], ttlS: 180 });
+    expect(lightBus.getFrame('c1').layers).toEqual([VIEW, FOUND]);
+    const { frame } = lightBus.clearSource('c1', 'highlight');
+    expect(frame).toEqual({ rev: 3, ttl: 300, layers: [VIEW] });
+  });
+
+  test('a new rack view replaces the old one only; an empty one ends it', () => {
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    lightBus.setSource('c1', 'highlight', { layers: [FOUND], ttlS: 180 });
+    const other = { ...VIEW, color: '0040FF' };
+    expect(lightBus.setSource('c1', 'base', { layers: [other], ttlS: 300 }).frame.layers).toEqual([other, FOUND]);
+    expect(lightBus.setSource('c1', 'base', { layers: [] }).frame).toEqual({ rev: 4, ttl: 180, layers: [FOUND] });
+  });
+
+  test('ending a source that is not lit sends nothing and counts nothing', () => {
+    const res = mockRes();
+    attach('c1', res);
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    expect(lightBus.clearSource('c1', 'highlight').frame.rev).toBe(1);
+    expect(lightBus.clearSource('c9', 'base').frame).toEqual({ rev: 0, ttl: 0, layers: [] });
+    expect(framesOf(res)).toHaveLength(1);
+    expect(lightBus.counts()).toEqual({ streams: 1, lit: 1 });
+  });
+
+  test('clearFrame ends every source at once', () => {
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    lightBus.setSource('c1', 'highlight', { layers: [FOUND], ttlS: 180 });
+    lightBus.setFrame('c1', { layers: [PROBE], ttlS: 60 });
+    expect(lightBus.clearFrame('c1').frame).toEqual({ rev: 4, ttl: 0, layers: [] });
+    jest.advanceTimersByTime(400_000);
+    expect(lightBus.counts()).toEqual({ streams: 0, lit: 0 });
+  });
+
+  test('a source that breaks the protocol on its own is refused, and the others stay', () => {
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    const { problems } = lightBus.setSource('c1', 'highlight', { layers: [{ ...FOUND, color: 'white' }], ttlS: 180 });
+    expect(problems.some((p) => p.includes('six hex digits'))).toBe(true);
+    expect(lightBus.getFrame('c1')).toEqual({ rev: 1, ttl: 300, layers: [VIEW] });
+  });
+
+  test('an unknown source is a bug, thrown', () => {
+    expect(() => lightBus.setSource('c1', 'everything', { layers: [VIEW], ttlS: 30 })).toThrow(/Unknown light source/);
+    expect(() => lightBus.clearSource('c1', 'everything')).toThrow(/Unknown light source/);
+  });
+
+  test('sources that pass the limits of a frame together leave the lowest out, and say so in the log', () => {
+    // 700 ranges each: either fits a frame, both do not (1,024 at most).
+    const ranges = (from) => Array.from({ length: 700 }, (_, i) => [0, from + i * 2, 1]);
+    const base = { color: 'FF8000', leds: ranges(0) };
+    const found = { color: 'FFFFFF', leds: ranges(1) };
+    lightBus.setSource('c1', 'base', { layers: [base], ttlS: 300 });
+    lightBus.setSource('c1', 'highlight', { layers: [found], ttlS: 180 });
+    const frame = lightBus.getFrame('c1');
+    expect(frame.layers).toHaveLength(1);
+    expect(frame.layers[0].color).toBe('FFFFFF');
+    expect(frame.ttl).toBe(180);
+    expect(logger.warn).toHaveBeenCalledWith({ left: 1 }, expect.stringContaining('lowest sources'));
+    // When the found bottle ends, the rack view fits again.
+    jest.advanceTimersByTime(180_000);
+    expect(lightBus.getFrame('c1').layers[0].color).toBe('FF8000');
+  });
+
+  test('a removed controller forgets every source', () => {
+    lightBus.setSource('c1', 'base', { layers: [VIEW], ttlS: 300 });
+    lightBus.setSource('c1', 'highlight', { layers: [FOUND], ttlS: 180 });
+    lightBus.dropController('c1');
+    expect(lightBus.getFrame('c1')).toEqual({ rev: 0, ttl: 0, layers: [] });
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
 describe('streams', () => {
   test('one stream for each controller: a new one ends the old one', () => {
     const first = mockRes();

@@ -144,19 +144,35 @@ A controller lights places, so Cellarion needs to know which LEDs sit behind whi
 
 What is stored, for each rack: the controller, the stretches of strip behind each row with the places in them (stored as they are, so a later change in Cellarion's rack drawing never moves your lights), the LEDs for each bottle, the nudges, and the rack's shape when it was saved. When the rack is resized, changes type or is renumbered, the map is shown as changed and lights nothing until it is checked and saved again. A map also lights nothing while its controller is not placed in the rack's cellar.
 
+One controller may light several racks: a strip that goes on from one rack into the next (the second rack's rows then start where the first rack's end, say LEDs 146 to 290), or a strip for each rack on one board. Two racks may not use the same LEDs of the same strip: saving a map that does is refused, naming the other rack.
+
 Only the owner of a controller sets up and removes a map with it, in a cellar they own or edit. Every member of the cellar can read it. Removing the controller removes its maps; a map goes with its rack and its cellar when they are deleted for good.
 
 A rack's map is part of the app, not of this protocol: its routes (`/api/racks/{id}/light-map`) take a signed-in session only, and no API token reaches them. While setting up, each step lights for 60 seconds: the slider one white LED, the walk-through one place in green.
 
 The top layer of a double-height grid row and the back row of a shelf are not lit yet.
 
+## What the lights show
+
+Once a rack's lights are set up, the app lights bottles. Cellarion works out every colour and every LED; a controller only gets frames, so nothing here changes the protocol above.
+
+| | What lights | How long |
+|---|---|---|
+| *Show in cellar* in a bottle's ⋮ menu (a member who only views has it as a button) | The bottle's place pulses, bright white | 3 minutes, or until *Turn off* |
+| *Show on lights* on the Racks page | Every placed bottle of the cellar, dim, in its colour in the rack view's *Color by* (wine type, drink window, bottle age, my rating). While the rack search is active, only the bottles it found, in all racks. | 5 minutes from the last change of the view or the search; then the switch is off again. Leaving the page ends it at once (a closed tab may leave it on until its time is up). |
+
+- **Two layers.** A found bottle pulses over the rack view; ending one leaves the other. A set-up step lights over both for its minute, and they are back after it. A frame's `ttl` is the time until the first of these ends; then the frame of what is left arrives.
+- **The colours are the lights' own**, saturated so they read on an LED: the drink window is violet (not ready), blue (early), green (peak), amber (late), red (declining) and dim white (no data). The bands of age and rating are the Racks page's. The table is `backend/src/config/lightPalette.js`.
+- **The lights follow the cellar.** When a lit bottle is drunk, moved or taken out of its rack, or a rack or its lights change, the lights are worked out again within about a second, with the time they had left.
+- **What could not be shown is said**: a bottle in no rack, in a rack without lights, in a rack that changed since its lights were set up, or behind a controller that is not connected (its frame waits for it until the time is up).
+- **Who may.** Every member of the cellar, viewers too. Only the owner of a controller sets up its maps.
+- **The newest wins.** One found bottle and one rack view for each cellar: when two people light at once, the later request is shown.
+
+The app's routes are `GET /api/cellars/{id}/lights` (what the lights can do now) and `POST /api/cellars/{id}/lights/scene`. They take a signed-in session only; no API token reaches them.
+
 ## What Cellarion keeps
 
-The controller and what it last reported are stored with the account, and so are the light maps you made: they are in the data export and are deleted with it. A frame and the open connection are held only in the server's memory. After a restart the lights stay as they are until `ttl` runs out, and the controller reconnects to a dark frame.
-
-## What lights up so far
-
-A controller can be added, connected and tested: *Test lights* in Settings makes the first three LEDs of every strip pulse green for 30 seconds. A rack's lights can be set up (above). Lighting a bottle's place is not there yet.
+The controller and what it last reported are stored with the account, and so are the light maps you made: they are in the data export and are deleted with it. A frame, what the lights show and the open connection are held only in the server's memory and are not part of the export: nothing of them is stored. After a restart the lights stay as they are until `ttl` runs out, and the controller reconnects to a dark frame.
 
 ## Key files
 
@@ -170,4 +186,7 @@ A controller can be added, connected and tested: *Test lights* in Settings makes
 | The light map, its places and its shape | `backend/src/models/RackLightMap.js`, `backend/src/utils/rackLightRows.js` |
 | The mapping sums (place → LEDs, the guess of the rows) | `backend/src/utils/lightMapping.js` |
 | Setting up a rack's lights | `backend/src/services/lightMapOps.js`, `backend/src/routes/rackLightMap.js`, `frontend/src/components/racks/RackLightsSetup.js` |
+| What the lights show: found bottles, the rack view | `backend/src/services/lightSceneOps.js`, `backend/src/routes/cellarLights.js` |
+| The lights' colours | `backend/src/config/lightPalette.js` (its tones follow `frontend/src/utils/rackLens.js`) |
+| *Show in cellar*, *Show on lights* | `frontend/src/components/bottle/ShowInCellar.js`, `frontend/src/components/racks/useLightsLens.js` |
 | The API reference entries | `backend/src/openapi/lights.js` |

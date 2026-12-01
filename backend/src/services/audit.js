@@ -42,6 +42,26 @@ function nudgeRacks(userId, action) {
   timer.unref?.();
 }
 
+// A cellar's bottles, racks or light maps changed: whoever listens is told
+// which cellar, at once (services/lightSceneOps lights a scene again, so a
+// bottle taken out of its rack goes dark). Every such change is audited on its
+// success path with the cellar's id, which makes this funnel the one place to
+// hear of them all; drinking a bottle is a bottle.* action, not a rack.* one.
+// Listeners register themselves, so audit requires none of them.
+const CELLAR_CHANGE_PREFIXES = ['bottle.', 'rack.', 'cellar.', 'lights.map.'];
+const cellarChangeListeners = new Set();
+/** Hear of every audited change in a cellar: listener(cellarId, action). Returns a function that stops it. */
+function onCellarChange(listener) {
+  cellarChangeListeners.add(listener);
+  return () => cellarChangeListeners.delete(listener);
+}
+function tellCellarChanged(cellarId, action) {
+  if (!cellarId || !CELLAR_CHANGE_PREFIXES.some((p) => action.startsWith(p))) return;
+  for (const listener of cellarChangeListeners) {
+    try { listener(String(cellarId), action); } catch (err) { logger.warn({ err, action }, 'A cellar change listener failed'); }
+  }
+}
+
 // Invalidate a user's MCP read caches on any wine-data mutation. Lazy-required
 // so these MCP modules stay off audit's load path (they pull the tool
 // registry, whose search dep is ESM-only and unparseable by jest). Never
@@ -132,6 +152,8 @@ function logAudit(req, action, resource = {}, detail = {}) {
     logger.error({ err }, 'Failed to persist audit log entry')
   );
 
+  tellCellarChanged(resource.cellarId, action);
+
   // SSE push nudge — debounced in the bus, no-op when the user has no open
   // stream. System-actor events (req = null, e.g. retention jobs) are skipped:
   // there is no acting user to notify.
@@ -184,4 +206,4 @@ function logAudit(req, action, resource = {}, detail = {}) {
   return persisted;
 }
 
-module.exports = { logAudit, logger };
+module.exports = { logAudit, logger, onCellarChange };

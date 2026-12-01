@@ -1,0 +1,621 @@
+/**
+ * services/lightSceneOps — what a cellar's lights show: a found bottle, a
+ * rack view, or nothing.
+ *
+ * WHY THIS TEST EXISTS:
+ * A scene names bottles; the server alone turns them into LEDs, through the
+ * same sums the set-up's walk-through lights a place with. On the real Rack A
+ * (7 × 7, a strip of 145 LEDs snaking up from the bottom left, one LED for
+ * each bottle) place 1 is LED 125, place 7 LED 143, place 25 LED 72, place 43
+ * LED 1. Finding a bottle pulses its place over the rack view without ending
+ * it; a rack view colours each placed bottle by the rack page's own rules.
+ * Every bottle that cannot be shown is named with its reason, so the screen
+ * can say why. Each layer holds the newest request; a scene follows the
+ * cellar (a drunk or moved bottle goes dark within about a second) with the
+ * time it had left; every member may light, viewers too; nothing is stored
+ * or audited.
+ *
+ * The models are fakes; the light store (services/lightBus), the mapping sums,
+ * the map checks (services/lightMapOps) and the palette are real.
+ */
+
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() }, onCellarChange: jest.fn() }));
+jest.mock('../models/Cellar', () => ({ findOne: jest.fn(), exists: jest.fn() }));
+jest.mock('../models/Rack', () => ({ find: jest.fn(), findOne: jest.fn() }));
+jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
+jest.mock('../models/LightController', () => ({ find: jest.fn(), findOne: jest.fn(), findById: jest.fn(), exists: jest.fn() }));
+jest.mock('../models/RackLightMap', () => ({ find: jest.fn(), findOne: jest.fn() }));
+jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
+
+const { rackShape } = require('../utils/rackLightRows');
+const { gridPlaces } = require('../utils/lightMapping');
+
+const id = (n) => n.toString(16).padStart(24, '0');
+const OWNER = id(1); const EDITOR = id(2); const VIEWER = id(3); const STRANGER = id(4);
+const CELLAR = id(10); const OTHER_CELLAR = id(11);
+const RACK_A = id(20); const RACK_B = id(21); const RACK_C = id(22); const RACK_D = id(23);
+const LC1 = id(30); const LC2 = id(31);
+const B = (n) => id(100 + n);
+const W = (n) => id(200 + n);
+const NOW = new Date('2026-06-15T12:00:00.000Z');
+
+const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+const has = (list, value) => list.map(String).includes(String(value));
+
+// Rack A as it hangs in the cellar: each row's first and last LED, row 1 at
+// the top. The strip starts behind row 7.
+const RACK_A_ROWS = [[1, 125, 143], [2, 122, 104], [3, 83, 101], [4, 81, 63], [5, 42, 60], [6, 40, 22], [7, 1, 19]];
+
+function gridRack(_id, name, rows, cols, slots) {
+  return {
+    _id, cellar: CELLAR, name, type: 'grid', rows, cols, isModular: false,
+    typeConfig: {}, renumberedAt: null, deletedAt: null, disabledPositions: [],
+    slots: slots.map(([position, bottle]) => ({ position, bottle })),
+  };
+}
+const mapOf = (rack, controller, rows, over = {}) => ({
+  _id: `map-${rack._id}`, rack: rack._id, cellar: CELLAR, controller, user: OWNER,
+  shape: rackShape(rack),
+  runs: rows.map(([row, ledFirst, ledLast]) => ({ output: 0, ledFirst, ledLast, places: gridPlaces(row, rack.cols) })),
+  ledsPerPlace: 1, nudges: [], ...over,
+});
+
+const mockRes = () => ({
+  written: [], destroyed: false, writableEnded: false,
+  write(text) { this.written.push(text); },
+  end() { this.writableEnded = true; },
+});
+
+const Cellar = require('../models/Cellar');
+const Rack = require('../models/Rack');
+const Bottle = require('../models/Bottle');
+const LightController = require('../models/LightController');
+const RackLightMap = require('../models/RackLightMap');
+const WineVintageProfile = require('../models/WineVintageProfile');
+const audit = require('./audit');
+const lightBus = require('./lightBus');
+const ops = require('./lightSceneOps');
+
+// The scenes hear of cellar changes through the audit funnel; this is what
+// they gave it.
+const follow = audit.onCellarChange.mock.calls[0][0];
+let world;
+
+const query = (value) => {
+  const q = { select: () => q, populate: () => q, lean: async () => clone(value), then: (ok, ko) => Promise.resolve(clone(value)).then(ok, ko) };
+  return q;
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  jest.setSystemTime(NOW);
+
+  const rackA = gridRack(RACK_A, 'Rack A', 7, 7, [[1, B(1)], [7, B(2)], [25, B(3)], [43, B(4)], [49, B(5)]]);
+  const rackB = gridRack(RACK_B, 'Rack B', 4, 4, [[1, B(6)]]);
+  world = {
+    cellar: { _id: CELLAR, user: OWNER, deletedAt: null, members: [{ user: EDITOR, role: 'editor' }, { user: VIEWER, role: 'viewer' }] },
+    racks: [rackA, rackB],
+    maps: [mapOf(rackA, LC1, RACK_A_ROWS)],
+    controllers: [
+      { _id: LC1, user: OWNER, cellar: CELLAR, name: 'Rack A lights', outputs: [{ leds: 145, kind: 'rgb' }] },
+      { _id: LC2, user: EDITOR, cellar: CELLAR, name: 'Hall lights', outputs: [{ leds: 145, kind: 'rgb' }] },
+    ],
+    bottles: [
+      { _id: B(1), cellar: CELLAR, status: 'active', vintage: '2015', rating: 4.5, ratingScale: '5', drinkFrom: 2020, peakFrom: 2022, peakUntil: 2035, wineDefinition: { _id: W(1), type: 'red' } },
+      { _id: B(2), cellar: CELLAR, status: 'active', vintage: '2022', rating: 3, ratingScale: '5', wineDefinition: { _id: W(2), type: 'white' } },
+      { _id: B(3), cellar: CELLAR, status: 'active', vintage: 'NV', wineDefinition: { _id: W(3), type: 'sparkling', colour: 'rosé' } },
+      { _id: B(4), cellar: CELLAR, status: 'active', vintage: '2019', wineDefinition: { _id: W(4), type: 'red', nonWine: true } },
+      { _id: B(5), cellar: CELLAR, status: 'active', vintage: '2001', rating: 90, ratingScale: '100', drinkTo: 2010, wineDefinition: null },
+      { _id: B(6), cellar: CELLAR, status: 'active', vintage: '2018', wineDefinition: { _id: W(6), type: 'red' } },
+      { _id: B(7), cellar: CELLAR, status: 'active', vintage: '2018', wineDefinition: { _id: W(6), type: 'red' } }, // in no rack
+      { _id: B(8), cellar: CELLAR, status: 'drank', vintage: '2018', wineDefinition: { _id: W(6), type: 'red' } },
+      { _id: B(9), cellar: OTHER_CELLAR, status: 'active', vintage: '2018', wineDefinition: { _id: W(6), type: 'red' } },
+    ],
+    profiles: [{ wineDefinition: W(2), vintage: '2022', status: 'reviewed', earlyFrom: 2025, earlyUntil: 2027, peakFrom: 2028, peakUntil: 2032 }],
+  };
+
+  Cellar.findOne.mockImplementation((f) => query(world.cellar && String(f._id) === CELLAR && !world.cellar.deletedAt ? world.cellar : null));
+  Cellar.exists.mockImplementation(async () => (world.cellar && !world.cellar.deletedAt ? { _id: CELLAR } : null));
+  Rack.find.mockImplementation(async (f) => world.racks.filter((r) => String(r.cellar) === String(f.cellar) && !r.deletedAt));
+  RackLightMap.find.mockImplementation((f) => query(world.maps.filter((m) => has(f.rack.$in, m.rack))));
+  LightController.find.mockImplementation((f) => query(world.controllers.filter((c) => (f.$or
+    ? f.$or.some((o) => (o.cellar !== undefined ? String(c.cellar) === String(o.cellar) : has(o._id.$in, c._id)))
+    : has(f._id.$in, c._id)))));
+  Bottle.find.mockImplementation((f) => query(world.bottles.filter((b) => has(f._id.$in, b._id) && (!f.cellar || String(b.cellar) === String(f.cellar)))));
+  WineVintageProfile.find.mockImplementation((f) => query(world.profiles.filter((p) => has(f.wineDefinition.$in, p.wineDefinition))));
+});
+
+afterEach(() => {
+  // The scenes and the light store are module state: every test starts dark.
+  ops.closeAll();
+  lightBus.closeAll();
+  jest.useRealTimers();
+});
+
+const connect = (controllerId) => {
+  const res = mockRes();
+  lightBus.attach({ controllerId, userId: OWNER, tokenId: `tok-${controllerId}` }, res);
+  return res;
+};
+const setScene = (userId, body) => ops.setScene({ req: { ip: '203.0.113.7' } }, userId, CELLAR, body);
+const codeOf = (result) => result.error && [result.error.status, result.error.code];
+const ledsLit = (controllerId) => lightBus.getFrame(controllerId).layers.map((l) => [l.color, l.effect, l.level, l.leds]);
+// A follow is a chain of reads; let it run to its end.
+const settle = async () => { for (let i = 0; i < 100; i += 1) await Promise.resolve(); };
+const after = async (ms) => { await jest.advanceTimersByTimeAsync(ms); await settle(); };
+
+describe('finding a bottle (locate)', () => {
+  beforeEach(() => connect(LC1));
+
+  test('on Rack A, place 1 pulses at LED 125, bright, for three minutes', async () => {
+    const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    expect(result).toEqual({
+      layer: 'highlight', scene: 'locate', lens: null, secondsLeft: 180, lit: 1, notShown: {}, notShownBottles: [],
+    });
+    expect(lightBus.getFrame(LC1)).toEqual({
+      rev: 1, ttl: 180, layers: [{ color: 'FFFFFF', effect: 'pulse', level: 100, leds: [[0, 125, 1]] }],
+    });
+  });
+
+  test('the golden places of Rack A, one LED each, the strip snaking up from the bottom', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(2), B(3), B(4), B(5)] });
+    // Places 1, 7, 25, 43, 49 → LEDs 125, 143, 72, 1, 19.
+    expect(ledsLit(LC1)).toEqual([['FFFFFF', 'pulse', 100, [[0, 1, 1], [0, 19, 1], [0, 72, 1], [0, 125, 1], [0, 143, 1]]]]);
+  });
+
+  test('a nudge and LEDs for each bottle are lit as the set-up lit them', async () => {
+    world.maps = [mapOf(world.racks[0], LC1, RACK_A_ROWS, { ledsPerPlace: 3, nudges: [{ place: 1, by: -1 }] })];
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(2)] });
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 123, 3], [0, 142, 3]]);
+  });
+
+  test('every bottle that cannot be shown is named with its reason', async () => {
+    world.racks[0].slots.push({ position: 30, bottle: B(10) });
+    world.bottles.push({ _id: B(10), cellar: CELLAR, status: 'active', vintage: '2010', wineDefinition: null });
+    world.maps = [mapOf(world.racks[0], LC1, RACK_A_ROWS.filter(([row]) => row !== 5))]; // row 5 (places 29–35) left out
+
+    const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(6), B(7), B(8), B(9), B(10), id(999)] });
+
+    expect(result.lit).toBe(1);
+    expect(result.notShownBottles).toEqual([
+      { id: B(6), reason: 'rack_without_lights' },
+      { id: B(7), reason: 'not_in_rack' },
+      { id: B(8), reason: 'not_in_cellar' },
+      { id: B(9), reason: 'not_in_cellar' },
+      { id: B(10), reason: 'place_without_light' },
+      { id: id(999), reason: 'not_in_cellar' },
+    ]);
+    expect(result.notShown).toEqual({ rack_without_lights: 1, not_in_rack: 1, not_in_cellar: 3, place_without_light: 1 });
+  });
+
+  test('a rack that changed shape since its lights were set up lights nothing', async () => {
+    world.racks[0].rows = 8;
+    const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    expect(result.notShownBottles).toEqual([{ id: B(1), reason: 'map_stale' }]);
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a map whose controller left the cellar lights nothing: the rack has no lights', async () => {
+    world.controllers[0].cellar = OTHER_CELLAR;
+    const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    expect(result.notShownBottles).toEqual([{ id: B(1), reason: 'rack_without_lights' }]);
+  });
+
+  test('a controller that is not connected: said so, and the frame waits for it with the time left', async () => {
+    const result = await setScene(OWNER, { scene: 'locate', bottles: [B(2)] });
+    expect(result.lit).toBe(1);
+    lightBus.dropController(LC1); // the stream ended, the device went away
+    const again = await setScene(OWNER, { scene: 'locate', bottles: [B(2)] });
+    expect(again.lit).toBe(0);
+    expect(again.notShownBottles).toEqual([{ id: B(2), reason: 'controller_away' }]);
+    jest.advanceTimersByTime(60_000);
+    connect(LC1);
+    expect(lightBus.getFrame(LC1)).toMatchObject({ ttl: 120, layers: [{ leds: [[0, 143, 1]] }] });
+  });
+
+  test('a new locate replaces the one before; a controller it no longer needs goes dark', async () => {
+    const rackC = gridRack(RACK_C, 'Rack C', 7, 7, [[1, B(11)]]);
+    world.racks.push(rackC);
+    world.maps.push(mapOf(rackC, LC2, RACK_A_ROWS));
+    world.bottles.push({ _id: B(11), cellar: CELLAR, status: 'active', vintage: '2016', wineDefinition: null });
+    connect(LC2);
+
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    expect(ledsLit(LC1)).toHaveLength(1);
+    await setScene(OWNER, { scene: 'locate', bottles: [B(11)] });
+    expect(ledsLit(LC1)).toEqual([]);
+    expect(ledsLit(LC2)).toEqual([['FFFFFF', 'pulse', 100, [[0, 125, 1]]]]);
+  });
+
+  test('when three minutes are up the light and the scene are gone by themselves', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    await after(180_000);
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+    expect((await ops.getCellarLights({}, OWNER, CELLAR)).scene).toEqual({ base: null, highlight: null });
+  });
+});
+
+describe('a rack view (lens)', () => {
+  beforeEach(() => connect(LC1));
+
+  test('wine type: every placed bottle of the cellar in its type\'s colour, dim, for five minutes', async () => {
+    const result = await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    expect(result).toMatchObject({ layer: 'base', scene: 'lens', lens: 'type', secondsLeft: 300, lit: 5 });
+    // Rack B has no lights: its bottle is counted, the cellar is not listed bottle by bottle.
+    expect(result.notShown).toEqual({ rack_without_lights: 1 });
+    expect(result.notShownBottles).toEqual([]);
+    expect(lightBus.getFrame(LC1).ttl).toBe(300);
+    expect(ledsLit(LC1)).toEqual([
+      ['FF0018', 'steady', 35, [[0, 19, 1], [0, 125, 1]]], // red: place 1, and place 49 (untyped draws as red)
+      ['FFD060', 'steady', 35, [[0, 143, 1]]], // white: place 7
+      ['FF2080', 'steady', 35, [[0, 72, 1]]], // a sparkling rosé is rosé: place 25
+      ['FFFFFF', 'steady', 12, [[0, 1, 1]]], // not wine: place 43
+    ]);
+  });
+
+  test('drink window: a bottle\'s own window first, else the reviewed profile, else no data', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'maturity' });
+    expect(ledsLit(LC1)).toEqual([
+      ['00FF20', 'steady', 35, [[0, 125, 1]]], // peak by its own window
+      ['0040FF', 'steady', 35, [[0, 143, 1]]], // early by its profile
+      ['FFFFFF', 'steady', 12, [[0, 1, 1], [0, 72, 1]]], // no data
+      ['FF0000', 'steady', 35, [[0, 19, 1]]], // declining: drinkTo 2010
+    ]);
+  });
+
+  test('bottle age and my rating use the rack page\'s bands', async () => {
+    const byColour = () => Object.fromEntries(ledsLit(LC1).map(([color, , , leds]) => [color, leds.map((r) => r[1])]));
+    await setScene(OWNER, { scene: 'lens', lens: 'age' });
+    // In 2026: 2015 is 11 to 20 years, 2022 3 to 5, 2019 6 to 10, 2001 over 20, NV none.
+    expect(byColour()).toEqual({ '8000FF': [125], '0080FF': [143], FFFFFF: [72], '0000FF': [1], FF00FF: [19] });
+
+    await setScene(OWNER, { scene: 'lens', lens: 'rating' });
+    // 4.5 stars is excellent, 90 points good, 3 stars average, no rating none.
+    expect(byColour()).toEqual({ '00FF20': [125], A0FF00: [19], FFB000: [143], FFFFFF: [1, 72] });
+  });
+
+  test('with the rack search\'s finds, only those, and the ones elsewhere are named', async () => {
+    const result = await setScene(OWNER, { scene: 'lens', lens: 'type', bottles: [B(2), B(6), B(7)] });
+    expect(result.lit).toBe(1);
+    expect(result.notShownBottles).toEqual([{ id: B(6), reason: 'rack_without_lights' }, { id: B(7), reason: 'not_in_rack' }]);
+    expect(ledsLit(LC1)).toEqual([['FFD060', 'steady', 35, [[0, 143, 1]]]]);
+  });
+
+  test('a search that found nothing makes the rack view dark', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    await setScene(OWNER, { scene: 'lens', lens: 'type', bottles: [] });
+    expect(ledsLit(LC1)).toEqual([]);
+  });
+
+  test('each controller of the cellar gets its own frame', async () => {
+    const rackC = gridRack(RACK_C, 'Rack C', 7, 7, [[7, B(11)]]);
+    world.racks.push(rackC);
+    world.maps.push(mapOf(rackC, LC2, RACK_A_ROWS));
+    world.bottles.push({ _id: B(11), cellar: CELLAR, status: 'active', vintage: '2016', wineDefinition: { _id: W(11), type: 'white' } });
+    connect(LC2);
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    expect(ledsLit(LC1)).toHaveLength(4);
+    expect(ledsLit(LC2)).toEqual([['FFD060', 'steady', 35, [[0, 143, 1]]]]);
+  });
+});
+
+describe('one controller for two neighbouring racks', () => {
+  // Rack D hangs beside Rack A, numbered and wired the same way.
+  const rackD = () => gridRack(RACK_D, 'Rack D', 7, 7, [[1, B(12)], [49, B(13)]]);
+  const shifted = (by) => RACK_A_ROWS.map(([row, first, last]) => [row, first + by, last + by]);
+  beforeEach(() => {
+    world.bottles.push(
+      { _id: B(12), cellar: CELLAR, status: 'active', vintage: '2020', wineDefinition: { _id: W(12), type: 'white' } },
+      { _id: B(13), cellar: CELLAR, status: 'active', vintage: '2010', wineDefinition: { _id: W(13), type: 'red' } },
+    );
+    connect(LC1);
+  });
+
+  describe('one strip that goes on from Rack A into Rack D: LEDs 146 to 290 of the same output', () => {
+    beforeEach(() => {
+      const rack = rackD();
+      world.racks.push(rack);
+      world.maps.push(mapOf(rack, LC1, shifted(145)));
+      world.controllers[0].outputs = [{ leds: 290, kind: 'rgb' }];
+    });
+
+    test('a rack view lights both racks in one frame of the controller', async () => {
+      const result = await setScene(OWNER, { scene: 'lens', lens: 'type' });
+      expect(result.lit).toBe(7);
+      expect(ledsLit(LC1)).toEqual([
+        ['FF0018', 'steady', 35, [[0, 19, 1], [0, 125, 1], [0, 164, 1]]], // red: A 49, A 1, D 49
+        ['FFD060', 'steady', 35, [[0, 143, 1], [0, 270, 1]]], // white: A 7, D 1
+        ['FF2080', 'steady', 35, [[0, 72, 1]]],
+        ['FFFFFF', 'steady', 12, [[0, 1, 1]]],
+      ]);
+    });
+
+    test('finding a bottle in one rack never blanks the rack view of the other', async () => {
+      await setScene(OWNER, { scene: 'lens', lens: 'type' });
+      await setScene(OWNER, { scene: 'locate', bottles: [B(13)] });
+      expect(ledsLit(LC1)).toHaveLength(5);
+      expect(ledsLit(LC1).at(-1)).toEqual(['FFFFFF', 'pulse', 100, [[0, 164, 1]]]);
+      await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+      expect(ledsLit(LC1)).toHaveLength(5);
+      expect(ledsLit(LC1)[0][3]).toEqual([[0, 19, 1], [0, 125, 1], [0, 164, 1]]);
+      expect(ledsLit(LC1).at(-1)).toEqual(['FFFFFF', 'pulse', 100, [[0, 125, 1]]]);
+    });
+
+    test('a bottle found in each rack pulse together', async () => {
+      await setScene(OWNER, { scene: 'locate', bottles: [B(2), B(12)] });
+      expect(ledsLit(LC1)).toEqual([['FFFFFF', 'pulse', 100, [[0, 143, 1], [0, 270, 1]]]]);
+    });
+
+    test('a bottle drunk in the second rack goes dark; the first rack stays as it was', async () => {
+      await setScene(OWNER, { scene: 'lens', lens: 'type' });
+      world.racks[2].slots = world.racks[2].slots.filter((slot) => slot.bottle !== B(13));
+      follow(CELLAR, 'bottle.consume');
+      await after(1000);
+      expect(ledsLit(LC1)[0][3]).toEqual([[0, 19, 1], [0, 125, 1]]);
+      expect(ledsLit(LC1)[1][3]).toEqual([[0, 143, 1], [0, 270, 1]]);
+    });
+
+    test('the second rack changed shape: only its bottles go dark, and they are named', async () => {
+      world.racks[2].rows = 6;
+      const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(13)] });
+      expect(result.notShownBottles).toEqual([{ id: B(13), reason: 'map_stale' }]);
+      expect(ledsLit(LC1)).toEqual([['FFFFFF', 'pulse', 100, [[0, 125, 1]]]]);
+    });
+  });
+
+  test('two strips on two outputs of the same board: one frame for both', async () => {
+    const rack = rackD();
+    const map = mapOf(rack, LC1, RACK_A_ROWS);
+    map.runs.forEach((run) => { run.output = 1; });
+    world.racks.push(rack);
+    world.maps.push(map);
+    world.controllers[0].outputs = [{ leds: 145, kind: 'rgb' }, { leds: 145, kind: 'rgb' }];
+
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    expect(ledsLit(LC1).slice(0, 2)).toEqual([
+      ['FF0018', 'steady', 35, [[0, 19, 1], [0, 125, 1], [1, 19, 1]]],
+      ['FFD060', 'steady', 35, [[0, 143, 1], [1, 125, 1]]],
+    ]);
+    await setScene(OWNER, { scene: 'locate', bottles: [B(12)] });
+    expect(ledsLit(LC1).at(-1)).toEqual(['FFFFFF', 'pulse', 100, [[1, 125, 1]]]);
+    expect(ledsLit(LC1)).toHaveLength(5);
+  });
+});
+
+describe('the two layers', () => {
+  beforeEach(() => connect(LC1));
+
+  test('a found bottle pulses over the rack view; ending it leaves the rack view; off ends both', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    await setScene(OWNER, { scene: 'locate', bottles: [B(2)] });
+    const layers = lightBus.getFrame(LC1).layers;
+    expect(layers.at(-1)).toEqual({ color: 'FFFFFF', effect: 'pulse', level: 100, leds: [[0, 143, 1]] });
+    expect(layers).toHaveLength(5);
+    expect(lightBus.getFrame(LC1).ttl).toBe(180); // until the found bottle ends
+
+    expect(await setScene(OWNER, { scene: 'off', layer: 'highlight' })).toEqual({ off: ['highlight'] });
+    expect(lightBus.getFrame(LC1)).toMatchObject({ ttl: 300 });
+    expect(ledsLit(LC1)).toHaveLength(4);
+
+    await setScene(OWNER, { scene: 'locate', bottles: [B(2)] });
+    expect(await setScene(OWNER, { scene: 'off' })).toEqual({ off: ['base', 'highlight'] });
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a set-up step lights over a rack view for its minute, and the rack view is back after it', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    lightBus.setFrame(LC1, { layers: [{ color: '00FF40', level: 60, leds: [[0, 50, 1]] }], ttlS: 60 });
+    expect(ledsLit(LC1)).toHaveLength(5);
+    jest.advanceTimersByTime(60_000);
+    expect(ledsLit(LC1)).toHaveLength(4);
+    expect(lightBus.getFrame(LC1).ttl).toBe(240);
+  });
+
+  test('the newest request for a layer wins, even when an older one answers last', async () => {
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    Rack.find.mockImplementationOnce(async (f) => { await slow; return world.racks.filter((r) => String(r.cellar) === String(f.cellar)); });
+
+    const first = setScene(OWNER, { scene: 'lens', lens: 'maturity' });
+    const second = await setScene(EDITOR, { scene: 'lens', lens: 'type' });
+    release();
+    expect(await first).toMatchObject({ lens: 'maturity', superseded: true });
+    expect(second.superseded).toBeUndefined();
+    expect(ledsLit(LC1)[0][0]).toBe('FF0018'); // the type view, not the drink window
+    expect((await ops.getCellarLights({}, OWNER, CELLAR)).scene.base).toMatchObject({ lens: 'type' });
+  });
+
+  test('an off sent while a scene is worked out is not undone by it', async () => {
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    Rack.find.mockImplementationOnce(async (f) => { await slow; return world.racks.filter((r) => String(r.cellar) === String(f.cellar)); });
+    const pending = setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    await setScene(OWNER, { scene: 'off', layer: 'highlight' });
+    release();
+    expect((await pending).superseded).toBe(true);
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+});
+
+describe('a scene follows the cellar', () => {
+  beforeEach(() => connect(LC1));
+
+  test('the scenes listen to every audited change in a cellar', () => {
+    expect(follow).toBe(ops.cellarChanged);
+  });
+
+  test('a bottle taken out of its rack goes dark about a second later; the others stay, with the time they had left', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(2)] });
+    jest.advanceTimersByTime(30_000);
+    world.racks[0].slots = world.racks[0].slots.filter((s) => s.bottle !== B(1)); // drunk
+    follow(CELLAR, 'bottle.consume');
+
+    await after(999);
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 125, 1], [0, 143, 1]]);
+    await after(1);
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 143, 1]]);
+    expect(lightBus.getFrame(LC1).ttl).toBe(149);
+  });
+
+  test('a bottle moved to another place lights there', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    world.racks[0].slots.find((s) => s.bottle === B(1)).position = 43 + 6; // place 49 holds B(5); a test move
+    world.racks[0].slots = world.racks[0].slots.filter((s) => s.bottle !== B(5));
+    follow(CELLAR, 'rack.slot_move');
+    await after(1000);
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 19, 1]]);
+  });
+
+  test('a racking session of many changes lights the scene again once, not once a change', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    const before = Rack.find.mock.calls.length;
+    for (let i = 0; i < 25; i += 1) follow(CELLAR, 'rack.slot_assign');
+    await after(1000);
+    expect(Rack.find.mock.calls.length - before).toBe(1);
+  });
+
+  test('a change while the scene is being worked out again is followed once more afterwards', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(2)] });
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    // The first follow reads the racks as they are, then waits.
+    Rack.find.mockImplementationOnce(async () => { const racks = clone(world.racks); await slow; return racks; });
+    follow(CELLAR, 'rack.slot_clear');
+    await after(1000);
+    world.racks[0].slots = world.racks[0].slots.filter((s) => s.bottle !== B(2));
+    follow(CELLAR, 'rack.slot_clear');
+    release();
+    await after(0);
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 125, 1], [0, 143, 1]]);
+    await after(1000);
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 125, 1]]);
+  });
+
+  test('nothing is worked out for a cellar that has no scene lit, or another cellar', async () => {
+    follow(CELLAR, 'bottle.consume');
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    const before = Rack.find.mock.calls.length;
+    follow(OTHER_CELLAR, 'bottle.consume');
+    await after(2000);
+    expect(Rack.find.mock.calls.length).toBe(before);
+  });
+
+  test('a cellar put in the trash goes dark', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    world.cellar.deletedAt = new Date();
+    follow(CELLAR, 'cellar.delete');
+    await after(1000);
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a controller that moved to another cellar is not made dark by this cellar\'s scene', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    world.controllers[0].cellar = OTHER_CELLAR;
+    // Another cellar's scene lit it since.
+    lightBus.setSource(LC1, 'highlight', { layers: [{ color: '00FF00', leds: [[0, 5, 1]] }], ttlS: 100 });
+    follow(CELLAR, 'rack.update');
+    await after(1000);
+    expect(ledsLit(LC1)).toEqual([['00FF00', 'steady', 100, [[0, 5, 1]]]]);
+  });
+
+  test('a follow that fails is logged, and the light stays as it was', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    Rack.find.mockRejectedValueOnce(new Error('database away'));
+    follow(CELLAR, 'rack.update');
+    await after(1000);
+    expect(audit.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ cellarId: CELLAR }), expect.stringContaining('could not follow'));
+    expect(ledsLit(LC1)).toHaveLength(1);
+  });
+});
+
+describe('who may', () => {
+  beforeEach(() => connect(LC1));
+
+  test.each([['the owner', OWNER], ['an editor', EDITOR], ['a viewer', VIEWER]])('%s may light', async (_, user) => {
+    expect((await setScene(user, { scene: 'locate', bottles: [B(1)] })).lit).toBe(1);
+    expect((await ops.getCellarLights({}, user, CELLAR)).racks).toHaveLength(1);
+  });
+
+  test('someone who is no member is told the cellar is not found, and nothing lights', async () => {
+    expect(codeOf(await setScene(STRANGER, { scene: 'locate', bottles: [B(1)] }))).toEqual([404, 'cellar_not_found']);
+    expect(codeOf(await ops.getCellarLights({}, STRANGER, CELLAR))).toEqual([404, 'cellar_not_found']);
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a cellar in the trash and an id that is not one read alike', async () => {
+    expect(codeOf(await ops.setScene({}, OWNER, 'nope', { scene: 'off' }))).toEqual([404, 'cellar_not_found']);
+    world.cellar.deletedAt = new Date();
+    expect(codeOf(await setScene(OWNER, { scene: 'off' }))).toEqual([404, 'cellar_not_found']);
+  });
+
+  test('nothing is stored and no audit row is written', async () => {
+    await setScene(VIEWER, { scene: 'lens', lens: 'type' });
+    await setScene(VIEWER, { scene: 'locate', bottles: [B(1)] });
+    await setScene(VIEWER, { scene: 'off' });
+    expect(audit.logAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a request may ask', () => {
+  test.each([
+    ['no object', null, 'must be a JSON object'],
+    ['an unknown scene', { scene: 'party' }, 'scene must be locate, lens or off'],
+    ['locate without bottles', { scene: 'locate' }, 'locate needs at least one bottle'],
+    ['locate with an empty list', { scene: 'locate', bottles: [] }, 'locate needs at least one bottle'],
+    ['a lens that is not a view', { scene: 'lens', lens: 'price' }, 'lens must be one of type, maturity, age, rating'],
+    ['a lens without one', { scene: 'lens' }, 'lens must be one of'],
+    ['bottles that are not ids', { scene: 'locate', bottles: ['x', { $ne: null }] }, 'bottles must be bottle ids'],
+    ['bottles that are not a list', { scene: 'locate', bottles: B(1) }, 'at most 500 bottle ids'],
+    ['more than 500 bottles', { scene: 'lens', lens: 'type', bottles: Array.from({ length: 501 }, (_, i) => id(1000 + i)) }, 'at most 500 bottle ids'],
+    ['a layer that is not one', { scene: 'off', layer: 'all' }, 'layer must be highlight or base'],
+  ])('%s → 400 lights_scene_invalid, nothing read', async (_, body, problem) => {
+    const result = await setScene(OWNER, body);
+    expect(codeOf(result)).toEqual([400, 'lights_scene_invalid']);
+    expect(result.error.problems.join(' ')).toContain(problem);
+    expect(Cellar.findOne).not.toHaveBeenCalled();
+  });
+
+  test('500 bottles are fine, and one named twice counts once', async () => {
+    connect(LC1);
+    const ids = [B(1), B(1), ...Array.from({ length: 498 }, (_, i) => id(1000 + i))];
+    const result = await setScene(OWNER, { scene: 'locate', bottles: ids });
+    expect(result.lit).toBe(1);
+    expect(result.notShownBottles).toHaveLength(498);
+  });
+});
+
+describe('GET: what the screens need', () => {
+  test('the controllers placed here, the racks with a map and whether each may light, and what is lit', async () => {
+    connect(LC1);
+    const rackC = gridRack(RACK_C, 'Rack C', 7, 7, []);
+    world.racks.push(rackC);
+    world.maps.push({ ...mapOf(rackC, LC2, RACK_A_ROWS), shape: { ...rackShape(rackC), rows: 6 } });
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    jest.advanceTimersByTime(20_000);
+    await setScene(VIEWER, { scene: 'lens', lens: 'age', bottles: [B(1), B(2)] });
+
+    expect(clone(await ops.getCellarLights({}, VIEWER, CELLAR))).toEqual({
+      controllers: [
+        { id: LC1, name: 'Rack A lights', connected: true },
+        { id: LC2, name: 'Hall lights', connected: false },
+      ],
+      racks: [
+        { id: RACK_A, name: 'Rack A', state: 'usable', controller: LC1, connected: true },
+        { id: RACK_C, name: 'Rack C', state: 'stale', controller: LC2, connected: false },
+      ],
+      scene: {
+        base: { scene: 'lens', lens: 'age', bottles: 2, secondsLeft: 300 },
+        highlight: { scene: 'locate', lens: null, bottles: [B(1)], secondsLeft: 160 },
+      },
+    });
+  });
+
+  test('a cellar without lights says so', async () => {
+    world.maps = [];
+    world.controllers = [];
+    expect(await ops.getCellarLights({}, OWNER, CELLAR)).toEqual({
+      controllers: [], racks: [], scene: { base: null, highlight: null },
+    });
+  });
+});

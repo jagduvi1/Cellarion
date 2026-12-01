@@ -173,6 +173,7 @@ async function updateController({ req, via }, userId, id, { name, cellarId } = {
     if (!controllerName) return nameInvalid();
     controller.name = controllerName;
   }
+  const placedIn = controller.cellar ? String(controller.cellar._id || controller.cellar) : null;
   if (cellarId !== undefined) {
     if (cellarId === null || cellarId === '') {
       cellar = null;
@@ -184,6 +185,12 @@ async function updateController({ req, via }, userId, id, { name, cellarId } = {
   }
 
   await controller.save();
+  // The scene light of the cellar it leaves goes out with it
+  // (services/lightSceneOps); a set-up step runs out by itself.
+  if (placedIn !== (cellar ? String(cellar._id) : null)) {
+    lightBus.clearSource(controller._id, 'base');
+    lightBus.clearSource(controller._id, 'highlight');
+  }
   const view = controllerView(controller, cellar);
   logAudit(req, 'lights.controller.updated', { type: 'lightController', id: controller._id },
     { ...viaDetail(via), name: controller.name, cellar: view.cellar ? view.cellar.id : null });

@@ -27,7 +27,7 @@ const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
 const { getMaxPosition } = require('../utils/rackGeometry');
 const { LIMITS } = require('../utils/lightFrames');
-const { validateMap, suggestRows, ledsForPlace, isLedsPerPlace, MAX_NUDGE } = require('../utils/lightMapping');
+const { validateMap, suggestRows, ledsForPlace, indexPlaces, runExtent, isLedsPerPlace, MAX_NUDGE } = require('../utils/lightMapping');
 const { lightRows, rackShape, sameShape } = require('../utils/rackLightRows');
 const { errorBody } = require('../config/errorCodes');
 const { logAudit } = require('./audit');
@@ -104,6 +104,19 @@ async function ownControllerHere(userId, controllerId, rack) {
 function ledCountsOf(controller) {
   const outputs = controller.outputs || [];
   return outputs.length ? outputs.map((o) => o.leds) : null;
+}
+
+/**
+ * The LEDs behind the places of a map on its controller's strips: a function
+ * place → { output, first, count, behind }, or null for a place the map does
+ * not name or one off the strip. The walk-through lights a draft's place with
+ * it and a scene the places of a saved map (services/lightSceneOps), so a
+ * place lights the same LEDs in both.
+ */
+function ledsOfMap(map, controller) {
+  const index = indexPlaces(map);
+  const counts = ledCountsOf(controller);
+  return (place) => ledsForPlace(map, place, counts, index);
 }
 
 // A map made by someone else whose controller still lights this rack's
@@ -216,6 +229,35 @@ function checkMap({ map, rowOfRun }, controller, rack) {
   return invalid(problems.map((p) => p.text));
 }
 
+/**
+ * The refusal for a built map that uses LEDs another rack's map already uses
+ * on the same controller and strip, or null. One controller may light
+ * several racks (a strip that goes on from one rack into the next, or a strip
+ * for each on one board), and a scene lights them all in one frame: a shared
+ * LED would show two bottles as one. Maps of racks in the trash do not count.
+ */
+async function overlapsAnotherRack({ map, rowOfRun }, controller, rack) {
+  const others = await RackLightMap.find({ controller: controller._id, rack: { $ne: rack._id } })
+    .select('rack runs ledsPerPlace').lean();
+  if (!others.length) return null;
+  const liveRacks = await Rack.find({ _id: { $in: others.map((m) => m.rack) }, deletedAt: null }).select('name').lean();
+  const nameOf = new Map(liveRacks.map((r) => [String(r._id), r.name]));
+  for (const other of others) {
+    if (!nameOf.has(String(other.rack))) continue;
+    for (const [i, run] of map.runs.entries()) {
+      const mine = runExtent(run, map.ledsPerPlace ?? null);
+      for (const theirs of other.runs) {
+        if (theirs.output !== run.output) continue;
+        const them = runExtent(theirs, other.ledsPerPlace ?? null);
+        if (mine.low <= them.high && them.low <= mine.high) {
+          return coded(400, errorBody('lights_map_overlaps_rack', { row: rowOfRun[i], rack: nameOf.get(String(other.rack)) }));
+        }
+      }
+    }
+  }
+  return null;
+}
+
 // A stored shape as the rack it describes, to read a saved map's runs in the
 // rows they were saved in (rackLightRows.numberingConfig wrote its config).
 function layoutOfShape(shape) {
@@ -230,7 +272,8 @@ function layoutOfShape(shape) {
  * 'controller_away' (the controller is gone, or no longer placed in the
  * rack's cellar), 'stale' (the rack changed shape since the map was saved).
  * `controller` is the map's controller as read, or null. Callers: the
- * answer of getLightMap and saveLightMap. Returns the state as a string.
+ * answer of getLightMap and saveLightMap, and services/lightSceneOps (only a
+ * usable map lights a scene). Returns the state as a string.
  */
 function mapState(map, rack, controller) {
   if (!map) return 'none';
@@ -333,7 +376,7 @@ async function saveLightMap({ req, via }, userId, rackId, body) {
   if (existing && await heldByAnother(existing, rack, userId)) return coded(403, errorBody('lights_map_not_yours'));
 
   const built = buildMap(draft, layout);
-  const refused = checkMap(built, controller, rack);
+  const refused = checkMap(built, controller, rack) || await overlapsAnotherRack(built, controller, rack);
   if (refused) return refused;
 
   const saved = await RackLightMap.findOneAndUpdate(
@@ -477,7 +520,7 @@ async function probePlace(rack, layout, userId, body) {
   const built = buildMap(draft, layout);
   const refused = checkMap(built, controller, rack);
   if (refused) return refused;
-  const leds = ledsForPlace(built.map, body.place, ledCountsOf(controller));
+  const leds = ledsOfMap(built.map, controller)(body.place);
   if (!leds) return coded(400, errorBody('lights_probe_place_not_mapped', { place: body.place }));
   const frame = show(controller, PROBE_PLACE, [leds.output, leds.first, leds.count]);
   return { frame, leds: { output: leds.output, first: leds.first, count: leds.count } };
@@ -525,5 +568,6 @@ module.exports = {
   probeLights,
   removeMapsOfController,
   mapState,
+  ledsOfMap,
   PROBE_TTL_S,
 };

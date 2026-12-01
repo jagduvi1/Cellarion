@@ -12,7 +12,7 @@
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./eventBus', () => ({ dropToken: jest.fn() }));
-jest.mock('./lightBus', () => ({ isConnected: jest.fn(() => false), setFrame: jest.fn(), dropController: jest.fn() }));
+jest.mock('./lightBus', () => ({ isConnected: jest.fn(() => false), setFrame: jest.fn(), clearSource: jest.fn(), dropController: jest.fn() }));
 jest.mock('./lightMapOps', () => ({ removeMapsOfController: jest.fn(async () => 0) }));
 jest.mock('../utils/cellarAccess', () => ({ getCellarRole: jest.fn(() => 'owner') }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
@@ -120,6 +120,8 @@ describe('each function writes its own audit row, with the request it was given'
     await updateController({ req: REQ }, 'u1', OID, { name: 'Hall rack' });
     expect(logAudit).toHaveBeenCalledWith(REQ, 'lights.controller.updated', { type: 'lightController', id: OID },
       { name: 'Hall rack', cellar: null });
+    // A new name leaves what it shows alone; only leaving a cellar ends its scene light.
+    expect(lightBus.clearSource).not.toHaveBeenCalled();
   });
 
   test('remove', async () => {
