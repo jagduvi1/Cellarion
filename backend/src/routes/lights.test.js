@@ -22,6 +22,7 @@ jest.mock('../services/eventBus', () => ({ dropToken: jest.fn() }));
 jest.mock('../services/lightBus', () => ({
   isConnected: jest.fn(() => false),
   setFrame: jest.fn(),
+  clearSource: jest.fn(),
   dropController: jest.fn(),
 }));
 // A removed controller's light maps go with it: services/lightMapOps, its own suite.
@@ -335,6 +336,8 @@ describe('PUT /api/lights/controllers/:id', () => {
     expect(controller.save).toHaveBeenCalledTimes(1);
     expect(body.controller).toMatchObject({ name: 'Hall rack', cellar: { id: CELLAR_ID, name: 'Home cellar' } });
     expect(auditOf('lights.controller.updated')).toEqual([[{ type: 'lightController', id: OID }, { name: 'Hall rack', cellar: CELLAR_ID }]]);
+    // Still in its cellar: what it shows stays.
+    expect(lightBus.clearSource).not.toHaveBeenCalled();
   });
 
   test('places it in a cellar the caller edits', async () => {
@@ -348,6 +351,8 @@ describe('PUT /api/lights/controllers/:id', () => {
     expect(status).toBe(200);
     expect(controller.cellar).toBe(CELLAR_ID);
     expect(body.controller.cellar).toEqual({ id: CELLAR_ID, name: 'Home cellar' });
+    // A scene of the cellar it was in (none here) goes out with it.
+    expect(lightBus.clearSource.mock.calls).toEqual([[OID, 'base'], [OID, 'highlight']]);
   });
 
   test.each([[null], ['']])('cellarId %p takes it out of its cellar', async (cellarId) => {
@@ -361,6 +366,8 @@ describe('PUT /api/lights/controllers/:id', () => {
     expect(body.controller.cellar).toBeNull();
     expect(Cellar.findOne).not.toHaveBeenCalled();
     expect(auditOf('lights.controller.updated')[0][1]).toEqual({ name: 'Cellar rack', cellar: null });
+    // The scene light of the cellar it leaves goes out with it.
+    expect(lightBus.clearSource.mock.calls).toEqual([[OID, 'base'], [OID, 'highlight']]);
   });
 
   test('a cellar the caller may not edit → 400, nothing saved', async () => {

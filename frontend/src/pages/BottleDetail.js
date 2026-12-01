@@ -14,6 +14,7 @@ import { isReserved, reservationSummary } from '../utils/reservation';
 import { slotLabel } from '../utils/slotLabel';
 import OpenBottlePanel from '../components/bottle/OpenBottlePanel';
 import TakeOutOfRackChoice, { takeOutState } from '../components/bottle/TakeOutOfRackChoice';
+import ShowInCellarButton, { ShowInCellarNotice, useShowInCellar } from '../components/bottle/ShowInCellar';
 import { PRESERVATION_METHODS } from '../utils/openBottle';
 import { fetchRates } from '../utils/currency';
 import SITE_URL from '../config/siteUrl';
@@ -90,6 +91,7 @@ function BottleDetail() {
   const [userRole, setUserRole] = useState(null);
   const [cellarColor, setCellarColor] = useState(null);
   const [rackInfo, setRackInfo] = useState(null);
+  const showInCellar = useShowInCellar(cellarId, bottleId, rackInfo); // cellar lights, early access
   // Whether the cellar has any rack: an unplaced bottle offers "Place in a
   // rack" only then.
   const [cellarHasRacks, setCellarHasRacks] = useState(false);
@@ -388,6 +390,9 @@ function BottleDetail() {
   // drift between the page's two action surfaces.
   const overflowItems = (
     <>
+      {/* Cellar lights (early access): an owner's or editor's action rows are
+          full, so it is here; a viewer gets it as the one button. */}
+      <ShowInCellarButton state={showInCellar} variant="menu" onPick={() => setBdMoreOpen(false)} />
       {/* "Add more bottles" — more of this wine and vintage (one bottle
           becomes six) without re-searching in Add Bottle. Needs a real
           registry wine to clone (pending-request bottles have none) and a
@@ -549,6 +554,7 @@ function BottleDetail() {
           </Link>
           {!loading && !editing && (
             <div className="bd-header-actions">
+              {!canEdit && <ShowInCellarButton state={showInCellar} variant="header" />}
               {canEdit && (
                 <>
                   <button className="btn btn-secondary btn-small" onClick={() => setEditing(true)}>
@@ -601,6 +607,7 @@ function BottleDetail() {
         </div>
       </div>
 
+      <ShowInCellarNotice state={showInCellar} />
       {loading ? (
         <div className="loading">{t('bottleDetail.loadingBottle')}</div>
       ) : <>
@@ -816,17 +823,18 @@ function BottleDetail() {
       </>}
 
       {/* ── Mobile action bar (sticky bottom) ── */}
-      {!loading && canEdit && !editing && (
+      {!loading && (canEdit || showInCellar.ready) && !editing && (
         <div className="bd-mobile-actions">
-          <button className="bd-mobile-action-btn bd-mobile-action-edit" onClick={() => setEditing(true)}>
+          {!canEdit && <ShowInCellarButton state={showInCellar} variant="mobile" />}
+          {canEdit && <button className="bd-mobile-action-btn bd-mobile-action-edit" onClick={() => setEditing(true)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             {t('bottleDetail.editDetailsShort')}
-          </button>
+          </button>}
           {/* Same visibility rule as the desktop header button — the mobile
               bar was missed when open-bottle tracking shipped (canEdit already
               excludes consumed bottles). A bottle on order gets neither: its
               "Mark as arrived" lives in the on-order banner. */}
-          {!onOrderNow && (
+          {canEdit && !onOrderNow && (
             <>
               {!bottle?.openedAt && (
                 <button className="bd-mobile-action-btn bd-mobile-action-open" onClick={() => setOpenPickerOpen(true)}>

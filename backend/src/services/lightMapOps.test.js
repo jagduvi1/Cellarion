@@ -20,7 +20,7 @@
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./lightBus', () => ({ isConnected: jest.fn(), setFrame: jest.fn() }));
-jest.mock('../models/Rack', () => ({ findOne: jest.fn() }));
+jest.mock('../models/Rack', () => ({ findOne: jest.fn(), find: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
 jest.mock('../models/LightController', () => ({ findOne: jest.fn(), findById: jest.fn(), exists: jest.fn() }));
 jest.mock('../models/RackLightMap', () => ({
@@ -52,6 +52,7 @@ let rack;
 let cellarDoc;
 let controllers;
 let maps;
+let otherRacks; // racks beside `rack` that other maps light
 
 const bottle = (n, name, vintage) => ({ _id: id(100 + n), vintage, wineDefinition: { name, producer: 'Made-up Estate' } });
 function sevenBySeven(over = {}) {
@@ -84,6 +85,7 @@ beforeEach(() => {
     controller(AWAY_LC, OWNER, OTHER_CELLAR),
   ];
   maps = new Map();
+  otherRacks = [];
 
   Rack.findOne.mockImplementation(async (f) => (rack && String(f._id) === String(rack._id) && !rack.deletedAt ? rack : null));
   Cellar.findOne.mockImplementation(async (f) => (cellarDoc && String(f._id) === String(cellarDoc._id) && !cellarDoc.deletedAt ? cellarDoc : null));
@@ -91,6 +93,9 @@ beforeEach(() => {
   LightController.findById.mockImplementation((cid) => query(controllers.find((c) => c._id === String(cid)) || null));
   LightController.exists.mockImplementation(async (f) => (controllers.some((c) => c._id === String(f._id) && String(c.cellar) === String(f.cellar)) ? { _id: f._id } : null));
   RackLightMap.findOne.mockImplementation((f) => query(maps.get(String(f.rack)) || null));
+  RackLightMap.find.mockImplementation((f) => query([...maps.values()]
+    .filter((m) => String(m.controller) === String(f.controller) && String(m.rack) !== String(f.rack.$ne))));
+  Rack.find.mockImplementation((f) => query(otherRacks.filter((r) => f._id.$in.map(String).includes(String(r._id)) && !r.deletedAt)));
   RackLightMap.findOneAndUpdate.mockImplementation(async (f, update) => {
     const doc = { _id: `map-${f.rack}`, rack: String(f.rack), ...(maps.get(String(f.rack)) || {}), ...clone(update.$set), updatedAt: new Date('2026-02-01T10:00:00.000Z') };
     maps.set(String(f.rack), doc);
@@ -499,5 +504,42 @@ describe('removing', () => {
       ['lights.map.removed', RACK, { via: 'mcp', controller: OWNER_LC, reason: 'controller_removed' }],
       ['lights.map.removed', id(21), { via: 'mcp', controller: OWNER_LC, reason: 'controller_removed' }],
     ]);
+  });
+});
+
+describe('one controller for several racks', () => {
+  // Rack D hangs beside Rack A; the same strip goes on behind it.
+  const RACK_D = id(23);
+  const neighbour = (rows, over = {}) => {
+    otherRacks.push({ _id: RACK_D, name: 'Rack D', deletedAt: null, ...over });
+    maps.set(RACK_D, {
+      _id: 'map-d', rack: RACK_D, cellar: CELLAR, controller: OWNER_LC, user: OWNER, ledsPerPlace: 1,
+      runs: rows.map(([output, ledFirst, ledLast]) => ({ output, ledFirst, ledLast, places: [[1], [2], [3], [4], [5], [6], [7]] })),
+    });
+  };
+  beforeEach(() => { controllers[0].outputs = [{ leds: 290, kind: 'rgb' }, { leds: 145, kind: 'rgb' }]; });
+
+  test('the next rack on the same strip, LEDs 146 to 290, is saved beside Rack A', async () => {
+    neighbour([[0, 146, 164], [0, 167, 185]]);
+    const { result } = await savedSnake();
+    expect(result.error).toBeUndefined();
+    expect(result.usable).toBe(true);
+  });
+
+  test('a row on LEDs another rack of the same controller and strip uses is refused, naming that rack', async () => {
+    neighbour([[0, 100, 118]]);
+    const { result } = await savedSnake();
+    expect(result.error).toMatchObject({ status: 400, code: 'lights_map_overlaps_rack', rack: 'Rack D' });
+    expect([2, 3]).toContain(result.error.row); // rows 2 (122–104) and 3 (83–101) both touch 100–118
+    expect(RackLightMap.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test('the same LEDs on another strip of the board, or a map of a rack in the trash, are no clash', async () => {
+    neighbour([[1, 100, 118]]);
+    expect((await savedSnake()).result.error).toBeUndefined();
+    maps.clear();
+    otherRacks = [];
+    neighbour([[0, 100, 118]], { deletedAt: new Date() });
+    expect((await savedSnake()).result.error).toBeUndefined();
   });
 });

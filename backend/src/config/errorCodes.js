@@ -66,6 +66,8 @@ const ERROR_CODES = {
   lights_device_token_required: 'This route is for a light controller: send its own token.',
   lights_status_invalid: 'The status report does not fit the protocol.',
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
+  // Cellars
+  cellar_not_found: 'Cellar not found',
   // Racks
   rack_not_found: 'Rack not found',
   // Cellar lights: a rack's light map and its set-up (/api/racks/:id/light-map)
@@ -79,9 +81,12 @@ const ERROR_CODES = {
   lights_map_row_too_short: 'Row {{row}} needs at least one LED for each place between its first and its last LED.',
   lights_map_leds_too_wide: 'The places of row {{row}} are too close together for {{count}} LEDs each. Choose fewer LEDs for each bottle.',
   lights_map_rows_overlap: 'Rows {{row}} and {{otherRow}} use the same LEDs.',
+  lights_map_overlaps_rack: 'Row {{row}} uses LEDs that the lights of {{rack}} already use on the same strip.',
   lights_suggest_needs_rows: 'Mark the first and the last LED of rows 1 and 2 first.',
   lights_probe_led_invalid: 'Choose an LED from 0 to {{max}}.',
   lights_probe_place_not_mapped: 'Place {{place}} is not in a row whose LEDs are marked yet.',
+  // Cellar lights: what a cellar's lights show (/api/cellars/:id/lights/scene)
+  lights_scene_invalid: 'The lights cannot show that. Check what was asked for and try again.',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

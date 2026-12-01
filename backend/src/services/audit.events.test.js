@@ -15,7 +15,7 @@ jest.mock('../models/Cellar', () => ({ findById: jest.fn() }));
 
 const eventBus = require('./eventBus');
 const Cellar = require('../models/Cellar');
-const { logAudit } = require('./audit');
+const { logAudit, onCellarChange, logger } = require('./audit');
 const { getDataVersion } = require('./dataVersion');
 
 beforeEach(() => jest.clearAllMocks());
@@ -205,6 +205,56 @@ describe('who made the change', () => {
       logAudit({ ...reqFor('u1'), apiToken: { id, scopes: ['write'] } }, 'bottle.move.out', { type: 'bottle' }, {});
       expect(AuditLog.create).toHaveBeenCalledTimes(1);
       expect(AuditLog.create.mock.calls[0][0].actor).not.toHaveProperty('tokenId');
+    }
+  });
+});
+
+describe('a change in a cellar is told to whoever listens (cellar lights follow it)', () => {
+  const CELLAR = 'c'.repeat(24);
+  let heard;
+  let stop;
+  beforeEach(() => {
+    heard = [];
+    stop = onCellarChange((cellarId, action) => heard.push([cellarId, action]));
+  });
+  afterEach(() => stop());
+
+  test.each([
+    // Drinking or deleting a bottle frees its place, though it is no rack.* action.
+    'bottle.consume', 'bottle.delete', 'bottle.undo', 'bottle.move.out', 'bottle.move.in', 'bottle.update',
+    'rack.slot_assign', 'rack.slot_clear', 'rack.slot_move', 'rack.update', 'rack.delete',
+    'cellar.delete', 'lights.map.saved', 'lights.map.removed',
+  ])('%s is told with its cellar, at once', (action) => {
+    logAudit(reqFor('u1'), action, { type: 'bottle', id: 'b'.repeat(24), cellarId: { toString: () => CELLAR } }, {});
+    expect(heard).toEqual([[CELLAR, action]]);
+  });
+
+  test('a change without a signed-in actor is told too: a script deleting bottles empties places as well', () => {
+    logAudit(null, 'bottle.delete', { type: 'bottle', id: 'b'.repeat(24), cellarId: CELLAR }, {});
+    expect(heard).toEqual([[CELLAR, 'bottle.delete']]);
+  });
+
+  test.each([
+    ['an action about something else', 'lights.controller.updated', { type: 'lightController', id: 'x', cellarId: CELLAR }],
+    ['a row that names no cellar', 'bottle.trash_purge', { type: 'user', id: 'u1' }],
+    ['a sign-in', 'auth.login.success', {}],
+  ])('%s is not told', (_, action, resource) => {
+    logAudit(reqFor('u1'), action, resource, {});
+    expect(heard).toEqual([]);
+  });
+
+  test('a listener that throws is logged and never fails the audit row', () => {
+    const AuditLog = require('../models/AuditLog');
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const stopBad = onCellarChange(() => { throw new Error('boom'); });
+    try {
+      expect(() => logAudit(reqFor('u1'), 'bottle.consume', { type: 'bottle', id: 'b'.repeat(24), cellarId: CELLAR }, {})).not.toThrow();
+      expect(AuditLog.create).toHaveBeenCalledTimes(1);
+      expect(heard).toEqual([[CELLAR, 'bottle.consume']]);
+      expect(warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'bottle.consume' }), expect.any(String));
+    } finally {
+      stopBad();
+      warn.mockRestore();
     }
   });
 });

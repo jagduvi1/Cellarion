@@ -8,9 +8,17 @@
  * ttl runs out (it counts that itself) and reconnects to a dark frame.
  * Single process by design, like services/eventBus.
  *
+ * - A frame is made of SOURCES, each with its own time, painted in the order
+ *   of SOURCES: a cellar's rack view (`base`), a bottle someone is looking
+ *   for (`highlight`, both services/lightSceneOps) and a set-up step or the
+ *   test pattern (`setup`, setFrame). A later source wins where two light the
+ *   same LED. So a set-up step lights over a rack view for its minute and the
+ *   rack view is there again after it, and finding a bottle does not end the
+ *   rack view.
+ * - A frame's ttl is the time until its first source ends. Then the frame of
+ *   the sources left is sent by itself, and the dark frame after the last.
  * - One stream for each controller. A new one ends the old one, so a
  *   half-dead connection can never keep a device from reconnecting.
- * - A frame ends by itself: when its time is up the dark frame is sent.
  * - The streams count toward the process's total (eventBus
  *   MAX_STREAMS_GLOBAL), never toward a person's event streams.
  * - They close when the controller is removed (dropController), its token is
@@ -24,14 +32,20 @@ const eventBus = require('./eventBus');
 const { logger } = require('./audit');
 const { validateFrame, LIMITS } = require('../utils/lightFrames');
 
+// The sources of a frame, in the order they are painted.
+const SOURCES = Object.freeze(['base', 'highlight', 'setup']);
+
 // controllerId -> { res, userId, tokenId }
 const streams = new Map();
-// controllerId -> { rev, layers, until, timer }. A dark entry is kept only
-// while its controller is connected, so `rev` keeps counting for its logs.
+// controllerId -> { rev, sources: Map(source -> { layers, until }), timer }.
+// An entry with no source is kept only while its controller is connected, so
+// `rev` keeps counting for its logs.
 const frames = new Map();
 let lastCapWarn = 0;
+let lastFullWarn = 0;
 
 const idOf = (controllerId) => String(controllerId);
+const newEntry = () => ({ rev: 0, sources: new Map(), timer: null });
 
 function safeWrite(res, text) {
   if (res.destroyed || res.writableEnded) return;
@@ -46,11 +60,35 @@ function safeEnd(res) {
 /** One Server-Sent Event, as the light streams write it. */
 const sseEvent = (name, data) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 
-// The frame as a device gets it: ttl is the whole seconds LEFT, rounded up so
-// a lit frame never reads 0.
+// The sources still lit at `now`, in painting order.
+const liveSources = (entry, now) => SOURCES.map((name) => entry.sources.get(name)).filter((s) => s && s.until > now);
+
+// The layers of the sources lit at `now`, and when the first of them ends.
+// Each source keeps to the protocol on its own; together they could pass a
+// frame's limits, and then the lowest sources are left out until they fit.
+function compose(entry, now) {
+  const live = liveSources(entry, now);
+  for (let from = 0; from < live.length; from += 1) {
+    const kept = live.slice(from);
+    const layers = kept.flatMap((s) => s.layers);
+    if (!validateFrame({ layers }).length) {
+      if (from > 0 && now - lastFullWarn > 60_000) {
+        lastFullWarn = now;
+        logger.warn({ left: from }, 'A light frame passed the protocol limits: its lowest sources were left out');
+      }
+      return { layers, until: Math.min(...kept.map((s) => s.until)) };
+    }
+  }
+  return { layers: [], until: 0 };
+}
+
+// The frame as a device gets it: ttl is the whole seconds LEFT until the
+// first source ends, rounded up so a lit frame never reads 0.
 function view(entry, now = Date.now()) {
-  if (!entry || !entry.layers.length || entry.until <= now) return { rev: entry ? entry.rev : 0, ttl: 0, layers: [] };
-  return { rev: entry.rev, ttl: Math.max(1, Math.ceil((entry.until - now) / 1000)), layers: entry.layers };
+  if (!entry) return { rev: 0, ttl: 0, layers: [] };
+  const { layers, until } = compose(entry, now);
+  if (!layers.length) return { rev: entry.rev, ttl: 0, layers: [] };
+  return { rev: entry.rev, ttl: Math.max(1, Math.ceil((until - now) / 1000)), layers };
 }
 
 function send(id, entry) {
@@ -60,26 +98,30 @@ function send(id, entry) {
 
 function forgetIfIdle(id) {
   const entry = frames.get(id);
-  if (entry && !entry.layers.length && !streams.has(id)) frames.delete(id);
+  if (entry && !entry.sources.size && !streams.has(id)) {
+    clearTimeout(entry.timer);
+    frames.delete(id);
+  }
 }
 
-function goDark(id, entry) {
-  clearTimeout(entry.timer);
-  entry.timer = null;
-  entry.rev += 1;
-  entry.layers = [];
-  entry.until = 0;
-  send(id, entry);
-  forgetIfIdle(id);
-}
+const firstEnd = (entry) => Math.min(...[...entry.sources.values()].map((s) => s.until));
 
+// Wake when the first source ends: drop the sources whose time is up and
+// send what the others make (dark once none is left).
 function arm(id, entry) {
   clearTimeout(entry.timer);
+  entry.timer = null;
+  if (!entry.sources.size) return;
   entry.timer = setTimeout(() => {
-    if (frames.get(id) !== entry || !entry.layers.length) return;
-    if (entry.until > Date.now()) arm(id, entry); // woke early
-    else goDark(id, entry);
-  }, Math.max(0, entry.until - Date.now()));
+    if (frames.get(id) !== entry) return;
+    const now = Date.now();
+    if (firstEnd(entry) > now) { arm(id, entry); return; } // woke early
+    for (const [name, source] of entry.sources) if (source.until <= now) entry.sources.delete(name);
+    entry.rev += 1;
+    send(id, entry);
+    arm(id, entry);
+    forgetIfIdle(id);
+  }, Math.max(0, firstEnd(entry) - Date.now()));
   // A frame never holds the process open (and keeps Jest quiet).
   entry.timer.unref?.();
 }
@@ -89,35 +131,64 @@ const wireLayer = (layer) => (layer && typeof layer === 'object'
   ? { color: layer.color, effect: layer.effect ?? 'steady', level: layer.level ?? 100, leds: layer.leds }
   : layer);
 
+// The frame changed: count it, wake for its first end, send it.
+function changed(id, entry) {
+  entry.rev += 1;
+  arm(id, entry);
+  send(id, entry);
+  const frame = view(entry);
+  forgetIfIdle(id);
+  return { frame };
+}
+
 /**
- * Light a controller: `layers` for `ttlS` seconds, then dark. Sends the frame
- * on the controller's stream at once; a controller that connects later gets
- * it with the time left. An empty `layers` is dark at once.
- * Callers: lightControllerOps.testController. Returns { frame } or
- * { problems } (English) when the frame would break the protocol.
+ * Light one source of a controller's frame: `layers` for `ttlS` seconds,
+ * replacing what that source showed; an empty `layers` ends the source now.
+ * The other sources stay. The frame goes on the controller's stream at once;
+ * a controller that connects later gets it with the time left.
+ * Callers: services/lightSceneOps (base, highlight), setFrame (setup).
+ * Returns { frame }: the whole frame now, or { problems } (English) when the
+ * source alone would break the protocol, and then nothing changes.
  */
-function setFrame(controllerId, { layers, ttlS } = {}) {
-  const id = idOf(controllerId);
+function setSource(controllerId, source, { layers, ttlS } = {}) {
+  if (!SOURCES.includes(source)) throw new Error(`Unknown light source "${source}"`);
   if (!Array.isArray(layers)) return { problems: ['layers must be a list'] };
-  const entry = frames.get(id) || { rev: 0, layers: [], until: 0, timer: null };
   const lit = layers.length > 0;
-  const frame = { rev: entry.rev + 1, ttl: lit ? ttlS : 0, layers: layers.map(wireLayer) };
-  const problems = validateFrame(frame);
+  const wire = layers.map(wireLayer);
+  const problems = validateFrame({ ttl: lit ? ttlS : 0, layers: wire });
   if (lit && !(Number.isInteger(ttlS) && ttlS >= 1)) problems.push(`ttl must be 1 to ${LIMITS.ttl} seconds for a frame that lights something`);
   if (problems.length) return { problems };
 
-  if (!lit) {
-    if (!frames.has(id)) frames.set(id, entry);
-    goDark(id, entry);
-    return { frame: view(entry) };
-  }
-  entry.rev = frame.rev;
-  entry.layers = frame.layers;
-  entry.until = Date.now() + ttlS * 1000;
+  const id = idOf(controllerId);
+  const entry = frames.get(id) || newEntry();
   frames.set(id, entry);
-  arm(id, entry);
-  send(id, entry);
-  return { frame: view(entry) };
+  if (lit) entry.sources.set(source, { layers: wire, until: Date.now() + ttlS * 1000 });
+  else entry.sources.delete(source);
+  return changed(id, entry);
+}
+
+/**
+ * End one source of a controller's frame now; the others stay. A source that
+ * is not lit changes nothing and sends nothing.
+ * Callers: services/lightSceneOps. Returns { frame }: the whole frame now.
+ */
+function clearSource(controllerId, source) {
+  if (!SOURCES.includes(source)) throw new Error(`Unknown light source "${source}"`);
+  const id = idOf(controllerId);
+  const entry = frames.get(id);
+  if (!entry || !entry.sources.has(source)) return { frame: view(entry) };
+  entry.sources.delete(source);
+  return changed(id, entry);
+}
+
+/**
+ * Light the top source, `setup`, of a controller: `layers` for `ttlS`
+ * seconds, over whatever a scene shows; an empty `layers` ends it now.
+ * Callers: lightControllerOps.testController (the test pattern),
+ * lightMapOps (a set-up step). Returns what setSource returns.
+ */
+function setFrame(controllerId, { layers, ttlS } = {}) {
+  return setSource(controllerId, 'setup', { layers, ttlS });
 }
 
 /**
@@ -130,9 +201,13 @@ function getFrame(controllerId) {
   return view(frames.get(idOf(controllerId)));
 }
 
-/** Make a controller dark now. Returns { frame }: the dark frame. */
+/** Make a controller dark now: every source ends. Returns { frame }: the dark frame. */
 function clearFrame(controllerId) {
-  return setFrame(controllerId, { layers: [] });
+  const id = idOf(controllerId);
+  const entry = frames.get(id) || newEntry();
+  frames.set(id, entry);
+  entry.sources.clear();
+  return changed(id, entry);
 }
 
 /** True while the controller holds its stream open. Callers: lightControllerOps. */
@@ -206,8 +281,9 @@ function dropUser(userId) {
 
 /** Open streams and lit frames, for logs and tests. */
 function counts() {
+  const now = Date.now();
   let lit = 0;
-  for (const entry of frames.values()) if (entry.layers.length) lit += 1;
+  for (const entry of frames.values()) if (liveSources(entry, now).length) lit += 1;
   return { streams: streams.size, lit };
 }
 
@@ -230,6 +306,9 @@ eventBus.onDropUser(dropUser);
 eventBus.addStreamCounter(() => streams.size);
 
 module.exports = {
+  SOURCES,
+  setSource,
+  clearSource,
   setFrame,
   getFrame,
   clearFrame,

@@ -46,6 +46,7 @@ const importReceiptRoute = require('./routes/importReceipt');
 const cellarImportRoute = require('./routes/cellarImport');
 const racksRoute = require('./routes/racks');
 const rackLightMapRoute = require('./routes/rackLightMap');
+const cellarLightsRoute = require('./routes/cellarLights');
 const offlineRoute = require('./routes/offline');
 const openapiRoute = require('./routes/openapi');
 const inventoryRoute = require('./routes/inventory');
@@ -179,6 +180,9 @@ app.use('/api/pick-lists', express.json({ limit: '32kb' }));
 // A rack's light map: one row for each rack row and a nudge for at most every
 // place (routes/rackLightMap). Above the rack rule below: the first parser wins.
 app.use('/api/racks/:id/light-map', express.json({ limit: '32kb' }));
+// A cellar's light scene names up to 500 bottles (~14 kB of JSON), the rack
+// search's finds (routes/cellarLights).
+app.use('/api/cellars/:id/lights', express.json({ limit: '32kb' }));
 // Racks: a wall's shape (up to 400 boxes), a zone's positions, and an
 // arrangement (the old and the new slot of every bottle in the rack, up to
 // routes/racks MAX_RACK_SLOTS of each) all pass the 10 kb default long
@@ -312,6 +316,12 @@ const lightSetUpStep = (req) => {
   const m = LIGHT_SET_UP.exec(req.originalUrl.split('?')[0]);
   return m ? m[1] : null;
 };
+// A cellar's light scene (routes/cellarLights.js) is sent again by the rack
+// view on every change of its search or its "Color by", and stores nothing.
+// Like the probe, it has its own limits there and is counted by neither of
+// these.
+const LIGHT_SCENE = /^\/api\/cellars\/[a-f0-9]{24}\/lights\/scene$/;
+const isLightScene = (req) => req.method === 'POST' && LIGHT_SCENE.test(req.originalUrl.split('?')[0]);
 
 // Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
@@ -321,7 +331,7 @@ const apiLimiter = rateLimit({
   keyGenerator: (req) => rateLimitKey(req),
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe',
+  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'api', limit: rateLimitsConfig.get().api.max });
     res.status(429).json({ error: 'Too many requests, please try again later' });
@@ -351,7 +361,7 @@ const writeLimiter = rateLimit({
   // until real writes 429. It stays under apiLimiter like every other read.
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
     || (req.method === 'POST' && req.path === '/analytics/query')
-    || lightSetUpStep(req) !== null
+    || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'write', limit: rateLimitsConfig.get().write.max });
@@ -383,6 +393,9 @@ app.use('/api/auth', authRoute);
 app.use('/api/auth', oauthRoute);
 app.use('/api/users', usersRoute);
 app.use('/api/wines', winesRoute);
+// Before the cellar routes: they authenticate every request they see
+// (routes/cellars.js router.use).
+app.use('/api/cellars/:id/lights', cellarLightsRoute);
 app.use('/api/cellars', cellarsRoute);
 app.use('/api/bottles', bottlesRoute);
 app.use('/api/wine-requests', wineRequestsRoute);

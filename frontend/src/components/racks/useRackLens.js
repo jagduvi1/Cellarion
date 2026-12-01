@@ -1,9 +1,11 @@
 import { useState, useMemo } from 'react';
 import { LENSES, getLensStyle, bottleMatchesSearch } from '../../utils/rackLens';
+import { useLightsLens } from './useLightsLens';
 
 // The rack view's "Color by" lens and its search box: what the Racks page
-// shows in `RackLensToolbar` and hands to the rack renderers.
-export function useRackLens(racks) {
+// shows in `RackLensToolbar` and hands to the rack renderers, and the
+// cellar's lights showing the same (`lights`, cellar lights early access).
+export function useRackLens(racks, cellarId) {
   // Lens: which dimension colors the slots (type = classic wine-type colors).
   // Persisted like the view mode so the choice survives navigation.
   const [lens, setLensState] = useState(() => {
@@ -51,5 +53,7 @@ export function useRackLens(racks) {
     return counts;
   }, [racks, searchActive, rackSearch]);
 
-  return { lens, setLens, rackSearch, setRackSearch, searchActive, getSlotStyle, matchCounts };
+  const lights = useLightsLens({ cellarId, racks, lens, rackSearch, searchActive });
+
+  return { lens, setLens, rackSearch, setRackSearch, searchActive, getSlotStyle, matchCounts, lights };
 }

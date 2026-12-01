@@ -31,11 +31,12 @@ const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 const rack = (over = {}) => ({ _id: 'r1', name: 'Rack A', type: 'grid', rows: 7, cols: 7, cellar: 'c1', slots: [], zones: [], disabledPositions: [], ...over });
 const controller = (cellarId) => ({ id: 'lc1', name: 'Rack lights', cellar: { id: cellarId, name: 'Home' }, outputs: [], connected: true });
 
-function setUp({ racks = [rack()], controllers = [controller('c1')] } = {}) {
+function setUp({ racks = [rack()], controllers = [controller('c1')], lights = null } = {}) {
   const apiFetch = vi.fn(async (url) => {
     if (url === '/api/cellars/c1') return ok({ cellar: { _id: 'c1', name: 'Home', userRole: 'owner' } });
     if (url === '/api/racks?cellar=c1') return ok({ racks });
     if (url === '/api/lights/controllers') return ok({ controllers, maxControllers: 5 });
+    if (url === '/api/cellars/c1/lights' && lights) return ok(lights);
     return ok({});
   });
   auth = { apiFetch, user: { id: 'u1', preferences: {} } };
@@ -84,4 +85,45 @@ test('without the early-access flag no entry, and nothing about lights is asked'
   const menu = await openTools();
   expect(within(menu).queryByRole('menuitem', { name: 'Set up lights…' })).not.toBeInTheDocument();
   expect(apiFetch).not.toHaveBeenCalledWith('/api/lights/controllers');
+});
+
+// "Show on lights" in the toolbar: there when a rack of this cellar has its
+// lights set up and its controller connected (useLightsLens has the rest).
+const READY = {
+  controllers: [{ id: 'lc1', name: 'Rack lights', connected: true }],
+  racks: [{ id: 'r1', name: 'Rack A', state: 'usable', controller: 'lc1', connected: true }],
+  scene: { base: null, highlight: null },
+};
+const showPage = () => render(
+  <MemoryRouter initialEntries={['/cellars/c1/racks']}>
+    <Routes><Route path="/cellars/:id/racks" element={<CellarRacks />} /></Routes>
+  </MemoryRouter>,
+);
+
+test('"Show on lights" sits in the toolbar when a rack can light, and turning it on lights the view', async () => {
+  const apiFetch = setUp({ lights: READY });
+  showPage();
+  const toggle = await screen.findByRole('switch', { name: 'Show on lights' });
+  fireEvent.click(toggle);
+  await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/cellars/c1/lights/scene', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ scene: 'lens', lens: 'type' }),
+  })), { timeout: 3000 });
+});
+
+test('no switch when no rack of the cellar can light now', async () => {
+  const apiFetch = setUp({ lights: { ...READY, racks: [{ ...READY.racks[0], connected: false }] } });
+  showPage();
+  await screen.findByTestId('drawn-rack');
+  await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/cellars/c1/lights'));
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+});
+
+test('without the early-access flag no switch, and nothing is asked about the lights of the cellar', async () => {
+  lightsOn = false;
+  const apiFetch = setUp({ lights: READY });
+  showPage();
+  await screen.findByTestId('drawn-rack');
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  expect(apiFetch).not.toHaveBeenCalledWith('/api/cellars/c1/lights');
 });
