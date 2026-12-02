@@ -19,6 +19,15 @@ export const SCALE_META = {
 
 export const VALID_SCALES = Object.keys(SCALE_META);
 
+// The scale's name in the person's language. SCALE_META.label stays English
+// for code that has no t (exports, logs).
+const SCALE_KEYS = { '5': 'star', '20': 'davis', '100': 'parker' };
+export function scaleLabel(scale, t) {
+  const meta = SCALE_META[scale];
+  if (!meta) return '';
+  return t ? t(`ratingScales.${SCALE_KEYS[scale]}`, meta.label) : meta.label;
+}
+
 /**
  * Expert-consensus anchor points mapping quality tiers across scales.
  * Each row: [5-star, 20-point, Parker 100-point, normalized 0–100].

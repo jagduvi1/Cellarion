@@ -1162,7 +1162,9 @@
     "selectedCount_other": "{{count}} bottles selected",
     "selectAllLoaded": "Select all ({{count}})",
     "bulkBarAria": "Actions for the selected bottles",
-    "deleteWillDelete": "This will delete <strong>{{name}}</strong> and all its racks."
+    "deleteWillDelete": "This will delete <strong>{{name}}</strong> and all its racks.",
+    "listView": "List view",
+    "cardView": "Card view"
   },
   "addBottle": {
     "title": "Add Bottle",
@@ -1335,7 +1337,10 @@
     "onOrderHint": "For en primeur, pre-orders or a delivery on its way. The bottle waits on the cellar's “On order” list, outside counts and racks, until you mark it as arrived.",
     "expectedArrival": "Expected arrival",
     "expectedArrivalHint": "Optional. The month is enough: if it has not arrived once that month is over, we will ask.",
-    "addOnOrderBtn": "Add on order"
+    "addOnOrderBtn": "Add on order",
+    "closeCamera": "Close camera",
+    "scanLabel": "Scan label",
+    "switchCamera": "Switch camera"
   },
   "bottleNotice": {
     "thisBottle": "The bottle",
@@ -2989,6 +2994,7 @@
       "sommNotesOptional": "(optional)",
       "sommNotesPlaceholder": "Tasting notes, aging potential, drinking recommendations…",
       "lastReviewedBy": "Last reviewed by",
+      "lastReviewedOn": "on {{date}}",
       "markReviewed": "Mark as reviewed",
       "resetPending": "Reset to pending",
       "resetConfirm": "Reset this profile back to pending?",
@@ -3765,7 +3771,9 @@
       "recommendations": "Recommendations",
       "cellar-tips": "Cellar Tips",
       "general": "General"
-    }
+    },
+    "seoTitle": "Wine Discussions — Cellarion Community",
+    "seoDescription": "Public wine discussion forum: tasting notes, food pairing, cellar tips, and recommendations from Cellarion users."
   },
   "wineDiscussions": {
     "title": "Discussions about this wine",
@@ -4407,6 +4415,10 @@
       "q6": "Can I export my data and leave any time?",
       "a6": "Yes — your data is yours. Cellarion includes a one-click data export that gives you everything as JSON (or a ZIP with your images), plus CSV import for bottles. You can delete your account from Settings with a 7-day cooling-off window. Hosted data lives on European infrastructure under GDPR."
     }
+  },
+  "legalLinks": {
+    "privacy": "Privacy",
+    "terms": "Registry terms"
   },
   "sweetness": {
     "band": {
@@ -6769,5 +6781,37 @@
     "action": "Add to cellar",
     "pickTitle": "Add to which cellar?",
     "loadError": "Could not load your cellars. Please try again."
+  },
+  "imageCarousel": {
+    "alt": "Wine bottle",
+    "delete": "Delete this photo",
+    "report": "Report this photo",
+    "previous": "Previous image",
+    "next": "Next image",
+    "goTo": "Go to image {{n}}"
+  },
+  "cellarColor": {
+    "none": "No color",
+    "color": "Color {{color}}"
+  },
+  "wineReference": {
+    "viewDetails": "View wine details"
+  },
+  "accessDenied": {
+    "title": "Access denied",
+    "admin": "You need admin privileges to access this page.",
+    "somm": "You need sommelier (or admin) privileges to access this page.",
+    "moderator": "You need moderator (or admin) privileges to access this page."
+  },
+  "rating": {
+    "recordedAs": "Recorded as {{scale}}",
+    "yourScale": "Your scale: {{scale}}",
+    "inputLabel": "Rating ({{min}}–{{max}})",
+    "changeScale": "Change rating scale"
+  },
+  "ratingScales": {
+    "star": "Star Rating",
+    "davis": "Davis 20-Point",
+    "parker": "Parker 100-Point"
   }
 }

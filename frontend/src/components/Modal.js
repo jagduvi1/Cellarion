@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useBackToClose } from '../utils/useBackToClose';
 import './Modal.css';
 
@@ -49,6 +50,7 @@ export function useOverlayClose(onClose) {
 }
 
 function Modal({ title, onClose, children, wide, showClose, boxStyle, trapFocus = false }) {
+  const { t } = useTranslation();
   const titleId = useId();
   const boxRef = useRef(null);
   const overlayClose = useOverlayClose(onClose);
@@ -124,7 +126,7 @@ function Modal({ title, onClose, children, wide, showClose, boxStyle, trapFocus 
           <div className="modal-header">
             {title && <h2 id={titleId}>{title}</h2>}
             {showClose && (
-              <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">
+              <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close', 'Close')}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                 </svg>

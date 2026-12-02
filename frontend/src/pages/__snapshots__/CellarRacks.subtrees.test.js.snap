@@ -18,7 +18,7 @@ exports[`the NFC dialog > on a device that cannot write tags 1`] = `
       nfc.linkTitle
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -1012,7 +1012,7 @@ exports[`the slot popups > a free slot, once its picker has listed the unplaced 
       racks.slotPlaceBottle:{"position":3}
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -1088,7 +1088,7 @@ exports[`the slot popups > a position marked unusable 1`] = `
       racks.disabledSlotTitle:{"position":2}
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -1129,7 +1129,7 @@ exports[`the slot popups > a slot with a bottle 1`] = `
       racks.slotTitle:{"position":1}
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×

@@ -49,7 +49,7 @@ export default function NfcLinkModal({ rack, onSave, onCancel }) {
       >
         <div className="slot-popup-header">
           <span className="slot-popup-title">{t('nfc.linkTitle')}</span>
-          <button className="slot-popup-close" onClick={onCancel} aria-label="Close">&times;</button>
+          <button className="slot-popup-close" onClick={onCancel} aria-label={t('common.close', 'Close')}>&times;</button>
         </div>
         <div style={{ padding: '1rem' }}>
           <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: '0 0 1rem' }}>

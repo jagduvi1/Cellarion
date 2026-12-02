@@ -1,5 +1,6 @@
 import {
   SCALE_META,
+  scaleLabel,
   VALID_SCALES,
   toNormalized,
   fromNormalized,
@@ -424,5 +425,19 @@ describe('isValidRating', () => {
 
   it('returns false for no scale', () => {
     expect(isValidRating(3)).toBe(false);
+  });
+});
+
+describe('scaleLabel', () => {
+  it('names the scale through its translation key, with the English label as default', () => {
+    const t = (key, fallback) => `${key}|${fallback}`;
+    expect(scaleLabel('5', t)).toBe('ratingScales.star|Star Rating');
+    expect(scaleLabel('20', t)).toBe('ratingScales.davis|Davis 20-Point');
+    expect(scaleLabel('100', t)).toBe('ratingScales.parker|Parker 100-Point');
+  });
+
+  it('falls back to the English label without t, and to nothing for an unknown scale', () => {
+    expect(scaleLabel('20')).toBe('Davis 20-Point');
+    expect(scaleLabel('7', (k) => k)).toBe('');
   });
 });

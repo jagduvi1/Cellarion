@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Protected Route Component
@@ -12,6 +13,7 @@ import { useAuth } from '../contexts/AuthContext';
  */
 function ProtectedRoute({ children, requireAdmin = false, requireSomm = false, requireModerator = false, requireSuperAdmin = false }) {
   const { user, loading } = useAuth();
+  const { t } = useTranslation();
   const location = useLocation();
 
   if (loading) {
@@ -47,8 +49,8 @@ function ProtectedRoute({ children, requireAdmin = false, requireSomm = false, r
   if (requireAdmin && !roles.includes('admin')) {
     return (
       <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h2>Access Denied</h2>
-        <p>You need admin privileges to access this page.</p>
+        <h2>{t('accessDenied.title', 'Access denied')}</h2>
+        <p>{t('accessDenied.admin', 'You need admin privileges to access this page.')}</p>
       </div>
     );
   }
@@ -56,8 +58,8 @@ function ProtectedRoute({ children, requireAdmin = false, requireSomm = false, r
   if (requireSomm && !roles.includes('somm') && !roles.includes('admin')) {
     return (
       <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h2>Access Denied</h2>
-        <p>You need sommelier (or admin) privileges to access this page.</p>
+        <h2>{t('accessDenied.title', 'Access denied')}</h2>
+        <p>{t('accessDenied.somm', 'You need sommelier (or admin) privileges to access this page.')}</p>
       </div>
     );
   }
@@ -65,8 +67,8 @@ function ProtectedRoute({ children, requireAdmin = false, requireSomm = false, r
   if (requireModerator && !roles.includes('moderator') && !roles.includes('admin')) {
     return (
       <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h2>Access Denied</h2>
-        <p>You need moderator (or admin) privileges to access this page.</p>
+        <h2>{t('accessDenied.title', 'Access denied')}</h2>
+        <p>{t('accessDenied.moderator', 'You need moderator (or admin) privileges to access this page.')}</p>
       </div>
     );
   }

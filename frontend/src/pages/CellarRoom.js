@@ -1013,7 +1013,7 @@ export default function CellarRoom() {
               <div className="room-bottle-panel">
                 <div className="room-bottle-panel-header">
                   <h3>{wine?.name || t('common.unknown', 'Unknown')}</h3>
-                  <button className="room-bottle-panel-close" onClick={() => setSelectedBottle(null)} aria-label="Close">&times;</button>
+                  <button className="room-bottle-panel-close" onClick={() => setSelectedBottle(null)} aria-label={t('common.close', 'Close')}>&times;</button>
                 </div>
                 <WineImage image={wine?.image} alt={wine?.name} className="room-bottle-panel-img" />
                 <div className="room-bottle-panel-info">
@@ -1071,7 +1071,7 @@ export default function CellarRoom() {
               <div className="room-bottle-panel">
                 <div className="room-bottle-panel-header">
                   <h3>{t('racks.slotPlaceBottle', { position: emptySlotTarget.position })}</h3>
-                  <button className="room-bottle-panel-close" onClick={() => setEmptySlotTarget(null)} aria-label="Close">&times;</button>
+                  <button className="room-bottle-panel-close" onClick={() => setEmptySlotTarget(null)} aria-label={t('common.close', 'Close')}>&times;</button>
                 </div>
                 {rackObj && (
                   <p className="room-bottle-rack" style={{ margin: '0 0 0.5rem' }}>

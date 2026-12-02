@@ -191,8 +191,8 @@ function Discussions() {
   return (
     <div className="discussions-page">
       <SEOHead
-        title="Wine Discussions — Cellarion Community"
-        description="Public wine discussion forum: tasting notes, food pairing, cellar tips, and recommendations from Cellarion users."
+        title={t('discussions.seoTitle', 'Wine Discussions — Cellarion Community')}
+        description={t('discussions.seoDescription', 'Public wine discussion forum: tasting notes, food pairing, cellar tips, and recommendations from Cellarion users.')}
         path="/community/discussions"
         jsonLd={{
           '@context': 'https://schema.org',
