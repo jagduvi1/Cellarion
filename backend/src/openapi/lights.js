@@ -118,7 +118,7 @@ function lightsSection({ ref, json, ok, errors, scope }) {
           '',
           'On connect: `retry: 5000`, then `event: hello` (`data: {"protocol": 1, "controller": {"id": "…", "name": "…"}, "heartbeatS": 25}`), then `event: frame` with the current frame (the `LightFrame` schema), and another `event: frame` each time it changes, also when its time runs out. A `: hb` comment arrives every 25 seconds; after 90 seconds of silence, reconnect, waiting 1 second at first and up to 60 seconds between tries.',
           '',
-          'One stream for each controller: a new connection with the same token ends the old one. A stream lasts at most 24 hours and closes when the controller is removed. A full server answers 429 with `Retry-After`. New event names may appear; ignore the ones you don\'t know.',
+          'One stream for each controller: a new connection with the same token ends the old one. A stream lasts at most 24 hours and closes when the controller is removed, or once 64 kB wait in it that the controller has not read (every frame is the whole state: reconnect and the current one arrives). A full server answers 429 with `Retry-After`. New event names may appear; ignore the ones you don\'t know.',
         ].join('\n'),
         security: scope('lights'),
         responses: {
