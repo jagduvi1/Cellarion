@@ -76,13 +76,17 @@ describe('formatVolume in the chosen language', () => {
     ['sv', 1500, '1,5 l'],
     ['nb', 750, '750 ml'],
     ['de', 187, '187 ml'],
-    ['fr', 3000, '3 L'],
+    ['zz', 3000, '3 L'],
   ])('%s: %p ml → %p', (locale, ml, expected) => {
     expect(formatVolume(ml, locale)).toBe(expected);
   });
 
+  // 'zz' is a made-up language with no translation file, so it never gets
+  // symbols of its own the way a real language can through Weblate. Intl
+  // formats its number in the machine's own locale ("1.5" or "1,5"), so the
+  // expected number comes from Intl too: the test is about the symbol.
   test('a language without its own unit symbols falls back to the English ones', () => {
-    expect(formatVolume(1500, 'fr')).toBe('1,5 L');
+    expect(formatVolume(1500, 'zz')).toBe(`${new Intl.NumberFormat('zz').format(1.5)} L`);
   });
 
   test('keeps the "ml" unit rather than Intl\'s "mL"', () => {
