@@ -2,7 +2,8 @@
  * Cellar Chat routes.
  *
  * POST /api/chat         – ask a question (non-streaming); rate-limited by the daily quota
- * GET  /api/chat/usage   – return current usage + limit for the current user
+ * GET  /api/chat/usage   – return current usage + limit for the current user,
+ *                          and whether a Claude connection is live (aiConnected)
  *
  * Every user gets the same daily allowance, regardless of plan: a single global
  * limit (aiConfig.chatDailyLimit, default 50/day, -1 = unlimited) over a rolling
@@ -19,6 +20,7 @@ const { tryDebitGlobalAi } = require('../services/aiBudget');
 const aiConfig = require('../config/aiConfig');
 const ChatUsage = require('../models/ChatUsage');
 const User = require('../models/User');
+const ApiToken = require('../models/ApiToken');
 const { logAudit } = require('../services/audit');
 const rateLimitsConfig = require('../config/rateLimits');
 
@@ -195,8 +197,14 @@ async function validateAndCheckLimit(req, res) {
 // ---------------------------------------------------------------------------
 router.get('/usage', requireAuth, async (req, res) => {
   try {
-    const { limit, used, period } = await getChatUsage(req.user.id);
-    res.json({ used, limit, plan: req.user.plan || 'free', period });
+    const [{ limit, used, period }, connection] = await Promise.all([
+      getChatUsage(req.user.id),
+      // A Claude connection is an OAuth token that is not revoked, the same
+      // test the token endpoint uses to count active connections. The page
+      // reads it to stop suggesting a connection the member already has.
+      ApiToken.exists({ user: req.user.id, origin: 'oauth', revokedAt: null }),
+    ]);
+    res.json({ used, limit, plan: req.user.plan || 'free', period, aiConnected: Boolean(connection) });
   } catch (err) {
     console.error('[chat] usage error:', err);
     res.status(500).json({ error: 'Failed to load usage' });

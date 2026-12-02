@@ -9,6 +9,7 @@
  * (so someone at the limit never gets the starter version first), and it is
  * never shown where it cannot work: in the demo, whose accounts the consent
  * screen refuses, or on a self-hosted install claude.ai usually cannot reach.
+ * Nor to someone whose Claude connection is already live (aiConnected).
  */
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -106,6 +107,19 @@ describe('CellarChat → Claude guide', () => {
   test('never in the demo, at the limit or not', async () => {
     authUser.current = { preferences: {}, isDemo: true };
     usage.current = { used: 50, limit: 50, period: 'daily' };
+    renderChat();
+    await screen.findByText(/50 \/ 50/);
+    expect(screen.queryByRole('link', { name: /Connect Cellarion to Claude/ })).toBeNull();
+  });
+
+  test('never for someone who has already connected Claude, at the limit or not', async () => {
+    usage.current = { used: 3, limit: 50, period: 'daily', aiConnected: true };
+    const { unmount } = renderChat();
+    await screen.findByText(/3 \/ 50/);
+    expect(screen.queryByRole('link', { name: /Connect Cellarion to Claude/ })).toBeNull();
+    unmount();
+
+    usage.current = { used: 50, limit: 50, period: 'daily', aiConnected: true };
     renderChat();
     await screen.findByText(/50 \/ 50/);
     expect(screen.queryByRole('link', { name: /Connect Cellarion to Claude/ })).toBeNull();

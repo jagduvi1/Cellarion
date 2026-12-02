@@ -223,7 +223,9 @@ export default function CellarChat() {
   // Waits for the usage count, so a user already at the limit never gets the
   // starter version first (or has a click on it counted as chat-start).
   const claudeHintAllowed = isHostedOrigin(window.location.origin) && !user?.isDemo;
-  const claudeHint = !claudeHintAllowed || !usage ? null : atLimit ? 'limit' : 'start';
+  // Not for someone who has already connected Claude: the usage answer says
+  // whether a connection is live (aiConnected).
+  const claudeHint = !claudeHintAllowed || !usage || usage.aiConnected ? null : atLimit ? 'limit' : 'start';
 
   // Build conversation history from messages state (text only, no wine cards / thinking)
   const buildHistory = useCallback(() =>
