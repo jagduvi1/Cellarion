@@ -316,8 +316,8 @@ The backend exposes ~65 route modules; this is the core surface, not an exhausti
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/register` | Create account (sends verification email if Mailgun is configured) |
-| POST | `/login` | Login, returns JWT (blocked until email is verified when Mailgun is configured) |
+| POST | `/register` | Create account (sends verification email if email is set up) |
+| POST | `/login` | Login, returns JWT (blocked until email is verified when email is set up) |
 | GET | `/google` → `/google/callback` | Google SSO (when `GOOGLE_CLIENT_ID/SECRET` are set) |
 | GET | `/oidc` → `/oidc/callback` | OIDC SSO against your own provider (when the `OIDC_*` vars are set) |
 | GET | `/sso/providers` | Which SSO providers this deployment has configured |

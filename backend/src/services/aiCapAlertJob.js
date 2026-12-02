@@ -79,7 +79,7 @@ async function runAiCapAlertCheck(now = new Date()) {
       budget > 0 ? topUsers(AiUsage, date) : null,
       topUsers(ChatUsage, date),
     ]);
-    // Bounded like the support-reply mail: a hung Mailgun call must not hold
+    // Bounded like the support-reply mail: a hung mail send must not hold
     // the threshold claim for the rest of the day.
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('timed out')), SEND_TIMEOUT_MS);

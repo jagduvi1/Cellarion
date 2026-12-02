@@ -160,6 +160,7 @@ services:
       - SMTP_PORT=${SMTP_PORT:-}
       - SMTP_SECURE=${SMTP_SECURE:-}
       - SMTP_REQUIRE_TLS=${SMTP_REQUIRE_TLS:-}
+      - SMTP_TLS_VERIFY=${SMTP_TLS_VERIFY:-}
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASS=${SMTP_PASS:-}
       - MAIL_FROM=${MAIL_FROM:-}

@@ -45,7 +45,7 @@ const APPLY = process.argv.includes('--apply');
   }
 
   if (!EMAIL_VERIFICATION_ENABLED) {
-    console.error('Mailgun is not configured — refusing to run so the once-ever stamp is not burned.');
+    console.error('Email is not set up (SMTP or Mailgun) — refusing to run so the once-ever stamp is not burned.');
     process.exitCode = 1;
     await mongoose.disconnect();
     return;

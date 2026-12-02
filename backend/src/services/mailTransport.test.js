@@ -1,10 +1,11 @@
 /**
- * How mail leaves Cellarion: SMTP when SMTP_HOST and a sender address are set,
+ * How mail leaves Cellarion: SMTP when SMTP_HOST and MAIL_FROM are set,
  * otherwise Mailgun's API, otherwise nothing. The settings are read when the
  * module loads, so each case loads it fresh under its own environment.
  */
 const mockSendMail = jest.fn(async () => ({ messageId: 'm-1' }));
-const mockCreateTransport = jest.fn(() => ({ sendMail: (...args) => mockSendMail(...args) }));
+const mockVerify = jest.fn(async () => true);
+const mockCreateTransport = jest.fn(() => ({ sendMail: (...args) => mockSendMail(...args), verify: (...args) => mockVerify(...args) }));
 jest.mock('nodemailer', () => ({ createTransport: (...args) => mockCreateTransport(...args) }));
 
 const mockCreate = jest.fn(async () => ({ id: 'msg-1' }));
@@ -19,8 +20,8 @@ jest.mock('../utils/unsubscribe', () => ({
   createScopedUnsubscribeToken: (id, scope) => `stok-${scope}-${id}`,
 }));
 
-const KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_REQUIRE_TLS', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM',
-  'MAILGUN_API_KEY', 'MAILGUN_DOMAIN', 'MAILGUN_FROM', 'MAILGUN_API_URL', 'SUPPORT_REPLY_TO'];
+const KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_REQUIRE_TLS', 'SMTP_TLS_VERIFY', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM',
+  'MAILGUN_API_KEY', 'MAILGUN_DOMAIN', 'MAILGUN_FROM', 'MAILGUN_API_URL', 'SUPPORT_REPLY_TO', 'FRONTEND_URL'];
 const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 afterAll(() => {
   for (const k of KEYS) {
@@ -125,4 +126,88 @@ test('a support answer sent over SMTP keeps its Reply-To and recipient', async (
   expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({
     from: 'Cellarion <no-reply@example.org>', to: ['anna@example.com'], replyTo: 'help@example.org',
   }));
+});
+
+test('MAILGUN_FROM never switches SMTP on: a Mailgun install that adds only SMTP_HOST keeps Mailgun', () => {
+  const mail = load({ SMTP_HOST: 'smtp.example.org', ...MAILGUN, MAILGUN_FROM: 'Cellarion <no-reply@mg.example.org>' });
+  expect(mail.MAIL_PROVIDER).toBe('mailgun');
+  expect(mockCreateTransport).not.toHaveBeenCalled();
+  expect(mockWarn).toHaveBeenCalledWith(expect.objectContaining({ fallback: 'mailgun' }), expect.stringContaining('MAIL_FROM'));
+});
+
+test.each([['TRUE', true], ['1', true], ['yes', true], ['False', false], ['0', false]])(
+  'SMTP_SECURE=%s is read as %s, whatever its case',
+  (value, secure) => {
+    load({ ...SMTP, SMTP_SECURE: value });
+    expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ secure }));
+  },
+);
+
+test('a comment kept as the value of SMTP_SECURE warns and keeps the default instead of turning TLS off', () => {
+  load({ ...SMTP, SMTP_PORT: '465', SMTP_SECURE: '# true/false; unset = true on port 465 only' });
+  expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ port: 465, secure: true }));
+  expect(mockWarn).toHaveBeenCalledWith(expect.objectContaining({ setting: 'SMTP_SECURE' }), expect.any(String));
+});
+
+test('port 2465 connects with TLS from the start, like 465', () => {
+  load({ ...SMTP, SMTP_PORT: '2465' });
+  expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ port: 2465, secure: true, requireTLS: false }));
+});
+
+test('SMTP_REQUIRE_TLS is read whatever its case', () => {
+  load({ ...SMTP, SMTP_PORT: '25', SMTP_REQUIRE_TLS: 'FALSE' });
+  expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ requireTLS: false }));
+});
+
+test('the certificate is checked unless SMTP_TLS_VERIFY=false, which warns', () => {
+  load(SMTP);
+  expect(mockCreateTransport.mock.calls[0][0].tls).toBeUndefined();
+  load({ ...SMTP, SMTP_TLS_VERIFY: 'false' });
+  expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ tls: { rejectUnauthorized: false } }));
+  expect(mockWarn).toHaveBeenCalledWith(expect.objectContaining({ host: 'smtp.example.org' }), expect.stringContaining('SMTP_TLS_VERIFY'));
+});
+
+test('the SMTP greeting names the site host, not the container address', () => {
+  load({ ...SMTP, FRONTEND_URL: 'https://wine.example.org/' });
+  expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ name: 'wine.example.org' }));
+});
+
+test('SMTP gives up before the callers\' 10 second limit', () => {
+  load(SMTP);
+  const o = mockCreateTransport.mock.calls[0][0];
+  expect(o.connectionTimeout + o.greetingTimeout).toBeLessThanOrEqual(10000);
+  expect(o.socketTimeout).toBeLessThan(10000);
+});
+
+describe('verifyMail: the SuperAdmin login check', () => {
+  test('reports a working login', async () => {
+    await expect(load(SMTP).verifyMail()).resolves.toEqual({ ok: true });
+  });
+
+  test('reports a refused login without the password', async () => {
+    const mail = load(SMTP);
+    mockVerify.mockRejectedValueOnce(new Error('Invalid login: 535 Authentication failed for smtp-secret'));
+    const r = await mail.verifyMail();
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain('535');
+    expect(r.error).not.toContain('smtp-secret');
+  });
+
+  test('gives up after 5 seconds', async () => {
+    jest.useFakeTimers();
+    try {
+      const mail = load(SMTP);
+      mockVerify.mockImplementationOnce(() => new Promise(() => {}));
+      const pending = mail.verifyMail();
+      jest.advanceTimersByTime(5000);
+      await expect(pending).resolves.toEqual({ ok: false, error: 'timed out' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('has nothing to check for Mailgun or no mail', async () => {
+    await expect(load(MAILGUN).verifyMail()).resolves.toBeNull();
+    await expect(load({}).verifyMail()).resolves.toBeNull();
+  });
 });
