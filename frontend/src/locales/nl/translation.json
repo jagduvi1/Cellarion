@@ -96,6 +96,90 @@
     "maturityQueue": "Rijpwachtrij",
     "priceQueue": "Prijswachtrij",
     "wineLibrary": "Wijnbibliotheek",
-    "adminRequests": "Beheerdersaanvragen"
+    "adminRequests": "Beheerdersaanvragen",
+    "badge": {
+      "admin": "Admin"
+    },
+    "analytics": "Statistieken",
+    "restock": "Aanvullen",
+    "wishlist": "Verlanglijst",
+    "recommendations": "Aanbevelingen",
+    "journal": "Dagboek",
+    "community": "Community",
+    "cellarChat": "Kelder chat",
+    "support": "Ondersteuning",
+    "supportTickets": "Ondersteuningstickets",
+    "wineReports": "Wijnrapportages",
+    "registryData": "Data velden",
+    "aiBudgetRequests": "AI budget",
+    "sommelier": "Sommelier",
+    "admin": "Beheerder",
+    "cellars": "Kelders",
+    "more": "Meer",
+    "systemMonitor": "Systeemmonitor",
+    "mainNavigation": "Hoofdnavigatie",
+    "switchToDark": "Overschakelen naar donkere modus",
+    "switchToLight": "Overschakelen naar lichte modus",
+    "dashboard": "Dashboard",
+    "help": "Help",
+    "taxonomy": "Taxonomie",
+    "adminSettings": "Instellingen",
+    "users": "Gebruikers"
+  },
+  "errors": {
+    "network": "Cellarion kan niet worden bereikt. Controleer uw internetverbinding en probeer opnieuw.",
+    "serverUnavailable": "Cellarion kan nu niet antwoorden. Probeer over enkele ogenblikken opnieuw.",
+    "rateLimited": "Te veel aanvragen in een te korte tijd. Wacht een paar minuten en probeer opnieuw.",
+    "rateLimitedFor": "Te veel aanvragen in een te korte tijd. Probeer opnieuw in {{minutes}} minuten.",
+    "rateLimitedSoon": "Te veel aanvragen in een te korte tijd. Probeer over een paar seconden opnieuw.",
+    "generic": "Er is iets misgegaan. Probeer opnieuw.",
+    "codes": {
+      "credentials_required": "Voer uw gebruikersnaam of e-mail en uw wachtwoord in.",
+      "invalid_credentials": "Deze gebruikersnaam of e-mail en wachtwoord komen niet overeen. Controleer en probeer opnieuw.",
+      "EMAIL_NOT_VERIFIED": "Bevestig je e-mailadres voordat je inlogt. De link staat in de e-mail die we je hebben gestuurd."
+    }
+  },
+  "auth": {
+    "emailLabel": "E-mail",
+    "usernameOrEmail": "Gebruikersnaam of e-mail",
+    "tagline": "Uw persoonlijke wijnkelder",
+    "continueWithGoogle": "Doorgaan met Google",
+    "continueWithProvider": "Doorgaan met {{provider}}",
+    "login": "Aanmelden",
+    "register": "Registreren",
+    "sessionEnded": "Uw sessie is beëindigd. Log opnieuw in om verder te gaan waar u was gebleven.",
+    "usernameLabel": "Gebruikersnaam",
+    "passwordLabel": "Wachtwoord",
+    "loading": "Laden...",
+    "createAccount": "Account aanmaken",
+    "rememberMe": "Onthoud mij",
+    "forgotPassword": "Wachtwoord vergeten?",
+    "sending": "Verzenden...",
+    "backToLogin": "Terug naar aanmelden",
+    "genericError": "Er is iets misgegaan. Probeer opnieuw."
+  },
+  "settings": {
+    "bridge": {
+      "errorGeneric": "Er is iets misgegaan. Probeer opnieuw."
+    },
+    "registryConnection": {
+      "errorGeneric": "Er is iets misgegaan. Probeer opnieuw."
+    },
+    "climateDevices": {
+      "errorGeneric": "Er is iets misgegaan. Probeer opnieuw."
+    }
+  },
+  "deleteAccountLink": {
+    "failed": "Er is iets misgegaan. Probeer opnieuw."
+  },
+  "climate": {
+    "errorGeneric": "Er is iets misgegaan. Probeer opnieuw."
+  },
+  "adminModerators": {
+    "findUser": "Zoek een gebruiker"
+  },
+  "adminStats": {
+    "totalUsers": "Gebruikers",
+    "totalCellars": "Wijnkelders"
   }
 }
