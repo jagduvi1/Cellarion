@@ -119,7 +119,7 @@ The exact timing of `pulse` and `blink` is not part of this first version.
 - Send it when you start, when your settings change, and a few times a day. It is limited to 30 reports for each controller in 15 minutes.
 - Every field is optional. A field you send replaces the stored one; a field you leave out keeps its value. Fields Cellarion does not know are ignored.
 - The answer is `{ "ok": true }`. A report that breaks a limit answers `400` with `code: "lights_status_invalid"` and the `problems` listed, and nothing of it is kept.
-- Cellarion keeps the firmware, the strips, the budget, the signal and when it last heard from the controller, and shows them in *Settings*. The strips tell it how long each output is. It keeps no address of the device.
+- Cellarion keeps the firmware, the strips, the budget, the signal and when it last heard from the controller, and shows them in *Settings*. The strips tell it how long each output is. The controller's record holds no address of the device. Like every use of a token, the security log notes the address its requests come from, once a day and when a limit is hit, and keeps that as long as it keeps every entry (90 days by default).
 
 ## Answers that are not 200
 
