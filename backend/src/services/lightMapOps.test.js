@@ -96,8 +96,10 @@ beforeEach(() => {
   LightController.exists.mockImplementation(async (f) => (controllers.some((c) => c._id === String(f._id) && String(c.cellar) === String(f.cellar)) ? { _id: f._id } : null));
   RackLightMap.findOne.mockImplementation((f) => query(maps.get(String(f.rack)) || null));
   RackLightMap.find.mockImplementation((f) => query([...maps.values()]
-    .filter((m) => String(m.controller) === String(f.controller) && String(m.rack) !== String(f.rack.$ne))));
-  Rack.find.mockImplementation((f) => query(otherRacks.filter((r) => f._id.$in.map(String).includes(String(r._id)) && !r.deletedAt)));
+    .filter((m) => String(m.controller) === String(f.controller) && String(m.rack) !== String(f.rack.$ne)
+      && (f.cellar === undefined || String(m.cellar) === String(f.cellar)))));
+  Rack.find.mockImplementation((f) => query(otherRacks.filter((r) => f._id.$in.map(String).includes(String(r._id)) && !r.deletedAt
+    && (f.cellar === undefined || String(r.cellar) === String(f.cellar)))));
   RackLightMap.findOneAndUpdate.mockImplementation(async (f, update) => {
     const doc = { _id: `map-${f.rack}`, rack: String(f.rack), ...(maps.get(String(f.rack)) || {}), ...clone(update.$set), updatedAt: new Date('2026-02-01T10:00:00.000Z') };
     maps.set(String(f.rack), doc);
@@ -574,9 +576,9 @@ describe('one controller for several racks', () => {
   // Rack D hangs beside Rack A; the same strip goes on behind it.
   const RACK_D = id(23);
   const neighbour = (rows, over = {}) => {
-    otherRacks.push({ _id: RACK_D, name: 'Rack D', deletedAt: null, ...over });
+    otherRacks.push({ _id: RACK_D, cellar: CELLAR, name: 'Rack D', deletedAt: null, ...over });
     maps.set(RACK_D, {
-      _id: 'map-d', rack: RACK_D, cellar: CELLAR, controller: OWNER_LC, user: OWNER, ledsPerPlace: 1,
+      _id: 'map-d', rack: RACK_D, cellar: over.cellar || CELLAR, controller: OWNER_LC, user: OWNER, ledsPerPlace: 1,
       runs: rows.map(([output, ledFirst, ledLast]) => ({ output, ledFirst, ledLast, places: [[1], [2], [3], [4], [5], [6], [7]] })),
     });
   };
@@ -604,5 +606,14 @@ describe('one controller for several racks', () => {
     otherRacks = [];
     neighbour([[0, 100, 118]], { deletedAt: new Date() });
     expect((await savedSnake()).result.error).toBeUndefined();
+  });
+
+  test('a map the controller left behind in a cellar it is no longer placed in is no clash, and that rack is never named', async () => {
+    // The controller lit a rack in another cellar before it was moved here.
+    neighbour([[0, 100, 118]], { cellar: OTHER_CELLAR, name: 'Their old rack' });
+    const { result } = await savedSnake();
+    expect(result.error).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('Their old rack');
+    expect(RackLightMap.find).toHaveBeenCalledWith({ controller: OWNER_LC, cellar: CELLAR, rack: { $ne: RACK } });
   });
 });

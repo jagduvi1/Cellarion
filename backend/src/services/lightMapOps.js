@@ -235,13 +235,16 @@ function checkMap({ map, rowOfRun }, controller, rack) {
  * on the same controller and strip, or null. One controller may light
  * several racks (a strip that goes on from one rack into the next, or a strip
  * for each on one board), and a scene lights them all in one frame: a shared
- * LED would show two bottles as one. Maps of racks in the trash do not count.
+ * LED would show two bottles as one. Only the maps the controller can light
+ * count: those of live racks in the cellar it is placed in (the rack's, as
+ * ownControllerHere checked). A map it left behind in another cellar lights
+ * nothing, and the rack it names is not this cellar's to know.
  */
 async function overlapsAnotherRack({ map, rowOfRun }, controller, rack) {
-  const others = await RackLightMap.find({ controller: controller._id, rack: { $ne: rack._id } })
+  const others = await RackLightMap.find({ controller: controller._id, cellar: controller.cellar, rack: { $ne: rack._id } })
     .select('rack runs ledsPerPlace').lean();
   if (!others.length) return null;
-  const liveRacks = await Rack.find({ _id: { $in: others.map((m) => m.rack) }, deletedAt: null }).select('name').lean();
+  const liveRacks = await Rack.find({ _id: { $in: others.map((m) => m.rack) }, cellar: controller.cellar, deletedAt: null }).select('name').lean();
   const nameOf = new Map(liveRacks.map((r) => [String(r._id), r.name]));
   for (const other of others) {
     if (!nameOf.has(String(other.rack))) continue;
