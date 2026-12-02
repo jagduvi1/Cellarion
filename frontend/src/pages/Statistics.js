@@ -178,10 +178,9 @@ function Statistics() {
         </div>
         <p className="stats-subtitle">
           {t('statistics.subtitleFull', {
-            cellars: overview.totalCellars,
-            count: overview.totalCellars,
-            countries: overview.totalCountries,
-            grapes: overview.totalGrapes,
+            cellars: t('statistics.cellars', { count: overview.totalCellars }),
+            countries: t('statistics.countries', { count: overview.totalCountries }),
+            grapes: t('statistics.kpi.grapeVarieties', { count: overview.totalGrapes }),
           })}
         </p>
         {/* The charts deep-link to a filtered bottle list, but their only

@@ -1,1 +1,101 @@
-{}
+{
+  "common": {
+    "save": "Opslaan",
+    "saving": "Bezig met opslaan…",
+    "saved": "Opgeslagen",
+    "done": "Gereed",
+    "cancel": "Annuleren",
+    "edit": "Bewerken",
+    "delete": "Verwijderen",
+    "create": "Maken",
+    "creating": "Bezig met maken...",
+    "loading": "Bezig met laden...",
+    "confirm": "Bevestigen",
+    "typeToConfirm": "Typ \"{{name}}\" om te bevestigen",
+    "back": "Terug",
+    "close": "Sluiten",
+    "yes": "Ja",
+    "no": "Nee",
+    "name": "Naam",
+    "description": "Beschrijving",
+    "color": "Kleur",
+    "search": "Zoek",
+    "filter": "Filter",
+    "clear": "Wissen",
+    "clearSearch": "Zoekresultaten wissen",
+    "submit": "Indienen",
+    "networkError": "Netwerk fout",
+    "couldNotLoad": "Dit kon niet worden geladen. Controleer uw connectie en probeer opnieuw.",
+    "retry": "Opnieuw proberen",
+    "noRating": "Niet beoordeeld",
+    "undo": "Ongedaan maken",
+    "previous": "Vorige",
+    "next": "Volgende",
+    "all": "Alle",
+    "by": "bij",
+    "unknown": "Onbekend",
+    "nonVintage": "NV",
+    "unknownVintage": "Onbekend",
+    "deletedUser": "[Gebruiker verwijderd]",
+    "skipToContent": "Overslaan naar hoofdcontent",
+    "unknownWine": "Onbekende Wijn",
+    "vintage": "Wijnjaar",
+    "source": "Bron",
+    "status": "Status",
+    "notes": "Notities",
+    "date": "Datum",
+    "price": "Prijs",
+    "currency": "Valuta",
+    "rating": "Beoordeling",
+    "reason": "Reden",
+    "error": "Er is een fout opgetreden",
+    "optional": "optioneel",
+    "or": "of",
+    "loadFailed": "Laden mislukt ({{status}})",
+    "actionFailed": "Mislukt ({{status}})"
+  },
+  "racks": {
+    "wall": {
+      "kind_rack": "Rek",
+      "kind_shelves": "Planken",
+      "kind_closed": "Gesloten",
+      "perTriangle": "Flessen per driehoek",
+      "perHalf": "Flessen per helft",
+      "binBottles": "Flessen"
+    },
+    "filled": "{{filled}}/{{total}} gevuld",
+    "type_grid": "Raster",
+    "type_x-rack": "X-Rek",
+    "type_hex": "Honingraat",
+    "type_triangle": "A-Rek",
+    "type_stack": "Stapel"
+  },
+  "registryTerms": {
+    "contributionNote": "Door dit te versturen, geeft u Cellarion toestemming om deze gegevens te gebruiken in het gedeelde wijnregister overeenkomstig de Gegevensvoorwaarden van het Register.",
+    "link": "Register gegevens voorwaarden"
+  },
+  "serving": {
+    "label": "Serveren",
+    "temperature": "Serveren bij {{range}}",
+    "air": {
+      "decant_long": "decanteer één tot twee uur voor het serveren",
+      "open_ahead": "open een half uur vooraf",
+      "pour": "open en schenk",
+      "pour_careful": "open en schenk; waarschijnlijk met bezinksel, schenk dus voorzichtig"
+    },
+    "needsAir": {
+      "none": "niet decanteren"
+    }
+  },
+  "nav": {
+    "myCellars": "Mijn wijnkelders",
+    "search": "Zoeken",
+    "wineRegistry": "Wijnregister",
+    "myRequests": "Mijn Aanvragen",
+    "myDrafts": "Mijn Concepten",
+    "maturityQueue": "Rijpwachtrij",
+    "priceQueue": "Prijswachtrij",
+    "wineLibrary": "Wijnbibliotheek",
+    "adminRequests": "Beheerdersaanvragen"
+  }
+}

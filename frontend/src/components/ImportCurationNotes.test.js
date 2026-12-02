@@ -31,12 +31,12 @@ test('photos the server could not take get their own line', () => {
 
 test('wines that could not be identified get their line', () => {
   render(<ImportCurationNotes result={{ pendingIdentityCount: 3 }} />);
-  expect(screen.getByText('importBottles.done.pendingIdentityNote:{"n":3}')).toBeInTheDocument();
+  expect(screen.getByText('importBottles.done.pendingIdentityNote:{"count":3}')).toBeInTheDocument();
   expect(screen.queryByText(/uncheckedNote/)).not.toBeInTheDocument();
 });
 
 test('new wines a curator checks first get theirs, beside the other when both apply', () => {
   render(<ImportCurationNotes result={{ pendingIdentityCount: 1, uncheckedCount: 40 }} />);
-  expect(screen.getByText('importBottles.done.pendingIdentityNote:{"n":1}')).toBeInTheDocument();
+  expect(screen.getByText('importBottles.done.pendingIdentityNote:{"count":1}')).toBeInTheDocument();
   expect(screen.getByText('importBottles.done.uncheckedNote:{"n":40}')).toBeInTheDocument();
 });

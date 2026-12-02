@@ -157,7 +157,7 @@ function lightsSection({ ref, json, ok, errors, scope }) {
         description: [
           EXPERIMENTAL,
           '',
-          'Send it when the device starts, when its settings change, and a few times a day. Cellarion keeps `firmware`, `outputs`, `budgetMa` and `rssi`, and when it last heard from the controller; it shows them in the app and uses `outputs` to know how long each strip is. It keeps no address of the device. A report that breaks a limit answers 400 with the `problems` listed. Limited to 30 reports per controller per 15 minutes.',
+          'Send it when the device starts, when its settings change, and a few times a day. Cellarion keeps `firmware`, `outputs`, `budgetMa` and `rssi`, and when it last heard from the controller; it shows them in the app and uses `outputs` to know how long each strip is. The controller record holds no address of the device; like every use of a token, the security log notes the address requests come from, once a day and when a limit is hit. A report that breaks a limit answers 400 with the `problems` listed. Limited to 30 reports per controller per 15 minutes.',
         ].join('\n'),
         security: scope('lights'),
         requestBody: { required: true, content: json(ref('LightStatus'), exampleStatus) },

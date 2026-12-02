@@ -486,7 +486,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
           {profile.setBy && (
             <p className="somm-set-by">
               {t('somm.maturity.lastReviewedBy')} <strong>{profile.setBy.username}</strong>
-              {profile.setAt && ` on ${new Date(profile.setAt).toLocaleDateString()}`}
+              {profile.setAt && <>{' '}{t('somm.maturity.lastReviewedOn', 'on {{date}}', { date: new Date(profile.setAt).toLocaleDateString() })}</>}
             </p>
           )}
 

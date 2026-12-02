@@ -150,8 +150,8 @@ export default function RackAuditModal({ rack, canEdit, onClearSlot, onClose }) 
       {phase === 'report' && (
         <>
           <p className="audit-summary">
-            {t('audit.summary', '{{ok}} correct · {{issues}} mismatches · {{skipped}} skipped (of {{total}})', {
-              ok: okCount, issues: issues.length, skipped: skippedCount, total: items.length,
+            {t('audit.summary', '{{ok}} correct · {{count}} mismatches · {{skipped}} skipped (of {{total}})', {
+              ok: okCount, count: issues.length, skipped: skippedCount, total: items.length,
             })}
           </p>
 

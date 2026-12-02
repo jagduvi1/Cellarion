@@ -161,7 +161,12 @@
       "blog_translation_same_language": "Une traduction doit être dans une autre langue que son original.",
       "blog_translation_exists": "L'original a déjà une traduction dans cette langue.",
       "blog_original_has_translations": "Cet article a ses propres traductions : il ne peut donc pas être une traduction.",
-      "blog_language_taken_by_translation": "Une traduction de cet article existe déjà dans cette langue."
+      "blog_language_taken_by_translation": "Une traduction de cet article existe déjà dans cette langue.",
+      "cellar_not_found": "Cette cave n'existe plus, ou elle n'est pas partagée avec vous.",
+      "demo_disabled": "La démo est désactivée sur ce serveur.",
+      "password_confirmation_required": "Saisissez le mot de passe de votre compte pour confirmer.",
+      "password_incorrect": "Ce mot de passe n'est pas correct. Vérifiez-le et réessayez.",
+      "rack_not_found": "Ce casier n'existe plus."
     }
   },
   "auth": {
@@ -1109,7 +1114,12 @@
     "selectedCount_many": "{{count}} bouteilles sélectionnées",
     "selectAllLoaded": "Tout sélectionner ({{count}})",
     "bulkBarAria": "Actions pour les bouteilles sélectionnées",
-    "deleteWillDelete": "Cela supprimera <strong>{{name}}</strong> et tous ses casiers."
+    "deleteWillDelete": "Cela supprimera <strong>{{name}}</strong> et tous ses casiers.",
+    "cardView": "Vue en cartes",
+    "listView": "Vue en liste",
+    "sweetnessLabel": "Sucrosité",
+    "sweetnessNotStated": "Non indiquée",
+    "sweetnessNotStatedChip": "Sucrosité non indiquée"
   },
   "addBottle": {
     "title": "Ajouter une bouteille",
@@ -1285,7 +1295,10 @@
     "onOrderHint": "Pour les primeurs, les précommandes ou une livraison en route. La bouteille attend dans la liste « En commande » de la cave, hors des totaux et des casiers, jusqu'à ce que vous la marquiez comme arrivée.",
     "expectedArrival": "Arrivée prévue",
     "expectedArrivalHint": "Facultatif. Le mois suffit : si elle n'est pas arrivée à la fin de ce mois, nous vous le demanderons.",
-    "addOnOrderBtn": "Ajouter en commande"
+    "addOnOrderBtn": "Ajouter en commande",
+    "closeCamera": "Fermer la caméra",
+    "scanLabel": "Scanner l'étiquette",
+    "switchCamera": "Changer de caméra"
   },
   "bottleNotice": {
     "thisBottle": "La bouteille",
@@ -1486,7 +1499,8 @@
       "replyTitle": "Un curateur a répondu au sujet de ce vin",
       "replyIntro": "Vous avez répondu à une question sur ce vin — voici ce qui en est ressorti. Merci : le registre partagé est plus exact grâce à votre vérification.",
       "yourAnswer": "Votre réponse",
-      "curatorReply": "La réponse du curateur"
+      "curatorReply": "La réponse du curateur",
+      "answerAbout": "Votre réponse sur {{wine}}"
     },
     "tastingProfile": "Profil de dégustation",
     "provenanceAi": "Généré par IA",
@@ -1512,7 +1526,12 @@
       "submit_many": "Ajouter {{count}} bouteilles",
       "success_one": "{{count}} bouteille de plus ajoutée à cette cave. Elle n'a pas d'emplacement — placez-la depuis la page de la cave quand vous voulez.",
       "success_other": "{{count}} bouteilles de plus ajoutées à cette cave. Elles n'ont pas d'emplacement — placez-les depuis la page de la cave quand vous voulez.",
-      "success_many": "{{count}} bouteilles de plus ajoutées à cette cave. Elles n'ont pas d'emplacement — placez-les depuis la page de la cave quand vous voulez."
+      "success_many": "{{count}} bouteilles de plus ajoutées à cette cave. Elles n'ont pas d'emplacement — placez-les depuis la page de la cave quand vous voulez.",
+      "successOtherVintage_one": "{{count}} bouteille du millésime {{vintage}} a été ajoutée à cette cave. Elle n'est pas placée — placez-la depuis la page de la cave quand vous voulez.",
+      "successOtherVintage_other": "{{count}} bouteilles du millésime {{vintage}} ont été ajoutées à cette cave. Elles ne sont pas placées — placez-les depuis la page de la cave quand vous voulez.",
+      "successOtherVintage_many": "{{count}} bouteilles du millésime {{vintage}} ont été ajoutées à cette cave. Elles ne sont pas placées — placez-les depuis la page de la cave quand vous voulez.",
+      "vintageHint": "Changez l'année pour ajouter un autre millésime de ce vin.",
+      "vintageLabel": "Millésime"
     },
     "backToVintage": "Retour au millésime",
     "barcode": "Code-barres",
@@ -1546,7 +1565,6 @@
   "bottles": {
     "title": "Toutes les bouteilles",
     "loading": "Chargement…",
-    "summary": "{{count}} bouteilles sur {{total}}",
     "backToStats": "← Retour aux statistiques",
     "searchPlaceholder": "Rechercher nom, producteur, région, cépage…",
     "searchLabel": "Rechercher dans toutes vos bouteilles",
@@ -1585,7 +1603,10 @@
       "gifted": "Offerte",
       "sold": "Vendue",
       "other": "Autre"
-    }
+    },
+    "summary_one": "{{shown}} sur {{count}} bouteille",
+    "summary_other": "{{shown}} sur {{count}} bouteilles",
+    "summary_many": "{{shown}} sur {{count}} bouteilles"
   },
   "racks": {
     "errors": {
@@ -1720,7 +1741,6 @@
     "deleteRack": "Supprimer le casier",
     "deleteRackConfirm": "Supprimer ce casier et toutes ses attributions d'emplacements ?",
     "deleteConfirmName": "Voulez-vous vraiment supprimer « {{name}} » ?",
-    "deleteConfirmBottles": "Ce casier compte {{count}} bouteille(s) placée(s) dans ses emplacements. Elles seront retirées de leurs emplacements.",
     "slotPlaceBottle": "Emplacement {{position}} — Placer une bouteille",
     "slotTitle": "Emplacement {{position}}",
     "searchWines": "Rechercher des vins...",
@@ -1760,7 +1780,6 @@
     "pourGlass": "Servir un verre",
     "caseHint": "Remplit les emplacements libres à partir d'ici, dans l'ordre des positions.",
     "caseMax": "max {{max}}",
-    "casePlaceBtn": "Placer {{count}} bouteilles",
     "casePlacing": "Placement…",
     "removeFromRack": "Retirer du casier",
     "remove": "Boire",
@@ -1809,6 +1828,58 @@
       "hint": "Touchez l'emplacement où déplacer {{name}}",
       "otherRackHint": "pour un autre casier, ouvrez d'abord son onglet",
       "otherRackFilled": "Dans un autre casier, choisissez un emplacement vide — les bouteilles n'échangent leur place qu'au sein d'un même casier."
+    },
+    "casePlaceBtn_one": "Placer {{count}} bouteille",
+    "casePlaceBtn_other": "Placer {{count}} bouteilles",
+    "casePlaceBtn_many": "Placer {{count}} bouteilles",
+    "deleteConfirmBottles_one": "Ce casier compte {{count}} bouteille placée dans un emplacement. Elle sera retirée de son emplacement.",
+    "deleteConfirmBottles_other": "Ce casier compte {{count}} bouteilles placées dans ses emplacements. Elles seront retirées de leurs emplacements.",
+    "deleteConfirmBottles_many": "Ce casier compte {{count}} bouteilles placées dans ses emplacements. Elles seront retirées de leurs emplacements.",
+    "addNewHere": "Ajouter une nouvelle bouteille ici",
+    "bottlesPerCellHelp": "Combien de bouteilles partagent un même emplacement, par exemple un compartiment qui en contient 6.",
+    "newRackIntro": "Un casier est un meuble : un casier à vin, une étagère ou une armoire à vin. Chaque emplacement contient ses propres bouteilles, donc un casier contient de nombreux vins différents.",
+    "type_wall": "Mur",
+    "wall": {
+      "betaNote": "La construction d'un mur à partir de modules est en accès anticipé.",
+      "binBottles": "Bouteilles",
+      "boxAria": "Module {{label}}, {{kind}}, {{n}} bouteille(s)",
+      "boxHigh": "Hauteur du module (cases)",
+      "boxHolds": "Contient {{n}} bouteille(s)",
+      "boxHoldsNone": "Ne contient aucune bouteille",
+      "boxTitle": "Module {{label}}",
+      "boxWide": "Largeur du module (cases)",
+      "canvasLabel": "Le mur, {{cols}} cases de large et {{rows}} de haut",
+      "cellAria": "Mur vide en {{label}}, ajouter un module",
+      "cellsHigh": "Hauteur du mur (cases)",
+      "cellsWide": "Largeur du mur (cases)",
+      "editHint": "Ajoutez, modifiez ou redimensionnez les modules. Chaque bouteille reste dans son module.",
+      "editLegend": "Le mur",
+      "editRack": "Renommer, grouper ou modifier ce mur",
+      "editTitle": "Mur : nom, groupe et modules",
+      "emptyHint": "Choisissez ce qui va ici.",
+      "emptyTitle": "Mur vide en {{label}}",
+      "hint": "Touchez un module pour changer son contenu. Touchez une case en pointillés pour y ajouter un module.",
+      "inUse": "Ce module contient {{n}} bouteille(s). Sortez-les avant de le retirer ou de changer son contenu. Il peut encore s'agrandir.",
+      "inside": "Contenu",
+      "kind_backslash": "Diagonale \\",
+      "kind_bin": "Compartiment ouvert",
+      "kind_closed": "Fermé",
+      "kind_rack": "Grille",
+      "kind_shelves": "Tablettes",
+      "kind_slash": "Diagonale /",
+      "kind_x": "X",
+      "needsBox": "Ajoutez un module qui contient des bouteilles avant de créer le mur.",
+      "needsBoxEdit": "Un mur a besoin d'au moins un module qui contient des bouteilles.",
+      "nothingSelected": "Aucun module n'est choisi. Touchez-en un dans le mur ci-dessus.",
+      "perHalf": "Bouteilles par moitié",
+      "perShelf": "Bouteilles par tablette",
+      "perTriangle": "Bouteilles par triangle",
+      "rackCols": "Bouteilles par rangée",
+      "rackRows": "Rangées",
+      "remove": "Retirer ce module",
+      "shelfCount": "Tablettes",
+      "spanHint": "Un module peut s'étendre sur le mur vide à côté ou en dessous.",
+      "tooMany": "Ce mur contiendrait {{n}} bouteilles. Un casier peut en contenir au plus {{max}} : réduisez un module ou retirez-en un."
     }
   },
   "nfc": {
@@ -1954,7 +2025,8 @@
       "moved": "Déplacée vers {{cellar}}",
       "arrived": "Arrivée",
       "onOrder": "En commande",
-      "onOrderExpected": "En commande, attendue en {{month}}"
+      "onOrderExpected": "En commande, attendue en {{month}}",
+      "otherAccount": "une cave d'un autre compte"
     },
     "vintageLabel": "Millésime :",
     "paidLabel": "Payé :",
@@ -2009,15 +2081,42 @@
       "bottleChangeWine": "Vin d'une bouteille modifié",
       "imageAttach": "Photo ajoutée",
       "imageLink": "Photos liées",
-      "imageDefault": "Photo par défaut modifiée"
+      "imageDefault": "Photo par défaut modifiée",
+      "bottleImport": "Bouteilles importées",
+      "importPhotos": "Photos d'une importation"
     },
     "anonymous": "anonyme",
     "sharedAs": "{{user}} en tant que {{role}}",
     "roleChanged": "Rôle modifié : {{from}} → {{to}}",
-    "bulkMoveDetail": "Bouteilles déplacées : {{moved}} sur {{requested}}",
-    "bulkDoneDetail": "Bouteilles : {{done}} sur {{requested}} · {{what}}",
-    "bulkArriveDetail": "Bouteilles arrivées : {{done}} sur {{requested}}",
-    "bulkRestoreDetail": "Bouteilles remises dans la cave : {{done}} sur {{requested}}"
+    "bulkArriveDetail_one": "Bouteille arrivée : {{done}} sur {{count}}",
+    "bulkArriveDetail_other": "Bouteilles arrivées : {{done}} sur {{count}}",
+    "bulkArriveDetail_many": "Bouteilles arrivées : {{done}} sur {{count}}",
+    "bulkDoneDetail_one": "Bouteille : {{done}} sur {{count}} · {{what}}",
+    "bulkDoneDetail_other": "Bouteilles : {{done}} sur {{count}} · {{what}}",
+    "bulkDoneDetail_many": "Bouteilles : {{done}} sur {{count}} · {{what}}",
+    "bulkMoveDetail_one": "Bouteille déplacée : {{moved}} sur {{count}}",
+    "bulkMoveDetail_other": "Bouteilles déplacées : {{moved}} sur {{count}}",
+    "bulkMoveDetail_many": "Bouteilles déplacées : {{moved}} sur {{count}}",
+    "bulkRestoreDetail_one": "Bouteille remise dans la cave : {{done}} sur {{count}}",
+    "bulkRestoreDetail_other": "Bouteilles remises dans la cave : {{done}} sur {{count}}",
+    "bulkRestoreDetail_many": "Bouteilles remises dans la cave : {{done}} sur {{count}}",
+    "field": {
+      "barcode": "code-barres",
+      "currency": "devise",
+      "drinkFrom": "boire à partir de",
+      "drinkTo": "boire jusqu'en",
+      "expectedArrival": "arrivée prévue",
+      "notes": "notes",
+      "peakFrom": "apogée à partir de",
+      "peakUntil": "apogée jusqu'en",
+      "price": "prix",
+      "purchaseDate": "date d'achat",
+      "purchaseLocation": "lieu d'achat",
+      "purchaseUrl": "lien d'achat",
+      "reservedFor": "réservée pour",
+      "reservedUntil": "réservée jusqu'à"
+    },
+    "otherAccountCellar": "une cave d'un autre compte"
   },
   "roles": {
     "viewer": "Lecteur",
@@ -2203,7 +2302,14 @@
     "movedManyInfo_many": "{{count}} bouteilles ont été déplacées vers {{cellar}}.",
     "skippedInfo_one": "{{count}} bouteille n'a pas pu être déplacée — elle est déjà sortie, ou vous n'avez pas le droit de la déplacer.",
     "skippedInfo_other": "{{count}} bouteilles n'ont pas pu être déplacées — elles sont déjà sorties, ou vous n'avez pas le droit de les déplacer.",
-    "skippedInfo_many": "{{count}} bouteilles n'ont pas pu être déplacées — elles sont déjà sorties, ou vous n'avez pas le droit de les déplacer."
+    "skippedInfo_many": "{{count}} bouteilles n'ont pas pu être déplacées — elles sont déjà sorties, ou vous n'avez pas le droit de les déplacer.",
+    "becomesOwners_one": "Cette cave appartient à quelqu'un d'autre. La bouteille devient la sienne et reste dans sa cave, même si vous la quittez plus tard.",
+    "becomesOwners_other": "Cette cave appartient à quelqu'un d'autre. Les bouteilles deviennent les siennes et restent dans sa cave, même si vous la quittez plus tard.",
+    "becomesOwners_many": "Cette cave appartient à quelqu'un d'autre. Les bouteilles deviennent les siennes et restent dans sa cave, même si vous la quittez plus tard.",
+    "becomesYours_one": "La bouteille devient la vôtre et quitte la cave partagée.",
+    "becomesYours_other": "Les bouteilles deviennent les vôtres et quittent la cave partagée.",
+    "becomesYours_many": "Les bouteilles deviennent les vôtres et quittent la cave partagée.",
+    "sharedOption": "{{name}} (partagée avec vous)"
   },
   "admin": {
     "requests": {
@@ -2570,7 +2676,8 @@
       "removing": "Retrait…",
       "removeError": "Échec du retrait de la file",
       "suggestionFromInstall": "Proposé par l'installation auto-hébergée qui a fourni ce vin :",
-      "useSuggestion": "Utiliser comme point de départ"
+      "useSuggestion": "Utiliser comme point de départ",
+      "lastReviewedOn": "le {{date}}"
     },
     "prices": {
       "title": "File des prix",
@@ -2656,6 +2763,10 @@
         "dry": "Sec",
         "offdry": "Demi-sec",
         "sweet": "Doux"
+      },
+      "descriptor": {
+        "acidity": "Acidité : {{value}}",
+        "tannin": "Tanins : {{value}}"
       }
     }
   },
@@ -2734,7 +2845,31 @@
     "keyModalIntro": "Un nouveau champ devient disponible sur chaque vin dès qu'un administrateur l'accepte. Un champ, un sens — consultez d'abord la liste ci-dessus.",
     "keyName": "Nom du champ",
     "keyNamePlaceholder": "ex. Degré d'alcool",
-    "keyRationale": "Pourquoi chaque vin devrait-il avoir ce champ ?"
+    "keyRationale": "Pourquoi chaque vin devrait-il avoir ce champ ?",
+    "categoryFromName": "d'après le nom",
+    "categoryFromTier": "d'après sa classification",
+    "categoryFromType": "vin de dessert",
+    "field_sweetness": "Sucrosité",
+    "styleBandOnScale": "{{band}} · {{scale}}",
+    "styleByProducer": "ainsi nommé par le producteur",
+    "styleByTrade": "ainsi nommé par le commerce",
+    "styleGoesLive": "Ce vin n'a pas encore de tel terme, donc le vôtre est publié tout de suite.",
+    "styleIntro": "Pour un vin dont l'étiquette n'indique aucun terme de sucrosité, mais que le producteur ou le commerce désigne par l'un d'eux : feinherb, fruchtsüß et autres. Un mot imprimé sur l'étiquette fait partie du nom du vin, pas de ce champ.",
+    "styleKnownAs": "connu comme",
+    "styleLoadFailed": "Impossible de charger la liste des termes de sucrosité.",
+    "styleModalTitle": "Sucrosité : le terme sous lequel ce vin est connu",
+    "styleNoteLabel": "Ce qu'un curateur devrait savoir (facultatif)",
+    "styleReasonDefault": "{{term}} : le terme sous lequel ce vin est connu, {{source}} sur la page liée.",
+    "styleRegulatedNote": "« {{term}} » a une définition légale : seule la formulation du producteur lui-même compte.",
+    "styleReviewed": "Un curateur le vérifie avant sa publication.",
+    "styleSourceLabel": "Qui l'appelle ainsi ?",
+    "styleSourceProducer": "Le producteur",
+    "styleSourceTrade": "Un marchand, un critique ou une base de données de vins",
+    "styleTermChoose": "Choisissez un terme…",
+    "styleTermLabel": "Le terme",
+    "styleUrlHelp": "Une page qui emploie ce terme pour ce vin. Un autre millésime du même vin convient. Votre propre impression gustative n'est pas une source.",
+    "styleUrlLabel": "La page qui le nomme",
+    "styleWithSource": "{{term}} ({{source}})"
   },
   "personalData": {
     "title": "Vos données sur le vin",
@@ -2828,9 +2963,6 @@
     "replacementValue": "Valeur de remplacement estimée",
     "vsPaid": "par rapport au prix payé",
     "title": "Statistiques",
-    "subtitleFull_one": "Analyse complète sur {{cellars}} cave · {{countries}} pays · {{grapes}} cépages",
-    "subtitleFull_other": "Analyse complète sur {{cellars}} caves · {{countries}} pays · {{grapes}} cépages",
-    "subtitleFull_many": "Analyse complète sur {{cellars}} caves · {{countries}} pays · {{grapes}} cépages",
     "subtitleFree": "Votre collection en un coup d'œil",
     "loading": "Analyse de votre collection…",
     "emptyTitle": "Votre cave est vide",
@@ -2884,8 +3016,10 @@
       "ago_many": "il y a {{count}} j"
     },
     "donut": {
-      "ariaLabel": "Diagramme en anneau : {{count}} bouteilles au total",
-      "bottles": "bouteilles"
+      "bottles": "bouteilles",
+      "ariaLabel_one": "Diagramme en anneau : {{count}} bouteille au total",
+      "ariaLabel_other": "Diagramme en anneau : {{count}} bouteilles au total",
+      "ariaLabel_many": "Diagramme en anneau : {{count}} bouteilles au total"
     },
     "rating": {
       "average": "Moyenne :",
@@ -2896,7 +3030,8 @@
     "maturity": {
       "withProfiles": "{{count}} avec profil de sommelier",
       "withoutData": "{{count}} sans données",
-      "profilesNeeded": "Des profils de maturité établis par un sommelier sont nécessaires pour voir votre score"
+      "profilesNeeded": "Des profils de maturité établis par un sommelier sont nécessaires pour voir votre score",
+      "goToSection": "Aller à {{section}}"
     },
     "regret": {
       "pastPrime_one": "{{count}} bouteille au-delà de son apogée, toujours non ouverte.",
@@ -3013,13 +3148,13 @@
       "expectationVsReality": "Attente vs réalité",
       "surprisedOrDisappointed": "Quand les vins vous ont surpris ou déçu",
       "mostValuableBottles": "Bouteilles les plus précieuses",
-      "valueOverTime": "Valeur de la collection dans le temps"
+      "valueOverTime": "Valeur de la collection dans le temps",
+      "maturityByCellar": "Statut de maturité par cave",
+      "mostInNeedFirst": "Les plus urgents d'abord"
     },
     "kpi": {
       "activeBottles": "Bouteilles en cave",
-      "uniqueWines": "{{count}} vins différents",
       "countries": "Pays",
-      "grapeVarieties": "{{count}} cépages",
       "avgRating": "Note moyenne",
       "avgVintageAge": "Âge moyen des millésimes",
       "yrs": "ans",
@@ -3032,7 +3167,13 @@
       "bottlesDrunk": "Bouteilles bues",
       "gifted": "Offertes",
       "sold": "Vendues",
-      "avgConsumedRating": "Note moyenne des bouteilles bues"
+      "avgConsumedRating": "Note moyenne des bouteilles bues",
+      "grapeVarieties_one": "{{count}} cépage",
+      "grapeVarieties_other": "{{count}} cépages",
+      "grapeVarieties_many": "{{count}} cépages",
+      "uniqueWines_one": "{{count}} vin différent",
+      "uniqueWines_other": "{{count}} vins différents",
+      "uniqueWines_many": "{{count}} vins différents"
     },
     "footnote": {
       "activeOnly": "Bouteilles actives uniquement",
@@ -3055,13 +3196,26 @@
       "cellar": "En cave",
       "history": "Historique"
     },
-    "dashboardLink": "Créez vos propres tableaux et graphiques dans le Tableau de bord →"
+    "dashboardLink": "Créez vos propres tableaux et graphiques dans le Tableau de bord →",
+    "cellars_one": "{{count}} cave",
+    "cellars_other": "{{count}} caves",
+    "cellars_many": "{{count}} caves",
+    "countries_one": "{{count}} pays",
+    "countries_other": "{{count}} pays",
+    "countries_many": "{{count}} pays",
+    "subtitleFull": "Analyse complète sur {{cellars}} · {{countries}} · {{grapes}}",
+    "healthNoScore": "N/D",
+    "maturityByCellar": {
+      "cellar": "Cave",
+      "countLink_one": "{{phase}} dans {{cellar}} : {{count}} bouteille",
+      "countLink_other": "{{phase}} dans {{cellar}} : {{count}} bouteilles",
+      "countLink_many": "{{phase}} dans {{cellar}} : {{count}} bouteilles"
+    }
   },
   "blog": {
     "title": "Blog",
     "subtitle": "Actualités, conseils et nouveautés de l'équipe Cellarion",
     "allPosts": "Tous les articles",
-    "showAllTags": "Tous les {{total}} mots-clés",
     "showFewerTags": "Moins de mots-clés",
     "loading": "Chargement...",
     "noPosts": "Aucun article pour l'instant.",
@@ -3069,7 +3223,6 @@
     "search": "Rechercher",
     "searchPlaceholder": "Rechercher des articles",
     "clearSearch": "Effacer",
-    "searchResults": "{{count}} articles correspondant à « {{query}} »",
     "postNotFound": "Article introuvable.",
     "backToList": "Retour au blog",
     "alsoIn": "Également en :",
@@ -3135,7 +3288,13 @@
       "translationOf": "Traduction de",
       "translationOfNone": "Aucune : c'est l'original",
       "translationHint": "Une traduction n'apparaît pas dans la liste du blog : son original renvoie vers elle, et les moteurs de recherche la montrent aux personnes qui cherchent dans sa langue. Elle n'apparaît jamais comme un nouvel article dans l'application."
-    }
+    },
+    "searchResults_one": "{{count}} article correspondant à « {{query}} »",
+    "searchResults_other": "{{count}} articles correspondant à « {{query}} »",
+    "searchResults_many": "{{count}} articles correspondant à « {{query}} »",
+    "showAllTags_one": "{{count}} mot-clé",
+    "showAllTags_other": "Tous les {{count}} mots-clés",
+    "showAllTags_many": "Tous les {{count}} mots-clés"
   },
   "reviews": {
     "communityReviews": "Avis",
@@ -3210,8 +3369,6 @@
     "signInToFollow": "Connectez-vous pour suivre",
     "startedBy": "Lancée par {{name}}",
     "alsoTalking": "Participent aussi :",
-    "participants": "{{count}} personnes dans ce fil",
-    "moreParticipants": "{{count}} autres participants",
     "hasUnread": "Nouvelle activité depuis votre dernière visite",
     "jumpToReply": "Aller au champ de réponse",
     "replyShort": "Répondre",
@@ -3312,14 +3469,24 @@
       "recommendations": "Recommandations",
       "cellar-tips": "Conseils de cave",
       "general": "Général"
-    }
+    },
+    "moreParticipants_one": "{{count}} autre participant",
+    "moreParticipants_other": "{{count}} autres participants",
+    "moreParticipants_many": "{{count}} autres participants",
+    "participants_one": "{{count}} personne dans ce fil",
+    "participants_other": "{{count}} personnes dans ce fil",
+    "participants_many": "{{count}} personnes dans ce fil",
+    "seoDescription": "Forum public de discussion sur le vin : notes de dégustation, accords mets-vins, conseils de cave et recommandations des utilisateurs de Cellarion.",
+    "seoTitle": "Discussions sur le vin — Communauté Cellarion"
   },
   "wineDiscussions": {
     "title": "Discussions sur ce vin",
     "startCta": "Lancer une discussion",
     "signInToStart": "Connectez-vous pour discuter",
-    "viewAll": "Voir les {{count}} discussions",
-    "empty": "Aucune discussion pour l'instant — soyez le premier à partager votre avis sur ce vin."
+    "empty": "Aucune discussion pour l'instant — soyez le premier à partager votre avis sur ce vin.",
+    "viewAll_one": "Voir {{count}} discussion",
+    "viewAll_other": "Voir les {{count}} discussions",
+    "viewAll_many": "Voir les {{count}} discussions"
   },
   "discussionsWidget": {
     "title": "Les dernières nouvelles de la communauté",
@@ -3331,10 +3498,8 @@
     "discussions": "Discussions",
     "searchUsers": "Rechercher des utilisateurs...",
     "search": "Rechercher",
-    "usersFound": "{{count}} utilisateur(s) trouvé(s)",
     "clear": "Effacer",
     "noUsersFound": "Aucun utilisateur trouvé. Seuls les profils publics apparaissent dans la recherche.",
-    "reviewCount": "{{count}} avis",
     "discover": "Découvrir",
     "following": "Abonnements",
     "feedEmpty": "Votre fil est vide",
@@ -3342,7 +3507,13 @@
     "noReviews": "Aucun avis pour l'instant",
     "noReviewsHint": "Soyez le premier à donner votre avis sur un vin ! Ouvrez une bouteille de votre cave et écrivez un avis.",
     "loadMore": "Charger plus",
-    "failedLoad": "Échec du chargement du fil"
+    "failedLoad": "Échec du chargement du fil",
+    "reviewCount_one": "{{count}} avis",
+    "reviewCount_other": "{{count}} avis",
+    "reviewCount_many": "{{count}} avis",
+    "usersFound_one": "{{count}} utilisateur trouvé",
+    "usersFound_other": "{{count}} utilisateurs trouvés",
+    "usersFound_many": "{{count}} utilisateurs trouvés"
   },
   "share": {
     "share": "Partager",
@@ -3592,14 +3763,16 @@
     "wellStocked": "Bien approvisionné",
     "inStock": "{{count}} en stock",
     "consumeRate": "~{{rate}}/mois",
-    "monthsSupply": "~{{months}} mois d'autonomie",
     "outOfStock": "Rupture de stock",
     "noConsumption": "Pas encore de données de consommation pour cette catégorie.",
     "aiAlerts": "Suggestions de réapprovisionnement",
     "alertMessage": "Plus aucun vin similaire dans votre cave. Pensez à vous réapprovisionner.",
     "addToWishlist": "Ajouter à la liste d'envies",
     "dismiss": "Ignorer",
-    "hideCategory": "Masquer cette catégorie"
+    "hideCategory": "Masquer cette catégorie",
+    "monthsSupply_one": "~{{count}} mois d'autonomie",
+    "monthsSupply_other": "~{{count}} mois d'autonomie",
+    "monthsSupply_many": "~{{count}} mois d'autonomie"
   },
   "help": {
     "title": "Aide et fonctionnalités",
@@ -3878,6 +4051,14 @@
         "d2": "Nous soutenir (/supporter) : toutes les fonctionnalités sont gratuites pour tout le monde. Membre soutien (2 $/mois), Mécène (5 $/mois) et Bienfaiteur (10 $/mois), aussi disponibles à l'année, sont des dons volontaires qui financent le développement et ne débloquent rien de plus. Un montant libre ou ponctuel peut être donné via GitHub Sponsors.",
         "d3": "Assistance (/support) : consultez d'abord l'Aide ; si vous ne trouvez toujours pas de solution, envoyez un ticket d'assistance.",
         "d4": "Tags NFC : collez des tags NFC sur vos casiers — scannez-les avec votre téléphone pour ouvrir directement le casier."
+      },
+      "notesAndReviews": {
+        "d1": "La note et les remarques sur une bouteille : vos propres remarques sur cette bouteille. Elles restent avec elle, et toute personne avec qui vous partagez la cave les voit aussi.",
+        "d2": "Quand vous buvez une bouteille, la note et la remarque que vous lui donnez alors la suivent dans l'Historique de la cave, pour que vous puissiez revoir ce qu'elle était.",
+        "d3": "Une entrée de journal, c'est le moment : l'occasion, le repas, les personnes et la façon dont le vin s'est montré. Vous seul voyez vos entrées de journal ; en marquer une comme publique indique seulement aux membres que vous y avez mentionnés qu'ils ont été cités.",
+        "d4": "Un avis porte sur le vin, pour les autres membres : il s'affiche sur la page du vin pour tout le monde, sauf si vous le marquez comme privé. Après avoir bu une bouteille, « Partager comme avis » en commence un à partir de la note et de la remarque que vous avez déjà écrites.",
+        "summary": "Quatre endroits pour écrire sur un vin, et qui voit chacun.",
+        "title": "Notes, remarques, journal et avis"
       }
     }
   },
@@ -3972,11 +4153,8 @@
     "tableAria": "Liste des bouteilles (faites défiler latéralement pour voir toutes les colonnes)",
     "backToRacks": "Retour aux casiers",
     "backToCellar": "Retour à la cave",
-    "summary": "{{total}} bouteilles — {{placed}} dans des casiers, {{unplaced}} non placées",
-    "rackFilled": "{{filled}} emplacements remplis sur {{total}}",
     "rackEmpty": "Aucune bouteille dans ce casier.",
     "unplacedTitle": "Hors casier",
-    "unplacedCount": "{{count}} bouteilles",
     "empty": "Cette cave n'a pas encore de bouteille active.",
     "colPos": "Pos.",
     "colWine": "Vin",
@@ -3984,7 +4162,16 @@
     "colType": "Type",
     "colRating": "Note",
     "colWindow": "Fenêtre de dégustation",
-    "footer": "Généré par Cellarion"
+    "footer": "Généré par Cellarion",
+    "rackFilled_one": "{{filled}} sur {{count}} emplacement rempli",
+    "rackFilled_other": "{{filled}} sur {{count}} emplacements remplis",
+    "rackFilled_many": "{{filled}} sur {{count}} emplacements remplis",
+    "summary_one": "{{count}} bouteille — {{placed}} dans des casiers, {{unplaced}} non placées",
+    "summary_other": "{{count}} bouteilles — {{placed}} dans des casiers, {{unplaced}} non placées",
+    "summary_many": "{{count}} bouteilles — {{placed}} dans des casiers, {{unplaced}} non placées",
+    "unplacedCount_one": "{{count}} bouteille",
+    "unplacedCount_other": "{{count}} bouteilles",
+    "unplacedCount_many": "{{count}} bouteilles"
   },
   "openNow": {
     "title": "Ouvertes en ce moment",
@@ -4025,7 +4212,6 @@
     "openBtn": "Audit",
     "introText": "Allez jusqu'au casier et parcourez-le emplacement par emplacement — vérifiez que ce que Cellarion croit s'y trouver correspond à la réalité. Vous obtenez un rapport des écarts à la fin.",
     "includeEmpty": "Vérifier aussi les emplacements vides (ils ne doivent contenir aucune bouteille)",
-    "startBtn": "Démarrer ({{count}} emplacements)",
     "slotLabel": "Emplacement {{position}}",
     "questionFilled": "Cette bouteille est-elle dans l'emplacement ?",
     "expectedEmpty": "Devrait être vide",
@@ -4035,12 +4221,17 @@
     "backBtn": "Retour",
     "skipBtn": "Passer",
     "finishEarly": "Terminer maintenant",
-    "summary": "{{ok}} corrects · {{issues}} écarts · {{skipped}} passés (sur {{total}})",
     "allGood": "Tout correspond — votre cave et Cellarion sont d'accord. 🎉",
     "issueFilled": "{{wine}} attendu — absent ou différent",
     "issueEmpty": "Attendu vide — contient une bouteille. Ouvrez ensuite l'emplacement pour attribuer ce que vous avez trouvé.",
     "clearSlot": "Vider l'emplacement",
-    "cleared": "Vidé"
+    "cleared": "Vidé",
+    "startBtn_one": "Démarrer ({{count}} emplacement)",
+    "startBtn_other": "Démarrer ({{count}} emplacements)",
+    "startBtn_many": "Démarrer ({{count}} emplacements)",
+    "summary_one": "{{ok}} corrects · {{count}} écart · {{skipped}} passés (sur {{total}})",
+    "summary_other": "{{ok}} corrects · {{count}} écarts · {{skipped}} passés (sur {{total}})",
+    "summary_many": "{{ok}} corrects · {{count}} écarts · {{skipped}} passés (sur {{total}})"
   },
   "zones": {
     "title": "Zones du casier",
@@ -4063,7 +4254,6 @@
     "strategyVintage": "Millésime",
     "strategyVintageDesc": "Les millésimes les plus anciens d'abord.",
     "alreadyOrganized": "Ce casier est déjà organisé de cette façon — rien à déplacer.",
-    "summary": "{{count}} bouteilles changent de place ({{moves}} déplacements) :",
     "colTo": "Vers",
     "colWine": "Vin",
     "colFrom": "Depuis",
@@ -4086,7 +4276,17 @@
     "undoBtn": "Annuler ({{count}} déplacements)",
     "undoneText": "Annulé — les bouteilles sont revenues là où elles étaient avant l'organisation. Pensez à remettre aussi votre casier réel en place si vous les aviez déjà déplacées.",
     "undoUnavailable": "Le casier a changé depuis — cette organisation ne peut plus être annulée.",
-    "undoError": "Un déplacement a échoué pendant l'annulation — le casier a peut-être changé. Fermez et vérifiez le casier."
+    "undoError": "Un déplacement a échoué pendant l'annulation — le casier a peut-être changé. Fermez et vérifiez le casier.",
+    "bottles_one": "{{count}} bouteille",
+    "bottles_other": "{{count}} bouteilles",
+    "bottles_many": "{{count}} bouteilles",
+    "moves_one": "{{count}} déplacement",
+    "moves_other": "{{count}} déplacements",
+    "moves_many": "{{count}} déplacements",
+    "summary_one": "{{bottles}} change de place ({{moves}}) :",
+    "summary_other": "{{bottles}} changent de place ({{moves}}) :",
+    "summary_many": "{{bottles}} changent de place ({{moves}}) :",
+    "wallHint": "Un mur se remplit module après module à partir de ce coin. Dans une pile, la première bouteille est au-dessus."
   },
   "rackLens": {
     "searchPlaceholder": "Chercher dans les casiers…",
@@ -4329,7 +4529,6 @@
     "save": "Enregistrer",
     "saving": "Enregistrement...",
     "quickStartTitle": "Démarrage rapide",
-    "quickStartDesc": "Ajouter les {{count}} vins de votre cave et utiliser leurs prix d'achat comme point de départ ?",
     "quickStartAdd": "Ajouter tous les vins",
     "quickStartManual": "Je choisis moi-même",
     "autoGroup": "Regroupement automatique (par type, pays, région)",
@@ -4430,7 +4629,10 @@
     "uploadFailed": "Échec de l'envoi",
     "publishFailed": "Échec de la publication",
     "pdfFailed": "Échec de la génération de l'aperçu PDF",
-    "networkError": "Erreur réseau"
+    "networkError": "Erreur réseau",
+    "quickStartDesc_one": "Ajouter {{count}} vin de votre cave et utiliser son prix d'achat comme point de départ ?",
+    "quickStartDesc_other": "Ajouter les {{count}} vins de votre cave et utiliser leurs prix d'achat comme point de départ ?",
+    "quickStartDesc_many": "Ajouter les {{count}} vins de votre cave et utiliser leurs prix d'achat comme point de départ ?"
   },
   "unsubscribed": {
     "title": "Désinscription confirmée",
@@ -4621,9 +4823,7 @@
     "resultTitle": "Importation terminée",
     "modeReplaced": "remplacée",
     "modeCreated": "créée",
-    "resultBottlesRacks": "{{bottles}} bouteilles, {{racks}} casiers",
     "resultLayoutSuffix": ", agencement de la salle 3D",
-    "resultImagesAdded": "{{count}} images ajoutées",
     "resultImagesDeduped": ", {{count}} réutilisées (déjà présentes)",
     "resultReviews_one": "{{count}} avis restauré",
     "resultReviews_other": "{{count}} avis restaurés",
@@ -4650,10 +4850,7 @@
     "importAnother": "Importer un autre fichier",
     "fileLabel": "Fichier d'exportation",
     "readingFile": "Lecture du fichier…",
-    "dataOnlyWarning": "Il s'agit d'une exportation de données seules — les bouteilles font référence à {{count}} images, mais les fichiers d'image ne sont pas inclus. Envoyez l'exportation <1>.zip</1> pour restaurer les images.",
     "importAsLabel": "Cave « {{name}} » → importer comme",
-    "statsBottlesRacks": "{{bottles}} bouteilles · {{racks}} casiers",
-    "statsImages": " · {{count}} images",
     "statsMaturity": " · {{count}} fenêtres de maturité",
     "dupTargetName": "Nom de destination en double dans cette importation.",
     "overwriteWarning": "⚠ Une cave nommée <1>{{name}}</1> existe déjà. L'importation va <3>remplacer définitivement tout son contenu</3> (bouteilles, casiers et vos images qui s'y trouvent).",
@@ -4662,7 +4859,25 @@
     "importing": "Importation…",
     "importButton": "Importer",
     "cancel": "Annuler",
-    "noExportYet": "Vous n'avez pas encore d'exportation ? Créez-en une depuis <1>Paramètres → Emporter vos caves avec vous</1>."
+    "noExportYet": "Vous n'avez pas encore d'exportation ? Créez-en une depuis <1>Paramètres → Emporter vos caves avec vous</1>.",
+    "bottles_one": "{{count}} bouteille",
+    "bottles_other": "{{count}} bouteilles",
+    "bottles_many": "{{count}} bouteilles",
+    "dataOnlyWarning_one": "Il s'agit d'une exportation de données seules — les bouteilles font référence à {{count}} image, mais les fichiers d'image ne sont pas inclus. Envoyez l'exportation <1>.zip</1> pour restaurer les images.",
+    "dataOnlyWarning_other": "Il s'agit d'une exportation de données seules — les bouteilles font référence à {{count}} images, mais les fichiers d'image ne sont pas inclus. Envoyez l'exportation <1>.zip</1> pour restaurer les images.",
+    "dataOnlyWarning_many": "Il s'agit d'une exportation de données seules — les bouteilles font référence à {{count}} images, mais les fichiers d'image ne sont pas inclus. Envoyez l'exportation <1>.zip</1> pour restaurer les images.",
+    "racks_one": "{{count}} casier",
+    "racks_other": "{{count}} casiers",
+    "racks_many": "{{count}} casiers",
+    "resultBottlesRacks": "{{bottles}}, {{racks}}",
+    "resultImagesAdded_one": "{{count}} image ajoutée",
+    "resultImagesAdded_other": "{{count}} images ajoutées",
+    "resultImagesAdded_many": "{{count}} images ajoutées",
+    "statsBottlesRacks": "{{bottles}} · {{racks}}",
+    "statsImages_one": " · {{count}} image",
+    "statsImages_other": " · {{count}} images",
+    "statsImages_many": " · {{count}} images",
+    "resultUnchecked": "Nouveaux vins en attente de la vérification d'un curateur avant que les autres membres puissent les voir : {{n}}"
   },
   "exportCellar": {
     "title": "Emporter vos caves avec vous",
@@ -4672,18 +4887,10 @@
     "containsTitle": "Cette exportation contient",
     "calculating": "Calcul…",
     "readSelectionError": "Impossible de lire cette sélection",
-    "summaryLine1_one": "{{count}} cave · {{bottles}} bouteilles · {{racks}} casiers",
-    "summaryLine1_other": "{{count}} caves · {{bottles}} bouteilles · {{racks}} casiers",
-    "summaryLine1_many": "{{count}} caves · {{bottles}} bouteilles · {{racks}} casiers",
     "summaryLayouts_one": "{{count}} agencement de salle 3D",
     "summaryLayouts_other": "{{count}} agencements de salle 3D",
     "summaryLayouts_many": "{{count}} agencements de salle 3D",
     "noLayout": "Aucun agencement de salle 3D",
-    "summaryReviewsMaturity_one": "{{reviews}} avis · {{count}} fenêtre de maturité",
-    "summaryReviewsMaturity_other": "{{reviews}} avis · {{count}} fenêtres de maturité",
-    "summaryReviewsMaturity_many": "{{reviews}} avis · {{count}} fenêtres de maturité",
-    "summaryImages": "{{count}} de vos images",
-    "summaryImagesSize": "{{count}} de vos images (~{{size}})",
     "noCellarsYet": "Vous n'avez encore aucune cave à exporter. <1>Créez-en une d'abord</1>.",
     "preparing": "Préparation…",
     "downloadJson": "Télécharger les données (JSON)",
@@ -4695,7 +4902,30 @@
     "weeklyLimitHint": "L'archive d'images peut être volumineuse : elle est donc limitée à une fois par semaine. Le téléchargement JSON est illimité.",
     "weeklyLimitError": "Les exportations complètes avec images sont limitées à une fois par semaine. Vous pourrez recommencer le {{date}}.",
     "exportFailed": "Échec de l'exportation",
-    "movingIn": "Vous arrivez d'une autre instance Cellarion ? <1>Importez une exportation de cave</1> pour recréer ici vos caves, bouteilles et images."
+    "movingIn": "Vous arrivez d'une autre instance Cellarion ? <1>Importez une exportation de cave</1> pour recréer ici vos caves, bouteilles et images.",
+    "bottles_one": "{{count}} bouteille",
+    "bottles_other": "{{count}} bouteilles",
+    "bottles_many": "{{count}} bouteilles",
+    "cellars_one": "{{count}} cave",
+    "cellars_other": "{{count}} caves",
+    "cellars_many": "{{count}} caves",
+    "maturityWindows_one": "{{count}} fenêtre de maturité",
+    "maturityWindows_other": "{{count}} fenêtres de maturité",
+    "maturityWindows_many": "{{count}} fenêtres de maturité",
+    "racks_one": "{{count}} casier",
+    "racks_other": "{{count}} casiers",
+    "racks_many": "{{count}} casiers",
+    "reviews_one": "{{count}} avis",
+    "reviews_other": "{{count}} avis",
+    "reviews_many": "{{count}} avis",
+    "summaryImages_one": "Votre {{count}} image",
+    "summaryImages_other": "{{count}} de vos images",
+    "summaryImages_many": "{{count}} de vos images",
+    "summaryImagesSize_one": "Votre {{count}} image (~{{size}})",
+    "summaryImagesSize_other": "{{count}} de vos images (~{{size}})",
+    "summaryImagesSize_many": "{{count}} de vos images (~{{size}})",
+    "summaryLine1": "{{cellars}} · {{bottles}} · {{racks}}",
+    "summaryReviewsMaturity": "{{reviews}} · {{windows}}"
   },
   "importBottles": {
     "title": "Importer des bouteilles",
@@ -4715,7 +4945,8 @@
       "oenoExport": "Oeno by Vintec",
       "generic": "CSV",
       "ploc": "Ploc",
-      "receipt": "Ticket de caisse"
+      "receipt": "Ticket de caisse",
+      "macave": "Ma Cave à Vins"
     },
     "receipt": {
       "title": "Scanner un ticket de caisse ou une commande",
@@ -4725,9 +4956,6 @@
       "choose": "Choisir des photos ou un PDF",
       "reading": "Lecture du ticket…",
       "defaultName": "Ticket de caisse",
-      "summary_one": "{{count}} bouteille issue de {{lines}} ligne du ticket",
-      "summary_other": "{{count}} bouteilles issues de {{lines}} lignes du ticket",
-      "summary_many": "{{count}} bouteilles issues de {{lines}} lignes du ticket",
       "skippedTitle_one": "{{count}} ligne écartée (pas du vin)",
       "skippedTitle_other": "{{count}} lignes écartées (pas du vin)",
       "skippedTitle_many": "{{count}} lignes écartées (pas du vin)",
@@ -4770,7 +4998,13 @@
         "generic": "Le ticket n'a pas pu être lu pour le moment. Veuillez réessayer."
       },
       "prepaymentOnOrderNote": "Il s'agit d'un reçu de prépaiement : le vin est payé mais pas encore remis, il sera donc importé comme en commande. Lorsque vous le récupérerez, marquez les bouteilles comme arrivées au lieu d'importer aussi le ticket de vente.",
-      "proformaOnOrderNote": "Il s'agit d'une facture pro forma : le vin est commandé mais pas livré, il sera donc importé comme en commande. À son arrivée, marquez les bouteilles comme arrivées au lieu d'importer aussi la facture définitive."
+      "proformaOnOrderNote": "Il s'agit d'une facture pro forma : le vin est commandé mais pas livré, il sera donc importé comme en commande. À son arrivée, marquez les bouteilles comme arrivées au lieu d'importer aussi la facture définitive.",
+      "lines_one": "{{count}} ligne",
+      "lines_other": "{{count}} lignes",
+      "lines_many": "{{count}} lignes",
+      "summary_one": "{{count}} bouteille issue de {{lines}} du ticket",
+      "summary_other": "{{count}} bouteilles issues de {{lines}} du ticket",
+      "summary_many": "{{count}} bouteilles issues de {{lines}} du ticket"
     },
     "status": {
       "exact": "Correspondance",
@@ -4805,7 +5039,6 @@
       "tooManyRowsTitle": "{{count}} lignes — plus qu'une seule importation ne peut en traiter.",
       "tooManyRows": "Les importations sont limitées à {{max}} lignes à la fois. Divisez le fichier et importez les parties une par une (le choix de destination s'applique par fichier), ou ignorez des lignes pendant la vérification — tout ce qui dépasse la limite est refusé à l'étape finale.",
       "ctTruncatedTitle": "Seulement 25 lignes trouvées — cette exportation est peut-être tronquée.",
-      "vintageMissing": "{{count}} lignes n'ont pas de millésime dans le fichier. Saisissez l'année quand vous la connaissez, ou laissez NM pour les vins non millésimés.",
       "priceNotRead": "Aucun prix n'a pu être lu dans la colonne « {{column}} » : ces bouteilles seraient donc importées sans prix. Nommez la colonne « Price », avec une colonne « Currency » séparée si vous le souhaitez, n'y mettez que des nombres, puis envoyez à nouveau le fichier.",
       "ctTruncated": "Cela ressemble à une exportation d'une seule page (exactement 25 lignes). Dans CellarTracker, choisissez « All wines » plutôt que « Only wines on this page » avant d'exporter, sinon votre importation risque de laisser de côté la majeure partie de votre cave.",
       "ctPendingSkipped_one": "{{count}} bouteille en attente (non livrée) n'a pas été importée : {{wines}}. Cellarion ne suit pas les bouteilles que vous n'avez pas encore reçues — réimportez-la après la livraison.",
@@ -4814,19 +5047,43 @@
       "noIdentitySkipped_one": "{{count}} ligne a été ignorée car elle n'a ni nom de vin ni producteur (généralement un scan d'étiquette raté).",
       "noIdentitySkipped_other": "{{count}} lignes ont été ignorées car elles n'ont ni nom de vin ni producteur (généralement des scans d'étiquette ratés).",
       "noIdentitySkipped_many": "{{count}} lignes ont été ignorées car elles n'ont ni nom de vin ni producteur (généralement des scans d'étiquette ratés).",
-      "extraFilesIgnored": "Seul le premier fichier a été utilisé — {{count}} autre(s) fichier(s) ignoré(s).",
-      "plocPlaced": "Ploc nous a indiqué l'emplacement exact de {{count}} bouteille(s), sur {{racks}} casier(s). Vérifiez les dimensions ci-dessous, puis importez.",
-      "plocHistory": "{{count}} bouteille(s) que vous avez déjà bue(s) seront importées comme historique de dégustation, avec leurs dates.",
       "plocNoCellars": "Aucun fichier des caves de Ploc n'a été inclus, donc rien n'a pu être placé dans un casier. Ajoutez-le et déposez à nouveau les fichiers pour conserver les positions de vos emplacements.",
       "plocNoHistory": "Aucun fichier des achats et consommations de Ploc n'a été inclus : les dates d'achat, les prix et l'historique de dégustation manquent donc. Ajoutez-le et déposez à nouveau les fichiers pour les récupérer.",
       "plocRatingScale": "Ploc n'indique pas l'échelle utilisée pour ses notes. Nous les avons lues sur {{scale}} — vérifiez-en quelques-unes après l'importation.",
       "plocDateOrder": "Ploc n'indique pas si ses dates sont au format jour/mois ou mois/jour, et rien dans votre fichier ne permet de trancher. Nous les avons lues comme jour/mois.",
-      "plocExtraSlots": "« {{wine}} » a {{slots}} emplacement(s) enregistré(s) mais seulement {{stock}} bouteille(s) en stock : les emplacements en trop ont donc été laissés vides.",
       "plocRackTooBig": "« {{rack}} » mesure {{rows}} x {{cols}}, plus que ce qu'autorise un casier Cellarion (20 x 20). Ses bouteilles seront importées sans position.",
-      "plocUnmatchedHistory": "{{count}} entrée(s) d'historique concernent des vins absents du fichier des vins et ont été ignorée(s).",
       "ctPendingOnOrder_one": "{{count}} bouteille encore en commande dans CellarTracker sera importée comme en commande : {{wines}}. Elle reste hors de votre cave jusqu'à ce que vous la marquiez comme arrivée.",
       "ctPendingOnOrder_other": "{{count}} bouteilles encore en commande dans CellarTracker seront importées comme en commande : {{wines}}. Elles restent hors de votre cave jusqu'à ce que vous les marquiez comme arrivées.",
-      "ctPendingOnOrder_many": "{{count}} bouteilles encore en commande dans CellarTracker seront importées comme en commande : {{wines}}. Elles restent hors de votre cave jusqu'à ce que vous les marquiez comme arrivées."
+      "ctPendingOnOrder_many": "{{count}} bouteilles encore en commande dans CellarTracker seront importées comme en commande : {{wines}}. Elles restent hors de votre cave jusqu'à ce que vous les marquiez comme arrivées.",
+      "bottles_one": "{{count}} bouteille",
+      "bottles_other": "{{count}} bouteilles",
+      "bottles_many": "{{count}} bouteilles",
+      "extraFilesIgnored_one": "Seul le premier fichier a été utilisé — {{count}} autre fichier a été ignoré.",
+      "extraFilesIgnored_other": "Seul le premier fichier a été utilisé — {{count}} autres fichiers ont été ignorés.",
+      "extraFilesIgnored_many": "Seul le premier fichier a été utilisé — {{count}} autres fichiers ont été ignorés.",
+      "plocExtraSlots": "« {{wine}} » compte {{slots}} au total, mais seulement {{stock}} en stock : les emplacements en trop ont donc été laissés vides.",
+      "plocHistory_one": "{{count}} bouteille que vous avez déjà bue sera importée comme historique de dégustation, avec sa date.",
+      "plocHistory_other": "{{count}} bouteilles que vous avez déjà bues seront importées comme historique de dégustation, avec leurs dates.",
+      "plocHistory_many": "{{count}} bouteilles que vous avez déjà bues seront importées comme historique de dégustation, avec leurs dates.",
+      "plocPlaced_one": "Ploc nous a indiqué l'emplacement exact de {{count}} bouteille, dans {{racks}}. Vérifiez les dimensions ci-dessous, puis importez.",
+      "plocPlaced_other": "Ploc nous a indiqué l'emplacement exact de {{count}} bouteilles, sur {{racks}}. Vérifiez les dimensions ci-dessous, puis importez.",
+      "plocPlaced_many": "Ploc nous a indiqué l'emplacement exact de {{count}} bouteilles, sur {{racks}}. Vérifiez les dimensions ci-dessous, puis importez.",
+      "plocUnmatchedHistory_one": "{{count}} entrée d'historique concerne un vin absent du fichier des vins et a été ignorée.",
+      "plocUnmatchedHistory_other": "{{count}} entrées d'historique concernent des vins absents du fichier des vins et ont été ignorées.",
+      "plocUnmatchedHistory_many": "{{count}} entrées d'historique concernent des vins absents du fichier des vins et ont été ignorées.",
+      "racks_one": "{{count}} casier",
+      "racks_other": "{{count}} casiers",
+      "racks_many": "{{count}} casiers",
+      "slots_one": "{{count}} emplacement",
+      "slots_other": "{{count}} emplacements",
+      "slots_many": "{{count}} emplacements",
+      "vintageMissing_one": "{{count}} ligne n'a pas de millésime dans le fichier. Saisissez l'année quand vous la connaissez, ou laissez NM pour un vin non millésimé.",
+      "vintageMissing_other": "{{count}} lignes n'ont pas de millésime dans le fichier. Saisissez l'année quand vous la connaissez, ou laissez NM pour les vins non millésimés.",
+      "vintageMissing_many": "{{count}} lignes n'ont pas de millésime dans le fichier. Saisissez l'année quand vous la connaissez, ou laissez NM pour les vins non millésimés.",
+      "maCaveConsumedNotImported": "Vins du fichier avec un nombre dans « {{column}} » : {{n}}. Les bouteilles que vous avez déjà bues ne sont pas ajoutées à votre historique de dégustation, car le fichier n'indique pas quand elles ont été bues.",
+      "maCaveNoneLeft": "Vins du fichier sans bouteille restante, donc non ajoutés : {{n}}.",
+      "maCavePhotos": "Importer aussi les photos vers lesquelles pointe votre fichier ({{n}}) et les partager publiquement dans le registre des vins. Elles sont copiées depuis Ma Cave à Vins sur vos bouteilles telles que vous les avez prises, arrière-plan compris.",
+      "maCavePhotosNeedFile": "Cette importation enregistrée ne peut pas récupérer les photos vers lesquelles pointe votre fichier ({{n}}) : les liens ne sont pas conservés dans une importation enregistrée. Pour les récupérer, recommencez avec le fichier."
     },
     "ctTables": {
       "list": "Table List",
@@ -4892,7 +5149,9 @@
       "encodingLine": "Encodage du fichier : {{encoding}}",
       "plocTitle": "Ploc",
       "plocDesc": "Ploc exporte plusieurs fichiers — sélectionnez-les tous en même temps. Le fichier des vins contient vos bouteilles, le fichier des caves leurs emplacements exacts, et le fichier des achats et consommations vos dates d'achat, vos prix et votre historique de dégustation.",
-      "dropHereMulti": "Déposez votre fichier ici ou cliquez pour parcourir — sélectionnez-en plusieurs à la fois pour une exportation Ploc"
+      "dropHereMulti": "Déposez votre fichier ici ou cliquez pour parcourir — sélectionnez-en plusieurs à la fois pour une exportation Ploc",
+      "maCaveDesc": "Le fichier exporté par l'application Ma Cave à Vins, tel quel. Ses noms de colonnes en allemand, anglais et français sont lus ; si les vôtres sont dans une autre langue, envoyez-nous un exemple et nous l'ajouterons.",
+      "maCaveTitle": "Ma Cave à Vins"
     },
     "wholeImport": {
       "title": "Pour chaque bouteille importée",
@@ -4919,9 +5178,7 @@
       "busiestShelf": ", jusqu'à {{n}} sur l'étagère la plus chargée",
       "busiestCell": ", jusqu'à {{n}} dans la case la plus chargée",
       "currentLayoutPrefix": "Disposition actuelle du casier utilisée :",
-      "modularLayout": "Modulaire ({{count}} modules)",
       "perCellShort": " × {{n}}/case",
-      "slotsSuffix": " — {{count}} emplacements",
       "reshapeNote": "Pour le remodeler, supprimez d'abord le casier depuis la page de la cave.",
       "capacityBelow": "La capacité ({{capacity}}) est inférieure à {{required}} bouteilles — les bouteilles en trop seront signalées comme non placées.",
       "oenoTypeWarning": "Les positions Oeno sont des <1>numéros d'étagère</1>, mais ce casier est de type <3>{{type}}</3> : les positions seront donc interprétées comme des numéros d'emplacement. Vos bouteilles risquent d'arriver au mauvais endroit. Supprimez le casier pour le recréer avec la disposition adaptée à Oeno.",
@@ -4953,7 +5210,13 @@
       "moduleRows": "Rangées du module",
       "moduleCols": "Colonnes du module",
       "capacityLine": "= {{count}} emplacements",
-      "tooSmallSuffix": " — trop petit pour {{count}} bouteilles"
+      "tooSmallSuffix": " — trop petit pour {{count}} bouteilles",
+      "modularLayout_one": "Modulaire ({{count}} module)",
+      "modularLayout_other": "Modulaire ({{count}} modules)",
+      "modularLayout_many": "Modulaire ({{count}} modules)",
+      "slotsSuffix_one": " — {{count}} emplacement",
+      "slotsSuffix_other": " — {{count}} emplacements",
+      "slotsSuffix_many": " — {{count}} emplacements"
     },
     "rackAutoMap": {
       "hint": "Des codes Location/Bin <1>CellarTracker</1> ont été détectés. Les emplacements dont le motif de bin est cohérent ont été convertis en casiers ci-dessous — vérifiez les dimensions détectées avant d'importer. Les bouteilles dont les codes de bin ne correspondent pas au motif conservent leur emplacement sous forme de texte.",
@@ -4967,9 +5230,6 @@
       "patternSequential": "Bins numérotés (147)",
       "patternGeneric": "Codes de bin",
       "patternWithDetail": "{{pattern}} — {{detail}}",
-      "detectedDims_one": "{{rows}} rangées × {{cols}} colonnes détectées d'après {{count}} code de bin",
-      "detectedDims_other": "{{rows}} rangées × {{cols}} colonnes détectées d'après {{count}} codes de bin",
-      "detectedDims_many": "{{rows}} rangées × {{cols}} colonnes détectées d'après {{count}} codes de bin",
       "detectedSeq_one": "numéros d'emplacement séquentiels détectés d'après {{count}} code de bin",
       "detectedSeq_other": "numéros d'emplacement séquentiels détectés d'après {{count}} codes de bin",
       "detectedSeq_many": "numéros d'emplacement séquentiels détectés d'après {{count}} codes de bin",
@@ -4981,7 +5241,16 @@
       "unparsed_many": "{{count}} bouteilles ont des codes de bin que nous n'avons pas su lire — elles conservent leur emplacement sous forme de texte",
       "keptAsText_one": "{{count}} bouteille dans {{locations}} n'a pas de motif de bin cohérent — elle conserve son emplacement sous forme de texte et ne sera pas placée dans un casier.",
       "keptAsText_other": "{{count}} bouteilles dans {{locations}} n'ont pas de motif de bin cohérent — elles conservent leur emplacement sous forme de texte et ne seront pas placées dans un casier.",
-      "keptAsText_many": "{{count}} bouteilles dans {{locations}} n'ont pas de motif de bin cohérent — elles conservent leur emplacement sous forme de texte et ne seront pas placées dans un casier."
+      "keptAsText_many": "{{count}} bouteilles dans {{locations}} n'ont pas de motif de bin cohérent — elles conservent leur emplacement sous forme de texte et ne seront pas placées dans un casier.",
+      "columns_one": "{{count}} colonne",
+      "columns_other": "{{count}} colonnes",
+      "columns_many": "{{count}} colonnes",
+      "detectedDims_one": "{{rows}} × {{cols}} détectées d'après {{count}} code de bin",
+      "detectedDims_other": "{{rows}} × {{cols}} détectées d'après {{count}} codes de bin",
+      "detectedDims_many": "{{rows}} × {{cols}} détectées d'après {{count}} codes de bin",
+      "rows_one": "{{count}} rangée",
+      "rows_other": "{{count}} rangées",
+      "rows_many": "{{count}} rangées"
     },
     "anchor": {
       "question": "Où se trouve l'emplacement 1 dans votre casier réel ?",
@@ -5091,14 +5360,16 @@
       "description_one": "{{count}} ligne a été rapprochée avec la méthode standard au lieu de l'IA.",
       "description_other": "{{count}} lignes ont été rapprochées avec la méthode standard au lieu de l'IA.",
       "description_many": "{{count}} lignes ont été rapprochées avec la méthode standard au lieu de l'IA.",
-      "usage": "{{used}} recherches IA utilisées sur {{max}} aujourd'hui.",
       "overrideActive": "Une limite temporairement plus élevée est active jusqu'au {{date}}.",
       "retryButton": "Relancer les recherches IA",
       "retrying": "Nouvelle tentative… ({{done}}/{{total}})",
       "requestButton": "Demander une limite plus élevée",
       "requesting": "Demande en cours…",
       "requested": "Demande envoyée — un administrateur va l'examiner.",
-      "requestError": "Impossible d'envoyer la demande. Veuillez réessayer."
+      "requestError": "Impossible d'envoyer la demande. Veuillez réessayer.",
+      "usage_one": "Recherches IA utilisées aujourd'hui : {{used}} sur {{count}}.",
+      "usage_other": "Recherches IA utilisées aujourd'hui : {{used}} sur {{count}}.",
+      "usage_many": "Recherches IA utilisées aujourd'hui : {{used}} sur {{count}}."
     },
     "progress": {
       "importing": "Importation des bouteilles dans votre cave...",
@@ -5118,9 +5389,7 @@
       "racksCreated_other": "Casiers créés",
       "racksCreated_many": "Casiers créés",
       "placedInRacks": "Placées dans des casiers",
-      "overflowSuffix": " ({{count}} dans des emplacements voisins)",
       "couldntPlace": "Impossible à placer",
-      "pendingIdentityNote": "{{n}} vin(s) n'ont pas pu être entièrement identifiés à partir de votre fichier — les bouteilles sont dans votre cave, et nos curateurs compléteront les détails.",
       "autoCreatedRacks": "Casiers créés automatiquement ({{count}})",
       "unplacedSummary": "Bouteilles qui n'ont pas pu être placées dans un casier ({{count}})",
       "unplacedRow": "Ligne {{row}} → casier <1>{{rack}}</1>",
@@ -5148,7 +5417,16 @@
       "downloadReport": "Télécharger le rapport (CSV)",
       "goToCellar": "Aller à la cave",
       "importMore": "Importer d'autres bouteilles",
-      "onOrder": "en commande"
+      "onOrder": "en commande",
+      "overflowSuffix_one": " ({{count}} dans un emplacement voisin)",
+      "overflowSuffix_other": " ({{count}} dans des emplacements voisins)",
+      "overflowSuffix_many": " ({{count}} dans des emplacements voisins)",
+      "pendingIdentityNote_one": "{{count}} vin n'a pas pu être entièrement identifié à partir de votre fichier — ses bouteilles sont dans votre cave, et nos curateurs compléteront les détails.",
+      "pendingIdentityNote_other": "{{count}} vins n'ont pas pu être entièrement identifiés à partir de votre fichier — les bouteilles sont dans votre cave, et nos curateurs compléteront les détails.",
+      "pendingIdentityNote_many": "{{count}} vins n'ont pas pu être entièrement identifiés à partir de votre fichier — les bouteilles sont dans votre cave, et nos curateurs compléteront les détails.",
+      "photosNotQueuedNote": "Les photos liées dans votre fichier n'ont pas pu être récupérées pour le moment ({{n}} ; il existe une limite quotidienne). Vous pouvez toujours les ajouter vous-même à ces bouteilles.",
+      "photosQueuedNote": "Jusqu'à {{n}} photos liées dans votre fichier sont ajoutées à vos bouteilles, l'une après l'autre. Une photo impossible à récupérer est ignorée.",
+      "uncheckedNote": "Nouveaux vins de votre fichier dans votre cave : {{n}}. Un curateur vérifie leurs détails avant que les autres membres puissent les voir."
     },
     "search": {
       "title": "Chercher dans la bibliothèque des vins",
@@ -5164,7 +5442,6 @@
     "pendingReview": "En attente de vérification",
     "draftWine": "Brouillon privé",
     "openBadge": "{{glasses}} v · {{days}} j",
-    "groupTooltip": "{{count}} bouteilles identiques — cliquez pour développer",
     "expandGroup": "Afficher les bouteilles de ce groupe",
     "yourWindow": "votre fenêtre",
     "yourWindowTooltip": "D'après votre propre fenêtre de dégustation pour cette bouteille",
@@ -5173,7 +5450,10 @@
     "reserved": "Réservée",
     "reservedUntil": "Réservée · {{year}}",
     "groupDrinkOne": "En boire une",
-    "drinkOneAria": "Boire une bouteille de ce vin"
+    "drinkOneAria": "Boire une bouteille de ce vin",
+    "groupTooltip_one": "{{count}} bouteille identique — cliquez pour développer",
+    "groupTooltip_other": "{{count}} bouteilles identiques — cliquez pour développer",
+    "groupTooltip_many": "{{count}} bouteilles identiques — cliquez pour développer"
   },
   "drinkOne": {
     "title": "Quelle bouteille ?",
@@ -5497,7 +5777,6 @@
     "none": "Aucun brouillon. Quand vous ajoutez une bouteille d'un vin que le registre ne connaît pas, vous pouvez d'abord le garder comme brouillon privé.",
     "publishSelected": "Publier la sélection ({{count}})",
     "select": "Sélectionner {{name}}",
-    "bottleCount": "{{count}} bouteille(s)",
     "autoPublishes": "publication automatique le {{date}}",
     "recentlyDeleted_one": "{{count}} dans Récemment supprimées",
     "recentlyDeleted_other": "{{count}} dans Récemment supprimées",
@@ -5509,7 +5788,10 @@
     "rowSimilar": "Des vins similaires existent — choisissez",
     "rowAttached": "Bouteilles rattachées à {{wine}}",
     "deleteConfirm": "Supprimer ce brouillon vide ?",
-    "backToCellars": "← Retour à mes caves"
+    "backToCellars": "← Retour à mes caves",
+    "bottleCount_one": "{{count}} bouteille",
+    "bottleCount_other": "{{count}} bouteilles",
+    "bottleCount_many": "{{count}} bouteilles"
   },
   "wineColour": {
     "combined": {
@@ -5610,7 +5892,6 @@
     "noSecondDimension": "— pas de deuxième dimension —",
     "count": "Bouteilles",
     "currencyNote": "Montants convertis en {{code}}",
-    "unconvertible": "{{n}} ligne(s) sans taux de change, exclue(s)",
     "noRates": "aucun taux de change disponible ; les mesures monétaires sont vides",
     "bucketsCapped": "Affichage des {{n}} premiers groupes — affinez le périmètre ou les filtres pour voir le reste",
     "oneDimOnly": "Une seule dimension",
@@ -5691,7 +5972,10 @@
       "myRating": "ma note",
       "consumedRating": "note à la dégustation"
     },
-    "statisticsLink": "Votre collection en un coup d'œil : Statistiques →"
+    "statisticsLink": "Votre collection en un coup d'œil : Statistiques →",
+    "unconvertible_one": "{{count}} ligne sans taux de change, exclue",
+    "unconvertible_other": "{{count}} lignes sans taux de change, exclues",
+    "unconvertible_many": "{{count}} lignes sans taux de change, exclues"
   },
   "imageActions": {
     "deleteTitle": "Supprimer cette photo ?",
@@ -5718,7 +6002,23 @@
     "transferHint": "Vous pouvez aussi céder entièrement une cave : « Rendre propriétaire » la transfère à cette personne, avec ses bouteilles et ses casiers. Vous restez éditeur — mais vous ne pourrez pas la reprendre.",
     "transferWarning": "Vous ne pourrez pas annuler cela vous-même — ensuite, seul le nouveau propriétaire pourra vous la rendre. Exportez d'abord une copie si vous voulez garder votre propre trace de cette cave.",
     "transferExportLink": "Exporter cette cave",
-    "transferCancel": "Annuler"
+    "transferCancel": "Annuler",
+    "add": "Ajouter",
+    "addByEmail": "Ajouter une personne par e-mail",
+    "addFailed": "Impossible d'ajouter cette personne.",
+    "added": "Membre ajouté.",
+    "adding": "Ajout…",
+    "editorHint": "peut aussi ajouter et retirer des bouteilles.",
+    "empty": "Pas encore partagée.",
+    "invited": "Invitation envoyée à {{email}}. La cave sera partagée lorsque cette personne rejoindra Cellarion.",
+    "remove": "Retirer",
+    "removeFailed": "Impossible de retirer cette personne.",
+    "removeLabel": "Retirer {{name}}",
+    "roleFailed": "Impossible de changer le rôle.",
+    "sharedWith": "Partagée avec",
+    "title": "Partager « {{name}} »",
+    "transferLabel": "Rendre {{name}} propriétaire de cette cave",
+    "viewerHint": "peut parcourir les bouteilles et les casiers."
   },
   "offline": {
     "bannerSavedToday": "Hors ligne — affichage de votre cave telle qu'enregistrée à {{time}}",
@@ -5894,6 +6194,11 @@
         "name": "Fenêtre de dégustation en frise",
         "description": "Visualisez la fenêtre de dégustation d'un vin sur une seule barre — jeunesse, apogée et fin d'apogée — avec un repère sur l'année en cours, pour voir d'un coup d'œil où en est le vin. Les années exactes restent indiquées en dessous.",
         "where": "Sur la page d'une bouteille et sur celle d'un millésime, sous Garde et maturité."
+      },
+      "wallRack": {
+        "description": "Dessinez tout un mur de rangement comme un seul casier. Le mur est une grille de cases, et chaque module contient ce que contient le vôtre : un X de quatre triangles, une diagonale, une grille d'emplacements individuels, des tablettes, un compartiment ouvert ou un placard fermé. Un module peut faire plusieurs cases de large ou de haut.",
+        "name": "Un mur construit avec des modules",
+        "where": "Sur la page Casiers d'une cave : choisissez Nouveau casier et le type Mur."
       }
     }
   },
@@ -6063,5 +6368,89 @@
     "action": "Ajouter à la cave",
     "pickTitle": "Ajouter à quelle cave ?",
     "loadError": "Impossible de charger vos caves. Veuillez réessayer."
+  },
+  "accessDenied": {
+    "admin": "Vous devez disposer des droits d'administrateur pour accéder à cette page.",
+    "moderator": "Vous devez disposer des droits de modérateur (ou d'administrateur) pour accéder à cette page.",
+    "somm": "Vous devez disposer des droits de sommelier (ou d'administrateur) pour accéder à cette page.",
+    "title": "Accès refusé"
+  },
+  "cellarColor": {
+    "color": "Couleur {{color}}",
+    "none": "Aucune couleur"
+  },
+  "imageCarousel": {
+    "alt": "Bouteille de vin",
+    "delete": "Supprimer cette photo",
+    "goTo": "Aller à l'image {{n}}",
+    "next": "Image suivante",
+    "previous": "Image précédente",
+    "report": "Signaler cette photo"
+  },
+  "legalLinks": {
+    "privacy": "Confidentialité",
+    "terms": "Conditions du registre"
+  },
+  "rating": {
+    "changeScale": "Changer d'échelle de notation",
+    "inputLabel": "Note ({{min}}–{{max}})",
+    "recordedAs": "Note enregistrée en {{scale}}",
+    "yourScale": "Votre échelle : {{scale}}"
+  },
+  "ratingScales": {
+    "davis": "Davis 20 points",
+    "parker": "Parker 100 points",
+    "star": "Note en étoiles"
+  },
+  "volumeUnits": {
+    "litre": "L",
+    "millilitre": "ml"
+  },
+  "wineReference": {
+    "viewDetails": "Voir les détails du vin"
+  },
+  "curatorQuestions": {
+    "allLink": "Toutes les questions des curateurs",
+    "answeredTitle": "Répondues",
+    "empty": "Aucune question des curateurs pour le moment.",
+    "intro": "Quand la fiche d'un vin a besoin d'une information que seule l'étiquette peut donner, les curateurs interrogent ses propriétaires. Chaque question ne peut recevoir qu'une réponse.",
+    "introNoCellar": "Si vous vous souvenez de l'étiquette, ou si vous en avez une photo, vous pouvez répondre ici. Répondre est facultatif ; seuls les curateurs du registre voient votre réponse.",
+    "loadError": "Impossible de charger vos questions.",
+    "noCellar": "Dans aucune de vos caves",
+    "openBottle": "Voir la bouteille",
+    "title": "Questions des curateurs",
+    "waitingTitle": "En attente de votre réponse"
+  },
+  "places": {
+    "bin": "{{box}} · {{n}}",
+    "inRack": "{{rack}} · {{place}}",
+    "pile": "{{box}} {{section}} · {{n}}",
+    "row": "{{box}} · rangée {{row}}, {{n}}",
+    "sectionBottom": "bas",
+    "sectionLeft": "gauche",
+    "sectionLower": "bas",
+    "sectionRight": "droite",
+    "sectionTop": "haut",
+    "sectionUpper": "haut",
+    "shelf": "{{box}} · tablette {{row}}, {{n}}"
+  },
+  "sweetness": {
+    "band": {
+      "brut": "Brut",
+      "brut-nature": "Brut nature",
+      "demi-sec": "Demi-sec",
+      "doux": "Doux",
+      "dry": "Sec",
+      "extra-brut": "Extra brut",
+      "extra-dry": "Extra-sec",
+      "medium-sweet": "Moelleux",
+      "off-dry": "Demi-sec",
+      "sec": "Sec",
+      "sweet": "Doux"
+    },
+    "scale": {
+      "sparkling": "Vin effervescent",
+      "still": "Vin tranquille"
+    }
   }
 }

@@ -48,13 +48,13 @@ export default function ImportParseWarnings({ importWarnings, parsedItems, setIm
           {w.code === 'vintage-missing' && t('importBottles.warnings.vintageMissing', { count: w.count })}
           {w.code === 'price-not-read' && t('importBottles.warnings.priceNotRead', { column: w.column })}
           {w.code === 'extra-files-ignored' && t('importBottles.warnings.extraFilesIgnored', { count: w.count })}
-          {w.code === 'ploc-placed' && t('importBottles.warnings.plocPlaced', { count: w.count, racks: w.racks })}
+          {w.code === 'ploc-placed' && t('importBottles.warnings.plocPlaced', { count: w.count, racks: t('importBottles.warnings.racks', { count: w.racks }) })}
           {w.code === 'ploc-history' && t('importBottles.warnings.plocHistory', { count: w.count })}
           {w.code === 'ploc-no-cellars' && t('importBottles.warnings.plocNoCellars')}
           {w.code === 'ploc-no-history' && t('importBottles.warnings.plocNoHistory')}
           {w.code === 'ploc-rating-scale' && t('importBottles.warnings.plocRatingScale', { scale: w.scale })}
           {w.code === 'ploc-date-order-assumed' && t('importBottles.warnings.plocDateOrder')}
-          {w.code === 'ploc-extra-slots' && t('importBottles.warnings.plocExtraSlots', { wine: w.wine, slots: w.slots, stock: w.stock })}
+          {w.code === 'ploc-extra-slots' && t('importBottles.warnings.plocExtraSlots', { wine: w.wine, slots: t('importBottles.warnings.slots', { count: w.slots }), stock: t('importBottles.warnings.bottles', { count: w.stock }) })}
           {w.code === 'ploc-rack-too-big' && t('importBottles.warnings.plocRackTooBig', { rack: w.rack, rows: w.rows, cols: w.cols })}
           {w.code === 'ploc-unmatched-history' && t('importBottles.warnings.plocUnmatchedHistory', { count: w.count })}
           {w.code === 'macave-consumed-not-imported' && t('importBottles.warnings.maCaveConsumedNotImported', { n: w.count, column: w.column })}

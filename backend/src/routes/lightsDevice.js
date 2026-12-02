@@ -198,8 +198,9 @@ function parseStatus(body) {
 
 // POST /api/lights/status — what the device is: firmware, strips, power
 // budget, Wi-Fi signal. No audit row: it is the device describing itself,
-// like a climate reading, and a device may report every few minutes. No
-// address of the device is kept.
+// like a climate reading, and a device may report every few minutes. The
+// report stores no address of the device; where its requests come from is in
+// the daily token.used audit row (middleware/apiTokenAuth.js), as for any token.
 router.post('/status', ...device(statusLimiter), asyncHandler(async (req, res) => {
   const { set, problems } = parseStatus(req.body);
   if (problems.length) return res.status(400).json(errorBody('lights_status_invalid', { problems }));

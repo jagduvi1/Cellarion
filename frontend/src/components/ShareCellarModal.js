@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { transferCellarOwnership } from '../api/cellars';
 import { useDialogA11y } from '../utils/useDialogA11y';
+import { messageForResponse } from '../utils/friendlyError';
 import './ShareCellarModal.css';
 
 function ShareCellarModal({ cellarId, cellarName, onClose }) {
@@ -49,18 +50,19 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
       const data = await res.json();
       if (res.ok || (res.status === 202 && data.invited)) {
         if (data.invited) {
+          // The server's message is English; say the same in the person's language.
+          setSuccess(t('shareCellar.invited', { email: email.trim() }));
           setEmail('');
-          setSuccess(data.message);
         } else {
           setMembers(data.members);
           setEmail('');
-          setSuccess('Member added successfully.');
+          setSuccess(t('shareCellar.added', 'Member added.'));
         }
       } else {
-        setError(data.error || 'Failed to add member');
+        setError(messageForResponse(res, data, t('shareCellar.addFailed', 'Could not add this person.'), t));
       }
     } catch {
-      setError('Network error');
+      setError(t('errors.network', 'Cellarion could not be reached. Check your connection and try again.'));
     } finally {
       setAdding(false);
     }
@@ -76,9 +78,9 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
       });
       const data = await res.json();
       if (res.ok) setMembers(data.members);
-      else setError(data.error || 'Failed to update role');
+      else setError(messageForResponse(res, data, t('shareCellar.roleFailed', 'Could not change the role.'), t));
     } catch {
-      setError('Network error');
+      setError(t('errors.network', 'Cellarion could not be reached. Check your connection and try again.'));
     }
   };
 
@@ -91,11 +93,11 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
       if (res.ok) {
         setMembers(prev => prev.filter(m => m.user._id !== userId));
       } else {
-        const data = await res.json();
-        setError(data.error || 'Failed to remove member');
+        const data = await res.json().catch(() => ({}));
+        setError(messageForResponse(res, data, t('shareCellar.removeFailed', 'Could not remove this person.'), t));
       }
     } catch {
-      setError('Network error');
+      setError(t('errors.network', 'Cellarion could not be reached. Check your connection and try again.'));
     }
   };
 
@@ -106,7 +108,7 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
       const res = await transferCellarOwnership(apiFetch, cellarId, userId);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || t('shareCellar.transferFailed', 'Failed to transfer ownership'));
+        setError(messageForResponse(res, data, t('shareCellar.transferFailed', 'Failed to transfer ownership'), t));
         return;
       }
       // Ownership is gone, so this modal's own controls no longer apply to us.
@@ -125,15 +127,15 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="share-modal" onClick={e => e.stopPropagation()} ref={boxRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="share-modal-header">
-          <h2 id={titleId}>Share "{cellarName}"</h2>
-          <button className="modal-close-btn" onClick={onClose} aria-label="Close">{'\u2715'}</button>
+          <h2 id={titleId}>{t('shareCellar.title', 'Share "{{name}}"', { name: cellarName })}</h2>
+          <button className="modal-close-btn" onClick={onClose} aria-label={t('common.close', 'Close')}>{'\u2715'}</button>
         </div>
 
         {error && <div className="alert alert-error">{error}</div>}
         {success && <div className="alert alert-success">{success}</div>}
 
         <form onSubmit={handleAdd} className="share-add-form">
-          <label className="share-form-label">Add a person by email</label>
+          <label className="share-form-label">{t('shareCellar.addByEmail', 'Add a person by email')}</label>
           <div className="share-input-row">
             <input
               type="email"
@@ -148,16 +150,16 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
               value={role}
               onChange={e => setRole(e.target.value)}
             >
-              <option value="viewer">Viewer</option>
-              <option value="editor">Editor</option>
+              <option value="viewer">{t('roles.viewer', 'Viewer')}</option>
+              <option value="editor">{t('roles.editor', 'Editor')}</option>
             </select>
             <button type="submit" className="btn btn-primary" disabled={adding}>
-              {adding ? 'Adding\u2026' : 'Add'}
+              {adding ? t('shareCellar.adding', 'Adding…') : t('shareCellar.add', 'Add')}
             </button>
           </div>
           <p className="share-role-hint">
-            <strong>Viewer</strong> — can browse bottles and racks.{' '}
-            <strong>Editor</strong> — can also add and remove bottles.
+            <strong>{t('roles.viewer', 'Viewer')}</strong> — {t('shareCellar.viewerHint', 'can browse bottles and racks.')}{' '}
+            <strong>{t('roles.editor', 'Editor')}</strong> — {t('shareCellar.editorHint', 'can also add and remove bottles.')}
           </p>
           <p className="share-role-hint">
             {t('shareCellar.transferHint',
@@ -167,7 +169,7 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
 
         {members.length > 0 && (
           <div className="share-members">
-            <h3 className="share-members-title">Shared with</h3>
+            <h3 className="share-members-title">{t('shareCellar.sharedWith', 'Shared with')}</h3>
             <ul className="share-members-list">
               {members.map(m => (
                 <li key={m.user._id} className="share-member-item">
@@ -181,15 +183,15 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
                       value={m.role}
                       onChange={e => handleRoleChange(m.user._id, e.target.value)}
                     >
-                      <option value="viewer">Viewer</option>
-                      <option value="editor">Editor</option>
+                      <option value="viewer">{t('roles.viewer', 'Viewer')}</option>
+                      <option value="editor">{t('roles.editor', 'Editor')}</option>
                     </select>
                     <button
                       className="btn-remove-member"
                       onClick={() => handleRemove(m.user._id)}
-                      aria-label={`Remove ${m.user.username}`}
+                      aria-label={t('shareCellar.removeLabel', 'Remove {{name}}', { name: m.user.username })}
                     >
-                      Remove
+                      {t('shareCellar.remove', 'Remove')}
                     </button>
                     {confirmTransfer === m.user._id ? (
                       <div className="share-transfer-confirm">
@@ -224,7 +226,7 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
                       <button
                         className="btn-transfer-owner"
                         onClick={() => setConfirmTransfer(m.user._id)}
-                        aria-label={`Make ${m.user.username} the owner of this cellar`}
+                        aria-label={t('shareCellar.transferLabel', 'Make {{name}} the owner of this cellar', { name: m.user.username })}
                       >
                         {t('shareCellar.transfer', 'Make owner')}
                       </button>
@@ -237,7 +239,7 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
         )}
 
         {members.length === 0 && (
-          <p className="share-empty">Not shared with anyone yet.</p>
+          <p className="share-empty">{t('shareCellar.empty', 'Not shared with anyone yet.')}</p>
         )}
       </div>
     </div>

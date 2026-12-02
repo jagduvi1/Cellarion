@@ -329,8 +329,8 @@ export default function LandingPage({ pageLanguage = 'en' }) {
             {/* Help is public: the one way in for a visitor deciding whether
                 to sign up (the menus that link it are for members). */}
             <Link to="/help">{t('landing.footerHelp', 'Help')}</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/terms">Registry terms</Link>
+            <Link to="/privacy">{t('legalLinks.privacy', 'Privacy')}</Link>
+            <Link to="/terms">{t('legalLinks.terms', 'Registry terms')}</Link>
             {contactEmail && (
               <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
             )}

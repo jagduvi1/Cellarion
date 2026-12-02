@@ -220,9 +220,10 @@ export default function ArrangeModal({ rack, onPreview, onApply, onClose }) {
           ) : (
             <>
               <p className="arrange-summary">
-                {t('arrange.summary', '{{count}} bottles change place ({{moves}} moves):', {
+                {t('arrange.summary', '{{bottles}} change place ({{moves}}):', {
                   count: changeCount,
-                  moves: changeCount,
+                  bottles: t('arrange.bottles', '{{count}} bottles', { count: changeCount }),
+                  moves: t('arrange.moves', '{{count}} moves', { count: changeCount }),
                 })}
               </p>
               {changesTable(plan.changes)}

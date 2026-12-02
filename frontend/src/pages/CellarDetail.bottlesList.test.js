@@ -137,7 +137,7 @@ describe('the list view, as the page opens', () => {
 describe('the card view', () => {
   test('the view buttons lose the two list-only ones, and the cards are told', async () => {
     const list = await renderList();
-    fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'cellarDetail.cardView' }));
 
     expect(list.toolbar()).toMatchSnapshot('view buttons');
     expect(list.cards()).toMatchSnapshot('cards');

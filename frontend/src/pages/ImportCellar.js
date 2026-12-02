@@ -152,7 +152,7 @@ function ImportCellar() {
                 {r.mode === 'overwrite' ? t('importCellar.modeReplaced') : t('importCellar.modeCreated')}
               </span>
               <ul style={{ marginTop: '0.5rem' }}>
-                <li>{t('importCellar.resultBottlesRacks', { bottles: r.bottlesCreated, racks: r.racksCreated })}{r.layoutImported ? t('importCellar.resultLayoutSuffix') : ''}</li>
+                <li>{t('importCellar.resultBottlesRacks', { bottles: t('importCellar.bottles', { count: r.bottlesCreated }), racks: t('importCellar.racks', { count: r.racksCreated }) })}{r.layoutImported ? t('importCellar.resultLayoutSuffix') : ''}</li>
                 <li>{t('importCellar.resultImagesAdded', { count: r.imagesAttached })}{r.imagesDeduped ? t('importCellar.resultImagesDeduped', { count: r.imagesDeduped }) : ''}</li>
                 {r.reviewsCreated ? <li>{t('importCellar.resultReviews', { count: r.reviewsCreated })}</li> : null}
                 {r.maturityCreated ? <li>{t('importCellar.resultMaturity', { count: r.maturityCreated })}</li> : null}
@@ -213,7 +213,7 @@ function ImportCellar() {
                     onChange={e => setNames(prev => ({ ...prev, [r.sourceName]: e.target.value }))}
                   />
                   <div className="settings-hint" style={{ marginTop: '0.35rem' }}>
-                    {t('importCellar.statsBottlesRacks', { bottles: r.bottleCount, racks: r.rackCount })}{r.imageCount ? t('importCellar.statsImages', { count: r.imageCount }) : ''}{r.maturityCount ? t('importCellar.statsMaturity', { count: r.maturityCount }) : ''}
+                    {t('importCellar.statsBottlesRacks', { bottles: t('importCellar.bottles', { count: r.bottleCount }), racks: t('importCellar.racks', { count: r.rackCount }) })}{r.imageCount ? t('importCellar.statsImages', { count: r.imageCount }) : ''}{r.maturityCount ? t('importCellar.statsMaturity', { count: r.maturityCount }) : ''}
                   </div>
                   {r.dup && <div className="alert alert-error" style={{ marginTop: '0.5rem' }}>{t('importCellar.dupTargetName')}</div>}
                   {r.willOverwrite ? (

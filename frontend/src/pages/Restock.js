@@ -348,7 +348,7 @@ function RestockCard({ item, t, onDismiss }) {
         <span className="restock-card__runway">
           {item.monthsRemaining === 0
             ? t('restock.outOfStock', 'Out of stock')
-            : t('restock.monthsSupply', '~{{months}} months supply', { months: item.monthsRemaining })}
+            : t('restock.monthsSupply', "~{{count}} months' supply", { count: item.monthsRemaining })}
         </span>
       </div>
     </div>

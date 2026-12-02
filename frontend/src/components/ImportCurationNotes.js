@@ -33,7 +33,7 @@ export default function ImportCurationNotes({ result }) {
           {/* `n`, not `count`: passing i18next's magic `count` would demand a
               plural-suffix key pair, which this codebase's i18n workflow keeps
               out of feature PRs. */}
-          {t('importBottles.done.pendingIdentityNote', { n: incomplete })}
+          {t('importBottles.done.pendingIdentityNote', { count: incomplete })}
         </p>
       )}
       {unchecked > 0 && (

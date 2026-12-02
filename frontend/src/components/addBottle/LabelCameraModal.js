@@ -17,7 +17,7 @@ export default function LabelCameraModal({
             {labelCam.error ? (
               <div className="camera-error-overlay">
                 <p>{labelCam.error}</p>
-                <button type="button" className="btn btn-secondary" onClick={closeCamera}>Close</button>
+                <button type="button" className="btn btn-secondary" onClick={closeCamera}>{t('common.close', 'Close')}</button>
               </div>
             ) : (
               <>
@@ -41,14 +41,14 @@ export default function LabelCameraModal({
                       </p>
                     </div>
                     <div className="camera-controls">
-                      <button type="button" className="camera-btn camera-btn-close" onClick={closeCamera} aria-label="Close camera">✕</button>
+                      <button type="button" className="camera-btn camera-btn-close" onClick={closeCamera} aria-label={t('addBottle.closeCamera', 'Close camera')}>✕</button>
                       {/* No shutter in barcode-only mode: nothing is photographed. */}
                       {!barcodeMode && (
-                        <button type="button" className="camera-btn camera-btn-capture" onClick={captureLabelPhoto} aria-label="Scan label">
+                        <button type="button" className="camera-btn camera-btn-capture" onClick={captureLabelPhoto} aria-label={t('addBottle.scanLabel', 'Scan label')}>
                           <span className="capture-ring" aria-hidden="true"></span>
                         </button>
                       )}
-                      <button type="button" className="camera-btn camera-btn-switch" onClick={() => setLabelFacing(f => f === 'environment' ? 'user' : 'environment')} aria-label="Switch camera">⟲</button>
+                      <button type="button" className="camera-btn camera-btn-switch" onClick={() => setLabelFacing(f => f === 'environment' ? 'user' : 'environment')} aria-label={t('addBottle.switchCamera', 'Switch camera')}>⟲</button>
                     </div>
                   </>
                 )}

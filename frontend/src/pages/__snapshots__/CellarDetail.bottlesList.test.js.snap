@@ -787,7 +787,7 @@ exports[`the card view > the view buttons lose the two list-only ones, and the c
     </button>
   </div>
   <button
-    aria-label="List view"
+    aria-label="cellarDetail.listView"
     aria-pressed="false"
     class="view-toggle-btn "
   >
@@ -841,7 +841,7 @@ exports[`the card view > the view buttons lose the two list-only ones, and the c
     </svg>
   </button>
   <button
-    aria-label="Card view"
+    aria-label="cellarDetail.cardView"
     aria-pressed="true"
     class="view-toggle-btn active"
   >
@@ -1146,7 +1146,7 @@ exports[`the list view, as the page opens > "Show on cards" opens its menu of de
     </svg>
   </button>
   <button
-    aria-label="List view"
+    aria-label="cellarDetail.listView"
     aria-pressed="true"
     class="view-toggle-btn active"
   >
@@ -1200,7 +1200,7 @@ exports[`the list view, as the page opens > "Show on cards" opens its menu of de
     </svg>
   </button>
   <button
-    aria-label="Card view"
+    aria-label="cellarDetail.cardView"
     aria-pressed="false"
     class="view-toggle-btn "
   >
@@ -1584,7 +1584,7 @@ exports[`the list view, as the page opens > the view buttons, the cards and "loa
     </svg>
   </button>
   <button
-    aria-label="List view"
+    aria-label="cellarDetail.listView"
     aria-pressed="true"
     class="view-toggle-btn active"
   >
@@ -1638,7 +1638,7 @@ exports[`the list view, as the page opens > the view buttons, the cards and "loa
     </svg>
   </button>
   <button
-    aria-label="Card view"
+    aria-label="cellarDetail.cardView"
     aria-pressed="false"
     class="view-toggle-btn "
   >

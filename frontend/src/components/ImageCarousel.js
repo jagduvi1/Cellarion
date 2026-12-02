@@ -44,7 +44,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
       <div className="carousel-viewport">
         <AuthImage
           src={fullSrc}
-          alt="Wine bottle"
+          alt={t('imageCarousel.alt', 'Wine bottle')}
           className="carousel-image"
           onError={(e) => { e.target.style.display = 'none'; }}
         />
@@ -86,8 +86,8 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
                 type="button"
                 className={actionClass}
                 onClick={() => onDelete(currentImage)}
-                aria-label="Delete this photo"
-                title="Delete this photo"
+                aria-label={t('imageCarousel.delete', 'Delete this photo')}
+                title={t('imageCarousel.delete', 'Delete this photo')}
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
@@ -101,8 +101,8 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
               type="button"
               className={actionClass}
               onClick={() => onReport(currentImage)}
-              aria-label="Report this photo"
-              title="Report this photo"
+              aria-label={t('imageCarousel.report', 'Report this photo')}
+              title={t('imageCarousel.report', 'Report this photo')}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" />
@@ -126,10 +126,10 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
 
       {images.length > 1 && (
         <>
-          <button className="carousel-btn carousel-prev" onClick={goToPrev} type="button" aria-label="Previous image">
+          <button className="carousel-btn carousel-prev" onClick={goToPrev} type="button" aria-label={t('imageCarousel.previous', 'Previous image')}>
             ‹
           </button>
-          <button className="carousel-btn carousel-next" onClick={goToNext} type="button" aria-label="Next image">
+          <button className="carousel-btn carousel-next" onClick={goToNext} type="button" aria-label={t('imageCarousel.next', 'Next image')}>
             ›
           </button>
           <div className="carousel-dots">
@@ -139,7 +139,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
                 type="button"
                 className={`carousel-dot ${i === index ? 'active' : ''} ${defaultImageId && img._id === defaultImageId ? 'is-default' : ''}`}
                 onClick={() => setCurrentIndex(i)}
-                aria-label={`Go to image ${i + 1}`}
+                aria-label={t('imageCarousel.goTo', 'Go to image {{n}}', { n: i + 1 })}
                 aria-current={i === index ? 'true' : undefined}
               />
             ))}
