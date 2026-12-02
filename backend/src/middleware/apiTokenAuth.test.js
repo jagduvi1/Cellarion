@@ -396,6 +396,31 @@ describe('classifyRequest: the documented reads, and the ones on their way out',
     expect(classifyRequest(READ, 'GET', '/api/stats/overview', SUNSET.getTime() + 1)).toBe('allowed');
   });
 
+  test('a cellar\'s lights take a signed-in session only: no token reaches them, also not through the deprecated cellar reads', () => {
+    jest.useFakeTimers({ now: BEFORE_SUNSET });
+    try {
+      const lights = [
+        ['GET', `/api/cellars/${oid}/lights`],
+        ['GET', `/api/cellars/${oid}/lights/`],
+        ['GET', `/api/cellars/${oid}/Lights`],
+        ['POST', `/api/cellars/${oid}/lights/scene`],
+        ['HEAD', `/api/cellars/${oid}/lights`],
+      ];
+      for (const scopes of [READ, ['write'], ['consume'], ['read', 'consume', 'write'], ['lights'], ['climate']]) {
+        for (const [method, path] of lights) {
+          expect([scopes, method, path, classifyRequest(scopes, method, path)]).toEqual([scopes, method, path, 'denied']);
+        }
+      }
+      // The other cellar reads on their way out still answer until the sunset.
+      for (const path of [`/api/cellars/${oid}`, `/api/cellars/${oid}/statistics`, `/api/cellars/${oid}/lightsx`]) {
+        expect([path, classifyRequest(READ, 'GET', path)]).toEqual([path, 'deprecated']);
+      }
+      expect(classifyRequest(READ, 'GET', '/api/cellars')).toBe('allowed');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('what was never reachable stays denied', () => {
     expect(classifyRequest(READ, 'GET', `/api/cellars/${oid}/members`)).toBe('denied');
     expect(classifyRequest(READ, 'GET', `/api/cellars/${oid}/audit`)).toBe('denied');
@@ -483,6 +508,23 @@ describe('authenticateApiToken', () => {
     const documented = await run('/api/stats', '/overview');
     expect(documented.handlers.finish).toBeUndefined();
     expect(markTokenDeprecatedUse).not.toHaveBeenCalled();
+  });
+
+  test('a cellar\'s lights, as the router mounted at /api/cellars/:id/lights sees them: read and write tokens → 403, nothing reached', async () => {
+    jest.useFakeTimers({ now: BEFORE_SUNSET });
+    const oid = 'a'.repeat(24);
+    for (const [scopes, method, path] of [[['read'], 'GET', '/'], [['write'], 'POST', '/scene'], [['read', 'write'], 'POST', '/scene']]) {
+      ApiToken.findOne.mockResolvedValue(activeToken({ scopes }));
+      User.findById.mockReturnValue(selectable(activeUser()));
+      const res = { ...mockRes(), setHeader: jest.fn(), on: jest.fn() };
+      const next = jest.fn();
+      await authenticateApiToken(mockReq(method, `/api/cellars/${oid}/lights`, path), res, next, RAW);
+      expect([scopes, method, res.status.mock.calls[0]?.[0]]).toEqual([scopes, method, 403]);
+      expect(res.json).toHaveBeenCalledWith({ error: 'API token scope insufficient for this request' });
+      expect(res.setHeader).not.toHaveBeenCalled(); // refused, not answered as deprecated
+      expect(next).not.toHaveBeenCalled();
+    }
+    jest.useRealTimers();
   });
 
   test('unknown or revoked token → 401 (findOne filters revokedAt null)', async () => {
