@@ -30,6 +30,7 @@ const { escapeRegex } = require('../utils/sanitize');
 const { redactUrlCredentials } = require('../utils/redactUrl');
 const { coerceStringQuery } = require('../utils/validation');
 const asyncHandler = require('../utils/asyncHandler');
+const { describeMail } = require('../services/mailTransport');
 const { AI_TEXT_LANGUAGES, normalizeAiTextLanguage } = require('../utils/profileLanguage');
 const { PROMPT_MAX_LENGTHS, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 
@@ -239,12 +240,8 @@ router.get('/services', async (req, res) => {
     provider: embeddingProviderName(),
   };
 
-  // Mailgun (configured?)
-  results.mailgun = {
-    configured: !!(process.env.MAILGUN_API_KEY && process.env.MAILGUN_DOMAIN),
-    domain: process.env.MAILGUN_DOMAIN || null,
-    from: process.env.MAILGUN_FROM || null,
-  };
+  // Email: which provider sends (SMTP or Mailgun), where to, and from which address
+  results.email = describeMail();
 
   res.json(results);
 });

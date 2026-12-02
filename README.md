@@ -422,7 +422,8 @@ Copy `.env.example` to `.env` — **it is fully commented and is the authoritati
 | `ANTHROPIC_API_KEY` | No | — | Enables label scanning and AI cellar chat ([get a key](https://console.anthropic.com/)) |
 | `VOYAGE_API_KEY` | No | — | Required for AI cellar chat embeddings ([get a key](https://dash.voyageai.com/)) |
 | `SUPER_ADMIN_EMAIL` | No | — | Email of the super admin account |
-| `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` | No | — | Enable email verification + transactional email |
+| `SMTP_HOST` + `MAIL_FROM` (+ `SMTP_USER` / `SMTP_PASS`) | No | — | Email over any SMTP server: verification + transactional email |
+| `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` | No | — | The same through Mailgun's API, when SMTP is not set |
 
 **Optional integrations** (each fully documented in `.env.example`):
 
@@ -483,11 +484,11 @@ Notes:
 
 ### Email Verification
 
-When both `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` are set, email verification is enabled:
+When email is set up, email verification is enabled. Cellarion sends through any SMTP server when `SMTP_HOST` and `MAIL_FROM` are set (port 587 with STARTTLS by default; see `.env.example`), and otherwise through Mailgun's API when `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` are set.
 
 - New users receive a verification link after registering and cannot log in until they click it.
 - The link expires after **24 hours**. A resend option is available on the login page and the `/verify-email` page.
-- If Mailgun is not configured, registration issues a token immediately — the same behaviour as before.
+- If no email is set up, registration issues a token immediately — the same behaviour as before.
 
 **Existing users:** After enabling verification on a running instance, existing accounts will have `emailVerified: false` and will be locked out. Run this once in the MongoDB shell to restore access:
 

@@ -1,8 +1,9 @@
-const FormData = require('form-data');
-const Mailgun = require('mailgun.js');
 const { isHostedCellarion } = require('../config/hostedInstance');
+const { MAIL_CONFIGURED, DEFAULT_FROM, deliver } = require('./mailTransport');
 
-const EMAIL_VERIFICATION_ENABLED = !!(process.env.MAILGUN_API_KEY && process.env.MAILGUN_DOMAIN);
+// Every letter Cellarion sends is written here; services/mailTransport.js
+// delivers it (SMTP or Mailgun's API). True when either is configured.
+const EMAIL_VERIFICATION_ENABLED = MAIL_CONFIGURED;
 
 /** Escape user-supplied values for safe interpolation into HTML emails. */
 function escapeHtml(str) {
@@ -10,18 +11,7 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-let mg;
-if (EMAIL_VERIFICATION_ENABLED) {
-  const mailgun = new Mailgun(FormData);
-  mg = mailgun.client({
-    username: 'api',
-    key: process.env.MAILGUN_API_KEY,
-    url: process.env.MAILGUN_API_URL || 'https://api.mailgun.net'
-  });
-}
-
-const DOMAIN = process.env.MAILGUN_DOMAIN;
-const FROM = process.env.MAILGUN_FROM || `Cellarion <no-reply@${DOMAIN}>`;
+const FROM = DEFAULT_FROM;
 
 /**
  * Reply-To for the emails that promise a person reads the answer (support
@@ -38,7 +28,8 @@ function supportReplyTo() {
 /**
  * Who signs the emails written in the first person (the supporter
  * thank-you): SUPPORT_SIGNATURE when the install sets it, else the display
- * name of MAILGUN_FROM ("Cellarion" out of "Cellarion <no-reply@…>"), else
+ * name of the sender address, MAIL_FROM or MAILGUN_FROM ("Cellarion" out of
+ * "Cellarion <no-reply@…>"), else
  * "Cellarion". Never a person's name by default: the code is shared by every
  * install, and whose signature belongs on the mail is each install's own.
  */
@@ -67,7 +58,7 @@ async function sendVerificationEmail(toEmail, username, token) {
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   const link = `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject: 'Verify your Cellarion account',
@@ -115,7 +106,7 @@ async function sendPasswordResetEmail(toEmail, username, token) {
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   const link = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject: 'Reset your Cellarion password',
@@ -258,7 +249,7 @@ async function sendDrinkWindowDigest(toEmail, username, bottles, userId) {
   const textLines = listed.map(b => `- ${b.name} ${b.vintage}: ${statusLabel(b.status)}`);
   if (more > 0) textLines.push(moreLine);
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject: `Cellarion: ${bottles.length} bottle${bottles.length > 1 ? 's' : ''} need${bottles.length === 1 ? 's' : ''} your attention`,
@@ -324,7 +315,7 @@ async function sendRecommendationEmail(toEmail, senderName, wine, note) {
   const wineName = wine.name || 'a wine';
   const producer = wine.producer ? ` by ${wine.producer}` : '';
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject: `${senderName} recommends a wine on Cellarion`,
@@ -385,7 +376,7 @@ async function sendCellarInviteEmail(toEmail, senderName, senderEmail, cellarNam
   const websiteLabel = hosted ? 'Visit cellarion.app' : 'Open Cellarion';
   const roleLabel = role === 'editor' ? 'view and edit' : 'view';
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject: `${senderName} wants to share a wine cellar with you on Cellarion`,
@@ -436,7 +427,7 @@ async function sendCellarInviteEmail(toEmail, senderName, senderEmail, cellarNam
 
 /**
  * Email a forum participant when someone replies to / quotes / mentions them.
- * No-ops when Mailgun isn't configured. The recipient is responsible for
+ * No-ops when mail isn't configured. The recipient is responsible for
  * having opted in via preferences.notifications.email — the route handler
  * checks that before calling this function.
  *
@@ -467,7 +458,7 @@ async function sendDiscussionReplyEmail(toEmail, recipientName, recipientId, rep
 
   const previewText = (replyText || '').slice(0, 280);
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject,
@@ -526,7 +517,7 @@ async function sendAccountLockoutAlert(toEmail, username) {
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   const resetUrl = `${frontendUrl}/forgot-password`;
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject: 'Cellarion: suspicious login activity on your account',
@@ -589,7 +580,7 @@ async function sendSecurityAlertEmail(toEmail, trigger) {
     summary = JSON.stringify(trigger);
   }
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject,
@@ -630,9 +621,9 @@ async function sendSecurityAlertEmail(toEmail, trigger) {
  * personal note, not a campaign, so it deliberately has no button, no banner
  * and no marketing furniture.
  *
- * Reply-To is explicit and load-bearing: MAILGUN_FROM is unset in production,
- * so FROM falls back to no-reply@, and the closing line promises a reply
- * reaches a person. Without this header that promise is false.
+ * Reply-To is explicit and load-bearing: the sender address is usually a
+ * no-reply@ one, and the closing line promises a reply reaches a person.
+ * Without this header that promise is false.
  *
  * @param {string} toEmail
  * @param {string} username
@@ -643,10 +634,10 @@ async function sendSupporterThankYou(toEmail, username, tier) {
   const replyTo = supportReplyTo();
   const signature = supportSignature();
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': replyTo,
+    replyTo: replyTo,
     subject: 'Thanks for supporting Cellarion',
     text: [
       `Hi ${username},`,
@@ -707,10 +698,10 @@ async function sendSupportReplyEmail(toEmail, recipientName, recipientId, ticket
   const topic = String(ticketSubject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
   const answer = String(replyText || '').trim();
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': supportReplyTo(),
+    replyTo: supportReplyTo(),
     subject: `Reply to your support ticket: ${topic}`,
     text: [
       `Hello ${recipientName},`,
@@ -784,10 +775,10 @@ async function sendOwnerInquiryEmail(toEmail, recipientName, recipientId, wineLa
   const wine = String(wineLabel || 'your wine').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
   const ask = String(question || '').trim();
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': supportReplyTo(),
+    replyTo: supportReplyTo(),
     subject: `A question about your ${wine}`,
     text: [
       `Hello ${recipientName},`,
@@ -882,10 +873,10 @@ async function sendNewMemberCellarEmail(toEmail, recipientName, recipientId, sum
        <ul style="margin:0 0 1rem;padding-left:1.25rem;">${ready.map((r) => `<li>${escapeHtml(readyLine(r))}</li>`).join('')}</ul>`
     : `<p>${escapeHtml(notYet)}</p>`;
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': supportReplyTo(),
+    replyTo: supportReplyTo(),
     subject: `Your Cellarion cellar so far: ${bottlesWord(summary.bottles)}`,
     text: [
       `Hello ${recipientName},`,
@@ -936,10 +927,10 @@ async function sendNewMemberEmptyEmail(toEmail, recipientName, recipientId) {
   const { frontendUrl, unsubLink, deleteLink } = newMemberLinks(recipientId);
   const addUrl = `${frontendUrl}/cellars`;
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': supportReplyTo(),
+    replyTo: supportReplyTo(),
     subject: 'Your Cellarion cellar is still empty',
     text: [
       `Hello ${recipientName},`,
@@ -1043,10 +1034,10 @@ async function sendApiDeprecationEmail(toEmail, recipientName, notice) {
       : (notice.reminderDays?.length ? `Reminders follow ${listWords(notice.reminderDays)} days before the date while it still does.` : ''),
   ].filter(Boolean).join(' ');
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': supportReplyTo(),
+    replyTo: supportReplyTo(),
     subject,
     text: [
       `Hello ${recipientName},`,
@@ -1122,7 +1113,7 @@ async function sendAiCapAlertEmail(toEmail, alert) {
   const topAi = listLines(alert.topAi);
   const topChat = listLines(alert.topChat);
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
     subject,
@@ -1202,10 +1193,10 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   const nothing = 'If you no longer need the account, you do not have to do anything.';
   const footer = 'This is a notice about your account itself, so it is sent even if you unsubscribed from Cellarion emails. It is sent twice: 30 days and 7 days before the date.';
 
-  await mg.messages.create(DOMAIN, {
+  await deliver({
     from: FROM,
     to: [toEmail],
-    'h:Reply-To': supportReplyTo(),
+    replyTo: supportReplyTo(),
     subject,
     text: [
       `Hello ${recipientName},`,
