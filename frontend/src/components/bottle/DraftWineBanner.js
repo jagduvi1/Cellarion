@@ -6,6 +6,7 @@ import { publishDraft, attachDraft } from '../../utils/draftPublish';
 import SimilarWinesModal from '../SimilarWinesModal';
 import DraftWineEditModal from '../DraftWineEditModal';
 import './DraftWineBanner.css';
+import { formatDate } from '../../utils/appLocale';
 
 /**
  * The bottle page's view of a PRIVATE DRAFT wine.
@@ -78,7 +79,7 @@ function DraftWineBanner({ wine, wineDraft, onChanged }) {
             ? t('draftWine.bannerMine', 'Only you, and members of cellars holding a bottle of it, can see this wine. Edit it freely and publish it when the record is complete.')
             : t('draftWine.bannerTheirs', 'This wine is a private draft of the person who added it. It is not in the shared registry yet.')}
           {mine && expires && (
-            <> {t('draftWine.bannerExpiry', 'Left untouched, it publishes by itself on {{date}}.', { date: expires.toLocaleDateString() })}</>
+            <> {t('draftWine.bannerExpiry', 'Left untouched, it publishes by itself on {{date}}.', { date: formatDate(expires) })}</>
           )}
         </span>
         {mine && <Link to="/wine-drafts" className="draft-wine-banner-link">{t('draftWine.allDrafts', 'All my drafts')}</Link>}
