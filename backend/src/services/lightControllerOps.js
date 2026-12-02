@@ -37,6 +37,7 @@ const coded = (status, body) => {
 const nameInvalid = () => coded(400, errorBody('lights_controller_name_invalid', { max: NAME_MAX }));
 const cellarNotFound = () => coded(400, errorBody('lights_cellar_not_found'));
 const notFound = () => coded(404, errorBody('lights_controller_not_found'));
+const limitReached = () => coded(400, errorBody('lights_controller_limit', { max: MAX_CONTROLLERS_PER_USER }));
 
 function parseName(raw) {
   const name = typeof raw === 'string' ? stripHtml(raw).trim() : '';
@@ -126,9 +127,7 @@ async function createController({ req, via }, userId, { name, cellarId, password
     return coded(403, errorBody('password_incorrect'));
   }
 
-  if (await LightController.countDocuments({ user: userId }) >= MAX_CONTROLLERS_PER_USER) {
-    return coded(400, errorBody('lights_controller_limit', { max: MAX_CONTROLLERS_PER_USER }));
-  }
+  if (await LightController.countDocuments({ user: userId }) >= MAX_CONTROLLERS_PER_USER) return limitReached();
 
   let cellar = null;
   if (cellarId) {
@@ -158,6 +157,17 @@ async function createController({ req, via }, userId, { name, cellarId, password
     await ApiToken.deleteOne({ _id: token._id })
       .catch((cleanupError) => logger.warn({ err: cleanupError, tokenId: token._id }, 'Could not remove the token of a light controller that was not saved'));
     throw error;
+  }
+
+  // Requests sent at once all counted before any was saved (the password
+  // check is slow), so count again now that this one is. Past the cap it
+  // goes again, its token first (a credential that belongs to nothing is the
+  // worse leftover), and the cap is answered. Two that race exactly may both
+  // go; none is ever kept past the cap.
+  if (await LightController.countDocuments({ user: userId }) > MAX_CONTROLLERS_PER_USER) {
+    await ApiToken.deleteOne({ _id: token._id });
+    await LightController.deleteOne({ _id: controller._id });
+    return limitReached();
   }
 
   logAudit(req, 'lights.controller.created', { type: 'lightController', id: controller._id },
