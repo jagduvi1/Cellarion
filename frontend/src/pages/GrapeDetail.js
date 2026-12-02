@@ -68,7 +68,7 @@ export default function GrapeDetail() {
   return wrap(
     <div className="taxonomy-page">
       <SEOHead
-        title={`${grape.name} wines — Cellarion`}
+        title={t('taxonomy.seoTitle', '{{name}} wines — Cellarion', { name: grape.name })}
         description={metaDescription}
         path={`/grapes/${grape.slug}`}
         jsonLd={jsonLd}

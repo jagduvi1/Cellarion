@@ -246,7 +246,7 @@ function AdminImages() {
                     <div className="image-item-thumb">
                       <AuthImage
                         src={`${API_URL}${img.processedUrl || img.originalUrl}`}
-                        alt="Bottle"
+                        alt={t('admin.images.altBottle', 'Bottle')}
                         onError={(e) => { e.target.style.display = 'none'; }}
                       />
                     </div>
@@ -305,7 +305,7 @@ function AdminImages() {
                       <h3>{t('admin.images.original')}</h3>
                       <AuthImage
                         src={`${API_URL}${selected.originalUrl}`}
-                        alt="Original"
+                        alt={t('admin.images.altOriginal', 'Original')}
                         className="detail-image"
                       />
                     </div>
@@ -316,7 +316,7 @@ function AdminImages() {
                       <div className="processed-image-container">
                         <AuthImage
                           src={`${API_URL}${selected.processedUrl}`}
-                          alt="Processed"
+                          alt={t('admin.images.altProcessed', 'Processed')}
                           className="detail-image"
                         />
                       </div>

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { computeLayout, computeModularLayout, SLOT_RADIUS, multiBottleCells, cellNumberSize } from '../../utils/rackLayouts';
 import { swatchType } from '../../utils/wineColour';
 import WallDecor from './WallDecor';
@@ -25,6 +26,7 @@ const DARK_TEXT_TYPES = new Set(['white', 'sparkling']);
  * the lookup key into the printed bottle list next to the map.
  */
 export default function PrintRackMap({ rack }) {
+  const { t } = useTranslation();
   const isModular = rack.isModular && rack.modules?.length > 0;
   const layout = useMemo(
     () => isModular
@@ -110,7 +112,7 @@ export default function PrintRackMap({ rack }) {
       viewBox={`0 0 ${layout.viewBox.width} ${layout.viewBox.height}`}
       className="print-rack-map"
       role="img"
-      aria-label={`${rack.name} map`}
+      aria-label={t('racks.rackMapLabel', '{{name}} map', { name: rack.name })}
     >
       <rect
         x={1} y={1}

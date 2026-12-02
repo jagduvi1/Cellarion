@@ -495,7 +495,7 @@ function AdminWines() {
           {!loading && <p className="page-subtitle">{t('admin.wines.wineDefinitions', { count: total })}</p>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-secondary" onClick={() => setShowDuplicatesScanner(true)} title="Scan the wine registry for likely duplicates">
+          <button className="btn btn-secondary" onClick={() => setShowDuplicatesScanner(true)} title={t('admin.wines.scanDuplicatesTitle', 'Scan the wine registry for likely duplicates')}>
             Find duplicates
           </button>
           <button className="btn btn-secondary" onClick={() => setShowProducerInName(true)} title={t('admin.wines.producerInName.buttonTitle')}>

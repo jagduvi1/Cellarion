@@ -490,12 +490,12 @@ function AdminTaxonomy() {
         />
       </div>
       <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-        <label>Description <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(shown publicly on /countries/:slug)</span></label>
+        <label>{t('admin.taxonomy.descriptionLabel', 'Description')} <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>{t('admin.taxonomy.descriptionPublicOn', '(shown publicly on {{path}})', { path: '/countries/:slug' })}</span></label>
         <textarea
           rows={6}
           value={formData.description || ''}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Write a curated description of this country's wine culture. At least 100 unique words for SEO value."
+          placeholder={t('admin.taxonomy.countryDescriptionPlaceholder', "Write a curated description of this country's wine culture. At least 100 unique words for SEO value.")}
         />
       </div>
     </>
@@ -564,7 +564,7 @@ function AdminTaxonomy() {
               stylesText: e.target.value,
               styles: e.target.value.split(',').map(s => s.trim()).filter(Boolean)
             })}
-            placeholder="Red, White, Rosé"
+            placeholder={t('admin.taxonomy.stylesPlaceholder', 'Red, White, Rosé')}
           />
         </div>
         <div className="form-group">
@@ -573,7 +573,7 @@ function AdminTaxonomy() {
             type="text"
             value={formData.prestigeLevel || ''}
             onChange={(e) => setFormData({ ...formData, prestigeLevel: e.target.value })}
-            placeholder="Premier Cru, Grand Cru..."
+            placeholder={t('admin.taxonomy.prestigeLevelPlaceholder', 'Premier Cru, Grand Cru...')}
           />
         </div>
         <div className="form-group">
@@ -592,7 +592,7 @@ function AdminTaxonomy() {
             type="text"
             value={formData.agingNotes || ''}
             onChange={(e) => setFormData({ ...formData, agingNotes: e.target.value })}
-            placeholder="Optional aging rule notes"
+            placeholder={t('admin.taxonomy.agingNotesPlaceholder', 'Optional aging rule notes')}
           />
         </div>
       </div>
@@ -627,12 +627,12 @@ function AdminTaxonomy() {
         </>
       )}
       <div className="form-group">
-        <label>Description <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(shown publicly on /regions/:slug)</span></label>
+        <label>{t('admin.taxonomy.descriptionLabel', 'Description')} <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>{t('admin.taxonomy.descriptionPublicOn', '(shown publicly on {{path}})', { path: '/regions/:slug' })}</span></label>
         <textarea
           rows={6}
           value={formData.description || ''}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Write a curated description of this wine region. At least 100 unique words for SEO value."
+          placeholder={t('admin.taxonomy.regionDescriptionPlaceholder', 'Write a curated description of this wine region. At least 100 unique words for SEO value.')}
         />
       </div>
     </div>
@@ -692,7 +692,7 @@ function AdminTaxonomy() {
             characteristicsText: e.target.value,
             characteristics: e.target.value.split(',').map(s => s.trim()).filter(Boolean)
           })}
-          placeholder="Tannic, Full-bodied, Dark fruit"
+          placeholder={t('admin.taxonomy.characteristicsPlaceholder', 'Tannic, Full-bodied, Dark fruit')}
         />
       </div>
       <div className="form-group">
@@ -774,12 +774,12 @@ function AdminTaxonomy() {
         </button>
       </div>
       <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-        <label>Description <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(shown publicly on /grapes/:slug)</span></label>
+        <label>{t('admin.taxonomy.descriptionLabel', 'Description')} <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>{t('admin.taxonomy.descriptionPublicOn', '(shown publicly on {{path}})', { path: '/grapes/:slug' })}</span></label>
         <textarea
           rows={6}
           value={formData.description || ''}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Write a curated description of this grape variety. At least 100 unique words for SEO value."
+          placeholder={t('admin.taxonomy.grapeDescriptionPlaceholder', 'Write a curated description of this grape variety. At least 100 unique words for SEO value.')}
         />
       </div>
     </div>
