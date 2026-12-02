@@ -75,13 +75,13 @@ export default function TabServices() {
           </div>
         </div>
 
-        {/* Mailgun */}
+        {/* Email: SMTP or Mailgun's API */}
         <div className="sa-service">
-          <StatusDot status={data.mailgun?.configured ? 'ok' : 'not_configured'} />
+          <StatusDot status={data.email?.configured ? 'ok' : 'not_configured'} />
           <div>
-            <div className="sa-service-name">Mailgun</div>
-            <div className="sa-service-status">{data.mailgun?.configured ? 'Configured' : 'Not configured'}</div>
-            {data.mailgun?.domain && <div className="sa-service-latency">{data.mailgun.domain}</div>}
+            <div className="sa-service-name">Email{data.email?.provider === 'smtp' ? ' (SMTP)' : data.email?.provider === 'mailgun' ? ' (Mailgun)' : ''}</div>
+            <div className="sa-service-status">{data.email?.configured ? 'Configured' : 'Not configured'}</div>
+            {data.email?.server && <div className="sa-service-latency">{data.email.server}</div>}
           </div>
         </div>
       </div>
