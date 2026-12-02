@@ -543,8 +543,8 @@ function AddToWishlist() {
         <h3>{item.name} <span className="registry-badge">{t('addToWishlist.registryBadge', 'shared registry')}</span></h3>
         <p className="producer">{item.producer}</p>
         <div className="wine-meta">
-          {item.country && <span>{item.country}</span>}
-          {item.region && <span>• {item.region}</span>}
+          {item.country && <span className="wine-meta-place">{item.country}</span>}
+          {item.region && <span className="wine-meta-place">{item.region}</span>}
           {(item.type || item.nonWine) && <span className={`wine-type-pill ${swatchType(item)}`}>{wineTypeLabel(item, t)}</span>}
         </div>
         {item.grapes?.length > 0 && (
@@ -566,8 +566,8 @@ function AddToWishlist() {
         <h3>{wine.name}</h3>
         <p className="producer">{wine.producer}</p>
         <div className="wine-meta">
-          <span>{wine.country?.name}</span>
-          {wine.region && <span>• {wine.region.name}</span>}
+          {wine.country?.name && <span className="wine-meta-place">{wine.country.name}</span>}
+          {wine.region && <span className="wine-meta-place">{wine.region.name}</span>}
           <span className={`wine-type-pill ${swatchType(wine, '')}`}>{wineTypeLabel(wine, t)}</span>
         </div>
         {wine.grapes?.length > 0 && (
@@ -776,9 +776,9 @@ function AddToWishlist() {
                   </div>
                 )}
                 <div className="wine-meta" style={{ marginBottom: '0.5rem' }}>
-                  {scanResult.extracted.country && <span>{scanResult.extracted.country}</span>}
-                  {scanResult.extracted.region && <span>• {scanResult.extracted.region}</span>}
-                  {scanResult.extracted.appellation && <span>• {scanResult.extracted.appellation}</span>}
+                  {scanResult.extracted.country && <span className="wine-meta-place">{scanResult.extracted.country}</span>}
+                  {scanResult.extracted.region && <span className="wine-meta-place">{scanResult.extracted.region}</span>}
+                  {scanResult.extracted.appellation && <span className="wine-meta-place">{scanResult.extracted.appellation}</span>}
                   <span className={`wine-type-pill ${scanResult.extracted.type || 'unknown'}`}>
                     {scanResult.extracted.type || t('common.unknown')}
                   </span>
@@ -965,9 +965,9 @@ function AddToWishlist() {
                         <h3>{card.name}</h3>
                         <p className="producer">{card.producer}</p>
                         <div className="wine-meta">
-                          {countryName && <span>{countryName}</span>}
-                          {regionName && <span>• {regionName}</span>}
-                          {card.appellation && <span>• {card.appellation}</span>}
+                          {countryName && <span className="wine-meta-place">{countryName}</span>}
+                          {regionName && <span className="wine-meta-place">{regionName}</span>}
+                          {card.appellation && <span className="wine-meta-place">{card.appellation}</span>}
                           <span className={`wine-type-pill ${swatchType(card, 'unknown')}`}>{wineTypeLabel(card, t) || t('common.unknown')}</span>
                         </div>
                         {grapeNames.length > 0 && (

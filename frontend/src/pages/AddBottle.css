@@ -386,6 +386,20 @@
   flex-wrap: wrap;
 }
 
+/* Middle dot between country, region and appellation, as on the bottle cards
+   (#1748). Generated after a place only when another place follows, so it
+   disappears with a missing region and stays at the end of the line when the
+   line wraps. The negative right margin takes the row's 0.5rem gap down to
+   0.35rem, so the dot has the same space on both sides. The empty alt text
+   keeps screen readers from announcing it; the plain line before it is the
+   fallback for browsers without the alt-text syntax. */
+.wine-meta-place:has(+ .wine-meta-place)::after {
+  content: '·';
+  content: '·' / '';
+  margin-left: 0.35rem;
+  margin-right: -0.15rem;
+}
+
 .wine-grapes {
   font-size: 0.78rem;
   color: var(--color-text-muted);
