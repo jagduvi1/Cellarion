@@ -144,7 +144,35 @@
       "blog_translation_same_language": "En oversettelse må være på et annet språk enn originalen.",
       "blog_translation_exists": "Originalen har allerede en oversettelse på dette språket.",
       "blog_original_has_translations": "Dette innlegget har egne oversettelser og kan derfor ikke være en oversettelse.",
-      "blog_language_taken_by_translation": "Det finnes allerede en oversettelse av dette innlegget på det språket."
+      "blog_language_taken_by_translation": "Det finnes allerede en oversettelse av dette innlegget på det språket.",
+      "demo_disabled": "Demoen er slått av på denne serveren.",
+      "password_confirmation_required": "Skriv inn passordet til kontoen for å bekrefte.",
+      "password_incorrect": "Passordet er feil. Sjekk det og prøv igjen.",
+      "lights_controller_name_invalid": "Gi lyskontrolleren et navn på maks {{max}} tegn.",
+      "lights_controller_limit": "En konto kan ha {{max}} lyskontrollere. Fjern en for å legge til en ny.",
+      "lights_cellar_not_found": "Fant ikke kjelleren, eller du har bare tilgang til å se den.",
+      "lights_controller_not_found": "Denne lyskontrolleren finnes ikke lenger.",
+      "lights_controller_not_connected": "Lyskontrolleren er ikke tilkoblet nå. Sjekk at den er slått på og koblet til wifien din, og prøv igjen.",
+      "lights_device_token_required": "Bare en lyskontroller kan bruke dette, med sitt eget token.",
+      "lights_status_invalid": "Lyskontrolleren sendte en statusrapport som Cellarion ikke kan lese.",
+      "lights_streams_full": "Serveren er opptatt. Prøv igjen om et minutt.",
+      "cellar_not_found": "Denne kjelleren finnes ikke lenger, eller den er ikke delt med deg.",
+      "rack_not_found": "Denne reolen finnes ikke lenger.",
+      "lights_rack_not_supported": "Lys kan ikke settes opp for denne typen reol ennå. Det fungerer med reoler av typen «Rutenett» og med hyller som har én flaske på hver plass.",
+      "lights_map_edit_denied": "Bare en eier eller en som kan redigere kjelleren, kan sette opp lysene.",
+      "lights_controller_not_here": "Den lyskontrolleren er ikke plassert i kjelleren til denne reolen. Plasser den der under Innstillinger → «Lyskontrollere».",
+      "lights_map_not_yours": "Et annet medlem har satt opp lysene for denne reolen med sin egen lyskontroller. Bare det medlemmet kan endre dem.",
+      "lights_map_not_found": "Det er ikke satt opp lys for denne reolen.",
+      "lights_map_invalid": "Lysoppsettet er ikke fullstendig, eller det passer ikke til reolen. Sjekk radene og prøv igjen.",
+      "lights_map_past_strip": "Rad {{row}} går forbi enden av listen, som har {{count}} LED-er. Sjekk første og siste LED i raden.",
+      "lights_map_row_too_short": "Rad {{row}} trenger minst én LED for hver plass mellom første og siste LED.",
+      "lights_map_leds_too_wide": "Plassene i rad {{row}} står for tett til {{count}} LED-er hver. Velg færre LED-er per flaske.",
+      "lights_map_rows_overlap": "Rad {{row}} og {{otherRow}} bruker de samme LED-ene. Sjekk første og siste LED i radene.",
+      "lights_map_overlaps_rack": "Rad {{row}} bruker LED-er som lysene for {{rack}} allerede bruker på samme list. Sjekk første og siste LED i raden.",
+      "lights_suggest_needs_rows": "Merk første og siste LED i rad 1 og 2 først.",
+      "lights_probe_led_invalid": "Velg en LED fra 0 til {{max}}.",
+      "lights_probe_place_not_mapped": "Plass {{place}} er ikke i en rad der LED-ene er merket ennå.",
+      "lights_scene_invalid": "Lysene kan ikke vise det. Last inn siden på nytt og prøv igjen."
     }
   },
   "auth": {
@@ -495,7 +523,8 @@
       "scopesHelpLink": "Hva hver tillatelse gir tilgang til, og bruksvilkårene (API-veiledningen åpnes i en ny fane)",
       "deprecatedUse_one": "Kaller fortsatt et endepunkt som API-tokener ikke kan bruke fra {{date}}:",
       "deprecatedUse_other": "Kaller fortsatt endepunkter som API-tokener ikke kan bruke fra {{date}}:",
-      "deprecatedUseLink": "Hva du bruker i stedet"
+      "deprecatedUseLink": "Hva du bruker i stedet",
+      "scope_lights": "lyskontroller"
     },
     "bridge": {
       "title": "Koble til en Cellarion du drifter selv",
@@ -756,6 +785,47 @@
       "errorLoad": "Kunne ikke lese vinene som er tilbudt til det felles registeret.",
       "errorOffer": "Kunne ikke tilby vinene nå. Prøv igjen.",
       "nothingQueued": "Ingenting ble tilbudt: alle viner som er opprettet her, er allerede tilbudt."
+    },
+    "lightControllers": {
+      "title": "Lyskontrollere",
+      "hint": "En lyskontroller er en liten enhet på wifien din som styrer en LED-list bak flaskene. Når du legger den til her, får den sitt eget tilgangstoken, som bare vises én gang. Tokenet kan ikke lese eller endre noe i kjellerne dine.",
+      "empty": "Ingen lyskontrollere ennå.",
+      "addBtn": "Legg til kontroller",
+      "atCap": "En konto kan ha {{max}} lyskontrollere. Fjern en for å legge til en ny.",
+      "createTitle": "Legg til lyskontroller",
+      "nameLabel": "Navn",
+      "namePlaceholder": "f.eks. Kjellerreol",
+      "cellarLabel": "Kjeller",
+      "noCellar": "Ikke plassert i en kjeller",
+      "passwordLabel": "Bekreft med passordet ditt",
+      "passwordHint": "Når du legger til en kontroller, opprettes et tilgangstoken. Derfor må du skrive inn passordet til kontoen.",
+      "createConfirmBtn": "Legg til kontroller",
+      "creatingBtn": "Legger til …",
+      "createdShowOnce": "Kopier tokenet til kontrolleren nå. Det vises ikke igjen. Skriv det inn på oppsettsiden til selve kontrolleren.",
+      "copyBtn": "Kopier",
+      "copiedBtn": "Kopiert",
+      "doneBtn": "Ferdig",
+      "notConnected": "Ikke tilkoblet ennå",
+      "connected": "Tilkoblet",
+      "lastSeen": "Sist sett {{when}}",
+      "leds_one": "{{count}} LED",
+      "leds_other": "{{count}} LED-er",
+      "ledsOnStrips_one": "{{leds}} LED-er på {{count}} list",
+      "ledsOnStrips_other": "{{leds}} LED-er på {{count}} lister",
+      "firmware": "Fastvare {{version}}",
+      "budget": "Strømbudsjett {{ma}} mA",
+      "testBtn": "Test lysene",
+      "testingBtn": "Tester …",
+      "testNeedsConnection": "Kontrolleren må være tilkoblet før du kan teste lysene.",
+      "testSent": "De tre første LED-ene på hver list på «{{name}}» pulserer grønt i 30 sekunder.",
+      "editBtn": "Rediger",
+      "editTitle": "Rediger lyskontroller",
+      "saveBtn": "Lagre",
+      "savingBtn": "Lagrer …",
+      "deleteBtn": "Fjern",
+      "deleteTitle": "Fjern lyskontroller",
+      "deleteConfirm": "Vil du fjerne «{{name}}»? Tokenet slutter å virke med en gang.",
+      "deletingBtn": "Fjerner …"
     }
   },
   "climate": {
@@ -1025,7 +1095,10 @@
     "selectAllLoaded": "Velg alle ({{count}})",
     "bulkBarAria": "Handlinger for de valgte flaskene",
     "deleteWillDelete": "Dette sletter <strong>{{name}}</strong> og alle reolene i den.",
-    "searchAllCellars": "Søk etter «{{query}}» i alle kjellerne"
+    "searchAllCellars": "Søk etter «{{query}}» i alle kjellerne",
+    "sweetnessLabel": "Sødme",
+    "sweetnessNotStated": "Ikke oppgitt",
+    "sweetnessNotStatedChip": "Sødme ikke oppgitt"
   },
   "bottles": {
     "title": "Alle flasker",
@@ -1578,7 +1651,8 @@
       "moved": "Flyttet til {{cellar}}",
       "arrived": "Levert",
       "onOrder": "Bestilt",
-      "onOrderExpected": "Bestilt, ventet i {{month}}"
+      "onOrderExpected": "Bestilt, ventet i {{month}}",
+      "otherAccount": "en kjeller på en annen konto"
     },
     "rateThisBottle": "Vurder flasken",
     "tastingNote": "Smaksnotat",
@@ -1826,7 +1900,52 @@
       "otherRackHint": "skal den til en annen reol, åpner du fanen for den først",
       "otherRackFilled": "I en annen reol må du velge en tom plass. Flasker kan bare bytte plass innenfor samme reol."
     },
-    "addNewHere": "Legg til en ny flaske her"
+    "addNewHere": "Legg til en ny flaske her",
+    "newRackIntro": "En reol er ett møbel: en vinreol, en hyllereol eller et vinskap. Hver plass i den har sine egne flasker, så én reol kan romme mange forskjellige viner.",
+    "bottlesPerCellHelp": "Hvor mange flasker som deler én plass, for eksempel et fag med plass til seks.",
+    "type_wall": "Vegg",
+    "wall": {
+      "betaNote": "Å bygge en vegg av moduler er i tidlig tilgang.",
+      "cellsWide": "Veggens bredde (ruter)",
+      "cellsHigh": "Veggens høyde (ruter)",
+      "hint": "Trykk på en modul for å endre hva som er inni den. Trykk på en stiplet rute for å legge til en modul der.",
+      "canvasLabel": "Veggen, {{cols}} ruter bred og {{rows}} høy",
+      "cellAria": "Tom rute {{label}}, legg til en modul",
+      "boxAria": "Modul {{label}}, {{kind}}, flasker: {{n}}",
+      "boxTitle": "Modul {{label}}",
+      "boxHolds": "Plass til flasker: {{n}}",
+      "boxHoldsNone": "Ingen plass til flasker",
+      "inUse": "Flasker i denne modulen: {{n}}. Flytt dem ut før du fjerner modulen eller endrer hva som er inni. Den kan fortsatt utvides.",
+      "inside": "Innhold",
+      "kind_x": "X",
+      "kind_slash": "Diagonal /",
+      "kind_backslash": "Diagonal \\",
+      "kind_bin": "Åpen",
+      "kind_rack": "Rutenett",
+      "kind_shelves": "Hyller",
+      "kind_closed": "Lukket",
+      "perTriangle": "Flasker per trekant",
+      "perHalf": "Flasker per halvdel",
+      "binBottles": "Flasker",
+      "rackRows": "Rader",
+      "rackCols": "Flasker per rad",
+      "shelfCount": "Hyller",
+      "perShelf": "Flasker per hylle",
+      "boxWide": "Modulens bredde (ruter)",
+      "boxHigh": "Modulens høyde (ruter)",
+      "spanHint": "En modul kan utvides til tomme ruter ved siden av eller under den.",
+      "remove": "Fjern denne modulen",
+      "emptyTitle": "Tom rute {{label}}",
+      "emptyHint": "Velg hva som skal stå her.",
+      "nothingSelected": "Ingen modul er valgt. Trykk på en i veggen over.",
+      "tooMany": "Denne veggen ville fått plass til {{n}} flasker. En reol kan ha maks {{max}}: gjør en modul mindre eller ta bort en.",
+      "needsBox": "Legg til en modul med plass til flasker før du oppretter veggen.",
+      "needsBoxEdit": "En vegg må ha minst én modul med plass til flasker.",
+      "editRack": "Endre navn, gruppe eller moduler for veggen",
+      "editTitle": "Navn, gruppe og moduler for veggen",
+      "editLegend": "Veggen",
+      "editHint": "Legg til, endre eller endre størrelse på modulene. Alle flaskene blir værende i modulen sin."
+    }
   },
   "serving": {
     "label": "Servering",
@@ -2312,7 +2431,12 @@
     "movedManyInfo_one": "Én flaske er flyttet til {{cellar}}.",
     "movedManyInfo_other": "{{count}} flasker er flyttet til {{cellar}}.",
     "skippedInfo_one": "Én flaske kunne ikke flyttes. Den er allerede tatt ut, eller du har ikke lov til å flytte den.",
-    "skippedInfo_other": "{{count}} flasker kunne ikke flyttes. De er allerede tatt ut, eller du har ikke lov til å flytte dem."
+    "skippedInfo_other": "{{count}} flasker kunne ikke flyttes. De er allerede tatt ut, eller du har ikke lov til å flytte dem.",
+    "sharedOption": "{{name}} (delt med deg)",
+    "becomesOwners_one": "Denne kjelleren tilhører noen andre. Flasken går over til eieren og blir stående der, også om du senere forlater kjelleren.",
+    "becomesOwners_other": "Denne kjelleren tilhører noen andre. Flaskene går over til eieren og blir stående der, også om du senere forlater kjelleren.",
+    "becomesYours_one": "Flasken blir din og flyttes ut av den delte kjelleren.",
+    "becomesYours_other": "Flaskene blir dine og flyttes ut av den delte kjelleren."
   },
   "cellarBook": {
     "title": "Kjellerbok",
@@ -2843,11 +2967,14 @@
       "bottleChangeWine": "Vin byttet på en flaske",
       "imageAttach": "Bilde lagt til",
       "imageLink": "Bilder lagt til flasken",
-      "imageDefault": "Hovedbilde endret"
+      "imageDefault": "Hovedbilde endret",
+      "bottleImport": "Importerte flasker",
+      "importPhotos": "Bilder fra en import"
     },
     "anonymous": "anonym",
     "sharedAs": "{{user}}, tilgang: {{role}}",
-    "roleChanged": "Tilgang endret: {{from}} → {{to}}"
+    "roleChanged": "Tilgang endret: {{from}} → {{to}}",
+    "otherAccountCellar": "en kjeller på en annen konto"
   },
   "bulk": {
     "moveAction": "Flytt",
@@ -3016,7 +3143,31 @@
     },
     "introUnreviewed": "Ser du noe som er feil eller mangler? Trykk på «Rett» eller «Legg til» ved siden av. Endringen din publiseres med en gang.",
     "introShortUnreviewed": "Oppføringen av denne vinen i det felles registeret.",
-    "thanksApplied": "Takk. Endringen din er publisert."
+    "thanksApplied": "Takk. Endringen din er publisert.",
+    "field_sweetness": "Sødme",
+    "styleKnownAs": "kjent som",
+    "styleByProducer": "brukt av produsenten",
+    "styleByTrade": "brukt i bransjen",
+    "styleModalTitle": "Sødme: betegnelsen vinen er kjent under",
+    "styleIntro": "For en vin som ikke har noe ord for sødme på etiketten, men som produsenten eller bransjen bruker et slikt ord om: feinherb, fruchtsüß og lignende. Et ord som står på etiketten, er en del av vinens navn og hører ikke hjemme her.",
+    "styleTermLabel": "Betegnelse",
+    "styleTermChoose": "Velg en betegnelse …",
+    "styleLoadFailed": "Kunne ikke laste inn listen over sødmebetegnelser.",
+    "styleSourceLabel": "Hvem kaller den det?",
+    "styleSourceProducer": "Produsenten",
+    "styleSourceTrade": "En forhandler, kritiker eller vindatabase",
+    "styleRegulatedNote": "«{{term}}» er definert i regelverket, så bare produsentens egen bruk teller.",
+    "styleUrlLabel": "Siden som bruker betegnelsen",
+    "styleUrlHelp": "En side som bruker denne betegnelsen om denne vinen. En annen årgang av samme vin går fint. Ditt eget smaksinntrykk er ikke en kilde.",
+    "styleNoteLabel": "Noe en kurator bør vite (valgfritt)",
+    "styleReasonDefault": "{{term}}: betegnelsen vinen er kjent under, {{source}} på siden det lenkes til.",
+    "styleWithSource": "{{term}} ({{source}})",
+    "styleBandOnScale": "{{band}} · {{scale}}",
+    "styleGoesLive": "Vinen har ingen slik betegnelse ennå, så din publiseres med en gang.",
+    "styleReviewed": "En kurator går gjennom den før den publiseres.",
+    "categoryFromName": "ut fra navnet",
+    "categoryFromTier": "ut fra kvalitetsnivået",
+    "categoryFromType": "dessertvin"
   },
   "priceTracking": {
     "trigger": "Be om markedspris",
@@ -3555,7 +3706,8 @@
     "undoBtn": "Angre flyttingene ({{count}})",
     "undoneText": "Angret. Flaskene står der de sto før du sorterte reolen. Har du allerede flyttet dem i den ekte reolen, må du flytte dem tilbake der også.",
     "undoUnavailable": "Reolen har endret seg siden. Denne sorteringen kan ikke angres lenger.",
-    "undoError": "Kunne ikke angre en av flyttingene. Reolen kan ha endret seg. Lukk og sjekk reolen."
+    "undoError": "Kunne ikke angre en av flyttingene. Reolen kan ha endret seg. Lukk og sjekk reolen.",
+    "wallHint": "En vegg fylles modul for modul fra det hjørnet. I en stabel ligger den første flasken øverst."
   },
   "rackLens": {
     "searchPlaceholder": "Finn i reolene …",
@@ -3811,7 +3963,8 @@
     "importing": "Importerer …",
     "importButton": "Importer",
     "cancel": "Avbryt",
-    "noExportYet": "Har du ingen eksport ennå? Lag en under <1>Innstillinger → Ta med deg kjellerne dine</1>."
+    "noExportYet": "Har du ingen eksport ennå? Lag en under <1>Innstillinger → Ta med deg kjellerne dine</1>.",
+    "resultUnchecked": "Nye viner som en kurator må sjekke før andre medlemmer ser dem: {{n}}"
   },
   "exportCellar": {
     "title": "Ta med deg kjellerne dine",
@@ -4398,6 +4551,16 @@
         "name": "Drikkevinduet som tidslinje",
         "description": "Se drikkevinduet til en vin som én stripe (tidlig, på topp og sen) med en markør for i år, så du ser med en gang hvor langt vinen har kommet. De nøyaktige årene står fortsatt under.",
         "where": "På flaskesiden og årgangssiden, under «Lagring og modenhet»."
+      },
+      "wallRack": {
+        "name": "En vegg bygd av moduler",
+        "description": "Tegn en hel vegg med hyller som én reol. Veggen er delt i ruter, og hver modul i den holder det samme som din: en X med fire trekanter, en diagonal, et rutenett med én flaske per plass, hyller, en åpen modul eller et lukket skap. En modul kan være flere ruter bred eller høy.",
+        "where": "På siden «Reoler» i en kjeller: velg «Ny reol» og typen «Vegg»."
+      },
+      "cellarLights": {
+        "name": "Kjellerlys",
+        "description": "LED-lister bak flaskene, styrt av en liten kontroller på wifien din. Sett opp hvilke LED-er som sitter bak hvilken plass i en reol. Så kan lysene vise hvor en flaske står, eller fargelegge reolene slik siden «Reoler» gjør.",
+        "where": "Under Innstillinger → «KI og tilkoblinger» → «Lyskontrollere». Deretter på siden «Reoler» i en kjeller, i verktøyene for en reol (⋮): «Sett opp lys». Flaskesiden har «Vis i kjelleren» i ⋮-menyen, og siden «Reoler» har bryteren «Vis på lysene»."
       }
     }
   },
@@ -4915,7 +5078,8 @@
       "oenoExport": "Oeno by Vintec",
       "generic": "CSV",
       "ploc": "Ploc",
-      "receipt": "Kvittering"
+      "receipt": "Kvittering",
+      "macave": "Ma Cave à Vins"
     },
     "receipt": {
       "title": "Skann en kvittering eller bestilling",
@@ -5012,7 +5176,11 @@
       "plocDateOrder": "Ploc oppgir ikke om datoene er dag/måned eller måned/dag, og ingenting i filen avgjør det. Vi tolker dem som dag/måned.",
       "plocRackTooBig": "Reolen «{{rack}}» er {{rows}} x {{cols}}, større enn en reol i Cellarion kan være (20 x 20). Flaskene i den blir importert uten plass.",
       "ctPendingOnOrder_one": "Én flaske som fortsatt er bestilt i CellarTracker, blir importert som bestilt: {{wines}}. Den holdes utenfor kjelleren til du merker den som levert.",
-      "ctPendingOnOrder_other": "{{count}} flasker som fortsatt er bestilt i CellarTracker, blir importert som bestilt: {{wines}}. De holdes utenfor kjelleren til du merker dem som levert."
+      "ctPendingOnOrder_other": "{{count}} flasker som fortsatt er bestilt i CellarTracker, blir importert som bestilt: {{wines}}. De holdes utenfor kjelleren til du merker dem som levert.",
+      "maCaveConsumedNotImported": "Viner i filen med et tall i kolonnen {{column}}: {{n}}. Flasker du allerede har drukket, legges ikke inn i historikken, fordi filen ikke sier når de ble drukket.",
+      "maCavePhotos": "Hent også inn bildene filen lenker til ({{n}}), og del dem offentlig i vinregisteret. De kopieres fra Ma Cave à Vins til flaskene dine slik du tok dem, med bakgrunnen.",
+      "maCavePhotosNeedFile": "Denne lagrede importen kan ikke hente inn bildene filen lenker til ({{n}}), fordi lenkene ikke tas vare på i en lagret import. Start på nytt med filen for å hente dem inn.",
+      "maCaveNoneLeft": "Viner i filen uten flasker igjen: {{n}}. De ble ikke lagt til."
     },
     "ctTables": {
       "list": "List",
@@ -5077,7 +5245,9 @@
       "encodingLine": "Tegnkoding: {{encoding}}",
       "plocTitle": "Ploc",
       "plocDesc": "Ploc eksporterer flere filer, så velg alle samtidig. Vinfilen har flaskene dine, kjellerfilen de nøyaktige plassene deres, og filen med kjøp og uttak har kjøpsdatoer, priser og drikkehistorikk.",
-      "dropHereMulti": "Slipp filen her, eller klikk for å velge en fil. Ved eksport fra Ploc velger du flere samtidig"
+      "dropHereMulti": "Slipp filen her, eller klikk for å velge en fil. Ved eksport fra Ploc velger du flere samtidig",
+      "maCaveTitle": "Ma Cave à Vins",
+      "maCaveDesc": "Filen som appen Ma Cave à Vins (My wines cellar) eksporterer, akkurat som den er. Kolonnenavn på tysk, engelsk og fransk blir lest. Er dine på et annet språk, send oss et eksempel, så legger vi det til."
     },
     "wholeImport": {
       "title": "For alle importerte flasker",
@@ -5307,7 +5477,10 @@
       "downloadReport": "Last ned rapport (CSV)",
       "goToCellar": "Gå til kjelleren",
       "importMore": "Importer flere",
-      "onOrder": "bestilt"
+      "onOrder": "bestilt",
+      "uncheckedNote": "Nye viner fra filen din som er lagt i kjelleren: {{n}}. En kurator sjekker opplysningene før andre medlemmer kan se dem.",
+      "photosQueuedNote": "Bildene filen lenker til, legges til på flaskene dine ett etter ett, opptil {{n}}. Et bilde som ikke kan hentes, hoppes over.",
+      "photosNotQueuedNote": "Bilder i filen som ikke kunne hentes nå: {{n}}. Det er en grense per dag. Du kan fortsatt legge dem til på flaskene selv."
     },
     "search": {
       "title": "Søk i vinbiblioteket",
@@ -5339,5 +5512,134 @@
     "empty": "Ingen spørsmål fra kuratorene akkurat nå.",
     "loadError": "Kunne ikke laste inn spørsmålene dine.",
     "allLink": "Alle spørsmål fra kuratorene"
+  },
+  "sweetness": {
+    "band": {
+      "dry": "Tørr",
+      "off-dry": "Halvtørr",
+      "medium-sweet": "Halvsøt",
+      "sweet": "Søt",
+      "brut-nature": "Brut nature",
+      "extra-brut": "Extra brut",
+      "brut": "Brut",
+      "extra-dry": "Extra dry",
+      "sec": "Sec",
+      "demi-sec": "Demi-sec",
+      "doux": "Doux"
+    },
+    "scale": {
+      "still": "Stille vin",
+      "sparkling": "Musserende vin"
+    }
+  },
+  "cellarLights": {
+    "showInCellar": "Vis i kjelleren",
+    "locateLit": "Plassen i {{rack}} lyser. Lyset slukker av seg selv om {{minutes}} min.",
+    "superseded": "Noen andre tente lys i kjelleren i samme øyeblikk. Prøv igjen.",
+    "turnOff": "Slå av",
+    "showOnLights": "Vis på lysene",
+    "showOnLightsHint": "Reolene med lys viser disse fargene, eller det søket fant, i fem minutter.",
+    "firstFound": "Bare de første {{max}} flaskene i søket lyser.",
+    "notShown": "Ikke vist: {{list}}",
+    "why": {
+      "not_in_rack": "Flasken står ikke i en reol.",
+      "rack_without_lights": "Det er ikke satt opp lys for reolen.",
+      "map_stale": "Reolen er endret siden lysene ble satt opp. Sett dem opp på nytt på siden «Reoler».",
+      "place_without_light": "Plassen har ingen LED i lysoppsettet for reolen.",
+      "controller_away": "Lyskontrolleren for reolen er ikke tilkoblet nå.",
+      "not_in_cellar": "Flasken er ikke i kjelleren lenger.",
+      "frame_full": "For mange flasker til å lyse opp samtidig.",
+      "other": "Den kunne ikke vises på lysene."
+    },
+    "whyShort": {
+      "not_in_rack": "ikke i en reol",
+      "rack_without_lights": "i reoler uten lys",
+      "map_stale": "i reoler som er endret siden lysene ble satt opp",
+      "place_without_light": "på plasser uten LED",
+      "controller_away": "lyskontrolleren er ikke tilkoblet",
+      "not_in_cellar": "ikke i kjelleren lenger",
+      "frame_full": "for mange til å lyse samtidig",
+      "other": "kunne ikke vises"
+    }
+  },
+  "rackLights": {
+    "menuItem": "Sett opp lys …",
+    "title": "Lys for {{rack}}",
+    "intro": "Merk hvor LED-listen går bak denne reolen, og gå deretter gjennom plassene for å sjekke dem. Plassene er nummerert slik Cellarion tegner reolen: plass 1 er øverst til venstre, og så videre rad for rad.",
+    "notSupported": "Lys kan ikke settes opp for denne typen reol ennå. Det fungerer med reoler av typen «Rutenett» og med hyller som har én flaske på hver plass.",
+    "stale": "Reolen er endret siden lysene ble satt opp. Sjekk og lagre på nytt.",
+    "takenByOther": "Et annet medlem har satt opp lysene for denne reolen med sin egen lyskontroller ({{name}}). Bare det medlemmet kan endre dem.",
+    "controllerAway": "Lyskontrolleren for dette lysoppsettet ({{name}}) er ikke lenger plassert i denne kjelleren, så oppsettet tenner ingen lys. Lagre et nytt, eller fjern det.",
+    "noController": "Plasser en av lyskontrollerne dine i denne kjelleren først: Innstillinger → «Lyskontrollere».",
+    "controllerLabel": "Lyskontroller",
+    "controllerNotConnected": "{{name}} (ikke tilkoblet)",
+    "stripLabel": "List",
+    "stripOption": "List {{n}} · {{leds}} LED-er",
+    "ledsPerPlaceLabel": "LED-er per flaske",
+    "ledsPerPlaceAuto": "Automatisk",
+    "notConnected": "«{{name}}» er ikke tilkoblet. Glidebryteren og gjennomgangen krever at den er slått på og koblet til wifien din. Under Innstillinger → «Lyskontrollere» viser «Test lysene» om Cellarion får kontakt med den.",
+    "checkAgain": "Sjekk igjen",
+    "sliderTitle": "Finn en LED",
+    "sliderHint": "Flytt den tente LED-en langs listen til den sitter bak flasken du merker.",
+    "sliderLabel": "LED som skal lyse",
+    "ledBack": "Én LED tilbake",
+    "ledOn": "Én LED frem",
+    "ledNow": "LED {{led}}",
+    "rowsTitle": "Rader",
+    "rowsHint": "For første og siste flaske i rad 1, rad 2 og siste rad: tenn LED-en bak flasken og trykk på «Første» eller «Siste». La deretter Cellarion gjette de andre radene.",
+    "rowLabel": "Rad {{row}}",
+    "first": "Første",
+    "last": "Siste",
+    "firstLed": "Rad {{row}}: LED bak første plass",
+    "lastLed": "Rad {{row}}: LED bak siste plass",
+    "guessed": "gjettet",
+    "guessBtn": "Gjett de andre radene",
+    "guessing": "Gjetter …",
+    "guessNeeds": "Merk rad 1 og 2 først. Gjetningen blir bedre hvis du også merker siste rad.",
+    "snake": "Listen går i sikksakk: den snur ved enden av hver rad.",
+    "sameWay": "Alle radene går samme vei.",
+    "warnings": {
+      "lastRowDirection": "Rad {{row}} går motsatt vei av det rad 1 og 2 tilsier. Sjekk første og siste LED i raden.",
+      "beforeFirstLed": "Noen rader ville startet før første LED. Sjekk rad 1 og 2.",
+      "pastLastLed": "Noen rader ville sluttet etter siste LED på listen ({{leds}} LED-er). Sjekk siste rad."
+    },
+    "walkTitle": "Gå gjennom plassene",
+    "walkHint": "Trykk på en plass: den lyser slik radene over angir, enten de er lagret eller ikke. Juster en plass der lyset er én LED feil.",
+    "walkNeedsRow": "Merk første og siste LED i en rad for å tenne plassene i den.",
+    "gridLabel": "Plassene i reolen",
+    "placeBottle": "Plass {{place}}: {{wine}}",
+    "placeUnusable": "Plass {{place}}: merket som ubrukbar",
+    "placeEmpty": "Plass {{place}}: tom",
+    "placeLed": "LED {{first}}",
+    "placeLedRange": "LED-er {{first}}–{{last}}",
+    "nudged": "justert {{by}}",
+    "previous": "◀ Forrige",
+    "next": "Neste ▶",
+    "nudgeBack": "Juster −1",
+    "nudgeOn": "Juster +1",
+    "leftOut_one": "Én plass i et øverste lag eller en bakre rad har ikke lys ennå.",
+    "leftOut_other": "{{count}} plasser i øverste lag eller bakre rader har ikke lys ennå.",
+    "save": "Lagre",
+    "saving": "Lagrer …",
+    "saved": "Lagret. Lysene er satt opp for denne reolen.",
+    "saveNeedsRow": "Merk minst én rad med første og siste LED for å kunne lagre.",
+    "removeBtn": "Fjern lysoppsettet",
+    "removeConfirm": "Vil du fjerne lysene? Skal du sette dem opp igjen, må du gå gjennom reolen på nytt.",
+    "removeYes": "Fjern",
+    "removing": "Fjerner …",
+    "removed": "Lysoppsettet for denne reolen er fjernet."
+  },
+  "places": {
+    "inRack": "{{rack}} · {{place}}",
+    "pile": "{{box}} {{section}} · {{n}}",
+    "bin": "{{box}} · {{n}}",
+    "row": "{{box}} · rad {{row}}, {{n}}",
+    "shelf": "{{box}} · hylle {{row}}, {{n}}",
+    "sectionTop": "øverst",
+    "sectionLeft": "venstre",
+    "sectionRight": "høyre",
+    "sectionBottom": "nederst",
+    "sectionUpper": "øvre",
+    "sectionLower": "nedre"
   }
 }
