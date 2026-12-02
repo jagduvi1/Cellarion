@@ -166,14 +166,21 @@ async function loadCellar(userId, cellarId) {
 
 // ── The cellar's lights ──────────────────────────────────────────────────
 
+// What the lights read of a rack: where its bottles are, its name, and what a
+// map's stored shape is compared with (utils/rackLightRows sameShape).
+const RACK_FIELDS = 'cellar name type rows cols isModular renumberedAt typeConfig deletedAt slots.position slots.bottle';
+
 /**
  * The cellar's racks, each with its light map, the map's controller and
  * whether the map may light (lightMapOps.mapState), and the controllers
  * placed in the cellar or named in `alsoControllers` (the ones a scene lit
- * before), by id.
+ * before), by id. `mapped` is false for a cellar with no light map at all:
+ * then no rack is read (rackLights is empty), as most cellars have none and
+ * anyone who views one may ask.
  */
 async function loadLights(cellarId, alsoControllers = []) {
-  const racks = await Rack.find({ cellar: cellarId, deletedAt: null });
+  const mapped = !!(await RackLightMap.exists({ cellar: cellarId }));
+  const racks = mapped ? await Rack.find({ cellar: cellarId, deletedAt: null }).select(RACK_FIELDS).lean() : [];
   const maps = racks.length ? await RackLightMap.find({ rack: { $in: racks.map((r) => r._id) } }).lean() : [];
   const named = [...new Set([...maps.map((m) => String(m.controller)), ...[...alsoControllers].map(String)])];
   const controllers = await LightController.find({ $or: [{ cellar: cellarId }, { _id: { $in: named } }] })
@@ -187,7 +194,7 @@ async function loadLights(cellarId, alsoControllers = []) {
     const state = mapState(map, rack, controller);
     return { rack, map, controller, state, ledsOf: state === 'usable' ? ledsOfMap(map, controller) : null };
   });
-  return { rackLights, controllerById };
+  return { rackLights, controllerById, mapped };
 }
 
 // Where each placed bottle is: bottleId → { rackLight, place }.
@@ -201,12 +208,27 @@ function placesOf(rackLights) {
   return placed;
 }
 
-// Why a named bottle that is in no rack of this cellar is not lit.
-async function whyNotPlaced(cellarId, ids) {
+// Why a named bottle that is in no rack with a light map is not lit: in a
+// rack all the same (`inRack`: the cellar has no light map, so its racks were
+// not read), in no rack of this cellar, or not in the cellar.
+async function whyNotPlaced(cellarId, ids, inRack = new Set()) {
   if (!ids.length) return new Map();
   const found = await Bottle.find({ _id: { $in: ids }, cellar: cellarId }).select('status').lean();
   const here = new Set(found.filter((b) => !NOT_IN_CELLAR_STATUSES.includes(b.status)).map((b) => String(b._id)));
-  return new Map(ids.map((id) => [id, here.has(id) ? REASON.notInRack : REASON.notInCellar]));
+  const reason = (id) => {
+    if (inRack.has(id)) return REASON.rackWithoutLights;
+    return here.has(id) ? REASON.notInRack : REASON.notInCellar;
+  };
+  return new Map(ids.map((id) => [id, reason(id)]));
+}
+
+// Which of the named bottles a rack of the cellar holds, read through the
+// index on slots.bottle instead of every rack: for a cellar without a light
+// map, to say why each is not lit.
+async function inSomeRack(cellarId, ids) {
+  if (!ids.length) return new Set();
+  const racks = await Rack.find({ cellar: cellarId, deletedAt: null, 'slots.bottle': { $in: ids } }).select('slots.bottle').lean();
+  return new Set(racks.flatMap((r) => (r.slots || []).map((s) => String(s.bottle))));
 }
 
 // The tone of each bottle in a lens view: bottleId → tone.
@@ -241,11 +263,12 @@ async function tonesOf(lens, ids) {
  * [{ id, reason }] (only for bottles the scene names) }.
  */
 async function render(cellarId, scene, layer) {
-  const { rackLights, controllerById } = await loadLights(cellarId, scene.controllers);
+  const { rackLights, controllerById, mapped } = await loadLights(cellarId, scene.controllers);
   const placed = placesOf(rackLights);
   const named = scene.bottles;
   const targets = named ? named.filter((id) => placed.has(id)) : [...placed.keys()];
-  const notPlaced = named ? await whyNotPlaced(cellarId, named.filter((id) => !placed.has(id))) : new Map();
+  const unplaced = named ? named.filter((id) => !placed.has(id)) : [];
+  const notPlaced = await whyNotPlaced(cellarId, unplaced, mapped ? new Set() : await inSomeRack(cellarId, unplaced));
 
   const why = new Map(notPlaced);
   const toLight = []; // { id, controllerId, leds }
