@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import Modal from './Modal';
 import { getMcpActivity, revertMcpActivity } from '../api/mcp';
+import { formatDateTime } from '../utils/appLocale';
 
 // "Recent AI activity" (Settings card). A plain-language timeline of what a
 // connected AI (Claude/ChatGPT via MCP, or a scoped API token) has changed in
@@ -63,7 +64,7 @@ function McpActivitySection() {
   };
 
   const formatWhen = (d) => {
-    try { return new Date(d).toLocaleString(); } catch { return ''; }
+    return formatDateTime(d);
   };
 
   // Nothing has ever happened → hide the card entirely to avoid clutter for the

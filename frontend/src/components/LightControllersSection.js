@@ -7,6 +7,7 @@ import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import { listLightControllers, createLightController, updateLightController, deleteLightController, testLightController } from '../api/lights';
 import { listCellars } from '../api/cellars';
+import { formatDateTime } from '../utils/appLocale';
 
 // Light controllers (Settings card): the devices that drive LED strips behind
 // the bottles. Adding one mints its own access token (password-confirmed,
@@ -235,7 +236,7 @@ function LightControllers() {
   const reported = (controller) => {
     let state = t('settings.lightControllers.notConnected', 'Not connected yet');
     if (controller.connected) state = t('settings.lightControllers.connected', 'Connected');
-    else if (controller.lastSeenAt) state = t('settings.lightControllers.lastSeen', 'Last seen {{when}}', { when: new Date(controller.lastSeenAt).toLocaleString() });
+    else if (controller.lastSeenAt) state = t('settings.lightControllers.lastSeen', 'Last seen {{when}}', { when: formatDateTime(controller.lastSeenAt) });
     const strips = controller.outputs || [];
     const leds = strips.reduce((sum, o) => sum + (o.leds || 0), 0);
     let ledText = null;

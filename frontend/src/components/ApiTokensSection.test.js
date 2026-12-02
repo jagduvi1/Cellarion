@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import i18n from 'i18next';
 
 // Settings → API tokens: a token that still calls routes on their way out
 // (backend services/apiDeprecationNotices) carries a short warning — which
@@ -15,10 +16,14 @@ vi.mock('react-i18next', () => ({
       const text = typeof a === 'string' ? a : (opts?.defaultValue ?? key);
       return text.replace(/\{\{(\w+)\}\}/g, (m, name) => opts?.[name] ?? m);
     },
-    i18n: { language: 'en-GB' },
   }),
 }));
 let auth;
+
+// The dates follow the app language, read from i18next itself.
+let language;
+beforeEach(() => { language = i18n.language; i18n.language = 'en-GB'; });
+afterEach(() => { i18n.language = language; });
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
 const ApiTokensSection = (await import('./ApiTokensSection')).default;

@@ -4,8 +4,9 @@ import { useTranslation, Trans } from 'react-i18next';
 import AuthLogo from '../components/AuthLogo';
 import { previewAccountDeletion, confirmAccountDeletion } from '../api/accountDeletion';
 import './Login.css';
+import { formatDate } from '../utils/appLocale';
 
-const longDate = (iso) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+const longDate = (iso) => formatDate(iso, { year: 'numeric', month: 'long', day: 'numeric' });
 
 // Where the "Not for you? Delete your account" link in our emails lands, no
 // login needed. Opening it only SHOWS which account would go and what is in it;

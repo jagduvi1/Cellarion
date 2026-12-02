@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { isOfflineModeEnabled, isStandaloneApp, setOfflineModePreference } from '../utils/offlineMode';
 import { getOfflineStatus, subscribeOfflineStatus, clearOfflineData, refreshSnapshot } from '../utils/offlineSnapshot';
 import { getQueueStatus, subscribeQueueStatus } from '../utils/offlineQueue';
+import { formatDateTime } from '../utils/appLocale';
 
 function formatBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return '0 MB';
@@ -67,7 +68,7 @@ export default function OfflineSettings() {
     }
   };
 
-  const savedAt = status.savedAt ? new Date(status.savedAt).toLocaleString() : null;
+  const savedAt = status.savedAt ? formatDateTime(status.savedAt) : null;
 
   return (
     <div className="card settings-card">
