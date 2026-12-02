@@ -142,3 +142,34 @@ describe('CellarChat → wine cards', () => {
     expect(screen.getByRole('link', { name: /Barolo Bussia/ })).toHaveAttribute('href', '/cellars/c1/bottles/b1');
   });
 });
+
+describe('CellarChat → the message box', () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => { window.matchMedia = originalMatchMedia; });
+
+  const renderChat = async () => {
+    usage.current = { used: 1, limit: 20, period: 'daily' };
+    await act(async () => { render(<MemoryRouter><CellarChat /></MemoryRouter>); });
+  };
+
+  test('a touch screen gets the short placeholder, without the keyboard hint', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    await renderChat();
+    expect(window.matchMedia).toHaveBeenCalledWith('(pointer: coarse)');
+    expect(screen.getByPlaceholderText('Ask about your cellar…')).toBeTruthy();
+  });
+
+  test('a mouse and keyboard keep the placeholder with the Enter and Shift+Enter hint', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    await renderChat();
+    expect(screen.getByPlaceholderText('cellarChat.placeholder')).toBeTruthy();
+  });
+
+  test('the box is sized to its content instead of staying one row high', async () => {
+    await renderChat();
+    const box = screen.getByPlaceholderText('cellarChat.placeholder');
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => 87 });
+    fireEvent.change(box, { target: { value: 'A question long enough to take three lines on a phone' } });
+    expect(box.style.height).toBe('87px');
+  });
+});
