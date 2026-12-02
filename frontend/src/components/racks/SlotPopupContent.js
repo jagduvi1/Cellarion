@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { getCellar } from '../../api/cellars';
 import { glassesLeft, daysLeft, freshnessStatus, remainingMl } from '../../utils/openBottle';
 import WineImage from '../WineImage';
@@ -248,7 +249,9 @@ export function DisabledSlotContent({ position, canEdit, onEnable, onClose }) {
 }
 
 // ---- Content for filled slot: show bottle info + actions ----
-export function FilledSlotContent({ position, place, slot, zone, canEdit, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
+// bottleLink ({ to, state }): the bottle's own page, opened from its picture
+// and its name. Optional, so a caller without a route keeps plain text.
+export function FilledSlotContent({ position, place, slot, zone, canEdit, bottleLink, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
   const { t } = useTranslation();
   const bottle = slot.bottle;
   const wine = bottle?.wineDefinition;
@@ -270,9 +273,21 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, onRemo
       </div>
 
       <div className="slot-bottle-detail">
-        <WineImage image={wine?.image} alt={wine?.name} className="slot-detail-img" />
+        {bottleLink ? (
+          // The name is the link a screen reader hears; the picture is the
+          // same link again for a thumb, so it is left out of the tab order.
+          <Link to={bottleLink.to} state={bottleLink.state} className="slot-detail-img-link" tabIndex={-1} aria-hidden="true">
+            <WineImage image={wine?.image} alt="" className="slot-detail-img" />
+          </Link>
+        ) : (
+          <WineImage image={wine?.image} alt={wine?.name} className="slot-detail-img" />
+        )}
         <div className="slot-detail-info">
-          <h4>{wine?.name || t('common.unknown')}</h4>
+          <h4>
+            {bottleLink
+              ? <Link to={bottleLink.to} state={bottleLink.state} className="slot-detail-name-link">{wine?.name || t('common.unknown')}</Link>
+              : (wine?.name || t('common.unknown'))}
+          </h4>
           {wine?.producer && <p className="slot-detail-producer">{wine.producer}</p>}
           <p className="slot-detail-meta">
             <span className={`slot-bottle-type-dot type-${swatchType(wine, 'red')}`} />

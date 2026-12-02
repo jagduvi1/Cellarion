@@ -1237,6 +1237,7 @@ function CellarRacks() {
                   slot={activePopup.slot}
                   zone={popupZone}
                   canEdit={canEdit}
+                  bottleLink={{ to: `/cellars/${id}/bottles/${(activePopup.slot.bottle?._id || activePopup.slot.bottle).toString()}`, state: backHere }}
                   onPour={() => handlePour(activePopup.rackId, (activePopup.slot.bottle?._id || activePopup.slot.bottle).toString())}
                   onRemoveFromRack={() => handleRemoveFromRack(activePopup.rackId, activePopup.position)}
                   onMove={() => {

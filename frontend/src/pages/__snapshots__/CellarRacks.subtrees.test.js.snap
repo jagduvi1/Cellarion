@@ -1138,11 +1138,24 @@ exports[`the slot popups > a slot with a bottle 1`] = `
   <div
     class="slot-bottle-detail"
   >
+    <a
+      aria-hidden="true"
+      class="slot-detail-img-link"
+      data-discover="true"
+      href="/cellars/c1/bottles/b9"
+      tabindex="-1"
+    />
     <div
       class="slot-detail-info"
     >
       <h4>
-        Cuvée Exemple
+        <a
+          class="slot-detail-name-link"
+          data-discover="true"
+          href="/cellars/c1/bottles/b9"
+        >
+          Cuvée Exemple
+        </a>
       </h4>
       <p
         class="slot-detail-producer"
