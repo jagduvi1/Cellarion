@@ -130,8 +130,8 @@ function CellarBook() {
         <h1>{cellar?.name}</h1>
         <p className="cb-subtitle">{t('cellarBook.title', 'Cellar Book')}</p>
         <p className="cb-meta">
-          {t('cellarBook.summary', '{{total}} bottles — {{placed}} in racks, {{unplaced}} unplaced', {
-            total: book.totalActive,
+          {t('cellarBook.summary', '{{count}} bottles — {{placed}} in racks, {{unplaced}} unplaced', {
+            count: book.totalActive,
             placed: book.placedCount,
             unplaced: book.unplaced.length,
           })}
@@ -148,7 +148,7 @@ function CellarBook() {
         <section key={rack._id} className="cb-rack-section">
           <h2>{rack.name}</h2>
           <p className="cb-rack-meta">
-            {t('cellarBook.rackFilled', '{{filled}} of {{total}} slots filled', { filled: filledCount, total: totalSlots })}
+            {t('cellarBook.rackFilled', '{{filled}} of {{count}} slots filled', { filled: filledCount, count: totalSlots })}
           </p>
           <div className="cb-rack-map">
             <PrintRackMap rack={rack} />

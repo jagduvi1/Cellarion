@@ -244,7 +244,7 @@ function Blog() {
                 : /* `total`, not `count`: passing `count` makes i18next look for
                      plural forms this label has no use for — the toggle only
                      appears above the collapse threshold, so "1" never renders. */
-                  t('blog.showAllTags', { total: tags.length })}
+                  t('blog.showAllTags', { count: tags.length })}
             </button>
           )}
         </div>

@@ -157,9 +157,9 @@ function ExportCellar() {
               <div className="alert alert-error">{summaryError}</div>
             ) : summary ? (
               <ul style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.8 }}>
-                <li>{t('exportCellar.summaryLine1', { count: summary.cellarCount, bottles: summary.bottleCount, racks: summary.rackCount })}</li>
+                <li>{t('exportCellar.summaryLine1', { cellars: t('exportCellar.cellars', { count: summary.cellarCount }), bottles: t('exportCellar.bottles', { count: summary.bottleCount }), racks: t('exportCellar.racks', { count: summary.rackCount }) })}</li>
                 <li>{summary.layoutCount > 0 ? t('exportCellar.summaryLayouts', { count: summary.layoutCount }) : t('exportCellar.noLayout')}</li>
-                <li>{t('exportCellar.summaryReviewsMaturity', { reviews: summary.reviewCount, count: summary.maturityCount })}</li>
+                <li>{t('exportCellar.summaryReviewsMaturity', { reviews: t('exportCellar.reviews', { count: summary.reviewCount }), windows: t('exportCellar.maturityWindows', { count: summary.maturityCount }) })}</li>
                 <li>{summary.imageCount > 0 ? t('exportCellar.summaryImagesSize', { count: summary.imageCount, size: formatBytes(summary.imageBytes) }) : t('exportCellar.summaryImages', { count: summary.imageCount })}</li>
               </ul>
             ) : null}

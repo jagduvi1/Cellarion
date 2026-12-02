@@ -39,7 +39,7 @@ describe('WineDrafts page', () => {
   test('lists my drafts with bottle counts; delete is offered only for an empty draft', async () => {
     render(<WineDrafts />);
     expect(await screen.findByText('Cave de Kaysersberg — Kaefferkopf')).toBeInTheDocument();
-    expect(screen.getByText(/2 bottle\(s\)/)).toBeInTheDocument();
+    expect(screen.getByText(/2 bottles/)).toBeInTheDocument();
     expect(screen.getByText(/publishes by itself on/)).toBeInTheDocument();
     expect(screen.getByText(/expires /)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1);

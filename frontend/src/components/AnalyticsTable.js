@@ -777,7 +777,7 @@ export default function AnalyticsTable({ cellarId }) {
           {data.currency && (
             <div className="at-note">
               {t('analytics.currencyNote', 'Monetary values converted to {{code}}', { code: data.currency.target })}
-              {data.currency.unconvertibleRows > 0 && ' — ' + t('analytics.unconvertible', '{{n}} row(s) had no exchange rate and are excluded', { n: data.currency.unconvertibleRows })}
+              {data.currency.unconvertibleRows > 0 && ' — ' + t('analytics.unconvertible', '{{count}} rows had no exchange rate and are excluded', { count: data.currency.unconvertibleRows })}
               {!data.currency.ratesAvailable && ' — ' + t('analytics.noRates', 'no exchange rates available; monetary measures are empty')}
             </div>
           )}

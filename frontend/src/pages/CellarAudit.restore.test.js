@@ -37,7 +37,7 @@ test('a bulk Undo and a single move back read as words, with the bulk count', as
   );
 
   expect(await screen.findByText('cellarAudit.actions.bottleBulkRestore')).toBeInTheDocument();
-  expect(screen.getByText('— cellarAudit.bulkRestoreDetail:{"done":3,"requested":4}')).toBeInTheDocument();
+  expect(screen.getByText('— cellarAudit.bulkRestoreDetail:{"done":3,"count":4}')).toBeInTheDocument();
   expect(screen.getByText('cellarAudit.actions.bottleRestore')).toBeInTheDocument();
   expect(screen.queryByText('bottle.bulk_restore')).toBeNull();
 });
