@@ -46,7 +46,7 @@ const { mergeRanges } = require('../utils/lightFrames');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { LENSES, typeTone, maturityTone, ageTone, ratingTone, ledStyle } = require('../config/lightPalette');
 const { errorBody } = require('../config/errorCodes');
-const { mapState, ledsOfMap } = require('./lightMapOps');
+const { mapState, ledsOfMap, placedHere } = require('./lightMapOps');
 const { logger, onCellarChange } = require('./audit');
 const lightBus = require('./lightBus');
 
@@ -174,11 +174,13 @@ const RACK_FIELDS = 'cellar name type rows cols isModular renumberedAt typeConfi
  * The cellar's racks, each with its light map, the map's controller and
  * whether the map may light (lightMapOps.mapState), and the controllers
  * placed in the cellar or named in `alsoControllers` (the ones a scene lit
- * before), by id. `mapped` is false for a cellar with no light map at all:
- * then no rack is read (rackLights is empty), as most cellars have none and
- * anyone who views one may ask.
+ * before), by id, with `cellar` (its owner and members: whose controllers
+ * count as placed here, lightMapOps.placedHere). `mapped` is false for a
+ * cellar with no light map at all: then no rack is read (rackLights is
+ * empty), as most cellars have none and anyone who views one may ask.
  */
 async function loadLights(cellarId, alsoControllers = []) {
+  const cellar = await Cellar.findOne({ _id: cellarId }).select('user members').lean();
   const mapped = !!(await RackLightMap.exists({ cellar: cellarId }));
   const racks = mapped ? await Rack.find({ cellar: cellarId, deletedAt: null }).select(RACK_FIELDS).lean() : [];
   const maps = racks.length ? await RackLightMap.find({ rack: { $in: racks.map((r) => r._id) } }).lean() : [];
@@ -191,10 +193,10 @@ async function loadLights(cellarId, alsoControllers = []) {
   const rackLights = racks.map((rack) => {
     const map = mapByRack.get(String(rack._id)) || null;
     const controller = map ? controllerById.get(String(map.controller)) || null : null;
-    const state = mapState(map, rack, controller);
+    const state = mapState(map, rack, controller, cellar);
     return { rack, map, controller, state, ledsOf: state === 'usable' ? ledsOfMap(map, controller) : null };
   });
-  return { rackLights, controllerById, mapped };
+  return { rackLights, controllerById, mapped, cellar };
 }
 
 // Where each placed bottle is: bottleId → { rackLight, place }.
@@ -401,12 +403,12 @@ async function getCellarLights(_ctx, userId, cellarId) {
   const at = await loadCellar(userId, cellarId);
   if (at.error) return at;
   const key = String(at.cellar._id);
-  const { rackLights, controllerById } = await loadLights(key);
-  const here = [...controllerById.values()].filter((c) => sameId(c.cellar, key));
+  const { rackLights, controllerById, cellar } = await loadLights(key);
+  const here = [...controllerById.values()].filter((c) => placedHere(c, cellar));
   return {
     controllers: here.map((c) => ({ id: c._id, name: c.name, connected: lightBus.isConnected(c._id) })),
     racks: rackLights.filter((r) => r.map).map((r) => {
-      const controller = r.controller && sameId(r.controller.cellar, key) ? r.controller : null;
+      const controller = placedHere(r.controller, cellar) ? r.controller : null;
       return {
         id: r.rack._id,
         name: r.rack.name,

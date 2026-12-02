@@ -48,7 +48,7 @@ const ROWS = [[1, 0, 9], [2, 12, 21], [3, 24, 33], [4, 36, 45]];
 describeWithMongo('cellar lights and the members of a shared cellar (real MongoDB)', () => {
   let server; let base; let world; let tokens; let lightBus;
   let sharedId; let aliceId; let rackId; let controllerId;
-  let RackLightMap; let LightController; let AuditLog; let ApiToken;
+  let RackLightMap; let LightController; let AuditLog; let ApiToken; let Cellar;
   const stream = {
     written: [], destroyed: false, writableEnded: false,
     write(text) { this.written.push(text); }, end() { this.writableEnded = true; }, destroy() { this.destroyed = true; },
@@ -69,6 +69,7 @@ describeWithMongo('cellar lights and the members of a shared cellar (real MongoD
     LightController = require('../models/LightController');
     AuditLog = require('../models/AuditLog');
     ApiToken = require('../models/ApiToken');
+    Cellar = require('../models/Cellar');
     // Bob owns "Shared"; Alice edits it.
     sharedId = String(world.cellars.shared._id);
     aliceId = String(alice._id);
@@ -126,22 +127,38 @@ describeWithMongo('cellar lights and the members of a shared cellar (real MongoD
     expect(lightBus.getFrame(controllerId).layers).toHaveLength(1);
   });
 
-  test('made a viewer: her controller leaves the cellar dark, her map goes with an audit row, nothing of it is shown', async () => {
+  test('made a viewer: her controller leaves the cellar dark; her map stays, lights nothing and names nothing', async () => {
     const demoted = await call(`/api/cellars/${sharedId}/members/${aliceId}`, { token: tokens.bob, method: 'PUT', body: { role: 'viewer' } });
     expect(demoted.status).toBe(200);
 
     expect(lightBus.getFrame(controllerId).layers).toEqual([]);
     expect((await LightController.findById(controllerId).lean()).cellar).toBeNull();
-    expect(await RackLightMap.countDocuments({ cellar: sharedId })).toBe(0);
-    const removed = await rows({ action: 'lights.map.removed', 'detail.reason': 'member_removed' });
-    expect(removed.map((r) => [String(r.resource.id), String(r.resource.cellarId), String(r.detail.controller)])).toEqual([[rackId, sharedId, controllerId]]);
-    expect(await rows({ action: 'lights.controller.updated', 'detail.reason': 'member_removed' })).toHaveLength(1);
+    expect(await RackLightMap.countDocuments({ cellar: sharedId })).toBe(1);
+    expect(await rows({ action: 'lights.map.removed' })).toHaveLength(0);
+    expect(await rows({ action: 'lights.controller.updated', 'detail.reason': 'member_made_viewer' })).toHaveLength(1);
 
     const read = await call(`/api/cellars/${sharedId}/lights`, { token: tokens.bob });
-    expect(read.body).toMatchObject({ controllers: [], racks: [] });
+    expect(read.body).toMatchObject({ controllers: [], racks: [{ id: rackId, state: 'controller_away', controller: null, connected: false }] });
     expect(JSON.stringify(read.body)).not.toContain('Shelf strip');
     const map = await call(`/api/racks/${rackId}/light-map`, { token: tokens.bob });
-    expect([map.status, map.body.map]).toEqual([200, null]);
+    expect([map.status, map.body.usable, map.body.map.controller]).toEqual([200, false, { id: controllerId, mine: false, here: false }]);
+  });
+
+  test('a controller left placed by a member who may no longer edit lights nothing, names nothing and blocks no one', async () => {
+    // Made an editor again and placed back: the kept map lights again.
+    expect((await call(`/api/cellars/${sharedId}/members/${aliceId}`, { token: tokens.bob, method: 'PUT', body: { role: 'editor' } })).status).toBe(200);
+    expect((await call(`/api/lights/controllers/${controllerId}`, { token: tokens.alice, method: 'PUT', body: { cellarId: sharedId } })).status).toBe(200);
+    expect((await call(`/api/racks/${rackId}/light-map`, { token: tokens.bob })).body.usable).toBe(true);
+    // Her edit rights go without the detach (a save that failed halfway, or a
+    // request of hers racing the change): the rule holds on its own.
+    await Cellar.updateOne({ _id: sharedId, 'members.user': aliceId }, { $set: { 'members.$.role': 'viewer' } });
+    const read = await call(`/api/cellars/${sharedId}/lights`, { token: tokens.bob });
+    expect(read.body).toMatchObject({ controllers: [], racks: [{ id: rackId, state: 'controller_away', controller: null }] });
+    expect(JSON.stringify(read.body)).not.toContain('Shelf strip');
+    const lit = await call(`/api/cellars/${sharedId}/lights/scene`, { token: tokens.bob, method: 'POST', body: { scene: 'lens', lens: 'type' } });
+    expect(lit.body.lit).toBe(0);
+    expect((await call(`/api/racks/${rackId}/light-map`, { token: tokens.bob, method: 'DELETE' })).status).toBe(200);
+    await Cellar.updateOne({ _id: sharedId, 'members.user': aliceId }, { $set: { 'members.$.role': 'editor' } });
   });
 
   test('a map whose controller its owner moved away names no device to the cellar', async () => {
@@ -165,7 +182,7 @@ describeWithMongo('cellar lights and the members of a shared cellar (real MongoD
     const gone = await call(`/api/cellars/${sharedId}/members/${aliceId}`, { token: tokens.bob, method: 'DELETE' });
     expect(gone.status).toBe(200);
     expect(await RackLightMap.countDocuments({ cellar: sharedId })).toBe(0);
-    expect(await rows({ action: 'lights.map.removed', 'detail.reason': 'member_removed' })).toHaveLength(2);
+    expect(await rows({ action: 'lights.map.removed', 'detail.reason': 'member_removed' })).toHaveLength(1);
     // Her controller is in her own cellar and stays there.
     expect(String((await LightController.findById(controllerId).lean()).cellar)).toBe(String(world.cellars.home._id));
   });

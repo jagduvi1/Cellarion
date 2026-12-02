@@ -231,15 +231,17 @@ async function removeController({ req, via }, userId, id) {
 }
 
 /**
- * A member may no longer place controllers in a cellar (removed from it, or
- * made a viewer): their controllers placed there leave it and go dark, each
- * with its audit row, and the light maps they made there are removed
- * (lightMapOps.removeMapsOfMember, which audits each). Nothing of their
- * devices stays visible or lit in the cellar.
- * REST: PUT and DELETE /api/cellars/:id/members/:userId (routes/cellarMembers.js);
- * there is no MCP twin. Returns { controllers, maps }: how many of each.
+ * A member may no longer place controllers in a cellar: their controllers
+ * placed there leave it and go dark, each with its audit row. Nothing of
+ * their devices stays visible or lit in the cellar. `removed` (they left the
+ * cellar) also removes the light maps they made there
+ * (lightMapOps.removeMapsOfMember, which audits each); a member made a viewer
+ * keeps theirs, unlit (lightMapOps.placedHere), for when they edit again.
+ * REST: PUT (made a viewer) and DELETE (removed)
+ * /api/cellars/:id/members/:userId (routes/cellarMembers.js); there is no
+ * MCP twin. Returns { controllers, maps }: how many of each.
  */
-async function detachFromCellar({ req, via }, cellarId, userId) {
+async function detachFromCellar({ req, via }, cellarId, userId, { removed = true } = {}) {
   const theirs = { cellar: cellarId, user: userId };
   const placed = await LightController.find(theirs).select('_id').lean();
   if (placed.length) {
@@ -249,10 +251,10 @@ async function detachFromCellar({ req, via }, cellarId, userId) {
       // No name: the row's actor is usually the cellar's owner, and the
       // device is the member's.
       logAudit(req, 'lights.controller.updated', { type: 'lightController', id: controller._id },
-        { ...viaDetail(via), cellar: null, reason: 'member_removed' });
+        { ...viaDetail(via), cellar: null, reason: removed ? 'member_removed' : 'member_made_viewer' });
     }
   }
-  const maps = await removeMapsOfMember({ req, via }, cellarId, userId);
+  const maps = removed ? await removeMapsOfMember({ req, via }, cellarId, userId) : 0;
   return { controllers: placed.length, maps };
 }
 

@@ -336,13 +336,14 @@ describe('PUT /api/cellars/:id/members/:userId', () => {
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
   });
 
-  test('an editor made a viewer loses the light controllers they placed in this cellar, and their light maps in it', async () => {
+  test('an editor made a viewer loses the light controllers they placed in this cellar; their light maps stay', async () => {
     const { status } = await put(MEMBER_ID, 'viewer');
 
     expect(status).toBe(200);
-    // services/lightControllerOps: controllers out and dark, maps removed, each audited.
+    // services/lightControllerOps: controllers out and dark, each audited; the
+    // maps stay, unlit, for when the member edits again.
     expect(detachFromCellar).toHaveBeenCalledTimes(1);
-    expect(detachFromCellar).toHaveBeenCalledWith({ req: expect.objectContaining({ method: 'PUT' }) }, CELLAR_ID, MEMBER_ID);
+    expect(detachFromCellar).toHaveBeenCalledWith({ req: expect.objectContaining({ method: 'PUT' }) }, CELLAR_ID, MEMBER_ID, { removed: false });
   });
 
   test('a role that is not viewer or editor, a malformed id and an unknown member are refused', async () => {

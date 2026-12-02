@@ -5569,7 +5569,6 @@
     "notSupported": "Lys kan ikke settes opp for denne typen reol ennå. Det fungerer med reoler av typen «Rutenett» og med hyller som har én flaske på hver plass.",
     "stale": "Reolen er endret siden lysene ble satt opp. Sjekk og lagre på nytt.",
     "takenByOther": "Et annet medlem har satt opp lysene for denne reolen med sin egen lyskontroller ({{name}}). Bare det medlemmet kan endre dem.",
-    "controllerAway": "Lyskontrolleren for dette lysoppsettet ({{name}}) er ikke lenger plassert i denne kjelleren, så oppsettet tenner ingen lys. Lagre et nytt, eller fjern det.",
     "noController": "Plasser en av lyskontrollerne dine i denne kjelleren først: Innstillinger → «Lyskontrollere».",
     "controllerLabel": "Lyskontroller",
     "controllerNotConnected": "{{name}} (ikke tilkoblet)",

@@ -316,9 +316,12 @@ describe('streams', () => {
     expect(lightBus.getFrame('c1').layers).toEqual([GREEN]);
   });
 
+  // 300 LEDs lit one by one, apart: a large frame, about 3 kB.
+  const big = { color: 'FF8000', leds: Array.from({ length: 300 }, (_, i) => [0, i * 2, 1]) };
+  // The next turn of the event loop, when a stream's unread bytes are measured.
+  const nextTurn = () => jest.advanceTimersByTime(1);
+
   test('a stream whose device stopped reading is destroyed once more than MAX_UNREAD_BYTES wait in it, and gets nothing more', () => {
-    // 300 LEDs lit one by one, apart: a large frame, about 3 kB.
-    const big = { color: 'FF8000', leds: Array.from({ length: 300 }, (_, i) => [0, i * 2, 1]) };
     const stalled = stalledRes();
     const reading = mockRes();
     attach('c1', stalled);
@@ -328,25 +331,42 @@ describe('streams', () => {
       lightBus.setFrame('c1', { layers: [big], ttlS: 60 });
       lightBus.setFrame('c2', { layers: [big], ttlS: 60 });
       sent += 1;
+      nextTurn();
     }
     expect(stalled.destroyed).toBe(true);
     const held = stalled.writableLength;
     expect(held).toBeGreaterThan(lightBus.MAX_UNREAD_BYTES);
-    // At most one frame past the limit: it was closed on the write that passed it.
+    // At most one frame past the limit: it was closed at the turn after the write that passed it.
     expect(held - Buffer.byteLength(stalled.written.at(-1))).toBeLessThanOrEqual(lightBus.MAX_UNREAD_BYTES);
     const count = stalled.written.length;
     lightBus.setFrame('c1', { layers: [big], ttlS: 60 });
     expect(stalled.written).toHaveLength(count);
     // A device that reads is never closed, however many frames it gets.
     for (let i = 0; i < 100; i++) lightBus.setFrame('c2', { layers: [big], ttlS: 60 });
+    nextTurn();
     expect(reading.destroyed).toBe(false);
     expect(framesOf(reading).length).toBe(sent + 100);
+  });
+
+  test('frames written in one turn to a device that reads are not counted against it: the bytes are measured after the socket had its turn', () => {
+    // A response holds what one turn writes until the turn ends, then the
+    // socket sends it: right after write() all of it looks unread.
+    const corked = stalledRes();
+    attach('c1', corked);
+    for (let i = 0; i < 100; i++) lightBus.setFrame('c1', { layers: [big], ttlS: 60 });
+    expect(corked.writableLength).toBeGreaterThan(lightBus.MAX_UNREAD_BYTES);
+    expect(corked.destroyed).toBe(false);
+    corked.writableLength = 0; // the turn ended and the device read it all
+    nextTurn();
+    expect(corked.destroyed).toBe(false);
+    expect(framesOf(corked).length).toBe(100);
   });
 
   test('writeStream and closeStream, for the route: a heartbeat to a stalled stream closes it; closing twice is harmless', () => {
     const stalled = stalledRes();
     stalled.writableLength = lightBus.MAX_UNREAD_BYTES;
     lightBus.writeStream(stalled, ': hb\n\n');
+    nextTurn();
     expect(stalled.destroyed).toBe(true);
     lightBus.writeStream(stalled, ': hb\n\n');
     expect(stalled.written).toEqual([': hb\n\n']);

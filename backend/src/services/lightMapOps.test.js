@@ -287,6 +287,31 @@ describe('who may', () => {
     expect(maps.size).toBe(0);
   });
 
+  test('a map lights, blocks and names its device only while its maker may edit the cellar, even with the controller still placed', async () => {
+    const editorIs = (role) => { cellarDoc.members = [...(role ? [{ user: EDITOR, role }] : []), { user: VIEWER, role: 'viewer' }]; };
+    for (const role of ['viewer', null]) { // made a viewer, or removed; the controller was never detached
+      editorIs('editor');
+      maps.clear();
+      await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC }));
+      editorIs(role);
+      const read = await getLightMap({ req: REQ }, OWNER, RACK);
+      expect(read).toMatchObject({ usable: false });
+      expect(read.map.controller).toEqual({ id: EDITOR_LC, mine: false, here: false });
+      expect((await saveLightMap({ req: REQ }, OWNER, RACK, draftFrom(MARKED))).error).toBeUndefined();
+      expect(maps.get(RACK).controller).toBe(OWNER_LC);
+    }
+    // Made an editor again: their map, kept, lights again.
+    editorIs('editor');
+    maps.clear();
+    await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC }));
+    editorIs('viewer');
+    expect(await getLightMap({ req: REQ }, OWNER, RACK)).toMatchObject({ usable: false });
+    editorIs('editor');
+    const back = await getLightMap({ req: REQ }, OWNER, RACK);
+    expect(back).toMatchObject({ usable: true });
+    expect(back.map.controller).toMatchObject({ id: EDITOR_LC, here: true });
+  });
+
   test('a map whose controller left the cellar names no device and says nothing of its connection, to any member', async () => {
     await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC }));
     controllers[1].cellar = OTHER_CELLAR; // moved to a cellar of its own, where it is connected
@@ -389,13 +414,18 @@ describe('a rack that changed since its lights were set up', () => {
 
   test('mapState names why a map lights nothing', () => {
     const map = { rack: RACK, cellar: CELLAR, controller: OWNER_LC, shape: { type: 'grid', rows: 7, cols: 7, isModular: false, renumberedAt: null, config: '{"doubleHeightRows":[]}' } };
-    const here = { _id: OWNER_LC, cellar: CELLAR };
-    expect(mapState(null, rack, here)).toBe('none');
-    expect(mapState(map, rack, here)).toBe('usable');
-    expect(mapState(map, { ...rack, deletedAt: new Date() }, here)).toBe('rack_gone');
-    expect(mapState(map, rack, { ...here, cellar: null })).toBe('controller_away');
-    expect(mapState(map, rack, null)).toBe('controller_away');
-    expect(mapState(map, { ...rack, cols: 6 }, here)).toBe('stale');
+    const here = { _id: OWNER_LC, cellar: CELLAR, user: OWNER };
+    expect(mapState(null, rack, here, cellarDoc)).toBe('none');
+    expect(mapState(map, rack, here, cellarDoc)).toBe('usable');
+    expect(mapState(map, { ...rack, deletedAt: new Date() }, here, cellarDoc)).toBe('rack_gone');
+    expect(mapState(map, rack, { ...here, cellar: null }, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, rack, null, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, { ...rack, cols: 6 }, here, cellarDoc)).toBe('stale');
+    // Placed by someone who may no longer edit the cellar, or without the cellar to tell.
+    expect(mapState(map, rack, { ...here, user: VIEWER }, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, rack, { ...here, user: STRANGER }, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, rack, here, null)).toBe('controller_away');
+    expect(mapState(map, rack, here, { ...cellarDoc, _id: OTHER_CELLAR })).toBe('controller_away');
   });
 });
 

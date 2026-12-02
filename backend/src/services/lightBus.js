@@ -67,15 +67,26 @@ function closeStream(res) {
   try { res.destroy(); } catch { /* already gone */ }
 }
 
+// The streams whose unread bytes are measured at the next turn of the loop.
+const measuring = new WeakSet();
+
 /**
  * Write to a light stream. Never throws; a stream whose device has fallen
- * MAX_UNREAD_BYTES behind is closed instead. Callers: this store,
- * routes/lightsDevice.js (hello and the heartbeat).
+ * MAX_UNREAD_BYTES behind is closed instead. That is measured at the next
+ * turn of the event loop, once per stream however many frames this turn
+ * wrote: a response holds what it is written until the turn ends, so right
+ * after write() the count also has this turn's frames, read or not.
+ * Callers: this store, routes/lightsDevice.js (hello and the heartbeat).
  */
 function writeStream(res, text) {
   if (res.destroyed || res.writableEnded) return;
-  try { res.write(text); } catch { /* the socket died mid-write; its close handler cleans up */ }
-  if (res.writableLength > MAX_UNREAD_BYTES) closeStream(res);
+  try { res.write(text); } catch { return; /* the socket died mid-write; its close handler cleans up */ }
+  if (measuring.has(res)) return;
+  measuring.add(res);
+  setImmediate(() => {
+    measuring.delete(res);
+    if (!res.destroyed && res.writableLength > MAX_UNREAD_BYTES) closeStream(res);
+  });
 }
 
 // Graceful shutdown only: the retry hint written before it must reach the

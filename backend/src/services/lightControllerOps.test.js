@@ -207,6 +207,19 @@ describe('each function writes its own audit row, with the request it was given'
     expect(removeMapsOfMember).toHaveBeenCalledWith({ req: REQ }, CELLAR, 'u2');
   });
 
+  test('a member made a viewer: their controllers leave the cellar, their maps stay (unlit) for when they edit again', async () => {
+    const cellar = 'd'.repeat(24);
+    LightController.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'lcA' }] }) });
+
+    expect(await detachFromCellar({ req: REQ }, cellar, 'u2', { removed: false })).toEqual({ controllers: 1, maps: 0 });
+
+    expect(LightController.updateMany).toHaveBeenCalledWith({ cellar: cellar, user: 'u2', _id: { $in: ['lcA'] } }, { $set: { cellar: null } });
+    expect(logAudit.mock.calls.map((c) => [c[1], c[2], c[3]])).toEqual([
+      ['lights.controller.updated', { type: 'lightController', id: 'lcA' }, { cellar: null, reason: 'member_made_viewer' }],
+    ]);
+    expect(removeMapsOfMember).not.toHaveBeenCalled();
+  });
+
   test('a member with no controller there still loses their maps there; nothing else is touched', async () => {
     LightController.find.mockReturnValue({ select: () => ({ lean: async () => [] }) });
     expect(await detachFromCellar({ req: REQ, via: 'mcp' }, 'c'.repeat(24), 'u2')).toEqual({ controllers: 0, maps: 0 });
