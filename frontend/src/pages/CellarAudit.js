@@ -88,7 +88,9 @@ function formatDetail(action, detail, t) {
     return `${detail.fromWine || '—'} → ${detail.toWine}${detail.vintage ? ` · ${formatVintage(detail.vintage, t)}` : ''}`;
   }
   if (action === 'bottle.consume' && detail.reason) {
-    return detail.reason;
+    // Stored as a code ("drank", "gifted"); show the history's label, as the
+    // bulk take-out below does.
+    return t(CONSUMED_LABEL_KEYS[detail.reason] || '', detail.reason);
   }
   if (action === 'bottle.move.out' || action === 'bottle.move.in') {
     const wine = detail.wineName ? `${detail.wineName}${detail.vintage ? ` · ${formatVintage(detail.vintage, t)}` : ''} ` : '';
@@ -132,7 +134,8 @@ function formatDetail(action, detail, t) {
         // entry can't crash the whole audit page.
         const from = change && typeof change === 'object' ? change.from : undefined;
         const to = change && typeof change === 'object' ? change.to : change;
-        return `${field}: ${fmtVal(from)} → ${fmtVal(to)}`;
+        // Field names are stored as codes; show their labels, as bulk edits do.
+        return `${t(`cellarAudit.field.${field}`, field)}: ${fmtVal(from)} → ${fmtVal(to)}`;
       })
       .join(' · ');
   }
