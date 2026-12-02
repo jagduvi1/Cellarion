@@ -1089,7 +1089,9 @@
     "selectedCount_other": "{{count}} flaskor valda",
     "selectAllLoaded": "Markera alla ({{count}})",
     "bulkBarAria": "Åtgärder för de valda flaskorna",
-    "deleteWillDelete": "Detta raderar <strong>{{name}}</strong> och alla dess ställ."
+    "deleteWillDelete": "Detta raderar <strong>{{name}}</strong> och alla dess ställ.",
+    "cardView": "Kortvy",
+    "listView": "Listvy"
   },
   "addBottle": {
     "title": "Lägg till flaska",
@@ -1262,7 +1264,10 @@
     "onOrderHint": "För en primeur, förbeställningar eller en leverans som är på väg. Flaskan väntar i källarens lista ”Beställda”, utan att räknas eller placeras i ställ, tills du markerar att den har kommit.",
     "expectedArrival": "Väntas komma",
     "expectedArrivalHint": "Valfritt. Månaden räcker: om den inte har kommit när månaden är slut frågar vi dig.",
-    "addOnOrderBtn": "Lägg till som beställd"
+    "addOnOrderBtn": "Lägg till som beställd",
+    "closeCamera": "Stäng kameran",
+    "scanLabel": "Skanna etiketten",
+    "switchCamera": "Byt kamera"
   },
   "bottleNotice": {
     "thisBottle": "Flaskan",
@@ -1547,7 +1552,9 @@
       "gifted": "Bortskänkta",
       "sold": "Sålda",
       "other": "Övriga"
-    }
+    },
+    "summary_one": "{{shown}} av {{count}} flaska",
+    "summary_other": "{{shown}} av {{count}} flaskor"
   },
   "racks": {
     "errors": {
@@ -1761,7 +1768,11 @@
       "hint": "Tryck på platsen du vill flytta {{name}} till",
       "otherRackHint": "för ett annat ställ, öppna dess flik först",
       "otherRackFilled": "I ett annat ställ, välj en tom plats – flaskor byter bara plats inom samma ställ."
-    }
+    },
+    "casePlaceBtn_one": "Placera {{count}} flaska",
+    "casePlaceBtn_other": "Placera {{count}} flaskor",
+    "deleteConfirmBottles_one": "Detta ställ har {{count}} flaska tilldelad till en plats. Den kommer att avkopplas.",
+    "deleteConfirmBottles_other": "Detta ställ har {{count}} flaskor tilldelade till platser. De kommer att avkopplas."
   },
   "nfc": {
     "linkTitle": "Koppla NFC-tagg",
@@ -1961,7 +1972,31 @@
     },
     "anonymous": "anonym",
     "sharedAs": "{{user}} som {{role}}",
-    "roleChanged": "Roll ändrad: {{from}} → {{to}}"
+    "roleChanged": "Roll ändrad: {{from}} → {{to}}",
+    "bulkArriveDetail_one": "{{done}} av {{count}} flaska har kommit",
+    "bulkArriveDetail_other": "{{done}} av {{count}} flaskor har kommit",
+    "bulkDoneDetail_one": "{{done}} av {{count}} flaska · {{what}}",
+    "bulkDoneDetail_other": "{{done}} av {{count}} flaskor · {{what}}",
+    "bulkMoveDetail_one": "{{moved}} av {{count}} flaska flyttades",
+    "bulkMoveDetail_other": "{{moved}} av {{count}} flaskor flyttades",
+    "bulkRestoreDetail_one": "{{done}} av {{count}} flaska flyttades tillbaka",
+    "bulkRestoreDetail_other": "{{done}} av {{count}} flaskor flyttades tillbaka",
+    "field": {
+      "barcode": "streckkod",
+      "currency": "valuta",
+      "drinkFrom": "drick från",
+      "drinkTo": "drick till",
+      "expectedArrival": "väntas komma",
+      "notes": "anteckningar",
+      "peakFrom": "topp från",
+      "peakUntil": "topp till",
+      "price": "pris",
+      "purchaseDate": "inköpsdatum",
+      "purchaseLocation": "inköpsplats",
+      "purchaseUrl": "inköpslänk",
+      "reservedFor": "reserverad för",
+      "reservedUntil": "reserverad till"
+    }
   },
   "roles": {
     "viewer": "Läsare",
@@ -2751,7 +2786,8 @@
       "removing": "Tar bort …",
       "removeError": "Det gick inte att ta bort från kön",
       "suggestionFromInstall": "Föreslaget av den självhostade installation som bidrog med det här vinet:",
-      "useSuggestion": "Använd som utgångspunkt"
+      "useSuggestion": "Använd som utgångspunkt",
+      "lastReviewedOn": "den {{date}}"
     },
     "prices": {
       "title": "Priskö",
@@ -2834,6 +2870,10 @@
         "dry": "Torr",
         "offdry": "Halvtorr",
         "sweet": "Söt"
+      },
+      "descriptor": {
+        "acidity": "Syra: {{value}}",
+        "tannin": "Tannin: {{value}}"
       }
     }
   },
@@ -3055,7 +3095,9 @@
       "ago_other": "{{count}}d sedan"
     },
     "donut": {
-      "bottles": "flaskor"
+      "bottles": "flaskor",
+      "ariaLabel_one": "Munkdiagram: {{count}} flaska totalt",
+      "ariaLabel_other": "Munkdiagram: {{count}} flaskor totalt"
     },
     "rating": {
       "average": "Genomsnitt:",
@@ -3189,7 +3231,11 @@
       "bottlesDrunk": "Druckna flaskor",
       "gifted": "Bortgivna",
       "sold": "Sålda",
-      "avgConsumedRating": "Snittbetyg vid konsumtion"
+      "avgConsumedRating": "Snittbetyg vid konsumtion",
+      "grapeVarieties_one": "{{count}} druvsort",
+      "grapeVarieties_other": "{{count}} druvsorter",
+      "uniqueWines_one": "{{count}} unikt vin",
+      "uniqueWines_other": "{{count}} unika viner"
     },
     "footnote": {
       "activeOnly": "Endast aktiva flaskor",
@@ -3209,7 +3255,12 @@
       "cellar": "I källaren",
       "history": "Historik"
     },
-    "dashboardLink": "Bygg egna tabeller och diagram under Översikt →"
+    "dashboardLink": "Bygg egna tabeller och diagram under Översikt →",
+    "cellars_one": "{{count}} källare",
+    "cellars_other": "{{count}} källare",
+    "countries_one": "{{count}} land",
+    "countries_other": "{{count}} länder",
+    "subtitleFull": "Fullständig överblick över {{cellars}} · {{countries}} · {{grapes}}"
   },
   "blog": {
     "title": "Blogg",
@@ -3287,7 +3338,11 @@
       "translationOf": "Översättning av",
       "translationOfNone": "Ingen: det här är originalet",
       "translationHint": "En översättning visas inte i bloggens lista: originalet länkar till den, och sökmotorer visar den för dem som söker på dess språk. Den visas aldrig som ett nytt inlägg i appen."
-    }
+    },
+    "searchResults_one": "{{count}} inlägg matchar ”{{query}}”",
+    "searchResults_other": "{{count}} inlägg matchar ”{{query}}”",
+    "showAllTags_one": "{{count}} tagg",
+    "showAllTags_other": "Alla {{count}} taggar"
   },
   "reviews": {
     "communityReviews": "Omdömen",
@@ -3462,13 +3517,21 @@
       "recommendations": "Rekommendationer",
       "cellar-tips": "Källartips",
       "general": "Allmänt"
-    }
+    },
+    "moreParticipants_one": "{{count}} deltagare till",
+    "moreParticipants_other": "{{count}} fler deltagare",
+    "participants_one": "{{count}} person i denna tråd",
+    "participants_other": "{{count}} personer i denna tråd",
+    "seoDescription": "Öppet vinforum: smaknoteringar, mat och vin, källartips och rekommendationer från Cellarions användare.",
+    "seoTitle": "Vindiskussioner — Cellarion Community"
   },
   "wineDiscussions": {
     "title": "Diskussioner om detta vin",
     "startCta": "Starta en diskussion",
     "signInToStart": "Logga in för att diskutera",
-    "empty": "Inga diskussioner än — bli först med att dela dina tankar om detta vin."
+    "empty": "Inga diskussioner än — bli först med att dela dina tankar om detta vin.",
+    "viewAll_one": "Visa {{count}} diskussion",
+    "viewAll_other": "Visa alla {{count}} diskussioner"
   },
   "discussionsWidget": {
     "title": "Senast från gemenskapen",
@@ -3489,7 +3552,11 @@
     "noReviews": "Inga omdömen ännu",
     "noReviewsHint": "Bli den första att recensera ett vin! Öppna en flaska från din vinkällare och skriv ett omdöme.",
     "loadMore": "Ladda fler",
-    "failedLoad": "Kunde inte ladda flödet"
+    "failedLoad": "Kunde inte ladda flödet",
+    "reviewCount_one": "{{count}} omdöme",
+    "reviewCount_other": "{{count}} omdömen",
+    "usersFound_one": "{{count}} användare hittad",
+    "usersFound_other": "{{count}} användare hittade"
   },
   "share": {
     "share": "Dela",
@@ -3744,7 +3811,9 @@
     "alertMessage": "Inga liknande viner kvar i din källare. Överväg att fylla på.",
     "addToWishlist": "Lägg till i önskelistan",
     "dismiss": "Avfärda",
-    "hideCategory": "Dölj denna kategori"
+    "hideCategory": "Dölj denna kategori",
+    "monthsSupply_one": "~{{count}} månads förråd",
+    "monthsSupply_other": "~{{count}} månaders förråd"
   },
   "help": {
     "title": "Hjälp & Funktioner",
@@ -4126,7 +4195,13 @@
     "colType": "Typ",
     "colRating": "Betyg",
     "colWindow": "Drickfönster",
-    "footer": "Skapad med Cellarion"
+    "footer": "Skapad med Cellarion",
+    "rackFilled_one": "{{filled}} av {{count}} plats fylld",
+    "rackFilled_other": "{{filled}} av {{count}} platser fyllda",
+    "summary_one": "{{count}} flaska — {{placed}} i ställ, {{unplaced}} oplacerade",
+    "summary_other": "{{count}} flaskor — {{placed}} i ställ, {{unplaced}} oplacerade",
+    "unplacedCount_one": "{{count}} flaska",
+    "unplacedCount_other": "{{count}} flaskor"
   },
   "openNow": {
     "title": "Öppnade just nu",
@@ -4180,7 +4255,11 @@
     "issueFilled": "Förväntade {{wine}} — saknas eller annan flaska",
     "issueEmpty": "Förväntades tom — har en flaska. Öppna platsen efteråt för att registrera det du hittade.",
     "clearSlot": "Töm plats",
-    "cleared": "Tömd"
+    "cleared": "Tömd",
+    "startBtn_one": "Starta ({{count}} plats)",
+    "startBtn_other": "Starta ({{count}} platser)",
+    "summary_one": "{{ok}} korrekta · {{count}} avvikelse · {{skipped}} överhoppade (av {{total}})",
+    "summary_other": "{{ok}} korrekta · {{count}} avvikelser · {{skipped}} överhoppade (av {{total}})"
   },
   "zones": {
     "title": "Ställzoner",
@@ -4225,7 +4304,13 @@
     "undoBtn": "Ångra ({{count}} flyttar)",
     "undoneText": "Ångrat — flaskorna är tillbaka där de stod före organiseringen. Kom ihåg att återställa det fysiska stället också om du redan hade flyttat dem.",
     "undoUnavailable": "Stället har ändrats sedan dess — organiseringen kan inte längre ångras.",
-    "undoError": "En flytt misslyckades under ångringen — stället kan ha ändrats. Stäng och kontrollera stället."
+    "undoError": "En flytt misslyckades under ångringen — stället kan ha ändrats. Stäng och kontrollera stället.",
+    "bottles_one": "{{count}} flaska",
+    "bottles_other": "{{count}} flaskor",
+    "moves_one": "{{count}} flytt",
+    "moves_other": "{{count}} flyttar",
+    "summary_one": "{{bottles}} byter plats ({{moves}}):",
+    "summary_other": "{{bottles}} byter plats ({{moves}}):"
   },
   "rackLens": {
     "searchPlaceholder": "Sök i ställen…",
@@ -4682,7 +4767,9 @@
     "uploadFailed": "Uppladdningen misslyckades",
     "publishFailed": "Kunde inte publicera",
     "pdfFailed": "Kunde inte skapa PDF-förhandsgranskning",
-    "networkError": "Nätverksfel"
+    "networkError": "Nätverksfel",
+    "quickStartDesc_one": "Lägg till {{count}} vin från din vinkällare och använd dess inköpspris som utgångspunkt?",
+    "quickStartDesc_other": "Lägg till alla {{count}} viner från din vinkällare och använd deras inköpspriser som utgångspunkt?"
   },
   "unsubscribed": {
     "title": "Avprenumererad",
@@ -4900,7 +4987,19 @@
     "importing": "Importerar…",
     "importButton": "Importera",
     "cancel": "Avbryt",
-    "noExportYet": "Har du ingen export ännu? Skapa en från <1>Inställningar → Ta med dig dina källare</1>."
+    "noExportYet": "Har du ingen export ännu? Skapa en från <1>Inställningar → Ta med dig dina källare</1>.",
+    "bottles_one": "{{count}} flaska",
+    "bottles_other": "{{count}} flaskor",
+    "dataOnlyWarning_one": "Det här är en export med enbart data — flaskorna refererar till {{count}} bild, men bildfilerna ingår inte. Ladda upp <1>.zip</1>-exporten för att återställa bilderna.",
+    "dataOnlyWarning_other": "Det här är en export med enbart data — flaskorna refererar till {{count}} bilder, men bildfilerna ingår inte. Ladda upp <1>.zip</1>-exporten för att återställa bilderna.",
+    "racks_one": "{{count}} ställ",
+    "racks_other": "{{count}} ställ",
+    "resultBottlesRacks": "{{bottles}}, {{racks}}",
+    "resultImagesAdded_one": "{{count}} bild tillagd",
+    "resultImagesAdded_other": "{{count}} bilder tillagda",
+    "statsBottlesRacks": "{{bottles}} · {{racks}}",
+    "statsImages_one": " · {{count}} bild",
+    "statsImages_other": " · {{count}} bilder"
   },
   "exportCellar": {
     "title": "Ta med dig dina källare",
@@ -4924,7 +5023,23 @@
     "weeklyLimitHint": "Bildarkivet kan bli stort, så det är begränsat till en gång per vecka. JSON-nedladdningen har ingen gräns.",
     "weeklyLimitError": "Fullständiga exporter med bilder är begränsade till en gång per vecka. Du kan göra det igen den {{date}}.",
     "exportFailed": "Exporten misslyckades",
-    "movingIn": "Flyttar du in från en annan Cellarion-instans? <1>Importera en källarexport</1> för att återskapa dina källare, flaskor och bilder här."
+    "movingIn": "Flyttar du in från en annan Cellarion-instans? <1>Importera en källarexport</1> för att återskapa dina källare, flaskor och bilder här.",
+    "bottles_one": "{{count}} flaska",
+    "bottles_other": "{{count}} flaskor",
+    "cellars_one": "{{count}} källare",
+    "cellars_other": "{{count}} källare",
+    "maturityWindows_one": "{{count}} mognadsfönster",
+    "maturityWindows_other": "{{count}} mognadsfönster",
+    "racks_one": "{{count}} ställ",
+    "racks_other": "{{count}} ställ",
+    "reviews_one": "{{count}} recension",
+    "reviews_other": "{{count}} recensioner",
+    "summaryImages_one": "Din {{count}} bild",
+    "summaryImages_other": "{{count}} av dina bilder",
+    "summaryImagesSize_one": "Din {{count}} bild (~{{size}})",
+    "summaryImagesSize_other": "{{count}} av dina bilder (~{{size}})",
+    "summaryLine1": "{{cellars}} · {{bottles}} · {{racks}}",
+    "summaryReviewsMaturity": "{{reviews}} · {{windows}}"
   },
   "importBottles": {
     "title": "Importera flaskor",
@@ -4995,7 +5110,11 @@
         "generic": "Kvittot kunde inte läsas just nu. Försök igen."
       },
       "prepaymentOnOrderNote": "Det här är ett kvitto på en förskottsbetalning: vinet är betalt men inte utlämnat än, så det läggs in som beställt. När du hämtar det markerar du att flaskorna har kommit, i stället för att också importera försäljningskvittot.",
-      "proformaOnOrderNote": "Det här är en proformafaktura: vinet är beställt men inte levererat, så det läggs in som beställt. När det kommer markerar du att flaskorna har kommit, i stället för att också importera slutfakturan."
+      "proformaOnOrderNote": "Det här är en proformafaktura: vinet är beställt men inte levererat, så det läggs in som beställt. När det kommer markerar du att flaskorna har kommit, i stället för att också importera slutfakturan.",
+      "lines_one": "{{count}} rad",
+      "lines_other": "{{count}} rader",
+      "summary_one": "{{count}} flaska från {{lines}} på kvittot",
+      "summary_other": "{{count}} flaskor från {{lines}} på kvittot"
     },
     "status": {
       "exact": "Matchad",
@@ -5041,7 +5160,24 @@
       "plocDateOrder": "Ploc anger inte om datumen är dag/månad eller månad/dag, och filen ger inget svar. Vi läser dem som dag/månad.",
       "plocRackTooBig": "”{{rack}}” är {{rows}} × {{cols}}, större än ett Cellarion-ställ tillåter (20 × 20). Flaskorna importeras utan position.",
       "ctPendingOnOrder_one": "{{count}} flaska som fortfarande är beställd i CellarTracker importeras som beställd: {{wines}}. Den hålls utanför din källare tills du markerar att den har kommit.",
-      "ctPendingOnOrder_other": "{{count}} flaskor som fortfarande är beställda i CellarTracker importeras som beställda: {{wines}}. De hålls utanför din källare tills du markerar att de har kommit."
+      "ctPendingOnOrder_other": "{{count}} flaskor som fortfarande är beställda i CellarTracker importeras som beställda: {{wines}}. De hålls utanför din källare tills du markerar att de har kommit.",
+      "bottles_one": "{{count}} flaska",
+      "bottles_other": "{{count}} flaskor",
+      "extraFilesIgnored_one": "Bara den första filen användes – {{count}} annan fil ignorerades.",
+      "extraFilesIgnored_other": "Bara den första filen användes – {{count}} andra filer ignorerades.",
+      "plocExtraSlots": "”{{wine}}” har {{slots}} registrerade men bara {{stock}} i lager, så de extra platserna lämnades tomma.",
+      "plocHistory_one": "{{count}} flaska som du redan har druckit importeras som dryckeshistorik med sitt datum.",
+      "plocHistory_other": "{{count}} flaskor som du redan har druckit importeras som dryckeshistorik med sina datum.",
+      "plocPlaced_one": "Ploc uppgav exakt var {{count}} flaska finns, i {{racks}}. Kontrollera storlekarna nedan och importera sedan.",
+      "plocPlaced_other": "Ploc uppgav exakt var {{count}} flaskor finns, fördelade över {{racks}}. Kontrollera storlekarna nedan och importera sedan.",
+      "plocUnmatchedHistory_one": "{{count}} historikpost avser ett vin som inte finns i vinfilen och hoppades över.",
+      "plocUnmatchedHistory_other": "{{count}} historikposter avser viner som inte finns i vinfilen och hoppades över.",
+      "racks_one": "{{count}} ställ",
+      "racks_other": "{{count}} ställ",
+      "slots_one": "{{count}} plats",
+      "slots_other": "{{count}} platser",
+      "vintageMissing_one": "{{count}} rad saknar årgång i filen. Skriv in året när du känner till det, eller lämna NV för ett vin utan årgång.",
+      "vintageMissing_other": "{{count}} rader saknar årgång i filen. Skriv in året när du känner till det, eller lämna NV för viner utan årgång."
     },
     "ctTables": {
       "list": "List-tabellen",
@@ -5162,7 +5298,11 @@
       "moduleRows": "Modulrader",
       "moduleCols": "Modulkolumner",
       "capacityLine": "= {{count}} platser",
-      "tooSmallSuffix": " — för liten för {{count}} flaskor"
+      "tooSmallSuffix": " — för liten för {{count}} flaskor",
+      "modularLayout_one": "Modulär ({{count}} modul)",
+      "modularLayout_other": "Modulär ({{count}} moduler)",
+      "slotsSuffix_one": " — {{count}} plats",
+      "slotsSuffix_other": " — {{count}} platser"
     },
     "rackAutoMap": {
       "hint": "Identifierade <1>CellarTracker</1>-koder för Location/Bin. Platser med ett konsekvent fackmönster har mappats till ställ nedan — kontrollera de upptäckta måtten innan du importerar. Flaskor vars fackkoder inte passar mönstret behåller i stället sin plats som text.",
@@ -5183,7 +5323,13 @@
       "unparsed_one": "{{count}} flaska har en fackkod vi inte kunde tolka — den behåller sin plats som text",
       "unparsed_other": "{{count}} flaskor har fackkoder vi inte kunde tolka — de behåller sin plats som text",
       "keptAsText_one": "{{count}} flaska i {{locations}} saknar ett konsekvent fackmönster — den behåller sin plats som text och placeras inte i något ställ.",
-      "keptAsText_other": "{{count}} flaskor i {{locations}} saknar ett konsekvent fackmönster — de behåller sin plats som text och placeras inte i något ställ."
+      "keptAsText_other": "{{count}} flaskor i {{locations}} saknar ett konsekvent fackmönster — de behåller sin plats som text och placeras inte i något ställ.",
+      "columns_one": "{{count}} kolumn",
+      "columns_other": "{{count}} kolumner",
+      "detectedDims_one": "{{rows}} × {{cols}} upptäckta från {{count}} fackkod",
+      "detectedDims_other": "{{rows}} × {{cols}} upptäckta från {{count}} fackkoder",
+      "rows_one": "{{count}} rad",
+      "rows_other": "{{count}} rader"
     },
     "anchor": {
       "question": "Var sitter plats 1 i ditt fysiska ställ?",
@@ -5293,7 +5439,9 @@
       "requestButton": "Begär högre gräns",
       "requesting": "Skickar begäran…",
       "requested": "Begäran skickad — en administratör granskar den.",
-      "requestError": "Det gick inte att skicka begäran. Försök igen."
+      "requestError": "Det gick inte att skicka begäran. Försök igen.",
+      "usage_one": "{{used}} av {{count}} AI-uppslag använt idag.",
+      "usage_other": "{{used}} av {{count}} AI-uppslag använda idag."
     },
     "progress": {
       "importing": "Importerar flaskor till din källare...",
@@ -5336,7 +5484,11 @@
       "downloadReport": "Ladda ner rapport (CSV)",
       "goToCellar": "Gå till källaren",
       "importMore": "Importera fler",
-      "onOrder": "beställda"
+      "onOrder": "beställda",
+      "overflowSuffix_one": " ({{count}} till en intilliggande plats)",
+      "overflowSuffix_other": " ({{count}} till intilliggande platser)",
+      "pendingIdentityNote_one": "{{count}} vin kunde inte identifieras helt från filen – flaskorna finns i din vinkällare och våra registerförvaltare kompletterar uppgifterna.",
+      "pendingIdentityNote_other": "{{count}} viner kunde inte identifieras helt från filen – flaskorna finns i din vinkällare och våra registerförvaltare kompletterar uppgifterna."
     },
     "search": {
       "title": "Sök i vinbiblioteket",
@@ -5360,7 +5512,9 @@
     "reserved": "Reserverad",
     "reservedUntil": "Reserverad · {{year}}",
     "groupDrinkOne": "Drick en",
-    "drinkOneAria": "Drick en flaska av det här vinet"
+    "drinkOneAria": "Drick en flaska av det här vinet",
+    "groupTooltip_one": "{{count}} identisk flaska — klicka för att visa",
+    "groupTooltip_other": "{{count}} identiska flaskor — klicka för att visa alla"
   },
   "drinkOne": {
     "title": "Vilken flaska?",
@@ -5686,7 +5840,9 @@
     "rowSimilar": "Liknande viner finns – välj",
     "rowAttached": "Flaskor kopplade till {{wine}}",
     "deleteConfirm": "Vill du ta bort det här tomma utkastet?",
-    "backToCellars": "← Tillbaka till mina vinkällare"
+    "backToCellars": "← Tillbaka till mina vinkällare",
+    "bottleCount_one": "{{count}} flaska",
+    "bottleCount_other": "{{count}} flaskor"
   },
   "wineColour": {
     "combined": {
@@ -5867,7 +6023,9 @@
       "myRating": "mitt betyg",
       "consumedRating": "betyg vid uttag"
     },
-    "statisticsLink": "Din samling i överblick: Statistik →"
+    "statisticsLink": "Din samling i överblick: Statistik →",
+    "unconvertible_one": "{{count}} rad saknade växelkurs och utesluts",
+    "unconvertible_other": "{{count}} rader saknade växelkurs och utesluts"
   },
   "imageActions": {
     "deleteTitle": "Vill du ta bort det här fotot?",
@@ -5894,7 +6052,23 @@
     "transferHint": "Du kan också överlåta en vinkällare helt: ”Gör till ägare” överför den, tillsammans med flaskor och ställ, till personen. Du blir kvar som redigerare, men kan inte ta tillbaka den.",
     "transferWarning": "Du kan inte ångra detta själv – efteråt kan bara den nya ägaren överföra tillbaka den. Exportera först en kopia om du vill ha en egen uppteckning av vinkällaren.",
     "transferExportLink": "Exportera den här vinkällaren",
-    "transferCancel": "Avbryt"
+    "transferCancel": "Avbryt",
+    "add": "Lägg till",
+    "addByEmail": "Lägg till en person via e-post",
+    "addFailed": "Det gick inte att lägga till den här personen.",
+    "added": "Medlemmen har lagts till.",
+    "adding": "Lägger till…",
+    "editorHint": "kan också lägga till och ta bort flaskor.",
+    "empty": "Inte delad med någon än.",
+    "invited": "Inbjudan skickad till {{email}}. Vinkällaren delas när personen går med i Cellarion.",
+    "remove": "Ta bort",
+    "removeFailed": "Det gick inte att ta bort den här personen.",
+    "removeLabel": "Ta bort {{name}}",
+    "roleFailed": "Det gick inte att ändra rollen.",
+    "sharedWith": "Delad med",
+    "title": "Dela ”{{name}}”",
+    "transferLabel": "Gör {{name}} till ägare av den här vinkällaren",
+    "viewerHint": "kan bläddra bland flaskor och ställ."
   },
   "offline": {
     "bannerSavedToday": "Offline – visar din källare som den sparades kl. {{time}}",
@@ -6210,5 +6384,45 @@
     "action": "Lägg till i källaren",
     "pickTitle": "Lägg till i vilken källare?",
     "loadError": "Det gick inte att läsa in dina källare. Försök igen."
+  },
+  "accessDenied": {
+    "admin": "Du behöver administratörsbehörighet för att öppna den här sidan.",
+    "moderator": "Du behöver moderatorbehörighet (eller administratörsbehörighet) för att öppna den här sidan.",
+    "somm": "Du behöver sommelierbehörighet (eller administratörsbehörighet) för att öppna den här sidan.",
+    "title": "Åtkomst nekad"
+  },
+  "cellarColor": {
+    "color": "Färg {{color}}",
+    "none": "Ingen färg"
+  },
+  "imageCarousel": {
+    "alt": "Vinflaska",
+    "delete": "Ta bort det här fotot",
+    "goTo": "Gå till bild {{n}}",
+    "next": "Nästa bild",
+    "previous": "Föregående bild",
+    "report": "Rapportera det här fotot"
+  },
+  "legalLinks": {
+    "privacy": "Integritet",
+    "terms": "Registervillkor"
+  },
+  "rating": {
+    "changeScale": "Byt betygsskala",
+    "inputLabel": "Betyg ({{min}}–{{max}})",
+    "recordedAs": "Registrerat som {{scale}}",
+    "yourScale": "Din skala: {{scale}}"
+  },
+  "ratingScales": {
+    "davis": "Davis 20-poäng",
+    "parker": "Parker 100-poäng",
+    "star": "Stjärnbetyg"
+  },
+  "volumeUnits": {
+    "litre": "l",
+    "millilitre": "ml"
+  },
+  "wineReference": {
+    "viewDetails": "Visa vininformation"
   }
 }

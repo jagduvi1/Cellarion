@@ -1089,7 +1089,9 @@
     "selectedCount_other": "{{count}} Flaschen ausgewählt",
     "selectAllLoaded": "Alle auswählen ({{count}})",
     "bulkBarAria": "Aktionen für die ausgewählten Flaschen",
-    "deleteWillDelete": "Dies löscht <strong>{{name}}</strong> und alle zugehörigen Regale."
+    "deleteWillDelete": "Dies löscht <strong>{{name}}</strong> und alle zugehörigen Regale.",
+    "cardView": "Kartenansicht",
+    "listView": "Listenansicht"
   },
   "addBottle": {
     "title": "Flasche hinzufügen",
@@ -1262,7 +1264,10 @@
     "onOrderHint": "Für Subskriptionen, Vorbestellungen oder eine Lieferung, die unterwegs ist. Die Flasche wartet auf der Liste „Bestellt“ des Kellers, außerhalb der Zählungen und Regale, bis du sie als angekommen markierst.",
     "expectedArrival": "Erwartete Lieferung",
     "expectedArrivalHint": "Optional. Der Monat reicht: Wenn sie nach Ablauf dieses Monats nicht angekommen ist, fragen wir nach.",
-    "addOnOrderBtn": "Als bestellt hinzufügen"
+    "addOnOrderBtn": "Als bestellt hinzufügen",
+    "closeCamera": "Kamera schließen",
+    "scanLabel": "Etikett scannen",
+    "switchCamera": "Kamera wechseln"
   },
   "bottleNotice": {
     "thisBottle": "Die Flasche",
@@ -1547,7 +1552,9 @@
       "gifted": "Verschenkt",
       "sold": "Verkauft",
       "other": "Sonstiges"
-    }
+    },
+    "summary_one": "{{shown}} von {{count}} Flasche",
+    "summary_other": "{{shown}} von {{count}} Flaschen"
   },
   "racks": {
     "errors": {
@@ -1761,7 +1768,11 @@
       "hint": "Tippe auf den Platz, auf den {{name}} soll",
       "otherRackHint": "für ein anderes Regal öffne zuerst dessen Tab",
       "otherRackFilled": "Wähle in einem anderen Regal einen leeren Platz – Flaschen tauschen nur innerhalb eines Regals die Plätze."
-    }
+    },
+    "casePlaceBtn_one": "{{count}} Flasche einlegen",
+    "casePlaceBtn_other": "{{count}} Flaschen einlegen",
+    "deleteConfirmBottles_one": "Diesem Regal ist {{count}} Flasche in einem Fach zugeordnet. Die Zuordnung wird aufgehoben.",
+    "deleteConfirmBottles_other": "Diesem Regal sind {{count}} Flaschen in Fächern zugeordnet. Die Zuordnung wird aufgehoben."
   },
   "nfc": {
     "linkTitle": "NFC-Tag verknüpfen",
@@ -1961,7 +1972,31 @@
     },
     "anonymous": "anonym",
     "sharedAs": "{{user}} als {{role}}",
-    "roleChanged": "Rolle geändert: {{from}} → {{to}}"
+    "roleChanged": "Rolle geändert: {{from}} → {{to}}",
+    "bulkArriveDetail_one": "{{done}} von {{count}} Flasche eingetroffen",
+    "bulkArriveDetail_other": "{{done}} von {{count}} Flaschen eingetroffen",
+    "bulkDoneDetail_one": "{{done}} von {{count}} Flasche · {{what}}",
+    "bulkDoneDetail_other": "{{done}} von {{count}} Flaschen · {{what}}",
+    "bulkMoveDetail_one": "{{moved}} von {{count}} Flasche verschoben",
+    "bulkMoveDetail_other": "{{moved}} von {{count}} Flaschen verschoben",
+    "bulkRestoreDetail_one": "{{done}} von {{count}} Flasche zurückgelegt",
+    "bulkRestoreDetail_other": "{{done}} von {{count}} Flaschen zurückgelegt",
+    "field": {
+      "barcode": "Barcode",
+      "currency": "Währung",
+      "drinkFrom": "trinken ab",
+      "drinkTo": "trinken bis",
+      "expectedArrival": "erwartete Lieferung",
+      "notes": "Notizen",
+      "peakFrom": "Höhepunkt ab",
+      "peakUntil": "Höhepunkt bis",
+      "price": "Preis",
+      "purchaseDate": "Kaufdatum",
+      "purchaseLocation": "Kaufort",
+      "purchaseUrl": "Kauflink",
+      "reservedFor": "reserviert für",
+      "reservedUntil": "reserviert bis"
+    }
   },
   "roles": {
     "viewer": "Betrachter",
@@ -2471,7 +2506,8 @@
       "removing": "Wird entfernt…",
       "removeError": "Entfernen aus der Warteschlange fehlgeschlagen",
       "suggestionFromInstall": "Vorgeschlagen von der selbst gehosteten Installation, die diesen Wein beigesteuert hat:",
-      "useSuggestion": "Als Ausgangspunkt verwenden"
+      "useSuggestion": "Als Ausgangspunkt verwenden",
+      "lastReviewedOn": "am {{date}}"
     },
     "prices": {
       "title": "Preis-Warteschlange",
@@ -2554,6 +2590,10 @@
         "dry": "Trocken",
         "offdry": "Halbtrocken",
         "sweet": "Süß"
+      },
+      "descriptor": {
+        "acidity": "Säure: {{value}}",
+        "tannin": "Tannin: {{value}}"
       }
     }
   },
@@ -2775,7 +2815,9 @@
       "ago_other": "Vor {{count}} Tagen"
     },
     "donut": {
-      "bottles": "Flaschen"
+      "bottles": "Flaschen",
+      "ariaLabel_one": "Donut-Diagramm: {{count}} Flasche insgesamt",
+      "ariaLabel_other": "Donut-Diagramm: {{count}} Flaschen insgesamt"
     },
     "rating": {
       "average": "Durchschnitt:",
@@ -2909,7 +2951,11 @@
       "bottlesDrunk": "Flaschen getrunken",
       "gifted": "Verschenkt",
       "sold": "Verkauft",
-      "avgConsumedRating": "Ø Bewertung konsumierter Flaschen"
+      "avgConsumedRating": "Ø Bewertung konsumierter Flaschen",
+      "grapeVarieties_one": "{{count}} Rebsorte",
+      "grapeVarieties_other": "{{count}} Rebsorten",
+      "uniqueWines_one": "{{count}} einzigartiger Wein",
+      "uniqueWines_other": "{{count}} einzigartige Weine"
     },
     "footnote": {
       "activeOnly": "Nur aktive Flaschen",
@@ -2929,7 +2975,12 @@
       "cellar": "Im Keller",
       "history": "Verlauf"
     },
-    "dashboardLink": "Erstelle eigene Tabellen und Diagramme im Dashboard →"
+    "dashboardLink": "Erstelle eigene Tabellen und Diagramme im Dashboard →",
+    "cellars_one": "{{count}} Keller",
+    "cellars_other": "{{count}} Keller",
+    "countries_one": "{{count}} Land",
+    "countries_other": "{{count}} Länder",
+    "subtitleFull": "Vollständige Einblicke über {{cellars}} · {{countries}} · {{grapes}}"
   },
   "blog": {
     "title": "Blog",
@@ -3007,7 +3058,11 @@
       "translationOf": "Übersetzung von",
       "translationOfNone": "Keine: Das ist das Original",
       "translationHint": "Eine Übersetzung erscheint nicht in der Blogliste: Das Original verlinkt darauf, und Suchmaschinen zeigen sie Menschen, die in ihrer Sprache suchen. In der App wird sie nie als neuer Beitrag angezeigt."
-    }
+    },
+    "searchResults_one": "{{count}} Beitrag zu „{{query}}“",
+    "searchResults_other": "{{count}} Beiträge zu „{{query}}“",
+    "showAllTags_one": "{{count}} Tag",
+    "showAllTags_other": "Alle {{count}} Tags"
   },
   "reviews": {
     "communityReviews": "Bewertungen",
@@ -3182,13 +3237,21 @@
       "recommendations": "Empfehlungen",
       "cellar-tips": "Kellertipps",
       "general": "Allgemein"
-    }
+    },
+    "moreParticipants_one": "{{count}} weiterer Teilnehmer",
+    "moreParticipants_other": "{{count}} weitere Teilnehmer",
+    "participants_one": "{{count}} Person in diesem Thread",
+    "participants_other": "{{count}} Personen in diesem Thread",
+    "seoDescription": "Öffentliches Weinforum: Verkostungsnotizen, Speisebegleitung, Kellertipps und Empfehlungen von Cellarion-Nutzern.",
+    "seoTitle": "Weindiskussionen — Cellarion Community"
   },
   "wineDiscussions": {
     "title": "Diskussionen über diesen Wein",
     "startCta": "Diskussion starten",
     "signInToStart": "Anmelden, um zu diskutieren",
-    "empty": "Noch keine Diskussionen – sei der Erste, der deine Gedanken zu diesem Wein teilt."
+    "empty": "Noch keine Diskussionen – sei der Erste, der deine Gedanken zu diesem Wein teilt.",
+    "viewAll_one": "{{count}} Diskussion anzeigen",
+    "viewAll_other": "Alle {{count}} Diskussionen anzeigen"
   },
   "discussionsWidget": {
     "title": "Neues aus der Community",
@@ -3209,7 +3272,11 @@
     "noReviews": "Noch keine Bewertungen",
     "noReviewsHint": "Sei der Erste, der einen Wein bewertet! Öffne eine Flasche aus deinem Keller und schreibe eine Bewertung.",
     "loadMore": "Mehr laden",
-    "failedLoad": "Feed konnte nicht geladen werden"
+    "failedLoad": "Feed konnte nicht geladen werden",
+    "reviewCount_one": "{{count}} Bewertung",
+    "reviewCount_other": "{{count}} Bewertungen",
+    "usersFound_one": "{{count}} Nutzer gefunden",
+    "usersFound_other": "{{count}} Nutzer gefunden"
   },
   "share": {
     "share": "Teilen",
@@ -3464,7 +3531,9 @@
     "alertMessage": "Keine ähnlichen Weine mehr in deinem Keller. Denke über Nachfüllen nach.",
     "addToWishlist": "Zur Wunschliste hinzufügen",
     "dismiss": "Schließen",
-    "hideCategory": "Diese Kategorie ausblenden"
+    "hideCategory": "Diese Kategorie ausblenden",
+    "monthsSupply_one": "~{{count}} Monat Vorrat",
+    "monthsSupply_other": "~{{count}} Monate Vorrat"
   },
   "help": {
     "title": "Hilfe & Funktionen",
@@ -3846,7 +3915,13 @@
     "colType": "Typ",
     "colRating": "Bewertung",
     "colWindow": "Trinkfenster",
-    "footer": "Erstellt mit Cellarion"
+    "footer": "Erstellt mit Cellarion",
+    "rackFilled_one": "{{filled}} von {{count}} Fach belegt",
+    "rackFilled_other": "{{filled}} von {{count}} Fächern belegt",
+    "summary_one": "{{count}} Flasche — {{placed}} in Regalen, {{unplaced}} nicht platziert",
+    "summary_other": "{{count}} Flaschen — {{placed}} in Regalen, {{unplaced}} nicht platziert",
+    "unplacedCount_one": "{{count}} Flasche",
+    "unplacedCount_other": "{{count}} Flaschen"
   },
   "openNow": {
     "title": "Jetzt offen",
@@ -3900,7 +3975,11 @@
     "issueFilled": "Erwartet: {{wine}} – nicht vorhanden oder anders",
     "issueEmpty": "Erwartet: leer – enthält eine Flasche. Öffne das Fach danach, um die gefundene Flasche zuzuweisen.",
     "clearSlot": "Fach leeren",
-    "cleared": "Geleert"
+    "cleared": "Geleert",
+    "startBtn_one": "Starten ({{count}} Fach)",
+    "startBtn_other": "Starten ({{count}} Fächer)",
+    "summary_one": "{{ok}} korrekt · {{count}} Abweichung · {{skipped}} übersprungen (von {{total}})",
+    "summary_other": "{{ok}} korrekt · {{count}} Abweichungen · {{skipped}} übersprungen (von {{total}})"
   },
   "zones": {
     "title": "Regal-Zonen",
@@ -3945,7 +4024,13 @@
     "undoBtn": "Rückgängig ({{count}} Verschiebungen)",
     "undoneText": "Rückgängig gemacht – die Flaschen sind wieder dort, wo sie vor der Organisation waren. Denke daran, auch das physische Regal wiederherzustellen, falls du die Flaschen bereits verschoben hast.",
     "undoUnavailable": "Das Regal hat sich seitdem geändert – diese Organisation kann nicht mehr rückgängig gemacht werden.",
-    "undoError": "Eine Verschiebung fehlgeschlagen beim Rückgängigmachen – das Regal hat sich möglicherweise geändert. Schließe und überprüfe das Regal."
+    "undoError": "Eine Verschiebung fehlgeschlagen beim Rückgängigmachen – das Regal hat sich möglicherweise geändert. Schließe und überprüfe das Regal.",
+    "bottles_one": "{{count}} Flasche",
+    "bottles_other": "{{count}} Flaschen",
+    "moves_one": "{{count}} Verschiebung",
+    "moves_other": "{{count}} Verschiebungen",
+    "summary_one": "{{bottles}} ändert ihren Platz ({{moves}}):",
+    "summary_other": "{{bottles}} ändern ihren Platz ({{moves}}):"
   },
   "rackLens": {
     "searchPlaceholder": "In Regalen suchen…",
@@ -4280,7 +4365,9 @@
     "uploadFailed": "Hochladen fehlgeschlagen",
     "publishFailed": "Veröffentlichen fehlgeschlagen",
     "pdfFailed": "PDF-Vorschau konnte nicht generiert werden",
-    "networkError": "Netzwerkfehler"
+    "networkError": "Netzwerkfehler",
+    "quickStartDesc_one": "{{count}} Wein aus deinem Keller hinzufügen und dessen Einkaufspreis als Ausgangspunkt verwenden?",
+    "quickStartDesc_other": "Alle {{count}} Weine aus deinem Keller hinzufügen und deren Einkaufspreise als Ausgangspunkt verwenden?"
   },
   "unsubscribed": {
     "title": "Abgemeldet",
@@ -4498,7 +4585,19 @@
     "importing": "Wird importiert…",
     "importButton": "Importieren",
     "cancel": "Abbrechen",
-    "noExportYet": "Noch keinen Export? Erstelle einen unter <1>Einstellungen → Nimm deine Keller mit</1>."
+    "noExportYet": "Noch keinen Export? Erstelle einen unter <1>Einstellungen → Nimm deine Keller mit</1>.",
+    "bottles_one": "{{count}} Flasche",
+    "bottles_other": "{{count}} Flaschen",
+    "dataOnlyWarning_one": "Dies ist ein reiner Daten-Export – die Flaschen referenzieren {{count}} Bild, aber die Bild-Dateien sind nicht enthalten. Lade den <1>.zip</1>-Export hoch, um Bilder wiederherzustellen.",
+    "dataOnlyWarning_other": "Dies ist ein reiner Daten-Export – die Flaschen referenzieren {{count}} Bilder, aber die Bild-Dateien sind nicht enthalten. Lade den <1>.zip</1>-Export hoch, um Bilder wiederherzustellen.",
+    "racks_one": "{{count}} Regal",
+    "racks_other": "{{count}} Regale",
+    "resultBottlesRacks": "{{bottles}}, {{racks}}",
+    "resultImagesAdded_one": "{{count}} Bild hinzugefügt",
+    "resultImagesAdded_other": "{{count}} Bilder hinzugefügt",
+    "statsBottlesRacks": "{{bottles}} · {{racks}}",
+    "statsImages_one": " · {{count}} Bild",
+    "statsImages_other": " · {{count}} Bilder"
   },
   "exportCellar": {
     "title": "Nimm deine Keller mit",
@@ -4522,7 +4621,23 @@
     "weeklyLimitHint": "Das Bild-Archiv kann groß sein, daher ist es auf einmal pro Woche begrenzt. Der JSON-Download hat kein Limit.",
     "weeklyLimitError": "Vollständige Exporte mit Bildern sind auf einmal pro Woche begrenzt. Du kannst das wieder am {{date}} tun.",
     "exportFailed": "Export fehlgeschlagen",
-    "movingIn": "Ziehst du von einer anderen Cellarion-Instanz um? <1>Importiere einen Keller-Export</1>, um deine Keller, Flaschen und Bilder hier zu rekonstruieren."
+    "movingIn": "Ziehst du von einer anderen Cellarion-Instanz um? <1>Importiere einen Keller-Export</1>, um deine Keller, Flaschen und Bilder hier zu rekonstruieren.",
+    "bottles_one": "{{count}} Flasche",
+    "bottles_other": "{{count}} Flaschen",
+    "cellars_one": "{{count}} Keller",
+    "cellars_other": "{{count}} Keller",
+    "maturityWindows_one": "{{count}} Trinkfenster",
+    "maturityWindows_other": "{{count}} Trinkfenster",
+    "racks_one": "{{count}} Regal",
+    "racks_other": "{{count}} Regale",
+    "reviews_one": "{{count}} Bewertung",
+    "reviews_other": "{{count}} Bewertungen",
+    "summaryImages_one": "Dein {{count}} Bild",
+    "summaryImages_other": "{{count}} deiner Bilder",
+    "summaryImagesSize_one": "Dein {{count}} Bild (~{{size}})",
+    "summaryImagesSize_other": "{{count}} deiner Bilder (~{{size}})",
+    "summaryLine1": "{{cellars}} · {{bottles}} · {{racks}}",
+    "summaryReviewsMaturity": "{{reviews}} · {{windows}}"
   },
   "importBottles": {
     "title": "Flaschen importieren",
@@ -4593,7 +4708,11 @@
         "generic": "Der Kassenbon konnte gerade nicht gelesen werden. Bitte versuche es erneut."
       },
       "prepaymentOnOrderNote": "Dies ist ein Vorauszahlungsbeleg: Der Wein ist bezahlt, aber noch nicht übergeben, daher wird er als bestellt importiert. Wenn du ihn abholst, markiere die Flaschen als eingetroffen, statt zusätzlich den Verkaufsbeleg zu importieren.",
-      "proformaOnOrderNote": "Dies ist eine Proformarechnung: Der Wein ist bestellt, aber nicht geliefert, daher wird er als bestellt importiert. Wenn er eintrifft, markiere die Flaschen als eingetroffen, statt zusätzlich die Schlussrechnung zu importieren."
+      "proformaOnOrderNote": "Dies ist eine Proformarechnung: Der Wein ist bestellt, aber nicht geliefert, daher wird er als bestellt importiert. Wenn er eintrifft, markiere die Flaschen als eingetroffen, statt zusätzlich die Schlussrechnung zu importieren.",
+      "lines_one": "{{count}} Zeile",
+      "lines_other": "{{count}} Zeilen",
+      "summary_one": "{{count}} Flasche aus {{lines}} des Kassenbons",
+      "summary_other": "{{count}} Flaschen aus {{lines}} des Kassenbons"
     },
     "status": {
       "exact": "Übereinstimmung",
@@ -4639,7 +4758,24 @@
       "plocDateOrder": "Ploc gibt nicht an, ob seine Datumsangaben Tag/Monat oder Monat/Tag sind, und nichts in deiner Datei klärt das. Wir lesen sie als Tag/Monat.",
       "plocRackTooBig": "„{{rack}}“ ist {{rows}} x {{cols}} groß und damit größer, als ein Cellarion-Regal sein darf (20 x 20). Die Flaschen darin werden ohne Position importiert.",
       "ctPendingOnOrder_one": "{{count}} Flasche, die in CellarTracker noch bestellt ist, wird als bestellt importiert: {{wines}}. Bis du sie als eingetroffen markierst, bleibt sie außerhalb deines Kellers.",
-      "ctPendingOnOrder_other": "{{count}} Flaschen, die in CellarTracker noch bestellt sind, werden als bestellt importiert: {{wines}}. Bis du sie als eingetroffen markierst, bleiben sie außerhalb deines Kellers."
+      "ctPendingOnOrder_other": "{{count}} Flaschen, die in CellarTracker noch bestellt sind, werden als bestellt importiert: {{wines}}. Bis du sie als eingetroffen markierst, bleiben sie außerhalb deines Kellers.",
+      "bottles_one": "{{count}} Flasche",
+      "bottles_other": "{{count}} Flaschen",
+      "extraFilesIgnored_one": "Nur die erste Datei wurde verwendet — {{count}} weitere Datei wurde ignoriert.",
+      "extraFilesIgnored_other": "Nur die erste Datei wurde verwendet — {{count}} weitere Dateien wurden ignoriert.",
+      "plocExtraSlots": "Für „{{wine}}“ sind {{slots}} erfasst, aber nur {{stock}} im Bestand, daher bleiben die übrigen Fächer leer.",
+      "plocHistory_one": "{{count}} Flasche, die du schon getrunken hast, wird mit Datum als Trinkverlauf importiert.",
+      "plocHistory_other": "{{count}} Flaschen, die du schon getrunken hast, werden mit Datum als Trinkverlauf importiert.",
+      "plocPlaced_one": "Ploc hat uns genau mitgeteilt, wo {{count}} Flasche liegt, in {{racks}}. Prüfe unten die Größen und importiere dann.",
+      "plocPlaced_other": "Ploc hat uns genau mitgeteilt, wo {{count}} Flaschen liegen, verteilt auf {{racks}}. Prüfe unten die Größen und importiere dann.",
+      "plocUnmatchedHistory_one": "{{count}} Verlaufseintrag verweist auf einen Wein, der nicht in der Weindatei steht, und wurde übersprungen.",
+      "plocUnmatchedHistory_other": "{{count}} Verlaufseinträge verweisen auf Weine, die nicht in der Weindatei stehen, und wurden übersprungen.",
+      "racks_one": "{{count}} Regal",
+      "racks_other": "{{count}} Regale",
+      "slots_one": "{{count}} Fach",
+      "slots_other": "{{count}} Fächer",
+      "vintageMissing_one": "{{count}} Zeile hat in der Datei keinen Jahrgang. Gib das Jahr ein, wo du es kennst, oder lass NV für einen Wein ohne Jahrgang stehen.",
+      "vintageMissing_other": "{{count}} Zeilen haben in der Datei keinen Jahrgang. Gib das Jahr ein, wo du es kennst, oder lass NV für Weine ohne Jahrgang stehen."
     },
     "ctTables": {
       "list": "Tabelle „List“",
@@ -4760,7 +4896,11 @@
       "moduleRows": "Modulreihen",
       "moduleCols": "Modulspalten",
       "capacityLine": "= {{count}} Fächer",
-      "tooSmallSuffix": " — zu klein für {{count}} Flaschen"
+      "tooSmallSuffix": " — zu klein für {{count}} Flaschen",
+      "modularLayout_one": "Modular ({{count}} Modul)",
+      "modularLayout_other": "Modular ({{count}} Module)",
+      "slotsSuffix_one": " — {{count}} Fach",
+      "slotsSuffix_other": " — {{count}} Fächer"
     },
     "rackAutoMap": {
       "hint": "<1>CellarTracker</1>-Codes für Location/Bin erkannt. Orte mit einem einheitlichen Bin-Muster wurden unten Regalen zugeordnet — prüfe die erkannten Maße vor dem Import. Flaschen, deren Bin-Codes nicht zum Muster passen, behalten ihren Ort als Text.",
@@ -4781,7 +4921,13 @@
       "unparsed_one": "{{count}} Flasche hat einen Bin-Code, den wir nicht lesen konnten — sie behält ihren Ort als Text",
       "unparsed_other": "{{count}} Flaschen haben Bin-Codes, die wir nicht lesen konnten — sie behalten ihren Ort als Text",
       "keptAsText_one": "{{count}} Flasche in {{locations}} hat kein einheitliches Bin-Muster — sie behält ihren Ort als Text und wird nicht in ein Regal gelegt.",
-      "keptAsText_other": "{{count}} Flaschen in {{locations}} haben kein einheitliches Bin-Muster — sie behalten ihren Ort als Text und werden nicht in ein Regal gelegt."
+      "keptAsText_other": "{{count}} Flaschen in {{locations}} haben kein einheitliches Bin-Muster — sie behalten ihren Ort als Text und werden nicht in ein Regal gelegt.",
+      "columns_one": "{{count}} Spalte",
+      "columns_other": "{{count}} Spalten",
+      "detectedDims_one": "{{rows}} × {{cols}} aus {{count}} Bin-Code erkannt",
+      "detectedDims_other": "{{rows}} × {{cols}} aus {{count}} Bin-Codes erkannt",
+      "rows_one": "{{count}} Reihe",
+      "rows_other": "{{count}} Reihen"
     },
     "anchor": {
       "question": "Wo sitzt Fach 1 in deinem echten Regal?",
@@ -4891,7 +5037,9 @@
       "requestButton": "Höheres Limit anfragen",
       "requesting": "Anfrage läuft…",
       "requested": "Angefragt — ein Administrator prüft deine Anfrage.",
-      "requestError": "Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal."
+      "requestError": "Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal.",
+      "usage_one": "Heute {{used}} von {{count}} KI-Abfrage verbraucht.",
+      "usage_other": "Heute {{used}} von {{count}} KI-Abfragen verbraucht."
     },
     "progress": {
       "importing": "Flaschen werden in deinen Keller importiert...",
@@ -4934,7 +5082,11 @@
       "downloadReport": "Bericht herunterladen (CSV)",
       "goToCellar": "Zum Keller",
       "importMore": "Mehr importieren",
-      "onOrder": "bestellt"
+      "onOrder": "bestellt",
+      "overflowSuffix_one": " ({{count}} in ein benachbartes Fach)",
+      "overflowSuffix_other": " ({{count}} in benachbarte Fächer)",
+      "pendingIdentityNote_one": "{{count}} Wein konnte anhand deiner Datei nicht vollständig identifiziert werden — seine Flaschen sind in deinem Keller, und unsere Kuratoren ergänzen die Angaben.",
+      "pendingIdentityNote_other": "{{count}} Weine konnten anhand deiner Datei nicht vollständig identifiziert werden — die Flaschen sind in deinem Keller, und unsere Kuratoren ergänzen die Angaben."
     },
     "search": {
       "title": "Weinbibliothek durchsuchen",
@@ -4958,7 +5110,9 @@
     "reserved": "Reserviert",
     "reservedUntil": "Reserviert · {{year}}",
     "groupDrinkOne": "Eine trinken",
-    "drinkOneAria": "Eine Flasche davon trinken"
+    "drinkOneAria": "Eine Flasche davon trinken",
+    "groupTooltip_one": "{{count}} identische Flasche — klicke zum Aufklappen",
+    "groupTooltip_other": "{{count}} identische Flaschen — klicke zum Aufklappen"
   },
   "drinkOne": {
     "title": "Welche Flasche?",
@@ -5284,7 +5438,9 @@
     "rowSimilar": "Ähnliche Weine vorhanden — wählen",
     "rowAttached": "Flaschen {{wine}} zugeordnet",
     "deleteConfirm": "Diesen leeren Entwurf löschen?",
-    "backToCellars": "← Zurück zu meinen Kellern"
+    "backToCellars": "← Zurück zu meinen Kellern",
+    "bottleCount_one": "{{count}} Flasche",
+    "bottleCount_other": "{{count}} Flaschen"
   },
   "wineColour": {
     "combined": {
@@ -5465,7 +5621,9 @@
       "myRating": "Meine Bewertung",
       "consumedRating": "Bewertung beim Trinken"
     },
-    "statisticsLink": "Deine Sammlung auf einen Blick: Statistiken →"
+    "statisticsLink": "Deine Sammlung auf einen Blick: Statistiken →",
+    "unconvertible_one": "{{count}} Zeile ohne Wechselkurs ausgeschlossen",
+    "unconvertible_other": "{{count}} Zeilen ohne Wechselkurs ausgeschlossen"
   },
   "imageActions": {
     "deleteTitle": "Dieses Foto löschen?",
@@ -5492,7 +5650,23 @@
     "transferHint": "Du kannst einen Keller auch ganz übergeben: „Zum Eigentümer machen“ überträgt ihn samt Flaschen und Regalen an diese Person. Du bleibst als Bearbeiter dabei — kannst ihn aber nicht zurücknehmen.",
     "transferWarning": "Du kannst das nicht selbst rückgängig machen — danach kann nur der neue Eigentümer ihn zurückübertragen. Exportiere vorher eine Kopie, wenn du selbst einen Stand dieses Kellers behalten möchtest.",
     "transferExportLink": "Diesen Keller exportieren",
-    "transferCancel": "Abbrechen"
+    "transferCancel": "Abbrechen",
+    "add": "Hinzufügen",
+    "addByEmail": "Eine Person per E-Mail hinzufügen",
+    "addFailed": "Diese Person konnte nicht hinzugefügt werden.",
+    "added": "Mitglied hinzugefügt.",
+    "adding": "Wird hinzugefügt…",
+    "editorHint": "kann auch Flaschen hinzufügen und entfernen.",
+    "empty": "Noch mit niemandem geteilt.",
+    "invited": "Einladung an {{email}} gesendet. Der Keller wird geteilt, sobald die Person Cellarion beitritt.",
+    "remove": "Entfernen",
+    "removeFailed": "Diese Person konnte nicht entfernt werden.",
+    "removeLabel": "{{name}} entfernen",
+    "roleFailed": "Die Rolle konnte nicht geändert werden.",
+    "sharedWith": "Geteilt mit",
+    "title": "„{{name}}“ teilen",
+    "transferLabel": "{{name}} zum Eigentümer dieses Kellers machen",
+    "viewerHint": "kann Flaschen und Regale ansehen."
   },
   "offline": {
     "bannerSavedToday": "Offline — dein Keller wird so angezeigt, wie er um {{time}} gespeichert wurde",
@@ -5808,5 +5982,45 @@
     "action": "Zum Keller hinzufügen",
     "pickTitle": "Zu welchem Keller hinzufügen?",
     "loadError": "Deine Keller konnten nicht geladen werden. Bitte versuche es erneut."
+  },
+  "accessDenied": {
+    "admin": "Du brauchst Administratorrechte, um diese Seite zu öffnen.",
+    "moderator": "Du brauchst Moderatorrechte (oder Administratorrechte), um diese Seite zu öffnen.",
+    "somm": "Du brauchst Sommelier-Rechte (oder Administratorrechte), um diese Seite zu öffnen.",
+    "title": "Zugriff verweigert"
+  },
+  "cellarColor": {
+    "color": "Farbe {{color}}",
+    "none": "Keine Farbe"
+  },
+  "imageCarousel": {
+    "alt": "Weinflasche",
+    "delete": "Dieses Foto löschen",
+    "goTo": "Zu Bild {{n}}",
+    "next": "Nächstes Bild",
+    "previous": "Vorheriges Bild",
+    "report": "Dieses Foto melden"
+  },
+  "legalLinks": {
+    "privacy": "Datenschutz",
+    "terms": "Registerbedingungen"
+  },
+  "rating": {
+    "changeScale": "Bewertungsskala ändern",
+    "inputLabel": "Bewertung ({{min}}–{{max}})",
+    "recordedAs": "Erfasst als {{scale}}",
+    "yourScale": "Deine Skala: {{scale}}"
+  },
+  "ratingScales": {
+    "davis": "Davis 20 Punkte",
+    "parker": "Parker 100 Punkte",
+    "star": "Sternebewertung"
+  },
+  "volumeUnits": {
+    "litre": "l",
+    "millilitre": "ml"
+  },
+  "wineReference": {
+    "viewDetails": "Weindetails anzeigen"
   }
 }
