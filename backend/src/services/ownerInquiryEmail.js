@@ -91,7 +91,7 @@ async function emailOnce({ inquiry, wineLabel, questionPath, now = new Date() })
       sent.push(eligible[i]._id);
       stamped.push(eligible[i]._id);
     } else if (r.reason?.message === TIMED_OUT) {
-      // Mailgun may still deliver it: count it for the daily cap, so a later
+      // The provider may still deliver it: count it for the daily cap, so a later
       // question does not email the same person again within the day.
       stamped.push(eligible[i]._id);
       console.warn('Owner question email timed out (counted for the daily cap):', String(eligible[i]._id));

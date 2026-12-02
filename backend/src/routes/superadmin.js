@@ -30,7 +30,7 @@ const { escapeRegex } = require('../utils/sanitize');
 const { redactUrlCredentials } = require('../utils/redactUrl');
 const { coerceStringQuery } = require('../utils/validation');
 const asyncHandler = require('../utils/asyncHandler');
-const { describeMail } = require('../services/mailTransport');
+const { describeMail, verifyMail } = require('../services/mailTransport');
 const { AI_TEXT_LANGUAGES, normalizeAiTextLanguage } = require('../utils/profileLanguage');
 const { PROMPT_MAX_LENGTHS, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 
@@ -240,8 +240,9 @@ router.get('/services', async (req, res) => {
     provider: embeddingProviderName(),
   };
 
-  // Email: which provider sends (SMTP or Mailgun), where to, and from which address
-  results.email = describeMail();
+  // Email: which provider sends (SMTP or Mailgun), where to, from which address,
+  // and for SMTP whether the login works right now (5 s at most, nothing sent)
+  results.email = { ...describeMail(), check: await verifyMail() };
 
   res.json(results);
 });
