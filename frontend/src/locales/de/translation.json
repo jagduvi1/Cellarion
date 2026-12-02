@@ -160,7 +160,12 @@
       "blog_translation_same_language": "Eine Übersetzung muss in einer anderen Sprache sein als ihr Original.",
       "blog_translation_exists": "Das Original hat bereits eine Übersetzung in dieser Sprache.",
       "blog_original_has_translations": "Dieser Beitrag hat selbst Übersetzungen und kann daher keine Übersetzung sein.",
-      "blog_language_taken_by_translation": "Eine Übersetzung dieses Beitrags gibt es bereits in dieser Sprache."
+      "blog_language_taken_by_translation": "Eine Übersetzung dieses Beitrags gibt es bereits in dieser Sprache.",
+      "cellar_not_found": "Diesen Keller gibt es nicht mehr, oder er ist nicht mit dir geteilt.",
+      "demo_disabled": "Die Demo ist auf diesem Server abgeschaltet.",
+      "password_confirmation_required": "Gib zur Bestätigung das Passwort deines Kontos ein.",
+      "password_incorrect": "Das Passwort stimmt nicht. Prüfe es und versuche es erneut.",
+      "rack_not_found": "Dieses Regal gibt es nicht mehr."
     }
   },
   "auth": {
@@ -1091,7 +1096,10 @@
     "bulkBarAria": "Aktionen für die ausgewählten Flaschen",
     "deleteWillDelete": "Dies löscht <strong>{{name}}</strong> und alle zugehörigen Regale.",
     "cardView": "Kartenansicht",
-    "listView": "Listenansicht"
+    "listView": "Listenansicht",
+    "sweetnessLabel": "Süße",
+    "sweetnessNotStated": "Nicht angegeben",
+    "sweetnessNotStatedChip": "Süße nicht angegeben"
   },
   "addBottle": {
     "title": "Flasche hinzufügen",
@@ -1460,7 +1468,8 @@
       "replyTitle": "Ein Kurator hat zu diesem Wein geantwortet",
       "replyIntro": "Du hast eine Frage zu diesem Wein beantwortet – hier ist, was daraus geworden ist. Danke: Das gemeinsame Register ist genauer, weil du nachgesehen hast.",
       "yourAnswer": "Deine Antwort",
-      "curatorReply": "Die Antwort des Kurators"
+      "curatorReply": "Die Antwort des Kurators",
+      "answerAbout": "Deine Antwort zu {{wine}}"
     },
     "tastingProfile": "Verkostungsprofil",
     "provenanceAi": "KI-generiert",
@@ -1484,7 +1493,11 @@
       "submit_one": "{{count}} Flasche hinzufügen",
       "submit_other": "{{count}} Flaschen hinzufügen",
       "success_one": "{{count}} weitere Flasche zu diesem Keller hinzugefügt. Noch hat sie keinen Regalplatz – platziere sie auf der Kellerseite, wann immer du magst.",
-      "success_other": "{{count}} weitere Flaschen zu diesem Keller hinzugefügt. Noch haben sie keinen Regalplatz – platziere sie auf der Kellerseite, wann immer du magst."
+      "success_other": "{{count}} weitere Flaschen zu diesem Keller hinzugefügt. Noch haben sie keinen Regalplatz – platziere sie auf der Kellerseite, wann immer du magst.",
+      "successOtherVintage_one": "{{count}} Flasche des Jahrgangs {{vintage}} wurde diesem Keller hinzugefügt. Sie ist nicht platziert – platziere sie auf der Kellerseite, wann immer du magst.",
+      "successOtherVintage_other": "{{count}} Flaschen des Jahrgangs {{vintage}} wurden diesem Keller hinzugefügt. Sie sind nicht platziert – platziere sie auf der Kellerseite, wann immer du magst.",
+      "vintageHint": "Ändere das Jahr, um einen anderen Jahrgang dieses Weins hinzuzufügen.",
+      "vintageLabel": "Jahrgang"
     },
     "backToVintage": "Zurück zum Jahrgang",
     "barcode": "Barcode",
@@ -1772,7 +1785,53 @@
     "casePlaceBtn_one": "{{count}} Flasche einlegen",
     "casePlaceBtn_other": "{{count}} Flaschen einlegen",
     "deleteConfirmBottles_one": "Diesem Regal ist {{count}} Flasche in einem Fach zugeordnet. Die Zuordnung wird aufgehoben.",
-    "deleteConfirmBottles_other": "Diesem Regal sind {{count}} Flaschen in Fächern zugeordnet. Die Zuordnung wird aufgehoben."
+    "deleteConfirmBottles_other": "Diesem Regal sind {{count}} Flaschen in Fächern zugeordnet. Die Zuordnung wird aufgehoben.",
+    "addNewHere": "Hier eine neue Flasche hinzufügen",
+    "bottlesPerCellHelp": "Wie viele Flaschen sich einen Platz teilen, zum Beispiel ein Fach, das 6 fasst.",
+    "newRackIntro": "Ein Regal ist ein Möbelstück: ein Weinregal, ein Regalsystem oder ein Weinklimaschrank. Jeder Platz darin hat seine eigenen Flaschen, ein Regal fasst also viele verschiedene Weine.",
+    "type_wall": "Wand",
+    "wall": {
+      "betaNote": "Eine Wand aus Modulen zu bauen ist im frühen Zugang.",
+      "binBottles": "Flaschen",
+      "boxAria": "Modul {{label}}, {{kind}}, {{n}} Flasche(n)",
+      "boxHigh": "Modulhöhe (Felder)",
+      "boxHolds": "Fasst {{n}} Flasche(n)",
+      "boxHoldsNone": "Fasst keine Flaschen",
+      "boxTitle": "Modul {{label}}",
+      "boxWide": "Modulbreite (Felder)",
+      "canvasLabel": "Die Wand, {{cols}} Felder breit und {{rows}} hoch",
+      "cellAria": "Leere Wand bei {{label}}, Modul hinzufügen",
+      "cellsHigh": "Wandhöhe (Felder)",
+      "cellsWide": "Wandbreite (Felder)",
+      "editHint": "Füge Module hinzu, ändere sie oder ihre Größe. Jede Flasche bleibt in ihrem Modul.",
+      "editLegend": "Die Wand",
+      "editRack": "Diese Wand umbenennen, gruppieren oder ändern",
+      "editTitle": "Wand: Name, Gruppe und Module",
+      "emptyHint": "Wähle, was hierhin soll.",
+      "emptyTitle": "Leere Wand bei {{label}}",
+      "hint": "Tippe auf ein Modul, um seinen Inhalt zu ändern. Tippe auf ein gestricheltes Feld, um dort ein Modul hinzuzufügen.",
+      "inUse": "In diesem Modul liegen {{n}} Flasche(n). Nimm sie heraus, bevor du es entfernst oder seinen Inhalt änderst. Es kann trotzdem wachsen.",
+      "inside": "Inhalt",
+      "kind_backslash": "Diagonal \\",
+      "kind_bin": "Offenes Fach",
+      "kind_closed": "Geschlossen",
+      "kind_rack": "Raster",
+      "kind_shelves": "Fachböden",
+      "kind_slash": "Diagonal /",
+      "kind_x": "X",
+      "needsBox": "Füge ein Modul hinzu, das Flaschen fasst, bevor du die Wand anlegst.",
+      "needsBoxEdit": "Eine Wand braucht mindestens ein Modul, das Flaschen fasst.",
+      "nothingSelected": "Kein Modul ausgewählt. Tippe oben in der Wand auf eines.",
+      "perHalf": "Flaschen pro Hälfte",
+      "perShelf": "Flaschen pro Fachboden",
+      "perTriangle": "Flaschen pro Dreieck",
+      "rackCols": "Flaschen pro Reihe",
+      "rackRows": "Reihen",
+      "remove": "Dieses Modul entfernen",
+      "shelfCount": "Fachböden",
+      "spanHint": "Ein Modul kann in die leere Wand daneben oder darunter wachsen.",
+      "tooMany": "Diese Wand würde {{n}} Flaschen fassen. Ein Regal fasst höchstens {{max}}: Mach ein Modul kleiner oder nimm eines weg."
+    }
   },
   "nfc": {
     "linkTitle": "NFC-Tag verknüpfen",
@@ -1914,7 +1973,8 @@
       "moved": "Nach {{cellar}} verschoben",
       "arrived": "Angekommen",
       "onOrder": "Bestellt",
-      "onOrderExpected": "Bestellt, erwartet {{month}}"
+      "onOrderExpected": "Bestellt, erwartet {{month}}",
+      "otherAccount": "ein Keller eines anderen Kontos"
     },
     "vintageLabel": "Jahrgang:",
     "paidLabel": "Bezahlt:",
@@ -1968,7 +2028,9 @@
       "bottleChangeWine": "Wein einer Flasche geändert",
       "imageAttach": "Foto hinzugefügt",
       "imageLink": "Fotos verknüpft",
-      "imageDefault": "Standardfoto geändert"
+      "imageDefault": "Standardfoto geändert",
+      "bottleImport": "Flaschen importiert",
+      "importPhotos": "Fotos aus einem Import"
     },
     "anonymous": "anonym",
     "sharedAs": "{{user}} als {{role}}",
@@ -1996,7 +2058,8 @@
       "purchaseUrl": "Kauflink",
       "reservedFor": "reserviert für",
       "reservedUntil": "reserviert bis"
-    }
+    },
+    "otherAccountCellar": "ein Keller eines anderen Kontos"
   },
   "roles": {
     "viewer": "Betrachter",
@@ -2150,7 +2213,12 @@
     "movedManyInfo_one": "{{count}} Flasche wurde nach {{cellar}} verschoben.",
     "movedManyInfo_other": "{{count}} Flaschen wurden nach {{cellar}} verschoben.",
     "skippedInfo_one": "{{count}} Flasche konnte nicht verschoben werden – sie ist bereits entnommen, oder du darfst sie nicht verschieben.",
-    "skippedInfo_other": "{{count}} Flaschen konnten nicht verschoben werden – sie sind bereits entnommen, oder du darfst sie nicht verschieben."
+    "skippedInfo_other": "{{count}} Flaschen konnten nicht verschoben werden – sie sind bereits entnommen, oder du darfst sie nicht verschieben.",
+    "becomesOwners_one": "Dieser Keller gehört jemand anderem. Die Flasche gehört dann dieser Person und bleibt in ihrem Keller, auch wenn du ihn später verlässt.",
+    "becomesOwners_other": "Dieser Keller gehört jemand anderem. Die Flaschen gehören dann dieser Person und bleiben in ihrem Keller, auch wenn du ihn später verlässt.",
+    "becomesYours_one": "Die Flasche gehört dann dir und verlässt den geteilten Keller.",
+    "becomesYours_other": "Die Flaschen gehören dann dir und verlassen den geteilten Keller.",
+    "sharedOption": "{{name}} (mit dir geteilt)"
   },
   "admin": {
     "requests": {
@@ -2672,7 +2740,31 @@
     "keyModalIntro": "Ein neues Feld steht bei jedem Wein zur Verfügung, sobald ein Admin es annimmt. Ein Feld, eine Bedeutung – sieh zuerst in der Liste oben nach.",
     "keyName": "Feldname",
     "keyNamePlaceholder": "z. B. Alkoholgehalt",
-    "keyRationale": "Warum sollte jeder Wein dieses Feld haben?"
+    "keyRationale": "Warum sollte jeder Wein dieses Feld haben?",
+    "categoryFromName": "aus dem Namen",
+    "categoryFromTier": "nach seiner Klassifikation",
+    "categoryFromType": "Dessertwein",
+    "field_sweetness": "Süße",
+    "styleBandOnScale": "{{band}} · {{scale}}",
+    "styleByProducer": "so genannt vom Erzeuger",
+    "styleByTrade": "so genannt vom Handel",
+    "styleGoesLive": "Dieser Wein hat noch keinen solchen Begriff, daher wird deiner sofort veröffentlicht.",
+    "styleIntro": "Für einen Wein, auf dessen Etikett kein Süßebegriff steht, den der Erzeuger oder der Handel aber so nennt: feinherb, fruchtsüß und Ähnliches. Ein Wort, das auf dem Etikett steht, gehört zum Namen des Weins, nicht hierher.",
+    "styleKnownAs": "bekannt als",
+    "styleLoadFailed": "Die Liste der Süßebegriffe konnte nicht geladen werden.",
+    "styleModalTitle": "Süße: der Begriff, unter dem dieser Wein bekannt ist",
+    "styleNoteLabel": "Was ein Kurator wissen sollte (optional)",
+    "styleReasonDefault": "{{term}}: der Begriff, unter dem dieser Wein bekannt ist, {{source}} auf der verlinkten Seite.",
+    "styleRegulatedNote": "„{{term}}“ ist gesetzlich definiert, daher zählt dafür nur die eigene Angabe des Erzeugers.",
+    "styleReviewed": "Ein Kurator prüft ihn, bevor er veröffentlicht wird.",
+    "styleSourceLabel": "Wer nennt ihn so?",
+    "styleSourceProducer": "Der Erzeuger",
+    "styleSourceTrade": "Ein Händler, Kritiker oder eine Weindatenbank",
+    "styleTermChoose": "Begriff wählen…",
+    "styleTermLabel": "Der Begriff",
+    "styleUrlHelp": "Eine Seite, die diesen Begriff für diesen Wein verwendet. Ein anderer Jahrgang desselben Weins ist in Ordnung. Dein eigener Geschmackseindruck ist keine Quelle.",
+    "styleUrlLabel": "Die Seite, die ihn nennt",
+    "styleWithSource": "{{term}} ({{source}})"
   },
   "personalData": {
     "title": "Deine Weindaten",
@@ -2827,7 +2919,8 @@
     "maturity": {
       "withProfiles": "{{count}} mit Sommelier-Profilen",
       "withoutData": "{{count}} ohne Daten",
-      "profilesNeeded": "Sommelier-Reifeprofile werden benötigt, um deinen Score zu sehen"
+      "profilesNeeded": "Sommelier-Reifeprofile werden benötigt, um deinen Score zu sehen",
+      "goToSection": "Zu {{section}}"
     },
     "regret": {
       "pastPrime_one": "{{count}} Flasche über ihrem Höhepunkt, noch ungeöffnet.",
@@ -2934,7 +3027,9 @@
       "expectationVsReality": "Erwartung vs. Realität",
       "surprisedOrDisappointed": "Wenn Weine dich überrascht oder enttäuscht haben",
       "mostValuableBottles": "Wertvollste Flaschen",
-      "valueOverTime": "Sammlungswert über die Zeit"
+      "valueOverTime": "Sammlungswert über die Zeit",
+      "maturityByCellar": "Reifezustand nach Keller",
+      "mostInNeedFirst": "Dringendste zuerst"
     },
     "kpi": {
       "activeBottles": "Aktive Flaschen",
@@ -2980,7 +3075,13 @@
     "cellars_other": "{{count}} Keller",
     "countries_one": "{{count}} Land",
     "countries_other": "{{count}} Länder",
-    "subtitleFull": "Vollständige Einblicke über {{cellars}} · {{countries}} · {{grapes}}"
+    "subtitleFull": "Vollständige Einblicke über {{cellars}} · {{countries}} · {{grapes}}",
+    "healthNoScore": "k. A.",
+    "maturityByCellar": {
+      "cellar": "Keller",
+      "countLink_one": "{{phase}} in {{cellar}}: {{count}} Flasche",
+      "countLink_other": "{{phase}} in {{cellar}}: {{count}} Flaschen"
+    }
   },
   "blog": {
     "title": "Blog",
@@ -3812,6 +3913,14 @@
         "d2": "Unterstützen (/supporter): Jede Funktion ist für alle kostenlos. Unterstützer (2 $/Monat), Förderer (5 $/Monat) und Gönner (10 $/Monat), auch jährlich erhältlich, sind freiwillige Beiträge, die die Entwicklung finanzieren und nichts zusätzlich freischalten. Einen eigenen oder einmaligen Betrag kannst du über GitHub Sponsors geben.",
         "d3": "Support (/support): Sieh zuerst in der Hilfe nach; kommst du dann noch nicht weiter, sende ein Support-Ticket.",
         "d4": "NFC-Tags: NFC-Tags an Regale anbringen – scanne sie mit deinem Handy, um das Regal direkt zu öffnen."
+      },
+      "notesAndReviews": {
+        "d1": "Wertung und Notizen an einer Flasche: deine eigenen Notizen zu genau dieser Flasche. Sie bleiben bei ihr, und alle, mit denen du den Keller teilst, sehen sie auch.",
+        "d2": "Wenn du eine Flasche trinkst, gehen die Wertung und die Notiz, die du ihr dann gibst, mit ihr in den Verlauf des Kellers, damit du nachsehen kannst, wie sie war.",
+        "d3": "Ein Eintrag im Weinjournal ist der Moment: der Anlass, das Essen, die Leute und wie sich der Wein gezeigt hat. Nur du siehst deine Journaleinträge; einen als öffentlich zu markieren, teilt nur den darin markierten Mitgliedern mit, dass sie erwähnt wurden.",
+        "d4": "Eine Bewertung handelt vom Wein, für andere Mitglieder: Sie erscheint für alle auf der Seite des Weins, außer du markierst sie als privat. Nachdem du eine Flasche getrunken hast, beginnt „Als Bewertung teilen“ eine aus der Wertung und Notiz, die du schon geschrieben hast.",
+        "summary": "Vier Orte, um über einen Wein zu schreiben, und wer welchen sieht.",
+        "title": "Wertungen, Notizen, Weinjournal und Bewertungen"
       }
     }
   },
@@ -4030,7 +4139,8 @@
     "moves_one": "{{count}} Verschiebung",
     "moves_other": "{{count}} Verschiebungen",
     "summary_one": "{{bottles}} ändert ihren Platz ({{moves}}):",
-    "summary_other": "{{bottles}} ändern ihren Platz ({{moves}}):"
+    "summary_other": "{{bottles}} ändern ihren Platz ({{moves}}):",
+    "wallHint": "Eine Wand wird Modul für Modul von dieser Ecke aus gefüllt. In einem Stapel liegt die erste Flasche oben."
   },
   "rackLens": {
     "searchPlaceholder": "In Regalen suchen…",
@@ -4597,7 +4707,8 @@
     "resultImagesAdded_other": "{{count}} Bilder hinzugefügt",
     "statsBottlesRacks": "{{bottles}} · {{racks}}",
     "statsImages_one": " · {{count}} Bild",
-    "statsImages_other": " · {{count}} Bilder"
+    "statsImages_other": " · {{count}} Bilder",
+    "resultUnchecked": "Neue Weine, die auf die Prüfung eines Kurators warten, bevor andere Mitglieder sie sehen: {{n}}"
   },
   "exportCellar": {
     "title": "Nimm deine Keller mit",
@@ -4657,7 +4768,8 @@
       "oenoExport": "Oeno by Vintec",
       "generic": "CSV",
       "ploc": "Ploc",
-      "receipt": "Kassenbon"
+      "receipt": "Kassenbon",
+      "macave": "Ma Cave à Vins"
     },
     "receipt": {
       "title": "Kassenbon oder Bestellung scannen",
@@ -4775,7 +4887,11 @@
       "slots_one": "{{count}} Fach",
       "slots_other": "{{count}} Fächer",
       "vintageMissing_one": "{{count}} Zeile hat in der Datei keinen Jahrgang. Gib das Jahr ein, wo du es kennst, oder lass NV für einen Wein ohne Jahrgang stehen.",
-      "vintageMissing_other": "{{count}} Zeilen haben in der Datei keinen Jahrgang. Gib das Jahr ein, wo du es kennst, oder lass NV für Weine ohne Jahrgang stehen."
+      "vintageMissing_other": "{{count}} Zeilen haben in der Datei keinen Jahrgang. Gib das Jahr ein, wo du es kennst, oder lass NV für Weine ohne Jahrgang stehen.",
+      "maCaveConsumedNotImported": "Weine in der Datei mit einer Zahl in „{{column}}“: {{n}}. Flaschen, die du schon getrunken hast, kommen nicht in deinen Trinkverlauf, weil die Datei nicht sagt, wann sie getrunken wurden.",
+      "maCaveNoneLeft": "Weine in der Datei ohne verbliebene Flasche, die daher nicht hinzugefügt wurden: {{n}}.",
+      "maCavePhotos": "Hol auch die Fotos, auf die deine Datei verweist ({{n}}), und teile sie öffentlich im Weinregister. Sie werden so, wie du sie aufgenommen hast, samt Hintergrund aus Ma Cave à Vins an deine Flaschen kopiert.",
+      "maCavePhotosNeedFile": "Dieser gespeicherte Import kann die Fotos, auf die deine Datei verweist ({{n}}), nicht holen: Die Links werden in einem gespeicherten Import nicht aufbewahrt. Um sie zu holen, fang mit der Datei neu an."
     },
     "ctTables": {
       "list": "Tabelle „List“",
@@ -4840,7 +4956,9 @@
       "encodingLine": "Dateikodierung: {{encoding}}",
       "plocTitle": "Ploc",
       "plocDesc": "Ploc exportiert mehrere Dateien — wähle sie alle auf einmal aus. Die Weindatei enthält deine Flaschen, die Keller-Datei ihre genauen Plätze und die Datei mit Käufen und Verbrauch deine Kaufdaten, Preise und deinen Trinkverlauf.",
-      "dropHereMulti": "Zieh deine Datei hierher oder klicke zum Auswählen — für einen Ploc-Export mehrere auf einmal auswählen"
+      "dropHereMulti": "Zieh deine Datei hierher oder klicke zum Auswählen — für einen Ploc-Export mehrere auf einmal auswählen",
+      "maCaveDesc": "Die Datei, die die App Ma Cave à Vins (My wines cellar) exportiert, so wie sie ist. Ihre deutschen, englischen und französischen Spaltennamen werden gelesen; sind deine in einer anderen Sprache, schick uns ein Beispiel und wir ergänzen sie.",
+      "maCaveTitle": "Ma Cave à Vins"
     },
     "wholeImport": {
       "title": "Für jede importierte Flasche",
@@ -5086,7 +5204,10 @@
       "overflowSuffix_one": " ({{count}} in ein benachbartes Fach)",
       "overflowSuffix_other": " ({{count}} in benachbarte Fächer)",
       "pendingIdentityNote_one": "{{count}} Wein konnte anhand deiner Datei nicht vollständig identifiziert werden — seine Flaschen sind in deinem Keller, und unsere Kuratoren ergänzen die Angaben.",
-      "pendingIdentityNote_other": "{{count}} Weine konnten anhand deiner Datei nicht vollständig identifiziert werden — die Flaschen sind in deinem Keller, und unsere Kuratoren ergänzen die Angaben."
+      "pendingIdentityNote_other": "{{count}} Weine konnten anhand deiner Datei nicht vollständig identifiziert werden — die Flaschen sind in deinem Keller, und unsere Kuratoren ergänzen die Angaben.",
+      "photosNotQueuedNote": "Fotos, auf die deine Datei verweist, konnten gerade nicht geholt werden ({{n}}; es gibt ein Tageslimit). Du kannst sie diesen Flaschen trotzdem selbst hinzufügen.",
+      "photosQueuedNote": "Bis zu {{n}} Fotos, auf die deine Datei verweist, werden nacheinander zu deinen Flaschen hinzugefügt. Ein Foto, das nicht abgerufen werden kann, wird übersprungen.",
+      "uncheckedNote": "Neue Weine aus deiner Datei sind in deinem Keller ({{n}}). Ein Kurator prüft ihre Angaben, bevor andere Mitglieder sie sehen."
     },
     "search": {
       "title": "Weinbibliothek durchsuchen",
@@ -5831,6 +5952,11 @@
         "name": "Trinkfenster als Zeitleiste",
         "description": "Sieh das Trinkfenster eines Weins als einen Balken — jung, Höhepunkt und spät — mit einer Markierung für dieses Jahr, damit du auf einen Blick erkennst, wie weit der Wein ist. Die genauen Jahre stehen weiterhin darunter.",
         "where": "Auf der Seite einer Flasche und eines Jahrgangs, unter Reifung und Reife."
+      },
+      "wallRack": {
+        "description": "Zeichne eine ganze Regalwand als ein einziges Regal. Die Wand ist ein Raster aus Feldern, und jedes Modul darin fasst, was deines fasst: ein X aus vier Dreiecken, eine Diagonale, ein Raster aus Einzelplätzen, Fachböden, ein offenes Fach oder einen geschlossenen Schrank. Ein Modul kann mehrere Felder breit oder hoch sein.",
+        "name": "Eine Wand aus Modulen",
+        "where": "Auf der Seite Regale eines Kellers: Neues Regal wählen und den Typ Wand."
       }
     }
   },
@@ -6022,5 +6148,49 @@
   },
   "wineReference": {
     "viewDetails": "Weindetails anzeigen"
+  },
+  "curatorQuestions": {
+    "allLink": "Alle Fragen der Kuratoren",
+    "answeredTitle": "Beantwortet",
+    "empty": "Gerade keine Fragen von den Kuratoren.",
+    "intro": "Wenn der Eintrag eines Weins etwas braucht, das nur das Etikett verraten kann, fragen die Kuratoren seine Besitzer. Jede Frage kann einmal beantwortet werden.",
+    "introNoCellar": "Wenn du dich an das Etikett erinnerst oder ein Foto davon hast, kannst du hier antworten. Antworten ist freiwillig; nur die Kuratoren des Registers sehen deine Antwort.",
+    "loadError": "Deine Fragen konnten nicht geladen werden.",
+    "noCellar": "In keinem deiner Keller",
+    "openBottle": "Flasche anzeigen",
+    "title": "Fragen der Kuratoren",
+    "waitingTitle": "Wartet auf deine Antwort"
+  },
+  "places": {
+    "bin": "{{box}} · {{n}}",
+    "inRack": "{{rack}} · {{place}}",
+    "pile": "{{box}} {{section}} · {{n}}",
+    "row": "{{box}} · Reihe {{row}}, {{n}}",
+    "sectionBottom": "unten",
+    "sectionLeft": "links",
+    "sectionLower": "unten",
+    "sectionRight": "rechts",
+    "sectionTop": "oben",
+    "sectionUpper": "oben",
+    "shelf": "{{box}} · Fachboden {{row}}, {{n}}"
+  },
+  "sweetness": {
+    "band": {
+      "brut": "Brut",
+      "brut-nature": "Brut nature",
+      "demi-sec": "Halbtrocken",
+      "doux": "Mild",
+      "dry": "Trocken",
+      "extra-brut": "Extra brut",
+      "extra-dry": "Extra trocken",
+      "medium-sweet": "Lieblich",
+      "off-dry": "Halbtrocken",
+      "sec": "Trocken",
+      "sweet": "Süß"
+    },
+    "scale": {
+      "sparkling": "Schaumwein",
+      "still": "Stillwein"
+    }
   }
 }
