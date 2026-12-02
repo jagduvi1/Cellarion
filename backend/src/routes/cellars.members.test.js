@@ -11,10 +11,11 @@
  *     account may send only so many invitations a day
  *   - a demo account cannot invite at all
  *   - a role change is the owner's; an editor made a viewer loses the climate
- *     devices and light controllers they had assigned to the cellar
+ *     devices and light controllers they had assigned to the cellar, and the
+ *     light maps they made in it (services/lightControllerOps.detachFromCellar)
  *   - the owner removes a member, and a member may remove themself, never
  *     someone else; a removed member's climate devices and light controllers
- *     are detached
+ *     are detached, and their light maps in the cellar removed
  *   - every change is audited
  *
  * Real router and requireAuth (HS256 test tokens); the models are mocked.
@@ -41,7 +42,7 @@ jest.mock('../models/User', () => ({ findOne: jest.fn(), findById: jest.fn(), ex
 jest.mock('../models/AuditLog', () => ({}));
 jest.mock('../models/PendingShare', () => ({ findOne: jest.fn(), countDocuments: jest.fn(), create: jest.fn() }));
 jest.mock('../models/ClimateDevice', () => ({ updateMany: jest.fn() }));
-jest.mock('../models/LightController', () => ({ updateMany: jest.fn() }));
+jest.mock('../services/lightControllerOps', () => ({ detachFromCellar: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
@@ -54,7 +55,7 @@ const Cellar = require('../models/Cellar');
 const User = require('../models/User');
 const PendingShare = require('../models/PendingShare');
 const ClimateDevice = require('../models/ClimateDevice');
-const LightController = require('../models/LightController');
+const { detachFromCellar } = require('../services/lightControllerOps');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
 const { sendCellarInviteEmail } = require('../services/mailgun');
@@ -133,7 +134,7 @@ beforeEach(() => {
   PendingShare.countDocuments.mockResolvedValue(0);
   PendingShare.create.mockResolvedValue({});
   ClimateDevice.updateMany.mockResolvedValue({});
-  LightController.updateMany.mockResolvedValue({});
+  detachFromCellar.mockResolvedValue({ controllers: 0, maps: 0 });
   sendCellarInviteEmail.mockResolvedValue(undefined);
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -325,7 +326,7 @@ describe('PUT /api/cellars/:id/members/:userId', () => {
     expect(body.members).toHaveLength(2);
     // Made an editor: nothing to detach.
     expect(ClimateDevice.updateMany).not.toHaveBeenCalled();
-    expect(LightController.updateMany).not.toHaveBeenCalled();
+    expect(detachFromCellar).not.toHaveBeenCalled();
   });
 
   test('an editor made a viewer loses the climate devices they assigned to this cellar', async () => {
@@ -335,11 +336,13 @@ describe('PUT /api/cellars/:id/members/:userId', () => {
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
   });
 
-  test('an editor made a viewer loses the light controllers they placed in this cellar', async () => {
+  test('an editor made a viewer loses the light controllers they placed in this cellar, and their light maps in it', async () => {
     const { status } = await put(MEMBER_ID, 'viewer');
 
     expect(status).toBe(200);
-    expect(LightController.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
+    // services/lightControllerOps: controllers out and dark, maps removed, each audited.
+    expect(detachFromCellar).toHaveBeenCalledTimes(1);
+    expect(detachFromCellar).toHaveBeenCalledWith({ req: expect.objectContaining({ method: 'PUT' }) }, CELLAR_ID, MEMBER_ID);
   });
 
   test('a role that is not viewer or editor, a malformed id and an unknown member are refused', async () => {
@@ -376,16 +379,18 @@ describe('DELETE /api/cellars/:id/members/:userId', () => {
     expect(cellar.save).toHaveBeenCalledTimes(1);
     expect(getDataVersion(MEMBER_ID)).not.toBe(before);
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
-    expect(LightController.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
+    // Their light controllers leave the cellar dark and their light maps in it go.
+    expect(detachFromCellar).toHaveBeenCalledWith({ req: expect.objectContaining({ method: 'DELETE' }) }, CELLAR_ID, MEMBER_ID);
     expect(auditOf('cellar.share.remove')[0].slice(2)).toEqual([CELLAR_REF, { removedUserId: MEMBER_ID }]);
   });
 
-  test('a member may remove themself', async () => {
+  test('a member may remove themself, and their lights leave with them', async () => {
     const { status } = await remove(OTHER_MEMBER_ID, { as: OTHER_MEMBER_ID });
 
     expect(status).toBe(200);
     expect(cellar.members).toEqual([{ user: MEMBER_ID, role: 'editor' }]);
     expect(auditOf('cellar.share.remove')).toHaveLength(1);
+    expect(detachFromCellar).toHaveBeenCalledWith(expect.anything(), CELLAR_ID, OTHER_MEMBER_ID);
   });
 
   test('a member cannot remove another member, and neither can a stranger', async () => {
@@ -396,7 +401,7 @@ describe('DELETE /api/cellars/:id/members/:userId', () => {
     expect(cellar.members).toHaveLength(2);
     expect(cellar.save).not.toHaveBeenCalled();
     expect(ClimateDevice.updateMany).not.toHaveBeenCalled();
-    expect(LightController.updateMany).not.toHaveBeenCalled();
+    expect(detachFromCellar).not.toHaveBeenCalled();
   });
 
   test('someone who is not a member, a missing cellar and a malformed id', async () => {

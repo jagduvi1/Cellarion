@@ -7,13 +7,15 @@
  * throw for a refusal; and each function that changes stored data writes its
  * own audit row, saying who called it when a caller names itself (`via`).
  * The test pattern changes nothing stored and writes none. Removing a
- * controller takes its light maps with it (lightMapOps, its own suite).
+ * controller takes its light maps with it (lightMapOps, its own suite); a
+ * member who loses a cellar takes their controllers out of it, dark, and
+ * loses their maps there.
  */
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./eventBus', () => ({ dropToken: jest.fn() }));
 jest.mock('./lightBus', () => ({ isConnected: jest.fn(() => false), setFrame: jest.fn(), clearSource: jest.fn(), dropController: jest.fn() }));
-jest.mock('./lightMapOps', () => ({ removeMapsOfController: jest.fn(async () => 0) }));
+jest.mock('./lightMapOps', () => ({ removeMapsOfController: jest.fn(async () => 0), removeMapsOfMember: jest.fn(async () => 0) }));
 jest.mock('../utils/cellarAccess', () => ({ getCellarRole: jest.fn(() => 'owner') }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
@@ -29,6 +31,8 @@ jest.mock('../models/LightController', () => ({
   findOne: jest.fn(),
   countDocuments: jest.fn(async () => 0),
   create: jest.fn(),
+  updateMany: jest.fn(async () => ({})),
+  deleteOne: jest.fn(async () => ({})),
   MAX_CONTROLLERS_PER_USER: 5,
   NAME_MAX: 100,
 }));
@@ -37,8 +41,10 @@ const User = require('../models/User');
 const LightController = require('../models/LightController');
 const { logAudit } = require('./audit');
 const lightBus = require('./lightBus');
-const { removeMapsOfController } = require('./lightMapOps');
-const { listControllers, createController, updateController, removeController, testController } = require('./lightControllerOps');
+const { removeMapsOfController, removeMapsOfMember } = require('./lightMapOps');
+const {
+  listControllers, createController, updateController, removeController, detachFromCellar, testController,
+} = require('./lightControllerOps');
 
 const OID = 'a'.repeat(24);
 const REQ = { ip: '203.0.113.7' };
@@ -137,6 +143,34 @@ describe('each function writes its own audit row, with the request it was given'
     await removeController({ req: REQ, via: 'mcp' }, 'u1', OID);
     expect(removeMapsOfController).toHaveBeenCalledWith({ req: REQ, via: 'mcp' }, OID);
     expect(removeMapsOfController.mock.invocationCallOrder[0]).toBeLessThan(doc.deleteOne.mock.invocationCallOrder[0]);
+  });
+
+  test('a member who loses the cellar: their controllers placed there leave it and go dark, each audited, and their maps there go', async () => {
+    const CELLAR = 'c'.repeat(24);
+    const placed = [{ _id: 'lcA' }, { _id: 'lcB' }];
+    LightController.find.mockReturnValue({ select: () => ({ lean: async () => placed }) });
+    removeMapsOfMember.mockResolvedValueOnce(3);
+
+    expect(await detachFromCellar({ req: REQ }, CELLAR, 'u2')).toEqual({ controllers: 2, maps: 3 });
+
+    expect(LightController.find).toHaveBeenCalledWith({ cellar: CELLAR, user: 'u2' });
+    expect(LightController.updateMany).toHaveBeenCalledWith({ cellar: CELLAR, user: 'u2', _id: { $in: ['lcA', 'lcB'] } }, { $set: { cellar: null } });
+    // The cellar's scene light goes out with them, as on a move; nothing else of the frame is touched.
+    expect(lightBus.clearSource.mock.calls).toEqual([['lcA', 'base'], ['lcA', 'highlight'], ['lcB', 'base'], ['lcB', 'highlight']]);
+    expect(logAudit.mock.calls.map((c) => [c[1], c[2], c[3]])).toEqual([
+      ['lights.controller.updated', { type: 'lightController', id: 'lcA' }, { cellar: null, reason: 'member_removed' }],
+      ['lights.controller.updated', { type: 'lightController', id: 'lcB' }, { cellar: null, reason: 'member_removed' }],
+    ]);
+    expect(removeMapsOfMember).toHaveBeenCalledWith({ req: REQ }, CELLAR, 'u2');
+  });
+
+  test('a member with no controller there still loses their maps there; nothing else is touched', async () => {
+    LightController.find.mockReturnValue({ select: () => ({ lean: async () => [] }) });
+    expect(await detachFromCellar({ req: REQ, via: 'mcp' }, 'c'.repeat(24), 'u2')).toEqual({ controllers: 0, maps: 0 });
+    expect(LightController.updateMany).not.toHaveBeenCalled();
+    expect(lightBus.clearSource).not.toHaveBeenCalled();
+    expect(logAudit).not.toHaveBeenCalled();
+    expect(removeMapsOfMember).toHaveBeenCalledWith({ req: REQ, via: 'mcp' }, 'c'.repeat(24), 'u2');
   });
 
   test('a caller that names itself is named in the row, failed attempts included', async () => {

@@ -296,11 +296,12 @@ async function render(cellarId, scene, layer) {
 }
 
 // A controller a scene of this cellar lit may be made dark by it: it is still
-// placed here, or it is gone. One that moved to another cellar since is that
-// cellar's now (lightControllerOps ends its scene light when it moves).
+// placed here, placed nowhere (its owner took it out, or lost the cellar), or
+// gone. One that moved to another cellar since is that cellar's now
+// (lightControllerOps ends its scene light when it moves).
 function mayClear(cellarId, controllerById, controllerId) {
   const controller = controllerById.get(String(controllerId));
-  return !controller || sameId(controller.cellar, cellarId);
+  return !controller || !controller.cellar || sameId(controller.cellar, cellarId);
 }
 
 // Show a worked-out scene: each controller gets its layer for the time the
@@ -360,7 +361,10 @@ const scenesView = (state) => ({
 /**
  * What the screens need to offer light in a cellar: the controllers placed
  * in it and whether each is connected, the racks with a light map and
- * whether it may light, and what is lit now. Any member.
+ * whether it may light, and what is lit now. Any member. A map's controller
+ * is named, and said to be connected, only while it is placed in this
+ * cellar: one that left is someone's device elsewhere (state
+ * controller_away, controller null).
  * REST: GET /api/cellars/:id/lights. Returns { controllers: [{ id, name,
  * connected }], racks: [{ id, name, state: usable | stale | controller_away,
  * controller, connected }], scene: { base, highlight } }.
@@ -373,13 +377,16 @@ async function getCellarLights(_ctx, userId, cellarId) {
   const here = [...controllerById.values()].filter((c) => sameId(c.cellar, key));
   return {
     controllers: here.map((c) => ({ id: c._id, name: c.name, connected: lightBus.isConnected(c._id) })),
-    racks: rackLights.filter((r) => r.map).map((r) => ({
-      id: r.rack._id,
-      name: r.rack.name,
-      state: r.state,
-      controller: r.controller ? r.controller._id : null,
-      connected: !!r.controller && lightBus.isConnected(r.controller._id),
-    })),
+    racks: rackLights.filter((r) => r.map).map((r) => {
+      const controller = r.controller && sameId(r.controller.cellar, key) ? r.controller : null;
+      return {
+        id: r.rack._id,
+        name: r.rack.name,
+        state: r.state,
+        controller: controller ? controller._id : null,
+        connected: !!controller && lightBus.isConnected(controller._id),
+      };
+    }),
     scene: scenesView(cellars.get(key)),
   };
 }

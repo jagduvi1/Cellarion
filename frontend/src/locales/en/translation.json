@@ -6516,7 +6516,7 @@
     "notSupported": "Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.",
     "stale": "This rack changed since its lights were set up: check and save again.",
     "takenByOther": "Another member set up the lights of this rack with their own light controller ({{name}}). Only they can change them.",
-    "controllerAway": "The light controller of this map ({{name}}) is no longer placed in this cellar, so the map lights nothing. Save a new one, or remove it.",
+    "controllerAway": "The light controller of this map is no longer placed in this cellar, so the map lights nothing. Save a new one, or remove it.",
     "noController": "Place one of your light controllers in this cellar first: Settings → Light controllers.",
     "controllerLabel": "Light controller",
     "controllerNotConnected": "{{name}} (not connected)",

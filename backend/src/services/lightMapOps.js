@@ -9,7 +9,8 @@
  * a light controller sets up or removes a map with it, from a cellar they own
  * or edit, with the controller placed in that cellar. A map whose controller
  * has left the cellar lights nothing, and any owner or editor may remove or
- * replace it.
+ * replace it; the maps of a member who is removed or made a viewer go at once
+ * (removeMapsOfMember).
  *
  * The browser never works out a place or an LED: the server builds the runs
  * from the rack's numbering (utils/rackLightRows) and lights a place of a
@@ -296,6 +297,17 @@ function bottleView(slot) {
   };
 }
 
+// The map's controller as the members of the rack's cellar see it. Its name
+// and whether it is connected are the cellar's to see only while it is
+// placed there: a controller that left (its owner moved it, or lost the
+// cellar) is someone's device elsewhere, and reads as "away", nothing more.
+function controllerView(controller, rack, userId) {
+  if (!controller) return null;
+  const mine = sameId(controller.user, userId);
+  if (!sameId(controller.cellar, rack.cellar)) return { id: controller._id, mine, here: false };
+  return { id: controller._id, name: controller.name, connected: lightBus.isConnected(controller._id), mine, here: true };
+}
+
 // The answer of GET and PUT: the rack's rows of places with what Cellarion has
 // in each, and the map as the set-up screen fills its table from it.
 function answer(rack, map, controller, userId) {
@@ -307,13 +319,7 @@ function answer(rack, map, controller, userId) {
     const rowOfPlace = new Map();
     for (const r of (saved ? saved.rows : [])) for (const p of r.places) rowOfPlace.set(p, r.row);
     mapView = {
-      controller: controller ? {
-        id: controller._id,
-        name: controller.name,
-        connected: lightBus.isConnected(controller._id),
-        mine: sameId(controller.user, userId),
-        here: sameId(controller.cellar, rack.cellar),
-      } : null,
+      controller: controllerView(controller, rack, userId),
       output: map.runs.length ? map.runs[0].output : 0,
       ledsPerPlace: map.ledsPerPlace ?? null,
       rows: map.runs
@@ -338,7 +344,8 @@ function answer(rack, map, controller, userId) {
 /**
  * A rack's light map with what the set-up screen needs: the rack's rows of
  * places, the bottles in them, the map (or null), whether it is stale and
- * whether it lights anything. Any member of the rack's cellar.
+ * whether it lights anything. Any member of the rack's cellar; the map's
+ * controller is named only while it is placed in that cellar.
  * REST: GET /api/racks/:id/light-map.
  */
 async function getLightMap(_ctx, userId, rackId) {
@@ -560,6 +567,26 @@ async function removeMapsOfController({ req, via }, controllerId) {
   return maps.length;
 }
 
+/**
+ * A member who may no longer set up lights in a cellar (removed from it, or
+ * made a viewer): the light maps they made there go, each with its audit row.
+ * Their controllers have left the cellar, so the maps light nothing; kept,
+ * they would still block the cellar's other members and name the device.
+ * Caller: lightControllerOps.detachFromCellar (REST PUT and DELETE
+ * /api/cellars/:id/members/:userId). Returns how many there were.
+ */
+async function removeMapsOfMember({ req, via }, cellarId, userId) {
+  const theirs = { cellar: cellarId, user: userId };
+  const maps = await RackLightMap.find(theirs).select('rack cellar controller').lean();
+  if (!maps.length) return 0;
+  await RackLightMap.deleteMany({ _id: { $in: maps.map((m) => m._id) } });
+  for (const map of maps) {
+    logAudit(req, 'lights.map.removed', { type: 'rack', id: map.rack, cellarId: map.cellar },
+      { ...viaDetail(via), controller: map.controller, reason: 'member_removed' });
+  }
+  return maps.length;
+}
+
 module.exports = {
   getLightMap,
   saveLightMap,
@@ -567,6 +594,7 @@ module.exports = {
   suggestLightRows,
   probeLights,
   removeMapsOfController,
+  removeMapsOfMember,
   mapState,
   ledsOfMap,
   PROBE_TTL_S,

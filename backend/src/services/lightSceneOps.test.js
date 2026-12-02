@@ -519,6 +519,16 @@ describe('a scene follows the cellar', () => {
     expect(ledsLit(LC1)).toEqual([['00FF00', 'steady', 100, [[0, 5, 1]]]]);
   });
 
+  test('a controller taken out of the cellar (placed nowhere) goes dark with the cellar\'s next follow', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    expect(ledsLit(LC1)).toHaveLength(4);
+    // Its owner was removed from the cellar, or took it out: it is placed nowhere.
+    world.controllers[0].cellar = null;
+    follow(CELLAR, 'cellar.share.remove');
+    await after(1000);
+    expect(ledsLit(LC1)).toEqual([]);
+  });
+
   test('a follow that fails is logged, and the light stays as it was', async () => {
     await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
     Rack.find.mockRejectedValueOnce(new Error('database away'));
@@ -609,6 +619,20 @@ describe('GET: what the screens need', () => {
         highlight: { scene: 'locate', lens: null, bottles: [B(1)], secondsLeft: 160 },
       },
     });
+  });
+
+  test('a map whose controller left the cellar: controller_away, the device neither named nor said to be connected', async () => {
+    connect(LC2);
+    const rackC = gridRack(RACK_C, 'Rack C', 7, 7, []);
+    world.racks.push(rackC);
+    world.maps.push(mapOf(rackC, LC2, RACK_A_ROWS));
+    // The editor who placed it lost the cellar; it is connected in a cellar of theirs.
+    world.controllers[1].cellar = OTHER_CELLAR;
+
+    const answer = clone(await ops.getCellarLights({}, VIEWER, CELLAR));
+    expect(answer.racks.find((r) => r.id === RACK_C)).toEqual({ id: RACK_C, name: 'Rack C', state: 'controller_away', controller: null, connected: false });
+    expect(answer.controllers.map((c) => c.id)).toEqual([LC1]);
+    expect(JSON.stringify(answer)).not.toContain('Hall lights');
   });
 
   test('a cellar without lights says so', async () => {

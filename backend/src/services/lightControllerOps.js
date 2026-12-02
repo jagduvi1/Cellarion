@@ -19,7 +19,7 @@ const { errorBody } = require('../config/errorCodes');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
 const lightBus = require('./lightBus');
-const { removeMapsOfController } = require('./lightMapOps');
+const { removeMapsOfController, removeMapsOfMember } = require('./lightMapOps');
 
 const { MAX_CONTROLLERS_PER_USER, NAME_MAX } = LightController;
 
@@ -80,6 +80,14 @@ const findOwn = (userId, id) => (isValidId(id)
   : null);
 
 const viaDetail = (via) => (via ? { via } : {});
+
+// A controller left a cellar: the scene light of that cellar goes out with it
+// (services/lightSceneOps); a set-up step or the test pattern runs out by
+// itself.
+function endSceneLight(controllerId) {
+  lightBus.clearSource(controllerId, 'base');
+  lightBus.clearSource(controllerId, 'highlight');
+}
 
 /**
  * The user's light controllers, newest first, with the cap.
@@ -185,12 +193,7 @@ async function updateController({ req, via }, userId, id, { name, cellarId } = {
   }
 
   await controller.save();
-  // The scene light of the cellar it leaves goes out with it
-  // (services/lightSceneOps); a set-up step runs out by itself.
-  if (placedIn !== (cellar ? String(cellar._id) : null)) {
-    lightBus.clearSource(controller._id, 'base');
-    lightBus.clearSource(controller._id, 'highlight');
-  }
+  if (placedIn !== (cellar ? String(cellar._id) : null)) endSceneLight(controller._id);
   const view = controllerView(controller, cellar);
   logAudit(req, 'lights.controller.updated', { type: 'lightController', id: controller._id },
     { ...viaDetail(via), name: controller.name, cellar: view.cellar ? view.cellar.id : null });
@@ -215,6 +218,32 @@ async function removeController({ req, via }, userId, id) {
 
   logAudit(req, 'lights.controller.deleted', { type: 'lightController', id: controller._id }, { ...viaDetail(via), name: controller.name });
   return { message: 'Light controller removed' };
+}
+
+/**
+ * A member may no longer place controllers in a cellar (removed from it, or
+ * made a viewer): their controllers placed there leave it and go dark, each
+ * with its audit row, and the light maps they made there are removed
+ * (lightMapOps.removeMapsOfMember, which audits each). Nothing of their
+ * devices stays visible or lit in the cellar.
+ * REST: PUT and DELETE /api/cellars/:id/members/:userId (routes/cellarMembers.js);
+ * there is no MCP twin. Returns { controllers, maps }: how many of each.
+ */
+async function detachFromCellar({ req, via }, cellarId, userId) {
+  const theirs = { cellar: cellarId, user: userId };
+  const placed = await LightController.find(theirs).select('_id').lean();
+  if (placed.length) {
+    await LightController.updateMany({ ...theirs, _id: { $in: placed.map((c) => c._id) } }, { $set: { cellar: null } });
+    for (const controller of placed) {
+      endSceneLight(controller._id);
+      // No name: the row's actor is usually the cellar's owner, and the
+      // device is the member's.
+      logAudit(req, 'lights.controller.updated', { type: 'lightController', id: controller._id },
+        { ...viaDetail(via), cellar: null, reason: 'member_removed' });
+    }
+  }
+  const maps = await removeMapsOfMember({ req, via }, cellarId, userId);
+  return { controllers: placed.length, maps };
 }
 
 // Every strip the controller reported; the first one when it has reported
@@ -246,4 +275,4 @@ async function testController(_ctx, userId, id) {
   return { frame };
 }
 
-module.exports = { listControllers, createController, updateController, removeController, testController };
+module.exports = { listControllers, createController, updateController, removeController, detachFromCellar, testController };
