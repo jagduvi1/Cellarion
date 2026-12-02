@@ -11,8 +11,8 @@
  *     account may send only so many invitations a day
  *   - a demo account cannot invite at all
  *   - a role change is the owner's; an editor made a viewer loses the climate
- *     devices and light controllers they had assigned to the cellar, and the
- *     light maps they made in it (services/lightControllerOps.detachFromCellar)
+ *     devices and light controllers they had assigned to the cellar; their
+ *     light maps stay, unlit (services/lightControllerOps.detachFromCellar)
  *   - the owner removes a member, and a member may remove themself, never
  *     someone else; a removed member's climate devices and light controllers
  *     are detached, and their light maps in the cellar removed

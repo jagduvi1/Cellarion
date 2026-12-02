@@ -8,9 +8,10 @@
  * Who may: every member of the rack's cellar reads its map. Only the owner of
  * a light controller sets up or removes a map with it, from a cellar they own
  * or edit, with the controller placed in that cellar. A map whose controller
- * has left the cellar lights nothing, and any owner or editor may remove or
- * replace it; the maps of a member who is removed or made a viewer go at once
- * (removeMapsOfMember).
+ * has left the cellar, or whose maker may no longer edit it (placedHere),
+ * lights nothing, and any owner or editor may remove or replace it. The maps
+ * of a member who is removed go at once (removeMapsOfMember); a member made
+ * a viewer keeps theirs, unlit.
  *
  * The browser never works out a place or an LED: the server builds the runs
  * from the rack's numbering (utils/rackLightRows) and lights a place of a

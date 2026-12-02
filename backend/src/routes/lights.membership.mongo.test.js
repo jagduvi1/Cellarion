@@ -5,9 +5,11 @@
  * WHY THIS TEST EXISTS:
  * A light controller belongs to one member and is placed in a cellar they
  * own or edit. When that member is made a viewer, or removed, nothing of
- * their device may stay in the cellar: the controller leaves it dark, the
- * light maps they made there go (each with its audit row), and the cellar's
- * answers no longer name the device or say whether it is connected. A
+ * their device may stay in the cellar: the controller leaves it dark, and the
+ * cellar's answers no longer name the device or say whether it is connected.
+ * A removed member's light maps there go (each with its audit row); a viewer's
+ * stay, unlit, and light again once they edit and place the controller back.
+ * A controller left placed by someone who may no longer edit lights nothing. A
  * cellar's lights take a signed-in session only, also while the deprecated
  * cellar reads still admit a `read` token. Creates sent at once never leave
  * a member more controllers than the cap, nor a token without its
