@@ -13,6 +13,7 @@
 const {
   runGeometry, ledsForEntry, ledsForPlace, validateMap, suggestRows, gridPlaces, indexPlaces,
 } = require('./lightMapping');
+const { LIMITS, validateFrame } = require('./lightFrames');
 
 const row = (n, from = 1) => Array.from({ length: n }, (_, i) => [from + i]);
 const range = (l) => `${l.first}-${l.first + l.count - 1}`;
@@ -144,6 +145,27 @@ describe('ledsForPlace', () => {
   test('a place before LED 0 is cut, never negative', () => {
     const map = { runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }] };
     expect(ledsForPlace(map, 1)).toEqual({ output: 0, first: 0, count: 2, behind: false });
+  });
+
+  test('with no strip reported, the protocol\'s last LED is the end: every place a map saves is a range a frame may carry', () => {
+    const asFrame = (leds) => validateFrame({ ttl: 60, layers: [{ color: 'FFFFFF', leds: [[leds.output, leds.first, leds.count]] }] });
+    // "Automatic" on a row from LED 0 to the protocol's last: the share is
+    // 1,228 LEDs, so the last place would run to LED 2,661.
+    const auto = { runs: [{ output: 0, ledFirst: 0, ledLast: LIMITS.leds - 1, places: row(2) }], ledsPerPlace: null, nudges: [] };
+    expect(validateMap(auto)).toEqual([]);
+    const last = ledsForPlace(auto, 2);
+    expect(last.first + last.count).toBe(LIMITS.leds);
+    expect(asFrame(last)).toEqual([]);
+    expect(asFrame(ledsForPlace(auto, 1))).toEqual([]);
+
+    // A nudge that moves the last LED past the end: nothing of the place is left.
+    const nudged = { runs: [{ output: 7, ledFirst: 0, ledLast: LIMITS.leds - 1, places: row(2) }], ledsPerPlace: 1, nudges: [{ place: 2, by: 20 }] };
+    expect(validateMap(nudged)).toEqual([]);
+    expect(ledsForPlace(nudged, 2)).toBeNull();
+    // Three LEDs around the last one: the one past the end is cut.
+    expect(ledsForPlace({ ...nudged, ledsPerPlace: 3, nudges: [] }, 2)).toEqual({ output: 7, first: LIMITS.leds - 2, count: 2, behind: false });
+    // A reported strip still ends where it ends.
+    expect(ledsForPlace(auto, 2, [300])).toBeNull();
   });
 
   test('indexPlaces keeps the first mention of a place', () => {

@@ -313,8 +313,13 @@ function apply(cellarId, layer, scene, result) {
   if (ttlS > 0) {
     for (const [controllerId, layers] of result.frames) {
       const { problems } = lightBus.setSource(controllerId, layer, { layers, ttlS });
-      // Ranges and layers are bounded above; a problem here is a bug.
-      if (problems) throw new Error(`A scene broke the lights protocol: ${problems.join('; ')}`);
+      // Ranges and layers are bounded above, so a refusal is a bug. It costs
+      // this controller its layer (cleared below, as one the scene no longer
+      // lights), never the other controllers theirs.
+      if (problems) {
+        logger.warn({ cellarId, controllerId, layer, problems }, 'A scene broke the lights protocol: that controller is left dark');
+        continue;
+      }
       lit.add(controllerId);
     }
   }
@@ -446,8 +451,9 @@ async function setScene(_ctx, userId, cellarId, body) {
 
   if (before) clearTimeout(before.timer);
   state[layer] = scene;
-  apply(key, layer, scene, result);
+  // Its end first: whatever lighting it does, the scene is forgotten in time.
   scheduleEnd(key, state, layer, scene);
+  apply(key, layer, scene, result);
   return answer;
 }
 

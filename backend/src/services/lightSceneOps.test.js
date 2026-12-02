@@ -228,6 +228,41 @@ describe('finding a bottle (locate)', () => {
     expect(ledsLit(LC2)).toEqual([['FFFFFF', 'pulse', 100, [[0, 125, 1]]]]);
   });
 
+  test('a saved "Automatic" map on a row to the protocol\'s last LED, no strip reported: the place lights within the frame\'s limits', async () => {
+    world.controllers[0].outputs = [];
+    world.maps = [mapOf(world.racks[0], LC1, [[1, 0, 2047]], { ledsPerPlace: null })];
+    const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(2)] });
+    expect(result.lit).toBe(2);
+    const [[, , , leds]] = ledsLit(LC1);
+    // Place 7 (B(2)) would run to LED 2,149: it ends at the protocol's last LED.
+    expect(leds.at(-1)[1] + leds.at(-1)[2]).toBe(2048);
+  });
+
+  test('a frame the light store refuses is logged and that controller left dark; the others light, and the scene still ends', async () => {
+    const rackC = gridRack(RACK_C, 'Rack C', 7, 7, [[1, B(11)]]);
+    world.racks.push(rackC);
+    world.maps.push(mapOf(rackC, LC2, RACK_A_ROWS));
+    world.bottles.push({ _id: B(11), cellar: CELLAR, status: 'active', vintage: '2016', wineDefinition: null });
+    connect(LC2);
+    const real = lightBus.setSource;
+    const refuse = jest.spyOn(lightBus, 'setSource').mockImplementation((controllerId, ...rest) => (
+      String(controllerId) === LC1 ? { problems: ['A frame is at most 16384 bytes'] } : real(controllerId, ...rest)));
+    try {
+      const result = await setScene(OWNER, { scene: 'locate', bottles: [B(1), B(11)] });
+      expect(result.layer).toBe('highlight');
+      expect(ledsLit(LC1)).toEqual([]);
+      expect(ledsLit(LC2)).toEqual([['FFFFFF', 'pulse', 100, [[0, 125, 1]]]]);
+      expect(audit.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ cellarId: CELLAR, controllerId: LC1, layer: 'highlight' }), expect.stringContaining('broke the lights protocol'));
+    } finally {
+      refuse.mockRestore();
+    }
+    expect((await ops.getCellarLights({}, OWNER, CELLAR)).scene.highlight).toMatchObject({ scene: 'locate' });
+    await after(180_000);
+    expect((await ops.getCellarLights({}, OWNER, CELLAR)).scene.highlight).toBeNull();
+    expect(ledsLit(LC2)).toEqual([]);
+  });
+
   test('when three minutes are up the light and the scene are gone by themselves', async () => {
     await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
     await after(180_000);

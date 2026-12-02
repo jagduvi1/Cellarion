@@ -511,6 +511,23 @@ describe('a set-up step lights only a connected controller', () => {
       .toMatchObject({ status: 400, code: 'lights_probe_place_not_mapped', place: 15 });
   });
 
+  test('with no strip reported, a place of a long "Automatic" row or nudged past the end lights what a frame may carry, never a 500', async () => {
+    const { validateFrame, LIMITS } = require('../utils/lightFrames');
+    controllers[0].outputs = [];
+    const long = draftFrom([{ row: 1, ledFirst: 0, ledLast: LIMITS.leds - 1 }], { ledsPerPlace: null });
+    const result = await probeLights({ req: REQ }, OWNER, RACK, { draft: long, place: 7 });
+    expect(result.error).toBeUndefined();
+    expect(result.leds.first + result.leds.count).toBeLessThanOrEqual(LIMITS.leds);
+    expect(validateFrame({ ttl: 60, layers: lightBus.setFrame.mock.calls[0][1].layers })).toEqual([]);
+    // Saved, the same map is accepted, and lights the same LEDs.
+    expect((await saveLightMap({ req: REQ }, OWNER, RACK, long)).error).toBeUndefined();
+
+    lightBus.setFrame.mockClear();
+    const nudged = draftFrom([{ row: 1, ledFirst: 0, ledLast: LIMITS.leds - 1 }], { nudges: [{ place: 7, by: 20 }] });
+    expect(codeOf(await probeLights({ req: REQ }, OWNER, RACK, { draft: nudged, place: 7 }))).toEqual([400, 'lights_probe_place_not_mapped']);
+    expect(lightBus.setFrame).not.toHaveBeenCalled();
+  });
+
   test('a draft that does not fit is refused as saving it would be', async () => {
     const draft = draftFrom([{ row: 1, ledFirst: 130, ledLast: 150 }]);
     expect(codeOf(await probeLights({ req: REQ }, OWNER, RACK, { draft, place: 1 }))).toEqual([400, 'lights_map_past_strip']);

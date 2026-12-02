@@ -80,8 +80,10 @@ function indexPlaces(map) {
  * The LEDs behind one place, clipped to the strip:
  * { output, first, count, behind } or null when the map does not name the
  * place or nothing of it is on the strip. `ledCounts[output]` is the length
- * of each strip as the device reported it; without it nothing is clipped at
- * the far end.
+ * of each strip as the device reported it; without it the protocol's limit
+ * (utils/lightFrames LIMITS.leds) is the end. So whatever a stored map says
+ * (the automatic share on a long row, a nudge past the last LED), a place is
+ * always a range a frame may carry.
  */
 function ledsForPlace(map, place, ledCounts = null, index = null) {
   const at = (index || indexPlaces(map)).get(place);
@@ -90,8 +92,9 @@ function ledsForPlace(map, place, ledCounts = null, index = null) {
   const nudge = (map.nudges || []).find((n) => n.place === place);
   let { output, first, count } = ledsForEntry(run, at.entry, map.ledsPerPlace ?? null, nudge ? nudge.by : 0);
   if (first < 0) { count += first; first = 0; }
-  const limit = ledCounts && Number.isInteger(ledCounts[output]) ? ledCounts[output] : null;
-  if (limit !== null && first + count > limit) count = limit - first;
+  const reported = ledCounts && Number.isInteger(ledCounts[output]) ? ledCounts[output] : null;
+  const limit = reported === null ? LIMITS.leds : Math.min(reported, LIMITS.leds);
+  if (first + count > limit) count = limit - first;
   if (count <= 0) return null;
   return { output, first, count, behind: at.depth > 0 };
 }
