@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { adminGetAudit } from '../../api/admin';
 import { fmtDate, actionClass, RoleBadge } from './helpers';
+import { formatNumber } from '../../utils/appLocale';
 
 const PAGE_SIZE = 100;
 
@@ -139,7 +140,7 @@ export default function TabAudit() {
       <div className="sa-panel">
         <div className="sa-panel-header">
           <span className="sa-panel-title">Audit Log</span>
-          <span style={{ fontSize: 10, color: 'var(--sa-text-dim)' }}>{data ? `${(data.total || 0).toLocaleString()} total entries` : ''}</span>
+          <span style={{ fontSize: 10, color: 'var(--sa-text-dim)' }}>{data ? `${formatNumber(data.total || 0)} total entries` : ''}</span>
         </div>
         <div className="sa-panel-body">
           {loading ? (

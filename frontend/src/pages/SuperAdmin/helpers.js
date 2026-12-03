@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { formatNumber } from '../../utils/appLocale';
 
 // Bumped by the SuperAdmin shell on manual Refresh / 30s auto-refresh so tabs
 // re-fetch their data in place instead of being remounted (a remount would
@@ -20,7 +21,7 @@ export function bytes(n) {
 
 export function num(n) {
   if (n == null) return '—';
-  return n.toLocaleString();
+  return formatNumber(n);
 }
 
 export function ago(dateStr) {

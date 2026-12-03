@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import InactiveAccountsPanel from './InactiveAccountsPanel';
 import { adminGetRateLimits, adminSaveRateLimits, adminGetContactEmail, adminSaveContactEmail, adminGetNewMemberEmails, adminSaveNewMemberEmails } from '../../api/admin';
+import { formatDateTime } from '../../utils/appLocale';
 
 const INPUT_STYLE = {
   width: 90,
@@ -667,7 +668,7 @@ export function NewMemberEmailsPanel({ apiFetch }) {
             <div className="sa-kv-row">
               <span className="sa-kv-key">Status</span>
               <span>{state.enabled
-                ? `On since ${new Date(state.since).toLocaleString()}`
+                ? `On since ${formatDateTime(state.since)}`
                 : 'Off'}</span>
             </div>
             <div className="sa-kv-row">

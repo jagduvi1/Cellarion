@@ -17,6 +17,7 @@ import TabAnnouncement from './TabAnnouncement';
 import TabFeatures from './TabFeatures';
 import { RefreshContext } from './helpers';
 import '../SuperAdmin.css';
+import { formatTime } from '../../utils/appLocale';
 
 const TABS = [
   { id: 'overview',   label: 'Overview' },
@@ -116,7 +117,7 @@ export default function SuperAdmin() {
           </span>
         </div>
         <div className="sa-topbar-meta">
-          <span>Last refresh: {lastRefresh.toLocaleTimeString()}</span>
+          <span>Last refresh: {formatTime(lastRefresh)}</span>
           <button
             className={`sa-btn ${autoRefresh ? 'active' : ''}`}
             onClick={() => setAutoRefresh(a => !a)}

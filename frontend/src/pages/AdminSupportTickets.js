@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetSupportTickets, adminRespondToTicket, adminUpdateTicketStatus } from '../api/admin';
 import './AdminSupportTickets.css';
+import { formatDate, formatDateTime } from '../utils/appLocale';
 
 const CATEGORY_LABELS = {
   bug: 'Bug',
@@ -195,7 +196,7 @@ function AdminSupportTickets() {
               <div className="admin-support-item-subject">{ticket.subject}</div>
               <div className="admin-support-item-meta">
                 <span>{ticket.user?.username || ticket.user?.email}</span>
-                <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
+                <span>{formatDate(ticket.createdAt)}</span>
               </div>
             </div>
           ))}
@@ -228,7 +229,7 @@ function AdminSupportTickets() {
 
               <div className="admin-support-detail-meta">
                 <span>From: <strong>{selected.user?.username}</strong> ({selected.user?.email})</span>
-                <span>{new Date(selected.createdAt).toLocaleDateString()}</span>
+                <span>{formatDate(selected.createdAt)}</span>
               </div>
 
               <div className="admin-support-message">
@@ -244,7 +245,7 @@ function AdminSupportTickets() {
                     <h4>{reply.author === 'admin' ? 'Support response' : 'User reply'}</h4>
                     <p>{reply.message}</p>
                     <span className="admin-support-reply-date">
-                      {reply.createdAt ? new Date(reply.createdAt).toLocaleString() : ''}
+                      {reply.createdAt ? formatDateTime(reply.createdAt) : ''}
                     </span>
                   </div>
                 ))

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetAiBudgetRequests, adminDecideAiBudgetRequest } from '../api/admin';
 import './AdminAiBudgetRequests.css';
+import { formatDate, formatDateTime } from '../utils/appLocale';
 
 const GRANT_MAX_DEFAULT = 2000;
 const GRANT_DAYS_DEFAULT = 7;
@@ -104,7 +105,7 @@ function AdminAiBudgetRequests() {
               <span className={`aabr-badge status-${req.status}`}>
                 {t(`adminAiBudget.status.${req.status}`)}
               </span>
-              <span className="aabr-date">{new Date(req.createdAt).toLocaleString()}</span>
+              <span className="aabr-date">{formatDateTime(req.createdAt)}</span>
             </div>
 
             {req.reason && <p className="aabr-reason">{req.reason}</p>}
@@ -154,13 +155,13 @@ function AdminAiBudgetRequests() {
                 {req.status === 'approved'
                   ? t('adminAiBudget.approvedSummary', {
                       max: req.grantedMax,
-                      date: req.grantedUntil ? new Date(req.grantedUntil).toLocaleDateString() : '—'
+                      date: req.grantedUntil ? formatDate(req.grantedUntil) : '—'
                     })
                   : t('adminAiBudget.deniedSummary')}
                 {req.decidedBy?.username && (
                   <> — {t('adminAiBudget.decidedBy', {
                     username: req.decidedBy.username,
-                    date: req.decidedAt ? new Date(req.decidedAt).toLocaleDateString() : '—'
+                    date: req.decidedAt ? formatDate(req.decidedAt) : '—'
                   })}</>
                 )}
               </p>

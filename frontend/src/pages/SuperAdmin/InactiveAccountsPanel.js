@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { adminGetInactiveAccounts, adminSaveInactiveAccounts } from '../../api/admin';
+import { formatDate, formatDateTime } from '../../utils/appLocale';
 
 // Deleting accounts nobody uses (backend services/inactiveAccounts): the rule
 // the Privacy Policy states, off until turned on here. Before turning it on,
@@ -71,15 +72,15 @@ export default function InactiveAccountsPanel({ apiFetch }) {
             <div className="sa-kv-row">
               <span className="sa-kv-key">Status</span>
               <span>{state.enabled
-                ? `On since ${new Date(state.since).toLocaleString()}`
+                ? `On since ${formatDateTime(state.since)}`
                 : 'Off'}</span>
             </div>
             {state.trackedSince && (
               <div className="sa-kv-row">
                 <span className="sa-kv-key">Use recorded since</span>
                 <span>
-                  {new Date(state.trackedSince).toLocaleDateString()}: nobody counts as unused from earlier, so no
-                  account can be deleted before {new Date(state.earliestDeletion).toLocaleDateString()}
+                  {formatDate(state.trackedSince)}: nobody counts as unused from earlier, so no
+                  account can be deleted before {formatDate(state.earliestDeletion)}
                 </span>
               </div>
             )}

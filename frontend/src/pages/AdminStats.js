@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetGlobalStats } from '../api/admin';
 import './AdminStats.css';
+import { formatDateTime, formatNumber } from '../utils/appLocale';
 
 function fmt(n) {
   if (n == null) return '—';
-  return Number(n).toLocaleString();
+  return formatNumber(Number(n));
 }
 
 // Activity-retention tiers that already have their own hand-written card
@@ -47,9 +48,9 @@ function BarChart({ data, valueKey = 'count', labelKey = 'month', height = 80 })
         const heightPct = (v / max) * 100;
         const label = d[labelKey];
         return (
-          <div key={`${label}-${i}`} className="admin-stats-bar-wrap" title={`${label}: ${v.toLocaleString()}`}>
+          <div key={`${label}-${i}`} className="admin-stats-bar-wrap" title={`${label}: ${formatNumber(v)}`}>
             <div className="admin-stats-bar" style={{ height: `${heightPct}%` }}>
-              <span className="admin-stats-bar-value">{v > 0 ? v.toLocaleString() : ''}</span>
+              <span className="admin-stats-bar-value">{v > 0 ? formatNumber(v) : ''}</span>
             </div>
             <div className="admin-stats-bar-label">{label.slice(-2)}</div>
           </div>
@@ -163,8 +164,8 @@ function AdminStats() {
             )}
           </label>
           <span className="admin-stats-meta-sep">·</span>
-          <span title={stats.fromCache ? t('adminStats.cachedAtTip', { ts: stats.cachedAt ? new Date(stats.cachedAt).toLocaleString() : '' }) : undefined}>
-            {t('adminStats.generatedAt')}: {new Date(stats.generatedAt).toLocaleString()}
+          <span title={stats.fromCache ? t('adminStats.cachedAtTip', { ts: stats.cachedAt ? formatDateTime(stats.cachedAt) : '' }) : undefined}>
+            {t('adminStats.generatedAt')}: {formatDateTime(stats.generatedAt)}
             {stats.fromCache && <span className="admin-stats-cache-tag"> · {t('adminStats.cached')}</span>}
           </span>
           <button className="btn btn-secondary btn-sm" onClick={() => fetchStats({ force: true })} disabled={loading}>

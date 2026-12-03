@@ -7,6 +7,7 @@ import { API_URL } from '../api/apiConstants';
 import AdminImagesByWine from './AdminImagesByWine';
 import ContributionReviewSwitch from '../components/ContributionReviewSwitch';
 import './AdminImages.css';
+import { formatDate, formatDateTime } from '../utils/appLocale';
 
 function AdminImages() {
   const { t } = useTranslation();
@@ -262,7 +263,7 @@ function AdminImages() {
                       </div>
                       <div className="image-item-meta">
                         <span>By: {img.uploadedBy?.username}</span>
-                        <span>{new Date(img.createdAt).toLocaleDateString()}</span>
+                        <span>{formatDate(img.createdAt)}</span>
                       </div>
                     </div>
                   </div>
@@ -327,7 +328,7 @@ function AdminImages() {
                 <div className="image-meta">
                   <p><strong>{t('admin.images.statusLabel')}</strong> <span className={`status-badge status-${selected.status}`}>{selected.status}</span></p>
                   <p><strong>{t('admin.images.uploadedBy')}</strong> {selected.uploadedBy?.username}</p>
-                  <p><strong>{t('admin.images.dateLabel')}</strong> {new Date(selected.createdAt).toLocaleString()}</p>
+                  <p><strong>{t('admin.images.dateLabel')}</strong> {formatDateTime(selected.createdAt)}</p>
                   {selectedWine && (
                     <p>
                       <strong>{t('admin.images.wineLabel')}</strong> {selectedWine.name} ({selectedWine.producer})
@@ -340,7 +341,7 @@ function AdminImages() {
                     <p className="help-text">{t('admin.images.notLinked')}</p>
                   )}
                   {selected.reviewedBy && (
-                    <p><strong>{t('admin.images.reviewedBy')}</strong> {selected.reviewedBy.username} on {new Date(selected.reviewedAt).toLocaleString()}</p>
+                    <p><strong>{t('admin.images.reviewedBy')}</strong> {selected.reviewedBy.username} on {formatDateTime(selected.reviewedAt)}</p>
                   )}
                   {selected.status === 'approved' && (
                     <p><strong>{t('admin.images.visibilityLabel', 'Visibility:')}</strong> {selected.visibility === 'private' ? t('admin.images.visibilityPrivate', 'Uploader only') : t('admin.images.visibilityPublic', 'Public')}</p>

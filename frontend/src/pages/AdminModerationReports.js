@@ -12,6 +12,7 @@ import {
 import ConfirmModal from '../components/ConfirmModal';
 import { authorDisplayName } from '../utils/deletedUser';
 import './AdminModerationReports.css';
+import { formatDate } from '../utils/appLocale';
 
 // Moderation queue for discussion/reply reports.
 //
@@ -250,7 +251,7 @@ function AdminModerationReports() {
                 </div>
                 <div className="amr-item-meta">
                   <span>{report.user?.displayName || report.user?.username || t('common.unknown')}</span>
-                  <span>{new Date(report.createdAt).toLocaleDateString()}</span>
+                  <span>{formatDate(report.createdAt)}</span>
                 </div>
               </div>
             );
@@ -295,7 +296,7 @@ function AdminModerationReports() {
                   {t('moderationReports.reportedBy')}{' '}
                   <strong>{selected.user?.displayName || selected.user?.username || t('common.unknown')}</strong>
                 </span>
-                <span>{new Date(selected.createdAt).toLocaleDateString()}</span>
+                <span>{formatDate(selected.createdAt)}</span>
               </div>
 
               <div className="amr-section">
@@ -381,7 +382,7 @@ function AdminModerationReports() {
               {selected.status !== 'pending' && selected.resolvedAt && (
                 <p className="amr-resolved-info">
                   {t('moderationReports.handledOn', {
-                    date: new Date(selected.resolvedAt).toLocaleDateString()
+                    date: formatDate(selected.resolvedAt)
                   })}
                 </p>
               )}

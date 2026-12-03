@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { superadminGetFeatures, superadminSaveFeature } from '../../api/admin';
+import { formatDate } from '../../utils/appLocale';
 
 const INPUT_STYLE = {
   background: 'var(--sa-bg)',
@@ -18,7 +19,7 @@ const STATES = [
   { value: 'everyone', label: 'Everyone' },
 ];
 
-const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
+const day = (iso) => (iso ? formatDate(iso, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
 
 /**
  * SuperAdmin → Feature flags (backend config/featureFlags): every flagged
