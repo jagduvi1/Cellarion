@@ -777,6 +777,24 @@
       "errorLoad": "Det gick inte att läsa in vinerna som erbjudits till det delade registret.",
       "errorOffer": "Vinerna kunde inte erbjudas just nu. Försök igen.",
       "nothingQueued": "Inget erbjöds: alla viner som skapats här har redan erbjudits."
+    },
+    "registryApps": {
+      "title": "Bygg en app på registret",
+      "hint": "En appnyckel låter din egen app eller tjänst läsa det delade vinregistret: vinernas identitet, beskrivningar och publika värden, som öppna data under ODbL, ett vin i taget. Nycklar är kopplade till ditt konto, räknas mot dagliga kvoter och kan återkallas här. Nyckeln visas bara en gång.",
+      "docsLink": "Guide till Registry API",
+      "empty": "Inga appnycklar ännu.",
+      "createBtn": "Skapa appnyckel",
+      "capReached": "Två appnycklar per konto. Återkalla en om du vill skapa en till.",
+      "createTitle": "Skapa appnyckel",
+      "nameLabel": "Appens namn",
+      "namePlaceholder": "t.ex. Min provningsapp",
+      "urlLabel": "Appens webbplats",
+      "urlHint": "Sparas med nyckeln, så att vi vet vems app som läser.",
+      "createdShowOnce": "Kopiera nyckeln nu: den visas inte igen. Din app skickar den i Authorization-headern, som Bearer följt av nyckeln, till adressen nedan.",
+      "baseUrlLabel": "API-adress",
+      "revokeTitle": "Återkalla appnyckel",
+      "revokeConfirm": "Vill du återkalla ”{{name}}”? Appen som använder den förlorar genast åtkomsten till registret, men viner som den redan har sparat finns kvar hos den.",
+      "errorLoad": "Det gick inte att läsa in appnycklarna."
     }
   },
   "climate": {

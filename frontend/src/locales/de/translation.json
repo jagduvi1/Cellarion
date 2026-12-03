@@ -777,6 +777,24 @@
       "errorLoad": "Die dem gemeinsamen Register angebotenen Weine konnten nicht gelesen werden.",
       "errorOffer": "Die Weine konnten gerade nicht angeboten werden. Bitte versuche es erneut.",
       "nothingQueued": "Nichts angeboten: Jeder hier angelegte Wein wurde bereits angeboten."
+    },
+    "registryApps": {
+      "title": "Eine App auf dem Register bauen",
+      "hint": "Mit einem App-Schlüssel kann deine eigene App oder dein Dienst das gemeinsame Weinregister lesen: Weinidentitäten, Beschreibungen und öffentliche Werte, als offene Daten unter der ODbL, Wein für Wein. Schlüssel sind an dein Konto gebunden, zählen gegen Tageskontingente und können hier widerrufen werden. Der Schlüssel wird nur einmal angezeigt.",
+      "docsLink": "Leitfaden zur Registry-API",
+      "empty": "Noch keine App-Schlüssel.",
+      "createBtn": "App-Schlüssel erstellen",
+      "capReached": "Zwei App-Schlüssel pro Konto. Widerrufe einen, um einen neuen zu erstellen.",
+      "createTitle": "App-Schlüssel erstellen",
+      "nameLabel": "Name der App",
+      "namePlaceholder": "z. B. Meine Verkostungs-App",
+      "urlLabel": "Website der App",
+      "urlHint": "Wird mit dem Schlüssel gespeichert, damit wir wissen, wessen App liest.",
+      "createdShowOnce": "Kopiere den Schlüssel jetzt: Er wird nicht noch einmal angezeigt. Deine App sendet ihn im Authorization-Header, als Bearer gefolgt vom Schlüssel, an die Adresse unten.",
+      "baseUrlLabel": "API-Adresse",
+      "revokeTitle": "App-Schlüssel widerrufen",
+      "revokeConfirm": "„{{name}}“ widerrufen? Die App, die ihn nutzt, verliert sofort den Zugriff auf das Register; bereits gespeicherte Weine behält sie.",
+      "errorLoad": "Die App-Schlüssel konnten nicht geladen werden."
     }
   },
   "climate": {

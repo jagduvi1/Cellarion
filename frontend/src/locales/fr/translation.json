@@ -790,6 +790,24 @@
       "errorLoad": "Impossible de lire les vins proposés au registre partagé.",
       "errorOffer": "Les vins n'ont pas pu être proposés pour le moment. Veuillez réessayer.",
       "nothingQueued": "Rien n'a été proposé : chaque vin créé ici a déjà été proposé."
+    },
+    "registryApps": {
+      "title": "Créer une application sur le registre",
+      "hint": "Une clé d'application permet à votre propre application ou service de lire le registre des vins partagé : l'identité des vins, leurs descriptions et leurs valeurs publiques, en données ouvertes sous licence ODbL, un vin à la fois. Les clés sont liées à votre compte, sont soumises à des quotas quotidiens et peuvent être révoquées ici. La clé n'est affichée qu'une seule fois.",
+      "docsLink": "Guide de l'API Registry",
+      "empty": "Aucune clé d'application pour l'instant.",
+      "createBtn": "Créer une clé d'application",
+      "capReached": "Deux clés d'application par compte. Révoquez-en une pour en créer une autre.",
+      "createTitle": "Créer une clé d'application",
+      "nameLabel": "Nom de l'application",
+      "namePlaceholder": "ex. Mon appli de dégustation",
+      "urlLabel": "Site web de l'application",
+      "urlHint": "Conservé avec la clé, pour que nous sachions quelle application lit le registre.",
+      "createdShowOnce": "Copiez la clé maintenant : elle ne sera plus affichée. Votre application l'envoie dans l'en-tête Authorization, sous la forme Bearer suivi de la clé, à l'adresse ci-dessous.",
+      "baseUrlLabel": "Adresse de l'API",
+      "revokeTitle": "Révoquer la clé d'application",
+      "revokeConfirm": "Révoquer « {{name}} » ? L'application qui l'utilise perd immédiatement l'accès au registre ; les vins qu'elle a déjà enregistrés lui restent.",
+      "errorLoad": "Échec du chargement des clés d'application."
     }
   },
   "climate": {
