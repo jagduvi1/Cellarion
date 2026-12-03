@@ -75,6 +75,15 @@ export function formatDate(value, options = {}, locale = appLocale()) {
   return formatDateParts(value, options, locale, DATE_FIELDS, DATE_DEFAULTS);
 }
 
+/**
+ * A calendar day with no time of day, such as a purchase date. A picked day is
+ * stored as its UTC midnight, so it is read in UTC: in the browser's time zone
+ * a member west of Greenwich would see the day before.
+ */
+export function formatDay(value, options = {}, locale = appLocale()) {
+  return formatDate(value, { ...options, timeZone: 'UTC' }, locale);
+}
+
 /** A time of day, as toLocaleTimeString() would write it in the app's locale. */
 export function formatTime(value, options = {}, locale = appLocale()) {
   return formatDateParts(value, options, locale, TIME_FIELDS, TIME_DEFAULTS);
