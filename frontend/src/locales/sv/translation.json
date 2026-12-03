@@ -2057,7 +2057,15 @@
       "purchaseLocation": "inköpsplats",
       "purchaseUrl": "inköpslänk",
       "reservedFor": "reserverad för",
-      "reservedUntil": "reserverad till"
+      "reservedUntil": "reserverad till",
+      "bottleSize": "flaskstorlek",
+      "consumedNote": "anteckning när den dracks",
+      "consumedRating": "betyg när den dracks",
+      "location": "förvaringsplats",
+      "occasion": "tillfälle",
+      "rating": "betyg",
+      "ratingScale": "betygsskala",
+      "vintage": "årgång"
     },
     "otherAccountCellar": "en källare på ett annat konto"
   },
@@ -5822,7 +5830,8 @@
     "placeholder": "Fråga om din källare… (Enter för att skicka, Shift+Enter för ny rad)",
     "placeholderLimitDaily": "Dagsgränsen är nådd — återställs vid midnatt UTC",
     "placeholderLimitWeekly": "Veckogränsen är nådd — försök igen om några dagar",
-    "send": "Skicka"
+    "send": "Skicka",
+    "placeholderTouch": "Fråga om din källare…"
   },
   "userProfile": {
     "loading": "Laddar...",

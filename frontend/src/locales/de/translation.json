@@ -2057,7 +2057,15 @@
       "purchaseLocation": "Kaufort",
       "purchaseUrl": "Kauflink",
       "reservedFor": "reserviert für",
-      "reservedUntil": "reserviert bis"
+      "reservedUntil": "reserviert bis",
+      "bottleSize": "Flaschengröße",
+      "consumedNote": "Notiz beim Trinken",
+      "consumedRating": "Bewertung beim Trinken",
+      "location": "Lagerort",
+      "occasion": "Anlass",
+      "rating": "Bewertung",
+      "ratingScale": "Bewertungsskala",
+      "vintage": "Jahrgang"
     },
     "otherAccountCellar": "ein Keller eines anderen Kontos"
   },
@@ -5420,7 +5428,8 @@
     "placeholder": "Frag etwas über deinen Keller… (Enter zum Senden, Shift+Enter für eine neue Zeile)",
     "placeholderLimitDaily": "Tageslimit erreicht — Rücksetzung um Mitternacht UTC",
     "placeholderLimitWeekly": "Wochenlimit erreicht — versuch es in ein paar Tagen wieder",
-    "send": "Senden"
+    "send": "Senden",
+    "placeholderTouch": "Frag etwas über deinen Keller…"
   },
   "userProfile": {
     "loading": "Wird geladen…",

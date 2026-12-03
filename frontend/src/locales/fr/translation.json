@@ -2114,7 +2114,15 @@
       "purchaseLocation": "lieu d'achat",
       "purchaseUrl": "lien d'achat",
       "reservedFor": "réservée pour",
-      "reservedUntil": "réservée jusqu'à"
+      "reservedUntil": "réservée jusqu'à",
+      "bottleSize": "format de bouteille",
+      "consumedNote": "commentaire à la dégustation",
+      "consumedRating": "note à la dégustation",
+      "location": "lieu de rangement",
+      "occasion": "occasion",
+      "rating": "note",
+      "ratingScale": "échelle de notation",
+      "vintage": "millésime"
     },
     "otherAccountCellar": "une cave d'un autre compte"
   },
@@ -5648,7 +5656,8 @@
     "placeholder": "Posez une question sur votre cave… (Entrée pour envoyer, Maj+Entrée pour un saut de ligne)",
     "placeholderLimitDaily": "Limite quotidienne atteinte — réinitialisée à minuit UTC",
     "placeholderLimitWeekly": "Limite hebdomadaire atteinte — réessayez dans quelques jours",
-    "send": "Envoyer"
+    "send": "Envoyer",
+    "placeholderTouch": "Posez une question sur votre cave…"
   },
   "userProfile": {
     "loading": "Chargement...",
