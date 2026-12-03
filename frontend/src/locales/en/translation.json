@@ -586,6 +586,24 @@
       "errorWrongPassword": "Your password is incorrect.",
       "errorRateLimited": "Too many attempts. Please wait a few minutes and try again."
     },
+    "registryApps": {
+      "title": "Build an app on the registry",
+      "hint": "An app key lets your own app or service read the shared wine registry: wine identities, descriptions and public values, as open data under the ODbL, one wine at a time. Keys are tied to your account, count against daily quotas, and can be revoked here. The key is shown only once.",
+      "docsLink": "Registry API guide",
+      "empty": "No app keys yet.",
+      "createBtn": "Create app key",
+      "capReached": "Two app keys per account. Revoke one to create another.",
+      "createTitle": "Create app key",
+      "nameLabel": "Name of the app",
+      "namePlaceholder": "e.g. My tasting app",
+      "urlLabel": "The app's website",
+      "urlHint": "Kept with the key, so we know whose app is reading.",
+      "createdShowOnce": "Copy the key now: it will not be shown again. Your app sends it in the Authorization header, as Bearer followed by the key, to the address below.",
+      "baseUrlLabel": "API address",
+      "revokeTitle": "Revoke app key",
+      "revokeConfirm": "Revoke \"{{name}}\"? The app using it loses registry access at once; wines it already stored stay with it.",
+      "errorLoad": "Failed to load app keys."
+    },
     "registryConnection": {
       "title": "Shared wine registry",
       "refreshOn": "Copied wines refresh weekly from the registry. Anything changed on this install (a drink window, a value, the identity) is kept.",
@@ -4761,6 +4779,7 @@
     "periodLine": "{{fetches}} wines · {{searches}} searches · {{contributions}} contributions",
     "distinctMax_one": "worst day: {{count}} distinct wine",
     "distinctMax_other": "worst day: {{count}} distinct wines",
+    "kindApp": "App",
     "statusActive": "Active",
     "statusWindow": "Import window",
     "statusRevoked": "Revoked",

@@ -16,6 +16,7 @@ import ApiTokensSection from '../components/ApiTokensSection';
 import LanguagePicker from '../components/LanguagePicker';
 import AiConnectSection from '../components/AiConnectSection';
 import SelfHostedBridgeSection from '../components/SelfHostedBridgeSection';
+import RegistryAppKeysSection from '../components/RegistryAppKeysSection';
 import RegistryConnectionSection from '../components/RegistryConnectionSection';
 import { isHostedOrigin } from '../utils/mcpConnect';
 import { PASSWORD_POLICY } from '../utils/accountRules';
@@ -878,6 +879,8 @@ function Settings() {
         {/* Registry Bridge: on cellarion.app the card issues keys to self-hosters;
             on a self-hosted install it shows this server's own connection */}
         {isHostedOrigin(window.location.origin) ? <SelfHostedBridgeSection /> : <RegistryConnectionSection />}
+        {/* App keys for the Registry API are issued by cellarion.app, like bridge keys */}
+        {isHostedOrigin(window.location.origin) && <RegistryAppKeysSection />}
         <ClimateDevicesSection />
         {/* Early access (flag cellarLights): renders nothing without it */}
         <LightControllersSection />
