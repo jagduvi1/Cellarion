@@ -12,11 +12,11 @@ import {
 import { SERIES_COLORS as CELLAR_COLORS } from '../utils/chartColors';
 import { formatDate } from '../utils/appLocale';
 
-// "2024-03" or "2024-03-14" as the month in the app's language: "Mar 24", "mars 24".
+// "2024-03" or "2024-03-14" as the month and year in the app's language: "Mar 2024", "mars 2024".
 // Read in UTC, so the label is the month written, wherever the browser is.
 export function formatDateLabel(dateStr) {
   const [y, m] = dateStr.split('-');
-  return formatDate(new Date(Date.UTC(Number(y), Number(m) - 1, 1)), { month: 'short', year: '2-digit', timeZone: 'UTC' });
+  return formatDate(new Date(Date.UTC(Number(y), Number(m) - 1, 1)), { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function formatCurrencyValue(amount, currency) {
