@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { isOnOrder, formatArrivalMonth } from '../utils/onOrder';
+import { formatDate } from '../utils/appLocale';
 
 function fmtDate(d) {
   if (!d) return '';
-  return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return formatDate(d, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export const CONSUMED_LABEL_KEYS = {

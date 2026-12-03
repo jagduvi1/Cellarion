@@ -44,6 +44,7 @@ import './BottleDetail.css';
 import './CellarVintage.css';
 import { formatVintage } from '../utils/vintage';
 import { useContributionReviewed } from '../utils/contributionReview';
+import { formatDate, formatNumber } from '../utils/appLocale';
 
 const DrinkOneModal = lazy(() => import('../components/DrinkOneModal'));
 const AddToPickListModal = lazy(() => import('../components/AddToPickListModal'));
@@ -81,7 +82,7 @@ const safeDecode = (s) => {
  * other screens use (bulk update, consume, add bottles).
  */
 function CellarVintage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const reviewed = useContributionReviewed();
   const { id, wineId, vintage: vintageParam } = useParams();
   const { apiFetch, user } = useAuth();
@@ -265,7 +266,7 @@ function CellarVintage() {
   const unplaced = bottles.filter((b) => !b.rackInfo).length;
   const totals = useMemo(() => totalsByCurrency(bottles), [bottles]);
   const totalText = totals
-    .map(({ currency, total }) => `${total.toLocaleString(i18n.language, { maximumFractionDigits: 2 })} ${currency}`)
+    .map(({ currency, total }) => `${formatNumber(total, { maximumFractionDigits: 2 })} ${currency}`)
     .join(' + ');
   const pricedCount = bottles.filter((b) => Number(b.price) > 0).length;
 
@@ -990,13 +991,13 @@ function CellarVintage() {
  * one. The row opens the bottle's own page, which leads back here.
  */
 function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const slot = slotLabel(bottle.rackInfo, t);
   const facts = [
     bottle.bottleSize && bottle.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(bottle.bottleSize, t) : null,
     filled(bottle.price) ? `${bottle.price} ${bottle.currency || ''}`.trim() : null,
     filled(bottle.purchaseLocation) ? bottle.purchaseLocation : null,
-    bottle.purchaseDate ? new Date(bottle.purchaseDate).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short' }) : null,
+    bottle.purchaseDate ? formatDate(bottle.purchaseDate, { year: 'numeric', month: 'short' }) : null,
   ].filter(Boolean);
   const open = bottle.openedAt && bottle.status === 'active';
   const reserved = bottle.status === 'active' && isReserved(bottle);

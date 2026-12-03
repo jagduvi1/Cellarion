@@ -1,6 +1,5 @@
 {
   "components/ApiTokensSection.js": 1,
-  "components/BottleJourney.js": 1,
   "components/CellarStatsCard.js": 1,
   "components/ClimateDevicesSection.js": 1,
   "components/ClimateHistoryModal.js": 4,
@@ -16,11 +15,6 @@
   "components/ValueOverTimeChart.js": 2,
   "components/WinePicker.js": 1,
   "components/WineProposalsModal.js": 2,
-  "components/bottle/ConsumedDetails.js": 1,
-  "components/bottle/DraftWineBanner.js": 1,
-  "components/bottle/LotHistory.js": 1,
-  "components/bottle/PriceHistoryTimeline.js": 4,
-  "components/bottle/ViewDetails.js": 4,
   "components/charts/WorldMapChart.js": 1,
   "components/charts/chartHelpers.js": 2,
   "components/racks/ArrangeModal.js": 1,
