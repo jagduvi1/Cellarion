@@ -218,7 +218,7 @@ router.post('/', requireAuth, requireNonDemo, passwordConfirmLimiter, async (req
       // What to do with the key: an install puts two lines in its .env; an
       // app calls the Registry API with it as a bearer token.
       ...(kind === 'app'
-        ? { api: { baseUrl: `${site}/api/registry/v1`, docs: `${site}/developers` } }
+        ? { api: { baseUrl: `${site}/api/registry/v1`, docs: `${site}/developers/registry` } }
         : { env: { REGISTRY_BRIDGE_URL: site, REGISTRY_BRIDGE_KEY: rawKey } }),
     });
   } catch (error) {

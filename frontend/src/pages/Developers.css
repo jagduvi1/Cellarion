@@ -74,3 +74,13 @@
     padding: 1.25rem 1rem;
   }
 }
+
+/* The link to the other API's page, above the reference. */
+.developers-other {
+  margin: 0;
+  padding: 0.75rem 2rem 0;
+  font-size: 0.9rem;
+}
+.developers-other a {
+  color: var(--color-primary);
+}
