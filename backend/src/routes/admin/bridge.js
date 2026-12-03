@@ -118,6 +118,9 @@ router.get('/keys', async (req, res) => {
         id,
         name: k.name,
         prefix: k.prefix,
+        // Which kind of key, and an app key's website (models/BridgeKey).
+        kind: k.kind === 'app' ? 'app' : 'install',
+        appUrl: k.appUrl || null,
         instanceHost: k.instanceHost || null,
         owner: k.user ? { id: String(k.user._id), username: k.user.username || null, email: k.user.email || null } : null,
         createdAt: k.createdAt,

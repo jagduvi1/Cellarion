@@ -7,15 +7,39 @@ const { logAudit } = require('../services/audit');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const { CURRENT_REGISTRY_TERMS_VERSION } = require('../config/legal');
 const { usageFor, openImportWindow } = require('../services/bridgeQuota');
+const { siteBaseUrl } = require('../utils/siteUrl');
 
-// Registry Bridge keys — management is a logged-in-session (JWT) capability
-// only, exactly like personal tokens: a bridge key can never mint, list or
-// revoke keys (the bridge router has no such routes). Settings → "Connect a
-// self-hosted Cellarion".
+// Registry Bridge keys, for installs and for apps — management is a
+// logged-in-session (JWT) capability only, exactly like personal tokens: a
+// key can never mint, list or revoke keys (the protocol router has no such
+// routes). Settings → "Connect a self-hosted Cellarion"; app keys come from
+// their own Settings card. Each kind has its own cap of MAX_ACTIVE_PER_USER.
 
-const { MAX_ACTIVE_PER_USER, NAME_MAX } = BridgeKey;
+const { MAX_ACTIVE_PER_USER, NAME_MAX, KINDS, APP_URL_MAX } = BridgeKey;
 
 const isValidId = (id) => /^[a-f0-9]{24}$/i.test(String(id));
+
+// The active keys of one kind: a key without a kind is an install key.
+const kindFilter = (kind) => (kind === 'app' ? { kind: 'app' } : { kind: { $ne: 'app' } });
+
+/**
+ * An app's website as given at creation: an http or https address without
+ * credentials, at most APP_URL_MAX characters. Null for anything else.
+ */
+function cleanAppUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s || s.length > APP_URL_MAX) return null;
+  let u;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
+  const out = u.toString();
+  return out.length <= APP_URL_MAX ? out : null;
+}
 
 function termsState(user) {
   const accepted = user?.registryTerms?.accepted === true && user?.registryTerms?.version === CURRENT_REGISTRY_TERMS_VERSION;
@@ -33,6 +57,8 @@ async function presentKey(key) {
     id: key._id,
     name: key.name,
     prefix: key.prefix,
+    kind: BridgeKey.kindOf(key),
+    appUrl: key.appUrl || null,
     instanceHost: key.instanceHost || null,
     termsVersion: key.termsVersion,
     createdAt: key.createdAt,
@@ -94,10 +120,21 @@ router.get('/', requireAuth, async (req, res) => {
 // password confirmation and an accepted current Registry Data Terms version:
 // the terms are the second lock on the registry, and the acceptance is what
 // makes the key's quotas and revocation addressable to a person.
+// `kind` is 'install' (the default: a self-hosted Cellarion) or 'app' (another
+// app on the Registry API, which also gives its website as `appUrl`).
 router.post('/', requireAuth, requireNonDemo, passwordConfirmLimiter, async (req, res) => {
   const { name, password, acceptTerms } = req.body || {};
+  const kind = req.body?.kind === undefined || req.body?.kind === null ? 'install' : req.body.kind;
+  if (!KINDS.includes(kind)) {
+    return res.status(400).json({ error: `kind must be one of ${KINDS.join(', ')}`, code: 'invalid_kind' });
+  }
+  const label = kind === 'app' ? 'app' : 'install';
   if (!name || typeof name !== 'string' || !name.trim() || name.trim().length > NAME_MAX) {
-    return res.status(400).json({ error: `Give the install a name (max ${NAME_MAX} characters)` });
+    return res.status(400).json({ error: `Give the ${label} a name (max ${NAME_MAX} characters)` });
+  }
+  const appUrl = kind === 'app' ? cleanAppUrl(req.body?.appUrl) : null;
+  if (kind === 'app' && !appUrl) {
+    return res.status(400).json({ error: `Give the app's website as an http or https address (max ${APP_URL_MAX} characters)`, code: 'invalid_app_url' });
   }
   if (!password || typeof password !== 'string') {
     return res.status(400).json({ error: 'Password confirmation is required' });
@@ -132,9 +169,9 @@ router.post('/', requireAuth, requireNonDemo, passwordConfirmLimiter, async (req
       logAudit(req, 'user.registry_terms.accepted', { type: 'user', id: user._id }, { version: CURRENT_REGISTRY_TERMS_VERSION });
     }
 
-    const activeCount = await BridgeKey.countDocuments({ user: req.user.id, revokedAt: null });
+    const activeCount = await BridgeKey.countDocuments({ user: req.user.id, revokedAt: null, ...kindFilter(kind) });
     if (activeCount >= MAX_ACTIVE_PER_USER) {
-      return res.status(400).json({ error: `Maximum of ${MAX_ACTIVE_PER_USER} active bridge keys reached — revoke one first`, code: 'key_cap' });
+      return res.status(400).json({ error: `Maximum of ${MAX_ACTIVE_PER_USER} active ${kind === 'app' ? 'app' : 'bridge'} keys reached — revoke one first`, code: 'key_cap' });
     }
     // Churn guard: the active-key cap alone is no cap at all, because revoking
     // frees the slot immediately. Quotas and the import window count per
@@ -157,6 +194,8 @@ router.post('/', requireAuth, requireNonDemo, passwordConfirmLimiter, async (req
     const key = await BridgeKey.create({
       user: req.user.id,
       name: name.trim(),
+      kind,
+      ...(kind === 'app' ? { appUrl } : {}),
       keyHash: BridgeKey.hashKey(rawKey),
       prefix: BridgeKey.displayPrefix(rawKey),
       termsVersion: CURRENT_REGISTRY_TERMS_VERSION,
@@ -164,19 +203,23 @@ router.post('/', requireAuth, requireNonDemo, passwordConfirmLimiter, async (req
     });
 
     // Audit the key id and label — NEVER the key or its hash.
-    logAudit(req, 'bridge.key.created', { type: 'bridgeKey', id: key._id }, { name: key.name, termsVersion: key.termsVersion });
+    logAudit(req, 'bridge.key.created', { type: 'bridgeKey', id: key._id }, { name: key.name, kind, termsVersion: key.termsVersion });
 
+    const site = siteBaseUrl();
     res.status(201).json({
       key: rawKey, // shown once; only the SHA-256 is stored
       id: key._id,
       name: key.name,
+      kind,
+      ...(kind === 'app' ? { appUrl } : {}),
       prefix: key.prefix,
       createdAt: key.createdAt,
       termsVersion: key.termsVersion,
-      env: {
-        REGISTRY_BRIDGE_URL: `${(process.env.FRONTEND_URL || 'https://cellarion.app').replace(/\/+$/, '')}`,
-        REGISTRY_BRIDGE_KEY: rawKey,
-      },
+      // What to do with the key: an install puts two lines in its .env; an
+      // app calls the Registry API with it as a bearer token.
+      ...(kind === 'app'
+        ? { api: { baseUrl: `${site}/api/registry/v1`, docs: `${site}/developers` } }
+        : { env: { REGISTRY_BRIDGE_URL: site, REGISTRY_BRIDGE_KEY: rawKey } }),
     });
   } catch (error) {
     console.error('Create bridge key error:', error);
