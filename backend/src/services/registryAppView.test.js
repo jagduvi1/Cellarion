@@ -57,11 +57,11 @@ describe('appIdentity and appWine', () => {
 });
 
 describe('licenceBlock', () => {
-  test('names the ODbL with the attribution the terms ask for, LWIN under CC BY, and the photo credit', () => {
+  test('names the ODbL with the attribution the terms ask for, and the photo credit', () => {
     const l = licenceBlock();
     expect(l.data).toMatchObject({ name: 'ODbL-1.0', contents: 'DbCL-1.0', attribution: ATTRIBUTION });
     expect(ATTRIBUTION).toBe('Wine data from the Cellarion registry (cellarion.app), ODbL');
-    expect(l.lwin.name).toBe('CC-BY-4.0');
+    expect(l).not.toHaveProperty('lwin');
     expect(l.photos.credit).toBe('Photo: Cellarion registry');
     expect(l.terms).toMatch(/\/terms$/);
   });

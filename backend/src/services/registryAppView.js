@@ -39,7 +39,6 @@ function wineUrl(w) {
 function licenceBlock() {
   return {
     data: { name: 'ODbL-1.0', url: 'https://opendatacommons.org/licenses/odbl/1-0/', contents: 'DbCL-1.0', attribution: ATTRIBUTION },
-    lwin: { name: 'CC-BY-4.0', url: 'https://www.liv-ex.com/lwin-creative-commons-licence/', attribution: 'LWIN codes: Liv-ex' },
     photos: { credit: PHOTO_CREDIT, use: 'Show a photo next to its wine; do not collect the photos.' },
     terms: `${siteBaseUrl()}/terms`,
   };
@@ -71,15 +70,16 @@ function appIdentity(ident, wine, { images = false } = {}) {
 }
 
 /**
- * One wine as GET /wines/:id answers an app key.
+ * One wine as GET /wines/:id answers an app key. No LWIN code: hardly any wine
+ * carries one, and the codes are Liv-ex's under a licence of their own, so the
+ * field waits until it has something to say (fields are only ever added).
  * @param {object} ident   the protocol identity of the wine
- * @param {object} wine    the wine row (aiProfile, lwin, updatedAt)
+ * @param {object} wine    the wine row (aiProfile, updatedAt)
  * @param {Array}  values  the published public values, as an install gets them
  */
 function appWine(ident, wine, values, { images = false } = {}) {
   return {
     ...appIdentity(ident, wine, { images }),
-    lwin: wine.lwin || null,
     updatedAt: wine.updatedAt || null,
     profile: publicProfileSummary(wine.aiProfile),
     values,

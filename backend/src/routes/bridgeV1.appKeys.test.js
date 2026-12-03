@@ -170,15 +170,16 @@ describe('GET /wines/:id for an app key', () => {
     dataForWine.mockResolvedValue({ ok: true, fields: [{ key: { name: 'ABV' }, value: 14.5, wineValue: 14.5, overrides: [] }] });
   });
 
-  test('the open layer only: identity, link, LWIN, the description prose and public values; no windows, structure or rating', async () => {
+  test('the open layer only: identity, link, the description prose and public values; no windows, structure, rating or LWIN', async () => {
     const body = await (await call('GET', `/api/registry/v1/wines/${ID}`)).json();
     expect(body.licence.data.name).toBe('ODbL-1.0');
     expect(body.wine).toMatchObject({
-      id: ID, url: 'https://cellarion.app/wines/torres-salmos', lwin: { lwin7: '1234567' },
+      id: ID, url: 'https://cellarion.app/wines/torres-salmos',
       values: [{ key: { name: 'ABV' }, value: 14.5, wineValue: 14.5, overrides: [] }],
     });
     expect(body.wine.profile).toEqual({ description: 'A dense Priorat.', style: expect.any(String), source: 'curator' });
-    for (const field of ['windows', 'communityRating', 'image', 'imageCredit']) expect(body.wine).not.toHaveProperty(field);
+    // LWIN codes are Liv-ex's and almost no wine has one: not part of the app reply.
+    for (const field of ['windows', 'communityRating', 'image', 'imageCredit', 'lwin']) expect(body.wine).not.toHaveProperty(field);
     // The window query is not even run for an app key.
     expect(WineVintageProfile.find).not.toHaveBeenCalled();
   });
@@ -192,6 +193,7 @@ describe('GET /wines/:id for an app key', () => {
     WineVintageProfile.find.mockReturnValue(chain([{ vintage: '2019', peakFrom: 2024, peakUntil: 2030 }]));
     const body = await (await call('GET', `/api/bridge/v1/wines/${ID}`, { kind: 'install' })).json();
     expect(body.wine.windows).toHaveLength(1);
+    expect(body.wine.lwin).toEqual({ lwin7: '1234567' });
     expect(body.wine.profile).toMatchObject({ flavors: ['plum'], foodPairings: ['lamb'] });
     expect(body.wine).toHaveProperty('communityRating');
     expect(body).not.toHaveProperty('licence');
