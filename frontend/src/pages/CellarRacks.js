@@ -1237,7 +1237,11 @@ function CellarRacks() {
                   slot={activePopup.slot}
                   zone={popupZone}
                   canEdit={canEdit}
-                  bottleLink={{ to: `/cellars/${id}/bottles/${(activePopup.slot.bottle?._id || activePopup.slot.bottle).toString()}`, state: backHere }}
+                  // A slot whose bottle no longer exists arrives as bottle: null;
+                  // no link then, so the popup still opens and can clear the slot.
+                  bottleLink={(activePopup.slot.bottle?._id || activePopup.slot.bottle)
+                    ? { to: `/cellars/${id}/bottles/${String(activePopup.slot.bottle?._id || activePopup.slot.bottle)}`, state: backHere }
+                    : undefined}
                   onPour={() => handlePour(activePopup.rackId, (activePopup.slot.bottle?._id || activePopup.slot.bottle).toString())}
                   onRemoveFromRack={() => handleRemoveFromRack(activePopup.rackId, activePopup.position)}
                   onMove={() => {
