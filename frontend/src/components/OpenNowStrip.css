@@ -4,7 +4,7 @@
 }
 
 .open-now-title {
-  font-size: 0.95rem;
+  font: var(--text-body);
   font-weight: 600;
   margin: 0 0 0.5rem;
 }
@@ -36,7 +36,7 @@
 }
 
 .open-now-meta {
-  font-size: 0.8rem;
+  font: var(--text-meta);
 }
 
 /* Same urgency colours as the open-bottle badge on the cards. */

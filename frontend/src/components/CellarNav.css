@@ -31,9 +31,7 @@
   border: none;
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
-  font-weight: 500;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   cursor: pointer;
   min-height: 44px;
   white-space: nowrap;

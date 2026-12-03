@@ -63,9 +63,7 @@
   border-radius: calc(var(--radius-md) - 2px);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.88rem;
-  font-weight: 500;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   cursor: pointer;
   transition: all var(--transition-fast);
   min-height: 44px;
@@ -93,8 +91,7 @@
   border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-primary);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font: var(--text-badge);
 }
 
 .cellar-tab.active .tab-count {
@@ -147,7 +144,7 @@
 }
 
 .overview-link-icon {
-  font-size: 1.4rem;
+  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   flex-shrink: 0;
   width: 36px;
   height: 36px;
@@ -165,13 +162,14 @@
 
 .overview-link-card div strong {
   display: block;
-  font-size: 0.92rem;
+  font: var(--text-ui);
+  font-weight: 600;
   color: var(--color-text);
   margin-bottom: 0.1rem;
 }
 
 .overview-link-card div span {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -219,16 +217,16 @@
 .card-fields-wrap { position: static; }
 .more-menu-dropdown.card-fields-menu { min-width: 190px; }
 .card-fields-title {
-  font-size: 0.75rem;
+  font: var(--text-label);
   color: var(--color-text-muted);
   padding: 0.3rem 0.75rem 0.15rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 .card-fields-item input { margin: 0; }
 
 .btn-more {
-  font-size: 1.2rem;
+  font-size: 1.2rem; /* type-scale: exception: icon glyph */
   letter-spacing: 0.05em;
   padding: 0.35rem 0.65rem;
   line-height: 1;
@@ -262,7 +260,7 @@
   gap: 0.55rem;
   padding: 0.55rem 0.75rem;
   border-radius: var(--radius-sm);
-  font-size: 0.88rem;
+  font: var(--text-meta);
   color: var(--color-text);
   background: none;
   border: none;
@@ -271,7 +269,6 @@
   white-space: nowrap;
   width: 100%;
   text-align: left;
-  font-family: var(--font-body);
   transition: background var(--transition-fast);
 }
 
@@ -311,7 +308,7 @@
 
 .modal-subtitle {
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   margin: -0.25rem 0 1rem;
 }
 
@@ -323,9 +320,7 @@
   padding: 0.4rem 0.9rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 500;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 .btn-danger:hover:not(:disabled) {
@@ -344,13 +339,12 @@
   border-radius: var(--radius-sm);
   padding: 0.75rem 1rem;
   color: var(--color-text);
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font: var(--text-meta);
   margin-bottom: 0.5rem;
 }
 .delete-recovery {
   color: var(--color-text-secondary);
-  font-size: 0.82rem;
+  font: var(--text-meta);
   margin: 0 0 1rem;
 }
 
@@ -374,14 +368,13 @@
 .stat-card h2 {
   margin: 0;
   color: var(--color-primary);
-  font-size: 1.75rem;
-  font-family: var(--font-heading);
+  font: var(--text-h1);
 }
 
 .stat-card p {
   margin: 0.4rem 0 0 0;
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
 
 /* ── Search row (always visible) ── */
@@ -429,8 +422,7 @@
   border-radius: var(--radius-full);
   background: var(--color-primary);
   color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
+  font: var(--text-badge);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -461,8 +453,7 @@
   border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-primary);
-  font-size: 0.8rem;
-  font-weight: 500;
+  font: var(--text-ui);
   white-space: nowrap;
 }
 
@@ -478,7 +469,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--color-primary);
-  font-size: 0.85rem;
+  font-size: 0.85rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -493,7 +484,7 @@
   border: none;
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font: var(--text-ui);
   cursor: pointer;
   padding: 0.25rem 0.5rem;
   text-decoration: underline;
@@ -510,7 +501,7 @@
   padding: 0.75rem;
   border: 1px solid var(--color-input-border);
   border-radius: var(--radius-sm);
-  font-size: 16px;
+  font: var(--text-body);
   min-height: 44px;
   background: var(--color-input-bg);
   color: var(--color-text);
@@ -536,7 +527,7 @@
   border-radius: var(--radius-md);
   padding: 0.65rem 1rem;
   margin-bottom: 1rem;
-  font-size: 0.875rem;
+  font: var(--text-meta);
   flex-wrap: wrap;
 }
 
@@ -561,8 +552,7 @@
   display: inline-block;
   padding: 2px 10px;
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
 }
 
 .drink-badge.overdue {
@@ -639,7 +629,7 @@
   background: var(--color-primary-light);
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text);
 }
 .bottle-group-collapse {
@@ -648,9 +638,8 @@
   border-radius: var(--radius-sm);
   padding: 0.2rem 0.6rem;
   cursor: pointer;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   white-space: nowrap;
-  font-family: var(--font-body);
   color: var(--color-text);
 }
 .bottle-group-collapse:hover {
@@ -672,14 +661,13 @@
   right: 0;
   background: rgba(0,0,0,0.78);
   color: #b0a898;
-  font-size: 0.58rem;
+  font: var(--text-caption);
   text-align: center;
   padding: 2px 3px;
   border-radius: 0 0 3px 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.3;
   pointer-events: none;
 }
 
@@ -745,7 +733,7 @@
 }
 
 .bottle-name {
-  font-size: 0.95rem;
+  font: var(--text-body);
   font-weight: 600;
   color: var(--color-text);
   white-space: nowrap;
@@ -758,7 +746,7 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   flex-wrap: wrap;
 }
@@ -784,7 +772,7 @@
 /* ── Rack badge ── */
 .rack-badge {
   display: inline-block;
-  font-size: 0.72rem;
+  font: var(--text-badge);
   color: var(--color-accent);
   background: var(--color-accent-light);
   border: 1px solid rgba(var(--color-accent-rgb), 0.25);
@@ -802,8 +790,7 @@
   display: inline-block;
   padding: 2px 10px;
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
 }
 
 .drink-status-badge.overdue  { background: var(--drink-overdue-bg); color: var(--drink-overdue-text); border: 1px solid var(--drink-overdue-border); }
@@ -812,13 +799,12 @@
 .drink-status-badge.notReady { background: var(--drink-notready-bg); color: var(--drink-notready-text); border: 1px solid var(--drink-notready-border); }
 
 .drink-status-badge.badge-sm {
-  font-size: 0.7rem;
   padding: 1px 7px;
 }
 
 .pending-wine-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
   background: var(--color-info-bg);
@@ -829,10 +815,9 @@
 /* ── Maturity badges ── */
 .maturity-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
-  font-weight: 500;
 }
 
 .maturity-badge--peak {
@@ -873,7 +858,7 @@
 
 /* ── Chevron ── */
 .bottle-chevron {
-  font-size: 1.4rem;
+  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   color: var(--color-text-muted);
   flex-shrink: 0;
   line-height: 1;
@@ -950,10 +935,9 @@
 }
 
 .bottle-grid-name {
-  font-size: 0.88rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text);
-  line-height: 1.3;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -961,7 +945,7 @@
 }
 
 .bottle-grid-producer {
-  font-size: 0.77rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -977,7 +961,7 @@
 }
 
 .bottle-grid-region {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1054,7 +1038,7 @@
   width: auto;
   padding: 0 0.6rem;
   gap: 0.35rem;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   margin-right: auto;
 }
 
@@ -1088,8 +1072,7 @@
   border: none;
   padding: 0.25rem 0;
   color: var(--color-primary);
-  font: inherit;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1132,8 +1115,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 0.72rem;
+  font: var(--text-caption);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1143,7 +1125,7 @@
   border-color: var(--color-border);
 }
 .bulk-action-btn:disabled { opacity: 0.45; cursor: default; }
-.bulk-action-icon { font-size: 1.25rem; line-height: 1; }
+.bulk-action-icon { font-size: 1.25rem; /* type-scale: exception: icon glyph */ line-height: 1; }
 
 /* The bulk modals' forms live in styles/common.css: they also open outside
    this page (the pick list, the bottle page). */
@@ -1168,13 +1150,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.88rem;
+  font: var(--text-meta);
 }
 .trash-summary li { display: flex; justify-content: space-between; gap: 0.75rem; }
 .trash-summary-name { min-width: 0; overflow-wrap: anywhere; }
 .trash-summary-count { flex: none; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .trash-summary-more { color: var(--color-text-muted); }
-.trash-where { color: var(--color-text-secondary); font-size: 0.85rem; }
+.trash-where { color: var(--color-text-secondary); font: var(--text-meta); }
 
 /* Recently deleted: one block per bulk delete. */
 .trash-intro { color: var(--color-text-secondary); margin-top: 0; }
@@ -1190,9 +1172,9 @@
   margin-bottom: 0.5rem;
 }
 .trash-batch-head > div { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
-.trash-batch-left { color: var(--color-text-muted); font-size: 0.8rem; }
+.trash-batch-left { color: var(--color-text-muted); font: var(--text-caption); }
 .trash-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.trash-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.9rem; }
+.trash-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font: var(--text-meta); }
 .trash-row-label { min-width: 0; overflow-wrap: anywhere; }
 .trash-row .btn { flex: none; }
 .trash-show-all { margin-top: 0.5rem; }
@@ -1213,7 +1195,7 @@
   border-radius: var(--radius-md);
   color: var(--color-text);
   text-decoration: none;
-  font-size: 0.88rem;
+  font: var(--text-meta);
 }
 
 .on-order-link-bar:hover {
@@ -1245,10 +1227,9 @@
    look as the hint on the empty cellar list, which may not be loaded here). */
 .cellar-detail-page .empty-state-import {
   margin-top: 1rem;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   max-width: 46ch;
   margin-left: auto;
   margin-right: auto;
-  line-height: 1.6;
 }
