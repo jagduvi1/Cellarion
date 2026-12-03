@@ -127,6 +127,15 @@ describe('approveImage — which photo becomes the wine\'s picture', () => {
       expect.objectContaining({ via: 'unreviewed' }));
   });
 
+  test("the approval notice links to the wine's page", async () => {
+    BottleImage.findById.mockResolvedValue(makeImage());
+    bottleOfWine();
+    WineDefinition.findById.mockResolvedValue(wineWithPicture(OTHER));
+    await ops.approveImage({ imageId: IMAGE_ID, actorId: ACTOR, visibility: 'public', official: 'auto' });
+    expect(createNotification).toHaveBeenCalledWith(UPLOADER, 'image_approved', 'Image approved',
+      'Your image for "Riesling" by Weingut X has been approved.', `/wines/${WINE_ID}`);
+  });
+
   test("an admin's approval still earns the uploader cred", async () => {
     BottleImage.findById.mockResolvedValue(makeImage());
     bottleOfWine();
