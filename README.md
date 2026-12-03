@@ -76,6 +76,24 @@ This is the primary way to use Cellarion. Create an account and start using the 
 
 > This section is only for people who want to run their own private instance. If you just want to use Cellarion, head to **[cellarion.app](https://cellarion.app)** instead — no setup required.
 
+### On TrueNAS SCALE
+
+Cellarion is in the TrueNAS SCALE app catalog (community train), so it installs and updates from the TrueNAS web interface; no Docker Compose needed.
+
+1. In **Apps → Discover Apps**, search for **Cellarion** and click **Install**.
+2. Fill in the MongoDB password, the Meilisearch master key (16 characters or more), the JWT secret (32 or more) and the **Frontend URL**: the exact address you will open Cellarion at, for example `http://192.168.1.100:30609`, or `https://cellar.example.com` behind a reverse proxy. An `https://` address also makes the sign-in cookie secure.
+3. Open Cellarion and register your own account. Then make it admin: in **Apps**, open Cellarion, open a shell on the **backend** container (under Workloads) and run `node src/scripts/make-admin.js <your username or email>`. Sign out and in again.
+
+New Cellarion releases reach TrueNAS as app updates, usually within a few hours.
+
+Optional settings go under **Additional Environment Variables** in the app's configuration:
+
+- **Email** (verification links, password resets, notifications): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`; see [Email Verification](#email-verification). Without them, sign-up works without email verification.
+- **AI features**: `ANTHROPIC_API_KEY` (label scanning, cellar chat) and `VOYAGE_API_KEY` (chat embeddings); see [Environment Variables](#environment-variables).
+- **Shared wine registry**: `REGISTRY_BRIDGE_URL` (`https://cellarion.app`) and `REGISTRY_BRIDGE_KEY`; see [Registry Bridge](#shared-wine-registry-for-self-hosters-registry-bridge).
+
+Everywhere else, run Cellarion with Docker Compose as below.
+
 ### Prerequisites
 
 - Docker + Docker Compose
