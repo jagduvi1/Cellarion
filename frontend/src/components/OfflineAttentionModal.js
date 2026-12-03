@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from './Modal';
 import { listAttention, resolveAttention } from '../utils/offlineQueue';
+import { formatDateTime } from '../utils/appLocale';
 
 // Refusals where "apply mine anyway" is a meaningful choice: a notes/rating
 // conflict (keep mine), a place or move into a slot that changed (the move
@@ -66,7 +67,7 @@ export default function OfflineAttentionModal({ userId, onClose }) {
           <li key={op.id} style={{ borderTop: '1px solid var(--color-border)', padding: '0.75rem 0' }}>
             <strong>{describe(op, t)}</strong>
             <div style={{ fontSize: '0.88rem', opacity: 0.85 }}>
-              {new Date(op.createdAt).toLocaleString()} — {isRefusedPour(op)
+              {formatDateTime(op.createdAt)} — {isRefusedPour(op)
                 ? t('offline.pourChangedMeanwhile', 'Glasses were poured from this bottle meanwhile. If this glass is already listed on the bottle, choose Discard.')
                 : op.error}
             </div>

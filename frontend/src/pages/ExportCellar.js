@@ -6,6 +6,7 @@ import { listCellars } from '../api/cellars';
 import { getExportSummary, downloadDataExport, downloadFullExport } from '../api/cellarExport';
 import { downloadBlobObject } from '../utils/downloadBlob';
 import { friendlyError, httpError } from '../utils/friendlyError';
+import { formatDate } from '../utils/appLocale';
 
 /**
  * The single "Take your cellars with you" export page. Reached from the cellar
@@ -29,8 +30,8 @@ function formatBytes(bytes) {
   return `${(mb / 1024).toFixed(1)} GB`;
 }
 
-function formatDate(d) {
-  return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+function longDate(d) {
+  return formatDate(d, { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 function ExportCellar() {
@@ -107,7 +108,7 @@ function ExportCellar() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         if (res.status === 429 && data.nextAvailableAt) {
-          throw new Error(t('exportCellar.weeklyLimitError', { date: formatDate(data.nextAvailableAt) }));
+          throw new Error(t('exportCellar.weeklyLimitError', { date: longDate(data.nextAvailableAt) }));
         }
         throw httpError(res, data, t('exportCellar.exportFailed'));
       }
@@ -187,7 +188,7 @@ function ExportCellar() {
                 className="btn btn-secondary"
                 onClick={() => handleDownload(true)}
                 disabled={downloading !== null || loadingSummary || !!summaryError || imageLocked || !hasImages}
-                title={imageLocked && summary?.nextAvailableAt ? t('exportCellar.availableAgainTitle', { date: formatDate(summary.nextAvailableAt) }) : undefined}
+                title={imageLocked && summary?.nextAvailableAt ? t('exportCellar.availableAgainTitle', { date: longDate(summary.nextAvailableAt) }) : undefined}
               >
                 {downloading === 'full' ? t('exportCellar.buildingArchive') : t('exportCellar.downloadZip')}
               </button>
@@ -195,7 +196,7 @@ function ExportCellar() {
 
             <p className="settings-hint" style={{ marginTop: '0.75rem' }}>
               {imageLocked && summary?.nextAvailableAt
-                ? t('exportCellar.lockedHint', { date: formatDate(summary.nextAvailableAt) })
+                ? t('exportCellar.lockedHint', { date: longDate(summary.nextAvailableAt) })
                 : !hasImages
                   ? t('exportCellar.noImagesHint')
                   : t('exportCellar.weeklyLimitHint')}

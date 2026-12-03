@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import { listBridgeKeys, createBridgeKey, revokeBridgeKey, openBridgeImportWindow } from '../api/bridge';
+import { formatDate } from '../utils/appLocale';
 
 // Registry Bridge keys (Settings card). A self-hosted Cellarion presents one of
 // these to cellarion.app to search the shared registry and copy single wines
@@ -143,7 +144,6 @@ function SelfHostedBridgeSection() {
     }
   };
 
-  const formatDate = (d) => d ? new Date(d).toLocaleDateString() : null;
   const usageLine = (k) => {
     const u = k.usage?.used || {}; const c = k.usage?.caps || {};
     return t('settings.bridge.usage', 'Today: {{searches}}/{{searchCap}} searches · {{fetches}}/{{fetchCap}} wines', {

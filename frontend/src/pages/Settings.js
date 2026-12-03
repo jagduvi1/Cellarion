@@ -30,6 +30,7 @@ import EarlyAccessSettings from '../components/EarlyAccessSettings';
 import SettingsGroup from '../components/SettingsGroup';
 import { confirmWordFrom, matchesConfirmWord } from '../utils/confirmWord';
 import './Settings.css';
+import { formatDate } from '../utils/appLocale';
 
 function Settings() {
   const { t, i18n } = useTranslation();
@@ -375,7 +376,7 @@ function Settings() {
   function formatExpiry(expiresAt) {
     if (!expiresAt) return t('settings.plan.noExpiry');
     if (Date.now() > new Date(expiresAt).getTime()) return t('plans.expired');
-    return new Date(expiresAt).toLocaleDateString(undefined, {
+    return formatDate(expiresAt, {
       year: 'numeric', month: 'long', day: 'numeric'
     });
   }
@@ -953,7 +954,7 @@ function Settings() {
               <Trans
                 i18nKey="settings.danger.scheduledFor"
                 components={{ strong: <strong /> }}
-                values={{ date: new Date(user.deletionScheduledFor).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) }}
+                values={{ date: formatDate(user.deletionScheduledFor, { year: 'numeric', month: 'long', day: 'numeric' }) }}
               >
                 Account deletion is scheduled for <strong>{'{{date}}'}</strong>. All your data will be permanently removed after this date.
               </Trans>

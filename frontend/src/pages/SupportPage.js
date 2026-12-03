@@ -6,6 +6,7 @@ import { getMySupportTickets, getMyWineReports, replySupportTicket, closeSupport
 import SupportModal from '../components/SupportModal';
 import ConfirmModal from '../components/ConfirmModal';
 import './SupportPage.css';
+import { formatDate } from '../utils/appLocale';
 
 function SupportPage() {
   const { t } = useTranslation();
@@ -154,7 +155,7 @@ function SupportPage() {
                     <strong className="support-subject">{ticket.subject}</strong>
                   </div>
                   <span className="support-date">
-                    {new Date(ticket.createdAt).toLocaleDateString()}
+                    {formatDate(ticket.createdAt)}
                   </span>
                 </div>
 
@@ -173,7 +174,7 @@ function SupportPage() {
                           <h4>{reply.author === 'admin' ? t('support.adminResponse') : t('support.yourReply')}</h4>
                           <p>{reply.message}</p>
                           <span className="support-response-date">
-                            {reply.createdAt ? new Date(reply.createdAt).toLocaleDateString() : ''}
+                            {reply.createdAt ? formatDate(reply.createdAt) : ''}
                           </span>
                         </div>
                       ))
@@ -183,7 +184,7 @@ function SupportPage() {
                         <p>{ticket.adminResponse}</p>
                         <span className="support-response-date">
                           {ticket.respondedAt
-                            ? new Date(ticket.respondedAt).toLocaleDateString()
+                            ? formatDate(ticket.respondedAt)
                             : ''}
                         </span>
                       </div>
@@ -256,7 +257,7 @@ function SupportPage() {
                     </strong>
                   </div>
                   <span className="support-date">
-                    {new Date(report.createdAt).toLocaleDateString()}
+                    {formatDate(report.createdAt)}
                   </span>
                 </div>
 
@@ -274,7 +275,7 @@ function SupportPage() {
                         <p>{report.adminResponse}</p>
                         <span className="support-response-date">
                           {report.respondedAt
-                            ? new Date(report.respondedAt).toLocaleDateString()
+                            ? formatDate(report.respondedAt)
                             : ''}
                         </span>
                       </div>
