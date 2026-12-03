@@ -9,6 +9,10 @@
   margin: 1rem 0;
   border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
+  /* Only sideways. With overflow-x alone, overflow-y computes to auto too, and
+     the tabs' -1px bottom margin makes them 1px taller than the strip, so on an
+     iPhone the bar could be dragged up and down and spring back. */
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
