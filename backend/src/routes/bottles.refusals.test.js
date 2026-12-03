@@ -160,3 +160,23 @@ describe('DELETE /api/bottles/:id/pour: two undos at once', () => {
     quiet.mockRestore();
   });
 });
+
+describe('PUT /api/bottles/:id/consumed-rating: the change log row', () => {
+  const rate = (body) => request('PUT', `/api/bottles/${BOTTLE_ID}/consumed-rating`, body);
+
+  test('a new note is logged as from and to, and the rating is left out when it did not change', async () => {
+    serve(makeBottle({ status: 'drank', consumedNote: 'Lovely with the lamb', consumedRating: 3 }));
+    expect((await rate({ note: 'Better than I remembered' })).status).toBe(200);
+    const [, action, , details] = logAudit.mock.calls.at(-1);
+    expect(action).toBe('bottle.update');
+    expect(details).toEqual({ changes: { consumedNote: { from: 'Lovely with the lamb', to: 'Better than I remembered' } } });
+  });
+
+  test('a new rating is logged as from and to, never as a bare true or value', async () => {
+    serve(makeBottle({ status: 'drank', consumedRating: 3 }));
+    expect((await rate({ rating: 4 })).status).toBe(200);
+    const { changes } = logAudit.mock.calls.at(-1)[3];
+    expect(Object.keys(changes)).toEqual(['consumedRating']);
+    expect(changes.consumedRating).toEqual({ from: 3, to: bottle.consumedRating });
+  });
+});

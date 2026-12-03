@@ -650,6 +650,8 @@ router.put('/:id/consumed-rating', requireBottleAccess('editor'), async (req, re
     }
 
     const { rating, ratingScale, note } = req.body;
+    // The change log reads { from, to } per field, like every other bottle edit.
+    const before = { consumedRating: bottle.consumedRating ?? null, consumedNote: bottle.consumedNote || null };
 
     if (rating !== undefined) {
       const { rating: resolved, ratingScale: resolvedScale, error: ratingError } = resolveRating(rating, ratingScale);
@@ -668,9 +670,12 @@ router.put('/:id/consumed-rating', requireBottleAccess('editor'), async (req, re
     await bottle.save();
     await bottle.populate(WINE_POPULATE);
 
+    const changes = {};
+    if (rating !== undefined) changes.consumedRating = { from: before.consumedRating, to: bottle.consumedRating ?? null };
+    if (note !== undefined) changes.consumedNote = { from: before.consumedNote, to: bottle.consumedNote || null };
     logAudit(req, 'bottle.update',
       { type: 'bottle', id: bottle._id, cellarId: bottle.cellar },
-      { changes: { consumedRating: rating, consumedNote: note !== undefined } }
+      { changes }
     );
 
     res.json({ bottle });

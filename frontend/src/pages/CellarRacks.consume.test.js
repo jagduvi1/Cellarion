@@ -279,3 +279,14 @@ test('a refused open says why and stays; nothing is poured', async () => {
   expect(screen.queryByText('bottle-page')).not.toBeInTheDocument();
   expect(api.mock.calls.some(([u]) => u === '/api/bottles/b1/pour')).toBe(false);
 });
+
+test('a slot whose bottle no longer exists still opens its pop-up, without a link, so it can be cleared', async () => {
+  setup(null);
+  renderPage();
+  fireEvent.click(await screen.findByText('slot-3'));
+
+  // No crash while rendering, and the way to clear the slot is there.
+  expect(await screen.findByRole('button', { name: 'racks.removeFromRack' })).toBeInTheDocument();
+  const bottleLinks = screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') || '').includes('/bottles/'));
+  expect(bottleLinks).toHaveLength(0);
+});
