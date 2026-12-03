@@ -42,7 +42,9 @@ function SelfHostedBridgeSection() {
       const res = await listBridgeKeys(apiFetch);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setKeys(data.keys || []);
+      // Install keys only: app keys have their own card (RegistryAppKeysSection)
+      // and their own cap. A key without a kind is an install key.
+      setKeys((data.keys || []).filter((k) => k.kind !== 'app'));
       setRevoked(data.revoked || []);
       setMaxActive(data.maxActive || 2);
       setTerms(data.terms || { version: null, accepted: false, url: '/terms' });

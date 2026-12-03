@@ -185,9 +185,12 @@ function AdminBridge() {
                       <tr key={k.id}>
                         <td>
                           <strong>{k.name}</strong>
+                          {/* An app on the Registry API rather than a self-hosted install (models/BridgeKey kind). */}
+                          {k.kind === 'app' && <>{' '}<span className="admin-bridge-pill">{t('adminBridge.kindApp')}</span></>}
                           <span className="admin-bridge-sub">
                             <code>{k.prefix}…</code>
                             {k.instanceHost ? ` · ${k.instanceHost}` : ''}
+                            {k.appUrl ? ` · ${k.appUrl}` : ''}
                           </span>
                         </td>
                         <td>

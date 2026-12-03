@@ -7,15 +7,18 @@ import { JSON_HEADERS } from './apiConstants';
 // GET /api/bridge/keys — { keys: [...], maxActive, terms: { version, accepted, url } }
 export const listBridgeKeys = (apiFetch) => apiFetch('/api/bridge/keys');
 
-// POST /api/bridge/keys — body: { name, password, acceptTerms }. Returns
-// { key, id, name, prefix, env } where `key` is the plaintext shown ONCE.
-// Errors: 400 (validation / terms_required / key_cap), 403 (wrong password —
-// NOT 401, which apiFetch would treat as session expiry), 429 (auth limit).
-export const createBridgeKey = (apiFetch, { name, password, acceptTerms }) =>
+// POST /api/bridge/keys — body: { name, password, acceptTerms } for an install
+// key; with kind: 'app' and appUrl for an app key on the Registry API. Returns
+// { key, id, name, prefix, kind } plus `env` (install) or `api: { baseUrl,
+// docs }` (app); `key` is the plaintext shown ONCE.
+// Errors: 400 (validation / terms_required / key_cap / invalid_app_url), 403
+// (wrong password — NOT 401, which apiFetch would treat as session expiry),
+// 429 (auth limit).
+export const createBridgeKey = (apiFetch, { name, password, acceptTerms, kind, appUrl }) =>
   apiFetch('/api/bridge/keys', {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ name, password, acceptTerms }),
+    body: JSON.stringify({ name, password, acceptTerms, ...(kind === 'app' ? { kind, appUrl } : {}) }),
   });
 
 // DELETE /api/bridge/keys/:id — revoke; takes effect on the key's next request.
