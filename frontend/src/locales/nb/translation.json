@@ -1098,7 +1098,9 @@
     "searchAllCellars": "Søk etter «{{query}}» i alle kjellerne",
     "sweetnessLabel": "Sødme",
     "sweetnessNotStated": "Ikke oppgitt",
-    "sweetnessNotStatedChip": "Sødme ikke oppgitt"
+    "sweetnessNotStatedChip": "Sødme ikke oppgitt",
+    "listView": "Listevisning",
+    "cardView": "Kortvisning"
   },
   "bottles": {
     "title": "Alle flasker",
@@ -1141,7 +1143,9 @@
     "scopeLabel": "Hvilke flasker du søker i",
     "scopeActive": "I kjelleren",
     "scopeAll": "Alle",
-    "scopeConsumed": "Tatt ut"
+    "scopeConsumed": "Tatt ut",
+    "summary_one": "{{shown}} av {{count}} flaske",
+    "summary_other": "{{shown}} av {{count}} flasker"
   },
   "bottleSizeNames": {
     "split": "Kvartflaske",
@@ -1216,7 +1220,9 @@
     "reserved": "Reservert",
     "reservedUntil": "Reservert · {{year}}",
     "groupDrinkOne": "Ta ut én",
-    "drinkOneAria": "Ta ut en flaske av denne"
+    "drinkOneAria": "Ta ut en flaske av denne",
+    "groupTooltip_one": "{{count}} lik flaske. Trykk for å vise den.",
+    "groupTooltip_other": "{{count}} like flasker. Trykk for å vise dem."
   },
   "drinkOne": {
     "title": "Hvilken flaske?",
@@ -1419,7 +1425,10 @@
     "addOnOrderBtn": "Legg til som bestilt",
     "typeOther": "Annet (ikke vin)",
     "typeOtherHint": "Sider, øl, brennevin eller annet som ikke er vin. Flasken blir i kjelleren din og kommer aldri inn i det felles vinregisteret.",
-    "demoAiBlocked": "KI-søk etter vin er ikke tilgjengelig i demoen. Opprett en gratis konto for å bruke det."
+    "demoAiBlocked": "KI-søk etter vin er ikke tilgjengelig i demoen. Opprett en gratis konto for å bruke det.",
+    "closeCamera": "Lukk kameraet",
+    "scanLabel": "Skann etiketten",
+    "switchCamera": "Bytt kamera"
   },
   "bottleDetail": {
     "producerPending": "produsenten bekreftes",
@@ -1945,7 +1954,11 @@
       "editTitle": "Navn, gruppe og moduler for veggen",
       "editLegend": "Veggen",
       "editHint": "Legg til, endre eller endre størrelse på modulene. Alle flaskene blir værende i modulen sin."
-    }
+    },
+    "deleteConfirmBottles_one": "Denne reolen har én flaske på en plass. Flasken blir i kjelleren, men mister plassen sin.",
+    "deleteConfirmBottles_other": "Denne reolen har {{count}} flasker på plasser. Flaskene blir i kjelleren, men mister plassene sine.",
+    "casePlaceBtn_one": "Plasser {{count}} flaske",
+    "casePlaceBtn_other": "Plasser {{count}} flasker"
   },
   "serving": {
     "label": "Servering",
@@ -2013,6 +2026,10 @@
         "dry": "Tørr",
         "offdry": "Halvtørr",
         "sweet": "Søt"
+      },
+      "descriptor": {
+        "tannin": "Garvestoff: {{value}}",
+        "acidity": "Syre: {{value}}"
       }
     },
     "maturity": {
@@ -2052,7 +2069,8 @@
       "removing": "Fjerner …",
       "removeError": "Kunne ikke fjerne fra køen",
       "suggestionFromInstall": "Foreslått av Cellarion-installasjonen som bidro med denne vinen:",
-      "useSuggestion": "Bruk som utgangspunkt"
+      "useSuggestion": "Bruk som utgangspunkt",
+      "lastReviewedOn": "den {{date}}"
     },
     "prices": {
       "title": "Priskø",
@@ -2210,7 +2228,9 @@
       "ago_other": "for {{count}} dager siden"
     },
     "donut": {
-      "bottles": "flasker"
+      "bottles": "flasker",
+      "ariaLabel_one": "Kakediagram: {{count}} flaske totalt",
+      "ariaLabel_other": "Kakediagram: {{count}} flasker totalt"
     },
     "rating": {
       "average": "Snitt:",
@@ -2347,7 +2367,11 @@
       "bottlesDrunk": "Drukket",
       "gifted": "Gitt bort",
       "sold": "Solgt",
-      "avgConsumedRating": "Snittvurdering av flasker tatt ut"
+      "avgConsumedRating": "Snittvurdering av flasker tatt ut",
+      "uniqueWines_one": "{{count}} vin",
+      "uniqueWines_other": "{{count}} ulike viner",
+      "grapeVarieties_one": "{{count}} druesort",
+      "grapeVarieties_other": "{{count}} druesorter"
     },
     "footnote": {
       "activeOnly": "Bare flasker i kjelleren",
@@ -2373,7 +2397,12 @@
       "cellar": "Kjeller",
       "countLink_one": "{{phase}} i {{cellar}}: {{count}} flaske",
       "countLink_other": "{{phase}} i {{cellar}}: {{count}} flasker"
-    }
+    },
+    "subtitleFull": "Full oversikt over {{cellars}} · {{countries}} · {{grapes}}",
+    "cellars_one": "{{count}} kjeller",
+    "cellars_other": "{{count}} kjellere",
+    "countries_one": "{{count}} land",
+    "countries_other": "{{count}} land"
   },
   "trash": {
     "menuItem": "Nylig slettet",
@@ -2455,7 +2484,13 @@
     "colType": "Type",
     "colRating": "Vurdering",
     "colWindow": "Drikkevindu",
-    "footer": "Laget med Cellarion"
+    "footer": "Laget med Cellarion",
+    "summary_one": "{{count}} flaske: {{placed}} i reoler, {{unplaced}} uten plass",
+    "summary_other": "{{count}} flasker: {{placed}} i reoler, {{unplaced}} uten plass",
+    "rackFilled_one": "{{filled}} av {{count}} plass fylt",
+    "rackFilled_other": "{{filled}} av {{count}} plasser fylt",
+    "unplacedCount_one": "{{count}} flaske",
+    "unplacedCount_other": "{{count}} flasker"
   },
   "wishlist": {
     "title": "Ønskeliste",
@@ -2974,7 +3009,31 @@
     "anonymous": "anonym",
     "sharedAs": "{{user}}, tilgang: {{role}}",
     "roleChanged": "Tilgang endret: {{from}} → {{to}}",
-    "otherAccountCellar": "en kjeller på en annen konto"
+    "otherAccountCellar": "en kjeller på en annen konto",
+    "bulkMoveDetail_one": "{{moved}} av {{count}} flaske flyttet",
+    "bulkMoveDetail_other": "{{moved}} av {{count}} flasker flyttet",
+    "bulkDoneDetail_one": "{{done}} av {{count}} flaske · {{what}}",
+    "bulkDoneDetail_other": "{{done}} av {{count}} flasker · {{what}}",
+    "bulkArriveDetail_one": "{{done}} av {{count}} flaske levert",
+    "bulkArriveDetail_other": "{{done}} av {{count}} flasker levert",
+    "bulkRestoreDetail_one": "{{done}} av {{count}} flaske satt tilbake",
+    "bulkRestoreDetail_other": "{{done}} av {{count}} flasker satt tilbake",
+    "field": {
+      "price": "pris",
+      "currency": "valuta",
+      "purchaseDate": "kjøpsdato",
+      "purchaseLocation": "kjøpested",
+      "purchaseUrl": "kjøpslenke",
+      "reservedFor": "reservert for",
+      "reservedUntil": "reservert til",
+      "drinkFrom": "drikk fra",
+      "drinkTo": "drikk til",
+      "peakFrom": "på topp fra",
+      "peakUntil": "på topp til",
+      "notes": "notater",
+      "barcode": "strekkode",
+      "expectedArrival": "ventet levering"
+    }
   },
   "bulk": {
     "moveAction": "Flytt",
@@ -3356,13 +3415,21 @@
       "1d": "Vil du utestenge {{name}} fra diskusjonene i ett døgn?",
       "1w": "Vil du utestenge {{name}} fra diskusjonene i én uke?",
       "permanent": "Vil du utestenge {{name}} fra diskusjonene for godt?"
-    }
+    },
+    "participants_one": "{{count}} deltaker i tråden",
+    "participants_other": "{{count}} deltakere i tråden",
+    "moreParticipants_one": "{{count}} deltaker til",
+    "moreParticipants_other": "{{count}} deltakere til",
+    "seoTitle": "Vindiskusjoner | Cellarion-fellesskapet",
+    "seoDescription": "Åpent vinforum: smaksnotater, mat og vin, kjellertips og anbefalinger fra brukerne av Cellarion."
   },
   "wineDiscussions": {
     "title": "Diskusjoner om denne vinen",
     "startCta": "Start en diskusjon",
     "signInToStart": "Logg inn for å diskutere",
-    "empty": "Ingen diskusjoner ennå. Bli den første til å si hva du synes om vinen."
+    "empty": "Ingen diskusjoner ennå. Bli den første til å si hva du synes om vinen.",
+    "viewAll_one": "Se diskusjonen",
+    "viewAll_other": "Se alle {{count}} diskusjonene"
   },
   "discussionsWidget": {
     "title": "Siste nytt fra fellesskapet",
@@ -3383,7 +3450,11 @@
     "noReviews": "Ingen omtaler ennå",
     "noReviewsHint": "Bli den første til å skrive en omtale. Åpne en flaske fra kjelleren og skriv om den.",
     "loadMore": "Vis flere",
-    "failedLoad": "Kunne ikke laste inn strømmen"
+    "failedLoad": "Kunne ikke laste inn strømmen",
+    "usersFound_one": "Fant {{count}} bruker",
+    "usersFound_other": "Fant {{count}} brukere",
+    "reviewCount_one": "{{count}} omtale",
+    "reviewCount_other": "{{count}} omtaler"
   },
   "share": {
     "share": "Del",
@@ -3574,7 +3645,9 @@
     "alertMessage": "Du har ingen lignende viner igjen i kjelleren. Kanskje det er på tide å fylle på?",
     "addToWishlist": "Legg til på ønskelisten",
     "dismiss": "Lukk",
-    "hideCategory": "Skjul denne kategorien"
+    "hideCategory": "Skjul denne kategorien",
+    "monthsSupply_one": "Varer i ~{{count}} måned",
+    "monthsSupply_other": "Varer i ~{{count}} måneder"
   },
   "landing": {
     "heroHeadline": "Vinkjelleren din,",
@@ -3661,7 +3734,11 @@
     "issueFilled": "Her skulle {{wine}} stått, men den mangler eller er byttet ut.",
     "issueEmpty": "Plassen skulle vært tom, men det står en flaske der. Åpne plassen etterpå og registrer hva du fant.",
     "clearSlot": "Tøm plassen",
-    "cleared": "Tømt"
+    "cleared": "Tømt",
+    "startBtn_one": "Start ({{count}} plass)",
+    "startBtn_other": "Start ({{count}} plasser)",
+    "summary_one": "{{ok}} stemmer · {{count}} avvik · {{skipped}} hoppet over (av {{total}})",
+    "summary_other": "{{ok}} stemmer · {{count}} avvik · {{skipped}} hoppet over (av {{total}})"
   },
   "zones": {
     "title": "Reolsoner",
@@ -3707,7 +3784,13 @@
     "undoneText": "Angret. Flaskene står der de sto før du sorterte reolen. Har du allerede flyttet dem i den ekte reolen, må du flytte dem tilbake der også.",
     "undoUnavailable": "Reolen har endret seg siden. Denne sorteringen kan ikke angres lenger.",
     "undoError": "Kunne ikke angre en av flyttingene. Reolen kan ha endret seg. Lukk og sjekk reolen.",
-    "wallHint": "En vegg fylles modul for modul fra det hjørnet. I en stabel ligger den første flasken øverst."
+    "wallHint": "En vegg fylles modul for modul fra det hjørnet. I en stabel ligger den første flasken øverst.",
+    "summary_one": "{{bottles}} får ny plass ({{moves}}):",
+    "summary_other": "{{bottles}} får ny plass ({{moves}}):",
+    "bottles_one": "{{count}} flaske",
+    "bottles_other": "{{count}} flasker",
+    "moves_one": "{{count}} flytting",
+    "moves_other": "{{count}} flyttinger"
   },
   "rackLens": {
     "searchPlaceholder": "Finn i reolene …",
@@ -3892,7 +3975,9 @@
     "publishFailed": "Kunne ikke publisere",
     "pdfFailed": "Kunne ikke lage forhåndsvisning av PDF-en",
     "networkError": "Nettverksfeil",
-    "showStock": "Vis hvor mange flasker det er av hver vin"
+    "showStock": "Vis hvor mange flasker det er av hver vin",
+    "quickStartDesc_one": "Vil du legge til vinen fra kjelleren og bruke kjøpsprisen som utgangspunkt?",
+    "quickStartDesc_other": "Vil du legge til alle {{count}} vinene fra kjelleren og bruke kjøpsprisene som utgangspunkt?"
   },
   "unsubscribed": {
     "title": "Avmeldt",
@@ -3964,7 +4049,19 @@
     "importButton": "Importer",
     "cancel": "Avbryt",
     "noExportYet": "Har du ingen eksport ennå? Lag en under <1>Innstillinger → Ta med deg kjellerne dine</1>.",
-    "resultUnchecked": "Nye viner som en kurator må sjekke før andre medlemmer ser dem: {{n}}"
+    "resultUnchecked": "Nye viner som en kurator må sjekke før andre medlemmer ser dem: {{n}}",
+    "resultBottlesRacks": "{{bottles}}, {{racks}}",
+    "resultImagesAdded_one": "{{count}} bilde lagt til",
+    "resultImagesAdded_other": "{{count}} bilder lagt til",
+    "dataOnlyWarning_one": "Dette er en eksport med bare data. Flaskene viser til ett bilde, men bildefilen er ikke med. Last opp <1>.zip</1>-eksporten for å gjenopprette bildet.",
+    "dataOnlyWarning_other": "Dette er en eksport med bare data. Flaskene viser til {{count}} bilder, men bildefilene er ikke med. Last opp <1>.zip</1>-eksporten for å gjenopprette bildene.",
+    "statsBottlesRacks": "{{bottles}} · {{racks}}",
+    "statsImages_one": " · {{count}} bilde",
+    "statsImages_other": " · {{count}} bilder",
+    "bottles_one": "{{count}} flaske",
+    "bottles_other": "{{count}} flasker",
+    "racks_one": "{{count}} reol",
+    "racks_other": "{{count}} reoler"
   },
   "exportCellar": {
     "title": "Ta med deg kjellerne dine",
@@ -3988,7 +4085,23 @@
     "weeklyLimitHint": "Bildearkivet kan bli stort, så det kan bare lastes ned én gang i uken. Nedlasting av JSON har ingen grense.",
     "weeklyLimitError": "Full eksport med bilder kan bare gjøres én gang i uken. Du kan gjøre det igjen {{date}}.",
     "exportFailed": "Kunne ikke eksportere",
-    "movingIn": "Flytter du fra en annen Cellarion-installasjon? <1>Importer en kjellereksport</1> for å gjenskape kjellerne, flaskene og bildene dine her."
+    "movingIn": "Flytter du fra en annen Cellarion-installasjon? <1>Importer en kjellereksport</1> for å gjenskape kjellerne, flaskene og bildene dine her.",
+    "summaryLine1": "{{cellars}} · {{bottles}} · {{racks}}",
+    "summaryReviewsMaturity": "{{reviews}} · {{windows}}",
+    "summaryImages_one": "Bildet du har lastet opp",
+    "summaryImages_other": "{{count}} bilder du har lastet opp",
+    "summaryImagesSize_one": "Bildet du har lastet opp (~{{size}})",
+    "summaryImagesSize_other": "{{count}} bilder du har lastet opp (~{{size}})",
+    "cellars_one": "{{count}} kjeller",
+    "cellars_other": "{{count}} kjellere",
+    "bottles_one": "{{count}} flaske",
+    "bottles_other": "{{count}} flasker",
+    "racks_one": "{{count}} reol",
+    "racks_other": "{{count}} reoler",
+    "reviews_one": "{{count}} omtale",
+    "reviews_other": "{{count}} omtaler",
+    "maturityWindows_one": "{{count}} drikkevindu",
+    "maturityWindows_other": "{{count}} drikkevinduer"
   },
   "cellarVintage": {
     "title": "Årgang",
@@ -4252,7 +4365,9 @@
     "rowSimilar": "Det finnes lignende viner. Velg en",
     "rowAttached": "Flaskene er knyttet til {{wine}}",
     "deleteConfirm": "Slette dette tomme utkastet?",
-    "backToCellars": "← Tilbake til kjellerne mine"
+    "backToCellars": "← Tilbake til kjellerne mine",
+    "bottleCount_one": "{{count}} flaske",
+    "bottleCount_other": "{{count}} flasker"
   },
   "reportWine": {
     "title": "Meld feil ved vinen",
@@ -4411,7 +4526,9 @@
       "myRating": "min vurdering",
       "consumedRating": "vurdering ved uttak"
     },
-    "statisticsLink": "Samlingen din i korte trekk: Statistikk →"
+    "statisticsLink": "Samlingen din i korte trekk: Statistikk →",
+    "unconvertible_one": "Én rad manglet valutakurs og er utelatt",
+    "unconvertible_other": "{{count}} rader manglet valutakurs og er utelatt"
   },
   "imageActions": {
     "deleteTitle": "Slette bildet?",
@@ -4438,7 +4555,23 @@
     "transferHint": "Du kan også gi bort en kjeller helt. Med «Gjør til eier» overføres den, med flasker og reoler, til den personen. Du beholder tilgangen til å redigere, men du kan ikke ta kjelleren tilbake.",
     "transferWarning": "Du kan ikke angre dette selv. Etterpå er det bare den nye eieren som kan overføre den tilbake. Eksporter en kopi først hvis du vil ha din egen oversikt over kjelleren.",
     "transferExportLink": "Eksporter kjelleren",
-    "transferCancel": "Avbryt"
+    "transferCancel": "Avbryt",
+    "title": "Del «{{name}}»",
+    "addByEmail": "Legg til en person med e-post",
+    "add": "Legg til",
+    "adding": "Legger til …",
+    "added": "Medlemmet er lagt til.",
+    "invited": "Invitasjonen er sendt til {{email}}. Kjelleren blir delt når personen blir med i Cellarion.",
+    "addFailed": "Kunne ikke legge til personen.",
+    "roleFailed": "Kunne ikke endre rollen.",
+    "removeFailed": "Kunne ikke fjerne personen.",
+    "viewerHint": "bla gjennom flasker og reoler.",
+    "editorHint": "også legge til og fjerne flasker.",
+    "sharedWith": "Delt med",
+    "empty": "Ikke delt med noen ennå.",
+    "remove": "Fjern",
+    "removeLabel": "Fjern {{name}}",
+    "transferLabel": "Gjør {{name}} til eier av kjelleren"
   },
   "offline": {
     "bannerSavedToday": "Frakoblet: viser kjelleren slik den ble lagret kl. {{time}}",
@@ -4770,7 +4903,11 @@
     },
     "alsoIn": "Finnes også på:",
     "translatedFrom": "Oversatt fra {{language}} med KI.",
-    "readOriginal": "Les originalen"
+    "readOriginal": "Les originalen",
+    "showAllTags_one": "{{count}} emneord",
+    "showAllTags_other": "Alle {{count}} emneord",
+    "searchResults_one": "{{count}} innlegg passer til «{{query}}»",
+    "searchResults_other": "{{count}} innlegg passer til «{{query}}»"
   },
   "help": {
     "title": "Hjelp og funksjoner",
@@ -5130,7 +5267,11 @@
         "generic": "Kunne ikke lese kvitteringen akkurat nå. Prøv igjen."
       },
       "prepaymentOnOrderNote": "Dette er en kvittering for forskuddsbetaling. Vinen er betalt, men ikke utlevert ennå, så den kommer inn som bestilt. Når du henter den, merker du flaskene som levert i stedet for å importere salgskvitteringen også.",
-      "proformaOnOrderNote": "Dette er en proformafaktura. Vinen er bestilt, men ikke levert, så den kommer inn som bestilt. Når den kommer, merker du flaskene som levert i stedet for å importere den endelige fakturaen også."
+      "proformaOnOrderNote": "Dette er en proformafaktura. Vinen er bestilt, men ikke levert, så den kommer inn som bestilt. Når den kommer, merker du flaskene som levert i stedet for å importere den endelige fakturaen også.",
+      "summary_one": "{{count}} flaske fra {{lines}} på kvitteringen",
+      "summary_other": "{{count}} flasker fra {{lines}} på kvitteringen",
+      "lines_one": "{{count}} linje",
+      "lines_other": "{{count}} linjer"
     },
     "status": {
       "exact": "Treff",
@@ -5180,7 +5321,24 @@
       "maCaveConsumedNotImported": "Viner i filen med et tall i kolonnen {{column}}: {{n}}. Flasker du allerede har drukket, legges ikke inn i historikken, fordi filen ikke sier når de ble drukket.",
       "maCavePhotos": "Hent også inn bildene filen lenker til ({{n}}), og del dem offentlig i vinregisteret. De kopieres fra Ma Cave à Vins til flaskene dine slik du tok dem, med bakgrunnen.",
       "maCavePhotosNeedFile": "Denne lagrede importen kan ikke hente inn bildene filen lenker til ({{n}}), fordi lenkene ikke tas vare på i en lagret import. Start på nytt med filen for å hente dem inn.",
-      "maCaveNoneLeft": "Viner i filen uten flasker igjen: {{n}}. De ble ikke lagt til."
+      "maCaveNoneLeft": "Viner i filen uten flasker igjen: {{n}}. De ble ikke lagt til.",
+      "vintageMissing_one": "Én rad i filen mangler årgang. Skriv inn året der du vet det, eller la feltet stå tomt for vin uten årgang.",
+      "vintageMissing_other": "{{count}} rader i filen mangler årgang. Skriv inn året der du vet det, eller la feltet stå tomt for vin uten årgang.",
+      "extraFilesIgnored_one": "Bare den første filen ble brukt. Én annen fil ble ignorert.",
+      "extraFilesIgnored_other": "Bare den første filen ble brukt. {{count}} andre filer ble ignorert.",
+      "plocPlaced_one": "Ploc oppgir nøyaktig hvor én flaske står, i {{racks}}. Sjekk størrelsene nedenfor og importer.",
+      "plocPlaced_other": "Ploc oppgir nøyaktig hvor {{count}} flasker står, fordelt på {{racks}}. Sjekk størrelsene nedenfor og importer.",
+      "plocHistory_one": "Én flaske du allerede har drukket, blir importert til historikken med datoen sin.",
+      "plocHistory_other": "{{count}} flasker du allerede har drukket, blir importert til historikken med datoene sine.",
+      "plocExtraSlots": "«{{wine}}» har {{slots}} registrert, men bare {{stock}} på lager, så de ekstra plassene står tomme.",
+      "plocUnmatchedHistory_one": "Én oppføring i historikken viser til en vin som ikke finnes i vinfilen, og ble hoppet over.",
+      "plocUnmatchedHistory_other": "{{count}} oppføringer i historikken viser til viner som ikke finnes i vinfilen, og ble hoppet over.",
+      "bottles_one": "{{count}} flaske",
+      "bottles_other": "{{count}} flasker",
+      "racks_one": "{{count}} reol",
+      "racks_other": "{{count}} reoler",
+      "slots_one": "{{count}} plass",
+      "slots_other": "{{count}} plasser"
     },
     "ctTables": {
       "list": "List",
@@ -5303,7 +5461,11 @@
       "moduleRows": "Modulrader",
       "moduleCols": "Modulkolonner",
       "capacityLine": "= {{count}} plasser",
-      "tooSmallSuffix": " , for liten til {{count}} flasker"
+      "tooSmallSuffix": " , for liten til {{count}} flasker",
+      "modularLayout_one": "Modulær ({{count}} modul)",
+      "modularLayout_other": "Modulær ({{count}} moduler)",
+      "slotsSuffix_one": " , {{count}} plass",
+      "slotsSuffix_other": " , {{count}} plasser"
     },
     "rackAutoMap": {
       "hint": "Fant Location- og Bin-koder fra <1>CellarTracker</1>. Plasseringer der Bin-kodene følger et fast mønster, er koblet til reoler nedenfor. Sjekk målene som ble funnet, før du importerer. Flasker med Bin-koder som ikke passer med mønsteret, beholder plasseringen som tekst i stedet.",
@@ -5324,7 +5486,13 @@
       "unparsed_other": "{{count}} flasker har Bin-koder vi ikke kunne lese. De beholder plasseringen som tekst",
       "keptAsText_one": "Én flaske i {{locations}} har ikke et fast mønster i Bin-koden. Den beholder plasseringen som tekst og blir ikke plassert i en reol.",
       "keptAsText_other": "{{count}} flasker i {{locations}} har ikke et fast mønster i Bin-kodene. De beholder plasseringen som tekst og blir ikke plassert i en reol.",
-      "patternWithDetail": "{{pattern}}. {{detail}}"
+      "patternWithDetail": "{{pattern}}. {{detail}}",
+      "detectedDims_one": "{{rows}} × {{cols}} funnet ut fra {{count}} Bin-kode",
+      "detectedDims_other": "{{rows}} × {{cols}} funnet ut fra {{count}} Bin-koder",
+      "rows_one": "{{count}} rad",
+      "rows_other": "{{count}} rader",
+      "columns_one": "{{count}} kolonne",
+      "columns_other": "{{count}} kolonner"
     },
     "anchor": {
       "question": "Hvor er plass 1 i den fysiske reolen din?",
@@ -5434,7 +5602,9 @@
       "requestButton": "Be om høyere grense",
       "requesting": "Sender forespørselen …",
       "requested": "Sendt. En administrator går gjennom forespørselen.",
-      "requestError": "Kunne ikke sende forespørselen. Prøv igjen."
+      "requestError": "Kunne ikke sende forespørselen. Prøv igjen.",
+      "usage_one": "{{used}} av {{count}} KI-søk brukt i dag.",
+      "usage_other": "{{used}} av {{count}} KI-søk brukt i dag."
     },
     "progress": {
       "importing": "Importerer flasker til kjelleren …",
@@ -5480,7 +5650,11 @@
       "onOrder": "bestilt",
       "uncheckedNote": "Nye viner fra filen din som er lagt i kjelleren: {{n}}. En kurator sjekker opplysningene før andre medlemmer kan se dem.",
       "photosQueuedNote": "Bildene filen lenker til, legges til på flaskene dine ett etter ett, opptil {{n}}. Et bilde som ikke kan hentes, hoppes over.",
-      "photosNotQueuedNote": "Bilder i filen som ikke kunne hentes nå: {{n}}. Det er en grense per dag. Du kan fortsatt legge dem til på flaskene selv."
+      "photosNotQueuedNote": "Bilder i filen som ikke kunne hentes nå: {{n}}. Det er en grense per dag. Du kan fortsatt legge dem til på flaskene selv.",
+      "overflowSuffix_one": " ({{count}} på en plass ved siden av)",
+      "overflowSuffix_other": " ({{count}} på plasser ved siden av)",
+      "pendingIdentityNote_one": "Vi fikk ikke identifisert én vin i filen fullt ut. Flaskene er likevel i kjelleren din, og kuratorene våre fyller ut resten.",
+      "pendingIdentityNote_other": "Vi fikk ikke identifisert {{count}} viner i filen fullt ut. Flaskene er likevel i kjelleren din, og kuratorene våre fyller ut resten."
     },
     "search": {
       "title": "Søk i vinbiblioteket",
@@ -5641,5 +5815,45 @@
     "sectionBottom": "nederst",
     "sectionUpper": "øvre",
     "sectionLower": "nedre"
+  },
+  "volumeUnits": {
+    "litre": "l",
+    "millilitre": "ml"
+  },
+  "legalLinks": {
+    "privacy": "Personvern",
+    "terms": "Vilkår for registeret"
+  },
+  "imageCarousel": {
+    "alt": "Vinflaske",
+    "delete": "Slett bildet",
+    "report": "Rapporter bildet",
+    "previous": "Forrige bilde",
+    "next": "Neste bilde",
+    "goTo": "Gå til bilde {{n}}"
+  },
+  "cellarColor": {
+    "none": "Ingen farge",
+    "color": "Farge {{color}}"
+  },
+  "wineReference": {
+    "viewDetails": "Se opplysninger om vinen"
+  },
+  "accessDenied": {
+    "title": "Ingen tilgang",
+    "admin": "Du må være administrator for å åpne denne siden.",
+    "somm": "Du må være sommelier eller administrator for å åpne denne siden.",
+    "moderator": "Du må være moderator eller administrator for å åpne denne siden."
+  },
+  "rating": {
+    "recordedAs": "Registrert som {{scale}}",
+    "yourScale": "Skalaen din: {{scale}}",
+    "inputLabel": "Vurdering ({{min}}–{{max}})",
+    "changeScale": "Bytt vurderingsskala"
+  },
+  "ratingScales": {
+    "star": "Fem stjerner",
+    "davis": "Davis 20 poeng",
+    "parker": "Parker 100 poeng"
   }
 }
