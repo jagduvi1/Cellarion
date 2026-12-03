@@ -7,7 +7,7 @@ import Modal from './Modal';
 import { slotLabel } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
 import './AddToPickListModal.css';
-import { formatDate } from '../utils/appLocale';
+import { formatDate, formatPrice } from '../utils/appLocale';
 
 const NEW_LIST = '__new__';
 
@@ -129,7 +129,7 @@ export default function AddToPickListModal({ bottleIds: fixedIds = [], choices, 
                   b.bottleSize && b.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(b.bottleSize, t) : null,
                   b.purchaseDate ? formatDate(b.purchaseDate, { year: 'numeric', month: 'short' }) : null,
                   b.purchaseLocation || null,
-                  b.price != null && b.price !== '' ? `${b.price} ${b.currency || ''}`.trim() : null,
+                  b.price != null && b.price !== '' ? `${formatPrice(b.price)} ${b.currency || ''}`.trim() : null,
                 ].filter(Boolean).join(' · ');
                 return (
                   <li key={id}>

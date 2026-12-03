@@ -44,7 +44,7 @@ import './BottleDetail.css';
 import './CellarVintage.css';
 import { formatVintage } from '../utils/vintage';
 import { useContributionReviewed } from '../utils/contributionReview';
-import { formatDate, formatNumber } from '../utils/appLocale';
+import { formatDate, formatPrice } from '../utils/appLocale';
 
 const DrinkOneModal = lazy(() => import('../components/DrinkOneModal'));
 const AddToPickListModal = lazy(() => import('../components/AddToPickListModal'));
@@ -266,7 +266,7 @@ function CellarVintage() {
   const unplaced = bottles.filter((b) => !b.rackInfo).length;
   const totals = useMemo(() => totalsByCurrency(bottles), [bottles]);
   const totalText = totals
-    .map(({ currency, total }) => `${formatNumber(total, { maximumFractionDigits: 2 })} ${currency}`)
+    .map(({ currency, total }) => `${formatPrice(total)} ${currency}`)
     .join(' + ');
   const pricedCount = bottles.filter((b) => Number(b.price) > 0).length;
 
@@ -995,7 +995,7 @@ function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
   const slot = slotLabel(bottle.rackInfo, t);
   const facts = [
     bottle.bottleSize && bottle.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(bottle.bottleSize, t) : null,
-    filled(bottle.price) ? `${bottle.price} ${bottle.currency || ''}`.trim() : null,
+    filled(bottle.price) ? `${formatPrice(bottle.price)} ${bottle.currency || ''}`.trim() : null,
     filled(bottle.purchaseLocation) ? bottle.purchaseLocation : null,
     bottle.purchaseDate ? formatDate(bottle.purchaseDate, { year: 'numeric', month: 'short' }) : null,
   ].filter(Boolean);

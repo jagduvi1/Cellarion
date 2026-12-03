@@ -5,7 +5,7 @@ import ViewDetails from './ViewDetails';
 
 // The purchase date and the prices follow the language chosen in the app, not
 // the browser's: Bokmål in an English (US) browser writes 14.3.2024 and
-// 1 234,5, as the vintage page does for the same bottle.
+// 1 234,50, as the vintage page does for the same bottle.
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -53,5 +53,18 @@ test('the purchase date and the current release price are written in the app lan
   );
   expect(screen.getByText('14.3.2024')).toBeInTheDocument();
   // Intl separates groups with a no-break space.
-  expect(screen.getByText((_, el) => el.tagName === 'SPAN' && /^1\s234,5 NOK/.test(el.textContent))).toBeInTheDocument();
+  expect(screen.getByText((_, el) => el.tagName === 'SPAN' && /^1\s234,50 NOK/.test(el.textContent))).toBeInTheDocument();
+});
+
+test('the price paid is written in the app language too', () => {
+  render(
+    <MemoryRouter>
+      <ViewDetails
+        bottle={{ ...bottle, price: 1234.5, currency: 'NOK' }} rackInfo={null} cellarHasRacks={false} cellarId="c1" vintageProfile={null} priceHistory={[]}
+        currentRelease={null}
+        rates={{}} userCurrency="NOK" canEdit={false} hasImage={false} onEdit={vi.fn()} onRemove={vi.fn()} onReportWine={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText((_, el) => el.classList?.contains('bd-detail-value') && /^1\s234,50 NOK/.test(el.textContent))).toBeInTheDocument();
 });
