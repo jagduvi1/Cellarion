@@ -376,6 +376,22 @@
   color: var(--color-text);
 }
 
+/* The picture and the name open the bottle's page. */
+.slot-detail-img-link {
+  display: block;
+  flex-shrink: 0;
+}
+
+.slot-detail-name-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.slot-detail-name-link:hover,
+.slot-detail-name-link:focus-visible {
+  text-decoration: underline;
+}
+
 .slot-detail-producer {
   margin: 0 0 0.25rem 0;
   font-size: 0.8rem;
