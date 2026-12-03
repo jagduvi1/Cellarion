@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import i18n from 'i18next';
-import { appLocale, formatDate, formatTime, formatDateTime, formatNumber } from './appLocale';
+import { appLocale, formatDate, formatTime, formatDateTime, formatNumber, formatPrice } from './appLocale';
 
 const MARCH_14 = new Date(Date.UTC(2024, 2, 14, 15, 7, 9));
 const UTC = { timeZone: 'UTC' };
@@ -107,5 +107,21 @@ describe('formatNumber', () => {
     expect(formatNumber(null)).toBe('');
     expect(formatNumber(undefined)).toBe('');
     expect(formatNumber(0, {}, 'nb')).toBe('0');
+  });
+});
+
+describe('formatPrice', () => {
+  test.each([
+    [1234.5, '1 234,50'],
+    [850, '850'],
+    [25.9, '25,90'],
+    [1234.567, '1 234,57'],
+    ['149.00', '149'],
+  ])('%s is written as %s', (value, written) => {
+    expect(formatPrice(value, {}, 'nb').replace(/\s/g, ' ')).toBe(written);
+  });
+
+  test('follows the locale', () => {
+    expect(formatPrice(1234.5, {}, 'en-US')).toBe('1,234.50');
   });
 });

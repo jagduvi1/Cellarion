@@ -90,3 +90,12 @@ export function formatNumber(value, options = {}, locale = appLocale()) {
   if (value === null || value === undefined) return '';
   return formatter(Intl.NumberFormat, locale, options).format(value);
 }
+
+// Øre when there are any, none on a whole amount: 1 234,50 and 850, not
+// 1 234,5 or 850,00. A browser without trailingZeroDisplay writes 850,00.
+const PRICE = { minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: 'stripIfInteger' };
+
+/** An amount of money without its currency, in the app's locale: 1 234,50, 850. */
+export function formatPrice(value, options = {}, locale = appLocale()) {
+  return formatNumber(value, { ...PRICE, ...options }, locale);
+}

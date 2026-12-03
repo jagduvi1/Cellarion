@@ -27,7 +27,7 @@ import { markNotWine } from '../../api/wines';
 import { formatVintage } from '../../utils/vintage';
 import { wallWords } from '../../utils/slotLabel';
 import { useContributionReviewed } from '../../utils/contributionReview';
-import { formatDate, formatNumber } from '../../utils/appLocale';
+import { formatDate, formatPrice } from '../../utils/appLocale';
 
 function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null }) {
   const { t } = useTranslation();
@@ -156,14 +156,14 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
           <div className="bd-detail-item">
             <span className="bd-detail-label">{t('bottleDetail.pricePaid')}</span>
             <span className="bd-detail-value">
-              {bottle.price} {bottle.currency}
+              {formatPrice(bottle.price)} {bottle.currency}
               {(() => {
                 const c = convertAmountHistorical(bottle.price, bottle.currency, userCurrency, bottle.priceCurrencyRates, rates);
                 return c !== null ? (
                   <span
                     className="bd-detail-converted"
                     title={t('bottleDetail.priceAtEntryTooltip')}
-                  > &asymp; {formatNumber(c)} {userCurrency}</span>
+                  > &asymp; {formatPrice(c)} {userCurrency}</span>
                 ) : null;
               })()}
             </span>
@@ -173,14 +173,14 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
           <div className="bd-detail-item">
             <span className="bd-detail-label">{t('bottleDetail.currentRelease', 'Current release')}</span>
             <span className="bd-detail-value">
-              {formatNumber(currentRelease.medianPrice)} {currentRelease.currency}
+              {formatPrice(currentRelease.medianPrice)} {currentRelease.currency}
               {currentRelease.vintage && (
                 <span className="bd-detail-converted"> &middot; {formatVintage(currentRelease.vintage, t)}</span>
               )}
               {(() => {
                 const c = convertAmountHistorical(currentRelease.medianPrice, currentRelease.currency, userCurrency, null, rates);
                 return c !== null ? (
-                  <span className="bd-detail-converted"> &asymp; {formatNumber(c)} {userCurrency}</span>
+                  <span className="bd-detail-converted"> &asymp; {formatPrice(c)} {userCurrency}</span>
                 ) : null;
               })()}
               {/* The % delta only shows at 'firm' confidence (≥3 owners) — a
