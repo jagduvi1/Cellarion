@@ -6,8 +6,10 @@ import './PrivacyPolicy.css';
 // Registry Data Terms. The code is AGPL; the shared registry is a database
 // with two layers. The open layer (each wine's identity, its description and
 // its published public values) is open data under the ODbL; the rest (drink
-// windows, structured tasting profiles, sommelier notes, ratings, images) is
-// not. This page says so in plain language: house rules for an open-source
+// windows, structured tasting profiles, sommelier notes, ratings) is not.
+// Label photos sit between: not open data, but an app may show a wine's photo
+// next to that wine, credited, because members gave them to be published as
+// part of the registry. This page says so in plain language: house rules for an open-source
 // project, not a contract drafted by counsel. The mechanics it describes
 // (per-reader budgets, terms-bound keys) are what actually holds. Reuses the
 // privacy page's layout so the two legal pages read as one set.
@@ -48,7 +50,7 @@ function RegistryTerms() {
           <li>Quote and cite individual wines, with a link to their page on cellarion.app, in articles, forums, and answers an AI assistant gives on your behalf.</li>
           <li>Export your own cellar, including the identity of the wines in it, in any format the app offers. That is your data and it always leaves with you.</li>
           <li>Connect a self-hosted Cellarion to the registry with a Registry Bridge key, look up the wines your users add, and cache those wines locally for that installation.</li>
-          <li>Build an app or a service on the registry with a Registry API app key: look up the wines your users add, store them, and show them, under the open licence in section 2.</li>
+          <li>Build an app or a service on the registry with a Registry API app key: look up the wines your users add, store them, and show them and their photos, as section 2 sets out.</li>
           <li>Crawl the public wine pages as a search engine or an AI developer, following robots.txt, to index them and to let your models learn from what they show.</li>
         </ul>
 
@@ -64,7 +66,8 @@ function RegistryTerms() {
           <li><strong>Attribution:</strong> where you use it publicly, show &ldquo;Wine data from the Cellarion registry (cellarion.app), ODbL&rdquo;. Where you show a single wine and have room for a link, link it to its page on cellarion.app.</li>
           <li><strong>Share-alike:</strong> if you publicly use an adapted version of the open layer, or a database built from it, you share that database under the ODbL too.</li>
           <li><strong>LWIN codes</strong> that come with a wine are published by Liv-ex under <a href="https://www.liv-ex.com/lwin-creative-commons-licence/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. They stay under that licence: credit Liv-ex when you use them.</li>
-          <li><strong>Not in the open layer:</strong> drink windows, structured tasting profiles (body, tannin, flavours, food pairings), sommelier notes, community ratings, label images, and the registry's internal records. They stay under the rest of these terms.</li>
+          <li><strong>Not in the open layer:</strong> drink windows, structured tasting profiles (body, tannin, flavours, food pairings), sommelier notes, community ratings, and the registry's internal records. They stay under the rest of these terms. Label photos have a rule of their own, below.</li>
+          <li><strong>Label photos</strong> are not open data, but you may show them. Where a wine comes with a photo, you may display it next to that wine, loaded from cellarion.app or kept for that purpose, with the credit &ldquo;Photo: Cellarion registry&rdquo;. Do not collect the photos into a set of your own, or show them apart from their wine. A photo shows the producer's label, whose design and marks belong to the producer.</li>
         </ul>
         <p>
           The licences say what you may do with the open layer once you have it. Section 4 says
@@ -75,7 +78,7 @@ function RegistryTerms() {
         <h2>3. What you may not do</h2>
         <ul>
           <li>Copy the registry, or a substantial part of it, to keep or republish it, by any means: crawling the wine pages, paging the API or the taxonomy listings, walking the similar-wines graph, scripting the MCP endpoints, or pooling keys or accounts. Two things are not copying in this sense: crawling the public pages to index them or to train a model (section 1), and keeping and sharing the open layer under its licence (section 2) after fetching it within the limits.</li>
-          <li>Mirror, redistribute, sell or sublicense registry content outside the open layer, or build another database, product or dataset from it.</li>
+          <li>Mirror, redistribute, sell or sublicense registry content outside the open layer, apart from showing photos as section 2 allows, or build another database, product or dataset from it.</li>
           <li>Use the API, the Registry API, the MCP endpoints, a key or a member account to gather training or evaluation material for machine-learning models. They are for answering people's questions about wine and for the wines your users add.</li>
           <li>Circumvent reading budgets, rate limits, key quotas or the distinction between what anonymous and signed-in readers receive.</li>
         </ul>
@@ -110,7 +113,7 @@ function RegistryTerms() {
           database right under Directive 96/9/EC on the registry as a whole, reflecting the
           substantial investment in obtaining, verifying and presenting its contents. The
           registry also contains marker entries that identify copies. We reserve these rights,
-          except as the open layer is licensed in section 2.
+          except as section 2 licenses the open layer and lets photos be shown.
         </p>
 
         <h2>7. Enforcement</h2>
