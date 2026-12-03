@@ -7,6 +7,8 @@ const Region = require('../models/Region');
 const Grape = require('../models/Grape');
 const Discussion = require('../models/Discussion');
 const { rateLimitKey } = require('../utils/clientIp');
+const { siteBaseUrl } = require('../utils/siteUrl');
+const { registryCopyFilter } = require('../services/registryCopy');
 const { countWinesBy } = require('./taxonomy');
 
 /**
@@ -29,7 +31,7 @@ const WINE_TYPES = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'
 const { MIN_WINES } = require('../config/taxonomyPages');
 const { FRONT_PAGE_LANGUAGES } = require('../config/languages');
 
-const SITE_URL = process.env.FRONTEND_URL || 'https://cellarion.app';
+const SITE_URL = siteBaseUrl();
 
 // sitemaps.org allows 50,000 URLs (and 50 MB) per file; stay well under.
 const URLS_PER_FILE = 40000;
@@ -42,11 +44,14 @@ const URLS_PER_FILE = 40000;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const CACHE_MAX_CHARS = 16 * 1024 * 1024;
 
-// The rows the public pages serve (routes/og/wine.js): a quarantined non-wine or a
-// half-identified wine — every private draft is one (draft ⇒ pendingIdentity)
-// — is a 404 there. Canaries ARE listed: their pages carry noindex, and being
-// on every path a copier walks is what they are for (models/WineDefinition).
-const WINE_FILTER = { nonWine: { $ne: true }, pendingIdentity: { $ne: true } };
+// The rows the public pages serve as their own (routes/og/wine.js): a
+// quarantined non-wine or a half-identified wine — every private draft is one
+// (draft ⇒ pendingIdentity) — is a 404 there. Canaries ARE listed: their pages
+// carry noindex, and being on every path a copier walks is what they are for
+// (models/WineDefinition). A self-hosted install's copies of shared-registry
+// wines are left out: their pages name the registry's page as canonical
+// (services/registryCopy), so listing them would offer a duplicate.
+const WINE_FILTER = { nonWine: { $ne: true }, pendingIdentity: { $ne: true }, $nor: [registryCopyFilter()] };
 // Locked threads take no replies; they stay out, as before.
 const DISCUSSION_FILTER = { isLocked: { $ne: true } };
 
@@ -260,3 +265,4 @@ function createSitemapRouter({
 
 module.exports = createSitemapRouter();
 module.exports.createSitemapRouter = createSitemapRouter;
+module.exports.WINE_FILTER = WINE_FILTER;

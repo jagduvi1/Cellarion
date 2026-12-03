@@ -6,6 +6,7 @@ const { recordRead, readerFor } = require('../../services/registryReadTracker');
 const { publicProfileSummary } = require('../../services/registryTiering');
 const { servingAdvice, servingSentence } = require('../../utils/servingUtils');
 const { buildWinePageContext } = require('../../services/winePageContext');
+const { registryPageUrl } = require('../../services/registryCopy');
 const { fromNormalized } = require('../../utils/ratingUtils');
 const { isValidId } = require('../../utils/validation');
 const { SITE_URL, API_URL, esc, serializeJsonLd, ogLimiter } = require('./shared');
@@ -35,7 +36,7 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
 
     const wine = await WineDefinition.findOne(filter)
       .populate(['country', 'region', 'grapes'])
-      .select('name producer slug country region appellation classification grapes type image communityRating canary aiProfile')
+      .select('name producer slug country region appellation classification grapes type image communityRating canary aiProfile registryId registrySlug registryRemovedAt')
       .lean();
 
     if (!wine) {
@@ -99,6 +100,11 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
       description = (lastSpace > 100 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:]+$/, '') + '…';
     }
     const pageUrl = `${SITE_URL}/wines/${slugOrId}`;
+    // On a self-hosted install, a copy of a shared-registry wine names the
+    // registry's page as the original, so search engines index that page and
+    // not one duplicate per install (services/registryCopy). Every other wine
+    // is its own original.
+    const canonicalUrl = registryPageUrl(wine) || pageUrl;
     // wine.image may be a bare filename, an /api/ path, or (legacy admin data)
     // an already-absolute URL — the last must not get API_URL prepended.
     const imageUrl = !wine.image
@@ -179,7 +185,7 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
           description,
           brand: { '@type': 'Brand', name: wine.producer },
           image: imageUrl,
-          url: pageUrl,
+          url: canonicalUrl,
           category: wine.type ? `${wine.type} wine` : 'wine',
           aggregateRating: {
             '@type': 'AggregateRating',
@@ -192,7 +198,7 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
           '@type': 'WebPage',
           name: wine.name,
           description,
-          url: pageUrl
+          url: canonicalUrl
         };
 
     const graph = [
@@ -249,13 +255,13 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
   <meta property="og:title" content="${esc(pageTitle)}" />
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:image" content="${esc(imageUrl)}" />
-  <meta property="og:url" content="${esc(pageUrl)}" />
+  <meta property="og:url" content="${esc(canonicalUrl)}" />
   <meta property="og:site_name" content="Cellarion" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(pageTitle)}" />
   <meta name="twitter:description" content="${esc(description)}" />
   <meta name="twitter:image" content="${esc(imageUrl)}" />
-  <link rel="canonical" href="${esc(pageUrl)}" />
+  <link rel="canonical" href="${esc(canonicalUrl)}" />
   <script type="application/ld+json">${serializeJsonLd(jsonLd)}</script>
   ${wine.canary === true ? '<meta name="robots" content="noindex, nofollow" />' : ''}
 </head>

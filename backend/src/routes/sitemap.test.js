@@ -4,7 +4,10 @@
  * half of the public wine pages were never offered to search engines.
  *
  * Pinned here: the index lists one part per 40,000 (here: per 2) rows; every
- * wine the public page serves is listed, nothing it hides is; paging is by
+ * wine the public page serves is listed, nothing it hides is, and a
+ * self-hosted install's copies of shared-registry wines are not (their pages
+ * name the registry's page as canonical — the real query is pinned on MongoDB
+ * in services/registryCopy.mongo.test.js); paging is by
  * _id; the taxonomy threshold; URL encoding + XML escaping; unknown parts are
  * a no-store 404; the cache, its size cap and single-flight builds.
  */
@@ -31,6 +34,13 @@ const { countWinesBy } = require('./taxonomy');
 const { createSitemapRouter } = require('./sitemap');
 
 const SITE = 'https://cellarion.test';
+// What the public wine pages serve as their own: no quarantined or
+// half-identified wine, and no copy of a shared-registry wine.
+const SERVED = {
+  nonWine: { $ne: true },
+  pendingIdentity: { $ne: true },
+  $nor: [{ registryId: { $exists: true, $ne: null }, registryRemovedAt: null }],
+};
 const oid = (n) => new mongoose.Types.ObjectId(n.toString(16).padStart(24, '0'));
 
 // A chainable query over `rows`, honouring sort({_id:1}) / skip / limit, and
@@ -122,9 +132,9 @@ describe('the index', () => {
     ]);
   });
 
-  test('counts only what the public pages serve', async () => {
+  test('counts only what the public pages serve as their own', async () => {
     await get();
-    expect(WineDefinition.countDocuments).toHaveBeenCalledWith({ nonWine: { $ne: true }, pendingIdentity: { $ne: true } });
+    expect(WineDefinition.countDocuments).toHaveBeenCalledWith(SERVED);
     expect(Discussion.countDocuments).toHaveBeenCalledWith({ isLocked: { $ne: true } });
   });
 
@@ -152,7 +162,8 @@ describe('wine parts', () => {
       `${SITE}/wines/wine-5`,
     ]);
     const q = calls.wines[1];
-    expect(q).toMatchObject({ sort: { _id: 1 }, skip: 2, limit: 2, filter: { nonWine: { $ne: true }, pendingIdentity: { $ne: true } } });
+    expect(q).toMatchObject({ sort: { _id: 1 }, skip: 2, limit: 2 });
+    expect(q.filter).toEqual(SERVED);
   });
 
   test('the lastmod is the wine\'s last update', async () => {
