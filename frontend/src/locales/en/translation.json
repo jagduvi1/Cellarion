@@ -2123,7 +2123,15 @@
       "peakUntil": "peak until",
       "notes": "notes",
       "barcode": "barcode",
-      "expectedArrival": "expected arrival"
+      "expectedArrival": "expected arrival",
+      "vintage": "vintage",
+      "bottleSize": "bottle size",
+      "location": "location",
+      "occasion": "occasion",
+      "rating": "rating",
+      "ratingScale": "rating scale",
+      "consumedRating": "rating when drunk",
+      "consumedNote": "note when drunk"
     }
   },
   "roles": {
