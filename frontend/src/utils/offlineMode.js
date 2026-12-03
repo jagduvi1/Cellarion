@@ -28,12 +28,23 @@ function readPref() {
   try { return localStorage.getItem(PREF_KEY); } catch { return null; }
 }
 
+// The installed app is running right now: a standalone window, the iOS home
+// screen app, or the Android app on its first page load. Unlike
+// isStandaloneApp() it remembers nothing, so a browser tab on a device that
+// also has the app installed answers no.
+export function isRunningInstalled() {
+  try {
+    return Boolean(window.matchMedia?.('(display-mode: standalone)').matches
+      || window.navigator.standalone === true                         // iOS home screen
+      || document.referrer.startsWith('android-app://'));             // Android TWA
+  } catch {
+    return false;
+  }
+}
+
 export function isStandaloneApp() {
   try {
-    const now = window.matchMedia?.('(display-mode: standalone)').matches
-      || window.navigator.standalone === true                         // iOS home screen
-      || document.referrer.startsWith('android-app://');              // Android TWA
-    if (now) {
+    if (isRunningInstalled()) {
       try { localStorage.setItem(INSTALLED_KEY, '1'); } catch { /* noop */ }
       return true;
     }
