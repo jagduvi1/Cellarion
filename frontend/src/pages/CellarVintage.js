@@ -458,7 +458,14 @@ function CellarVintage() {
     </span>
   );
 
-  const moreMenu = (where) => hasMore && (
+  // On the phone bar, Add sits in the ⋮ menu (as on the bottle page), so
+  // Drink, Edit vintage and ⋮ fit on one line; the header keeps its button.
+  const barAddItem = canAdd && (
+    <button type="button" className="bd-overflow-item" role="menuitem" onClick={openAdd}>
+      <span aria-hidden="true">➕</span> {t('cellarVintageBeta.add', 'Add bottle')}
+    </button>
+  );
+  const moreMenu = (where) => (hasMore || (where === 'bar' && canAdd)) && (
     <div className={`bd-overflow-wrap${where === 'bar' ? ' bd-overflow-wrap--mobile' : ''}`}>
       <button
         type="button"
@@ -473,7 +480,7 @@ function CellarVintage() {
       {moreOpen === where && (
         <>
           <div className="bd-overflow-backdrop" onClick={() => setMoreOpen(null)} aria-hidden="true" />
-          <div className={`bd-overflow-menu${where === 'bar' ? ' bd-overflow-menu--up' : ''}`} role="menu">{moreItems}</div>
+          <div className={`bd-overflow-menu${where === 'bar' ? ' bd-overflow-menu--up' : ''}`} role="menu">{where === 'bar' && barAddItem}{moreItems}</div>
         </>
       )}
     </div>
@@ -883,11 +890,6 @@ function CellarVintage() {
           {canEditVintage && (
             <button type="button" className="bd-mobile-action-btn bd-mobile-action-edit" onClick={() => setModal('edit')}>
               {t('cellarVintageBeta.editVintage', 'Edit vintage')}
-            </button>
-          )}
-          {canAdd && (
-            <button type="button" className="bd-mobile-action-btn bd-mobile-action-open" onClick={openAdd}>
-              <span aria-hidden="true">➕</span> {t('cellarVintageBeta.addShort', 'Add')}
             </button>
           )}
           {moreMenu('bar')}
