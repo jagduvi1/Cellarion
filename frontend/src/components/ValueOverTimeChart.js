@@ -10,11 +10,13 @@ import {
 } from 'recharts';
 
 import { SERIES_COLORS as CELLAR_COLORS } from '../utils/chartColors';
+import { formatDate } from '../utils/appLocale';
 
-function formatDateLabel(dateStr) {
+// "2024-03" or "2024-03-14" as the month and year in the app's language: "Mar 2024", "mars 2024".
+// Read in UTC, so the label is the month written, wherever the browser is.
+export function formatDateLabel(dateStr) {
   const [y, m] = dateStr.split('-');
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${months[parseInt(m, 10) - 1]} '${y.slice(2)}`;
+  return formatDate(new Date(Date.UTC(Number(y), Number(m) - 1, 1)), { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function formatCurrencyValue(amount, currency) {
