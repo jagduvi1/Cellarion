@@ -81,7 +81,7 @@ describe('AddBottle — shared-registry results (Registry Bridge)', () => {
     expect(screen.getByText('Salmos')).toBeInTheDocument();
     expect(screen.getByText('addBottle.registryBadge')).toBeInTheDocument();
     expect(screen.getByText('Spain')).toBeInTheDocument();
-    expect(screen.getByText('• Catalonia')).toBeInTheDocument();
+    expect(screen.getByText('Catalonia')).toBeInTheDocument();
     expect(screen.getByText('Cariñena, Syrah')).toBeInTheDocument();
   });
 
