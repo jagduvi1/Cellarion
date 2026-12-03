@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 
 import { SERIES_COLORS as CELLAR_COLORS } from '../utils/chartColors';
-import { formatDate } from '../utils/appLocale';
+import { formatDate, formatNumber } from '../utils/appLocale';
 
 // "2024-03" or "2024-03-14" as the month and year in the app's language: "Mar 2024", "mars 2024".
 // Read in UTC, so the label is the month written, wherever the browser is.
@@ -22,13 +22,13 @@ export function formatDateLabel(dateStr) {
 function formatCurrencyValue(amount, currency) {
   if (amount == null) return '';
   try {
-    return new Intl.NumberFormat(undefined, {
+    return formatNumber(amount, {
       style: 'currency',
       currency,
       maximumFractionDigits: 0,
-    }).format(amount);
+    });
   } catch {
-    return `${currency} ${Math.round(amount).toLocaleString()}`;
+    return `${currency} ${formatNumber(Math.round(amount))}`;
   }
 }
 

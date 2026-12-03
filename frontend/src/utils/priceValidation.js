@@ -16,6 +16,7 @@ export const ABSOLUTE_CAP = {
   DKK: 350000,
   JPY: 7500000,
 };
+import { formatNumber } from './appLocale';
 
 export const USER_MEDIAN_MULTIPLE   = 50;
 export const MARKET_MEDIAN_MULTIPLE = 5;
@@ -93,7 +94,7 @@ export function validatePriceSanity({
  * messages translate. Keep the wording here close to the en.json copy.
  */
 export function describePriceWarning(w) {
-  const fmt = (n) => Number(n).toLocaleString();
+  const fmt = (n) => formatNumber(Number(n));
   const { code, context: c = {} } = w;
   switch (code) {
     case 'absoluteCap':

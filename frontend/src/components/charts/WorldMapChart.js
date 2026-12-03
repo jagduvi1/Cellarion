@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ComposableMap, Geographies, Geography } from 'react-simple-maps';
 import worldData from 'world-atlas/countries-110m.json';
 import { NUM_TO_A2 } from '../../utils/isoCountryCodes';
+import { formatNumber } from '../../utils/appLocale';
 
 function getCountryFill(count, maxCount) {
   if (!count || count === 0) return '#161f1c';
@@ -92,7 +93,7 @@ function WorldMapChart({ byCountry }) {
         <div className="worldmap-legend-scale">
           <span>1</span>
           <div className="worldmap-legend-gradient" />
-          <span>{maxCount.toLocaleString()}</span>
+          <span>{formatNumber(maxCount)}</span>
           <span className="worldmap-legend-unit">{t('statistics.worldMap.legendUnit')}</span>
         </div>
         {unmappedCount > 0 && (

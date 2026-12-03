@@ -10,6 +10,7 @@ import timeAgo from '../utils/timeAgo';
 import { lazy } from '../utils/lazyWithReload';
 import './ReviewCard.css';
 import { formatVintage } from '../utils/vintage';
+import { formatDate } from '../utils/appLocale';
 
 const ReviewForm = lazy(() => import('./ReviewForm'));
 
@@ -110,7 +111,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
           {review.visibility === 'private' && (
             <span className="review-card__private-badge">{t('reviews.privateBadge', 'Private')}</span>
           )}
-          <span className="review-card__time" title={new Date(review.createdAt).toLocaleDateString()}>
+          <span className="review-card__time" title={formatDate(review.createdAt)}>
             {timeAgo(review.createdAt)}
           </span>
         </div>

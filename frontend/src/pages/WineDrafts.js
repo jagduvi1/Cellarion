@@ -7,6 +7,7 @@ import { publishDraft, attachDraft, matchToWine } from '../utils/draftPublish';
 import SimilarWinesModal from '../components/SimilarWinesModal';
 import DraftWineEditModal from '../components/DraftWineEditModal';
 import './WineDrafts.css';
+import { formatDate } from '../utils/appLocale';
 
 /**
  * My private draft wines: every wine the user
@@ -214,7 +215,7 @@ function WineDrafts() {
                     <div className="wine-draft-meta">
                       {t('draftWine.bottleCount', '{{count}} bottles', { count: d.bottleCount || 0 })}
                       {d.recentlyDeletedCount > 0 && ` · ${t('draftWine.recentlyDeleted', { count: d.recentlyDeletedCount, defaultValue: '{{count}} in Recently deleted' })}`}
-                      {d.draftExpiresAt && !(d.recentlyDeletedCount > 0 && !d.bottleCount) && ` · ${d.bottleCount ? t('draftWine.autoPublishes', 'publishes by itself on {{date}}', { date: new Date(d.draftExpiresAt).toLocaleDateString() }) : t('draftWine.expires', 'expires {{date}}', { date: new Date(d.draftExpiresAt).toLocaleDateString() })}`}
+                      {d.draftExpiresAt && !(d.recentlyDeletedCount > 0 && !d.bottleCount) && ` · ${d.bottleCount ? t('draftWine.autoPublishes', 'publishes by itself on {{date}}', { date: formatDate(d.draftExpiresAt) }) : t('draftWine.expires', 'expires {{date}}', { date: formatDate(d.draftExpiresAt) })}`}
                     </div>
                     {state && <div className={`wine-draft-state wine-draft-state--${state.status}`}>{state.message}</div>}
                   </div>

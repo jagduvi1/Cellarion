@@ -7,6 +7,7 @@ import { markBlogSeen } from '../hooks/useUnreadBlog';
 import SEOHead from '../components/SEOHead';
 import SITE_URL from '../config/siteUrl';
 import './Blog.css';
+import { formatDate } from '../utils/appLocale';
 
 // The blog carries 86 tags. Rendering them all put every post below the fold on
 // a phone — you scrolled past the entire filter to reach the thing you came
@@ -148,13 +149,6 @@ function Blog() {
   // query value would highlight nothing for `?tag=Feature`.
   const activeStored = matchedTag(tags, activeTag);
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      year: 'numeric', month: 'long', day: 'numeric'
-    });
-  };
-
   const blogJsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -271,7 +265,7 @@ function Blog() {
                   )}
                   <div className="blog-card-body">
                     <div className="blog-card-meta">
-                      <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
+                      <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, { year: 'numeric', month: 'long', day: 'numeric' })}</time>
                       {post.author && <span className="blog-card-author">{post.author.username}</span>}
                     </div>
                     <h2 className="blog-card-title">{post.title}</h2>

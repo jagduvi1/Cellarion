@@ -8,6 +8,7 @@ import WineListMenu from '../components/WineListMenu';
 import IntegerField from '../components/IntegerField';
 import './WineListEditor.css';
 import { formatVintage } from '../utils/vintage';
+import { formatNumber } from '../utils/appLocale';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -1140,7 +1141,7 @@ function WineListEditor() {
                   <p>{t('wineLists.bottlesInStock')}</p>
                 </div>
                 <div className="stat-card">
-                  <h2>{layout.currencySymbol || '$'}{stats.summary.potentialRevenue.toLocaleString()}</h2>
+                  <h2>{layout.currencySymbol || '$'}{formatNumber(stats.summary.potentialRevenue)}</h2>
                   <p>{t('wineLists.potentialRevenue')}</p>
                 </div>
                 <div className="stat-card">
