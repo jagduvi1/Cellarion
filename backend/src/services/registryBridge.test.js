@@ -201,6 +201,8 @@ describe('adoptWine', () => {
     });
     expect(doc.registrySyncedAt).toBeInstanceOf(Date);
     expect(doc).not.toHaveProperty('slug'); // hook-assigned, never copied
+    // The registry's own address, for the canonical link on the copy's page.
+    expect(doc.registrySlug).toBe('torres-salmos');
     expect(r.wine.save).toHaveBeenCalled();
     expect(WineVintageProfile.findOneAndUpdate).toHaveBeenCalledWith(
       { wineDefinition: 'new1', vintage: '2019' },
@@ -240,9 +242,23 @@ describe('adoptWine', () => {
     expect(r.ok).toBe(true);
     expect(WineDefinition).not.toHaveBeenCalled(); // no new document
     expect(twin.registryId).toBe(RID);
+    expect(twin.registrySlug).toBe('torres-salmos');
     expect(twin.image).toBe('https://cellarion.app/api/uploads/processed/x.png');
     expect(twin.aiProfile.description).toBe('My own note.');
     expect(twin.save).toHaveBeenCalled();
+  });
+
+  test('keeps the registry\'s slug only in the shape the registry makes it; anything else is null', async () => {
+    for (const slug of ['../admin', 'Torres Salmos', 'torres--salmos', '-torres', 'tôrres-salmos', 'x'.repeat(201), 42, null, undefined]) {
+      WineDefinition.mockClear();
+      client.fetchWine.mockResolvedValue(registryWine({ slug }));
+      await bridge.adoptWine(RID, USER);
+      expect([slug, WineDefinition.mock.calls[0][0].registrySlug]).toEqual([slug, null]);
+    }
+    WineDefinition.mockClear();
+    client.fetchWine.mockResolvedValue(registryWine({ slug: 'torres-salmos-2' }));
+    await bridge.adoptWine(RID, USER);
+    expect(WineDefinition.mock.calls[0][0].registrySlug).toBe('torres-salmos-2');
   });
 
   test('an unresolvable country does not stop the copy, and an unknown type is left absent', async () => {
@@ -312,6 +328,24 @@ describe('refreshHeld', () => {
     expect(local.name).toBe('My Local Name');
     expect(local.aiProfile.description).toBe('A dense Priorat.');
     expect(WineVintageProfile.findOneAndUpdate).toHaveBeenCalled();
+  });
+
+  test('the registry\'s new address after a rename arrives, even on a copy edited here', async () => {
+    WineDefinition.find.mockReturnValue({ select: () => ({ lean: () => Promise.resolve([{ _id: 'l1', registryId: RID, registrySyncedAt: new Date('2026-09-01'), createdBy: USER }]) }) });
+    client.changes.mockResolvedValue({ changed: [{ id: RID }], removed: [], checked: 1, failed: false });
+    client.fetchWine.mockResolvedValue(registryWine({ name: 'Salmos Priorat', slug: 'torres-salmos-priorat' }));
+    const local = { _id: 'l1', name: 'My Local Name', registrySlug: 'torres-salmos', createdBy: USER, registrySyncedAt: new Date('2026-09-01'), updatedAt: new Date('2026-09-05'), image: null, aiProfile: { source: 'ai' }, save: jest.fn().mockResolvedValue(undefined) };
+    WineDefinition.findById.mockResolvedValue(local);
+    await bridge.refreshHeld({ now: new Date('2026-09-08') });
+    expect(local.name).toBe('My Local Name'); // the identity edited here stays
+    expect(local.registrySlug).toBe('torres-salmos-priorat'); // the registry's address follows the registry
+    expect(local.save).toHaveBeenCalled();
+  });
+
+  test('looks only at copies the registry has not removed', async () => {
+    WineDefinition.find.mockReturnValue({ select: () => ({ lean: () => Promise.resolve([]) }) });
+    await bridge.refreshHeld();
+    expect(WineDefinition.find).toHaveBeenCalledWith({ registryId: { $exists: true, $ne: null }, registryRemovedAt: null });
   });
 
   test('is a no-op when off or when nothing is held', async () => {

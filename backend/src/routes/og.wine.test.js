@@ -10,6 +10,7 @@
  */
 
 let mockWine = null;
+let mockSelected = null;
 let mockCount = 5;
 let mockProfiles = [];
 let mockRelated = { sameProducer: [], similar: [] };
@@ -25,7 +26,7 @@ function mockQuery(value) {
 
 jest.mock('../models/WineDefinition', () => ({
   findOne: jest.fn(() => {
-    const q = { populate: () => q, select: () => q, lean: () => Promise.resolve(mockWine) };
+    const q = { populate: () => q, select: (fields) => { mockSelected = fields; return q; }, lean: () => Promise.resolve(mockWine) };
     return q;
   }),
   slugFilter: (slug) => ({ slug }),
@@ -174,5 +175,57 @@ describe('GET /api/og/wines/:idOrSlug', () => {
     expect(html).toContain(`<a href="${SITE}/wines/other-house-block-cabernet">Block Cabernet</a> — Other House, Coonawarra`);
     const WineDefinition = require('../models/WineDefinition');
     for (const [filter] of WineDefinition.find.mock.calls) expect(filter.canary).toEqual({ $ne: true });
+  });
+});
+
+// A self-hosted install connected to the shared registry holds copies of the
+// registry's wines (services/registryBridge.adoptWine). Their pages must name
+// the registry's page as the original, or every public install offers search
+// engines a duplicate of it (services/registryCopy).
+describe('a copy of a shared-registry wine on a self-hosted install', () => {
+  const REGISTRY = 'https://registry.example';
+  const RID = 'b'.repeat(24);
+  const canonicalOf = (html) => html.match(/<link rel="canonical" href="([^"]*)"/)[1];
+  const ogUrlOf = (html) => html.match(/<meta property="og:url" content="([^"]*)"/)[1];
+  const jsonLdOf = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+
+  beforeEach(() => { process.env.REGISTRY_BRIDGE_URL = REGISTRY; });
+  afterEach(() => { delete process.env.REGISTRY_BRIDGE_URL; });
+
+  test('names the registry\'s page, by the slug the registry sent, as canonical, og:url and JSON-LD url', async () => {
+    mockWine = { ...wine(null), registryId: RID, registrySlug: 'example-estate-reserve-red-2', registryRemovedAt: null };
+    const html = await (await fetch(`${baseUrl}/api/og/wines/${SLUG}`)).text();
+    const registryPage = `${REGISTRY}/wines/example-estate-reserve-red-2`;
+    expect(canonicalOf(html)).toBe(registryPage);
+    expect(ogUrlOf(html)).toBe(registryPage);
+    expect(jsonLdOf(html)['@graph'][0].url).toBe(registryPage);
+    // The page itself stays the install's: its breadcrumb is local.
+    expect(jsonLdOf(html)['@graph'][1].itemListElement[2].item).toBe(`${SITE}/wines/${SLUG}`);
+    expect(html).not.toContain('noindex');
+  });
+
+  test('by the registry id when the registry sent no slug', async () => {
+    mockWine = { ...wine(null), registryId: RID, registryRemovedAt: null };
+    const html = await (await fetch(`${baseUrl}/api/og/wines/${SLUG}`)).text();
+    expect(canonicalOf(html)).toBe(`${REGISTRY}/wines/${RID}`);
+  });
+
+  test('loads the fields it decides by: a real query returns only what it selects', async () => {
+    mockWine = wine(null);
+    mockSelected = null;
+    await fetch(`${baseUrl}/api/og/wines/${SLUG}`);
+    expect(mockSelected.split(' ')).toEqual(expect.arrayContaining(['registryId', 'registrySlug', 'registryRemovedAt']));
+  });
+
+  test('a copy the registry removed, and a wine made here, are their own original', async () => {
+    mockWine = { ...wine(null), registryId: RID, registrySlug: 'example-estate-reserve-red-2', registryRemovedAt: new Date('2026-11-01') };
+    let html = await (await fetch(`${baseUrl}/api/og/wines/${SLUG}`)).text();
+    expect(canonicalOf(html)).toBe(`${SITE}/wines/${SLUG}`);
+    expect(ogUrlOf(html)).toBe(`${SITE}/wines/${SLUG}`);
+
+    mockWine = wine(null);
+    html = await (await fetch(`${baseUrl}/api/og/wines/${SLUG}`)).text();
+    expect(canonicalOf(html)).toBe(`${SITE}/wines/${SLUG}`);
+    expect(jsonLdOf(html)['@graph'][0].url).toBe(`${SITE}/wines/${SLUG}`);
   });
 });

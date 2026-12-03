@@ -174,6 +174,13 @@ users until they search.
   repeatedly gets no answer goes to the back of the queue and, after five tries, ends as
   failed. An admin can take an offer back before it is sent: it is then left out of
   "offer every wine" and can still be offered again from its page.
+- **Public pages of copies point at the registry.** An install reachable from the
+  internet serves its wines' public pages like any Cellarion. For a copy, the page
+  served to search engines names the wine's page on cellarion.app as canonical (by
+  the slug the registry last sent, kept in `registrySlug`, else by `registryId`), and
+  the install's sitemap leaves copies out. Search engines then index the registry's
+  page once, not a duplicate on every connected install. A copy the registry has
+  removed is a local wine from then on, with its own page and a place in the sitemap.
 - **No bulk download.** Nothing is copied when the key is set: registry wines appear in
   the add-bottle search straight away and a wine is copied when someone picks it. The
   Monday run only refreshes wines already copied.

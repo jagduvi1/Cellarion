@@ -519,6 +519,15 @@ const wineDefinitionSchema = new mongoose.Schema({
     index: true,
     sparse: true
   },
+  // The registry's slug for that wine, as the registry last sent it (at
+  // adoption and at every refresh). It is the address of the wine's page on
+  // the registry, which the copy's public page here names as canonical
+  // (services/registryCopy). null when the registry sent none; the page is
+  // then addressed by registryId, which the registry redirects to its slug.
+  // Absent on every row that was not adopted.
+  registrySlug: {
+    type: String
+  },
   registrySyncedAt: {
     type: Date,
     default: null
