@@ -62,6 +62,33 @@ describe('GET /api/og/developers', () => {
   });
 });
 
+// The Registry API for other apps has its own page, rendered the same way
+// from its own document (openapi/registryDocument.js).
+describe('GET /api/og/developers/registry', () => {
+  test('renders the Registry API guide and every documented operation, keyed by the app key', async () => {
+    const { buildRegistryDocument } = require('../openapi/registryDocument');
+    const res = await fetch(`${baseUrl}/api/og/developers/registry`);
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('<h1>Cellarion Registry API</h1>');
+    for (const item of Object.values(buildRegistryDocument({}).paths)) {
+      for (const op of Object.values(item)) expect(html).toContain(`id="${op.operationId}"`);
+    }
+    expect(html).toContain('App key needed');
+    expect(html).toContain('Wine data from the Cellarion registry (cellarion.app), ODbL');
+    expect(html).toContain('/api/registry/openapi.json');
+    expect(html).toMatch(/<link rel="canonical" href="https?:\/\/[^"]+\/developers\/registry"/);
+    // Each page leads to the other one.
+    expect(html).toMatch(/<a href="https?:\/\/[^"]+\/developers">/);
+    expect(html.match(/<script/g)).toHaveLength(1);
+  });
+
+  test('the Cellarion API page leads to the Registry API page', async () => {
+    const html = await (await fetch(`${baseUrl}/api/og/developers`)).text();
+    expect(html).toMatch(/<a href="https?:\/\/[^"]+\/developers\/registry">/);
+  });
+});
+
 describe('developersPageHtml', () => {
   test('points at the serving instance, not cellarion.app', () => {
     const html = developersPageHtml({ siteUrl: 'https://cellar.example.org', version: '9.9.9' });

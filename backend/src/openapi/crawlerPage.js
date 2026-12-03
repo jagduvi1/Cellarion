@@ -1,12 +1,14 @@
 /**
- * The server-rendered /developers page for crawlers and link previews
- * (routes/og/site.js → GET /api/og/developers; nginx sends bots there). People get
- * the SPA page, where Redoc renders the same OpenAPI document. Both read one
- * source: the guide is the document's info.description and the reference is
- * its operations, so the crawler copy cannot drift from the page.
+ * The server-rendered /developers and /developers/registry pages for crawlers
+ * and link previews (routes/og/site.js → GET /api/og/developers and
+ * /api/og/developers/registry; nginx sends bots there). People get the SPA
+ * page, where Redoc renders the same OpenAPI document. Both read one source:
+ * the guide is the document's info.description and the reference is its
+ * operations, so the crawler copy cannot drift from the page.
  */
 const { marked } = require('marked');
 const { buildOpenApiDocument } = require('./document');
+const { buildRegistryDocument } = require('./registryDocument');
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -18,8 +20,12 @@ const md = (text) => marked.parse(String(text || ''), { gfm: true, async: false 
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
-function scopeOf(op) {
-  const req = (op.security || []).map((s) => s.apiToken).filter(Boolean);
+// The credential an operation needs, from its own `security` or else the
+// document's: a personal token's scope, or the Registry API's app key.
+function scopeOf(op, doc) {
+  const security = op.security || doc.security || [];
+  if (security.some((s) => s.appKey)) return 'App key needed';
+  const req = security.map((s) => s.apiToken).filter(Boolean);
   if (!req.length) return 'No token needed';
   const scopes = req.flat();
   return scopes.length ? `Token scope: ${scopes.join(', ')}` : 'Any personal API token';
@@ -51,7 +57,7 @@ function operationsHtml(doc) {
     const params = (op.parameters || []).map((p) => (p.$ref ? doc.components.parameters[p.$ref.split('/').pop()] : p));
     return `<article id="${esc(op.operationId)}">
         <h3><code>${esc(method)} ${esc(path)}</code> — ${esc(op.summary)}</h3>
-        <p>${esc(scopeOf(op))}</p>
+        <p>${esc(scopeOf(op, doc))}</p>
         ${op.description ? md(op.description) : ''}
         ${params.length ? `<ul>${params.map((p) => `<li><code>${esc(p.name)}</code> (${esc(p.in)}${p.required ? ', required' : ''})${p.description ? `: ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : ''}
         ${example ? `<pre><code>${esc(example)}</code></pre>` : ''}
@@ -60,12 +66,38 @@ function operationsHtml(doc) {
     </section>`).join('\n');
 }
 
-/** The whole page for one server. */
+// The two pages: the public API for a person's own cellar, and the Registry
+// API for other apps. Each names its document's address and its heading.
+const PAGES = {
+  api: {
+    build: buildOpenApiDocument, path: '/developers', specPath: '/api/openapi.json', heading: 'Cellarion API', apiName: 'Cellarion API',
+    title: 'Cellarion API: developer guide and reference',
+    description: 'Build on your own Cellarion wine cellar data: a stable REST API with personal API tokens, a one-call inventory with ETag caching, live update events, and an OpenAPI 3.1 reference.',
+    other: { path: '/developers/registry', text: 'Building an app that needs wine data? See the Registry API.' },
+  },
+  registry: {
+    build: buildRegistryDocument, path: '/developers/registry', specPath: '/api/registry/openapi.json', heading: 'Cellarion Registry API', apiName: 'Cellarion Registry API',
+    title: 'Cellarion Registry API: wine data for your app',
+    description: 'Wine identities, descriptions and public values from the shared Cellarion registry, as open data under the ODbL, for your app: an app key, search, one wine at a time, and an OpenAPI 3.1 reference.',
+    other: { path: '/developers', text: 'Your own cellar\'s data instead? See the Cellarion API.' },
+  },
+};
+
+/** The /developers page for one server. */
 function developersPageHtml({ siteUrl, version }) {
-  const doc = buildOpenApiDocument({ version, serverUrl: siteUrl });
-  const pageUrl = `${siteUrl}/developers`;
-  const title = 'Cellarion API: developer guide and reference';
-  const description = 'Build on your own Cellarion wine cellar data: a stable REST API with personal API tokens, a one-call inventory with ETag caching, live update events, and an OpenAPI 3.1 reference.';
+  return pageHtml(PAGES.api, { siteUrl, version });
+}
+
+/** The /developers/registry page for one server. */
+function registryPageHtml({ siteUrl, version }) {
+  return pageHtml(PAGES.registry, { siteUrl, version });
+}
+
+function pageHtml(page, { siteUrl, version }) {
+  const doc = page.build({ version, serverUrl: siteUrl });
+  const pageUrl = `${siteUrl}${page.path}`;
+  const specUrl = `${siteUrl}${page.specPath}`;
+  const { title, description } = page;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -75,7 +107,7 @@ function developersPageHtml({ siteUrl, version }) {
         description,
         url: pageUrl,
         inLanguage: 'en',
-        about: { '@type': 'WebAPI', name: 'Cellarion API', documentation: pageUrl, url: `${siteUrl}/api/openapi.json` },
+        about: { '@type': 'WebAPI', name: page.apiName, documentation: pageUrl, url: specUrl },
       },
       {
         '@type': 'BreadcrumbList',
@@ -103,14 +135,15 @@ function developersPageHtml({ siteUrl, version }) {
   <meta property="og:site_name" content="Cellarion" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="${esc(pageUrl)}" />
-  <link rel="alternate" type="application/json" href="${esc(siteUrl)}/api/openapi.json" title="OpenAPI 3.1 document" />
+  <link rel="alternate" type="application/json" href="${esc(specUrl)}" title="OpenAPI 3.1 document" />
   <script type="application/ld+json">${ld}</script>
 </head>
 <body>
   <nav><a href="${esc(siteUrl)}">Cellarion</a> / Developers</nav>
   <header>
-    <h1>Cellarion API</h1>
-    <p>${esc(doc.info.summary)} Version ${esc(doc.info.version)}. <a href="${esc(siteUrl)}/api/openapi.json">Download the OpenAPI 3.1 document</a>.</p>
+    <h1>${esc(page.heading)}</h1>
+    <p>${esc(doc.info.summary)} Version ${esc(doc.info.version)}. <a href="${esc(specUrl)}">Download the OpenAPI 3.1 document</a>.</p>
+    <p><a href="${esc(siteUrl + page.other.path)}">${esc(page.other.text)}</a></p>
   </header>
   <main>
     <section id="guide">
@@ -125,4 +158,4 @@ function developersPageHtml({ siteUrl, version }) {
 </html>`;
 }
 
-module.exports = { developersPageHtml };
+module.exports = { developersPageHtml, registryPageHtml };

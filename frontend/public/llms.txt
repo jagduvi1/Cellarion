@@ -7,6 +7,7 @@
 - [Help](https://cellarion.app/help): how to track a wine collection, drink windows, racks, sharing, import/export.
 - [Connect your AI](https://cellarion.app/connect-ai): set-up instructions for Claude, ChatGPT, VS Code, Cursor, Gemini CLI and any other MCP client.
 - [Developers](https://cellarion.app/developers): the REST API for your own cellar data: personal API tokens, a one-call inventory with ETag caching, live update events, and the OpenAPI 3.1 reference (https://cellarion.app/api/openapi.json).
+- [Registry API](https://cellarion.app/developers/registry): wine data from the shared registry for other apps, with an app key: wine identities, descriptions and public values as open data under the ODbL, and the OpenAPI 3.1 reference (https://cellarion.app/api/registry/openapi.json).
 - [Blog](https://cellarion.app/blog): guides on wine storage, ageing, drink windows, and cellar management.
 - [Community](https://cellarion.app/community): discussions among wine collectors and enthusiasts.
 

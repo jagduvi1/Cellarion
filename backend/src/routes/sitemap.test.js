@@ -207,6 +207,7 @@ describe('the pages part', () => {
       `${SITE}/blog`,
       `${SITE}/community/discussions`,
       `${SITE}/developers`,
+      `${SITE}/developers/registry`,
       `${SITE}/blog/offline-mode`,
       `${SITE}/countries/italy`,
       `${SITE}/regions/piemonte`,

@@ -388,8 +388,10 @@ app.use('/api/uploads', uploadsGuard, express.static('/app/uploads', { setHeader
 
 // Routes
 app.use('/api/health', healthRoute);
-// The public API contract (openapi/document.js), for /developers and tools.
+// The public API contract (openapi/document.js), for /developers and tools,
+// and the Registry API's (openapi/registryDocument.js), for /developers/registry.
 app.use('/api/openapi.json', openapiRoute);
+app.use('/api/registry/openapi.json', openapiRoute.registryDocumentRoute);
 app.use('/api/site', siteRoute);
 app.use('/api/auth', authRoute);
 // SSO / OAuth endpoints (Google) live under the same /api/auth prefix. Mounted

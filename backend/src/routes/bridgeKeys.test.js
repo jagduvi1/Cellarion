@@ -177,7 +177,7 @@ describe('POST /api/bridge/keys for an app', () => {
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body).toMatchObject({ kind: 'app', appUrl: 'https://tasting.example/', name: 'Tasting app' });
-    expect(body.api).toEqual({ baseUrl: expect.stringMatching(/\/api\/registry\/v1$/), docs: expect.stringMatching(/\/developers$/) });
+    expect(body.api).toEqual({ baseUrl: expect.stringMatching(/\/api\/registry\/v1$/), docs: expect.stringMatching(/\/developers\/registry$/) });
     expect(body).not.toHaveProperty('env');
     expect(BridgeKey.create.mock.calls[0][0]).toMatchObject({ kind: 'app', appUrl: 'https://tasting.example/' });
     expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'bridge.key.created', { type: 'bridgeKey', id: 'k3' }, expect.objectContaining({ kind: 'app' }));

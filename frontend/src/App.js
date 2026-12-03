@@ -498,7 +498,9 @@ function AppRoutes() {
         {/* The beginner's guide to connecting Claude — Cellar Chat points here. */}
         <Route path="/connect-ai/claude" element={<Layout><ConnectClaude /></Layout>} />
         {/* The API guide and reference — public, English only. */}
-        <Route path="/developers" element={<Layout><Developers /></Layout>} />
+        <Route path="/developers" element={<Layout><Developers key="api" /></Layout>} />
+        {/* Keyed apart so moving between the two remounts the page (Developers leaveDevelopers). */}
+        <Route path="/developers/registry" element={<Layout><Developers key="registry" page="registry" /></Layout>} />
 
         {/* Admin routes */}
         <Route
