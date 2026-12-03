@@ -753,56 +753,9 @@ async function forwardValueFor(wineId, { keyId, keyName, value, reason, evidence
   return client.forwardValue({ wineId: wine.registryId, keyName: name, value, reason, evidenceUrl, vintage });
 }
 
-// An inline photo travels with a forwarded request up to the cap a request
-// has on either side (services/accountOps MAX_IMAGE_REF_LENGTH): the label
-// is what lets a curator on cellarion.app identify the wine.
-const INLINE_REQUEST_IMAGE = /^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
-const INLINE_REQUEST_IMAGE_MAX = 500000;
-const REQUEST_IMAGE_EDGE = 1200;
-
-/**
- * The inline photo as it leaves the install: re-encoded, so nothing but the
- * pixels goes to cellarion.app — a photo posted straight to the API is stored
- * here as sent, EXIF (camera, GPS) included, and sharp drops all metadata.
- * Upright, at most REQUEST_IMAGE_EDGE px, WebP with its transparency. Null
- * when it cannot be decoded or still does not fit: the request goes without.
- */
-async function cleanRequestImage(dataUrl) {
-  return encodeRequestImage(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
-}
-
-/**
- * Image bytes as they may leave the install: the same re-encode as
- * cleanRequestImage, from a buffer. Also used for the wine picture a
- * contribution carries (services/registryContributionOps). Null when the
- * bytes cannot be decoded or do not fit.
- */
-async function encodeRequestImage(input) {
-  try {
-    const sharp = require('sharp');
-    const { MAX_PIXELS } = require('./imageSanitizer');
-    const out = await sharp(input, { limitInputPixels: MAX_PIXELS })
-      .rotate()
-      .resize({ width: REQUEST_IMAGE_EDGE, height: REQUEST_IMAGE_EDGE, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer();
-    const url = `data:image/webp;base64,${out.toString('base64')}`;
-    return url.length <= INLINE_REQUEST_IMAGE_MAX ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * A request photo as it may travel: a link as it is, an inline image within
- * the cap re-encoded (cleanRequestImage), anything else not at all.
- */
-async function outgoingRequestImage(image) {
-  const img = image ? String(image) : '';
-  if (/^https?:\/\//i.test(img)) return img;
-  if (img.length <= INLINE_REQUEST_IMAGE_MAX && INLINE_REQUEST_IMAGE.test(img)) return cleanRequestImage(img);
-  return null;
-}
+// The photo of a forwarded request leaves the install re-encoded, so nothing
+// but the pixels goes to cellarion.app (services/requestPhoto).
+const { outgoingRequestImage, encodeRequestImage } = require('./requestPhoto');
 
 /** A local wine request (a wine nobody has) → the hosted intake. */
 async function forwardRequest({ wineName, sourceUrl, sourceUrls, image, backImage, follow = false }) {

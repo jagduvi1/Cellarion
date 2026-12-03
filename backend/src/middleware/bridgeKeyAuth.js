@@ -2,8 +2,9 @@ const BridgeKey = require('../models/BridgeKey');
 const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 
-// Authenticate a Registry Bridge key (`cbr_...` bearer). Mounted ONLY on the
-// /api/bridge/v1 router — that mount is the whole audience of a bridge key.
+// Authenticate a Registry Bridge or app key (`cbr_...` bearer). Mounted ONLY
+// on the protocol router (routes/bridgeV1.js, served at /api/bridge/v1 and
+// /api/registry/v1) — that router is the whole audience of a key.
 // It never reaches requireAuth's dispatch (which recognises JWTs and `cel_`
 // tokens), so a bridge key presented anywhere else is simply a malformed
 // credential and fails there.

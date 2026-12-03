@@ -41,8 +41,8 @@ module.exports = [
     purge: (ctx) => BridgeKey.deleteMany({ user: ctx.userId }),
     exportFragment: async (ctx) => ({
       bridgeKeys: markTrunc(ctx, 'bridgeKeys', await BridgeKey.find({ user: ctx.userId })
-        .select('name prefix instanceHost termsVersion termsAcceptedAt lastUsedAt createdAt revokedAt').limit(EXPORT_MAX).lean())
-        .map(k => ({ name: k.name, prefix: k.prefix, instanceHost: k.instanceHost, termsVersion: k.termsVersion, termsAcceptedAt: k.termsAcceptedAt, lastUsedAt: k.lastUsedAt, createdAt: k.createdAt, revokedAt: k.revokedAt })),
+        .select('name kind appUrl prefix instanceHost termsVersion termsAcceptedAt lastUsedAt createdAt revokedAt').limit(EXPORT_MAX).lean())
+        .map(k => ({ name: k.name, kind: k.kind === 'app' ? 'app' : 'install', appUrl: k.appUrl || null, prefix: k.prefix, instanceHost: k.instanceHost, termsVersion: k.termsVersion, termsAcceptedAt: k.termsAcceptedAt, lastUsedAt: k.lastUsedAt, createdAt: k.createdAt, revokedAt: k.revokedAt })),
     }),
   },
   {
