@@ -2164,8 +2164,24 @@
   text-align: left;
   padding: 0;
   color: inherit;
-  font: inherit;
   transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+/* The button's own font, without overriding a size the item sets itself: the
+   legends are smaller than the text around them (0.85rem, 0.82rem, less on a
+   phone). :where() gives this no specificity, so each item's own font-size
+   wins, while it still replaces the browser's button font. With a plain
+   `font: inherit` here, a clickable legend item (a count above zero) was
+   larger than the rows beside it that are not buttons. */
+:where(.hbar-row--clickable,
+  .rating-row--clickable,
+  .drink-legend-item--clickable,
+  .donut-legend-item--clickable,
+  .vintage-bar-wrap--clickable,
+  .drink-segment--clickable,
+  .consumption-year-col--clickable,
+  .consumption-legend-item--clickable) {
+  font: inherit;
 }
 
 /* Row-shaped clickables: stretch to fill the card width */
