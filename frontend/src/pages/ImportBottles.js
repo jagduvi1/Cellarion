@@ -2426,8 +2426,7 @@ function ImportBottles() {
         <>
           <div className="done-icon done-icon-warn">!</div>
           <h2>{t('importBottles.done.partialTitle', {
-            created: formatNumber(succeeded),
-            total: formatNumber(totalRows)
+            created: formatNumber(succeeded), total: formatNumber(totalRows),
           })}</h2>
           <p className="done-subtitle done-partial-note">
             {missedCount > 0
