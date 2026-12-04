@@ -625,7 +625,9 @@
 }
 
 .room-lens-search {
-  width: 190px;
+  /* 190px at the 0.8rem below, and wider with the 16px a phone gives every
+     field (index.css), so the placeholder still fits. */
+  width: 14.85em;
   padding: 0.35rem 1.8rem 0.35rem 1.85rem;
   font-size: 0.8rem;
   color: #fff;
@@ -736,6 +738,6 @@
 
 @media (max-width: 640px) {
   .room-lens-search {
-    width: 150px;
+    width: 11.75em;
   }
 }

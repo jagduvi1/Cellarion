@@ -465,6 +465,16 @@ a:hover {
 
 /* ── Mobile overrides ── */
 @media (max-width: 768px) {
+  /* iOS zooms the page in when a field under 16px gets focus. Pages size
+     their fields with class rules that outrank the plain input rule above,
+     so on a phone the floor is set here, once, for every text field, select
+     and text area. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
   /* The one place a text role changes size on a phone. */
   :root {
     --text-h1: 600 var(--font-size-500)/1.25 var(--font-heading);
