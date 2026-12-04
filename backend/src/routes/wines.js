@@ -423,7 +423,7 @@ router.get('/', requireAuth, async (req, res) => {
     // Try Meilisearch for text queries
     if (searchTerm && searchService.getIsAvailable()) {
       try {
-        const { ids, estimatedTotalHits } = await searchService.search(searchTerm, {
+        const { ids, estimatedTotalHits } = await searchService.searchTyped(searchTerm, {
           countryId: country,
           regionId: region,
           type,

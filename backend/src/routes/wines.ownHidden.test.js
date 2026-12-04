@@ -9,6 +9,7 @@ process.env.JWT_SECRET = 'test-secret';
 jest.mock('../services/search', () => ({
   getIsAvailable: jest.fn(() => false),
   search: jest.fn(async () => ({ ids: [], estimatedTotalHits: 0 })),
+  searchTyped: jest.fn(async () => ({ ids: [], estimatedTotalHits: 0 })),
 }));
 jest.mock('../services/ownHiddenWines', () => ({ findOwnHiddenWineIds: jest.fn() }));
 jest.mock('../services/labelScan', () => ({
@@ -119,7 +120,7 @@ test("the Mongo path puts the caller's own hidden drink first, flagged nonWine",
 
 test('the Meilisearch path does the same', async () => {
   searchService.getIsAvailable.mockReturnValue(true);
-  searchService.search.mockResolvedValue({ ids: [WINE], estimatedTotalHits: 7 });
+  searchService.searchTyped.mockResolvedValue({ ids: [WINE], estimatedTotalHits: 7 });
   const { body } = await get('/api/wines?search=lager&ownHidden=1');
   expect(body.wines.map((w) => w._id)).toEqual([BEER, WINE]);
   expect(body.total).toBe(8);
@@ -138,7 +139,7 @@ test('a member\'s results carry no curation internals and no createdBy, on both 
   expect(body.wines[0].nonWine).toBe(true); // what the picker reads stays
 
   searchService.getIsAvailable.mockReturnValue(true);
-  searchService.search.mockResolvedValue({ ids: [WINE], estimatedTotalHits: 7 });
+  searchService.searchTyped.mockResolvedValue({ ids: [WINE], estimatedTotalHits: 7 });
   WineDefinition.find.mockReset();
   WineDefinition.find.mockReturnValueOnce(chain([{ ...beer(), ...internals }])).mockReturnValue(chain([{ ...wine(), ...internals }]));
   ({ body } = await get('/api/wines?search=lager&ownHidden=1'));

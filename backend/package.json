@@ -63,7 +63,7 @@
   },
   "jest": {
     "transform": {
-      "node_modules[\\\\/](?:.*[\\\\/])?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked)[\\\\/].+\\.js$": [
+      "node_modules[\\\\/](?:.*[\\\\/])?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked|meilisearch)[\\\\/].+\\.js$": [
         "babel-jest",
         {
           "plugins": [
@@ -75,7 +75,7 @@
       "\\.[jt]sx?$": "babel-jest"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!(?:.*/)?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked)/)",
+      "/node_modules/(?!(?:.*/)?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked|meilisearch)/)",
       "\\.pnp\\.[^\\/]+$"
     ]
   }

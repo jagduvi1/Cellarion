@@ -78,7 +78,7 @@ registerTool({
     }
     if (searchService.getIsAvailable()) {
       try {
-        const res = await searchService.search(args.query, { limit: REGISTRY_LIMIT });
+        const res = await searchService.searchTyped(args.query, { limit: REGISTRY_LIMIT });
         const docs = await WineDefinition.find({ _id: { $in: res.ids }, ...SEARCH_VISIBLE })
           .select(SAFE_SELECT).populate(TAXONOMY_POPULATE).lean();
         const byId = new Map(docs.map((d) => [String(d._id), d]));

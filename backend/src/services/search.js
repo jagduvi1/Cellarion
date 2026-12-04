@@ -5,6 +5,7 @@ const WineDefinition = require('../models/WineDefinition');
 const Discussion = require('../models/Discussion');
 const { visibleText } = require('../utils/sanitizeHtml');
 const { grapeSearchNames } = require('../utils/grapeDisplay');
+const { meiliSynonyms } = require('../config/searchSynonyms');
 
 const INDEX_NAME = 'wines';
 const DISCUSSIONS_INDEX_NAME = 'discussions';
@@ -46,6 +47,7 @@ async function initialize({ sync = true } = {}) {
       filterableAttributes: ['countryId', 'regionId', 'type', 'grapeIds'],
       sortableAttributes: ['name', 'producer', 'type', 'createdAt'],
       separatorTokens: ['.'],
+      synonyms: meiliSynonyms(),
       pagination: { maxTotalHits: 5000 }
     });
 
@@ -302,7 +304,9 @@ async function removeWine(wineId) {
   }
 }
 
-async function search(query, { countryId, regionId, type, grapeIds, limit = 50, offset = 0, sort } = {}) {
+const MATCHING_STRATEGIES = ['last', 'frequency', 'all'];
+
+async function search(query, { countryId, regionId, type, grapeIds, limit = 50, offset = 0, sort, matchingStrategy } = {}) {
   if (!isAvailable) {
     throw new Error('Meilisearch is not available');
   }
@@ -335,6 +339,7 @@ async function search(query, { countryId, regionId, type, grapeIds, limit = 50, 
   const result = await index.search(query, {
     filter: filters.length > 0 ? filters : undefined,
     sort: meiliSort.length > 0 ? meiliSort : undefined,
+    matchingStrategy: MATCHING_STRATEGIES.includes(matchingStrategy) ? matchingStrategy : undefined,
     limit,
     offset
   });
@@ -343,6 +348,34 @@ async function search(query, { countryId, regionId, type, grapeIds, limit = 50, 
     ids: result.hits.map(hit => hit.id),
     estimatedTotalHits: result.estimatedTotalHits || 0
   };
+}
+
+// A vintage year standing as its own word. Registry wines carry no vintage
+// (the bottle holds it), so a typed year can only match a name that wrongly
+// contains one.
+const VINTAGE_YEAR = /(^|[\s,;(])(?:19|20)\d{2}(?=$|[\s,;)])/g;
+
+/** The query without vintage years; a query that is nothing but a year stays as it is. */
+function withoutVintageYears(query) {
+  const raw = String(query ?? '');
+  const cleaned = raw.replace(VINTAGE_YEAR, '$1').replace(/[\s,;()]+/g, ' ').trim();
+  return cleaned || raw.trim();
+}
+
+/**
+ * Search the registry the way a person types: a label line, a producer with a
+ * "Domaine" or "Weingut" the registry does not store, a vintage before the
+ * name. Vintage years are taken out, and when not every word matches, the
+ * most common words (Domaine, Château, Barolo) give way before the rare ones
+ * that name the wine. Meilisearch's default drops words from the end instead,
+ * which keeps a generic first word and loses the wine's own name.
+ * Callers: GET /api/wines (bottle, wishlist and import pickers), the admin
+ * registry list, the Registry API / Bridge search and the MCP search_registry
+ * tool. Duplicate matching (scan, import, findOrCreateWine) keeps `search`.
+ * Returns what `search` returns: { ids, estimatedTotalHits }.
+ */
+function searchTyped(query, options = {}) {
+  return search(withoutVintageYears(query), { ...options, matchingStrategy: 'frequency' });
 }
 
 // ── Discussion index helpers ─────────────────────────────────────────────────
@@ -603,6 +636,8 @@ module.exports = {
   indexWine,
   removeWine,
   search,
+  searchTyped,
+  withoutVintageYears,
   indexDiscussion,
   removeDiscussion,
   searchDiscussions,

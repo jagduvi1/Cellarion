@@ -55,7 +55,7 @@ jest.mock('../models/WineOwnerInquiry', () => ({
 jest.mock('../utils/rackGeometry', () => ({ ...jest.requireActual('../utils/rackGeometry'), getMaxPosition: jest.fn(() => 12) }));
 // Lazy-required inside handlers; jest still intercepts by resolved path.
 jest.mock('../services/search', () => ({
-  getIsAvailable: jest.fn(() => false), search: jest.fn(),
+  getIsAvailable: jest.fn(() => false), search: jest.fn(), searchTyped: jest.fn(),
 }));
 jest.mock('../services/bottleSearch', () => ({ searchBottles: jest.fn(), bottleFacets: jest.fn() }));
 jest.mock('../services/statsService', () => ({
@@ -483,10 +483,10 @@ describe('regional grape display names (somm ticket: Tinta Roriz on a Douro Port
 describe('privilege parity & bounds', () => {
   test('search_registry via engine is capped at 10 (== REST USER_SEARCH_LIMIT)', async () => {
     searchService.getIsAvailable.mockReturnValue(true);
-    searchService.search.mockResolvedValue({ ids: [] });
+    searchService.searchTyped.mockResolvedValue({ ids: [] });
     WineDefinition.find.mockReturnValue(chain([]));
     await tool('search_registry').handler({ query: 'barolo' }, CTX);
-    expect(searchService.search).toHaveBeenCalledWith('barolo', { limit: 10 });
+    expect(searchService.searchTyped).toHaveBeenCalledWith('barolo', { limit: 10 });
   });
 
   test('search_bottles clamps an oversized limit to 50', async () => {
