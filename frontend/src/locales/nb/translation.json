@@ -826,6 +826,24 @@
       "deleteTitle": "Fjern lyskontroller",
       "deleteConfirm": "Vil du fjerne «{{name}}»? Tokenet slutter å virke med en gang.",
       "deletingBtn": "Fjerner …"
+    },
+    "registryApps": {
+      "title": "Lag en app på registeret",
+      "hint": "Med en appnøkkel kan appen eller tjenesten din lese det felles vinregisteret: identiteten til vinene, beskrivelser og offentlige verdier, som åpne data under ODbL, én vin om gangen. Nøklene er knyttet til kontoen din, teller mot daglige kvoter og kan trekkes tilbake her. Nøkkelen vises bare én gang.",
+      "docsLink": "Veiledning for Registry API",
+      "empty": "Ingen appnøkler ennå.",
+      "createBtn": "Opprett appnøkkel",
+      "capReached": "To appnøkler per konto. Trekk tilbake en for å opprette en ny.",
+      "createTitle": "Opprett appnøkkel",
+      "nameLabel": "Navnet på appen",
+      "namePlaceholder": "f.eks. Smaksappen min",
+      "urlLabel": "Nettstedet til appen",
+      "urlHint": "Lagres sammen med nøkkelen, så vi vet hvem appen tilhører.",
+      "createdShowOnce": "Kopier nøkkelen nå. Den vises ikke igjen. Appen din sender den i Authorization-headeren, som Bearer fulgt av nøkkelen, til adressen nedenfor.",
+      "baseUrlLabel": "API-adresse",
+      "revokeTitle": "Trekk tilbake appnøkkel",
+      "revokeConfirm": "Vil du trekke tilbake «{{name}}»? Appen som bruker den, mister tilgangen til registeret med en gang. Viner den allerede har lagret, beholder den.",
+      "errorLoad": "Kunne ikke laste inn appnøklene."
     }
   },
   "climate": {
@@ -3032,7 +3050,15 @@
       "peakUntil": "på topp til",
       "notes": "notater",
       "barcode": "strekkode",
-      "expectedArrival": "ventet levering"
+      "expectedArrival": "ventet levering",
+      "vintage": "årgang",
+      "bottleSize": "flaskestørrelse",
+      "location": "plassering",
+      "occasion": "anledning",
+      "rating": "vurdering",
+      "ratingScale": "vurderingsskala",
+      "consumedRating": "vurdering da den ble drukket",
+      "consumedNote": "notat da den ble drukket"
     }
   },
   "bulk": {
@@ -4226,7 +4252,8 @@
     "placeholder": "Spør om kjelleren din … (Enter for å sende, Shift+Enter for ny linje)",
     "placeholderLimitDaily": "Dagsgrensen er nådd. Den nullstilles ved midnatt UTC",
     "placeholderLimitWeekly": "Ukegrensen er nådd. Prøv igjen om noen dager",
-    "send": "Send"
+    "send": "Send",
+    "placeholderTouch": "Spør om kjelleren din …"
   },
   "userProfile": {
     "loading": "Laster inn …",
