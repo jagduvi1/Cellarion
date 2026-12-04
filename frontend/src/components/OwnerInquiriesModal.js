@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import Modal from './Modal';
 import { adminGetOwnerInquiries, adminResolveOwnerInquiry } from '../api/admin';
+import { formatDate } from '../utils/appLocale';
 
 const PAGE_SIZE = 20;
 
@@ -250,7 +251,7 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                 <span>
                   {t('admin.wines.ownerInquiries.askedBy', {
                     name: i.askedBy?.username || '—',
-                    date: new Date(i.createdAt).toLocaleDateString(),
+                    date: formatDate(i.createdAt),
                   })}
                 </span>
                 {i.askedVia === 'mcp' && <span>{t('admin.wines.ownerInquiries.viaMcp')}</span>}

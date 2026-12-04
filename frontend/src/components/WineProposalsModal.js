@@ -6,6 +6,7 @@ import {
   adminGetWineProposals, adminApproveWineProposal, adminRejectWineProposal,
   adminBulkApproveWineProposals, adminBulkRejectWineProposals, adminSetWineNonWine,
 } from '../api/admin';
+import { formatDate } from '../utils/appLocale';
 
 const PAGE_SIZE = 20;
 // The server's bounds on a reject reason (backend routes/admin/wineProposals,
@@ -597,7 +598,7 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
                 <div key={i} className="wp-amendment" style={{ fontSize: '0.85rem', margin: '0.35rem 0 0.35rem 0.75rem', paddingLeft: '0.5rem', borderLeft: '2px solid var(--color-border, #ccc)' }}>
                   <div style={mutedStyle}>
                     {t('admin.wines.proposals.amendment', {
-                      date: new Date(a.at).toLocaleDateString(),
+                      date: formatDate(a.at),
                       fields: (a.fields || []).map((f) => t(FIELD_KEYS[f] || f, f)).join(', '),
                     })}
                     {a.evidenceUrl && (
@@ -622,7 +623,7 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
                 <span>
                   {t('admin.wines.proposals.proposedBy', {
                     name: p.proposer?.username || '—',
-                    date: new Date(p.createdAt).toLocaleDateString(),
+                    date: formatDate(p.createdAt),
                   })}
                 </span>
                 {p.status === 'approved' && p.appliedNote && <span>{p.appliedNote}</span>}

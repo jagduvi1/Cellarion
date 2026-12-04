@@ -9,6 +9,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import LoadError from '../components/LoadError';
 import './Journal.css';
 import { formatVintage } from '../utils/vintage';
+import { formatDate } from '../utils/appLocale';
 
 const JournalEntryForm = lazy(() => import('../components/JournalEntryForm'));
 
@@ -27,8 +28,8 @@ const OCCASION_ICONS = {
 // Entry dates are date-only values stored as UTC midnight, so format and
 // group them in UTC — local-time methods would show the previous day for
 // users west of UTC.
-function formatDate(dateStr) {
-  return new Date(dateStr).toLocaleDateString(undefined, {
+function entryDate(dateStr) {
+  return formatDate(dateStr, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -44,7 +45,7 @@ function getMonthKey(dateStr) {
 
 function formatMonth(key) {
   const [year, month] = key.split('-');
-  return new Date(year, month - 1).toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+  return formatDate(new Date(year, month - 1), { year: 'numeric', month: 'long' });
 }
 
 export default function Journal() {
@@ -178,7 +179,7 @@ export default function Journal() {
                     <div className="journal-card__header">
                       <span className="journal-card__occasion">{OCCASION_ICONS[entry.occasion] || '📝'}</span>
                       <div className="journal-card__meta">
-                        <span className="journal-card__date">{formatDate(entry.date)}</span>
+                        <span className="journal-card__date">{entryDate(entry.date)}</span>
                         {entry.title && <h3 className="journal-card__title">{entry.title}</h3>}
                       </div>
                       {entry.mood && (

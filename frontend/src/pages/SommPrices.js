@@ -12,6 +12,7 @@ import { swatchType } from '../utils/wineColour';
 import './SommMaturity.css';
 import './SommPrices.css';
 import { formatVintage } from '../utils/vintage';
+import { formatNumber } from '../utils/appLocale';
 
 // Mirror of the backend minimum (routes/somm/prices.js DECLINE_REASON_MIN) —
 // the reason is sent verbatim to the requester(s), so an empty one is useless.
@@ -278,7 +279,7 @@ function PriceCard({ item, defaultCurrency, userCurrency, rates, onSaved }) {
                 <span className="sp-previous-label">{t('somm.prices.previousLabel')}</span>
                 <strong>{prev.price} {prev.currency}</strong>
                 {converted !== null && (
-                  <span className="sp-previous-converted">≈ {converted.toLocaleString()} {userCurrency}</span>
+                  <span className="sp-previous-converted">≈ {formatNumber(converted)} {userCurrency}</span>
                 )}
                 <span className="sp-previous-age">{t('somm.prices.setLabel')}{timeAgo(prev.setAt)}</span>
                 {prev.source && (

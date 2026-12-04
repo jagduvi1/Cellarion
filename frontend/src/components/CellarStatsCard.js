@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fromNormalized } from '../utils/ratingUtils';
 import './CellarStatsCard.css';
+import { formatNumber } from '../utils/appLocale';
 
 /**
  * A visually rich, shareable cellar stats card (Spotify Wrapped style).
@@ -90,7 +91,7 @@ const CellarStatsCard = forwardRef(function CellarStatsCard({ stats, username, s
       {showValue && overview.totalValue > 0 && (
         <div className="stats-card__value">
           <span className="stats-card__value-amount">
-            {new Intl.NumberFormat(undefined, { style: 'currency', currency: overview.currency, maximumFractionDigits: 0 }).format(overview.totalValue)}
+            {formatNumber(overview.totalValue, { style: 'currency', currency: overview.currency, maximumFractionDigits: 0 })}
           </span>
           <span className="stats-card__value-label">{t('statsCard.cellarValue', 'cellar value')}</span>
         </div>

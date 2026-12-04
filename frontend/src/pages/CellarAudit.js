@@ -7,9 +7,10 @@ import './CellarAudit.css';
 import { backLabel } from '../utils/backLabel';
 import { formatVintage } from '../utils/vintage';
 import { CONSUMED_LABEL_KEYS } from '../components/BottleJourney';
+import { formatDate, formatDateTime } from '../utils/appLocale';
 
 function formatTimestamp(ts) {
-  return new Date(ts).toLocaleString(undefined, {
+  return formatDateTime(ts, {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit'
   });
@@ -72,9 +73,7 @@ const ACTION_ICONS = {
 function fmtVal(val) {
   if (val === null || val === undefined || val === '') return '—';
   if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
-    try {
-      return new Date(val).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    } catch { /* fall through */ }
+    return formatDate(val, { year: 'numeric', month: 'short', day: 'numeric' }) || String(val);
   }
   return String(val);
 }
