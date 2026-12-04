@@ -6,7 +6,7 @@ const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const { rateLimitKey } = require('./utils/clientIp');
 const { requireAuth } = require('./middleware/auth');
-const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead } = require('./middleware/uploadsStatic');
+const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead, allowCrossOriginEmbedding } = require('./middleware/uploadsStatic');
 const { thumbnailHandler } = require('./services/thumbnails');
 const healthRoute = require('./routes/health');
 const siteRoute = require('./routes/site');
@@ -382,7 +382,9 @@ app.use('/api/', writeLimiter);
 // (services/thumbnails). Mounted first so a thumbnail path never reaches the
 // plain static mount. A miss on a photo's pre-WebP address (x.png) is answered
 // with its converted file (x.webp) — convertedPhotoFallback, after the static
-// mount so it only runs on a miss.
+// mount so it only runs on a miss. Every answer here may be embedded by
+// another site (allowCrossOriginEmbedding): installs and apps show these photos.
+app.use('/api/uploads', allowCrossOriginEmbedding);
 app.use('/api/uploads/thumbs', thumbnailHandler);
 app.use('/api/uploads', uploadsGuard, express.static('/app/uploads', { setHeaders: uploadsCacheHeaders }), convertedPhotoFallback);
 

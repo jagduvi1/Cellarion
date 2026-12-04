@@ -259,3 +259,34 @@ describe('isPublicUploadRead (the global API limiter exemption)', () => {
     }
   });
 });
+
+describe('allowCrossOriginEmbedding (photos shown on other sites)', () => {
+  // An install shows the photos of the wines it copied over the Bridge from
+  // this address, and an app on the Registry API shows a wine's photo next to
+  // it. helmet's same-origin resource policy would make every browser block
+  // those <img> loads.
+  test('a photo answers cross-origin behind helmet; the rest of the API stays same-origin', async () => {
+    const http = require('http');
+    const express = require('express');
+    const helmet = require('helmet');
+    const { allowCrossOriginEmbedding } = require('../middleware/uploadsStatic');
+    const app = express();
+    app.use(helmet());
+    app.use('/api/uploads', allowCrossOriginEmbedding);
+    app.use('/api/uploads/thumbs', (_req, res) => res.send('thumb'));
+    app.use('/api/uploads', uploadsGuard, (_req, res) => res.send('img'));
+    app.get('/api/bottles', (_req, res) => res.json({}));
+    const server = http.createServer(app);
+    await new Promise((r) => server.listen(0, r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+      for (const p of ['/api/uploads/processed/a1b2.webp', '/api/uploads/thumbs/processed/a1b2.webp.webp']) {
+        expect((await fetch(`${base}${p}`)).headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+      }
+      expect((await fetch(`${base}/api/bottles`)).headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+  });
+});
