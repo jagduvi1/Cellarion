@@ -26,7 +26,7 @@ const { requireBridgeKey } = require('../middleware/bridgeKeyAuth');
 const { quota, usageFor, capsNow } = require('../services/bridgeQuota');
 const rateLimitsConfig = require('../config/rateLimits');
 const { CURRENT_REGISTRY_TERMS_VERSION } = require('../config/legal');
-const { isAppKey, wantsImages, wineUrl, licenceBlock, appIdentity, appWine } = require('../services/registryAppView');
+const { isAppKey, photosFor, wineUrl, licenceBlock, appIdentity, appWine } = require('../services/registryAppView');
 const { checkInboundImage, cleanInboundImage } = require('../services/requestPhoto');
 
 // Registry Bridge, protocol v1 (docs/registry-bridge.md), mounted at
@@ -318,9 +318,9 @@ router.get('/search', validSearch, quota('searches'), async (req, res) => {
     }
     const protocol = bridgeProtocol(req);
     if (isAppKey(req)) {
-      const images = wantsImages(req);
+      const photos = await photosFor(req, wines);
       return res.json({
-        query: q, count: wines.length, wines: wines.map((w) => appIdentity(identity(w, protocol), w, { images })), licence: licenceBlock(),
+        query: q, count: wines.length, wines: wines.map((w) => appIdentity(identity(w, protocol), w, { photos })), licence: licenceBlock(),
       });
     }
     res.json({ query: q, count: wines.length, wines: wines.map((w) => identity(w, protocol)) });
@@ -337,8 +337,8 @@ router.get('/wines/:id', quota('fetches'), async (req, res) => {
   try {
     const wine = await findVisibleWine(req.params.id, {
       userId: null, roles: [], lean: true, noDrafts: true,
-      select: `${IDENTITY_SELECT} aiProfile canary lwin communityRating updatedAt`,
-      populate: ['country', 'region', 'grapes', { path: 'labelSweetness', select: 'name band scale regulated -_id' }, { path: 'sweetnessStyle.term', select: 'name band scale regulated' }],
+      select: `${IDENTITY_SELECT} aiProfile canary lwin communityRating updatedAt nonWine`,
+      populate: BRIDGE_POPULATE,
     });
     if (!wine || wine.nonWine) return res.status(404).json({ error: 'Wine not found', code: 'not_found' });
 
@@ -367,7 +367,7 @@ router.get('/wines/:id', quota('fetches'), async (req, res) => {
 
     if (app) {
       return res.json({
-        wine: appWine(identity(wine, bridgeProtocol(req)), wine, values, { images: wantsImages(req) }),
+        wine: appWine(identity(wine, bridgeProtocol(req)), wine, values, { photos: await photosFor(req, [wine]) }),
         licence: licenceBlock(),
       });
     }
@@ -410,15 +410,20 @@ const ATTACHED_COUNTED_FROM = new Date('2026-10-14T00:00:00Z');
  * here to report, and the install keeps what it copied: a fetch only adds and
  * replaces (services/registryBridge applyWindows / applyValues).
  *
+ * An app key never receives windows, so for it they are left out: a reviewed
+ * window would otherwise show as a change it cannot see, and tell it when a
+ * wine's window was reviewed.
+ *
  * @param {Array} wineIds
+ * @param {{ windows?: boolean }} [opts]  windows: false for an app key
  * @returns {Promise<Map<string, Date>>}
  */
-async function latestAttachedChange(wineIds) {
+async function latestAttachedChange(wineIds, { windows: withWindows = true } = {}) {
   const latest = new Map();
   if (!wineIds.length) return latest;
   const lastOf = (stamps) => ({ $max: { $max: stamps } });
   const [windows, values] = await Promise.all([
-    WineVintageProfile.aggregate([
+    !withWindows ? [] : WineVintageProfile.aggregate([
       { $match: { wineDefinition: { $in: wineIds }, status: 'reviewed' } },
       { $group: { _id: '$wineDefinition', at: lastOf(['$updatedAt', '$setAt']) } },
     ]),
@@ -451,7 +456,7 @@ router.post('/wines/changes', validChanges, quota('changeChecks'), async (req, r
     const found = await WineDefinition.find({ _id: { $in: ids }, ...VISIBLE, canary: { $ne: true } })
       .select('_id updatedAt nonWine').lean();
     const present = new Map(found.map((w) => [String(w._id), w]));
-    const latest = await latestAttachedChange(found.filter((w) => !w.nonWine).map((w) => w._id));
+    const latest = await latestAttachedChange(found.filter((w) => !w.nonWine).map((w) => w._id), { windows: !isAppKey(req) });
     // Before the cutover every window/value change counts (see
     // ATTACHED_COUNTED_FROM); the wine record itself always compares to since.
     const attachedSince = since < ATTACHED_COUNTED_FROM ? new Date(0) : since;
@@ -562,9 +567,9 @@ router.get('/requests', async (req, res) => {
       : [];
     const protocol = bridgeProtocol(req);
     const app = isAppKey(req);
-    const images = app && wantsImages(req);
+    const photos = app ? await photosFor(req, wines) : null;
     const byId = new Map(wines.map((w) => [String(w._id), w]));
-    const wineOut = (w) => (app ? appIdentity(identity(w, protocol), w, { images }) : identity(w, protocol));
+    const wineOut = (w) => (app ? appIdentity(identity(w, protocol), w, { photos }) : identity(w, protocol));
     res.json({
       requests: rows.map((r) => {
         const wine = r.linkedWineDefinition ? byId.get(String(r.linkedWineDefinition)) : null;

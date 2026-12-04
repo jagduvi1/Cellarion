@@ -16,6 +16,7 @@ jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn(), aggregate: jest.fn().mockResolvedValue([]) }));
 jest.mock('../models/RegistryDataValue', () => ({ aggregate: jest.fn().mockResolvedValue([]) }));
 jest.mock('../models/User', () => ({ find: jest.fn() }));
+jest.mock('../models/BottleImage', () => ({ find: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({
   find: jest.fn(), updateOne: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({}),
 }));
@@ -68,6 +69,7 @@ const sharp = require('sharp');
 const WineDefinition = require('../models/WineDefinition');
 const WineVintageProfile = require('../models/WineVintageProfile');
 const WineRequest = require('../models/WineRequest');
+const BottleImage = require('../models/BottleImage');
 const { findVisibleWine } = require('../services/wineVisibility');
 const { dataForWine } = require('../services/registryDataOps');
 const { createWineRequest } = require('../services/accountOps');
@@ -90,6 +92,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   global.__appQuotaSpends.length = 0;
   global.__appQuotaFull = false;
+  // The default wine's photo was taken by a member of their own bottle.
+  BottleImage.find.mockReturnValue(chain([{ processedUrl: '/api/uploads/processed/x.webp', originalUrl: null }]));
 });
 
 const call = (method, path, { kind = 'app', body } = {}) => fetch(`${baseUrl}${path}`, {
@@ -154,6 +158,14 @@ describe('GET /search for an app key', () => {
     expect(body.wines.every((w) => !('imageCredit' in w))).toBe(true);
   });
 
+  test('with include=image: a photo attached straight to the wine, not from a member\'s bottle, is null', async () => {
+    WineDefinition.find.mockReturnValue(chain([wine({ image: '/api/uploads/processed/attached.webp' })]));
+    BottleImage.find.mockReturnValue(chain([]));
+    const body = await (await call('GET', '/api/registry/v1/search?q=salmos&include=image')).json();
+    expect(body.wines[0].image).toBeNull();
+    expect(BottleImage.find.mock.calls[0][0].bottle).toEqual({ $ne: null });
+  });
+
   test('a repeated or non-string include is no request for photos', async () => {
     WineDefinition.find.mockReturnValue(chain([wine()]));
     const body = await (await call('GET', '/api/registry/v1/search?q=salmos&include=image&include=image')).json();
@@ -183,7 +195,8 @@ describe('GET /wines/:id for an app key', () => {
       id: ID, url: 'https://cellarion.app/wines/torres-salmos',
       values: [{ key: { name: 'ABV' }, value: 14.5, wineValue: 14.5, overrides: [] }],
     });
-    expect(body.wine.profile).toEqual({ description: 'A dense Priorat.', style: expect.any(String), source: 'curator' });
+    // The style sentence is the structured profile in words: not open data.
+    expect(body.wine.profile).toEqual({ description: 'A dense Priorat.', source: 'curator' });
     // LWIN codes are Liv-ex's and almost no wine has one: not part of the app reply.
     for (const field of ['windows', 'communityRating', 'image', 'imageCredit', 'lwin']) expect(body.wine).not.toHaveProperty(field);
     // The window query is not even run for an app key.
@@ -195,6 +208,20 @@ describe('GET /wines/:id for an app key', () => {
     expect(body.wine.image).toBe('https://api.test/api/uploads/processed/x.webp');
   });
 
+  test('a quarantined non-wine is not found, for an app key or an install key', async () => {
+    findVisibleWine.mockResolvedValue(wine({ nonWine: true }));
+    expect((await call('GET', `/api/registry/v1/wines/${ID}`)).status).toBe(404);
+    expect((await call('GET', `/api/bridge/v1/wines/${ID}`, { kind: 'install' })).status).toBe(404);
+    expect(findVisibleWine.mock.calls[0][1].select).toMatch(/\bnonWine\b/);
+  });
+
+  test('the classification rows are read as search reads them', async () => {
+    findVisibleWine.mockResolvedValue(wine({ classifications: [{ _id: 'c1', name: 'Grand Cru', kind: 'vineyard_rank' }] }));
+    const body = await (await call('GET', `/api/registry/v1/wines/${ID}`)).json();
+    expect(body.wine.classifications).toEqual([expect.objectContaining({ name: 'Grand Cru', kind: 'vineyard_rank' })]);
+    expect(findVisibleWine.mock.calls[0][1].populate).toEqual(expect.arrayContaining([{ path: 'classifications', select: 'name kind' }]));
+  });
+
   test('an install key still gets the wine in full', async () => {
     WineVintageProfile.find.mockReturnValue(chain([{ vintage: '2019', peakFrom: 2024, peakUntil: 2030 }]));
     const body = await (await call('GET', `/api/bridge/v1/wines/${ID}`, { kind: 'install' })).json();
@@ -203,6 +230,25 @@ describe('GET /wines/:id for an app key', () => {
     expect(body.wine.profile).toMatchObject({ flavors: ['plum'], foodPairings: ['lamb'] });
     expect(body.wine).toHaveProperty('communityRating');
     expect(body).not.toHaveProperty('licence');
+  });
+});
+
+describe('POST /wines/changes for an app key', () => {
+  const ask = (kind) => call('POST', `/api/${kind === 'app' ? 'registry' : 'bridge'}/v1/wines/changes`, { kind, body: { ids: [ID], since: '2026-11-01T00:00:00Z' } });
+
+  test('a reviewed drink window is no change to an app key, which never receives windows', async () => {
+    WineDefinition.find.mockReturnValue(chain([{ _id: ID, updatedAt: new Date('2026-09-01') }]));
+    WineVintageProfile.aggregate.mockResolvedValue([{ _id: ID, at: new Date('2026-11-20') }]);
+    const body = await (await ask('app')).json();
+    expect(body.changed).toEqual([]);
+    expect(WineVintageProfile.aggregate).not.toHaveBeenCalled();
+  });
+
+  test('an install key is still told about it', async () => {
+    WineDefinition.find.mockReturnValue(chain([{ _id: ID, updatedAt: new Date('2026-09-01') }]));
+    WineVintageProfile.aggregate.mockResolvedValue([{ _id: ID, at: new Date('2026-11-20') }]);
+    const body = await (await ask('install')).json();
+    expect(body.changed.map((c) => c.id)).toEqual([ID]);
   });
 });
 

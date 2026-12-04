@@ -129,8 +129,8 @@ const schemas = {
           profile: {
             type: ['object', 'null'],
             description: 'The wine\'s description as its public page shows it; `null` when it has none yet. `source` says who wrote it: `ai` or `curator`.',
-            required: ['description', 'style', 'source'],
-            properties: { description: { type: 'string' }, style: NULL_STRING, source: { type: 'string', enum: ['ai', 'curator'] } },
+            required: ['description', 'source'],
+            properties: { description: { type: 'string' }, source: { type: 'string', enum: ['ai', 'curator'] } },
           },
           values: {
             type: 'array',

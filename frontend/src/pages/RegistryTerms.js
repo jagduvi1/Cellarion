@@ -61,7 +61,7 @@ function RegistryTerms() {
           licences:
         </p>
         <ul>
-          <li><strong>What it holds:</strong> each wine's name, producer, appellation, region, country, grapes, type, colour, classifications, label sweetness term and sweetness style; its registry id and the address of its page; its description and style sentence as its public page shows them; and its published public values, such as the alcohol level.</li>
+          <li><strong>What it holds:</strong> each wine's name, producer, appellation, region, country, grapes, type, colour, classifications, label sweetness term and sweetness style; its registry id and the address of its page; its description as its public page shows it; and its published public values, such as the alcohol level.</li>
           <li><strong>Licence:</strong> the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License 1.0</a> (ODbL) for the database, and the <a href="https://opendatacommons.org/licenses/dbcl/1-0/" target="_blank" rel="noopener noreferrer">Database Contents License 1.0</a> for its individual contents.</li>
           <li><strong>Attribution:</strong> where you use it publicly, show &ldquo;Wine data from the Cellarion registry (cellarion.app), ODbL&rdquo;. Where you show a single wine and have room for a link, link it to its page on cellarion.app.</li>
           <li><strong>Share-alike:</strong> if you publicly use an adapted version of the open layer, or a database built from it, you share that database under the ODbL too.</li>
