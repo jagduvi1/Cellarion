@@ -9,8 +9,7 @@
 .review-form__details summary {
   cursor: pointer;
   color: var(--color-primary);
-  font-weight: 500;
-  font-size: 0.9rem;
+  font: var(--text-ui);
   padding: 0.5rem 0;
   user-select: none;
 }
@@ -38,7 +37,7 @@
 
 .review-form__vis-btn {
   padding: 0.35rem 0.75rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   border: none;
   background: var(--color-bg);
   color: var(--color-text-secondary);
@@ -57,7 +56,7 @@
 
 .review-form__vis-hint {
   display: block;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 0.25rem;
 }

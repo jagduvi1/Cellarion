@@ -13,15 +13,15 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font: var(--text-body);
   font-weight: 600;
-  font-size: 1rem;
 }
 
 /* Fractional star bar */
 .rating-display__stars {
   position: relative;
   display: inline-block;
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   user-select: none;
 }
@@ -44,8 +44,7 @@
 }
 
 .rating-display__preferred {
-  font-weight: 500;
-  font-size: 0.88rem;
+  font: var(--text-ui);
   color: var(--color-accent);
   margin-left: 2px;
   font-variant-numeric: tabular-nums;
@@ -55,7 +54,7 @@
 .rating-display__all-scales {
   display: flex;
   gap: 8px;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
