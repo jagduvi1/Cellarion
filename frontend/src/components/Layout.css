@@ -63,8 +63,7 @@
   padding: 0.45rem 0.75rem;
   border-radius: var(--radius-sm);
   transition: background var(--transition-fast), color var(--transition-fast);
-  font-size: 0.9rem;
-  font-weight: 500;
+  font: var(--text-ui);
   white-space: nowrap;
 }
 
@@ -81,11 +80,11 @@
 
 .nav-link--admin {
   opacity: 0.7;
-  font-size: 0.82rem !important;
+  font: var(--text-ui);
 }
 
 .nav-link--somm {
-  font-size: 0.87rem !important;
+  font: var(--text-ui);
   color: var(--color-accent) !important;
 }
 
@@ -99,11 +98,11 @@
 }
 
 .nav-premium-star {
-  font-size: 0.6rem;
+  font-size: 0.6rem; /* type-scale: exception: icon glyph */
   color: var(--color-accent);
   margin-left: 0.25rem;
   vertical-align: super;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .navbar-divider {
@@ -125,15 +124,14 @@
 
 .user-info {
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
+  font: var(--text-meta);
   white-space: nowrap;
 }
 
 .badge {
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-full);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font: var(--text-badge);
   margin-left: 0.35rem;
   vertical-align: middle;
   display: inline-block;
@@ -219,9 +217,7 @@
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 500;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   transition: background var(--transition-fast), color var(--transition-fast);
   white-space: nowrap;
   min-height: 34px;
@@ -325,8 +321,7 @@
 
 .mobile-menu-label {
   padding: 0.4rem 1.25rem;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
@@ -337,7 +332,7 @@
   padding: 0.75rem 1.25rem;
   color: var(--color-text-secondary);
   text-decoration: none;
-  font-size: 0.95rem;
+  font: var(--text-body);
   font-weight: 500;
   transition: background var(--transition-fast);
 }
@@ -371,7 +366,7 @@
   background: var(--color-danger);
   color: #fff;
   border: none;
-  font-size: 0.95rem;
+  font: var(--text-body);
   font-weight: 600;
   padding: 0.6rem 1rem;
   min-height: 44px;
@@ -482,14 +477,13 @@
     gap: 0.2rem;
     color: var(--color-text-muted);
     text-decoration: none;
-    font-size: 0.68rem;
+    font: var(--text-caption);
     font-weight: 500;
     background: none;
     border: none;
     cursor: pointer;
     padding: 0.4rem 0;
     transition: color var(--transition-fast);
-    font-family: var(--font-body);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -515,8 +509,7 @@
   padding: 0.6rem 1.25rem;
   background: var(--color-primary);
   color: #fff;
-  font-size: 0.9rem;
-  font-weight: 500;
+  font: var(--text-ui);
 }
 
 .install-prompt-text {
@@ -532,7 +525,7 @@
 .install-prompt .btn-sm {
   padding: 0.35rem 0.9rem;
   min-height: auto;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   background: #fff;
   color: var(--color-primary);
   border: none;
@@ -551,7 +544,7 @@
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.8);
-  font-size: 1.3rem;
+  font-size: 1.3rem; /* type-scale: exception: icon glyph */
   cursor: pointer;
   padding: 0 0.25rem;
   line-height: 1;

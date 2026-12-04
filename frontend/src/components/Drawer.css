@@ -39,7 +39,7 @@
 
 .drawer-header h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font: var(--text-h2);
 }
 
 .drawer-close {
