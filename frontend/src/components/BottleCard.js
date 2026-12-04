@@ -39,11 +39,19 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   // "slot" is the bottle page's already-translated word (drinkOne.slot is
   // English-only in the other locales).
   // In a wall rack the badge names the box and the spot in it instead.
-  const rackBadgeText = rackInfo && (rackInfo.wall
-    ? `${rackInfo.rackName} · ${wallWords(rackInfo.wall, t)}`
+  // The rack name and the place in it are separate spans, so on a narrow
+  // card a long rack name is cut with an ellipsis and the slot stays visible.
+  const rackPlace = rackInfo && (rackInfo.wall
+    ? wallWords(rackInfo.wall, t)
     : rackInfo.position != null
-      ? `${rackInfo.rackName} · ${t('bottleDetail.rackSlot', 'slot')} ${rackInfo.position}`
-      : rackInfo.rackName);
+      ? `${t('bottleDetail.rackSlot', 'slot')} ${rackInfo.position}`
+      : null);
+  const rackBadgeText = rackInfo && (
+    <>
+      <span className="rack-badge__name">{rackInfo.rackName}</span>
+      {rackPlace && <span className="rack-badge__place"> · {rackPlace}</span>}
+    </>
+  );
   // "Unplaced" = the caller knows this cellar's rack layout (single-cellar view
   // of a cellar that has racks) and this active bottle isn't in any slot — i.e.
   // it's been added but not shelved. Suppressed for groups (members may differ)
@@ -292,7 +300,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
                 className="rack-badge"
                 onClick={e => e.stopPropagation()}
               >
-                <span aria-hidden="true">📍</span> {rackBadgeText}
+                <span aria-hidden="true">📍</span>{rackBadgeText}
               </Link>
             )}
           </div>
@@ -393,7 +401,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               className="rack-badge"
               onClick={e => e.stopPropagation()}
             >
-              📍 {rackBadgeText}
+              <span aria-hidden="true">📍</span>{rackBadgeText}
             </Link>
           )}
         </div>
