@@ -170,7 +170,7 @@ exports[`the new-rack form > for a grid, the type the form opens on 1`] = `
           value=""
         />
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.doubleHeightRowsHelp
         </small>
@@ -491,7 +491,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           </optgroup>
         </select>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetPresetHint
         </small>
@@ -506,7 +506,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           style="display: flex; flex-direction: column; gap: 0.35rem;"
         >
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -584,7 +585,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -662,7 +664,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -740,7 +743,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -818,7 +822,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -897,7 +902,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           </div>
         </div>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetShelfRowsHelp
            racks.cabinetSidewaysHelp
@@ -915,7 +920,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetTwoDeepLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetTwoDeepHelp
         </small>
@@ -931,7 +936,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetAlternateLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetAlternateHelp
         </small>
@@ -948,7 +953,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetStaggerLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetStaggerHelp
         </small>
@@ -965,7 +970,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetHeadToTailLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetHeadToTailNeedsSingle
         </small>

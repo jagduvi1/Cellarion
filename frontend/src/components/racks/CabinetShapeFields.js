@@ -94,7 +94,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
             </optgroup>
           ))}
         </select>
-        <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+        <small className="rack-field-hint">
           {t('racks.cabinetPresetHint', 'Starting shapes only. Owners pull shelves out and stack bottles, so edit the rows below to match your cabinet.')}
           {preset?.capacity
             ? ` ${t('racks.cabinetPresetCapacity', 'The maker quotes {{model}} bottles; this shape holds {{shape}}.', { model: preset.capacity, shape: cabinetCapacity(newRack.cols, shelfRows, newRack.typeConfig) })}`
@@ -106,7 +106,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
         <label>{t('racks.cabinetShelfRowsLabel', 'Each shelf, top shelf first: rows of bottles, bottles across, rows alternating')}</label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           {shelfRows.map((v, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.6rem', fontSize: '0.85rem' }}>
+            <div key={i} className="rack-shelf-row" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.6rem' }}>
               <span style={{ minWidth: '4.5rem' }}>{t('racks.cabinetShelfN', { n: i + 1 })}</span>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                 <IntegerField
@@ -152,7 +152,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
             </div>
           ))}
         </div>
-        <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+        <small className="rack-field-hint">
           {t('racks.cabinetShelfRowsHelp', 'Rows: 1 = a sliding shelf with a single row, more = a stacking bay. Across: a shelf narrower than the cabinet is drawn centred. Alternating: the rows of that shelf go full width, one fewer, full width … (6 in front of 5, then 5 in front of 6). The maker\'s presets fill this in; change any shelf to match how you load yours.')}
           {` ${t('racks.cabinetSidewaysHelp', 'Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a shelf stacked in levels of a one-deep cabinet, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.')}`}
         </small>
@@ -167,7 +167,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           />
           {' '}{t('racks.cabinetTwoDeepLabel', 'Two deep (neck to neck)')}
         </label>
-        <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+        <small className="rack-field-hint">
           {t('racks.cabinetTwoDeepHelp', 'Bottles lie neck to neck, two rows per level. This changes how the cabinet is drawn, not how many bottles it holds.')}
         </small>
       </div>
@@ -184,7 +184,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           />
           {' '}{t('racks.cabinetAlternateLabel', 'Rows alternate in width on every shelf (6 / 5 / 6 …)')}
         </label>
-        <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+        <small className="rack-field-hint">
           {t('racks.cabinetAlternateHelp', 'The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds, so it is set when the cabinet is created.')}
         </small>
       </div>
@@ -199,7 +199,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           />
           {' '}{t('racks.cabinetStaggerLabel', 'Stacked rows nest (staggered)')}
         </label>
-        <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+        <small className="rack-field-hint">
           {allAlternate
             ? t('racks.cabinetAlternateNests', 'Rows that alternate in width always nest: each narrow row lies in the grooves of the wide row below it.')
             : t('racks.cabinetStaggerHelp', 'Each stacked row sits in the grooves of the row below, offset half a bottle, the way bottles actually stack on a shelf. Turn it off for rows stacked squarely on top of each other. Drawing only — the number of bottles is the same.')}
@@ -216,7 +216,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           />
           {' '}{t('racks.cabinetHeadToTailLabel', 'Bottles lie head to tail')}
         </label>
-        <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+        <small className="rack-field-hint">
           {twoDeep
             ? t('racks.cabinetHeadToTailNeedsSingle', 'Head to tail is for bottles that lie one deep: untick Two deep first.')
             : t('racks.cabinetHeadToTailHelp', 'For bottles that lie one deep, base forward and neck forward in turn, so a row fits more. Every other bottle is drawn neck forward. Drawing only — the number of bottles and the slot numbers stay the same.')}

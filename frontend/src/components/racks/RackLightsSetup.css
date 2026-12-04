@@ -12,13 +12,13 @@
 }
 
 .rack-lights-step h3 {
-  font-size: 1rem;
+  font: var(--text-title);
   margin: 0 0 0.35rem;
 }
 
 .rack-lights-hint {
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   margin: 0.25rem 0 0.6rem;
 }
 
@@ -112,7 +112,7 @@
 }
 
 .rack-lights-row-tag {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   font-style: italic;
   color: var(--color-text-muted);
 }
@@ -147,8 +147,7 @@
   border-radius: 4px;
   background: var(--color-surface);
   color: var(--color-text-muted);
-  font: inherit;
-  font-size: 0.72rem;
+  font: var(--text-caption);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -180,7 +179,7 @@
 
 .rack-lights-place {
   margin: 0.5rem 0 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   overflow-wrap: anywhere;
 }
 
@@ -189,5 +188,5 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
