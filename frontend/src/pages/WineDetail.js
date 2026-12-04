@@ -339,7 +339,7 @@ export default function WineDetail() {
               {t('wineDetail.profilePending', 'Not yet assessed')}
             </span>
           </div>
-          <p style={{ color: 'var(--color-text-muted)', margin: 0, fontSize: '0.9rem' }}>
+          <p className="bd-ai-pending-text">
             {t('wineDetail.profilePendingBody', 'This wine hasn’t been assessed yet. A tasting profile appears here once it has been.')}
           </p>
           <ServingLine serving={wine.serving} user={user} t={t} />
