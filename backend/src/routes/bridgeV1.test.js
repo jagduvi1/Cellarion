@@ -16,7 +16,7 @@ jest.mock('../models/User', () => ({ find: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({
   find: jest.fn(), updateOne: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({}),
 }));
-jest.mock('../services/search', () => ({ getIsAvailable: jest.fn(() => false), search: jest.fn() }));
+jest.mock('../services/search', () => ({ getIsAvailable: jest.fn(() => false), search: jest.fn(), searchTyped: jest.fn() }));
 jest.mock('../services/wineVisibility', () => ({ findVisibleWine: jest.fn() }));
 jest.mock('../services/photoState', () => ({ absoluteImageUrl: (p) => (p ? `https://api.test${p}` : null) }));
 jest.mock('../services/registryReadTracker', () => ({ recordRead: jest.fn().mockResolvedValue({ distinct: 1 }) }));
@@ -159,10 +159,10 @@ describe('GET /search', () => {
 
   test('uses Meilisearch when available, keeping its ranking and the same visibility filter', async () => {
     searchService.getIsAvailable.mockReturnValue(true);
-    searchService.search.mockResolvedValue({ ids: [ID2, ID] });
+    searchService.searchTyped.mockResolvedValue({ ids: [ID2, ID] });
     WineDefinition.find.mockReturnValue(chain([wine(), wine({ _id: ID2, name: 'Salmos Reserva' })]));
     const body = await (await call('GET', '/api/bridge/v1/search?q=salmos')).json();
-    expect(searchService.search).toHaveBeenCalledWith('salmos', { limit: 10 });
+    expect(searchService.searchTyped).toHaveBeenCalledWith('salmos', { limit: 10 });
     expect(WineDefinition.find.mock.calls[0][0]).toMatchObject({ _id: { $in: [ID2, ID] }, canary: { $ne: true } });
     expect(body.wines.map((w) => w.id)).toEqual([ID2, ID]);
     searchService.getIsAvailable.mockReturnValue(false);

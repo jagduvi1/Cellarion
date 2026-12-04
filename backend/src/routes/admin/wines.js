@@ -85,7 +85,7 @@ router.get('/', async (req, res) => {
     // Try Meilisearch for text queries (fuzzy, searches name/producer/appellation/region/country/grapes)
     if (search && searchService.getIsAvailable()) {
       try {
-        const { ids, estimatedTotalHits } = await searchService.search(search, {
+        const { ids, estimatedTotalHits } = await searchService.searchTyped(search, {
           type: type || undefined,
           limit: parsedLimit,
           offset: skip,

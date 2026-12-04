@@ -292,7 +292,7 @@ router.get('/search', validSearch, quota('searches'), async (req, res) => {
     let wines = null;
     if (searchService.getIsAvailable()) {
       try {
-        const { ids } = await searchService.search(q, { limit: SEARCH_LIMIT });
+        const { ids } = await searchService.searchTyped(q, { limit: SEARCH_LIMIT });
         const found = await WineDefinition.find({ _id: { $in: ids }, ...SEARCH_VISIBLE })
           .select(IDENTITY_SELECT).populate(BRIDGE_POPULATE).lean();
         const order = new Map(ids.map((id, i) => [String(id), i]));
