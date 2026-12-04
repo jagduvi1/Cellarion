@@ -27,7 +27,7 @@ const { quota, usageFor, capsNow } = require('../services/bridgeQuota');
 const rateLimitsConfig = require('../config/rateLimits');
 const { CURRENT_REGISTRY_TERMS_VERSION } = require('../config/legal');
 const { isAppKey, wantsImages, wineUrl, licenceBlock, appIdentity, appWine } = require('../services/registryAppView');
-const { inboundRequestImage } = require('../services/requestPhoto');
+const { checkInboundImage, cleanInboundImage } = require('../services/requestPhoto');
 
 // Registry Bridge, protocol v1 (docs/registry-bridge.md), mounted at
 // /api/bridge/v1 and, for other apps, at /api/registry/v1. The KEY decides
@@ -479,15 +479,27 @@ router.post('/wines/changes', validChanges, quota('changeChecks'), async (req, r
 
 // A photo that arrives inline is re-encoded before it is stored, so no camera
 // data (GPS included) is kept from a key holder who did not strip it first
-// (services/requestPhoto). It runs before the quota: a photo that cannot be
-// read costs nothing.
+// (services/requestPhoto). In two steps: the cheap check (text, size, the
+// first bytes) before the quota, so a photo that is plainly not one costs
+// nothing; the decode after it, so a key that is out of quota cannot make
+// the server decode images at all.
 const PHOTO_UNREADABLE = { error: 'The photo could not be read: send a PNG, JPEG or WebP image under 500,000 characters', code: 'invalid' };
-const cleanRequestPhotos = asyncHandler(async (req, res, next) => {
-  for (const field of ['image', 'backImage']) {
+const REQUEST_PHOTO_FIELDS = ['image', 'backImage'];
+function checkRequestPhotos(req, res, next) {
+  for (const field of REQUEST_PHOTO_FIELDS) {
     if (!req.body || req.body[field] == null) continue;
-    const r = await inboundRequestImage(req.body[field]);
+    const r = checkInboundImage(req.body[field]);
     if (!r.ok) return res.status(400).json(PHOTO_UNREADABLE);
     req.body[field] = r.image;
+  }
+  next();
+}
+const cleanRequestPhotos = asyncHandler(async (req, res, next) => {
+  for (const field of REQUEST_PHOTO_FIELDS) {
+    if (!req.body || !checkInboundImage(req.body[field]).inline) continue;
+    const clean = await cleanInboundImage(req.body[field]);
+    if (!clean) return res.status(400).json(PHOTO_UNREADABLE);
+    req.body[field] = clean;
   }
   next();
 });
@@ -495,7 +507,7 @@ const cleanRequestPhotos = asyncHandler(async (req, res, next) => {
 // POST /v1/requests — { wineName, sourceUrl, sourceUrls?, image?, backImage?, follow? }
 // → the hosted wine-request queue. sourceUrls (up to three links, sourceUrl
 // first) and backImage are optional; an older install sends neither.
-router.post('/requests', cleanRequestPhotos, quota('contributions'), async (req, res) => {
+router.post('/requests', checkRequestPhotos, quota('contributions'), cleanRequestPhotos, async (req, res) => {
   try {
     const r = await createWineRequest(req.user.id, {
       wineName: req.body?.wineName, sourceUrl: req.body?.sourceUrl, sourceUrls: req.body?.sourceUrls,
@@ -598,16 +610,24 @@ const contributorAllowed = asyncHandler(async (req, res, next) => {
   next();
 });
 
-// The contributed wine's photo is re-encoded like a request's (cleanRequestPhotos).
-const cleanContributionPhoto = asyncHandler(async (req, res, next) => {
+// The contributed wine's photo goes through the same two steps as a
+// request's (checkRequestPhotos, then cleanRequestPhotos after the quota).
+function checkContributionPhoto(req, res, next) {
   if (!req.contribution.image) return next();
-  const r = await inboundRequestImage(req.contribution.image);
+  const r = checkInboundImage(req.contribution.image);
   if (!r.ok) return res.status(400).json(PHOTO_UNREADABLE);
   req.contribution.image = r.image;
   next();
+}
+const cleanContributionPhoto = asyncHandler(async (req, res, next) => {
+  if (!req.contribution.image || !checkInboundImage(req.contribution.image).inline) return next();
+  const clean = await cleanInboundImage(req.contribution.image);
+  if (!clean) return res.status(400).json(PHOTO_UNREADABLE);
+  req.contribution.image = clean;
+  next();
 });
 
-router.post('/contributions', validContribution, cleanContributionPhoto, contributorAllowed, quota('contributions'), asyncHandler(async (req, res) => {
+router.post('/contributions', validContribution, checkContributionPhoto, contributorAllowed, quota('contributions'), cleanContributionPhoto, asyncHandler(async (req, res) => {
   const { wineRequest, reused } = await fileContribution(req.user.id, req.contribution, { via: 'bridge', req });
   if (!reused) {
     logAudit(req, 'bridge.contribution.forwarded', { type: 'wineRequest', id: wineRequest._id },

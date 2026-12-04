@@ -20,20 +20,42 @@ const REQUEST_IMAGE_EDGE = 1200;
 // cannot re-encode is refused rather than stored as sent.
 const INLINE_ANY_IMAGE = /^data:image\/[a-z0-9.+-]+;base64,/i;
 
+// What an inline photo from outside may decode to. A photo of a label needs
+// far less than the 64 MP an upload may have (imageSanitizer MAX_PIXELS), and a
+// small PNG can still decode to a huge flat canvas, so a photo that arrives
+// through a key gets the lower ceiling.
+const INBOUND_MAX_PIXELS = 4096 * 4096;
+const ENCODE_TIMEOUT_SECONDS = 10;
+
+/**
+ * The format the first bytes name: 'jpeg', 'png', 'webp' or null. sharp picks
+ * its decoder from the content, not the declared type, so this is what keeps
+ * any other decoder (SVG, TIFF, HEIF) from ever running on bytes from outside.
+ */
+function sniffImageFormat(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
+  if (buf.readUInt32BE(0) === 0x89504e47 && buf.readUInt32BE(4) === 0x0d0a1a0a) return 'png';
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
 /**
  * Image bytes as they may travel: upright, at most REQUEST_IMAGE_EDGE px,
  * WebP with its transparency, no metadata. Also used for the wine picture a
  * contribution carries (services/registryContributionOps). Null when the
- * bytes cannot be decoded or do not fit.
+ * bytes are not a JPEG, PNG or WebP, cannot be decoded, or do not fit.
  */
-async function encodeRequestImage(input) {
+async function encodeRequestImage(input, { maxPixels } = {}) {
   try {
+    if (!sniffImageFormat(input)) return null;
     const sharp = require('sharp');
     const { MAX_PIXELS } = require('./imageSanitizer');
-    const out = await sharp(input, { limitInputPixels: MAX_PIXELS })
+    const out = await sharp(input, { limitInputPixels: maxPixels || MAX_PIXELS })
       .rotate()
       .resize({ width: REQUEST_IMAGE_EDGE, height: REQUEST_IMAGE_EDGE, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 82 })
+      .timeout({ seconds: ENCODE_TIMEOUT_SECONDS })
       .toBuffer();
     const url = `data:image/webp;base64,${out.toString('base64')}`;
     return url.length <= INLINE_REQUEST_IMAGE_MAX ? url : null;
@@ -42,9 +64,11 @@ async function encodeRequestImage(input) {
   }
 }
 
+const base64Of = (dataUrl) => dataUrl.slice(dataUrl.indexOf(',') + 1);
+
 /** An inline photo (a data URL) re-encoded by encodeRequestImage. */
-async function cleanRequestImage(dataUrl) {
-  return encodeRequestImage(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
+async function cleanRequestImage(dataUrl, opts) {
+  return encodeRequestImage(Buffer.from(base64Of(dataUrl), 'base64'), opts);
 }
 
 /**
@@ -60,19 +84,36 @@ async function outgoingRequestImage(image) {
 }
 
 /**
- * A photo as it may be STORED when it arrives through a Bridge or app key
- * (routes/bridgeV1.js POST /requests and /contributions). Anything that is not
- * an inline image passes unchanged, for the intake services to validate as
- * they always do; an inline image is re-encoded. Returns { ok: true, image },
- * or { ok: false } for an inline image that cannot be decoded or does not fit.
+ * The cheap check on a photo that arrives through a Bridge or app key
+ * (routes/bridgeV1.js POST /requests and /contributions), made before the
+ * quota is spent and before anything is decoded. Returns { ok: false } for a
+ * value no intake could take as a photo: not text, an inline image over the
+ * cap, or one whose bytes are not a JPEG, PNG or WebP. Otherwise
+ * { ok: true, image, inline }: the value trimmed (as the intake services trim
+ * it, so the inline test sees what they will store), and whether it still has
+ * to go through cleanInboundImage. A link or an upload path is left for the
+ * intake services to validate as they always do.
  */
-async function inboundRequestImage(image) {
-  if (typeof image !== 'string' || !INLINE_ANY_IMAGE.test(image)) return { ok: true, image };
-  const clean = image.length <= INLINE_REQUEST_IMAGE_MAX ? await cleanRequestImage(image) : null;
-  return clean ? { ok: true, image: clean } : { ok: false };
+function checkInboundImage(image) {
+  if (image == null || image === '') return { ok: true, image, inline: false };
+  if (typeof image !== 'string') return { ok: false };
+  const value = image.trim();
+  if (!INLINE_ANY_IMAGE.test(value)) return { ok: true, image: value, inline: false };
+  if (value.length > INLINE_REQUEST_IMAGE_MAX) return { ok: false };
+  const head = Buffer.from(base64Of(value).slice(0, 32), 'base64');
+  return sniffImageFormat(head) ? { ok: true, image: value, inline: true } : { ok: false };
+}
+
+/**
+ * An inline photo that passed checkInboundImage, re-encoded so only its
+ * pixels are stored (no EXIF, no GPS), under the lower inbound pixel ceiling.
+ * Null when it cannot be decoded.
+ */
+async function cleanInboundImage(dataUrl) {
+  return cleanRequestImage(dataUrl, { maxPixels: INBOUND_MAX_PIXELS });
 }
 
 module.exports = {
-  encodeRequestImage, cleanRequestImage, outgoingRequestImage, inboundRequestImage,
-  INLINE_REQUEST_IMAGE, INLINE_REQUEST_IMAGE_MAX, REQUEST_IMAGE_EDGE,
+  encodeRequestImage, cleanRequestImage, outgoingRequestImage, checkInboundImage, cleanInboundImage, sniffImageFormat,
+  INLINE_REQUEST_IMAGE, INLINE_REQUEST_IMAGE_MAX, REQUEST_IMAGE_EDGE, INBOUND_MAX_PIXELS,
 };
