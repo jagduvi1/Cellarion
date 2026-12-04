@@ -7,6 +7,8 @@ const { findVisibleWine } = require('../services/wineVisibility');
 const { createWineRequest } = require('../services/accountOps');
 const { originFrom } = require('../utils/contributionOrigin');
 const { WINE_LIST_SELECT } = require('../config/constants');
+const { coerceStringQuery } = require('../utils/validation');
+const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
 
@@ -73,41 +75,39 @@ router.post('/', requireNonDemo, async (req, res) => {
 });
 
 // GET /api/wine-requests - List current user's wine requests
-router.get('/', async (req, res) => {
-  try {
-    const { status } = req.query;
-    const filter = { user: req.user.id };
+router.get('/', asyncHandler(async (req, res) => {
+  const filter = { user: req.user.id };
 
-    // Must match the WineRequest schema enum — resolve sets 'resolved', not 'approved'.
-    // 'withdrawn' (request left the queue with its deleted cellar) stays
-    // visible in the user's OWN list — it is their history — and filterable.
-    const validStatuses = ['pending', 'resolved', 'rejected', 'withdrawn'];
-    if (status) {
-      if (!validStatuses.includes(status)) {
-        return res.status(400).json({ error: `Invalid status filter. Must be one of: ${validStatuses.join(', ')}` });
-      }
-      filter.status = status;
+  // Must match the WineRequest schema enum — resolve sets 'resolved', not 'approved'.
+  // 'withdrawn' (request left the queue with its deleted cellar) stays
+  // visible in the user's OWN list — it is their history — and filterable.
+  // The query parser turns ?status[$ne]=x into an object: only a plain
+  // string from this list reaches the filter, anything else is a 400.
+  const validStatuses = ['pending', 'resolved', 'rejected', 'withdrawn'];
+  const rawStatus = req.query.status;
+  if (rawStatus !== undefined && rawStatus !== '') {
+    const status = coerceStringQuery(rawStatus);
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: `Invalid status filter. Must be one of: ${validStatuses.join(', ')}` });
     }
-
-    // The linked wine as a bottle list carries it: no member-hidden field
-    // (who contributed it, the curation internals) and no aiProfile.
-    // Not the photos: up to two inline images per request that this list
-    // never shows, and a member who contributed many wines from a
-    // self-hosted install would download every one on each visit.
-    const requests = await WineRequest.find(filter)
-      .select('-image -backImage')
-      .populate('linkedWineDefinition', WINE_LIST_SELECT)
-      .populate('resolvedBy', 'username')
-      .sort({ createdAt: -1 });
-
-    res.json({
-      count: requests.length,
-      requests
-    });
-  } catch (error) {
-    console.error('Get wine requests error:', error);
-    res.status(500).json({ error: 'Failed to get wine requests' });
+    filter.status = status;
   }
-});
+
+  // The linked wine as a bottle list carries it: no member-hidden field
+  // (who contributed it, the curation internals) and no aiProfile.
+  // Not the photos: up to two inline images per request that this list
+  // never shows, and a member who contributed many wines from a
+  // self-hosted install would download every one on each visit.
+  const requests = await WineRequest.find(filter)
+    .select('-image -backImage')
+    .populate('linkedWineDefinition', WINE_LIST_SELECT)
+    .populate('resolvedBy', 'username')
+    .sort({ createdAt: -1 });
+
+  res.json({
+    count: requests.length,
+    requests
+  });
+}));
 
 module.exports = router;

@@ -65,3 +65,41 @@ test('the list never carries the request photos: it does not show them, and a me
   expect(res.status).toBe(200);
   expect(query.select).toHaveBeenCalledWith('-image -backImage');
 });
+
+describe('the status filter', () => {
+  const auth = () => ({ Authorization: `Bearer ${jwt.sign({ id: USER_ID, roles: ['user'] }, 'test-secret')}` });
+  const emptyList = () => {
+    const query = {};
+    query.select = jest.fn(() => query);
+    query.populate = jest.fn(() => query);
+    query.sort = jest.fn(() => Promise.resolve([]));
+    WineRequest.find.mockReset();
+    WineRequest.find.mockReturnValue(query);
+  };
+
+  test('one of the four statuses filters the list', async () => {
+    emptyList();
+    const res = await fetch(`${baseUrl}/api/wine-requests?status=resolved`, { headers: auth() });
+    expect(res.status).toBe(200);
+    expect(WineRequest.find).toHaveBeenCalledWith({ user: USER_ID, status: 'resolved' });
+  });
+
+  test('no status, or an empty one, lists every request', async () => {
+    emptyList();
+    expect((await fetch(`${baseUrl}/api/wine-requests`, { headers: auth() })).status).toBe(200);
+    expect((await fetch(`${baseUrl}/api/wine-requests?status=`, { headers: auth() })).status).toBe(200);
+    expect(WineRequest.find.mock.calls).toEqual([[{ user: USER_ID }], [{ user: USER_ID }]]);
+  });
+
+  test.each([
+    ['another word', 'status=approved'],
+    ['an operator object', 'status[$ne]=pending'],
+    ['an operator object with an allowed value', 'status[$in]=pending'],
+    ['a repeated key (an array)', 'status=pending&status=rejected'],
+  ])('%s is refused with a 400 and never reaches the query', async (_label, qs) => {
+    emptyList();
+    const res = await fetch(`${baseUrl}/api/wine-requests?${qs}`, { headers: auth() });
+    expect(res.status).toBe(400);
+    expect(WineRequest.find).not.toHaveBeenCalled();
+  });
+});
