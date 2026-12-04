@@ -33,7 +33,7 @@
 
 .pd-unit {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   white-space: nowrap;
 }
 
@@ -51,8 +51,7 @@
   color: var(--color-text);
   border-radius: 999px;
   padding: 0.3rem 0.85rem;
-  font-size: 0.85rem;
-  font-family: var(--font-body);
+  font: var(--text-meta);
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
 }
@@ -70,7 +69,7 @@
 
 .pd-chips-label,
 .pd-key-note {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -82,8 +81,7 @@
    set apart a little (it changes what Save does); the other notes are plain. */
 .pd-public-note {
   margin: 0.45rem 0 0;
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -104,7 +102,7 @@
 
 .pd-scope-choice legend {
   padding: 0 0.3rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   font-weight: 600;
 }
 
@@ -113,7 +111,7 @@
   align-items: flex-start;
   gap: 0.5rem;
   margin: 0.35rem 0 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   cursor: pointer;
 }
 
@@ -131,8 +129,7 @@
   border: none;
   background: none;
   color: var(--color-primary, #7c2d3a);
-  font-size: 0.85rem;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -157,8 +154,7 @@
 
 .pd-entry-key {
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
-  font-weight: 500;
+  font: var(--text-meta);
   overflow-wrap: anywhere;
 }
 
@@ -171,8 +167,8 @@
 }
 
 .pd-entry-value {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.95rem;
   overflow-wrap: anywhere;
 }
 
@@ -183,13 +179,12 @@
   border-radius: 999px;
   background: rgba(var(--color-primary-rgb), 0.09);
   color: var(--color-primary, #7c2d3a);
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.85rem;
-  line-height: 1.5;
 }
 
 .pd-entry-author {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -200,13 +195,14 @@
 
 .pd-entry-actions .btn {
   padding: 0.2rem 0.55rem;
-  font-size: 0.75rem;
+  font: var(--text-caption);
+  font-weight: 600;
 }
 
 /* Status beside an own entry ("matches the wine record") — read, not tapped. */
 .pd-entry-note {
   align-self: center;
-  font-size: 0.75rem;
+  font: var(--text-caption);
   font-style: italic;
   color: var(--color-text-muted);
   white-space: nowrap;
@@ -220,4 +216,42 @@
   .pd-entry-main {
     grid-column: 1 / -1;
   }
+}
+
+.pd-card__title {
+  margin: 0;
+  font: var(--text-h2);
+}
+
+.pd-intro {
+  margin: 0.25rem 0 0.4rem;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.pd-empty {
+  margin: 0.4rem 0 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.pd-section-title {
+  margin: 0.6rem 0 0.2rem;
+}
+
+.pd-entry-vintage {
+  margin-left: 4px;
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.pd-promote-done {
+  margin: 0.5rem 0 0;
+  font: var(--text-ui);
+  font-weight: 600;
+}
+
+.pd-modal-intro {
+  margin: 0 0 0.6rem;
+  font: var(--text-meta);
 }

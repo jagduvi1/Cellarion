@@ -33,7 +33,7 @@
   border: none;
   background: transparent;
   color: inherit;
-  font-size: 1.2rem;
+  font-size: 1.2rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   padding: 0.2rem 0.4rem;
   cursor: pointer;
