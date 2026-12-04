@@ -26,6 +26,10 @@ import LoadError from '../components/LoadError';
 import BottlesList from '../components/cellar/BottlesList';
 import './CellarDetail.css';
 import { slotPlace } from '../utils/wallLayout';
+import { formatPrice } from '../utils/appLocale';
+
+// The overview cards round to whole units: 3 006 NOK, not 3 005,89 NOK.
+const WHOLE_UNITS = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
 
 // Stable empty rack map for the cross-cellar view (rack placement is per-cellar,
 // so it doesn't apply when several cellars are combined).
@@ -763,11 +767,11 @@ function CellarDetail() {
                 <p>{t('cellarDetail.uniqueWines')}</p>
               </div>
               <div className="stat-card">
-                <h2>{statistics.convertedTotal.toFixed(2)} {userCurrency}</h2>
+                <h2>{formatPrice(statistics.convertedTotal, WHOLE_UNITS)} {userCurrency}</h2>
                 <p>{t('cellarDetail.totalValue')}</p>
               </div>
               <div className="stat-card">
-                <h2>{statistics.convertedAverage.toFixed(2)} {userCurrency}</h2>
+                <h2>{formatPrice(statistics.convertedAverage, WHOLE_UNITS)} {userCurrency}</h2>
                 <p>{t('cellarDetail.avgPrice')}</p>
               </div>
             </div>
