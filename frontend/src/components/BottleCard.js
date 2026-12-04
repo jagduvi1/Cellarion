@@ -233,7 +233,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
         <div className="bottle-grid-info">
           <div className="bottle-grid-name">{displayName}</div>
           <div className="bottle-grid-producer">{displayProducer}</div>
-          <div className="bottle-grid-meta">
+          <div className="bottle-grid-meta dot-list">
             {bottle.vintage && <span className="bottle-vintage">{formatVintage(bottle.vintage, t)}</span>}
             {bottle.wineDefinition?.region?.name && (
               <span className="bottle-grid-region">{bottle.wineDefinition.region.name}</span>
@@ -340,7 +340,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           <span className="bottle-name-text">{displayName}</span>
           {isGroup && <span className="bottle-count-pill">×{groupCount}</span>}
         </div>
-        <div className="bottle-meta">
+        <div className="bottle-meta dot-list">
           {displayProducer && <span className="bottle-producer">{displayProducer}</span>}
           {bottle.vintage && <span className="bottle-vintage">{formatVintage(bottle.vintage, t)}</span>}
         </div>

@@ -313,6 +313,38 @@ h3 {
   color: var(--color-text-muted);
 }
 
+/* A row of short facts with a middle dot between them: producer · vintage.
+   The dot is generated before every item but the first, so a missing item
+   takes its dot with it. When the row wraps, the item that starts the new
+   line would start with a dot; instead the row is pulled left by the width
+   of one dot and that strip is clipped, so the dot at the start of a line is
+   cut off and no line ends or starts with one. The first item takes the
+   width back, so the text lines up with its neighbours. Needs the items as
+   direct children; the row wraps as flex. A page rule that sets the
+   `margin` shorthand on the row undoes the pull: set margin-top and
+   margin-bottom instead. The empty alt text keeps screen
+   readers from announcing the dot; the plain line before it is the fallback
+   for browsers without the alt-text syntax. */
+.dot-list {
+  --dot-list-dot: 0.65em;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35rem;
+  margin-left: calc(-1 * var(--dot-list-dot));
+  clip-path: inset(-0.5em -0.5em -0.5em var(--dot-list-dot));
+}
+
+.dot-list > :first-child {
+  margin-left: var(--dot-list-dot);
+}
+
+.dot-list > * + *::before {
+  content: '·';
+  content: '·' / '';
+  display: inline-block;
+  width: var(--dot-list-dot);
+}
+
 p {
   margin: 0 0 0.75rem 0;
   line-height: 1.6;
