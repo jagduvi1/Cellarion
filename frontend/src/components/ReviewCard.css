@@ -28,7 +28,7 @@
 }
 
 .review-card__vintage {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   background: var(--color-bg);
   padding: 0.1rem 0.4rem;
@@ -36,7 +36,7 @@
 }
 
 .review-card__time {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -50,13 +50,12 @@
   gap: 0.4rem;
   flex-wrap: wrap;
   margin-bottom: 0.75rem;
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 .review-card__wine-type {
   text-transform: capitalize;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
   padding: 0.1rem 0.5rem;
   border-radius: 1rem;
   background: var(--color-bg);
@@ -92,9 +91,8 @@
 
 .review-card__details p {
   margin: 0.3rem 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
-  line-height: 1.4;
 }
 
 .review-card__expand-btn {
@@ -103,8 +101,7 @@
   color: var(--color-primary);
   cursor: pointer;
   padding: 0;
-  font-size: 0.85rem;
-  font-weight: 500;
+  font: var(--text-ui);
 }
 
 .review-card__expand-btn:hover {
@@ -127,7 +124,7 @@
   border: none;
   cursor: pointer;
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
+  font: var(--text-ui);
   padding: 0.3rem 0.5rem;
   border-radius: var(--radius-sm);
   transition: all var(--transition-fast);
@@ -189,10 +186,9 @@
 }
 
 .review-card__private-badge {
-  font-size: 0.75rem;
+  font: var(--text-badge);
   color: var(--color-text-muted);
   background: var(--color-bg);
   padding: 0.1rem 0.4rem;
   border-radius: var(--radius-sm);
-  font-weight: 500;
 }
