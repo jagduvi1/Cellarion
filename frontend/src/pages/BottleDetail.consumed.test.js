@@ -100,6 +100,16 @@ test('a bottle still in the cellar: "Add more bottles" keeps copying its details
   expect(screen.queryByRole('button', { name: /bottleDetail\.addAgain$/ })).toBeNull();
 });
 
+test('the phone bar\'s ⋮ is a narrow button with no label beside its aria-label', async () => {
+  setup({ bottle: drunk({ status: 'active', consumedReason: undefined, consumedAt: undefined, consumedLoggedAt: undefined }) });
+  renderPage();
+
+  await screen.findAllByRole('button', { name: 'cellarDetail.moreActions' });
+  const more = document.querySelector('.bd-mobile-actions .bd-mobile-action-more');
+  expect(more).toHaveAttribute('aria-label', 'cellarDetail.moreActions');
+  expect(more).toHaveTextContent(/^$/);
+});
+
 test('past the two days only Add again is left', async () => {
   setup({ bottle: drunk({ consumedAt: hoursAgo(72), consumedLoggedAt: hoursAgo(72) }) });
   renderPage();
