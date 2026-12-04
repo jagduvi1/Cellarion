@@ -27,7 +27,7 @@ import { markNotWine } from '../../api/wines';
 import { formatVintage } from '../../utils/vintage';
 import { wallWords } from '../../utils/slotLabel';
 import { useContributionReviewed } from '../../utils/contributionReview';
-import { formatDate, formatPrice } from '../../utils/appLocale';
+import { formatDay, formatPrice } from '../../utils/appLocale';
 
 function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null }) {
   const { t } = useTranslation();
@@ -467,7 +467,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
           <span className="bd-section-label">{t('bottleDetail.purchase')}</span>
           <div className="bd-purchase">
             {bottle.purchaseDate && (
-              <span>{formatDate(bottle.purchaseDate)}</span>
+              <span>{formatDay(bottle.purchaseDate)}</span>
             )}
             {bottle.purchaseLocation && <span>{bottle.purchaseLocation}</span>}
             {safeUrl(bottle.purchaseUrl) && (

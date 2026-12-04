@@ -9,7 +9,7 @@ import { isReserved, reservationSummary } from '../utils/reservation';
 import './DrinkOneModal.css';
 import { slotLabel as slotWords } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
-import { formatDate, formatPrice } from '../utils/appLocale';
+import { formatDay, formatPrice } from '../utils/appLocale';
 
 /**
  * "Drink one" from a grouped entry or the vintage page: pick WHICH bottle of
@@ -32,7 +32,7 @@ export default function DrinkOneModal({ bottles, rackMap, wineName, onClose, onD
   const slotLabel = (b) => slotWords(slotOf(b), t);
   const purchaseLabel = (b) => {
     const parts = [];
-    if (b.purchaseDate) parts.push(formatDate(b.purchaseDate, { year: 'numeric', month: 'short' }));
+    if (b.purchaseDate) parts.push(formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }));
     if (b.price != null && b.price !== '') parts.push(`${formatPrice(b.price)} ${b.currency || ''}`.trim());
     if (b.purchaseLocation) parts.push(b.purchaseLocation);
     return parts.join(' · ');

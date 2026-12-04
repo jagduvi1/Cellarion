@@ -68,3 +68,22 @@ test('the price paid is written in the app language too', () => {
   );
   expect(screen.getByText((_, el) => el.classList?.contains('bd-detail-value') && /^1\s234,50 NOK/.test(el.textContent))).toBeInTheDocument();
 });
+
+// West of Greenwich for the whole file: the formatters are cached per locale
+// and options, as a browser's time zone does not change mid-session.
+let tz;
+beforeAll(() => { tz = process.env.TZ; process.env.TZ = 'America/Los_Angeles'; });
+afterAll(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
+
+test('a purchase date stored as UTC midnight shows the day picked, west of Greenwich too', () => {
+  render(
+    <MemoryRouter>
+      <ViewDetails
+        bottle={{ ...bottle, purchaseDate: '2024-03-14T00:00:00.000Z' }} rackInfo={null} cellarHasRacks={false} cellarId="c1" vintageProfile={null} priceHistory={[]}
+        currentRelease={null}
+        rates={{}} userCurrency="NOK" canEdit={false} hasImage={false} onEdit={vi.fn()} onRemove={vi.fn()} onReportWine={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('14.3.2024')).toBeInTheDocument();
+});
