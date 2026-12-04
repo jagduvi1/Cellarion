@@ -3,8 +3,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.55rem 1rem;
-  font-size: 0.88rem;
-  line-height: 1.4;
+  font: var(--text-meta);
 }
 
 .announcement-banner.info {
@@ -44,7 +43,7 @@
   background: transparent;
   border: none;
   color: inherit;
-  font-size: 1.2rem;
+  font-size: 1.2rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   padding: 0.1rem 0.35rem;

@@ -38,11 +38,13 @@ Every text style in the app comes from the type scale in `frontend/src/index.css
 
 Three weights: 400, 500 and 600. Playfair keeps its default letter spacing.
 
+`h1` and `h2` take `--text-h1` and `--text-h2` globally. `h3` has no role of its own: it stays in Playfair at weight 600, sized `--font-size-400`.
+
 ## Phones
 
 Only `--text-h1` changes size on a phone, in the one `@media (max-width: 768px)` block in `index.css`. Every other role is the same size on every screen, so a page needs no font-size rules of its own in a media query.
 
-Form fields stay at 16px (`--text-body`) on a phone: iOS zooms the page in when a field under 16px gets focus.
+Form fields stay at 16px on a phone: iOS zooms the page in when a field under 16px gets focus. A field sets `font-size: var(--font-size-300);` rather than a role, so it keeps its own line height and inherits the family.
 
 ## Pitfalls
 
