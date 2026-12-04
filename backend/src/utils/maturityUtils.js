@@ -95,11 +95,13 @@ function classifyPersonalWindow(bottle, currentYear = new Date().getFullYear()) 
  * A personal per-bottle window (bottle.drinkFrom/drinkTo) takes precedence
  * over the vintage-profile window when set.
  * Returns one of: 'declining', 'late', 'peak', 'early', 'not-ready', or null.
+ * `year` is the year the phase is read for: this year unless given (the year
+ * in wine reads a bottle drunk last year in that year).
  */
-function classifyMaturity(bottle, profileMap) {
+function classifyMaturity(bottle, profileMap, year = new Date().getFullYear()) {
   // The user's own drink window always wins over the shared profile — and
   // applies even to NV bottles or bottles without a wine definition.
-  const personal = classifyPersonalWindow(bottle);
+  const personal = classifyPersonalWindow(bottle, year);
   if (personal) return personal;
 
   const wdId    = bottle.wineDefinition?._id?.toString() || bottle.wineDefinition?.toString();
@@ -117,7 +119,7 @@ function classifyMaturity(bottle, profileMap) {
 
   // The reading itself is shared with the drink_window_for tool
   // (utils/maturityClassify), so a vintage and a bottle of it never disagree.
-  return windowPhase(window);
+  return windowPhase(window, year);
 }
 
 /**

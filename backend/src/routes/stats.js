@@ -8,6 +8,10 @@ const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, WINE_POPULATE_LIST } = requir
 const { computeOverview, buildEmptyStats } = require('../services/statsService');
 const { getDataVersion } = require('../services/dataVersion');
 const { getOrCreateDailySnapshot, getSnapshotsForDates, convertCurrency } = require('../utils/exchangeRates');
+const { computeYearInWine } = require('../services/yearInWine');
+const { coerceStringQuery } = require('../utils/validation');
+const asyncHandler = require('../utils/asyncHandler');
+const { sendServiceFail } = require('../utils/serviceResult');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -193,6 +197,21 @@ router.get('/value-history', async (req, res) => {
     res.status(500).json({ error: 'Failed to load value history' });
   }
 });
+
+// GET /api/stats/year-in-wine?year=2026&tz=Europe/Stockholm — the member's
+// year in wine (services/yearInWine; the MCP twin is year_in_review). No year:
+// this year from 1 December, else the year before. tz is the browser's zone.
+router.get('/year-in-wine', asyncHandler(async (req, res) => {
+  const rawYear = coerceStringQuery(req.query.year);
+  const year = rawYear === '' ? undefined : (/^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN);
+  const result = await computeYearInWine({
+    userId: req.user.id,
+    year,
+    timeZone: coerceStringQuery(req.query.tz) || undefined,
+  });
+  if (!result.ok) return sendServiceFail(res, result);
+  res.json({ yearInWine: result.year });
+}));
 
 module.exports = router;
 
