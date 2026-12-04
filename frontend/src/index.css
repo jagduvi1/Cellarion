@@ -324,9 +324,12 @@ h3 {
    `margin` shorthand on the row undoes the pull: set margin-top and
    margin-bottom instead. The empty alt text keeps screen
    readers from announcing the dot; the plain line before it is the fallback
-   for browsers without the alt-text syntax. */
+   for browsers without the alt-text syntax. The dot's width is in rem, not
+   em: an em would resolve against each item's own font size, so a smaller
+   item after a larger one (a region after the vintage) got a narrower dot
+   than the pull, and the clip cut its first letter. */
 .dot-list {
-  --dot-list-dot: 0.65em;
+  --dot-list-dot: 0.6rem;
   display: flex;
   flex-wrap: wrap;
   column-gap: 0.35rem;
