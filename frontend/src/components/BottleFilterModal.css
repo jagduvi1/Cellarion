@@ -72,7 +72,7 @@
   border-radius: var(--radius-full);
   background: var(--color-surface);
   color: var(--color-text-secondary);
-  font: var(--text-meta);
+  font: var(--text-ui);
   cursor: pointer;
   transition: all var(--transition-fast);
   white-space: nowrap;
