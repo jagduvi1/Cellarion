@@ -20,20 +20,13 @@
 
 .cellar-page-header h1 {
   margin: 0;
-  font-size: 1.5rem;
-  font-family: var(--font-heading);
+  font: var(--text-h1);
   color: var(--color-text);
-}
-
-@media (max-width: 768px) {
-  .cellar-page-header h1 {
-    font-size: 1.3rem;
-  }
 }
 
 .cellar-page-subtitle {
   margin: 0.25rem 0 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   min-height: 1.2em;             /* RESERVE the line even when empty → no gap, no load-time jump */
 }
@@ -48,7 +41,7 @@
 /* Self-contained loading skeleton so the component works on pages that don't
    import CellarDetail.css. */
 .cph-skeleton-h1 {
-  height: 1.5rem;
+  height: var(--font-size-600);
   width: 40%;
   min-width: 8rem;
   border-radius: var(--radius-sm);
@@ -57,7 +50,7 @@
 }
 
 @media (max-width: 768px) {
-  .cph-skeleton-h1 { height: 1.3rem; }
+  .cph-skeleton-h1 { height: var(--font-size-500); }
 }
 
 @keyframes cph-skeleton-pulse {

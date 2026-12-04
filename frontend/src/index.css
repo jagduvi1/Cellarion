@@ -288,8 +288,7 @@ h1, h2, h3 {
 }
 
 h1 {
-  font-size: 1.75rem;
-  font-weight: 600;
+  font: var(--text-h1);
   margin: 0 0 1rem 0;
 }
 
@@ -468,10 +467,6 @@ a:hover {
   /* The one place a text role changes size on a phone. */
   :root {
     --text-h1: 600 var(--font-size-500)/1.25 var(--font-heading);
-  }
-
-  h1 {
-    font-size: 1.4rem;
   }
 
   .page-header {

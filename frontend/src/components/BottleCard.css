@@ -17,14 +17,13 @@
   right: 0;
   background: rgba(0, 0, 0, 0.78);
   color: #b0a898;
-  font-size: 0.58rem;
+  font: var(--text-caption);
   text-align: center;
   padding: 2px 3px;
   border-radius: 0 0 3px 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.3;
   pointer-events: none;
 }
 
@@ -88,7 +87,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  font-size: 0.95rem;
+  font: var(--text-body);
   font-weight: 600;
   color: var(--color-text);
   white-space: nowrap;
@@ -112,7 +111,7 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   flex-wrap: wrap;
 }
@@ -132,7 +131,7 @@
 
 /* The details picked under "Show on cards" — one line, ellipsised. */
 .bottle-details {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -142,7 +141,7 @@
 }
 
 .bottle-note-preview {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   font-style: italic;
   color: var(--color-text-secondary);
   white-space: nowrap;
@@ -178,7 +177,7 @@
 /* ── Rack badge ── */
 .rack-badge {
   display: inline-block;
-  font-size: 0.72rem;
+  font: var(--text-badge);
   color: var(--color-accent);
   background: var(--color-accent-light);
   border: 1px solid rgba(var(--color-accent-rgb), 0.25);
@@ -195,8 +194,7 @@
    border (vs the solid rack/maturity chips) reads as "pending placement". */
 .unplaced-badge {
   display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 500;
+  font: var(--text-badge);
   padding: 1px 8px;
   border-radius: var(--radius-full);
   background: var(--color-warning-bg);
@@ -209,8 +207,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font: var(--text-badge);
   color: var(--color-text-secondary);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -231,7 +228,7 @@
 
 .pending-wine-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
   background: var(--color-info-bg);
@@ -243,7 +240,7 @@
    members) until published. */
 .draft-wine-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
   background: var(--color-warning-bg);
@@ -254,8 +251,7 @@
 /* Reserved ("spoken for") — the bottle is being held for someone/something. */
 .reserved-badge {
   display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
   background: var(--color-warning-bg);
@@ -266,10 +262,9 @@
 /* ── Maturity badges ── */
 .maturity-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
-  font-weight: 500;
 }
 
 /* Mapped to the theme-aware --drink-* tokens (defined for both light + dark in
@@ -320,7 +315,7 @@
 }
 
 .bottle-chevron {
-  font-size: 1.4rem;
+  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   color: var(--color-text-muted);
   flex-shrink: 0;
   line-height: 1;
@@ -343,12 +338,13 @@
 }
 
 .bottle-card--compact .bottle-name {
-  font-size: 0.9rem;
+  font: var(--text-ui);
+  font-weight: 600;
   margin-bottom: 0.1rem;
 }
 
 .bottle-card--compact .bottle-meta {
-  font-size: 0.78rem;
+  font: var(--text-caption);
 }
 
 .bottle-card--compact .bottle-badges {
@@ -424,10 +420,9 @@
 }
 
 .bottle-grid-name {
-  font-size: 0.88rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text);
-  line-height: 1.3;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -435,7 +430,7 @@
 }
 
 .bottle-grid-producer {
-  font-size: 0.77rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -451,7 +446,7 @@
 }
 
 .bottle-grid-region {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -467,8 +462,7 @@
   z-index: 2;
   background: var(--color-primary);
   color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font: var(--text-badge);
   padding: 0.1rem 0.45rem;
   border-radius: var(--radius-full);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -478,8 +472,7 @@
   margin-left: 0.4rem;
   background: var(--color-primary);
   color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font: var(--text-badge);
   padding: 0.02rem 0.4rem;
   border-radius: var(--radius-full);
   vertical-align: middle;
@@ -508,10 +501,9 @@
 /* Open-bottle (Coravin / preservation) badge */
 .open-bottle-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 1px 7px;
   border-radius: var(--radius-full);
-  font-weight: 600;
 }
 
 /* Theme-aware semantic tokens (adapt in dark mode). */
@@ -546,7 +538,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
+  font-size: 0.85rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   color: var(--color-btn-primary-text);
 }
@@ -593,7 +585,7 @@
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-primary);
-  font-size: 1.25rem;
+  font-size: 1.25rem; /* type-scale: exception: icon glyph */
   cursor: pointer;
 }
 .bottle-chevron--btn:hover { background: var(--color-primary-light); }
@@ -609,7 +601,7 @@
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-primary);
-  font-size: 1.15rem;
+  font-size: 1.15rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   box-shadow: var(--shadow-card);
@@ -636,9 +628,7 @@
 }
 
 .bottle-group-btn {
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font: var(--text-badge);
   line-height: 1;
   padding: 0.4rem 0.65rem;
   border-radius: var(--radius-full);
@@ -663,7 +653,6 @@
 
 .bottle-card--compact .bottle-group-btn {
   padding: 0.3rem 0.55rem;
-  font-size: 0.74rem;
 }
 
 @media (max-width: 600px) {
@@ -708,6 +697,6 @@
     min-width: 42px;
     min-height: 38px;
     padding: 0.35rem 0.6rem;
-    font-size: 1.05rem;
+    font-size: 1.05rem; /* type-scale: exception: icon glyph */
   }
 }
