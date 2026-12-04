@@ -229,20 +229,20 @@ function AdminBlogEditor() {
 
           {editor && (
             <div className="blog-editor-toolbar">
-              <button onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'active' : ''} title="Bold">
+              <button onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'active' : ''} title={t('blog.editor.toolbar.bold', 'Bold')}>
                 <strong>B</strong>
               </button>
-              <button onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive('italic') ? 'active' : ''} title="Italic">
+              <button onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive('italic') ? 'active' : ''} title={t('blog.editor.toolbar.italic', 'Italic')}>
                 <em>I</em>
               </button>
-              <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive('underline') ? 'active' : ''} title="Underline">
+              <button onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive('underline') ? 'active' : ''} title={t('blog.editor.toolbar.underline', 'Underline')}>
                 <u>U</u>
               </button>
               <div className="toolbar-divider" />
-              <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={editor.isActive('heading', { level: 2 }) ? 'active' : ''} title="Heading 2">
+              <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={editor.isActive('heading', { level: 2 }) ? 'active' : ''} title={t('blog.editor.toolbar.heading2', 'Heading 2')}>
                 H2
               </button>
-              <button onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} className={editor.isActive('heading', { level: 3 }) ? 'active' : ''} title="Heading 3">
+              <button onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} className={editor.isActive('heading', { level: 3 }) ? 'active' : ''} title={t('blog.editor.toolbar.heading3', 'Heading 3')}>
                 H3
               </button>
               <div className="toolbar-divider" />
@@ -252,39 +252,39 @@ function AdminBlogEditor() {
               <button onClick={() => editor.chain().focus().toggleOrderedList().run()} className={editor.isActive('orderedList') ? 'active' : ''} title="Ordered list">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><text x="2" y="8" fontSize="8" fill="currentColor" stroke="none" fontFamily="sans-serif">1</text><text x="2" y="14" fontSize="8" fill="currentColor" stroke="none" fontFamily="sans-serif">2</text><text x="2" y="20" fontSize="8" fill="currentColor" stroke="none" fontFamily="sans-serif">3</text></svg>
               </button>
-              <button onClick={() => editor.chain().focus().toggleBlockquote().run()} className={editor.isActive('blockquote') ? 'active' : ''} title="Quote">
+              <button onClick={() => editor.chain().focus().toggleBlockquote().run()} className={editor.isActive('blockquote') ? 'active' : ''} title={t('blog.editor.toolbar.quote', 'Quote')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/></svg>
               </button>
               <div className="toolbar-divider" />
-              <button onClick={addLink} className={editor.isActive('link') ? 'active' : ''} title="Add link">
+              <button onClick={addLink} className={editor.isActive('link') ? 'active' : ''} title={t('blog.editor.toolbar.addLink', 'Add link')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
               </button>
               {editor.isActive('link') && (
-                <button onClick={() => editor.chain().focus().unsetLink().run()} title="Remove link">
+                <button onClick={() => editor.chain().focus().unsetLink().run()} title={t('blog.editor.toolbar.removeLink', 'Remove link')}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                 </button>
               )}
-              <button onClick={addImage} title="Add image">
+              <button onClick={addImage} title={t('blog.editor.toolbar.addImage', 'Add image')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
               </button>
-              <button onClick={addVideo} title="Add YouTube video">
+              <button onClick={addVideo} title={t('blog.editor.toolbar.addVideo', 'Add YouTube video')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               </button>
               <div className="toolbar-divider" />
-              <button onClick={() => editor.chain().focus().setTextAlign('left').run()} className={editor.isActive({ textAlign: 'left' }) ? 'active' : ''} title="Align left">
+              <button onClick={() => editor.chain().focus().setTextAlign('left').run()} className={editor.isActive({ textAlign: 'left' }) ? 'active' : ''} title={t('blog.editor.toolbar.alignLeft', 'Align left')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="17" y1="14" x2="3" y2="14"/><line x1="21" y1="18" x2="3" y2="18"/></svg>
               </button>
-              <button onClick={() => editor.chain().focus().setTextAlign('center').run()} className={editor.isActive({ textAlign: 'center' }) ? 'active' : ''} title="Align center">
+              <button onClick={() => editor.chain().focus().setTextAlign('center').run()} className={editor.isActive({ textAlign: 'center' }) ? 'active' : ''} title={t('blog.editor.toolbar.alignCenter', 'Align center')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="10" x2="6" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="18" y1="14" x2="6" y2="14"/><line x1="21" y1="18" x2="3" y2="18"/></svg>
               </button>
               <div className="toolbar-divider" />
-              <button onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Horizontal rule">
+              <button onClick={() => editor.chain().focus().setHorizontalRule().run()} title={t('blog.editor.toolbar.horizontalRule', 'Horizontal rule')}>
                 —
               </button>
-              <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo">
+              <button onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title={t('blog.editor.toolbar.undo', 'Undo')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
               </button>
-              <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo">
+              <button onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title={t('blog.editor.toolbar.redo', 'Redo')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg>
               </button>
               <div className="toolbar-divider" />
@@ -332,7 +332,7 @@ function AdminBlogEditor() {
               try {
                 const parsed = new URL(coverImage);
                 if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-                  return <img src={parsed.href} alt="Cover preview" className="blog-editor-cover-preview" />;
+                  return <img src={parsed.href} alt={t('blog.editor.coverPreviewAlt', 'Cover preview')} className="blog-editor-cover-preview" />;
                 }
               } catch { /* invalid URL */ }
               return null;

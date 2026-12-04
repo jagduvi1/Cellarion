@@ -216,7 +216,7 @@ export default function RackRenderer({
             minHeight: `${Math.round(layout.viewBox.height * WALL_MIN_SCALE)}px`,
           } : undefined}
           role="group"
-          aria-label={`${rack.name} rack`}
+          aria-label={t('racks.rackLabel', '{{name}} rack', { name: rack.name })}
         >
           <defs>
             {/* Subtle wood grain pattern */}
@@ -451,7 +451,7 @@ function SlotCircle({ position, cx, cy, R, hitR = null, isNeck = false, isSidewa
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSlotClick(position, null)}
         role="button"
         tabIndex={0}
-        aria-label={`Disabled slot ${position}`}
+        aria-label={t('racks.disabledSlotLabel', 'Disabled slot {{position}}', { position })}
         style={{ cursor: 'default', ...dimStyle }}
       >
         <circle

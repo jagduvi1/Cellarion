@@ -1913,7 +1913,10 @@
       "hint": "Tap the slot to move {{name}} to",
       "otherRackHint": "for another rack, open its tab first",
       "otherRackFilled": "In another rack, choose an empty slot — bottles only swap places within one rack."
-    }
+    },
+    "disabledSlotLabel": "Disabled slot {{position}}",
+    "rackLabel": "{{name}} rack",
+    "rackMapLabel": "{{name}} map"
   },
   "nfc": {
     "linkTitle": "Link NFC Tag",
@@ -2525,7 +2528,16 @@
       "regionalNameRemove": "Remove",
       "savedRegionUnavailable": "(saved region — list unavailable)",
       "regionsLoadFailed": "Failed to load the region list — a saved region scope may not display correctly.",
-      "savedWithWarnings": "Saved, with warnings:"
+      "savedWithWarnings": "Saved, with warnings:",
+      "countryDescriptionPlaceholder": "Write a curated description of this country's wine culture. At least 100 unique words for SEO value.",
+      "stylesPlaceholder": "Red, White, Rosé",
+      "prestigeLevelPlaceholder": "Premier Cru, Grand Cru...",
+      "agingNotesPlaceholder": "Optional aging rule notes",
+      "regionDescriptionPlaceholder": "Write a curated description of this wine region. At least 100 unique words for SEO value.",
+      "characteristicsPlaceholder": "Tannic, Full-bodied, Dark fruit",
+      "grapeDescriptionPlaceholder": "Write a curated description of this grape variety. At least 100 unique words for SEO value.",
+      "descriptionLabel": "Description",
+      "descriptionPublicOn": "(shown publicly on {{path}})"
     },
     "wines": {
       "title": "Admin: Wine Library",
@@ -2920,7 +2932,8 @@
         "fixHint": "To fix one: open the wine and set its region. A wine sold under a country-wide designation (Vin de France, American) or blended across regions genuinely has none — mark those instead.",
         "loadError": "Failed to load the completeness queue",
         "actionError": "Failed to record that"
-      }
+      },
+      "scanDuplicatesTitle": "Scan the wine registry for likely duplicates"
     },
     "images": {
       "title": "Admin: Image Review",
@@ -2992,7 +3005,10 @@
       "private": "private",
       "visibilityLabel": "Visibility:",
       "visibilityPublic": "Public",
-      "visibilityPrivate": "Uploader only"
+      "visibilityPrivate": "Uploader only",
+      "altBottle": "Bottle",
+      "altOriginal": "Original",
+      "altProcessed": "Processed"
     },
     "audit": {
       "page": "Page {{current}} of {{total}}"
@@ -3653,7 +3669,25 @@
       "languageSummary": "Language: {{language}}",
       "translationOf": "Translation of",
       "translationOfNone": "None: this is the original",
-      "translationHint": "A translation is not listed in the blog: its original links to it, and search engines show it to people who search in its language. It is never shown as a new post in the app."
+      "translationHint": "A translation is not listed in the blog: its original links to it, and search engines show it to people who search in its language. It is never shown as a new post in the app.",
+      "toolbar": {
+        "bold": "Bold",
+        "italic": "Italic",
+        "underline": "Underline",
+        "heading2": "Heading 2",
+        "heading3": "Heading 3",
+        "quote": "Quote",
+        "addLink": "Add link",
+        "removeLink": "Remove link",
+        "addImage": "Add image",
+        "addVideo": "Add YouTube video",
+        "alignLeft": "Align left",
+        "alignCenter": "Align center",
+        "horizontalRule": "Horizontal rule",
+        "undo": "Undo",
+        "redo": "Redo"
+      },
+      "coverPreviewAlt": "Cover preview"
     }
   },
   "reviews": {
@@ -4009,7 +4043,8 @@
     "typicalGrapes": "Typical grapes",
     "regions": "Regions",
     "prev": "← Prev",
-    "next": "Next →"
+    "next": "Next →",
+    "seoTitle": "{{name}} wines — Cellarion"
   },
   "statsCard": {
     "title": "Your Cellar Card",

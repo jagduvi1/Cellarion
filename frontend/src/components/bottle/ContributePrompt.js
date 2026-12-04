@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 function ContributePrompt({ storageKey, icon, title, message, actionLabel, onAction, actionHref }) {
+  const { t } = useTranslation();
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(storageKey) === '1'; } catch { return false; }
   });
@@ -15,7 +17,7 @@ function ContributePrompt({ storageKey, icon, title, message, actionLabel, onAct
 
   return (
     <div className="bd-contribute">
-      <button className="bd-contribute__dismiss" onClick={dismiss} aria-label="Dismiss">&times;</button>
+      <button className="bd-contribute__dismiss" onClick={dismiss} aria-label={t('wineDetail.contribution.dismiss', 'Dismiss')}>&times;</button>
       <div className="bd-contribute__body">
         <span className="bd-contribute__icon">{icon}</span>
         <div className="bd-contribute__text">

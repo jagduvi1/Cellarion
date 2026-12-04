@@ -74,7 +74,7 @@ export default function WineTypeDetail() {
   return wrap(
     <div className="taxonomy-page">
       <SEOHead
-        title={`${typeLabel} wines — Cellarion`}
+        title={t('taxonomy.seoTitle', '{{name}} wines — Cellarion', { name: typeLabel })}
         description={description.slice(0, 157)}
         path={`/wines/type/${type}`}
         jsonLd={jsonLd}

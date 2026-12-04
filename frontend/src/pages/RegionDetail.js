@@ -69,7 +69,7 @@ export default function RegionDetail() {
   return wrap(
     <div className="taxonomy-page">
       <SEOHead
-        title={`${region.name} wines — Cellarion`}
+        title={t('taxonomy.seoTitle', '{{name}} wines — Cellarion', { name: region.name })}
         description={metaDescription}
         path={`/regions/${region.slug}`}
         jsonLd={jsonLd}
