@@ -52,6 +52,7 @@ Form fields stay at 16px (`--text-body`) on a phone: iOS zooms the page in when 
 | `font:` also resets `font-style` | Put `font-style: italic;` after the `font:` line too |
 | A size that does not fit the scale | Add `/* type-scale: exception: <reason> */` on the same line; the check skips it |
 | Text sized in `em` inside an article | Keep it, with the exception comment: it scales with the article on purpose |
+| Text inside an SVG drawing, such as rack slot numbers | Its size is in drawing units and scales with the drawing, so no role fits. Keep it, with the exception comment |
 
 ## The check
 

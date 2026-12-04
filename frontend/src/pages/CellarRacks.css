@@ -18,14 +18,14 @@
 
 .new-rack-intro {
   margin: -0.5rem 0 1rem 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 .new-rack-help {
   display: block;
   max-width: 16rem;
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -64,8 +64,7 @@
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--color-surface);
   color: var(--color-text-muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font: var(--text-ui);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   white-space: nowrap;
@@ -87,12 +86,11 @@
 }
 
 .rack-tab-count {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   /* Theme-aware tint — white-at-8% was invisible on the white tab surface. */
   background: rgba(var(--color-primary-rgb), 0.08);
   border-radius: 10px;
   padding: 1px 6px;
-  font-weight: 400;
 }
 
 .rack-tab.active .rack-tab-count {
@@ -126,7 +124,7 @@
 }
 
 .rack-dims {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -188,7 +186,7 @@
 /* ---- New rack form preview hint ---- */
 .new-rack-preview-hint {
   margin-top: 0.75rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -231,15 +229,15 @@
 }
 
 .slot-popup-title {
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text);
-  font-size: 0.85rem;
 }
 
 .slot-popup-close {
   background: none;
   border: none;
-  font-size: 1.4rem;
+  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   color: var(--color-text-muted);
   cursor: pointer;
   padding: 0.5rem;
@@ -261,7 +259,7 @@
   padding: 0.75rem 1rem;
   border: none;
   border-bottom: 1px solid var(--color-border);
-  font-size: 16px;
+  font-size: var(--font-size-300);
   outline: none;
   box-sizing: border-box;
   min-height: 44px;
@@ -320,7 +318,8 @@
 }
 
 .slot-bottle-info strong {
-  font-size: 0.875rem;
+  font: var(--text-ui);
+  font-weight: 600;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -328,7 +327,7 @@
 }
 
 .slot-bottle-meta {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -339,7 +338,7 @@
   padding: 1.5rem 1rem;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   margin: 0;
 }
 
@@ -347,7 +346,7 @@
 .slot-disabled-note {
   padding: 1.25rem 1rem;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   margin: 0;
 }
 
@@ -372,7 +371,8 @@
 
 .slot-detail-info h4 {
   margin: 0 0 0.25rem 0;
-  font-size: 0.9rem;
+  font: var(--text-ui);
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -394,13 +394,13 @@
 
 .slot-detail-producer {
   margin: 0 0 0.25rem 0;
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
 .slot-detail-meta {
   margin: 0 0 0.15rem 0;
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   display: flex;
   align-items: center;
@@ -409,7 +409,7 @@
 
 .slot-detail-notes {
   margin: 0.5rem 0 0 0;
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   font-style: italic;
 }
@@ -462,7 +462,7 @@
   border: none;
   background: transparent;
   padding: 0.35rem 0.85rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   border-radius: 999px;
   cursor: pointer;
   color: var(--color-text-muted);
@@ -494,7 +494,7 @@
 }
 
 .new-rack-preview-label {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin-bottom: 0.6rem;
   font-style: italic;
@@ -567,7 +567,7 @@
   border-radius: 999px;
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -599,7 +599,7 @@
   border-radius: 50%;
   background: var(--color-border);
   color: var(--color-text-muted);
-  font-size: 0.95rem;
+  font-size: 0.95rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -629,8 +629,8 @@
 .rack-lens-segment-btn {
   border: none;
   background: transparent;
-  padding: 0.32rem 0.8rem;
-  font-size: 0.82rem;
+  padding: 0.32rem 0.6rem;
+  font: var(--text-ui);
   border-radius: 999px;
   cursor: pointer;
   color: var(--color-text-muted);
@@ -658,7 +658,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -676,10 +676,9 @@
 
 /* Per-tab search match count */
 .rack-tab-matches {
-  font-size: 0.72rem;
+  font: var(--text-badge);
   border-radius: 10px;
   padding: 1px 6px;
-  font-weight: 600;
   background: rgba(255, 255, 255, 0.06);
   color: var(--color-text-muted);
 }
@@ -691,7 +690,7 @@
 
 /* Drag & drop hint — pointless on touch devices (drag is mouse/pen only) */
 .rack-drag-hint {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: -0.35rem 0 0.75rem;
 }
@@ -745,7 +744,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text);
-  font-size: 0.88rem;
+  font: var(--text-ui);
   cursor: pointer;
 }
 
@@ -771,7 +770,7 @@
   gap: 0.35rem;
 }
 .move-rack-choices legend {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text-secondary);
   margin-bottom: 0.35rem;
 }
@@ -791,7 +790,7 @@
 }
 .move-rack-choice.is-full { cursor: default; opacity: 0.55; }
 .move-rack-choice-name { min-width: 0; overflow-wrap: anywhere; }
-.move-rack-choice-free { color: var(--color-text-secondary); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.move-rack-choice-free { color: var(--color-text-secondary); font: var(--text-meta); font-variant-numeric: tabular-nums; }
 .move-rack-short { color: var(--color-text-secondary); }
 
 /* Mobile: keep the lens toolbar tidy. Search + the ⋮ tools button share the
@@ -827,7 +826,7 @@
   padding: 0;
   margin: 0 0 0.75rem;
   color: var(--color-primary);
-  font-size: 0.85rem;
+  font: var(--text-ui);
   cursor: pointer;
 }
 
@@ -840,7 +839,7 @@
 }
 
 .arrange-corner-label {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   font-weight: 600;
 }
 
@@ -856,7 +855,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-input-bg);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font: var(--text-ui);
   font-weight: 600;
   cursor: pointer;
   transition: border-color var(--transition-fast), color var(--transition-fast);
@@ -912,13 +911,13 @@
 
 .arrange-summary,
 .arrange-done {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 0.5rem;
 }
 
 .arrange-empty,
 .arrange-tip {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -933,7 +932,7 @@
 .arrange-list table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font: var(--text-meta);
 }
 
 .arrange-list th {
@@ -955,7 +954,7 @@
 }
 
 .arrange-pos {
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   width: 3.5rem;
 }
@@ -967,7 +966,7 @@
 
 /* ---- Zone editor modal ---- */
 .zones-intro {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0 0 0.75rem;
 }
@@ -1007,11 +1006,11 @@
   flex: 1;
   min-width: 0;
   padding: 0.3rem 0.5rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
 }
 
 .zones-count {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   background: var(--color-bg);
   border-radius: 10px;
@@ -1024,7 +1023,7 @@
   border: none;
   background: none;
   color: var(--color-text-muted);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   padding: 0 0.25rem;
@@ -1050,8 +1049,7 @@
 /* In a wall rack: the box and the spot in it, beside the slot number. */
 .slot-place-chip {
   display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 400;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -1066,8 +1064,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.7rem;
-  font-weight: 400;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -1079,7 +1076,7 @@
 
 /* ---- Audit mode modal ---- */
 .audit-intro {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 0.75rem;
 }
 
@@ -1087,7 +1084,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   margin-bottom: 1rem;
   cursor: pointer;
 }
@@ -1106,7 +1103,7 @@
 }
 
 .audit-step-count {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0.3rem 0 0.75rem;
   text-align: right;
@@ -1121,16 +1118,15 @@
 }
 
 .audit-position {
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
+  font: var(--text-label);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-muted);
   margin-bottom: 0.35rem;
 }
 
 .audit-expected {
-  font-size: 1.15rem;
-  font-weight: 700;
+  font: var(--text-title);
 }
 
 .audit-expected--empty {
@@ -1139,13 +1135,13 @@
 }
 
 .audit-expected-sub {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 .audit-question {
   margin: 0.6rem 0 0;
-  font-size: 0.9rem;
+  font: var(--text-body);
 }
 
 .audit-answer-row {
@@ -1165,12 +1161,12 @@
 }
 
 .audit-summary {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 0.75rem;
 }
 
 .audit-clean {
-  font-size: 0.95rem;
+  font: var(--text-body);
   margin: 1rem 0;
 }
 
@@ -1201,19 +1197,18 @@
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
 }
 
 .audit-resolved {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-primary);
   white-space: nowrap;
 }
 
 /* ---- Case placement (place several of the same wine) ---- */
 .slot-case-badge {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-badge);
   color: var(--color-primary);
   background: rgba(var(--color-primary-rgb), 0.12);
   border-radius: 10px;
@@ -1235,7 +1230,7 @@
 }
 
 .slot-case-hint {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0 0 0.75rem;
 }
@@ -1248,21 +1243,20 @@
 }
 
 .slot-case-count {
-  font-size: 1.2rem;
-  font-weight: 700;
+  font: var(--text-title);
   min-width: 2rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .slot-case-max {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 /* Open-bottle info in the filled slot popup */
 .slot-open-info {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   font-weight: 600;
   margin: 0.3rem 0 0;
 }
@@ -1273,21 +1267,25 @@
 
 /* Rack tabs sectioned by group. */
 .rack-tab-group { margin-bottom: 0.25rem; }
-.rack-tab-group-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); margin: 0.5rem 0 0.2rem 0.25rem; }
+.rack-tab-group-label { font: var(--text-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); margin: 0.5rem 0 0.2rem 0.25rem; }
 .rack-tab-group--none .rack-tabs { margin-top: 0.25rem; }
-.rack-group-badge { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; color: var(--color-text-muted); background: var(--color-surface-hover); vertical-align: middle; }
+.rack-group-badge { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.5rem; border-radius: 999px; font: var(--text-badge); letter-spacing: 0.03em; color: var(--color-text-muted); background: var(--color-surface-hover); vertical-align: middle; }
 .edit-rack-form .form-group { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; }
-.edit-rack-form .form-group > span { font-size: 0.85rem; color: var(--color-text-secondary); }
+.edit-rack-form .form-group > span { font: var(--text-meta); color: var(--color-text-secondary); }
 .edit-rack-form input { width: 100%; }
 /* A checkbox keeps its own size, beside its label (not stretched onto a line of its own). */
 .edit-rack-form input[type="checkbox"] { width: auto; margin: 0; }
 .edit-rack-form .edit-rack-option-help { display: block; margin: -0.5rem 0 0.75rem; }
-.edit-rack-form .help-text { font-size: 0.78rem; color: var(--color-text-muted); }
+.edit-rack-form .help-text { font: var(--text-caption); color: var(--color-text-muted); }
+/* The hint under a field in the new rack and cabinet forms, and one shelf's
+   row of fields in the cabinet form. */
+.rack-field-hint { font: var(--text-caption); color: var(--color-text-muted); }
+.rack-shelf-row { font: var(--text-meta); }
 /* How each shelf's bottles lie: one compact line per shelf, two columns
    where the dialog is wide enough. */
 .edit-rack-form .edit-rack-sideways { border: 0; padding: 0; margin: 0 0 0.75rem; }
-.edit-rack-form .edit-rack-sideways legend { font-size: 0.85rem; color: var(--color-text-secondary); padding: 0; margin-bottom: 0.35rem; }
-.edit-rack-form .edit-rack-sideways-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.82rem; padding: 0.15rem 0; }
+.edit-rack-form .edit-rack-sideways legend { font: var(--text-ui); color: var(--color-text-secondary); padding: 0; margin-bottom: 0.35rem; }
+.edit-rack-form .edit-rack-sideways-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font: var(--text-meta); padding: 0.15rem 0; }
 .edit-rack-form .edit-rack-sideways-row select { width: auto; min-width: 11rem; }
 .edit-rack-form .edit-rack-sideways .edit-rack-option-help { margin: 0.35rem 0 0; }
 

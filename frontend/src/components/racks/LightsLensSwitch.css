@@ -7,7 +7,7 @@
   border-radius: 999px;
   background: var(--color-bg);
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font: var(--text-ui);
   padding: 0.3rem 0.75rem 0.3rem 0.4rem;
   cursor: pointer;
   white-space: nowrap;
@@ -54,7 +54,7 @@
 }
 
 .rack-lights-note {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   margin: -0.2rem 0 0.6rem;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;

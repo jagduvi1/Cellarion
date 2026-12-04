@@ -26,7 +26,7 @@
   border: none;
   background: transparent;
   padding: 0.35rem 0.85rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   border-radius: 999px;
   cursor: pointer;
   color: var(--color-text-muted);
@@ -43,7 +43,7 @@
 }
 
 .shelf-view-hint {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   font-style: italic;
 }
@@ -55,19 +55,19 @@
 }
 
 .shelf-view-shelf-label {
-  font-size: 11px;
+  font-size: 11px; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
   font-weight: 600;
   fill: var(--color-text-muted);
 }
 
 .shelf-view-vintage {
-  font-size: 9px;
+  font-size: 9px; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
   font-weight: 600;
   pointer-events: none;
 }
 
 .shelf-view-empty-num {
-  font-size: 9px;
+  font-size: 9px; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
   fill: var(--color-text-muted);
   pointer-events: none;
 }
@@ -95,7 +95,7 @@
   padding: 1.5rem;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   font-style: italic;
 }
 
