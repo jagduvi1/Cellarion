@@ -8,14 +8,14 @@
 }
 
 .lot-history__vintage {
-  font-size: 0.95rem;
+  font: var(--text-title);
   margin: 0 0 0.15rem;
   color: var(--color-text);
 }
 
 .lot-history__counts {
   margin: 0 0 0.6rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -51,7 +51,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.9rem;
+  font: var(--text-ui);
   color: var(--color-text);
   text-decoration: none;
 }
@@ -63,18 +63,18 @@
 
 .lot-history__self em {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font: var(--text-caption);
   font-style: normal;
 }
 
 .lot-history__date {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font: var(--text-caption);
 }
 
 .lot-history__note {
   margin: 0.3rem 0 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   font-style: italic;
   color: var(--color-text-secondary);
   /* A 1000-character note must not push the page's other cards off screen. */
@@ -91,8 +91,7 @@
   background: none;
   border: none;
   padding: 0;
-  font: inherit;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text-secondary);
   cursor: pointer;
   text-decoration: underline;
@@ -105,7 +104,7 @@
 
 .lot-history__hint {
   margin: 0.5rem 0 0.9rem;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -123,7 +122,7 @@
 }
 
 .lot-history__vintage-link {
-  font-size: 0.88rem;
+  font: var(--text-ui);
   color: var(--color-primary);
   white-space: nowrap;
 }
@@ -167,7 +166,7 @@
 
 .lot-history__vintage-counts {
   flex: 1;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -178,6 +177,6 @@
 .lot-history__more {
   display: inline-block;
   margin-top: 0.75rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-primary);
 }

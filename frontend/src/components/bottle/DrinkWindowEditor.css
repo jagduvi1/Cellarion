@@ -5,7 +5,7 @@
 
 .dwe-hint {
   margin: 0 0 0.35rem;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -109,9 +109,9 @@
 
 .dwe-year {
   position: absolute;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font: var(--text-caption);
   font-weight: 600;
+  line-height: 1rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;

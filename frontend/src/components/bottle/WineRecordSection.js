@@ -986,7 +986,7 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
         <Modal title={t('wineRecord.keyModalTitle', 'Propose a new data field')} onClose={() => !busy && setKeyModal(false)}>
           <form onSubmit={submitKey} className="pd-form">
             {error && <div className="alert alert-error" style={{ marginBottom: 8 }}>{error}</div>}
-            <p style={{ margin: '0 0 0.6rem', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
+            <p className="wr-modal-intro">
               {t('wineRecord.keyModalIntro', 'A new field becomes available on every wine once an admin accepts it. One field, one meaning — check the list above first.')}
             </p>
             <div className="form-group">
