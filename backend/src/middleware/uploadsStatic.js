@@ -81,6 +81,20 @@ function createConvertedPhotoFallback({ uploadsRoot = '/app/uploads' } = {}) {
 
 const convertedPhotoFallback = createConvertedPhotoFallback();
 
+/**
+ * A photo here may be shown on another site: a Cellarion install shows the
+ * photos of the wines it copied over the Bridge straight from this address,
+ * and an app on the Registry API shows a wine's photo next to it (Registry
+ * Data Terms, section 2). helmet's default Cross-Origin-Resource-Policy,
+ * same-origin, makes the browser block every such <img>, so this mount
+ * answers cross-origin. It opens nothing a direct request could not read:
+ * the mount is unauthenticated already (see the NOTE above).
+ */
+function allowCrossOriginEmbedding(req, res, next) {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}
+
 // A read of this public mount (a photo or its thumbnail) is not an API call
 // and must not spend the per-IP API budget (app.js apiLimiter). One open cellar
 // page loads dozens of thumbnails, and a Home Assistant install fetches every
@@ -96,6 +110,7 @@ function isPublicUploadRead(req) {
 }
 
 module.exports = {
+  allowCrossOriginEmbedding,
   isPublicUploadRead,
   uploadsGuard,
   uploadsCacheHeaders,
