@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -12,6 +12,7 @@ import SITE_URL from '../config/siteUrl';
 import { getPublicSettings } from '../api/settings';
 import { messageForCode } from '../utils/friendlyError';
 import { readStored, writeStored, removeStored } from '../utils/safeStorage';
+import { isRunningInstalled } from '../utils/offlineMode';
 import './LandingPage.css';
 
 const LOGO_LIGHT = '/cellarion-logo-light.png';
@@ -29,6 +30,12 @@ export default function LandingPage({ pageLanguage = 'en' }) {
   const { user, loading, demoLogin } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  // The installed app opens a member's cellar, not this page: only when this
+  // is the first page the app opened (React Router's first location has the
+  // key 'default'), so the logo inside the app still leads here, and only in
+  // the app running now, so the browser keeps the front page.
+  const [launchedInstalled] = useState(() => location.key === 'default' && isRunningInstalled());
   const [contactEmail, setContactEmail] = useState(null);
   const [demoStarting, setDemoStarting] = useState(false);
   const [demoError, setDemoError] = useState(null);
@@ -113,6 +120,11 @@ export default function LandingPage({ pageLanguage = 'en' }) {
     return () => request.abort();
   }, []);
 
+  // Replace, so Back from the cellar does not lead to the front page.
+  useEffect(() => {
+    if (launchedInstalled && !loading && user) navigate('/cellars', { replace: true });
+  }, [launchedInstalled, loading, user, navigate]);
+
   const lang = i18n.language?.split('-')[0] || 'en';
 
   // WebSite + Organization JSON-LD
@@ -161,6 +173,10 @@ export default function LandingPage({ pageLanguage = 'en' }) {
       }
     ]
   };
+
+  // While the session is restored, and on the way to the cellar, show nothing
+  // rather than a flash of the front page.
+  if (launchedInstalled && (loading || user)) return null;
 
   return (
     <div className="landing">
