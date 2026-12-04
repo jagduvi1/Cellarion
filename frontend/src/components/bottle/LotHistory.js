@@ -7,6 +7,7 @@ import RatingDisplay from '../RatingDisplay';
 import { CONSUMED_LABEL_KEYS } from '../BottleJourney';
 import './LotHistory.css';
 import { formatVintage } from '../../utils/vintage';
+import { formatDate } from '../../utils/appLocale';
 
 const REASON_ICONS = { drank: '\u{1F377}', gifted: '\u{1F381}', sold: '\u{1F4B0}', other: '\u{1F4E6}' };
 
@@ -37,7 +38,7 @@ function EventRow({ event, currentBottleId, linkState }) {
   const reason = event.reason || 'drank';
   const isCurrent = currentBottleId && String(event.bottle_id) === String(currentBottleId);
   const date = event.date
-    ? new Date(event.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    ? formatDate(event.date, { year: 'numeric', month: 'short', day: 'numeric' })
     : null;
 
   const head = (

@@ -11,6 +11,7 @@ import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import './Wishlist.css';
 import { formatVintage, parseVintageInput } from '../utils/vintage';
 import { messageForResponse } from '../utils/friendlyError';
+import { formatDate } from '../utils/appLocale';
 
 const PRIORITY_KEYS = { high: 'wishlist.priorityHigh', medium: 'wishlist.priorityMedium', low: 'wishlist.priorityLow' };
 
@@ -280,8 +281,8 @@ function Wishlist() {
                     </div>
                     <p className="wishlist-item-producer">{wd?.producer}</p>
                     <div className="wine-meta">
-                      {wd?.country?.name && <span>{wd.country.name}</span>}
-                      {wd?.region?.name && <span>• {wd.region.name}</span>}
+                      {wd?.country?.name && <span className="wine-meta-place">{wd.country.name}</span>}
+                      {wd?.region?.name && <span className="wine-meta-place">{wd.region.name}</span>}
                       {(wd?.type || wd?.nonWine) && <span className={`wine-type-pill ${swatchType(wd)}`}>{wineTypeLabel(wd, t)}</span>}
                     </div>
                     {item.vintage && <span className="wishlist-item-vintage">{t('wishlist.vintageLine', { vintage: formatVintage(item.vintage, t) })}</span>}
@@ -292,7 +293,7 @@ function Wishlist() {
                       </a>
                     )}
                     {item.status === 'bought' && item.boughtAt && (
-                      <span className="wishlist-item-bought-date">{t('wishlist.boughtOn', { date: new Date(item.boughtAt).toLocaleDateString() })}</span>
+                      <span className="wishlist-item-bought-date">{t('wishlist.boughtOn', { date: formatDate(item.boughtAt) })}</span>
                     )}
                   </div>
                   {/* "Bought" only ticks the wishlist; this puts the bottle

@@ -105,6 +105,18 @@ test('renders keys with owner, install and spend, and the readers with the over-
   expect(screen.getByText('adminBridge.fetches').previousSibling).toHaveTextContent('12');
 });
 
+// An app on the Registry API is told apart from a self-hosted install: a pill
+// and its website where an install shows its host.
+test('an app key is marked as an app, with its website', async () => {
+  const app = { ...KEYS.keys[0], id: 'aaaaaaaaaaaaaaaaaaaaaaa3', name: 'Tasting app', kind: 'app', appUrl: 'https://tasting.example/', instanceHost: null };
+  getKeys.mockResolvedValue(jsonRes({ ...KEYS, keys: [KEYS.keys[0], app] }));
+  render(<AdminBridge />);
+  const row = (await screen.findByText('Tasting app')).closest('tr');
+  expect(row).toHaveTextContent('adminBridge.kindApp');
+  expect(row).toHaveTextContent('· https://tasting.example/');
+  expect(screen.getByText('Home NAS').closest('tr')).not.toHaveTextContent('adminBridge.kindApp');
+});
+
 test('revoked keys are folded away until asked for, then show who and why', async () => {
   render(<AdminBridge />);
   await screen.findByText('Home NAS');

@@ -22,6 +22,31 @@ export const REDOC_SHA256 = '3069c824f8f876f24fedbc2e98885921b250f5b20e540e435f6
 export const REDOC_SRC = `/developers/redoc/${REDOC_VERSION}/redoc.standalone.js`;
 export const SPEC_URL = '/api/openapi.json';
 
+// The two developer pages: the public API for a person's own cellar, and the
+// Registry API for other apps (backend/src/openapi/registryDocument.js). Each
+// reads its own document; the crawler copies (backend openapi/crawlerPage.js)
+// carry the same titles.
+export const DEVELOPER_PAGES = {
+  api: {
+    path: '/developers',
+    spec: SPEC_URL,
+    download: 'cellarion-openapi.json',
+    heading: 'Cellarion API',
+    title: 'Cellarion API: developer guide and reference',
+    description: 'Build on your own Cellarion wine cellar data: a stable REST API with personal API tokens, a one-call inventory with ETag caching, live update events, and an OpenAPI 3.1 reference.',
+    other: { path: '/developers/registry', text: 'Building an app that needs wine data? See the Registry API.' },
+  },
+  registry: {
+    path: '/developers/registry',
+    spec: '/api/registry/openapi.json',
+    download: 'cellarion-registry-openapi.json',
+    heading: 'Cellarion Registry API',
+    title: 'Cellarion Registry API: wine data for your app',
+    description: 'Wine identities, descriptions and public values from the shared Cellarion registry, as open data under the ODbL, for your app: an app key, search, one wine at a time, and an OpenAPI 3.1 reference.',
+    other: { path: '/developers', text: 'Your own cellar\'s data instead? See the Cellarion API.' },
+  },
+};
+
 /**
  * Load the viewer once per page life. A script tag already on its way is
  * joined, not duplicated; a failed one is removed, so a later visit retries.
@@ -113,11 +138,12 @@ export function redocOptions() {
  * Redoc with the old document. Only when the path really changed — React's
  * development double-mount unmounts on the same path.
  */
-export function leaveDevelopers(loc = window.location) {
-  if (!/^\/developers\/?$/.test(loc.pathname)) loc.replace(loc.href);
+export function leaveDevelopers(loc = window.location, ownPath = '/developers') {
+  if (loc.pathname.replace(/\/+$/, '') !== ownPath) loc.replace(loc.href);
 }
 
-export default function Developers() {
+export default function Developers({ page = 'api' }) {
+  const current = DEVELOPER_PAGES[page] || DEVELOPER_PAGES.api;
   const { theme } = useTheme();
   const container = useRef(null);
   const firstTheme = useRef(theme);
@@ -129,16 +155,16 @@ export default function Developers() {
       .then((Redoc) => {
         if (cancelled || !container.current) return;
         // Redoc calls back with the error when the document did not load.
-        Redoc.init(SPEC_URL, redocOptions(), container.current, (err) => {
+        Redoc.init(current.spec, redocOptions(), container.current, (err) => {
           if (!cancelled) setState(err ? 'error' : 'ready');
         });
       })
       .catch(() => { if (!cancelled) setState('error'); });
     return () => {
       cancelled = true;
-      leaveDevelopers();
+      leaveDevelopers(window.location, current.path);
     };
-  }, []);
+  }, [current.spec, current.path]);
 
   // A theme switch reloads the page in the new colours (a second Redoc.init
   // would leave the first instance's listeners behind). After the theme
@@ -152,28 +178,30 @@ export default function Developers() {
   return (
     <div className="developers-page">
       <SEOHead
-        title="Cellarion API: developer guide and reference"
-        description="Build on your own Cellarion wine cellar data: a stable REST API with personal API tokens, a one-call inventory with ETag caching, live update events, and an OpenAPI 3.1 reference."
-        path="/developers"
+        title={current.title}
+        description={current.description}
+        path={current.path}
         ogType="article"
         hreflang="none"
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'TechArticle',
-          headline: 'Cellarion API: developer guide and reference',
+          headline: current.title,
           inLanguage: 'en',
-          about: { '@type': 'WebAPI', name: 'Cellarion API' },
+          about: { '@type': 'WebAPI', name: current.heading },
         }}
       />
+      {/* A full page load, not a router link: Redoc cannot be unmounted (leaveDevelopers). */}
+      <p className="developers-other"><a href={current.other.path}>{current.other.text}</a></p>
       {state !== 'ready' && (
         <div className="developers-status" role="status">
-          <h1>Cellarion API</h1>
+          <h1>{current.heading}</h1>
           {state === 'loading' && <p>Loading the guide and reference…</p>}
           {state === 'error' && (
             <p>The reference viewer could not be loaded. Reload the page, or read the API description directly.</p>
           )}
           <p>
-            <a href={SPEC_URL} download="cellarion-openapi.json">Download the OpenAPI 3.1 document</a>
+            <a href={current.spec} download={current.download}>Download the OpenAPI 3.1 document</a>
           </p>
         </div>
       )}

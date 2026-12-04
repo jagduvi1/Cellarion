@@ -10,6 +10,7 @@ import FollowButton from '../components/FollowButton';
 import Modal from '../components/Modal';
 import CellarCredBadge from '../components/CellarCredBadge';
 import './UserProfile.css';
+import { formatDate } from '../utils/appLocale';
 
 function UserProfile() {
   const { t } = useTranslation();
@@ -156,7 +157,7 @@ function UserProfile() {
     );
   }
 
-  const memberSince = new Date(profile.createdAt).toLocaleDateString(undefined, {
+  const memberSince = formatDate(profile.createdAt, {
     year: 'numeric', month: 'long'
   });
 

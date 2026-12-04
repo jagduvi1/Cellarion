@@ -202,14 +202,16 @@ app.use('/api/mcp', express.json({ limit: '2mb' }));
 // Registry Bridge v1: a change check carries up to 5,000 wine ids (~130 kB
 // of JSON); everything else on the router is small. Registered above the
 // 10 kb default rule below (first express.json to parse wins).
-app.use('/api/bridge/v1/wines/changes', express.json({ limit: '256kb' }));
+// The same router is the Registry API for apps at /api/registry/v1 (below),
+// so each rule names both addresses.
+app.use(['/api/bridge/v1/wines/changes', '/api/registry/v1/wines/changes'], express.json({ limit: '256kb' }));
 // A forwarded wine request may carry the requester's label photos inline —
 // front and back — each up to the same 500,000-character cap a request has
 // here (services/accountOps).
-app.use('/api/bridge/v1/requests', express.json({ limit: '1200kb' }));
+app.use(['/api/bridge/v1/requests', '/api/registry/v1/requests'], express.json({ limit: '1200kb' }));
 // A contributed wine carries one label photo inline under the same cap, plus
 // its identity and up to 30 drink windows (services/registryContributionIntake).
-app.use('/api/bridge/v1/contributions', express.json({ limit: '700kb' }));
+app.use(['/api/bridge/v1/contributions', '/api/registry/v1/contributions'], express.json({ limit: '700kb' }));
 // A climate post may carry 100 readings (routes/climate INGEST_MAX_READINGS):
 // with timestamps and long channel names that passes 10 kB.
 app.use('/api/climate/ingest', express.json({ limit: '32kb' }));
@@ -299,9 +301,12 @@ const isMcp = (req) => {
     // install is ONE address for all its users, so the per-IP budgets here
     // would throttle a household as if it were a scraper. The router carries
     // its own per-address and per-key limiters plus daily quotas
-    // (routes/bridgeV1.js). Key MANAGEMENT (/api/bridge/keys) stays under
-    // the global limiters like every other logged-in route.
-    || p === '/api/bridge/v1' || p.startsWith('/api/bridge/v1/');
+    // (routes/bridgeV1.js); an app's server is one address for all its users
+    // in the same way, on the router's second address. Key MANAGEMENT
+    // (/api/bridge/keys) stays under the global limiters like every other
+    // logged-in route.
+    || p === '/api/bridge/v1' || p.startsWith('/api/bridge/v1/')
+    || p === '/api/registry/v1' || p.startsWith('/api/registry/v1/');
 };
 
 // The light-map set-up (routes/rackLightMap.js) lights one LED or one place
@@ -383,8 +388,10 @@ app.use('/api/uploads', uploadsGuard, express.static('/app/uploads', { setHeader
 
 // Routes
 app.use('/api/health', healthRoute);
-// The public API contract (openapi/document.js), for /developers and tools.
+// The public API contract (openapi/document.js), for /developers and tools,
+// and the Registry API's (openapi/registryDocument.js), for /developers/registry.
 app.use('/api/openapi.json', openapiRoute);
+app.use('/api/registry/openapi.json', openapiRoute.registryDocumentRoute);
 app.use('/api/site', siteRoute);
 app.use('/api/auth', authRoute);
 // SSO / OAuth endpoints (Google) live under the same /api/auth prefix. Mounted
@@ -477,6 +484,9 @@ app.use('/api/stripe', stripeRoute);
 app.use('/api/tokens', tokensRoute);
 app.use('/api/bridge/keys', bridgeKeysRoute);
 app.use('/api/bridge/v1', bridgeV1Route);
+// The Registry API for other apps: the same protocol, where an app key's
+// replies carry the open layer of the Registry Data Terms.
+app.use('/api/registry/v1', bridgeV1Route);
 // The self-hosted side (status + adopt); mounted AFTER the two hosted-side
 // routers so /keys and /v1 keep matching their own mounts first.
 app.use('/api/bridge', bridgeLocalRoute);

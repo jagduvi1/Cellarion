@@ -5,6 +5,7 @@ import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import { listClimateDevices, createClimateDevice, updateClimateDevice, deleteClimateDevice } from '../api/climate';
 import { listCellars } from '../api/cellars';
+import { formatDateTime } from '../utils/appLocale';
 
 // Climate sensor devices (Settings card) — see docs/climate-monitoring.md.
 // Creating a device mints its climate-scoped API token (password-confirmed,
@@ -173,7 +174,7 @@ function ClimateDevicesSection() {
     setEditChannels(prev => prev.map((c, i) => (i === index ? { ...c, [field]: value } : c)));
   };
 
-  const formatDate = (d) => (d ? new Date(d).toLocaleString() : null);
+  const formatDate = (d) => (d ? formatDateTime(d) : null);
   const cellarSelect = (value, onChange, id) => (
     <select id={id} className="input" value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{t('settings.climateDevices.noCellar')}</option>

@@ -292,6 +292,22 @@ router.get('/developers', ogLimiter, (req, res) => {
   }
 });
 
+// GET /og/developers/registry — the Registry API page for crawlers, rendered
+// from its own OpenAPI document (openapi/registryDocument.js) the same way.
+router.get('/developers/registry', ogLimiter, (req, res) => {
+  try {
+    const { registryPageHtml } = require('../../openapi/crawlerPage');
+    const { siteBaseUrl } = require('../../utils/siteUrl');
+    const { version } = require('../../../package.json');
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.send(registryPageHtml({ siteUrl: siteBaseUrl(), version }));
+  } catch (err) {
+    console.error('[og] registry developers page error:', err.message);
+    res.status(500).send('Error generating page');
+  }
+});
+
 // GET /og/connect-ai — server-rendered MCP set-up page for crawlers.
 //
 // This one matters more than a normal OG page: AI crawlers are exactly the

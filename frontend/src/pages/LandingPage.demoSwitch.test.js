@@ -27,6 +27,7 @@ const navigateMock = vi.fn();
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>,
   useNavigate: () => navigateMock,
+  useLocation: () => ({ pathname: '/', key: 'default' }),
 }));
 
 const demoLoginMock = vi.fn();

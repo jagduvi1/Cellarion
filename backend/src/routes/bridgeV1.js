@@ -26,9 +26,15 @@ const { requireBridgeKey } = require('../middleware/bridgeKeyAuth');
 const { quota, usageFor, capsNow } = require('../services/bridgeQuota');
 const rateLimitsConfig = require('../config/rateLimits');
 const { CURRENT_REGISTRY_TERMS_VERSION } = require('../config/legal');
+const { isAppKey, wantsImages, wineUrl, licenceBlock, appIdentity, appWine } = require('../services/registryAppView');
+const { inboundRequestImage } = require('../services/requestPhoto');
 
-// Registry Bridge, protocol v1 (docs/registry-bridge.md). What a self-hosted
-// Cellarion may do with the shared registry, one wine at a time:
+// Registry Bridge, protocol v1 (docs/registry-bridge.md), mounted at
+// /api/bridge/v1 and, for other apps, at /api/registry/v1. The KEY decides
+// what a reply holds, not the path: an install key gets the wines in full; an
+// app key gets the open layer of the Registry Data Terms, photos only when it
+// asks, and a licence block in every reply (services/registryAppView).
+// What a key holder may do with the shared registry, one wine at a time:
 //   GET  /search?q=          up to 10 identities (no profiles)
 //   GET  /wines/:id          one wine in full: identity, profile, windows, values
 //   POST /wines/changes      which of the ids the install HOLDS changed since a time
@@ -64,8 +70,11 @@ const BRIDGE_POPULATE = ['country', 'region', 'grapes', { path: 'classifications
 // `labelSweetness` key: byte for byte what it always received, so its own
 // keys and names never move. v2 gets the bare name and the term as its own
 // field, by WORD and scale (never an id: ids differ per server).
+// An app key always speaks the current protocol: there is no older app to
+// keep byte for byte, and its documentation describes one shape.
 const PROTOCOL = 2;
 const bridgeProtocol = (req) => {
+  if (isAppKey(req)) return PROTOCOL;
   const v = parseInt(String(req.get('x-cellarion-bridge-protocol') || '1'), 10);
   return Number.isInteger(v) && v >= 2 ? 2 : 1;
 };
@@ -136,6 +145,9 @@ function identity(w, protocol = 1) {
   return {
     id: String(w._id),
     slug: w.slug || null,
+    // v2 only, like the label sweetness below, so a v1 peer keeps the wire it
+    // always had: the wine's public page, the link an app shows beside it.
+    ...(protocol >= 2 ? { url: wineUrl(w) } : {}),
     producer: w.producer || null,
     name: protocol >= 2 ? w.name : wineDisplayName(w),
     // v2 only, and only the shape: { name, band, scale, regulated } or null.
@@ -224,8 +236,15 @@ async function reportCanaryFetch(req, wine) {
 router.get('/me', async (req, res) => {
   try {
     const usage = await usageFor(req.bridge.keyDoc);
+    const app = isAppKey(req);
     res.json({
-      key: { id: req.bridge.key.id, name: req.bridge.key.name, prefix: req.bridge.key.prefix, instanceHost: req.bridge.key.instanceHost, createdAt: req.bridge.keyDoc.createdAt },
+      key: {
+        id: req.bridge.key.id, name: req.bridge.key.name, prefix: req.bridge.key.prefix, instanceHost: req.bridge.key.instanceHost, createdAt: req.bridge.keyDoc.createdAt,
+        // Additive: which kind of key this is, and an app key's website.
+        kind: app ? 'app' : 'install',
+        ...(app ? { appUrl: req.bridge.keyDoc.appUrl || null } : {}),
+      },
+      ...(app ? { licence: licenceBlock() } : {}),
       terms: { version: req.bridge.keyDoc.termsVersion, current: CURRENT_REGISTRY_TERMS_VERSION },
       quotas: capsNow(),
       burstPerMinute: burstPerMinute(),
@@ -298,6 +317,12 @@ router.get('/search', validSearch, quota('searches'), async (req, res) => {
       recordRead({ key: `user:${req.user.id}`, kind: 'user' }, wines.map((w) => w._id)).catch(() => {});
     }
     const protocol = bridgeProtocol(req);
+    if (isAppKey(req)) {
+      const images = wantsImages(req);
+      return res.json({
+        query: q, count: wines.length, wines: wines.map((w) => appIdentity(identity(w, protocol), w, { images })), licence: licenceBlock(),
+      });
+    }
     res.json({ query: q, count: wines.length, wines: wines.map((w) => identity(w, protocol)) });
   } catch (error) {
     console.error('Bridge search error:', error);
@@ -324,12 +349,28 @@ router.get('/wines/:id', quota('fetches'), async (req, res) => {
     recordRead({ key: `key:${req.bridge.key.id}`, kind: 'key' }, wine._id).catch(() => {});
     if (wine.canary) await reportCanaryFetch(req, wine);
 
-    const [windows, values] = await Promise.all([
-      WineVintageProfile.find({ wineDefinition: wine._id, status: 'reviewed' })
+    // An app key never gets drink windows, so their query is not even run.
+    const app = isAppKey(req);
+    const [windows, data] = await Promise.all([
+      app ? [] : WineVintageProfile.find({ wineDefinition: wine._id, status: 'reviewed' })
         .select('vintage relative earlyFrom earlyUntil peakFrom peakUntil lateFrom lateUntil').lean(),
       dataForWine(String(wine._id), null, { roles: [] }).catch(() => ({ ok: false })),
     ]);
+    // Published registry values only; who contributed them stays on the
+    // hosted page.
+    // A field whose figures exist only per vintage has a null wine-wide
+    // value; dropping it would take its overrides with it.
+    const values = data && data.ok
+      ? data.fields.filter((f) => f.value !== null && f.value !== undefined || f.wineValue !== null && f.wineValue !== undefined || (f.overrides || []).length > 0)
+        .map((f) => ({ key: f.key, value: f.value, wineValue: f.wineValue ?? null, overrides: f.overrides || [] }))
+      : [];
 
+    if (app) {
+      return res.json({
+        wine: appWine(identity(wine, bridgeProtocol(req)), wine, values, { images: wantsImages(req) }),
+        licence: licenceBlock(),
+      });
+    }
     res.json({
       wine: {
         ...identity(wine, bridgeProtocol(req)),
@@ -338,14 +379,7 @@ router.get('/wines/:id', quota('fetches'), async (req, res) => {
         updatedAt: wine.updatedAt || null,
         profile: profileOf(wine.aiProfile),
         windows: windows.map(windowOf),
-        // Published registry values only; who contributed them stays on the
-        // hosted page.
-        // A field whose figures exist only per vintage has a null wine-wide
-        // value; dropping it would take its overrides with it.
-        values: values && values.ok
-          ? values.fields.filter((f) => f.value !== null && f.value !== undefined || f.wineValue !== null && f.wineValue !== undefined || (f.overrides || []).length > 0)
-            .map((f) => ({ key: f.key, value: f.value, wineValue: f.wineValue ?? null, overrides: f.overrides || [] }))
-          : [],
+        values,
       },
     });
   } catch (error) {
@@ -443,10 +477,25 @@ router.post('/wines/changes', validChanges, quota('changeChecks'), async (req, r
   }
 });
 
+// A photo that arrives inline is re-encoded before it is stored, so no camera
+// data (GPS included) is kept from a key holder who did not strip it first
+// (services/requestPhoto). It runs before the quota: a photo that cannot be
+// read costs nothing.
+const PHOTO_UNREADABLE = { error: 'The photo could not be read: send a PNG, JPEG or WebP image under 500,000 characters', code: 'invalid' };
+const cleanRequestPhotos = asyncHandler(async (req, res, next) => {
+  for (const field of ['image', 'backImage']) {
+    if (!req.body || req.body[field] == null) continue;
+    const r = await inboundRequestImage(req.body[field]);
+    if (!r.ok) return res.status(400).json(PHOTO_UNREADABLE);
+    req.body[field] = r.image;
+  }
+  next();
+});
+
 // POST /v1/requests — { wineName, sourceUrl, sourceUrls?, image?, backImage?, follow? }
 // → the hosted wine-request queue. sourceUrls (up to three links, sourceUrl
 // first) and backImage are optional; an older install sends neither.
-router.post('/requests', quota('contributions'), async (req, res) => {
+router.post('/requests', cleanRequestPhotos, quota('contributions'), async (req, res) => {
   try {
     const r = await createWineRequest(req.user.id, {
       wineName: req.body?.wineName, sourceUrl: req.body?.sourceUrl, sourceUrls: req.body?.sourceUrls,
@@ -500,7 +549,10 @@ router.get('/requests', async (req, res) => {
       ? await WineDefinition.find({ _id: { $in: wineIds }, ...VISIBLE }).select(IDENTITY_SELECT).populate('country region grapes', 'name').populate('classifications', 'name kind').populate('labelSweetness', 'name band scale regulated -_id').populate('sweetnessStyle.term', 'name band scale regulated').lean()
       : [];
     const protocol = bridgeProtocol(req);
+    const app = isAppKey(req);
+    const images = app && wantsImages(req);
     const byId = new Map(wines.map((w) => [String(w._id), w]));
+    const wineOut = (w) => (app ? appIdentity(identity(w, protocol), w, { images }) : identity(w, protocol));
     res.json({
       requests: rows.map((r) => {
         const wine = r.linkedWineDefinition ? byId.get(String(r.linkedWineDefinition)) : null;
@@ -510,9 +562,10 @@ router.get('/requests', async (req, res) => {
           resolvedAt: r.resolvedAt || null,
           // The admin's note to the requester — the reason, for a decline.
           notes: r.adminNotes || null,
-          wine: wine ? identity(wine, protocol) : null,
+          wine: wine ? wineOut(wine) : null,
         };
       }),
+      ...(app ? { licence: licenceBlock() } : {}),
     });
   } catch (error) {
     console.error('Bridge request status error:', error);
@@ -545,7 +598,16 @@ const contributorAllowed = asyncHandler(async (req, res, next) => {
   next();
 });
 
-router.post('/contributions', validContribution, contributorAllowed, quota('contributions'), asyncHandler(async (req, res) => {
+// The contributed wine's photo is re-encoded like a request's (cleanRequestPhotos).
+const cleanContributionPhoto = asyncHandler(async (req, res, next) => {
+  if (!req.contribution.image) return next();
+  const r = await inboundRequestImage(req.contribution.image);
+  if (!r.ok) return res.status(400).json(PHOTO_UNREADABLE);
+  req.contribution.image = r.image;
+  next();
+});
+
+router.post('/contributions', validContribution, cleanContributionPhoto, contributorAllowed, quota('contributions'), asyncHandler(async (req, res) => {
   const { wineRequest, reused } = await fileContribution(req.user.id, req.contribution, { via: 'bridge', req });
   if (!reused) {
     logAudit(req, 'bridge.contribution.forwarded', { type: 'wineRequest', id: wineRequest._id },

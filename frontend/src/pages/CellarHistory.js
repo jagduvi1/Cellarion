@@ -23,6 +23,7 @@ import './CellarHistory.css';
 import '../components/BottleUndoNotice.css';
 import { formatVintage } from '../utils/vintage';
 import { sweetnessChipLabel } from '../utils/sweetnessCategory';
+import { formatDate, formatPrice } from '../utils/appLocale';
 
 const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal'));
 
@@ -553,7 +554,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
   const linkCellarId = bottle.cellar || cellarId;
   const cellarBadge = showCellarBadge && bottle.cellarName ? bottle.cellarName : null;
   const consumedDate = bottle.consumedAt
-    ? new Date(bottle.consumedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    ? formatDate(bottle.consumedAt, { year: 'numeric', month: 'short', day: 'numeric' })
     : null;
 
   // One-tap add-to-wishlist: 'idle' → 'saving' → 'added' | 'error'.
@@ -632,7 +633,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
           <div className="history-meta">
             <span>{t('history.vintageLabel')} {formatVintage(bottle.vintage, t)}</span>
             {consumedDate && <span>· {consumedDate}</span>}
-            {bottle.price && <span>· {t('history.paidLabel')} {bottle.price} {bottle.currency}</span>}
+            {bottle.price && <span>· {t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
           </div>
           {cellarBadge && (
             <span className="history-cellar-badge">

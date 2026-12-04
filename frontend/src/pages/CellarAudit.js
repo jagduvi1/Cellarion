@@ -7,9 +7,10 @@ import './CellarAudit.css';
 import { backLabel } from '../utils/backLabel';
 import { formatVintage } from '../utils/vintage';
 import { CONSUMED_LABEL_KEYS } from '../components/BottleJourney';
+import { formatDate, formatDateTime } from '../utils/appLocale';
 
 function formatTimestamp(ts) {
-  return new Date(ts).toLocaleString(undefined, {
+  return formatDateTime(ts, {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit'
   });
@@ -72,9 +73,7 @@ const ACTION_ICONS = {
 function fmtVal(val) {
   if (val === null || val === undefined || val === '') return '—';
   if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
-    try {
-      return new Date(val).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    } catch { /* fall through */ }
+    return formatDate(val, { year: 'numeric', month: 'short', day: 'numeric' }) || String(val);
   }
   return String(val);
 }
@@ -88,7 +87,9 @@ function formatDetail(action, detail, t) {
     return `${detail.fromWine || '—'} → ${detail.toWine}${detail.vintage ? ` · ${formatVintage(detail.vintage, t)}` : ''}`;
   }
   if (action === 'bottle.consume' && detail.reason) {
-    return detail.reason;
+    // Stored as a code ("drank", "gifted"); show the history's label, as the
+    // bulk take-out below does.
+    return t(CONSUMED_LABEL_KEYS[detail.reason] || '', detail.reason);
   }
   if (action === 'bottle.move.out' || action === 'bottle.move.in') {
     const wine = detail.wineName ? `${detail.wineName}${detail.vintage ? ` · ${formatVintage(detail.vintage, t)}` : ''} ` : '';
@@ -132,7 +133,8 @@ function formatDetail(action, detail, t) {
         // entry can't crash the whole audit page.
         const from = change && typeof change === 'object' ? change.from : undefined;
         const to = change && typeof change === 'object' ? change.to : change;
-        return `${field}: ${fmtVal(from)} → ${fmtVal(to)}`;
+        // Field names are stored as codes; show their labels, as bulk edits do.
+        return `${t(`cellarAudit.field.${field}`, field)}: ${fmtVal(from)} → ${fmtVal(to)}`;
       })
       .join(' · ');
   }

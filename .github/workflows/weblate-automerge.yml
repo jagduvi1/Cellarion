@@ -40,34 +40,63 @@ name: Weblate auto-merge
 # stranger's batch on the next. It comments with the reason, once per reason.
 # Translations then ship with the next release, like everything else.
 #
-# Why pull_request_target: a plain pull_request run from a fork gets a
-# read-only token and cannot enable auto-merge. pull_request_target runs with
-# the base repository's token. That is safe HERE because this workflow never
-# checks out or executes anything from the fork — it reads PR metadata and
-# file contents through the API, parses the JSON as data, and calls
-# `gh pr merge`. Keep it that way: no actions/checkout.
+# Why a schedule: a plain pull_request run from a fork gets a read-only token
+# and cannot enable auto-merge, and GitHub blocks pull_request_target on
+# public repositories by default. A scheduled run has the base repository's
+# token: every 20 minutes it lists the open Weblate pull requests (the `find`
+# job) and runs the guards on each one (`auto-merge`, once per pull request).
+# A new batch is looked at within about half an hour; run it by hand from the
+# Actions tab (workflow_dispatch) to look now. Each run checks every open
+# Weblate pull request again, so a stranger's batch pushed into one that
+# qualified earlier is caught on the next run.
+#
+# It is safe because this workflow never checks out or executes anything from
+# the fork: it reads PR metadata and file contents through the API, parses
+# the JSON as data, and calls `gh pr merge`. Keep it that way: no
+# actions/checkout.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - name: List the open Weblate pull requests
+        id: list
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Guard 1: authored by the Weblate bot AND from its own fork, and not a draft.
+          prs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.user.login == "weblate" and .head.repo.owner.login == "weblate" and .draft == false)
+                  | {number, url: .html_url, base: .base.sha, head: .head.sha}' | jq -cs '.')
+          echo "open Weblate pull requests: $(echo "$prs" | jq length)"
+          echo "prs=$prs" >> "$GITHUB_OUTPUT"
+
   auto-merge:
-    if: >-
-      github.event.pull_request.user.login == 'weblate' &&
-      github.event.pull_request.head.repo.owner.login == 'weblate' &&
-      github.event.pull_request.draft == false
+    needs: find
+    if: needs.find.outputs.prs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.find.outputs.prs) }}
     runs-on: ubuntu-latest
     steps:
       - name: Check that only non-English locale files changed, and none wholesale
         id: scope
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ matrix.pr.number }}
         run: |
           set -euo pipefail
           gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
@@ -98,9 +127,9 @@ jobs:
         if: steps.scope.outputs.ok == 'yes'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ matrix.pr.number }}
+          BASE_SHA: ${{ matrix.pr.base }}
+          HEAD_SHA: ${{ matrix.pr.head }}
         run: |
           set -euo pipefail
           raw() { gh api -H 'Accept: application/vnd.github.raw' "repos/${GITHUB_REPOSITORY}/contents/$1?ref=$2"; }
@@ -197,14 +226,14 @@ jobs:
         if: steps.scope.outputs.ok == 'yes' && steps.content.outputs.ok == 'yes'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_URL: ${{ matrix.pr.url }}
         run: gh pr merge --auto --squash "$PR_URL"
 
       - name: Leave it for a person, and say why
         if: steps.scope.outputs.ok == 'no' || steps.content.outputs.ok == 'no'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_URL: ${{ matrix.pr.url }}
           REASON: ${{ steps.scope.outputs.reason || steps.content.outputs.reason }}
         run: |
           set -euo pipefail

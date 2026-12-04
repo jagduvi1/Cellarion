@@ -76,6 +76,24 @@ This is the primary way to use Cellarion. Create an account and start using the 
 
 > This section is only for people who want to run their own private instance. If you just want to use Cellarion, head to **[cellarion.app](https://cellarion.app)** instead — no setup required.
 
+### On TrueNAS SCALE
+
+Cellarion is in the TrueNAS SCALE app catalog (community train), so it installs and updates from the TrueNAS web interface; no Docker Compose needed.
+
+1. In **Apps → Discover Apps**, search for **Cellarion** and click **Install**.
+2. Fill in the MongoDB password, the Meilisearch master key (16 characters or more), the JWT secret (32 or more) and the **Frontend URL**: the exact address you will open Cellarion at, for example `http://192.168.1.100:30609`, or `https://cellar.example.com` behind a reverse proxy. An `https://` address also makes the sign-in cookie secure.
+3. Open Cellarion and register your own account. Then make it admin: in **Apps**, open Cellarion, open a shell on the **backend** container (under Workloads) and run `node src/scripts/make-admin.js <your username or email>`. Sign out and in again.
+
+New Cellarion releases reach TrueNAS as app updates, usually within a few hours.
+
+Optional settings go under **Additional Environment Variables** in the app's configuration:
+
+- **Email** (verification links, password resets, notifications): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`; see [Email Verification](#email-verification). Without them, sign-up works without email verification.
+- **AI features**: `ANTHROPIC_API_KEY` (label scanning, cellar chat) and `VOYAGE_API_KEY` (chat embeddings); see [Environment Variables](#environment-variables).
+- **Shared wine registry**: `REGISTRY_BRIDGE_URL` (`https://cellarion.app`) and `REGISTRY_BRIDGE_KEY`; see [Registry Bridge](#shared-wine-registry-for-self-hosters-registry-bridge).
+
+Everywhere else, run Cellarion with Docker Compose as below.
+
 ### Prerequisites
 
 - Docker + Docker Compose
@@ -316,8 +334,8 @@ The backend exposes ~65 route modules; this is the core surface, not an exhausti
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/register` | Create account (sends verification email if Mailgun is configured) |
-| POST | `/login` | Login, returns JWT (blocked until email is verified when Mailgun is configured) |
+| POST | `/register` | Create account (sends verification email if email is set up) |
+| POST | `/login` | Login, returns JWT (blocked until email is verified when email is set up) |
 | GET | `/google` → `/google/callback` | Google SSO (when `GOOGLE_CLIENT_ID/SECRET` are set) |
 | GET | `/oidc` → `/oidc/callback` | OIDC SSO against your own provider (when the `OIDC_*` vars are set) |
 | GET | `/sso/providers` | Which SSO providers this deployment has configured |
@@ -422,7 +440,8 @@ Copy `.env.example` to `.env` — **it is fully commented and is the authoritati
 | `ANTHROPIC_API_KEY` | No | — | Enables label scanning and AI cellar chat ([get a key](https://console.anthropic.com/)) |
 | `VOYAGE_API_KEY` | No | — | Required for AI cellar chat embeddings ([get a key](https://dash.voyageai.com/)) |
 | `SUPER_ADMIN_EMAIL` | No | — | Email of the super admin account |
-| `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` | No | — | Enable email verification + transactional email |
+| `SMTP_HOST` + `MAIL_FROM` (+ `SMTP_USER` / `SMTP_PASS`) | No | — | Email over any SMTP server: verification + transactional email |
+| `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` | No | — | The same through Mailgun's API, when SMTP is not set |
 
 **Optional integrations** (each fully documented in `.env.example`):
 
@@ -483,11 +502,11 @@ Notes:
 
 ### Email Verification
 
-When both `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` are set, email verification is enabled:
+When email is set up, email verification is enabled. Cellarion sends through any SMTP server when `SMTP_HOST` and `MAIL_FROM` are set (port 587 with STARTTLS by default; see `.env.example`), and otherwise through Mailgun's API when `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` are set.
 
 - New users receive a verification link after registering and cannot log in until they click it.
 - The link expires after **24 hours**. A resend option is available on the login page and the `/verify-email` page.
-- If Mailgun is not configured, registration issues a token immediately — the same behaviour as before.
+- If no email is set up, registration issues a token immediately — the same behaviour as before.
 
 **Existing users:** After enabling verification on a running instance, existing accounts will have `emailVerified: false` and will be locked out. Run this once in the MongoDB shell to restore access:
 

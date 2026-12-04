@@ -6,6 +6,7 @@ import { getWineLists, createWineList, deleteWineList, duplicateWineList } from 
 import { getCurrencySymbol } from '../config/currencies';
 import Modal from '../components/Modal';
 import './WineLists.css';
+import { formatDate } from '../utils/appLocale';
 
 function WineLists() {
   const { t } = useTranslation();
@@ -166,7 +167,7 @@ function WineLists() {
                     {list.isPublished ? t('wineLists.published') : t('wineLists.draft')}
                   </span>
                   <span className="text-muted-sm">
-                    {new Date(list.updatedAt).toLocaleDateString()}
+                    {formatDate(list.updatedAt)}
                   </span>
                 </div>
               </div>

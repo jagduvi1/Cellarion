@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { convertAmountHistorical } from '../../utils/currency';
 import { calculatePriceChange } from '../../utils/priceHistoryUtils';
 import timeAgo from '../../utils/timeAgo';
+import { formatPrice } from '../../utils/appLocale';
 
 function PriceHistoryTimeline({ history, rates, userCurrency }) {
   const { t } = useTranslation();
@@ -27,10 +28,10 @@ function PriceHistoryTimeline({ history, rates, userCurrency }) {
     <div className="bd-price-history">
       <div className="bd-price-latest">
         <span className="bd-price-latest__amount">
-          {latest.price.toLocaleString()} {latest.currency}
+          {formatPrice(latest.price)} {latest.currency}
         </span>
         {latestConverted !== null && (
-          <span className="bd-price-converted">&asymp; {latestConverted.toLocaleString()} {userCurrency}</span>
+          <span className="bd-price-converted">&asymp; {formatPrice(latestConverted)} {userCurrency}</span>
         )}
         {change && (
           <span className={`bd-price-change bd-price-change--${change.up ? 'up' : 'down'}`}>
@@ -66,9 +67,9 @@ function PriceHistoryTimeline({ history, rates, userCurrency }) {
             const converted = convertAmountHistorical(entry.price, entry.currency, userCurrency, entry.exchangeRates, rates);
             return (
               <div key={i} className="bd-price-entry">
-                <span className="bd-price-entry__price">{entry.price.toLocaleString()} {entry.currency}</span>
+                <span className="bd-price-entry__price">{formatPrice(entry.price)} {entry.currency}</span>
                 {converted !== null && (
-                  <span className="bd-price-entry__converted">&asymp; {converted.toLocaleString()} {userCurrency}</span>
+                  <span className="bd-price-entry__converted">&asymp; {formatPrice(converted)} {userCurrency}</span>
                 )}
                 <span className="bd-price-entry__date">{timeAgo(entry.setAt)}</span>
                 {entry.source && <span className="bd-price-entry__source">{entry.source}</span>}

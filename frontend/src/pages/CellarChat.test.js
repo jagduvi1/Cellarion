@@ -9,6 +9,7 @@
  * (so someone at the limit never gets the starter version first), and it is
  * never shown where it cannot work: in the demo, whose accounts the consent
  * screen refuses, or on a self-hosted install claude.ai usually cannot reach.
+ * Nor to someone whose Claude connection is already live (aiConnected).
  */
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -111,6 +112,19 @@ describe('CellarChat → Claude guide', () => {
     expect(screen.queryByRole('link', { name: /Connect Cellarion to Claude/ })).toBeNull();
   });
 
+  test('never for someone who has already connected Claude, at the limit or not', async () => {
+    usage.current = { used: 3, limit: 50, period: 'daily', aiConnected: true };
+    const { unmount } = renderChat();
+    await screen.findByText(/3 \/ 50/);
+    expect(screen.queryByRole('link', { name: /Connect Cellarion to Claude/ })).toBeNull();
+    unmount();
+
+    usage.current = { used: 50, limit: 50, period: 'daily', aiConnected: true };
+    renderChat();
+    await screen.findByText(/50 \/ 50/);
+    expect(screen.queryByRole('link', { name: /Connect Cellarion to Claude/ })).toBeNull();
+  });
+
   test('never on a self-hosted install', async () => {
     setOrigin('https://wine.example.org');
     usage.current = { used: 3, limit: 50, period: 'daily' };
@@ -140,5 +154,36 @@ describe('CellarChat → wine cards', () => {
     expect(await screen.findByText('Barolo Bussia')).toBeInTheDocument();
     expect(screen.getByText(/Prunotto · NV/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Barolo Bussia/ })).toHaveAttribute('href', '/cellars/c1/bottles/b1');
+  });
+});
+
+describe('CellarChat → the message box', () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => { window.matchMedia = originalMatchMedia; });
+
+  const renderChat = async () => {
+    usage.current = { used: 1, limit: 20, period: 'daily' };
+    await act(async () => { render(<MemoryRouter><CellarChat /></MemoryRouter>); });
+  };
+
+  test('a touch screen gets the short placeholder, without the keyboard hint', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    await renderChat();
+    expect(window.matchMedia).toHaveBeenCalledWith('(pointer: coarse)');
+    expect(screen.getByPlaceholderText('Ask about your cellar…')).toBeTruthy();
+  });
+
+  test('a mouse and keyboard keep the placeholder with the Enter and Shift+Enter hint', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    await renderChat();
+    expect(screen.getByPlaceholderText('cellarChat.placeholder')).toBeTruthy();
+  });
+
+  test('the box is sized to its content instead of staying one row high', async () => {
+    await renderChat();
+    const box = screen.getByPlaceholderText('cellarChat.placeholder');
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => 87 });
+    fireEvent.change(box, { target: { value: 'A question long enough to take three lines on a phone' } });
+    expect(box.style.height).toBe('87px');
   });
 });

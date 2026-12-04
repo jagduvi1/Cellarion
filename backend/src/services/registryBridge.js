@@ -23,6 +23,7 @@ const WineVintageProfile = require('../models/WineVintageProfile');
 const RegistryDataKey = require('../models/RegistryDataKey');
 const RegistryDataValue = require('../models/RegistryDataValue');
 const client = require('./registryBridgeClient');
+const { registryCopyFilter } = require('./registryCopy');
 const { generateWineKey, appendSweetnessTerm } = require('../utils/normalize');
 const { resolveTerm, scaleForType, SCALES } = require('./sweetnessOps');
 const { assignSweetnessStyle } = require('./sweetnessWrite');
@@ -40,6 +41,12 @@ const { WINE_COLOURS, stateColour } = require('../utils/wineColour');
 const PROFILE_FIELDS = ['body', 'tannin', 'acidity', 'sweetness', 'flavors', 'foodPairings', 'description', 'servingTempMin', 'servingTempMax', 'needsAir', 'source', 'generatedAt', 'verifiedAt'];
 const REGISTRY_NOTE = 'From the shared registry (cellarion.app)';
 const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ''));
+// The registry's slug for its wine, kept only in the shape the registry makes
+// (utils/normalize slugify: lowercase ASCII words joined by hyphens), else
+// null. It becomes part of a URL on the copy's public page
+// (services/registryCopy.registryPageUrl).
+const REGISTRY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const registrySlugOf = (w) => (typeof w.slug === 'string' && w.slug.length <= 200 && REGISTRY_SLUG.test(w.slug) ? w.slug : null);
 
 // Weekly refresh switch. REGISTRY_BRIDGE_REFRESH in the install's .env wins
 // ("off" | "weekly"); otherwise the admin toggle on the Settings card
@@ -438,6 +445,7 @@ async function adoptWine(registryId, userId) {
   const profile = profileFrom(w.profile);
   if (wine) {
     wine.registryId = String(w.id);
+    wine.registrySlug = registrySlugOf(w);
     wine.registrySyncedAt = now;
     if (!wine.image && remoteImage(w.image)) { wine.image = remoteImage(w.image); wine.imageCredit = w.imageCredit || null; }
     const locallyCurated = wine.aiProfile && wine.aiProfile.source === 'curator' && wine.aiProfile.description;
@@ -454,6 +462,7 @@ async function adoptWine(registryId, userId) {
       createdBy: userId,
       createdVia: 'bridge',
       registryId: String(w.id),
+      registrySlug: registrySlugOf(w),
       registrySyncedAt: now,
       ...(profile ? { aiProfile: profile } : {}),
     });
@@ -477,7 +486,7 @@ async function adoptWine(registryId, userId) {
         if (!wine) throw err;
         if (wine.registryId && String(wine.registryId) !== String(w.id)) return { ok: false, code: 'conflict' };
         if (!wine.registryId) {
-          wine.registryId = String(w.id); wine.registrySyncedAt = now;
+          wine.registryId = String(w.id); wine.registrySlug = registrySlugOf(w); wine.registrySyncedAt = now;
           // The row the other writer minted keeps a style of its own unless
           // the registry's is stronger, as a linked local row does above.
           await applyRegistryStyle(wine, w, { mayClear: false });
@@ -627,6 +636,9 @@ async function applyRegistryUpdate(local, w) {
   // copy as locally edited and froze its identity forever.
   const stamp = new Date();
   wine.registrySyncedAt = stamp;
+  // Not identity: the registry's address follows the registry even on a copy
+  // edited here (a rename there moves its page).
+  wine.registrySlug = registrySlugOf(w);
   try {
     await wine.save();
   } catch (err) {
@@ -639,6 +651,7 @@ async function applyRegistryUpdate(local, w) {
       // The style is not identity: it arrives even when the identity cannot.
       await applyRegistryStyle(fresh, w, { mayClear: untouchedLocally });
       fresh.registrySyncedAt = stamp;
+      fresh.registrySlug = registrySlugOf(w);
       await fresh.save();
     } else {
       throw err;
@@ -665,7 +678,7 @@ async function refreshHeld({ now = new Date() } = {}) {
   if (!isEnabled()) return recordRefresh({ at: now, skipped: 'disabled' });
   const mode = await refreshMode();
   if (mode.mode === 'off') return recordRefresh({ at: now, skipped: 'refresh_off', source: mode.source });
-  const rows = await WineDefinition.find({ registryId: { $exists: true, $ne: null }, registryRemovedAt: null })
+  const rows = await WineDefinition.find(registryCopyFilter())
     .select('_id registryId registrySyncedAt updatedAt createdBy').lean();
   if (!rows.length) return recordRefresh({ at: now, checked: 0, changed: 0, updated: 0, removed: 0, failures: 0, failed: false });
 
@@ -740,56 +753,9 @@ async function forwardValueFor(wineId, { keyId, keyName, value, reason, evidence
   return client.forwardValue({ wineId: wine.registryId, keyName: name, value, reason, evidenceUrl, vintage });
 }
 
-// An inline photo travels with a forwarded request up to the cap a request
-// has on either side (services/accountOps MAX_IMAGE_REF_LENGTH): the label
-// is what lets a curator on cellarion.app identify the wine.
-const INLINE_REQUEST_IMAGE = /^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
-const INLINE_REQUEST_IMAGE_MAX = 500000;
-const REQUEST_IMAGE_EDGE = 1200;
-
-/**
- * The inline photo as it leaves the install: re-encoded, so nothing but the
- * pixels goes to cellarion.app — a photo posted straight to the API is stored
- * here as sent, EXIF (camera, GPS) included, and sharp drops all metadata.
- * Upright, at most REQUEST_IMAGE_EDGE px, WebP with its transparency. Null
- * when it cannot be decoded or still does not fit: the request goes without.
- */
-async function cleanRequestImage(dataUrl) {
-  return encodeRequestImage(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
-}
-
-/**
- * Image bytes as they may leave the install: the same re-encode as
- * cleanRequestImage, from a buffer. Also used for the wine picture a
- * contribution carries (services/registryContributionOps). Null when the
- * bytes cannot be decoded or do not fit.
- */
-async function encodeRequestImage(input) {
-  try {
-    const sharp = require('sharp');
-    const { MAX_PIXELS } = require('./imageSanitizer');
-    const out = await sharp(input, { limitInputPixels: MAX_PIXELS })
-      .rotate()
-      .resize({ width: REQUEST_IMAGE_EDGE, height: REQUEST_IMAGE_EDGE, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer();
-    const url = `data:image/webp;base64,${out.toString('base64')}`;
-    return url.length <= INLINE_REQUEST_IMAGE_MAX ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * A request photo as it may travel: a link as it is, an inline image within
- * the cap re-encoded (cleanRequestImage), anything else not at all.
- */
-async function outgoingRequestImage(image) {
-  const img = image ? String(image) : '';
-  if (/^https?:\/\//i.test(img)) return img;
-  if (img.length <= INLINE_REQUEST_IMAGE_MAX && INLINE_REQUEST_IMAGE.test(img)) return cleanRequestImage(img);
-  return null;
-}
+// The photo of a forwarded request leaves the install re-encoded, so nothing
+// but the pixels goes to cellarion.app (services/requestPhoto).
+const { outgoingRequestImage, encodeRequestImage } = require('./requestPhoto');
 
 /** A local wine request (a wine nobody has) → the hosted intake. */
 async function forwardRequest({ wineName, sourceUrl, sourceUrls, image, backImage, follow = false }) {
@@ -925,7 +891,7 @@ async function status() {
   const transport = client.transportState();
   if (!transport.enabled) return { ...transport, held: 0, removed: 0, lastRefresh: null, me: null };
   const [held, removed, me, refresh, state] = await Promise.all([
-    WineDefinition.countDocuments({ registryId: { $exists: true, $ne: null }, registryRemovedAt: null }),
+    WineDefinition.countDocuments(registryCopyFilter()),
     WineDefinition.countDocuments({ registryRemovedAt: { $ne: null } }),
     client.me(),
     refreshMode(),

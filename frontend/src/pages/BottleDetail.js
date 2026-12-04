@@ -848,14 +848,13 @@ function BottleDetail() {
               </button>
             </>
           )}
-          {/* Less-frequent actions (Add more, Move, Added by mistake) — keeps
-              the bar to three visible buttons so nothing gets cut off on
-              narrow screens */}
+          {/* Less-frequent actions (Add more, Move, Added by mistake) behind a
+              narrow ⋮ with no label (its aria-label names it), so the bar
+              stays on one line on narrow screens in every language */}
           {(canMove || canEdit) && (
             <div className="bd-overflow-wrap bd-overflow-wrap--mobile">
               <button className="bd-mobile-action-btn bd-mobile-action-more" onClick={() => setBdMoreOpen(o => !o)} aria-label={t('cellarDetail.moreActions')} aria-haspopup="menu" aria-expanded={bdMoreOpen}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-                {t('bottleDetail.moreShort', 'More')}
               </button>
               {bdMoreOpen && (
                 <>

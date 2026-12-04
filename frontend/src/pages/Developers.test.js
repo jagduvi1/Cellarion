@@ -85,4 +85,32 @@ describe('Developers', () => {
     leaveDevelopers(here);
     expect(here.replace).not.toHaveBeenCalled();
   });
+
+  // The Registry API has its own page and its own document; moving between
+  // the two pages is leaving one, since a Redoc cannot be unmounted.
+  test('the Registry API page renders its own document and links back to the Cellarion API', async () => {
+    window.Redoc = { init: vi.fn((spec, opts, el, done) => done()) };
+    render(<HelmetProvider><Developers page="registry" /></HelmetProvider>);
+    await waitFor(() => expect(window.Redoc.init).toHaveBeenCalledTimes(1));
+    expect(window.Redoc.init.mock.calls[0][0]).toBe('/api/registry/openapi.json');
+    expect(screen.getByRole('link', { name: /See the Cellarion API/ })).toHaveAttribute('href', '/developers');
+  });
+
+  test('the Cellarion API page links to the Registry API page', () => {
+    window.Redoc = { init: vi.fn() };
+    render(page());
+    expect(screen.getByRole('link', { name: /See the Registry API/ })).toHaveAttribute('href', '/developers/registry');
+  });
+
+  test('from either page, going to the other one loads it fresh', () => {
+    const toRegistry = fakeLocation('/developers/registry');
+    leaveDevelopers(toRegistry, '/developers');
+    expect(toRegistry.replace).toHaveBeenCalled();
+    const back = fakeLocation('/developers');
+    leaveDevelopers(back, '/developers/registry');
+    expect(back.replace).toHaveBeenCalled();
+    const staying = fakeLocation('/developers/registry/');
+    leaveDevelopers(staying, '/developers/registry');
+    expect(staying.replace).not.toHaveBeenCalled();
+  });
 });

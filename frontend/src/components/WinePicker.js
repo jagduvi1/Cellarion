@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { identifyWineByText } from '../api/wines';
 import './WinePicker.css';
 import { formatVintage } from '../utils/vintage';
+import { formatDate } from '../utils/appLocale';
 
 /**
  * Wine search picker for journal pairings.
@@ -208,7 +209,7 @@ export default function WinePicker({ value, onChange, placeholder }) {
                     <strong>{b.wine.name}</strong>
                     {b.vintage && <span className="wine-picker__vintage"> {formatVintage(b.vintage, t)}</span>}
                     {b.wine.producer && <span className="wine-picker__producer"> · {b.wine.producer}</span>}
-                    {b.consumedAt && <span className="wine-picker__producer"> · {new Date(b.consumedAt).toLocaleDateString()}</span>}
+                    {b.consumedAt && <span className="wine-picker__producer"> · {formatDate(b.consumedAt)}</span>}
                   </span>
                 </button>
               ))}

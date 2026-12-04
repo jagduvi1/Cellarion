@@ -7,6 +7,7 @@ import { getWineReviews } from '../../api/reviews';
 import RatingDisplay from '../RatingDisplay';
 import RatingInput from '../RatingInput';
 import { CONSUMED_LABEL_KEYS } from '../BottleJourney';
+import { formatDate } from '../../utils/appLocale';
 
 const ReviewForm = lazy(() => import('../ReviewForm'));
 
@@ -52,7 +53,7 @@ function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved }) {
   }, [apiFetch, shareable, wine?._id, bottle._id]);
   const icon = CONSUMED_REASON_ICONS[reason] || '\u{1F4E6}';
   const consumedDate = bottle.consumedAt
-    ? new Date(bottle.consumedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
+    ? formatDate(bottle.consumedAt, { year: 'numeric', month: 'long', day: 'numeric' })
     : null;
 
   const [editing, setEditing] = useState(false);

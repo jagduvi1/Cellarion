@@ -777,6 +777,24 @@
       "errorLoad": "Det gick inte att läsa in vinerna som erbjudits till det delade registret.",
       "errorOffer": "Vinerna kunde inte erbjudas just nu. Försök igen.",
       "nothingQueued": "Inget erbjöds: alla viner som skapats här har redan erbjudits."
+    },
+    "registryApps": {
+      "title": "Bygg en app på registret",
+      "hint": "En appnyckel låter din egen app eller tjänst läsa det delade vinregistret: vinernas identitet, beskrivningar och publika värden, som öppna data under ODbL, ett vin i taget. Nycklar är kopplade till ditt konto, räknas mot dagliga kvoter och kan återkallas här. Nyckeln visas bara en gång.",
+      "docsLink": "Guide till Registry API",
+      "empty": "Inga appnycklar ännu.",
+      "createBtn": "Skapa appnyckel",
+      "capReached": "Två appnycklar per konto. Återkalla en om du vill skapa en till.",
+      "createTitle": "Skapa appnyckel",
+      "nameLabel": "Appens namn",
+      "namePlaceholder": "t.ex. Min provningsapp",
+      "urlLabel": "Appens webbplats",
+      "urlHint": "Sparas med nyckeln, så att vi vet vems app som läser.",
+      "createdShowOnce": "Kopiera nyckeln nu: den visas inte igen. Din app skickar den i Authorization-headern, som Bearer följt av nyckeln, till adressen nedan.",
+      "baseUrlLabel": "API-adress",
+      "revokeTitle": "Återkalla appnyckel",
+      "revokeConfirm": "Vill du återkalla ”{{name}}”? Appen som använder den förlorar genast åtkomsten till registret, men viner som den redan har sparat finns kvar hos den.",
+      "errorLoad": "Det gick inte att läsa in appnycklarna."
     }
   },
   "climate": {
@@ -1392,7 +1410,6 @@
     "editDetailsShort": "Redigera",
     "removeBottle": "Drick",
     "removeBottleShort": "Drick",
-    "moreShort": "Mer",
     "restore": "Flytta tillbaka till källaren",
     "restoring": "Flyttar tillbaka…",
     "restoreHint": "Borttagen av misstag? Lägg tillbaka den som aktiv (inom 2 dagar). Den återkommer utan hyllplats.",
@@ -2057,7 +2074,15 @@
       "purchaseLocation": "inköpsplats",
       "purchaseUrl": "inköpslänk",
       "reservedFor": "reserverad för",
-      "reservedUntil": "reserverad till"
+      "reservedUntil": "reserverad till",
+      "bottleSize": "flaskstorlek",
+      "consumedNote": "anteckning när den dracks",
+      "consumedRating": "betyg när den dracks",
+      "location": "förvaringsplats",
+      "occasion": "tillfälle",
+      "rating": "betyg",
+      "ratingScale": "betygsskala",
+      "vintage": "årgång"
     },
     "otherAccountCellar": "en källare på ett annat konto"
   },
@@ -5822,7 +5847,8 @@
     "placeholder": "Fråga om din källare… (Enter för att skicka, Shift+Enter för ny rad)",
     "placeholderLimitDaily": "Dagsgränsen är nådd — återställs vid midnatt UTC",
     "placeholderLimitWeekly": "Veckogränsen är nådd — försök igen om några dagar",
-    "send": "Skicka"
+    "send": "Skicka",
+    "placeholderTouch": "Fråga om din källare…"
   },
   "userProfile": {
     "loading": "Laddar...",
@@ -6369,7 +6395,6 @@
     "drinkShort": "Drick",
     "editVintage": "Redigera årgång",
     "add": "Lägg till flaska",
-    "addShort": "Lägg till",
     "addFailed": "Det gick inte att börja lägga till en flaska. Försök igen.",
     "editWine": "Föreslå en rättning av vinet",
     "openRegistry": "Öppna i det delade registret",

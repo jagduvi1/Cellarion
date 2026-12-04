@@ -16,6 +16,7 @@ import Modal from './Modal';
 import { getCellarClimateReadings } from '../api/climate';
 import { toFahrenheit, temperatureUnitOf } from '../utils/temperature';
 import { SERIES_COLORS } from '../utils/chartColors';
+import { formatDate, formatDateTime, formatTime } from '../utils/appLocale';
 
 // Threshold guides are recessive ink, not a series or status color.
 const THRESHOLD_STROKE = '#8a8474';
@@ -24,16 +25,16 @@ const RANGES = ['24h', '7d', '30d', '1y'];
 
 function formatTick(t, range) {
   const d = new Date(t);
-  if (range === '24h') return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  if (range === '1y') return d.toLocaleDateString(undefined, { month: 'short' });
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (range === '24h') return formatTime(d, { hour: '2-digit', minute: '2-digit' });
+  if (range === '1y') return formatDate(d, { month: 'short' });
+  return formatDate(d, { day: 'numeric', month: 'short' });
 }
 
 function ChartTooltip({ active, payload, label, unit }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="climate-tooltip">
-      <p className="climate-tooltip-date">{new Date(label).toLocaleString()}</p>
+      <p className="climate-tooltip-date">{formatDateTime(label)}</p>
       {payload.map((entry, i) => (
         <p key={i} className="climate-tooltip-row" style={{ color: entry.color }}>
           <span className="climate-tooltip-dot" style={{ background: entry.color }} />

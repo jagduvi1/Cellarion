@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getBridgeStatus, setBridgeRefreshMode } from '../api/bridge';
 import { HOSTED_ORIGIN } from '../utils/mcpConnect';
 import RegistryContributionsBlock from './RegistryContributionsBlock';
+import { formatDateTime } from '../utils/appLocale';
 
 // Settings card on a SELF-HOSTED install: whether this server is connected to
 // the shared wine registry on cellarion.app (Registry Bridge), what it has
@@ -57,7 +58,7 @@ function RegistryConnectionSection() {
     }
   };
 
-  const formatDate = (d) => (d ? new Date(d).toLocaleString() : null);
+  const formatDate = (d) => (d ? formatDateTime(d) : null);
   const reasonText = (reason) => ({
     no_key: t('settings.registryConnection.reasonNoKey', 'No bridge key is configured on this server.'),
     bad_key: t('settings.registryConnection.reasonBadKey', 'REGISTRY_BRIDGE_KEY is set but is not a bridge key (they start with cbr_).'),

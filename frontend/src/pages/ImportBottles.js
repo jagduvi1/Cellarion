@@ -55,6 +55,7 @@ import {
   STEPS, MAX_IMPORT_ROWS, FORMAT_LABEL_KEYS, STATUS_LABEL_KEYS, STATUS_CLASSES, ENCODING_LABELS,
   CT_TABLE_LABEL_KEYS, CT_PATTERN_LABEL_KEYS, TYPE_DOTS,
 } from './import/importConstants';
+import { formatDate, formatDateTime, formatNumber } from '../utils/appLocale';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -1313,7 +1314,7 @@ function ImportBottles() {
             <strong>{t('importBottles.upload.draftTitle')}</strong>
             <span className="session-resume-meta">
               {draftSessions[0].fileName && `${draftSessions[0].fileName} · `}
-              {t('importBottles.upload.lastSaved', { date: new Date(draftSessions[0].updatedAt).toLocaleString() })}
+              {t('importBottles.upload.lastSaved', { date: formatDateTime(draftSessions[0].updatedAt) })}
             </span>
           </div>
           <div className="session-resume-actions">
@@ -1944,7 +1945,7 @@ function ImportBottles() {
                 })}
                 {aiBudgetStatus.override && (
                   <> {t('importBottles.aiBudget.overrideActive', {
-                    date: new Date(aiBudgetStatus.override.expiresAt).toLocaleDateString()
+                    date: formatDate(aiBudgetStatus.override.expiresAt)
                   })}</>
                 )}
               </p>
@@ -2425,8 +2426,7 @@ function ImportBottles() {
         <>
           <div className="done-icon done-icon-warn">!</div>
           <h2>{t('importBottles.done.partialTitle', {
-            created: succeeded.toLocaleString(),
-            total: totalRows.toLocaleString()
+            created: formatNumber(succeeded), total: formatNumber(totalRows),
           })}</h2>
           <p className="done-subtitle done-partial-note">
             {missedCount > 0

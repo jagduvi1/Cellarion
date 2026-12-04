@@ -5,6 +5,7 @@ import PhotoCapture from '../components/PhotoCapture';
 import { requestImageFor } from '../utils/requestImage';
 import safeUrl from '../utils/safeUrl';
 import './WineRequests.css';
+import { formatDate } from '../utils/appLocale';
 
 // Links a request may carry: the required source plus two more — a
 // winery page and a review give the reviewer different evidence. The same
@@ -381,7 +382,7 @@ function WineRequests() {
                 </div>
               )}
               <div className="request-footer">
-                <small>{t('wineRequests.submitted', { date: new Date(request.createdAt).toLocaleDateString() })}</small>
+                <small>{t('wineRequests.submitted', { date: formatDate(request.createdAt) })}</small>
               </div>
             </div>
           ))}

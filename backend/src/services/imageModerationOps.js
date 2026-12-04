@@ -159,7 +159,8 @@ async function approveImage({ imageId, actorId, visibility = 'public', official 
       'image_approved',
       'Image approved',
       `Your image for ${wineLabel} has been approved.`,
-      null
+      // The wine's page, as the price notifications link; no wine, no link.
+      approvedWine ? `/wines/${approvedWine._id}` : null
     );
   }
 

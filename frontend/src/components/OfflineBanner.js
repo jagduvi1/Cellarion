@@ -6,18 +6,12 @@ import { getOfflineStatus, subscribeOfflineStatus } from '../utils/offlineSnapsh
 import { getQueueStatus, subscribeQueueStatus } from '../utils/offlineQueue';
 import OfflineAttentionModal from './OfflineAttentionModal';
 import './AnnouncementBanner.css';
+import { formatDateTime } from '../utils/appLocale';
 
-function formatSavedAt(iso, lang) {
+function formatSavedAt(iso) {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
-  try {
-    return {
-      today,
-      time: d.toLocaleString(lang || undefined, today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }),
-    };
-  } catch {
-    return { today, time: d.toLocaleString() };
-  }
+  return { today, time: formatDateTime(d, today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }) };
 }
 
 /**
@@ -29,7 +23,7 @@ function formatSavedAt(iso, lang) {
  *  - how many need the user's decision, with a Review button.
  */
 export default function OfflineBanner() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user, offlineSession } = useAuth();
   const [status, setStatus] = useState(getOfflineStatus);
   const [queue, setQueue] = useState(getQueueStatus);
@@ -59,7 +53,7 @@ export default function OfflineBanner() {
   let copyText = null;
   if (offline) {
     if (status.savedAt) {
-      const { today, time } = formatSavedAt(status.savedAt, i18n.language);
+      const { today, time } = formatSavedAt(status.savedAt);
       copyText = today
         ? t('offline.bannerSavedToday', 'Offline — showing your cellar as saved at {{time}}', { time })
         : t('offline.bannerSavedEarlier', 'Offline — showing your cellar as saved on {{time}}', { time });

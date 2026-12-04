@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import { listBridgeKeys, createBridgeKey, revokeBridgeKey, openBridgeImportWindow } from '../api/bridge';
+import { formatDate } from '../utils/appLocale';
 
 // Registry Bridge keys (Settings card). A self-hosted Cellarion presents one of
 // these to cellarion.app to search the shared registry and copy single wines
@@ -42,7 +43,9 @@ function SelfHostedBridgeSection() {
       const res = await listBridgeKeys(apiFetch);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setKeys(data.keys || []);
+      // Install keys only: app keys have their own card (RegistryAppKeysSection)
+      // and their own cap. A key without a kind is an install key.
+      setKeys((data.keys || []).filter((k) => k.kind !== 'app'));
       setRevoked(data.revoked || []);
       setMaxActive(data.maxActive || 2);
       setTerms(data.terms || { version: null, accepted: false, url: '/terms' });
@@ -141,7 +144,6 @@ function SelfHostedBridgeSection() {
     }
   };
 
-  const formatDate = (d) => d ? new Date(d).toLocaleDateString() : null;
   const usageLine = (k) => {
     const u = k.usage?.used || {}; const c = k.usage?.caps || {};
     return t('settings.bridge.usage', 'Today: {{searches}}/{{searchCap}} searches · {{fetches}}/{{fetchCap}} wines', {

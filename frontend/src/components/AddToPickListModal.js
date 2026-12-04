@@ -7,6 +7,7 @@ import Modal from './Modal';
 import { slotLabel } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
 import './AddToPickListModal.css';
+import { formatDay, formatPrice } from '../utils/appLocale';
 
 const NEW_LIST = '__new__';
 
@@ -23,7 +24,7 @@ const NEW_LIST = '__new__';
  * choose.
  */
 export default function AddToPickListModal({ bottleIds: fixedIds = [], choices, onClose, onDone }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const choosing = Array.isArray(choices) && choices.length > 0;
   const [chosen, setChosen] = useState(() => (choosing ? [String(choices[0]._id)] : []));
@@ -126,9 +127,9 @@ export default function AddToPickListModal({ bottleIds: fixedIds = [], choices, 
                 // size, purchase and price.
                 const bought = [
                   b.bottleSize && b.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(b.bottleSize, t) : null,
-                  b.purchaseDate ? new Date(b.purchaseDate).toLocaleDateString(i18n?.language, { year: 'numeric', month: 'short' }) : null,
+                  b.purchaseDate ? formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }) : null,
                   b.purchaseLocation || null,
-                  b.price != null && b.price !== '' ? `${b.price} ${b.currency || ''}`.trim() : null,
+                  b.price != null && b.price !== '' ? `${formatPrice(b.price)} ${b.currency || ''}`.trim() : null,
                 ].filter(Boolean).join(' · ');
                 return (
                   <li key={id}>

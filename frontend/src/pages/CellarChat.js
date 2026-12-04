@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation, Trans } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
@@ -198,6 +198,13 @@ export default function CellarChat() {
   const [error, setError] = useState(null);
   const [usage, setUsage] = useState(null);
   const bottomRef = useRef(null);
+  const inputRef = useRef(null);
+  // On a touch screen there is no Shift+Enter to explain, and the long hint
+  // takes two or three lines on a phone. Read once: the kind of pointer does
+  // not change while the page is open.
+  const [touch] = useState(() => {
+    try { return window.matchMedia('(pointer: coarse)').matches; } catch { return false; }
+  });
 
   // Persist conversation to sessionStorage
   useEffect(() => {
@@ -223,7 +230,9 @@ export default function CellarChat() {
   // Waits for the usage count, so a user already at the limit never gets the
   // starter version first (or has a click on it counted as chat-start).
   const claudeHintAllowed = isHostedOrigin(window.location.origin) && !user?.isDemo;
-  const claudeHint = !claudeHintAllowed || !usage ? null : atLimit ? 'limit' : 'start';
+  // Not for someone who has already connected Claude: the usage answer says
+  // whether a connection is live (aiConnected).
+  const claudeHint = !claudeHintAllowed || !usage || usage.aiConnected ? null : atLimit ? 'limit' : 'start';
 
   // Build conversation history from messages state (text only, no wine cards / thinking)
   const buildHistory = useCallback(() =>
@@ -328,6 +337,30 @@ export default function CellarChat() {
     setError(null);
   };
 
+  const placeholder = atLimit
+    ? (usage?.period === 'weekly' ? t('cellarChat.placeholderLimitWeekly') : t('cellarChat.placeholderLimitDaily'))
+    : touch
+      ? t('cellarChat.placeholderTouch', 'Ask about your cellar…')
+      : t('cellarChat.placeholder');
+
+  // The box grows with what is in it, the placeholder included, up to the CSS
+  // max-height, and shrinks again once a message is sent. With rows={1} alone
+  // it stayed one line high, so a longer question or a placeholder that wraps
+  // on a phone was cut off. Measured again when the width changes, since that
+  // changes where the text wraps.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return undefined;
+    const fit = () => {
+      el.style.height = 'auto';
+      const border = el.offsetHeight - el.clientHeight;
+      el.style.height = `${el.scrollHeight + border}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [input, placeholder]);
+
   const usagePeriodLabel = usage?.period === 'weekly'
     ? t('cellarChat.usagePeriodWeek')
     : t('cellarChat.usagePeriodToday');
@@ -422,10 +455,9 @@ export default function CellarChat() {
 
       <form className="cellar-chat__form" onSubmit={handleSubmit}>
         <textarea
+          ref={inputRef}
           className="cellar-chat__input"
-          placeholder={atLimit
-            ? (usage?.period === 'weekly' ? t('cellarChat.placeholderLimitWeekly') : t('cellarChat.placeholderLimitDaily'))
-            : t('cellarChat.placeholder')}
+          placeholder={placeholder}
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKey}

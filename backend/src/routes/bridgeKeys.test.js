@@ -33,6 +33,9 @@ jest.mock('../models/BridgeKey', () => {
     KEY_PREFIX: 'cbr_',
     MAX_ACTIVE_PER_USER: 2,
     NAME_MAX: 60,
+    KINDS: ['install', 'app'],
+    APP_URL_MAX: 300,
+    kindOf: (key) => (key && key.kind === 'app' ? 'app' : 'install'),
   };
 });
 jest.mock('../services/bridgeQuota', () => ({
@@ -157,6 +160,56 @@ describe('POST /api/bridge/keys', () => {
     expect((await res.json()).code).toBe('key_cap');
     res = await call('POST', '/api/bridge/keys', { name: 'x'.repeat(61), password: 'pw' });
     expect(res.status).toBe(400);
+  });
+});
+
+// An app on the Registry API gets its own kind of key: the same terms,
+// password and churn guard, its own cap of two, its website on record, and an
+// API address to call instead of two .env lines.
+describe('POST /api/bridge/keys for an app', () => {
+  const accepted = () => userDoc({ registryTerms: { accepted: true, version: '2026-09', acceptedAt: new Date() } });
+
+  test('issues an app key with its website, and answers with the API address, not .env lines', async () => {
+    User.findById.mockResolvedValue(accepted());
+    BridgeKey.countDocuments.mockResolvedValue(0);
+    BridgeKey.create.mockImplementation(async (doc) => ({ _id: 'k3', createdAt: new Date(), ...doc }));
+    const res = await call('POST', '/api/bridge/keys', { kind: 'app', name: 'Tasting app', appUrl: ' https://tasting.example ', password: 'pw' });
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body).toMatchObject({ kind: 'app', appUrl: 'https://tasting.example/', name: 'Tasting app' });
+    expect(body.api).toEqual({ baseUrl: expect.stringMatching(/\/api\/registry\/v1$/), docs: expect.stringMatching(/\/developers\/registry$/) });
+    expect(body).not.toHaveProperty('env');
+    expect(BridgeKey.create.mock.calls[0][0]).toMatchObject({ kind: 'app', appUrl: 'https://tasting.example/' });
+    expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'bridge.key.created', { type: 'bridgeKey', id: 'k3' }, expect.objectContaining({ kind: 'app' }));
+  });
+
+  test('each kind counts against its own cap: app keys among app keys, install keys among the rest', async () => {
+    User.findById.mockResolvedValue(accepted());
+    BridgeKey.countDocuments.mockResolvedValue(0);
+    BridgeKey.create.mockImplementation(async (doc) => ({ _id: 'k4', createdAt: new Date(), ...doc }));
+    await call('POST', '/api/bridge/keys', { kind: 'app', name: 'Tasting app', appUrl: 'https://tasting.example', password: 'pw' });
+    expect(BridgeKey.countDocuments.mock.calls[0][0]).toEqual({ user: 'u1', revokedAt: null, kind: 'app' });
+    BridgeKey.countDocuments.mockClear();
+    await call('POST', '/api/bridge/keys', { name: 'Home NAS', password: 'pw' });
+    // A key written before kinds existed has no field and is an install key.
+    expect(BridgeKey.countDocuments.mock.calls[0][0]).toEqual({ user: 'u1', revokedAt: null, kind: { $ne: 'app' } });
+  });
+
+  test('an app key needs a website: http or https, no credentials in it, within 300 characters', async () => {
+    User.findById.mockResolvedValue(accepted());
+    BridgeKey.countDocuments.mockResolvedValue(0);
+    for (const appUrl of [undefined, '', 'tasting.example', 'ftp://tasting.example', 'javascript:alert(1)', 'https://user:pass@tasting.example', `https://tasting.example/${'x'.repeat(300)}`, 42]) {
+      const res = await call('POST', '/api/bridge/keys', { kind: 'app', name: 'Tasting app', appUrl, password: 'pw' });
+      expect([appUrl, res.status]).toEqual([appUrl, 400]);
+      expect((await res.json()).code).toBe('invalid_app_url');
+    }
+    expect(BridgeKey.create).not.toHaveBeenCalled();
+  });
+
+  test('an unknown kind is a 400', async () => {
+    const res = await call('POST', '/api/bridge/keys', { kind: 'robot', name: 'x', password: 'pw' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('invalid_kind');
   });
 });
 

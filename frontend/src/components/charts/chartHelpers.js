@@ -1,4 +1,5 @@
 import { fromNormalized, formatRating, formatDelta, SCALE_META } from '../../utils/ratingUtils';
+import { formatNumber } from '../../utils/appLocale';
 
 // ── Color palette ─────────────────────────────────────────────────────────────
 export const TYPE_COLORS = {
@@ -76,7 +77,7 @@ export const RATING_BAND_DEFS = [
 // ── Helpers ───────────────────────────────────────────────────────────────────
 export function fmt(n) {
   if (n == null) return '\u2014';
-  return n.toLocaleString();
+  return formatNumber(n);
 }
 
 /**
@@ -115,11 +116,11 @@ export function fmtCurrency(amount, currency) {
   if (!amount && amount !== 0) return '\u2014';
   if (amount === 0) return '\u2014';
   try {
-    return new Intl.NumberFormat(undefined, {
+    return formatNumber(amount, {
       style: 'currency',
       currency,
       maximumFractionDigits: 0,
-    }).format(amount);
+    });
   } catch {
     return `${currency} ${fmt(amount)}`;
   }

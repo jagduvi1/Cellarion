@@ -1,7 +1,8 @@
 # https://www.robotstxt.org/robotstxt.html
 # Registry content is provided under the Registry Data Terms: https://cellarion.app/terms
 # Search engines and AI crawlers may index the public wine pages, and AI models may
-# learn from them. Mirroring or republishing the registry is not permitted.
+# learn from them. Wine identities, descriptions and public values are open data
+# under the ODbL (see the terms); mirroring the rest of the registry is not permitted.
 
 # Default policy — applies to all crawlers not matched below
 User-agent: *

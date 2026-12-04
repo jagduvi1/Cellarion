@@ -9,6 +9,7 @@ import { swatchType } from '../utils/wineColour';
 import { getMaturityStatus, maturityBadgeText } from '../utils/drinkStatus';
 import './SommMaturity.css';
 import { formatVintage } from '../utils/vintage';
+import { formatDate } from '../utils/appLocale';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -486,7 +487,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
           {profile.setBy && (
             <p className="somm-set-by">
               {t('somm.maturity.lastReviewedBy')} <strong>{profile.setBy.username}</strong>
-              {profile.setAt && <>{' '}{t('somm.maturity.lastReviewedOn', 'on {{date}}', { date: new Date(profile.setAt).toLocaleDateString() })}</>}
+              {profile.setAt && <>{' '}{t('somm.maturity.lastReviewedOn', 'on {{date}}', { date: formatDate(profile.setAt) })}</>}
             </p>
           )}
 

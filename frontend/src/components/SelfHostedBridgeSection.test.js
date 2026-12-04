@@ -30,6 +30,16 @@ beforeEach(() => {
 afterEach(() => { delete window.navigator.clipboard; });
 
 describe('SelfHostedBridgeSection', () => {
+  // App keys come back from the same list; they have their own card
+  // (RegistryAppKeysSection) and their own cap, so this one never shows them.
+  test('lists install keys only: an app key stays out, a key without a kind is an install key', async () => {
+    const app = { ...KEY, id: 'k2', name: 'Tasting app', kind: 'app', appUrl: 'https://tasting.example/' };
+    apiFetch.mockImplementation((url) => (url === '/api/bridge/keys' ? ok(list([KEY, app], true)) : ok({})));
+    renderSection();
+    expect(await screen.findByText('Home NAS')).toBeInTheDocument();
+    expect(screen.queryByText('Tasting app')).toBeNull();
+  });
+
   test('lists the account\'s keys with prefix, host and today\'s usage, and links the terms', async () => {
     apiFetch.mockImplementation((url) => (url === '/api/bridge/keys' ? ok(list([KEY], true)) : ok({})));
     renderSection();
