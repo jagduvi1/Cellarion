@@ -50,8 +50,13 @@ jest.mock('../middleware/bridgeKeyAuth', () => ({
   }),
 }));
 global.__appQuotaSpends = [];
+global.__appQuotaFull = false;
 jest.mock('../services/bridgeQuota', () => ({
-  quota: jest.fn((kind) => (req, res, next) => { global.__appQuotaSpends.push(kind); next(); }),
+  quota: jest.fn((kind) => (req, res, next) => {
+    if (global.__appQuotaFull) return res.status(429).json({ code: 'quota', kind });
+    global.__appQuotaSpends.push(kind);
+    next();
+  }),
   usageFor: jest.fn().mockResolvedValue({ day: '2026-12-03', used: {}, caps: {} }),
   QUOTAS: { searches: 600, fetches: 300, changeChecks: 1, contributions: 50 },
   capsNow: () => ({ searches: 600, fetches: 300, changeChecks: 1, contributions: 50 }),
@@ -84,6 +89,7 @@ afterAll((done) => { server.closeAllConnections(); server.close(done); });
 beforeEach(() => {
   jest.clearAllMocks();
   global.__appQuotaSpends.length = 0;
+  global.__appQuotaFull = false;
 });
 
 const call = (method, path, { kind = 'app', body } = {}) => fetch(`${baseUrl}${path}`, {
@@ -251,6 +257,55 @@ describe('a photo that arrives through a key is re-encoded before it is stored',
     expect((await res.json()).code).toBe('invalid');
     expect(createWineRequest).not.toHaveBeenCalled();
     expect(global.__appQuotaSpends).toEqual([]);
+  });
+
+  const svgAsPng = `data:image/png;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="7900" height="7900"/>').toString('base64')}`;
+  const jpegStartOnly = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Buffer.from('not really a jpeg')]).toString('base64')}`;
+
+  test('bytes that are not a JPEG, PNG or WebP are refused before the quota, whatever type is declared', async () => {
+    const res = await call('POST', '/api/registry/v1/requests', { body: { wineName: 'X', sourceUrl: 'https://a.example', image: svgAsPng } });
+    expect(res.status).toBe(400);
+    expect(global.__appQuotaSpends).toEqual([]);
+    expect(createWineRequest).not.toHaveBeenCalled();
+  });
+
+  test('a key out of quota never has its photo decoded', async () => {
+    global.__appQuotaFull = true;
+    // Decoded first, this photo would answer 400; the quota answers before any decode.
+    const res = await call('POST', '/api/registry/v1/requests', { body: { wineName: 'X', sourceUrl: 'https://a.example', image: jpegStartOnly } });
+    expect(res.status).toBe(429);
+    expect(createWineRequest).not.toHaveBeenCalled();
+  });
+
+  test('a photo that starts as a JPEG but cannot be decoded is refused after the quota', async () => {
+    const res = await call('POST', '/api/registry/v1/requests', { body: { wineName: 'X', sourceUrl: 'https://a.example', backImage: jpegStartOnly } });
+    expect(res.status).toBe(400);
+    expect(global.__appQuotaSpends).toEqual(['contributions']);
+    expect(createWineRequest).not.toHaveBeenCalled();
+  });
+
+  test('a space in front cannot carry a photo past the re-encode, and a list is refused', async () => {
+    createWineRequest.mockResolvedValue({ wineRequest: { _id: 'f'.repeat(24), status: 'pending', wineName: 'X' } });
+    const photo = await photoWithCameraData();
+    const res = await call('POST', '/api/registry/v1/requests', { body: { wineName: 'X', sourceUrl: 'https://a.example', image: ` ${photo}` } });
+    expect(res.status).toBe(201);
+    const sent = createWineRequest.mock.calls[0][1];
+    expect(sent.image.startsWith('data:image/webp;base64,')).toBe(true);
+    expect((await sharp(decode(sent.image)).metadata()).exif).toBeUndefined();
+
+    createWineRequest.mockClear();
+    const listed = await call('POST', '/api/registry/v1/requests', { body: { wineName: 'X', sourceUrl: 'https://a.example', image: [photo] } });
+    expect(listed.status).toBe(400);
+    expect(createWineRequest).not.toHaveBeenCalled();
+  });
+
+  test('a contributed wine whose photo is not an image is refused before the quota', async () => {
+    parseContribution.mockReturnValue({ contribution: { ref: 'w1', name: 'Clos Example', producer: 'Domaine Example', hints: null, grapes: [], image: svgAsPng, windows: [] } });
+    checkContributionGate.mockResolvedValue({ ok: true });
+    const res = await call('POST', '/api/registry/v1/contributions', { body: { ref: 'w1' } });
+    expect(res.status).toBe(400);
+    expect(global.__appQuotaSpends).toEqual([]);
+    expect(fileContribution).not.toHaveBeenCalled();
   });
 
   test('a contributed wine: its photo re-encoded the same way', async () => {
