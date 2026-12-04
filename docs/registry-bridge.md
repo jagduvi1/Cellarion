@@ -21,12 +21,14 @@ They call it at `/api/registry/v1`, documented as its own OpenAPI document at
 The key decides what a reply holds, never the path (`services/registryAppView.js`):
 
 - An app key gets the open layer of the Registry Data Terms, open data under the ODbL:
-  each wine's identity, its page `url`, the description and style sentence as the
-  public page shows them, and its public values.
+  each wine's identity, its page `url`, the description as the public page shows it,
+  and its public values. Not the style sentence beside it: that is the structured
+  profile in words.
 - Every app reply carries a `licence` block with the attribution to show.
-- With `?include=image`, a wine carries a member's own photo of its label. A picture
-  with a credit (someone else's, shown with permission), a link elsewhere or an inline
-  picture is never handed on.
+- With `?include=image`, a wine carries a member's own photo of its label: one a
+  member uploaded of their bottle. A picture with a credit (someone else's, shown with
+  permission), one attached straight to the wine by an admin or a curator, a link
+  elsewhere or an inline picture is never handed on.
 - Never drink windows, the structured profile or the community rating; no LWIN code.
 - App keys always speak protocol v2. Each account has two app keys besides its two
   install keys, with the same quotas, terms acceptance and revocation.

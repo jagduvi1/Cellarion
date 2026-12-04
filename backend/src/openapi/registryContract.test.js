@@ -173,7 +173,7 @@ describeWithMongo('Registry API contract', () => {
   test('one wine: the open layer, never windows or the structured profile', async () => {
     const res = await expectContract('getRegistryWine', 200, { params: { wineId: red() } });
     for (const field of ['windows', 'communityRating', 'lwin']) expect(res.body.wine).not.toHaveProperty(field);
-    if (res.body.wine.profile) expect(Object.keys(res.body.wine.profile).sort()).toEqual(['description', 'source', 'style']);
+    if (res.body.wine.profile) expect(Object.keys(res.body.wine.profile).sort()).toEqual(['description', 'source']);
     await expectContract('getRegistryWine', 400, { params: { wineId: 'not-an-id' } });
     await expectContract('getRegistryWine', 404, { params: { wineId: ID_ZERO } });
   });
