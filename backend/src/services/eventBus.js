@@ -11,7 +11,8 @@
  * pub/sub; the route and emitters stay the same.
  *
  * Hardening beyond the spec sketch:
- * - writes are guarded (a half-dead socket must never throw into an emitter)
+ * - writes are guarded (a half-dead socket must never throw into an emitter),
+ *   and a stream whose client stopped reading is closed (MAX_UNREAD_BYTES)
  * - debounce timers are cleaned up when they fire or when the user drops
  * - a GLOBAL stream cap protects the whole process, not just one user
  * - dropToken() closes only the streams a revoked API token authenticated
@@ -61,9 +62,21 @@ const listeners = new Map();
 const dropUserHooks = [];
 const dropTokenHooks = [];
 
+// What a stream may hold that its client has not read. A nudge is a few
+// dozen bytes and a client refreshes everything when it reconnects, so a
+// stream this far behind is closed: kept, it would hold every nudge in memory
+// for as long as the client stays silent.
+const MAX_UNREAD_BYTES = 64 * 1024;
+
 function safeWrite(res, frame) {
   if (res.destroyed || res.writableEnded) return;
   try { res.write(frame); } catch { /* socket died mid-write — close handler cleans up */ }
+  // Destroyed, not ended: an end waits for a client that does not read, and
+  // only a closed socket fires the 'close' that unregisters it
+  // (routes/events.js).
+  if (res.writableLength > MAX_UNREAD_BYTES) {
+    try { res.destroy(); } catch { /* already gone */ }
+  }
 }
 
 function safeEnd(res) {
@@ -282,5 +295,6 @@ module.exports = {
   streamCounts,
   MAX_STREAMS_PER_USER,
   MAX_STREAMS_GLOBAL,
+  MAX_UNREAD_BYTES,
   DEBOUNCE_MS,
 };

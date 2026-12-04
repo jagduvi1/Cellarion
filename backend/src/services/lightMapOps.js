@@ -8,8 +8,10 @@
  * Who may: every member of the rack's cellar reads its map. Only the owner of
  * a light controller sets up or removes a map with it, from a cellar they own
  * or edit, with the controller placed in that cellar. A map whose controller
- * has left the cellar lights nothing, and any owner or editor may remove or
- * replace it.
+ * has left the cellar, or whose maker may no longer edit it (placedHere),
+ * lights nothing, and any owner or editor may remove or replace it. The maps
+ * of a member who is removed go at once (removeMapsOfMember); a member made
+ * a viewer keeps theirs, unlit.
  *
  * The browser never works out a place or an LED: the server builds the runs
  * from the rack's numbering (utils/rackLightRows) and lights a place of a
@@ -119,11 +121,26 @@ function ledsOfMap(map, controller) {
   return (place) => ledsForPlace(map, place, counts, index);
 }
 
+/**
+ * A controller lights a cellar, and the cellar sees its name, only while it
+ * is placed there by someone who may still set up lights in it. Losing the
+ * cellar or edit rights detaches a member's controllers
+ * (lightControllerOps.detachFromCellar); this holds where that did not run
+ * too, so a leftover neither lights, nor blocks a map, nor names the device.
+ * A map's controller is always its maker's own (ownControllerHere).
+ * Callers: this file and services/lightSceneOps. Returns a boolean.
+ */
+function placedHere(controller, cellar) {
+  return !!controller && !!cellar && sameId(controller.cellar, cellar._id)
+    && mayEdit(getCellarRole(cellar, controller.user));
+}
+
 // A map made by someone else whose controller still lights this rack's
 // cellar. A map whose controller has left the cellar lights nothing.
-async function heldByAnother(map, rack, userId) {
+async function heldByAnother(map, rack, userId, cellar) {
   if (sameId(map.user, userId)) return false;
-  return !!(await LightController.exists({ _id: map.controller, cellar: rack.cellar }));
+  const controller = await LightController.findById(map.controller).select('cellar user').lean();
+  return placedHere(controller, cellar);
 }
 
 /**
@@ -234,13 +251,16 @@ function checkMap({ map, rowOfRun }, controller, rack) {
  * on the same controller and strip, or null. One controller may light
  * several racks (a strip that goes on from one rack into the next, or a strip
  * for each on one board), and a scene lights them all in one frame: a shared
- * LED would show two bottles as one. Maps of racks in the trash do not count.
+ * LED would show two bottles as one. Only the maps the controller can light
+ * count: those of live racks in the cellar it is placed in (the rack's, as
+ * ownControllerHere checked). A map it left behind in another cellar lights
+ * nothing, and the rack it names is not this cellar's to know.
  */
 async function overlapsAnotherRack({ map, rowOfRun }, controller, rack) {
-  const others = await RackLightMap.find({ controller: controller._id, rack: { $ne: rack._id } })
+  const others = await RackLightMap.find({ controller: controller._id, cellar: controller.cellar, rack: { $ne: rack._id } })
     .select('rack runs ledsPerPlace').lean();
   if (!others.length) return null;
-  const liveRacks = await Rack.find({ _id: { $in: others.map((m) => m.rack) }, deletedAt: null }).select('name').lean();
+  const liveRacks = await Rack.find({ _id: { $in: others.map((m) => m.rack) }, cellar: controller.cellar, deletedAt: null }).select('name').lean();
   const nameOf = new Map(liveRacks.map((r) => [String(r._id), r.name]));
   for (const other of others) {
     if (!nameOf.has(String(other.rack))) continue;
@@ -275,10 +295,10 @@ function layoutOfShape(shape) {
  * answer of getLightMap and saveLightMap, and services/lightSceneOps (only a
  * usable map lights a scene). Returns the state as a string.
  */
-function mapState(map, rack, controller) {
+function mapState(map, rack, controller, cellar) {
   if (!map) return 'none';
   if (!rack || rack.deletedAt || !sameId(map.rack, rack._id)) return 'rack_gone';
-  if (!controller || !sameId(controller.cellar, rack.cellar) || !sameId(map.cellar, rack.cellar)) return 'controller_away';
+  if (!sameId(cellar && cellar._id, rack.cellar) || !placedHere(controller, cellar) || !sameId(map.cellar, rack.cellar)) return 'controller_away';
   if (!sameShape(map.shape, rack)) return 'stale';
   return 'usable';
 }
@@ -296,24 +316,30 @@ function bottleView(slot) {
   };
 }
 
+// The map's controller as the members of the rack's cellar see it. Its name
+// and whether it is connected are the cellar's to see only while it is
+// placed there (placedHere): a controller that left (its owner moved it, or
+// lost the cellar or edit rights) is someone's device elsewhere, and reads
+// as "away", nothing more.
+function controllerView(controller, cellar, userId) {
+  if (!controller) return null;
+  const mine = sameId(controller.user, userId);
+  if (!placedHere(controller, cellar)) return { id: controller._id, mine, here: false };
+  return { id: controller._id, name: controller.name, connected: lightBus.isConnected(controller._id), mine, here: true };
+}
+
 // The answer of GET and PUT: the rack's rows of places with what Cellarion has
 // in each, and the map as the set-up screen fills its table from it.
-function answer(rack, map, controller, userId) {
+function answer(rack, cellar, map, controller, userId) {
   const layout = lightRows(rack);
-  const state = mapState(map, rack, controller);
+  const state = mapState(map, rack, controller, cellar);
   let mapView = null;
   if (map) {
     const saved = layoutOfShape(map.shape);
     const rowOfPlace = new Map();
     for (const r of (saved ? saved.rows : [])) for (const p of r.places) rowOfPlace.set(p, r.row);
     mapView = {
-      controller: controller ? {
-        id: controller._id,
-        name: controller.name,
-        connected: lightBus.isConnected(controller._id),
-        mine: sameId(controller.user, userId),
-        here: sameId(controller.cellar, rack.cellar),
-      } : null,
+      controller: controllerView(controller, cellar, userId),
       output: map.runs.length ? map.runs[0].output : 0,
       ledsPerPlace: map.ledsPerPlace ?? null,
       rows: map.runs
@@ -338,17 +364,18 @@ function answer(rack, map, controller, userId) {
 /**
  * A rack's light map with what the set-up screen needs: the rack's rows of
  * places, the bottles in them, the map (or null), whether it is stale and
- * whether it lights anything. Any member of the rack's cellar.
+ * whether it lights anything. Any member of the rack's cellar; the map's
+ * controller is named only while it is placed in that cellar.
  * REST: GET /api/racks/:id/light-map.
  */
 async function getLightMap(_ctx, userId, rackId) {
   const at = await loadRack(userId, rackId, 'read');
   if (at.error) return at;
-  const { rack } = at;
+  const { rack, cellar } = at;
   await rack.populate(SLOT_WINES);
   const map = await RackLightMap.findOne({ rack: rack._id }).lean();
   const controller = map ? await LightController.findById(map.controller).select('name cellar user').lean() : null;
-  return answer(rack, map, controller, userId);
+  return answer(rack, cellar, map, controller, userId);
 }
 
 /**
@@ -363,7 +390,7 @@ async function getLightMap(_ctx, userId, rackId) {
 async function saveLightMap({ req, via }, userId, rackId, body) {
   const at = await loadRack(userId, rackId, 'edit');
   if (at.error) return at;
-  const { rack } = at;
+  const { rack, cellar } = at;
   const layout = lightRows(rack);
   if (!layout) return notSupported();
   const { draft, problems } = parseDraft(body, layout);
@@ -373,7 +400,7 @@ async function saveLightMap({ req, via }, userId, rackId, body) {
   const { controller } = own;
 
   const existing = await RackLightMap.findOne({ rack: rack._id }).select('user controller').lean();
-  if (existing && await heldByAnother(existing, rack, userId)) return coded(403, errorBody('lights_map_not_yours'));
+  if (existing && await heldByAnother(existing, rack, userId, cellar)) return coded(403, errorBody('lights_map_not_yours'));
 
   const built = buildMap(draft, layout);
   const refused = checkMap(built, controller, rack) || await overlapsAnotherRack(built, controller, rack);
@@ -406,7 +433,7 @@ async function saveLightMap({ req, via }, userId, rackId, body) {
 
   await rack.populate(SLOT_WINES);
   const view = typeof controller.toObject === 'function' ? controller.toObject() : controller;
-  return answer(rack, saved.toObject(), view, userId);
+  return answer(rack, cellar, saved.toObject(), view, userId);
 }
 
 /**
@@ -417,10 +444,10 @@ async function saveLightMap({ req, via }, userId, rackId, body) {
 async function removeLightMap({ req, via }, userId, rackId) {
   const at = await loadRack(userId, rackId, 'edit');
   if (at.error) return at;
-  const { rack } = at;
+  const { rack, cellar } = at;
   const map = await RackLightMap.findOne({ rack: rack._id }).select('user controller').lean();
   if (!map) return coded(404, errorBody('lights_map_not_found'));
-  if (await heldByAnother(map, rack, userId)) return coded(403, errorBody('lights_map_not_yours'));
+  if (await heldByAnother(map, rack, userId, cellar)) return coded(403, errorBody('lights_map_not_yours'));
   await RackLightMap.deleteOne({ _id: map._id });
   logAudit(req, 'lights.map.removed', { type: 'rack', id: rack._id, cellarId: rack.cellar },
     { ...viaDetail(via), controller: map.controller });
@@ -560,6 +587,26 @@ async function removeMapsOfController({ req, via }, controllerId) {
   return maps.length;
 }
 
+/**
+ * A member removed from a cellar: the light maps they made there go, each
+ * with its audit row. A member made a viewer keeps theirs: they light nothing
+ * and block no one while the member cannot edit (placedHere), and light
+ * again if the member is made an editor and places the controller back.
+ * Caller: lightControllerOps.detachFromCellar (REST DELETE
+ * /api/cellars/:id/members/:userId). Returns how many there were.
+ */
+async function removeMapsOfMember({ req, via }, cellarId, userId) {
+  const theirs = { cellar: cellarId, user: userId };
+  const maps = await RackLightMap.find(theirs).select('rack cellar controller').lean();
+  if (!maps.length) return 0;
+  await RackLightMap.deleteMany({ _id: { $in: maps.map((m) => m._id) } });
+  for (const map of maps) {
+    logAudit(req, 'lights.map.removed', { type: 'rack', id: map.rack, cellarId: map.cellar },
+      { ...viaDetail(via), controller: map.controller, reason: 'member_removed' });
+  }
+  return maps.length;
+}
+
 module.exports = {
   getLightMap,
   saveLightMap,
@@ -567,7 +614,9 @@ module.exports = {
   suggestLightRows,
   probeLights,
   removeMapsOfController,
+  removeMapsOfMember,
   mapState,
+  placedHere,
   ledsOfMap,
   PROBE_TTL_S,
 };

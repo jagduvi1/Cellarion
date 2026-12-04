@@ -134,10 +134,15 @@ const SCOPE_ALLOWLIST = {
 /**
  * Endpoints under the allowed prefixes that tokens must NOT reach, checked
  * before the scope rules. The read prefixes cover the wine-data GETs the HA
- * integration uses, but three sub-paths under them carry a different class of
+ * integration uses, but four sub-paths under them carry a different class of
  * data than "the caller's wine data":
  *   - /api/cellars/:id/audit    — audit log incl. collaborator IPs and emails
  *   - /api/cellars/:id/members  — collaborator emails
+ *   - /api/cellars/:id/lights   — the cellar's light controllers and what they
+ *                                 show (routes/cellarLights.js): signed-in
+ *                                 sessions only, while the deprecated read
+ *                                 rule (config/apiDeprecations) still admits
+ *                                 every GET under /api/cellars
  *   - /api/bottles/import/*     — the import subsystem (a separate router
  *                                 mounted under the /api/bottles prefix)
  * When adding a new sub-route under /api/cellars or /api/bottles, ask whether
@@ -146,6 +151,7 @@ const SCOPE_ALLOWLIST = {
 const TOKEN_EXCLUSIONS = [
   /^\/api\/cellars\/[^/]+\/audit(\/|$)/,
   /^\/api\/cellars\/[^/]+\/members(\/|$)/,
+  /^\/api\/cellars\/[^/]+\/lights(\/|$)/,
   /^\/api\/bottles\/import(\/|$)/,
 ];
 

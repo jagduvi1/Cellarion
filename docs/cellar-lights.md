@@ -55,6 +55,7 @@ data: {"rev":42,"ttl":180,"layers":[{"color":"00FF40","effect":"pulse","level":1
 - `: hb` is a comment, sent every 25 seconds (`heartbeatS`). When nothing at all has arrived for **90 seconds**, treat the connection as lost.
 - **Reconnect patiently**: wait 1 second, then double the wait each time, up to 60 seconds. A Wi-Fi far from the router drops often; that is normal.
 - **One stream for each controller.** A new connection with the same token ends the old one. So a half-dead connection never blocks a reconnect, and two devices must never share a token.
+- **Read the stream as it comes.** Cellarion closes a stream once 64 kB wait in it that the controller has not read. Nothing is lost: every frame is the whole state, so reconnect as usual and the current frame arrives.
 - Cellarion closes a stream after 24 hours, and when the token ends. Reconnect as usual.
 - A server that holds as many live connections as it can answers `429` with `Retry-After: 60`. Wait that long.
 - Ignore event names you do not know.
@@ -146,7 +147,7 @@ What is stored, for each rack: the controller, the stretches of strip behind eac
 
 One controller may light several racks: a strip that goes on from one rack into the next (the second rack's rows then start where the first rack's end, say LEDs 146 to 290), or a strip for each rack on one board. Two racks may not use the same LEDs of the same strip: saving a map that does is refused, naming the other rack.
 
-Only the owner of a controller sets up and removes a map with it, in a cellar they own or edit. Every member of the cellar can read it. Removing the controller removes its maps; a map goes with its rack and its cellar when they are deleted for good.
+Only the owner of a controller sets up and removes a map with it, in a cellar they own or edit. Every member of the cellar can read it; the controller is named, and shown as connected or not, only while it is placed in that cellar. Removing the controller removes its maps; a map goes with its rack and its cellar when they are deleted for good. A member who is removed from the cellar, or made a viewer, takes their controllers out of it. A removed member's maps there are removed; a member made a viewer keeps theirs, dark, and they light again once that member edits the cellar again and places the controller back. A controller lights a cellar only while its owner may edit that cellar.
 
 A rack's map is part of the app, not of this protocol: its routes (`/api/racks/{id}/light-map`) take a signed-in session only, and no API token reaches them. While setting up, each step lights for 60 seconds: the slider one white LED, the walk-through one place in green.
 

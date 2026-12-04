@@ -253,6 +253,20 @@ test('another member\'s lights on this rack are theirs: said, and nothing can be
   expect(screen.queryByRole('button', { name: 'Remove the light map' })).not.toBeInTheDocument();
 });
 
+test('a map whose controller left the cellar is said to light nothing, without naming the device, and may be removed', async () => {
+  // The server names a map's controller only while it is placed in the cellar.
+  renderWith({
+    ...BASE,
+    'GET /api/racks/r1/light-map': () => answer(200, info({
+      map: savedMap({ controller: { id: 'lc9', mine: false, here: false } }), usable: false,
+    })),
+  });
+  expect(await screen.findByText('The light controller of this map is no longer placed in this cellar, so the map lights nothing. Save a new one, or remove it.')).toBeInTheDocument();
+  expect(screen.queryByText(/undefined|\{\{name\}\}/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Another member set up the lights/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove the light map' })).toBeInTheDocument();
+});
+
 test('a refusal from the server is shown in its words', async () => {
   renderWith({
     ...BASE,

@@ -46,7 +46,7 @@ const { mergeRanges } = require('../utils/lightFrames');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { LENSES, typeTone, maturityTone, ageTone, ratingTone, ledStyle } = require('../config/lightPalette');
 const { errorBody } = require('../config/errorCodes');
-const { mapState, ledsOfMap } = require('./lightMapOps');
+const { mapState, ledsOfMap, placedHere } = require('./lightMapOps');
 const { logger, onCellarChange } = require('./audit');
 const lightBus = require('./lightBus');
 
@@ -166,14 +166,23 @@ async function loadCellar(userId, cellarId) {
 
 // ── The cellar's lights ──────────────────────────────────────────────────
 
+// What the lights read of a rack: where its bottles are, its name, and what a
+// map's stored shape is compared with (utils/rackLightRows sameShape).
+const RACK_FIELDS = 'cellar name type rows cols isModular renumberedAt typeConfig deletedAt slots.position slots.bottle';
+
 /**
  * The cellar's racks, each with its light map, the map's controller and
  * whether the map may light (lightMapOps.mapState), and the controllers
  * placed in the cellar or named in `alsoControllers` (the ones a scene lit
- * before), by id.
+ * before), by id, with `cellar` (its owner and members: whose controllers
+ * count as placed here, lightMapOps.placedHere). `mapped` is false for a
+ * cellar with no light map at all: then no rack is read (rackLights is
+ * empty), as most cellars have none and anyone who views one may ask.
  */
 async function loadLights(cellarId, alsoControllers = []) {
-  const racks = await Rack.find({ cellar: cellarId, deletedAt: null });
+  const cellar = await Cellar.findOne({ _id: cellarId }).select('user members').lean();
+  const mapped = !!(await RackLightMap.exists({ cellar: cellarId }));
+  const racks = mapped ? await Rack.find({ cellar: cellarId, deletedAt: null }).select(RACK_FIELDS).lean() : [];
   const maps = racks.length ? await RackLightMap.find({ rack: { $in: racks.map((r) => r._id) } }).lean() : [];
   const named = [...new Set([...maps.map((m) => String(m.controller)), ...[...alsoControllers].map(String)])];
   const controllers = await LightController.find({ $or: [{ cellar: cellarId }, { _id: { $in: named } }] })
@@ -184,10 +193,10 @@ async function loadLights(cellarId, alsoControllers = []) {
   const rackLights = racks.map((rack) => {
     const map = mapByRack.get(String(rack._id)) || null;
     const controller = map ? controllerById.get(String(map.controller)) || null : null;
-    const state = mapState(map, rack, controller);
+    const state = mapState(map, rack, controller, cellar);
     return { rack, map, controller, state, ledsOf: state === 'usable' ? ledsOfMap(map, controller) : null };
   });
-  return { rackLights, controllerById };
+  return { rackLights, controllerById, mapped, cellar };
 }
 
 // Where each placed bottle is: bottleId → { rackLight, place }.
@@ -201,12 +210,27 @@ function placesOf(rackLights) {
   return placed;
 }
 
-// Why a named bottle that is in no rack of this cellar is not lit.
-async function whyNotPlaced(cellarId, ids) {
+// Why a named bottle that is in no rack with a light map is not lit: in a
+// rack all the same (`inRack`: the cellar has no light map, so its racks were
+// not read), in no rack of this cellar, or not in the cellar.
+async function whyNotPlaced(cellarId, ids, inRack = new Set()) {
   if (!ids.length) return new Map();
   const found = await Bottle.find({ _id: { $in: ids }, cellar: cellarId }).select('status').lean();
   const here = new Set(found.filter((b) => !NOT_IN_CELLAR_STATUSES.includes(b.status)).map((b) => String(b._id)));
-  return new Map(ids.map((id) => [id, here.has(id) ? REASON.notInRack : REASON.notInCellar]));
+  const reason = (id) => {
+    if (inRack.has(id)) return REASON.rackWithoutLights;
+    return here.has(id) ? REASON.notInRack : REASON.notInCellar;
+  };
+  return new Map(ids.map((id) => [id, reason(id)]));
+}
+
+// Which of the named bottles a rack of the cellar holds, read through the
+// index on slots.bottle instead of every rack: for a cellar without a light
+// map, to say why each is not lit.
+async function inSomeRack(cellarId, ids) {
+  if (!ids.length) return new Set();
+  const racks = await Rack.find({ cellar: cellarId, deletedAt: null, 'slots.bottle': { $in: ids } }).select('slots.bottle').lean();
+  return new Set(racks.flatMap((r) => (r.slots || []).map((s) => String(s.bottle))));
 }
 
 // The tone of each bottle in a lens view: bottleId → tone.
@@ -241,11 +265,12 @@ async function tonesOf(lens, ids) {
  * [{ id, reason }] (only for bottles the scene names) }.
  */
 async function render(cellarId, scene, layer) {
-  const { rackLights, controllerById } = await loadLights(cellarId, scene.controllers);
+  const { rackLights, controllerById, mapped } = await loadLights(cellarId, scene.controllers);
   const placed = placesOf(rackLights);
   const named = scene.bottles;
   const targets = named ? named.filter((id) => placed.has(id)) : [...placed.keys()];
-  const notPlaced = named ? await whyNotPlaced(cellarId, named.filter((id) => !placed.has(id))) : new Map();
+  const unplaced = named ? named.filter((id) => !placed.has(id)) : [];
+  const notPlaced = await whyNotPlaced(cellarId, unplaced, mapped ? new Set() : await inSomeRack(cellarId, unplaced));
 
   const why = new Map(notPlaced);
   const toLight = []; // { id, controllerId, leds }
@@ -296,11 +321,12 @@ async function render(cellarId, scene, layer) {
 }
 
 // A controller a scene of this cellar lit may be made dark by it: it is still
-// placed here, or it is gone. One that moved to another cellar since is that
-// cellar's now (lightControllerOps ends its scene light when it moves).
+// placed here, placed nowhere (its owner took it out, or lost the cellar), or
+// gone. One that moved to another cellar since is that cellar's now
+// (lightControllerOps ends its scene light when it moves).
 function mayClear(cellarId, controllerById, controllerId) {
   const controller = controllerById.get(String(controllerId));
-  return !controller || sameId(controller.cellar, cellarId);
+  return !controller || !controller.cellar || sameId(controller.cellar, cellarId);
 }
 
 // Show a worked-out scene: each controller gets its layer for the time the
@@ -312,8 +338,13 @@ function apply(cellarId, layer, scene, result) {
   if (ttlS > 0) {
     for (const [controllerId, layers] of result.frames) {
       const { problems } = lightBus.setSource(controllerId, layer, { layers, ttlS });
-      // Ranges and layers are bounded above; a problem here is a bug.
-      if (problems) throw new Error(`A scene broke the lights protocol: ${problems.join('; ')}`);
+      // Ranges and layers are bounded above, so a refusal is a bug. It costs
+      // this controller its layer (cleared below, as one the scene no longer
+      // lights), never the other controllers theirs.
+      if (problems) {
+        logger.warn({ cellarId, controllerId, layer, problems }, 'A scene broke the lights protocol: that controller is left dark');
+        continue;
+      }
       lit.add(controllerId);
     }
   }
@@ -360,7 +391,10 @@ const scenesView = (state) => ({
 /**
  * What the screens need to offer light in a cellar: the controllers placed
  * in it and whether each is connected, the racks with a light map and
- * whether it may light, and what is lit now. Any member.
+ * whether it may light, and what is lit now. Any member. A map's controller
+ * is named, and said to be connected, only while it is placed in this
+ * cellar: one that left is someone's device elsewhere (state
+ * controller_away, controller null).
  * REST: GET /api/cellars/:id/lights. Returns { controllers: [{ id, name,
  * connected }], racks: [{ id, name, state: usable | stale | controller_away,
  * controller, connected }], scene: { base, highlight } }.
@@ -369,17 +403,20 @@ async function getCellarLights(_ctx, userId, cellarId) {
   const at = await loadCellar(userId, cellarId);
   if (at.error) return at;
   const key = String(at.cellar._id);
-  const { rackLights, controllerById } = await loadLights(key);
-  const here = [...controllerById.values()].filter((c) => sameId(c.cellar, key));
+  const { rackLights, controllerById, cellar } = await loadLights(key);
+  const here = [...controllerById.values()].filter((c) => placedHere(c, cellar));
   return {
     controllers: here.map((c) => ({ id: c._id, name: c.name, connected: lightBus.isConnected(c._id) })),
-    racks: rackLights.filter((r) => r.map).map((r) => ({
-      id: r.rack._id,
-      name: r.rack.name,
-      state: r.state,
-      controller: r.controller ? r.controller._id : null,
-      connected: !!r.controller && lightBus.isConnected(r.controller._id),
-    })),
+    racks: rackLights.filter((r) => r.map).map((r) => {
+      const controller = placedHere(r.controller, cellar) ? r.controller : null;
+      return {
+        id: r.rack._id,
+        name: r.rack.name,
+        state: r.state,
+        controller: controller ? controller._id : null,
+        connected: !!controller && lightBus.isConnected(controller._id),
+      };
+    }),
     scene: scenesView(cellars.get(key)),
   };
 }
@@ -439,8 +476,9 @@ async function setScene(_ctx, userId, cellarId, body) {
 
   if (before) clearTimeout(before.timer);
   state[layer] = scene;
-  apply(key, layer, scene, result);
+  // Its end first: whatever lighting it does, the scene is forgotten in time.
   scheduleEnd(key, state, layer, scene);
+  apply(key, layer, scene, result);
   return answer;
 }
 

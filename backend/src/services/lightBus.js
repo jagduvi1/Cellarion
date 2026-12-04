@@ -27,6 +27,12 @@
  *   request, the last signed-in session ending, a role change). A device
  *   whose token still works reconnects and gets its frame again; after a
  *   deletion request its token is refused.
+ * - A stream the device stops reading is closed once MAX_UNREAD_BYTES wait in
+ *   it. Every frame is the whole state, so nothing is lost: the device
+ *   reconnects and gets the current one.
+ * - A stream that is replaced or dropped is destroyed, never only ended: an
+ *   end waits for a device that may never read again, and only a closed
+ *   socket fires the 'close' that clears the route's timers.
  */
 const eventBus = require('./eventBus');
 const { logger } = require('./audit');
@@ -34,6 +40,10 @@ const { validateFrame, LIMITS } = require('../utils/lightFrames');
 
 // The sources of a frame, in the order they are painted.
 const SOURCES = Object.freeze(['base', 'highlight', 'setup']);
+// What a stream may hold that its device has not read: four frames of the
+// protocol's largest (utils/lightFrames LIMITS.bytes). A device that reads
+// never comes near it; past it the stream is closed.
+const MAX_UNREAD_BYTES = 64 * 1024;
 
 // controllerId -> { res, userId, tokenId }
 const streams = new Map();
@@ -47,11 +57,40 @@ let lastFullWarn = 0;
 const idOf = (controllerId) => String(controllerId);
 const newEntry = () => ({ rev: 0, sources: new Map(), timer: null });
 
-function safeWrite(res, text) {
-  if (res.destroyed || res.writableEnded) return;
-  try { res.write(text); } catch { /* the socket died mid-write; its close handler cleans up */ }
+/**
+ * Close a light stream now: the socket goes, and its 'close' runs the
+ * route's cleanup. Callers: this store, routes/lightsDevice.js (the stream's
+ * age and its hourly check).
+ */
+function closeStream(res) {
+  if (res.destroyed) return;
+  try { res.destroy(); } catch { /* already gone */ }
 }
 
+// The streams whose unread bytes are measured at the next turn of the loop.
+const measuring = new WeakSet();
+
+/**
+ * Write to a light stream. Never throws; a stream whose device has fallen
+ * MAX_UNREAD_BYTES behind is closed instead. That is measured at the next
+ * turn of the event loop, once per stream however many frames this turn
+ * wrote: a response holds what it is written until the turn ends, so right
+ * after write() the count also has this turn's frames, read or not.
+ * Callers: this store, routes/lightsDevice.js (hello and the heartbeat).
+ */
+function writeStream(res, text) {
+  if (res.destroyed || res.writableEnded) return;
+  try { res.write(text); } catch { return; /* the socket died mid-write; its close handler cleans up */ }
+  if (measuring.has(res)) return;
+  measuring.add(res);
+  setImmediate(() => {
+    measuring.delete(res);
+    if (!res.destroyed && res.writableLength > MAX_UNREAD_BYTES) closeStream(res);
+  });
+}
+
+// Graceful shutdown only: the retry hint written before it must reach the
+// device, and the process closes every socket as it exits.
 function safeEnd(res) {
   if (res.destroyed || res.writableEnded) return;
   try { res.end(); } catch { /* already gone */ }
@@ -93,7 +132,7 @@ function view(entry, now = Date.now()) {
 
 function send(id, entry) {
   const stream = streams.get(id);
-  if (stream) safeWrite(stream.res, sseEvent('frame', view(entry)));
+  if (stream) writeStream(stream.res, sseEvent('frame', view(entry)));
 }
 
 function forgetIfIdle(id) {
@@ -216,7 +255,7 @@ function isConnected(controllerId) {
 }
 
 /**
- * Hold `res` open as the controller's stream, ending the one it had. Refused
+ * Hold `res` open as the controller's stream, closing the one it had. Refused
  * when the process holds as many streams as it may (eventBus
  * MAX_STREAMS_GLOBAL). Caller: routes/lightsDevice.js GET /stream.
  * Returns { ok: true } or { ok: false, reason: 'global_cap' }.
@@ -232,7 +271,7 @@ function attach({ controllerId, userId, tokenId }, res) {
     }
     return { ok: false, reason: 'global_cap' };
   }
-  if (old) safeEnd(old.res);
+  if (old) closeStream(old.res);
   streams.set(id, { res, userId: String(userId), tokenId: String(tokenId) });
   return { ok: true };
 }
@@ -248,7 +287,7 @@ function detach(controllerId, res) {
 function closeWhere(matches) {
   for (const [id, stream] of streams) {
     if (!matches(stream)) continue;
-    safeEnd(stream.res);
+    closeStream(stream.res);
     streams.delete(id);
     forgetIfIdle(id);
   }
@@ -261,7 +300,7 @@ function closeWhere(matches) {
 function dropController(controllerId) {
   const id = idOf(controllerId);
   const stream = streams.get(id);
-  if (stream) safeEnd(stream.res);
+  if (stream) closeStream(stream.res);
   streams.delete(id);
   clearTimeout(frames.get(id)?.timer);
   frames.delete(id);
@@ -293,7 +332,7 @@ function counts() {
  */
 function closeAll({ retryMs = 10000 } = {}) {
   for (const stream of streams.values()) {
-    safeWrite(stream.res, `retry: ${retryMs}\n\n`);
+    writeStream(stream.res, `retry: ${retryMs}\n\n`);
     safeEnd(stream.res);
   }
   streams.clear();
@@ -321,4 +360,7 @@ module.exports = {
   counts,
   closeAll,
   sseEvent,
+  writeStream,
+  closeStream,
+  MAX_UNREAD_BYTES,
 };

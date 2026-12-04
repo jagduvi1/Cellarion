@@ -318,7 +318,7 @@ export default function RackLightsSetup({ rack, onClose }) {
             )}
             {map && map.controller && !map.controller.here && (
               <div className="alert alert-warning">
-                {t('rackLights.controllerAway', 'The light controller of this map ({{name}}) is no longer placed in this cellar, so the map lights nothing. Save a new one, or remove it.', { name: map.controller.name })}
+                {t('rackLights.controllerAway', 'The light controller of this map is no longer placed in this cellar, so the map lights nothing. Save a new one, or remove it.')}
               </div>
             )}
             {controllers.length === 0 && (

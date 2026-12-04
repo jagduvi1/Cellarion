@@ -9,7 +9,9 @@
  * only the owner of a controller placed in the cellar sets one up, and a
  * map another member's controller still lights is theirs alone. A map whose
  * rack changed shape is stale and lights nothing until it is saved again;
- * neither does one whose controller left the cellar. A set-up step lights
+ * neither does one whose controller left the cellar, and such a map names no
+ * device and says nothing of its connection. A member who is removed or made
+ * a viewer loses their maps in the cellar. A set-up step lights
  * only a connected controller. Racks the set-up cannot number yet are
  * refused with a code. Each refusal a person can meet carries its code;
  * saving and removing write their audit rows, the steps write none.
@@ -94,8 +96,10 @@ beforeEach(() => {
   LightController.exists.mockImplementation(async (f) => (controllers.some((c) => c._id === String(f._id) && String(c.cellar) === String(f.cellar)) ? { _id: f._id } : null));
   RackLightMap.findOne.mockImplementation((f) => query(maps.get(String(f.rack)) || null));
   RackLightMap.find.mockImplementation((f) => query([...maps.values()]
-    .filter((m) => String(m.controller) === String(f.controller) && String(m.rack) !== String(f.rack.$ne))));
-  Rack.find.mockImplementation((f) => query(otherRacks.filter((r) => f._id.$in.map(String).includes(String(r._id)) && !r.deletedAt)));
+    .filter((m) => String(m.controller) === String(f.controller) && String(m.rack) !== String(f.rack.$ne)
+      && (f.cellar === undefined || String(m.cellar) === String(f.cellar)))));
+  Rack.find.mockImplementation((f) => query(otherRacks.filter((r) => f._id.$in.map(String).includes(String(r._id)) && !r.deletedAt
+    && (f.cellar === undefined || String(r.cellar) === String(f.cellar)))));
   RackLightMap.findOneAndUpdate.mockImplementation(async (f, update) => {
     const doc = { _id: `map-${f.rack}`, rack: String(f.rack), ...(maps.get(String(f.rack)) || {}), ...clone(update.$set), updatedAt: new Date('2026-02-01T10:00:00.000Z') };
     maps.set(String(f.rack), doc);
@@ -282,6 +286,75 @@ describe('who may', () => {
     await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC })); // refused: not here
     expect(maps.size).toBe(0);
   });
+
+  test('a map lights, blocks and names its device only while its maker may edit the cellar, even with the controller still placed', async () => {
+    const editorIs = (role) => { cellarDoc.members = [...(role ? [{ user: EDITOR, role }] : []), { user: VIEWER, role: 'viewer' }]; };
+    for (const role of ['viewer', null]) { // made a viewer, or removed; the controller was never detached
+      editorIs('editor');
+      maps.clear();
+      await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC }));
+      editorIs(role);
+      const read = await getLightMap({ req: REQ }, OWNER, RACK);
+      expect(read).toMatchObject({ usable: false });
+      expect(read.map.controller).toEqual({ id: EDITOR_LC, mine: false, here: false });
+      expect((await saveLightMap({ req: REQ }, OWNER, RACK, draftFrom(MARKED))).error).toBeUndefined();
+      expect(maps.get(RACK).controller).toBe(OWNER_LC);
+    }
+    // Made an editor again: their map, kept, lights again.
+    editorIs('editor');
+    maps.clear();
+    await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC }));
+    editorIs('viewer');
+    expect(await getLightMap({ req: REQ }, OWNER, RACK)).toMatchObject({ usable: false });
+    editorIs('editor');
+    const back = await getLightMap({ req: REQ }, OWNER, RACK);
+    expect(back).toMatchObject({ usable: true });
+    expect(back.map.controller).toMatchObject({ id: EDITOR_LC, here: true });
+  });
+
+  test('a map whose controller left the cellar names no device and says nothing of its connection, to any member', async () => {
+    await saveLightMap({ req: REQ }, EDITOR, RACK, draftFrom(MARKED, { controllerId: EDITOR_LC }));
+    controllers[1].cellar = OTHER_CELLAR; // moved to a cellar of its own, where it is connected
+    lightBus.isConnected.mockClear();
+    for (const user of [OWNER, VIEWER, EDITOR]) {
+      const read = await getLightMap({ req: REQ }, user, RACK);
+      expect([user, read.map.controller]).toEqual([user, { id: EDITOR_LC, mine: user === EDITOR, here: false }]);
+      expect(read.usable).toBe(false);
+    }
+    // Asked only for a controller placed here: whether it is connected elsewhere is not this cellar's.
+    expect(lightBus.isConnected).not.toHaveBeenCalledWith(EDITOR_LC);
+  });
+});
+
+describe('a member who may no longer set up lights in the cellar', () => {
+  test('their light maps there go, one audit row each, saying why; others\' and other cellars\' stay', async () => {
+    const stored = [
+      { _id: 'm1', rack: RACK, cellar: CELLAR, controller: EDITOR_LC, user: EDITOR },
+      { _id: 'm2', rack: id(21), cellar: CELLAR, controller: EDITOR_LC, user: EDITOR },
+      { _id: 'm3', rack: id(22), cellar: CELLAR, controller: OWNER_LC, user: OWNER },
+      { _id: 'm4', rack: id(23), cellar: OTHER_CELLAR, controller: EDITOR_LC, user: EDITOR },
+    ];
+    RackLightMap.find.mockImplementation((f) => query(stored.filter((m) => m.cellar === String(f.cellar) && m.user === String(f.user))));
+    RackLightMap.deleteMany.mockResolvedValue({ deletedCount: 2 });
+    const { removeMapsOfMember } = require('./lightMapOps');
+
+    expect(await removeMapsOfMember({ req: REQ }, CELLAR, EDITOR)).toBe(2);
+
+    expect(RackLightMap.find).toHaveBeenCalledWith({ cellar: CELLAR, user: EDITOR });
+    expect(RackLightMap.deleteMany).toHaveBeenCalledWith({ _id: { $in: ['m1', 'm2'] } });
+    expect(logAudit.mock.calls.map((c) => [c[1], c[2], c[3]])).toEqual([
+      ['lights.map.removed', { type: 'rack', id: RACK, cellarId: CELLAR }, { controller: EDITOR_LC, reason: 'member_removed' }],
+      ['lights.map.removed', { type: 'rack', id: id(21), cellarId: CELLAR }, { controller: EDITOR_LC, reason: 'member_removed' }],
+    ]);
+  });
+
+  test('a member with no maps there: nothing removed, nothing audited', async () => {
+    RackLightMap.find.mockImplementation(() => query([]));
+    const { removeMapsOfMember } = require('./lightMapOps');
+    expect(await removeMapsOfMember({ req: REQ, via: 'mcp' }, CELLAR, VIEWER)).toBe(0);
+    expect(RackLightMap.deleteMany).not.toHaveBeenCalled();
+    expect(logAudit).not.toHaveBeenCalled();
+  });
 });
 
 describe('racks the set-up cannot number yet', () => {
@@ -341,13 +414,18 @@ describe('a rack that changed since its lights were set up', () => {
 
   test('mapState names why a map lights nothing', () => {
     const map = { rack: RACK, cellar: CELLAR, controller: OWNER_LC, shape: { type: 'grid', rows: 7, cols: 7, isModular: false, renumberedAt: null, config: '{"doubleHeightRows":[]}' } };
-    const here = { _id: OWNER_LC, cellar: CELLAR };
-    expect(mapState(null, rack, here)).toBe('none');
-    expect(mapState(map, rack, here)).toBe('usable');
-    expect(mapState(map, { ...rack, deletedAt: new Date() }, here)).toBe('rack_gone');
-    expect(mapState(map, rack, { ...here, cellar: null })).toBe('controller_away');
-    expect(mapState(map, rack, null)).toBe('controller_away');
-    expect(mapState(map, { ...rack, cols: 6 }, here)).toBe('stale');
+    const here = { _id: OWNER_LC, cellar: CELLAR, user: OWNER };
+    expect(mapState(null, rack, here, cellarDoc)).toBe('none');
+    expect(mapState(map, rack, here, cellarDoc)).toBe('usable');
+    expect(mapState(map, { ...rack, deletedAt: new Date() }, here, cellarDoc)).toBe('rack_gone');
+    expect(mapState(map, rack, { ...here, cellar: null }, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, rack, null, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, { ...rack, cols: 6 }, here, cellarDoc)).toBe('stale');
+    // Placed by someone who may no longer edit the cellar, or without the cellar to tell.
+    expect(mapState(map, rack, { ...here, user: VIEWER }, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, rack, { ...here, user: STRANGER }, cellarDoc)).toBe('controller_away');
+    expect(mapState(map, rack, here, null)).toBe('controller_away');
+    expect(mapState(map, rack, here, { ...cellarDoc, _id: OTHER_CELLAR })).toBe('controller_away');
   });
 });
 
@@ -465,6 +543,23 @@ describe('a set-up step lights only a connected controller', () => {
       .toMatchObject({ status: 400, code: 'lights_probe_place_not_mapped', place: 15 });
   });
 
+  test('with no strip reported, a place of a long "Automatic" row or nudged past the end lights what a frame may carry, never a 500', async () => {
+    const { validateFrame, LIMITS } = require('../utils/lightFrames');
+    controllers[0].outputs = [];
+    const long = draftFrom([{ row: 1, ledFirst: 0, ledLast: LIMITS.leds - 1 }], { ledsPerPlace: null });
+    const result = await probeLights({ req: REQ }, OWNER, RACK, { draft: long, place: 7 });
+    expect(result.error).toBeUndefined();
+    expect(result.leds.first + result.leds.count).toBeLessThanOrEqual(LIMITS.leds);
+    expect(validateFrame({ ttl: 60, layers: lightBus.setFrame.mock.calls[0][1].layers })).toEqual([]);
+    // Saved, the same map is accepted, and lights the same LEDs.
+    expect((await saveLightMap({ req: REQ }, OWNER, RACK, long)).error).toBeUndefined();
+
+    lightBus.setFrame.mockClear();
+    const nudged = draftFrom([{ row: 1, ledFirst: 0, ledLast: LIMITS.leds - 1 }], { nudges: [{ place: 7, by: 20 }] });
+    expect(codeOf(await probeLights({ req: REQ }, OWNER, RACK, { draft: nudged, place: 7 }))).toEqual([400, 'lights_probe_place_not_mapped']);
+    expect(lightBus.setFrame).not.toHaveBeenCalled();
+  });
+
   test('a draft that does not fit is refused as saving it would be', async () => {
     const draft = draftFrom([{ row: 1, ledFirst: 130, ledLast: 150 }]);
     expect(codeOf(await probeLights({ req: REQ }, OWNER, RACK, { draft, place: 1 }))).toEqual([400, 'lights_map_past_strip']);
@@ -511,9 +606,9 @@ describe('one controller for several racks', () => {
   // Rack D hangs beside Rack A; the same strip goes on behind it.
   const RACK_D = id(23);
   const neighbour = (rows, over = {}) => {
-    otherRacks.push({ _id: RACK_D, name: 'Rack D', deletedAt: null, ...over });
+    otherRacks.push({ _id: RACK_D, cellar: CELLAR, name: 'Rack D', deletedAt: null, ...over });
     maps.set(RACK_D, {
-      _id: 'map-d', rack: RACK_D, cellar: CELLAR, controller: OWNER_LC, user: OWNER, ledsPerPlace: 1,
+      _id: 'map-d', rack: RACK_D, cellar: over.cellar || CELLAR, controller: OWNER_LC, user: OWNER, ledsPerPlace: 1,
       runs: rows.map(([output, ledFirst, ledLast]) => ({ output, ledFirst, ledLast, places: [[1], [2], [3], [4], [5], [6], [7]] })),
     });
   };
@@ -541,5 +636,14 @@ describe('one controller for several racks', () => {
     otherRacks = [];
     neighbour([[0, 100, 118]], { deletedAt: new Date() });
     expect((await savedSnake()).result.error).toBeUndefined();
+  });
+
+  test('a map the controller left behind in a cellar it is no longer placed in is no clash, and that rack is never named', async () => {
+    // The controller lit a rack in another cellar before it was moved here.
+    neighbour([[0, 100, 118]], { cellar: OTHER_CELLAR, name: 'Their old rack' });
+    const { result } = await savedSnake();
+    expect(result.error).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('Their old rack');
+    expect(RackLightMap.find).toHaveBeenCalledWith({ controller: OWNER_LC, cellar: CELLAR, rack: { $ne: RACK } });
   });
 });

@@ -35,7 +35,7 @@ jest.mock('../models/User', () => ({ findOne: jest.fn(), findById: jest.fn() }))
 jest.mock('../models/AuditLog', () => ({}));
 jest.mock('../models/PendingShare', () => ({ findOne: jest.fn(), countDocuments: jest.fn(), create: jest.fn() }));
 jest.mock('../models/ClimateDevice', () => ({ updateMany: jest.fn() }));
-jest.mock('../models/LightController', () => ({ updateMany: jest.fn() }));
+jest.mock('../services/lightControllerOps', () => ({ detachFromCellar: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
@@ -136,7 +136,7 @@ test('removing a member moves their version too', async () => {
   const cellar = { _id: CELLAR_ID, user: { toString: () => OWNER }, members: [{ user: { toString: () => member }, role: 'viewer' }], save: jest.fn(async () => {}) };
   Cellar.findById.mockResolvedValue(cellar);
   require('../models/ClimateDevice').updateMany.mockResolvedValue({});
-  require('../models/LightController').updateMany.mockResolvedValue({});
+  require('../services/lightControllerOps').detachFromCellar.mockResolvedValue({ controllers: 0, maps: 0 });
   const r = await fetch(`${base}/api/cellars/${CELLAR_ID}/members/${member}`, { method: 'DELETE', headers: { 'x-user': OWNER } });
   expect(r.status).toBe(200);
   expect(getDataVersion(member)).not.toBe(before);
