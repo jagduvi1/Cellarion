@@ -769,22 +769,6 @@
   margin-top: 0.3rem;
 }
 
-/* ── Rack badge ── */
-.rack-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  color: var(--color-accent);
-  background: var(--color-accent-light);
-  border: 1px solid rgba(var(--color-accent-rgb), 0.25);
-  border-radius: var(--radius-full);
-  padding: 1px 8px;
-  text-decoration: none;
-}
-
-.rack-badge:hover {
-  background: rgba(var(--color-accent-rgb), 0.18);
-}
-
 /* ── Drink status badges ── */
 .drink-status-badge {
   display: inline-block;

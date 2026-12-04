@@ -175,8 +175,14 @@
 }
 
 /* ── Rack badge ── */
+/* One line, however narrow the card: a long rack name is cut with an
+   ellipsis, and the slot after it always shows. */
 .rack-badge {
-  display: inline-block;
+  display: inline-flex;
+  column-gap: 0.25em;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
   font: var(--text-badge);
   color: var(--color-accent);
   background: var(--color-accent-light);
@@ -184,6 +190,16 @@
   border-radius: var(--radius-full);
   padding: 1px 8px;
   text-decoration: none;
+}
+
+.rack-badge__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rack-badge__place {
+  flex-shrink: 0;
 }
 
 .rack-badge:hover {
