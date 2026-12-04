@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetWineReports, adminResolveWineReport, adminDismissWineReport } from '../api/admin';
 import './AdminWineReports.css';
+import { formatDate } from '../utils/appLocale';
 
 const REASON_LABELS = {
   wrong_info: 'Wrong Info',
@@ -133,7 +134,7 @@ function AdminWineReports() {
               </div>
               <div className="awr-item-meta">
                 <span>{report.user?.username}</span>
-                <span>{new Date(report.createdAt).toLocaleDateString()}</span>
+                <span>{formatDate(report.createdAt)}</span>
               </div>
             </div>
           ))}
@@ -169,7 +170,7 @@ function AdminWineReports() {
 
               <div className="awr-detail-meta">
                 <span>Reported by: <strong>{selected.user?.username}</strong> ({selected.user?.email})</span>
-                <span>{new Date(selected.createdAt).toLocaleDateString()}</span>
+                <span>{formatDate(selected.createdAt)}</span>
               </div>
 
               {selected.wineDefinition && (
@@ -262,7 +263,7 @@ function AdminWineReports() {
                   {selected.resolvedBy && (
                     <p className="awr-resolved-by">
                       {STATUS_LABELS[selected.status]} by {selected.resolvedBy.username}
-                      {selected.resolvedAt ? ` on ${new Date(selected.resolvedAt).toLocaleDateString()}` : ''}
+                      {selected.resolvedAt ? ` on ${formatDate(selected.resolvedAt)}` : ''}
                     </p>
                   )}
                 </div>

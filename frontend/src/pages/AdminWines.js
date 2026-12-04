@@ -28,6 +28,7 @@ import ImageGallery from '../components/ImageGallery';
 import { getWineImageUrl } from '../utils/wineImageUrl';
 import { WINE_COLOURS, isStyleType, recordedColour, colourLabel } from '../utils/wineColour';
 import './AdminWines.css';
+import { formatNumber } from '../utils/appLocale';
 
 const emptyForm = {
   name: '',
@@ -935,7 +936,7 @@ function AdminWines() {
       {!loading && !listError && total > 0 && (
         <div className="pagination wines-pagination">
           <span className="pagination-range">
-            Showing {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, total)} of {total.toLocaleString()}
+            Showing {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, total)} of {formatNumber(total)}
           </span>
           <div className="pagination-controls">
             <label className="page-size">

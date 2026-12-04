@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetMcpUsage, adminSetMcpSwitches } from '../api/admin';
 import './AdminMcp.css';
+import { formatNumber } from '../utils/appLocale';
 
 function fmt(n) {
   if (n == null) return '—';
-  return Number(n).toLocaleString();
+  return formatNumber(Number(n));
 }
 
 function StatCard({ label, value, sublabel }) {

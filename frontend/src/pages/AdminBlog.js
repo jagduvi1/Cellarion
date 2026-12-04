@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getAdminBlogPosts, deleteBlogPost } from '../api/blog';
 import Modal from '../components/Modal';
 import './AdminBlog.css';
+import { formatDate } from '../utils/appLocale';
 
 function AdminBlog() {
   const { t } = useTranslation();
@@ -48,9 +49,9 @@ function AdminBlog() {
     }
   };
 
-  const formatDate = (dateStr) => {
+  const shortDate = (dateStr) => {
     if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString(undefined, {
+    return formatDate(dateStr, {
       year: 'numeric', month: 'short', day: 'numeric'
     });
   };
@@ -107,7 +108,7 @@ function AdminBlog() {
                     </span>
                   </td>
                   <td>{post.author?.username || '—'}</td>
-                  <td>{formatDate(post.status === 'published' ? post.publishedAt : post.updatedAt)}</td>
+                  <td>{shortDate(post.status === 'published' ? post.publishedAt : post.updatedAt)}</td>
                   <td className="admin-blog-actions">
                     <button className="btn btn-sm btn-secondary" onClick={() => navigate(`/admin/blog/${post._id}`)}>
                       {t('blog.admin.edit')}

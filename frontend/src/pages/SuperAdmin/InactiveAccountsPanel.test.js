@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import InactiveAccountsPanel from './InactiveAccountsPanel';
+import { formatDate } from '../../utils/appLocale';
 
 // The switch for deleting accounts nobody uses (backend services/inactiveAccounts):
 // off by default, and before turning it on the admin sees what it would do today.
@@ -58,7 +59,7 @@ test('shows from when use is recorded and the earliest possible deletion', async
   render(<InactiveAccountsPanel apiFetch={apiFetch} />);
   expect(await screen.findByText('Use recorded since')).toBeInTheDocument();
   expect(screen.getByText(/account can be deleted before/))
-    .toHaveTextContent(new Date('2027-11-01T00:00:00.000Z').toLocaleDateString());
+    .toHaveTextContent(formatDate('2027-11-01T00:00:00.000Z'));
 });
 
 test('a failed load shows the error and no switch', async () => {

@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { formatNumber } from '../../utils/appLocale';
 
 // SuperAdmin → AI: the "AI Cost — Estimated" card, which renders
 // the spend ledger summary (GET /api/superadmin/ai/costs), and the prompt-caching
@@ -52,7 +53,7 @@ describe('AiCostPanel', () => {
     // The input total the server computed, in the machine's locale. Testing
     // Library normalises whitespace in the page text but not in the expected
     // string, so a locale's no-break group separator is normalised here too.
-    expect(screen.getByText((121500).toLocaleString().replace(/\s/g, ' '))).toBeInTheDocument();
+    expect(screen.getByText(formatNumber(121500).replace(/\s/g, ' '))).toBeInTheDocument();
     expect(screen.getByText('12%')).toBeInTheDocument();         // scan input read from the cache
     expect(screen.getByText('$0.0064')).toBeInTheDocument();     // scan cost per call
     expect(screen.getByText(/recording since 2026-09-10/)).toBeInTheDocument();

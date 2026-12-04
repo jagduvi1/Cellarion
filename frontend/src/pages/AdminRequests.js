@@ -12,6 +12,7 @@ import safeUrl from '../utils/safeUrl';
 import displayableImage from '../utils/displayableImage';
 import { WINE_COLOURS, isStyleType, colourLabel } from '../utils/wineColour';
 import './AdminRequests.css';
+import { formatDate } from '../utils/appLocale';
 
 // What a request's hints may hold, in the order they are shown.
 const HINT_KEYS = ['country', 'region', 'appellation', 'type', 'classification', 'colour', 'sweetness', 'lwin'];
@@ -476,7 +477,7 @@ function AdminRequests() {
                   )}
                   <div className="request-item-meta">
                     <span>By: {req.user?.username}</span>
-                    <span>{new Date(req.createdAt).toLocaleDateString()}</span>
+                    <span>{formatDate(req.createdAt)}</span>
                   </div>
                 </div>
               ))}
@@ -525,7 +526,7 @@ function AdminRequests() {
                   <p><strong>Producer:</strong> {selected.producer}</p>
                 )}
                 <p><strong>{t('admin.requests.requestedBy')}</strong> {selected.user?.username} ({selected.user?.email})</p>
-                <p><strong>{t('admin.requests.date')}</strong> {new Date(selected.createdAt).toLocaleDateString()}</p>
+                <p><strong>{t('admin.requests.date')}</strong> {formatDate(selected.createdAt)}</p>
                 {selected.requestType === 'grape_suggestion' ? (
                   selected.suggestedGrapes?.length > 0 && (
                     <p>

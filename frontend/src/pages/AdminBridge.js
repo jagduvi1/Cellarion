@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Modal from '../components/Modal';
 import { adminGetBridgeKeys, adminGetBridgeReaders, adminRevokeBridgeKey } from '../api/admin';
 import './AdminBridge.css';
+import { formatDate, formatNumber } from '../utils/appLocale';
 
 // Admin → Registry Bridge: every bridge key with its owner, install and
 // spend; the top readers of the registry of every kind; revocation with a
@@ -17,11 +18,11 @@ const REASON_MAX = 300;
 
 function fmt(n) {
   if (n == null) return '—';
-  return Number(n).toLocaleString();
+  return formatNumber(Number(n));
 }
 
 function fmtDate(d) {
-  return d ? new Date(d).toLocaleDateString() : '—';
+  return d ? formatDate(d) : '—';
 }
 
 function StatCard({ label, value, sublabel }) {
