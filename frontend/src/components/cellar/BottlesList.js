@@ -42,6 +42,9 @@ const BULK_ACTIONS = [
   { key: 'delete',   icon: '🗑️', label: 'bulk.deleteAction', danger: true },
 ];
 
+// The bottles of one list entry: a group's, or the one bottle's.
+export const listItemBottleIds = (item) => (Array.isArray(item?.bottles) ? item.bottles.map(b => b._id) : [item._id]);
+
 // The bottle list of the cellar page, in the list view or the card view.
 // `multi` = cross-cellar view: each bottle carries its own `cellar` id +
 // `cellarName` so it links to and is badged with the right cellar. Items are
@@ -49,8 +52,9 @@ const BULK_ACTIONS = [
 // span two cellars — with a flat-bottle fallback for ungrouped responses.
 // `canBulkMove` (owner or editor of this one cellar) enables select mode and
 // its bulk actions, `canAddToList` (owner) the ones marked ownerOnly; `onBulkDone` refreshes the parent's list, stats and racks after
-// one; `onSelectModeChange` tells the parent to hide the FAB meanwhile.
-export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canAddToList = false, canConsume = false, onBulkDone, onSelectModeChange, onTakenOut }) {
+// one; `onSelectModeChange` tells the parent to hide the FAB meanwhile, and
+// `onSelectionChange` which bottles are ticked (null outside select mode).
+export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canAddToList = false, canConsume = false, onBulkDone, onSelectModeChange, onSelectionChange, onTakenOut }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -112,7 +116,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkAction, setBulkAction] = useState(null); // a BULK_ACTIONS key, or null
-  const idsOf = (item) => (Array.isArray(item?.bottles) ? item.bottles.map(b => b._id) : [item._id]);
+  const idsOf = listItemBottleIds;
   // Long-press on a card: enter select mode with that card already ticked.
   const enterSelectWith = (ids) => {
     if (!canBulkMove) return;
@@ -139,6 +143,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   }, [canBulkMove, cellarId]);
   const selectableNow = selectMode && canBulkMove;
   useEffect(() => { onSelectModeChange?.(selectableNow); }, [selectableNow, onSelectModeChange]);
+  useEffect(() => { onSelectionChange?.(selectableNow ? [...selectedIds] : null); }, [selectableNow, selectedIds, onSelectionChange]);
 
   const setView = (mode) => {
     setViewMode(mode);

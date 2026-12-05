@@ -160,14 +160,19 @@ Once a rack's lights are set up, the app lights bottles. Cellarion works out eve
 | | What lights | How long |
 |---|---|---|
 | *Show in cellar* in a bottle's ⋮ menu (a member who only views has it as a button) | The bottle's place pulses, bright white | 3 minutes, or until *Turn off* |
-| *Show on lights* on the Racks page | Every placed bottle of the cellar, dim, in its colour in the rack view's *Color by* (wine type, drink window, bottle age, my rating). While the rack search is active, only the bottles it found, in all racks. | 5 minutes from the last change of the view or the search; then the switch is off again. Leaving the page ends it at once (a closed tab may leave it on until its time is up). |
+| *Show on lights* on the Racks page: the rack view | Every placed bottle of the cellar, dim, in its colour in the rack view's *Color by* (wine type, drink window, bottle age, my rating). While the rack search is active, only the bottles it found, in all racks. | 5 minutes from the last change of the view or the search. Leaving the page ends it at once (a closed tab may leave it on until its time is up). |
+| … a zone chip of a rack | The zone's places, dim, in the zone's own colour at full saturation (a grey zone in white), instead of the rack view. Tapping the chip again, or a new *Color by* or search, brings the rack view back. | As the rack view. |
+| … a bottle tapped in a rack | Its place pulses, as *Show in cellar*. The next tap moves the light. | 3 minutes. |
+| *Show on lights* on a cellar's bottle list | The bottles the search or the filters found pulse, in all racks; while bottles are ticked, the ticked ones instead. Clearing the search ends it. | 3 minutes from the last change. Leaving the page leaves them lit, to take the list to the cellar. |
 
-- **Two layers.** A found bottle pulses over the rack view; ending one leaves the other. A set-up step lights over both for its minute, and they are back after it. A frame's `ttl` is the time until the first of these ends; then the frame of what is left arrives.
+*Show on lights* is one switch, remembered on the device and shared by the Racks page and the bottle list. While it is on, the lights follow the screen; it stays on when what it lit times out, and the next change lights again. Turning it off ends what it lit. It is offered while a rack of the cellar has its lights set up and its controller connected; a cellar's racks may be lit by several controllers (one for each rack, say), and each controller gets the frame for its own LEDs.
+
+- **Two layers.** Found and tapped bottles pulse over the rack view or a zone; ending one leaves the other. A set-up step lights over both for its minute, and they are back after it. A frame's `ttl` is the time until the first of these ends; then the frame of what is left arrives.
 - **The colours are the lights' own**, saturated so they read on an LED: the drink window is violet (not ready), blue (early), green (peak), amber (late), red (declining) and dim white (no data). The bands of age and rating are the Racks page's. The table is `backend/src/config/lightPalette.js`.
 - **The lights follow the cellar.** When a lit bottle is drunk, moved or taken out of its rack, or a rack or its lights change, the lights are worked out again within about a second, with the time they had left.
 - **What could not be shown is said**: a bottle in no rack, in a rack without lights, in a rack that changed since its lights were set up, or behind a controller that is not connected (its frame waits for it until the time is up).
 - **Who may.** Every member of the cellar, viewers too. Only the owner of a controller sets up its maps.
-- **The newest wins.** One found bottle and one rack view for each cellar: when two people light at once, the later request is shown.
+- **The newest wins.** One set of found bottles and one rack view or zone for each cellar: when two people light at once, the later request is shown.
 
 The app's routes are `GET /api/cellars/{id}/lights` (what the lights can do now) and `POST /api/cellars/{id}/lights/scene`. They take a signed-in session only; no API token reaches them.
 
@@ -187,7 +192,7 @@ The controller and what it last reported are stored with the account, and so are
 | The light map, its places and its shape | `backend/src/models/RackLightMap.js`, `backend/src/utils/rackLightRows.js` |
 | The mapping sums (place → LEDs, the guess of the rows) | `backend/src/utils/lightMapping.js` |
 | Setting up a rack's lights | `backend/src/services/lightMapOps.js`, `backend/src/routes/rackLightMap.js`, `frontend/src/components/racks/RackLightsSetup.js` |
-| What the lights show: found bottles, the rack view | `backend/src/services/lightSceneOps.js`, `backend/src/routes/cellarLights.js` |
+| What the lights show: found bottles, the rack view, a zone | `backend/src/services/lightSceneOps.js`, `backend/src/routes/cellarLights.js` |
 | The lights' colours | `backend/src/config/lightPalette.js` (its tones follow `frontend/src/utils/rackLens.js`) |
-| *Show in cellar*, *Show on lights* | `frontend/src/components/bottle/ShowInCellar.js`, `frontend/src/components/racks/useLightsLens.js` |
+| *Show in cellar*, *Show on lights* | `frontend/src/components/bottle/ShowInCellar.js`, `frontend/src/components/racks/useLightsLens.js` (Racks page), `frontend/src/components/cellar/useListLights.js` (bottle list), `frontend/src/utils/lightsFollow.js` (the remembered switch) |
 | The API reference entries | `backend/src/openapi/lights.js` |

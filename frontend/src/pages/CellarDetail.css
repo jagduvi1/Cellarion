@@ -388,6 +388,12 @@
   flex: 1;
 }
 
+/* "Show on lights": what it could not show, under the search row (the note's
+   own margin is set for the Racks page's toolbar, which leaves room under it). */
+.search-row + .rack-lights-note {
+  margin-top: 0.5rem;
+}
+
 .filter-toggle-btn {
   display: flex;
   align-items: center;

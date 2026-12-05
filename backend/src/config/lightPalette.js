@@ -128,6 +128,27 @@ function ledStyle(tone, { behind = false } = {}) {
   return { color, level, effect };
 }
 
+/**
+ * How a rack zone lights: { color, level, effect }. A zone's colour is a
+ * member's own pick for the rack page (#rrggbb, e.g. #2E7D32), pale on an
+ * LED, so it lights as its hue at full saturation, at a rack view's level. A
+ * grey, or a colour that is not one, lights a dim white. A place `behind`
+ * another blinks, as in ledStyle.
+ */
+function zoneStyle(hex, { behind = false } = {}) {
+  const effect = behind ? 'blink' : 'steady';
+  const found = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  const rgb = found ? [0, 2, 4].map((i) => parseInt(found[1].slice(i, i + 2), 16)) : null;
+  const max = rgb ? Math.max(...rgb) : 0;
+  const min = rgb ? Math.min(...rgb) : 0;
+  if (!rgb || max - min < 24) return { color: TONES.none.color, level: NONE_LEVEL, effect };
+  const color = rgb
+    .map((c) => Math.round(((c - min) / (max - min)) * 255).toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return { color, level: LENS_LEVEL, effect };
+}
+
 module.exports = {
   LENSES,
   AGE_BANDS,
@@ -141,4 +162,5 @@ module.exports = {
   ageTone,
   ratingTone,
   ledStyle,
+  zoneStyle,
 };

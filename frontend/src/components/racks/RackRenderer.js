@@ -48,6 +48,7 @@ export default function RackRenderer({
   onZones,
   onEdit,
   getSlotStyle,
+  zoneLights,
 }) {
   const { t } = useTranslation();
   const svgRef = useRef(null);
@@ -193,13 +194,31 @@ export default function RackRenderer({
 
       {(rack.zones || []).length > 0 && (
         <div className="rack-zone-chips">
-          {rack.zones.map((z, i) => (
-            <span key={`${z.name}-${i}`} className="rack-zone-chip">
-              <span className="rack-zone-dot" style={{ background: z.color || '#888' }} />
-              {z.name}
-              <span className="rack-zone-count">{z.positions?.length || 0}</span>
-            </span>
-          ))}
+          {rack.zones.map((z, i) => {
+            const chip = (
+              <>
+                <span className="rack-zone-dot" style={{ background: z.color || '#888' }} />
+                {z.name}
+                <span className="rack-zone-count">{z.positions?.length || 0}</span>
+              </>
+            );
+            // While the cellar's lights follow the screen (cellar lights,
+            // useLightsLens zonesFor), a zone is a button that shows it there.
+            return zoneLights ? (
+              <button
+                key={`${z.name}-${i}`}
+                type="button"
+                className="rack-zone-chip rack-zone-chip--lights"
+                aria-pressed={zoneLights.active === z.name}
+                onClick={() => zoneLights.toggle(z.name)}
+                title={t('cellarLights.zoneHint', 'Show this zone on the lights')}
+              >
+                {chip}
+              </button>
+            ) : (
+              <span key={`${z.name}-${i}`} className="rack-zone-chip">{chip}</span>
+            );
+          })}
         </div>
       )}
 

@@ -11,7 +11,7 @@
  */
 const {
   LENSES, AGE_BANDS, RATING_BANDS, MATURITY_TONES, TYPE_TONES, TONES,
-  typeTone, maturityTone, ageTone, ratingTone, ledStyle,
+  typeTone, maturityTone, ageTone, ratingTone, ledStyle, zoneStyle,
 } = require('./lightPalette');
 const { validateFrame } = require('../utils/lightFrames');
 
@@ -78,4 +78,35 @@ describe('ratingTone on the shared 0–100 scale', () => {
     [69.9, 'ratingAverage'], [50, 'ratingAverage'], [49.9, 'ratingLow'], [0, 'ratingLow'],
     [null, 'none'], [undefined, 'none'], [Number.NaN, 'none'],
   ])('%s → %s', (normalized, tone) => expect(ratingTone(normalized)).toBe(tone));
+});
+
+describe('a rack zone on the LEDs', () => {
+  test('the zone colours the rack page offers light as their hue at full saturation, dim and steady', () => {
+    const lit = {
+      '#2E7D32': '00FF0D', // green
+      '#1565C0': '0077FF', // blue
+      '#C62828': 'FF0000', // red
+      '#6A1B9A': '9F00FF', // purple
+      '#E65100': 'FF5A00', // orange
+      '#00838F': '00EAFF', // teal
+      '#9E9D24': 'FFFD00', // olive
+      '#AD1457': 'FF0070', // pink
+    };
+    for (const [hex, color] of Object.entries(lit)) {
+      expect({ hex, ...zoneStyle(hex) }).toEqual({ hex, color, level: TONES.red.level, effect: 'steady' });
+    }
+  });
+
+  test('a grey, or a colour that is not one, lights a dim white; a place behind another blinks', () => {
+    for (const hex of ['#808080', '#7f7f88', '', null, 'red', '#12345', '#GGGGGG', { $ne: 1 }]) {
+      expect(zoneStyle(hex)).toEqual({ color: 'FFFFFF', level: TONES.none.level, effect: 'steady' });
+    }
+    expect(zoneStyle('2e7d32', { behind: true })).toEqual({ color: '00FF0D', level: TONES.red.level, effect: 'blink' });
+  });
+
+  test('every zone colour is one a frame accepts', () => {
+    for (const hex of ['#2E7D32', '#000001', '#FFFFFE', '#123456']) {
+      expect(validateFrame({ layers: [{ ...zoneStyle(hex), leds: [[0, 0, 1]] }] })).toEqual([]);
+    }
+  });
 });
