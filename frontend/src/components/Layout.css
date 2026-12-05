@@ -564,4 +564,11 @@
   .install-prompt {
     display: none !important;
   }
+
+  /* The page's own print rules set the margins (@page), so the screen
+     padding and width cap of the content area step aside. */
+  .main-content {
+    padding: 0;
+    max-width: none;
+  }
 }
