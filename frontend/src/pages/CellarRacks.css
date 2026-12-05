@@ -820,7 +820,35 @@
 
   .rack-lens-segment {
     flex-basis: 100%;
+    /* A faded right edge says the lenses scroll. Kept on one row so the rack
+       stays high on the screen. */
+    --rack-lens-fade: 1.5rem;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--rack-lens-fade)), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--rack-lens-fade)), transparent);
   }
+
+  /* Where the browser can tie an animation to scrolling, the fade shows only
+     while there is more to the right: gone at the end, and gone when all the
+     lenses fit (the timeline is then inactive and the property keeps 0px).
+     Elsewhere the fade above stays. */
+  @supports (animation-timeline: scroll()) {
+    .rack-lens-segment {
+      --rack-lens-fade: 0px;
+      animation: rack-lens-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+@property --rack-lens-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes rack-lens-fade {
+  from, 90% { --rack-lens-fade: 1.5rem; }
+  to { --rack-lens-fade: 0px; }
 }
 
 /* ---- Auto-arrange modal ---- */
