@@ -28,10 +28,11 @@ const { parsePagination } = require('../utils/pagination');
 const bottleSearch = require('../services/bottleSearch');
 // A history's sections and paging; and a ranked page of bottles, loaded.
 const { loadBottlesInOrder, countReasons, pageHistory, historyPaging } = require('../services/cellarHistory');
-// The grouped page: its DB-side engine, and the name and quantity orders.
+// The grouped page: its DB-side engine, and the name, producer and quantity orders.
 const {
-  QUANTITY_SORT, byWineName, sortGroupsByQuantity, loadGroupedBottlePage,
+  QUANTITY_SORT, byWineName, sortBottlesByProducer, sortGroupsByQuantity, loadGroupedBottlePage,
 } = require('../services/cellarGroupedPage');
+const { PRODUCER_SORT } = require('../utils/producerOrder');
 // Bottles across several cellars at once: the cellars a user can read, the
 // query over a set of them, and its facets.
 const {
@@ -846,7 +847,9 @@ router.get('/:id', async (req, res) => {
 
       // In-memory sort for fields that require populated data. Maturity sorts
       // after the shared post-filters below, on both paths.
-      if (needsInMemorySort && sortField !== 'maturity') {
+      if (needsInMemorySort && sortField === PRODUCER_SORT) {
+        sortBottlesByProducer(bottles, sortDir);
+      } else if (needsInMemorySort && sortField !== 'maturity') {
         bottles.sort((a, b) => {
           if (sortField === QUANTITY_SORT) return byWineName(a, b);
           if (sortField === 'name') return sortDir * byWineName(a, b);

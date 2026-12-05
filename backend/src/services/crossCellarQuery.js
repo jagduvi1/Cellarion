@@ -25,7 +25,8 @@ const {
 const { parseExtraBottleFilters, applyExtraBottleFilters } = require('../utils/bottleListFilters');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, WINE_POPULATE_LIST } = require('../config/constants');
 const { loadBottlesInOrder, countReasons, historyOrder, sliceHistory, pageHistory } = require('./cellarHistory');
-const { QUANTITY_SORT, byWineName } = require('./cellarGroupedPage');
+const { QUANTITY_SORT, byWineName, sortBottlesByProducer } = require('./cellarGroupedPage');
+const { PRODUCER_SORT } = require('../utils/producerOrder');
 
 // Resolve every cellar the user can read (owned + shared), as lean docs.
 async function resolveAccessibleCellars(userId) {
@@ -111,7 +112,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
     // or re-sort in memory, load only the page instead of every hit.
     const pageOnly = paginate && statusFilter !== 'consumed'
       && !minRating && !maxRating && !ratingBandParam && !maturityFilter && !extraFilters
-      && sortField !== 'name' && sortField !== 'maturity' && sortField !== QUANTITY_SORT;
+      && sortField !== 'name' && sortField !== PRODUCER_SORT && sortField !== 'maturity' && sortField !== QUANTITY_SORT;
     if (pageOnly) {
       const items = await loadBottlesInOrder(found.ids.slice(skip, skip + limit));
       return { items, total: found.ids.length, limit, skip, maturityStatusMap: null, found };
@@ -165,6 +166,8 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
     bottles.sort(historyOrder);
   } else if (sortField === 'name') {
     bottles.sort((a, b) => sortDir * byWineName(a, b));
+  } else if (sortField === PRODUCER_SORT) {
+    sortBottlesByProducer(bottles, sortDir);
   } else if (sortField === QUANTITY_SORT) {
     bottles.sort(byWineName);
   } else if (sortField === 'maturity' && maturitySortKeys) {
