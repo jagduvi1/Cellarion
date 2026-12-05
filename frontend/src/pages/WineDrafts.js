@@ -8,6 +8,7 @@ import SimilarWinesModal from '../components/SimilarWinesModal';
 import DraftWineEditModal from '../components/DraftWineEditModal';
 import './WineDrafts.css';
 import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * My private draft wines: every wine the user
@@ -209,7 +210,7 @@ function WineDrafts() {
                   <div className="wine-draft-main">
                     <div className="wine-draft-name">{d.producer ? `${d.producer} — ${d.name}` : d.name}</div>
                     <div className="wine-draft-meta">
-                      {[d.appellation, d.region, d.country].filter(Boolean).join(' · ')}
+                      {[d.appellation, d.region, d.country].filter(Boolean).join(DOT)}
                       {d.grapes?.length ? ` · ${d.grapes.join(', ')}` : ''}
                     </div>
                     <div className="wine-draft-meta">

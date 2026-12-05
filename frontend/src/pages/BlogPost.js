@@ -10,6 +10,7 @@ import SITE_URL from '../config/siteUrl';
 import { isTranslation, languageName, nativeLanguageName } from '../utils/blogLanguage';
 import './Blog.css';
 import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * The line that leads from one version of a post to the others. A translation
@@ -35,7 +36,7 @@ export function PostLanguages({ post, alternates, uiLanguage, t }) {
       {t('blog.alsoIn')}{' '}
       {others.map((a, i) => (
         <span key={a.slug}>
-          {i > 0 && ' · '}
+          {i > 0 && DOT}
           <Link to={`/blog/${a.slug}`} hrefLang={a.language} lang={a.language}>{nativeLanguageName(a.language)}</Link>
         </span>
       ))}

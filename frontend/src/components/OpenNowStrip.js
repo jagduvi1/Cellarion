@@ -5,6 +5,7 @@ import { glassesLeft, drinkByDate, freshnessStatus } from '../utils/openBottle';
 import { useBackHere } from '../utils/useBackHere';
 import './OpenNowStrip.css';
 import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * "Open now" at the top of the cellar's bottle list: every bottle in view
@@ -44,7 +45,7 @@ export default function OpenNowStrip({ bottles }) {
                       glasses: glassesLeft(b),
                       date: deadline ? dateFmt(deadline) : '',
                     })}
-                  {b.cellarName ? ` · ${b.cellarName}` : ''}
+                  {b.cellarName ? `${DOT}${b.cellarName}` : ''}
                 </span>
               </Link>
             </li>

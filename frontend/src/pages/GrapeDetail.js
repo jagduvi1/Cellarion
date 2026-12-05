@@ -10,6 +10,7 @@ import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import stripMarkdown from '../utils/stripMarkdown';
 import './TaxonomyDetail.css';
+import { DOT } from '../utils/dot';
 
 export default function GrapeDetail() {
   const { t } = useTranslation();
@@ -78,7 +79,7 @@ export default function GrapeDetail() {
       <div className="taxonomy-header">
         <h1>{grape.name}</h1>
         <p className="taxonomy-subtitle">
-          {[grapeColorLabel(t, grape.color), grape.origin].filter(Boolean).join(' · ')}
+          {[grapeColorLabel(t, grape.color), grape.origin].filter(Boolean).join(DOT)}
         </p>
       </div>
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { getMaturityStatus, maturityBadgeText } from '../utils/drinkStatus';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { formatVintage } from '../utils/vintage';
+import { DOT } from '../utils/dot';
 
 /**
  * The cards a public wine page shows around the wine, from the `context` that
@@ -127,7 +128,7 @@ function WineList({ wines }) {
         <li key={w.path}>
           <span className="wd-ctx-name">
             <Link to={w.path}>{w.name}</Link>
-            <span className="wd-ctx-sub">{[w.producer, w.place].filter(Boolean).join(' · ')}</span>
+            <span className="wd-ctx-sub">{[w.producer, w.place].filter(Boolean).join(DOT)}</span>
           </span>
           <TypePill wine={w} />
         </li>
