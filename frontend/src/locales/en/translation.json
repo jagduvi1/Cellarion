@@ -2935,6 +2935,7 @@
         "loadError": "Failed to load the completeness queue",
         "actionError": "Failed to record that"
       },
+      "scanDuplicates": "Find duplicates",
       "scanDuplicatesTitle": "Scan the wine registry for likely duplicates"
     },
     "images": {
@@ -3678,6 +3679,8 @@
         "underline": "Underline",
         "heading2": "Heading 2",
         "heading3": "Heading 3",
+        "bulletList": "Bullet list",
+        "orderedList": "Numbered list",
         "quote": "Quote",
         "addLink": "Add link",
         "removeLink": "Remove link",
