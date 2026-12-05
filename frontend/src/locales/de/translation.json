@@ -1848,7 +1848,10 @@
       "shelfCount": "Fachböden",
       "spanHint": "Ein Modul kann in die leere Wand daneben oder darunter wachsen.",
       "tooMany": "Diese Wand würde {{n}} Flaschen fassen. Ein Regal fasst höchstens {{max}}: Mach ein Modul kleiner oder nimm eines weg."
-    }
+    },
+    "disabledSlotLabel": "Deaktiviertes Fach {{position}}",
+    "rackLabel": "Regal: {{name}}",
+    "rackMapLabel": "Karte: {{name}}"
   },
   "nfc": {
     "linkTitle": "NFC-Tag verknüpfen",
@@ -2378,7 +2381,16 @@
       },
       "pendingRegion": "Neu — ungeprüft",
       "pendingRegionTitle": "Diese Region wurde automatisch erstellt, als ein Nutzer einen Wein hinzugefügt hat, und wurde noch nicht von einem Administrator geprüft",
-      "approveRegion": "Genehmigen"
+      "approveRegion": "Genehmigen",
+      "agingNotesPlaceholder": "Optionale Notizen zu den Reifevorschriften",
+      "characteristicsPlaceholder": "Tanninreich, Vollmundig, Dunkle Früchte",
+      "countryDescriptionPlaceholder": "Schreibe eine sorgfältig ausgearbeitete Beschreibung der Weinkultur dieses Landes. Mindestens 100 verschiedene Wörter für den SEO-Wert.",
+      "descriptionLabel": "Beschreibung",
+      "descriptionPublicOn": "(öffentlich sichtbar unter {{path}})",
+      "grapeDescriptionPlaceholder": "Schreibe eine sorgfältig ausgearbeitete Beschreibung dieser Rebsorte. Mindestens 100 verschiedene Wörter für den SEO-Wert.",
+      "prestigeLevelPlaceholder": "Premier Cru, Grand Cru...",
+      "regionDescriptionPlaceholder": "Schreibe eine sorgfältig ausgearbeitete Beschreibung dieser Weinregion. Mindestens 100 verschiedene Wörter für den SEO-Wert.",
+      "stylesPlaceholder": "Rot, Weiß, Rosé"
     },
     "wines": {
       "title": "Admin: Weinbibliothek",
@@ -2489,7 +2501,8 @@
       "reindexSearch": "Suche neu indexieren",
       "reindexSearchTitle": "Die Suchindizes aus der Datenbank neu aufbauen — nötig nach dem Wiederherstellen eines Backups oder wenn Suchergebnisse veraltet wirken",
       "reindexDone": "Suche neu indexiert ({{winesMs}} ms Weine, {{bottlesMs}} ms Flaschen)",
-      "reindexFailed": "Neuindexierung fehlgeschlagen"
+      "reindexFailed": "Neuindexierung fehlgeschlagen",
+      "scanDuplicatesTitle": "Das Weinregister nach wahrscheinlichen Duplikaten durchsuchen"
     },
     "images": {
       "title": "Admin: Bildprüfung",
@@ -2555,7 +2568,10 @@
       "private": "privat",
       "visibilityLabel": "Sichtbarkeit:",
       "visibilityPublic": "Öffentlich",
-      "visibilityPrivate": "Nur für Hochladenden"
+      "visibilityPrivate": "Nur für Hochladenden",
+      "altBottle": "Flasche",
+      "altOriginal": "Original",
+      "altProcessed": "Bearbeitet"
     },
     "audit": {
       "page": "Seite {{current}} von {{total}}"
@@ -3183,7 +3199,25 @@
       "languageSummary": "Sprache: {{language}}",
       "translationOf": "Übersetzung von",
       "translationOfNone": "Keine: Das ist das Original",
-      "translationHint": "Eine Übersetzung erscheint nicht in der Blogliste: Das Original verlinkt darauf, und Suchmaschinen zeigen sie Menschen, die in ihrer Sprache suchen. In der App wird sie nie als neuer Beitrag angezeigt."
+      "translationHint": "Eine Übersetzung erscheint nicht in der Blogliste: Das Original verlinkt darauf, und Suchmaschinen zeigen sie Menschen, die in ihrer Sprache suchen. In der App wird sie nie als neuer Beitrag angezeigt.",
+      "coverPreviewAlt": "Titelbild-Vorschau",
+      "toolbar": {
+        "addImage": "Bild einfügen",
+        "addLink": "Link einfügen",
+        "addVideo": "YouTube-Video einfügen",
+        "alignCenter": "Zentriert",
+        "alignLeft": "Linksbündig",
+        "bold": "Fett",
+        "heading2": "Überschrift 2",
+        "heading3": "Überschrift 3",
+        "horizontalRule": "Horizontale Linie",
+        "italic": "Kursiv",
+        "quote": "Zitat",
+        "redo": "Wiederholen",
+        "removeLink": "Link entfernen",
+        "underline": "Unterstrichen",
+        "undo": "Rückgängig"
+      }
     },
     "searchResults_one": "{{count}} Beitrag zu „{{query}}“",
     "searchResults_other": "{{count}} Beiträge zu „{{query}}“",
@@ -3543,7 +3577,8 @@
     "typicalGrapes": "Typische Rebsorten",
     "regions": "Regionen",
     "prev": "← Zurück",
-    "next": "Weiter →"
+    "next": "Weiter →",
+    "seoTitle": "{{name}}: Weine — Cellarion"
   },
   "statsCard": {
     "title": "Deine Keller-Karte",

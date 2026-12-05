@@ -1848,7 +1848,10 @@
       "shelfCount": "Hyllplan",
       "spanHint": "En modul kan växa in i den tomma väggen bredvid eller under den.",
       "tooMany": "Den här väggen skulle rymma {{n}} flaskor. Ett ställ kan rymma högst {{max}}: gör en modul mindre eller ta bort en."
-    }
+    },
+    "disabledSlotLabel": "Inaktiverad plats {{position}}",
+    "rackLabel": "Ställ: {{name}}",
+    "rackMapLabel": "Karta: {{name}}"
   },
   "nfc": {
     "linkTitle": "Koppla NFC-tagg",
@@ -2405,7 +2408,16 @@
       "regionalNameRemove": "Ta bort",
       "savedRegionUnavailable": "(sparad region – listan är inte tillgänglig)",
       "regionsLoadFailed": "Det gick inte att läsa in regionlistan – ett sparat regionurval kanske inte visas korrekt.",
-      "savedWithWarnings": "Sparat, med varningar:"
+      "savedWithWarnings": "Sparat, med varningar:",
+      "agingNotesPlaceholder": "Valfria anteckningar om lagringsregler",
+      "characteristicsPlaceholder": "Tanninrik, Fyllig, Mörk frukt",
+      "countryDescriptionPlaceholder": "Skriv en genomarbetad beskrivning av landets vinkultur. Minst 100 unika ord för att ge SEO-värde.",
+      "descriptionLabel": "Beskrivning",
+      "descriptionPublicOn": "(visas offentligt på {{path}})",
+      "grapeDescriptionPlaceholder": "Skriv en genomarbetad beskrivning av druvsorten. Minst 100 unika ord för att ge SEO-värde.",
+      "prestigeLevelPlaceholder": "Premier Cru, Grand Cru...",
+      "regionDescriptionPlaceholder": "Skriv en genomarbetad beskrivning av vinregionen. Minst 100 unika ord för att ge SEO-värde.",
+      "stylesPlaceholder": "Rött, Vitt, Rosé"
     },
     "wines": {
       "title": "Admin: Vinbibliotek",
@@ -2767,7 +2779,8 @@
         "fixHint": "Öppna vinet och ange regionen för att rätta ett. Ett vin som säljs under en landsomfattande beteckning (Vin de France, American) eller är blandat över regioner saknar faktiskt region – markera dessa i stället.",
         "loadError": "Det gick inte att läsa in kön för fullständighet",
         "actionError": "Det gick inte att registrera det"
-      }
+      },
+      "scanDuplicatesTitle": "Sök igenom vinregistret efter troliga dubbletter"
     },
     "images": {
       "title": "Admin: Bildgranskning",
@@ -2835,7 +2848,10 @@
       "private": "privat",
       "visibilityLabel": "Synlighet:",
       "visibilityPublic": "Publik",
-      "visibilityPrivate": "Endast uppladdare"
+      "visibilityPrivate": "Endast uppladdare",
+      "altBottle": "Flaska",
+      "altOriginal": "Original",
+      "altProcessed": "Bearbetad"
     },
     "audit": {
       "page": "Sida {{current}} av {{total}}"
@@ -3463,7 +3479,25 @@
       "languageSummary": "Språk: {{language}}",
       "translationOf": "Översättning av",
       "translationOfNone": "Ingen: det här är originalet",
-      "translationHint": "En översättning visas inte i bloggens lista: originalet länkar till den, och sökmotorer visar den för dem som söker på dess språk. Den visas aldrig som ett nytt inlägg i appen."
+      "translationHint": "En översättning visas inte i bloggens lista: originalet länkar till den, och sökmotorer visar den för dem som söker på dess språk. Den visas aldrig som ett nytt inlägg i appen.",
+      "coverPreviewAlt": "Förhandsvisning av omslagsbild",
+      "toolbar": {
+        "addImage": "Lägg till bild",
+        "addLink": "Lägg till länk",
+        "addVideo": "Lägg till YouTube-video",
+        "alignCenter": "Centrera",
+        "alignLeft": "Vänsterjustera",
+        "bold": "Fetstil",
+        "heading2": "Rubrik 2",
+        "heading3": "Rubrik 3",
+        "horizontalRule": "Horisontell linje",
+        "italic": "Kursiv",
+        "quote": "Citat",
+        "redo": "Gör om",
+        "removeLink": "Ta bort länk",
+        "underline": "Understruken",
+        "undo": "Ångra"
+      }
     },
     "searchResults_one": "{{count}} inlägg matchar ”{{query}}”",
     "searchResults_other": "{{count}} inlägg matchar ”{{query}}”",
@@ -3823,7 +3857,8 @@
     "typicalGrapes": "Typiska druvor",
     "regions": "Regioner",
     "prev": "← Föregående",
-    "next": "Nästa →"
+    "next": "Nästa →",
+    "seoTitle": "{{name}}: viner — Cellarion"
   },
   "statsCard": {
     "title": "Ditt källarkort",
