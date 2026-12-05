@@ -537,12 +537,25 @@
 }
 
 /* ---- Lens + search toolbar ---- */
+/* Two columns: the controls, which wrap inside their own box, and the ⋮ tools.
+   The ⋮ therefore ends the first row at any width and in any language: never
+   alone at the start of a row, where its menu (anchored right, opening
+   leftwards) would leave the window. Where everything fits on one row, the
+   controls take only their own width and the ⋮ follows them. */
 .rack-lens-toolbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0.5rem;
+}
+
+.rack-lens-controls {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   flex-wrap: wrap;
-  margin: 0.9rem 0 0.5rem;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .rack-lens-search-wrap {
@@ -793,24 +806,19 @@
 .move-rack-choice-free { color: var(--color-text-secondary); font: var(--text-meta); font-variant-numeric: tabular-nums; }
 .move-rack-short { color: var(--color-text-secondary); }
 
-/* Mobile: keep the lens toolbar tidy. Search + the ⋮ tools button share the
-   top row (tools pinned to the RIGHT so its dropdown opens on-screen), and the
-   lens segment drops to its own full-width scrollable row below. Without this
-   the ⋮ wrapped to its own row at the far left and its right-anchored menu
-   rendered off the left screen edge, overlapping the legend. */
+/* Phone: the search fills the first row beside the ⋮, the lens tabs get a
+   full-width scrollable row of their own, and "Show on lights" comes last. */
 @media (max-width: 700px) {
+  .rack-lens-controls {
+    flex: 1 1 auto;
+  }
+
   .rack-lens-search-wrap {
     max-width: none;
     flex: 1 1 auto;
-    order: 1;
-  }
-
-  .rack-tools {
-    order: 2;
   }
 
   .rack-lens-segment {
-    order: 3;
     flex-basis: 100%;
   }
 }

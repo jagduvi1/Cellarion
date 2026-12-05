@@ -63,11 +63,3 @@
 .rack-lights-note--error {
   color: var(--color-danger);
 }
-
-/* Phone: below the "Color by" row, beside nothing (CellarRacks.css puts the
-   search and the tools first). */
-@media (max-width: 700px) {
-  .rack-lights-switch {
-    order: 4;
-  }
-}
