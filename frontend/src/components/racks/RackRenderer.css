@@ -149,7 +149,6 @@
 
 /* A zone the lights can show: a button (cellar lights). */
 .rack-zone-chip--lights {
-  font-family: inherit;
   cursor: pointer;
 }
 
