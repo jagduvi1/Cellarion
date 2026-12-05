@@ -6663,7 +6663,7 @@
       "cellarLights": {
         "name": "Cellar lights",
         "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.",
-        "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights. A bottle's page has Show in cellar in its ⋮ menu, and the Racks page a Show on lights switch."
+        "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights. A bottle's page has Show in cellar in its ⋮ menu, and the Racks page and a cellar's bottle list have a Show on lights switch."
       }
     }
   },
@@ -6673,7 +6673,8 @@
     "superseded": "Someone else lit the cellar at the same moment. Try again.",
     "turnOff": "Turn off",
     "showOnLights": "Show on lights",
-    "showOnLightsHint": "The racks with lights show these colours, or what the search found, for five minutes.",
+    "showOnLightsHint": "While this is on, the cellar's lights follow this screen: the bottles you search for, tap or tick light up for a few minutes, and on the Racks page the rack colours and zones too.",
+    "zoneHint": "Show this zone on the lights",
     "firstFound": "Only the first {{max}} found bottles are lit.",
     "notShown": "Not shown: {{list}}",
     "why": {

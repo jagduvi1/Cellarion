@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { setLightScene } from '../../api/lights';
 import { bottleMatchesSearch } from '../../utils/rackLens';
+import { useLightsFollow } from '../../utils/lightsFollow';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
-import { useCellarLights, cellarLightsReady, notShownLine } from './rackLights';
+import { useCellarLights, cellarLightsReady, rackLightsReady, notShownLine, lightReasonSentence } from './rackLights';
 
 // A pause in typing before the lights follow the search.
 export const LIGHTS_DEBOUNCE_MS = 400;
@@ -12,27 +13,36 @@ export const LIGHTS_DEBOUNCE_MS = 400;
 export const MAX_SCENE_BOTTLES = 500;
 
 /**
- * "Show on lights" on the Racks page (early access, flag cellarLights): while
- * it is on, the cellar's lights show the rack view's "Color by" (POST
- * /api/cellars/:id/lights/scene, `lens`), for every placed bottle of the
- * cellar, or, while the rack search is active, only the bottles it found
- * in all racks. A change of view or search is sent after a short pause; the
- * answer of a request a newer one replaced is dropped. Turning it off or
- * leaving the page ends the rack view on the lights. The server lights it
- * for five minutes from the last change, and then the switch is off again:
- * it is never sent again by itself.
+ * "Show on lights" on the Racks page (early access, flag cellarLights). The
+ * switch is the device's (utils/lightsFollow, shared with the bottle list).
+ * While it is on, the cellar's lights show the rack view's "Color by" (POST
+ * /api/cellars/:id/lights/scene, `lens`, the base layer), for every placed
+ * bottle of the cellar, or, while the rack search is active, only the bottles
+ * it found in all racks; a zone of a rack picked from its chips takes the
+ * rack view's place (`zonesFor`: `zone`, the places of that zone in its
+ * colour, until it is picked again or the view or the search changes); and a
+ * bottle tapped in a rack pulses (`tap`: `locate`, the highlight layer). A
+ * change of view, search or zone is sent after a short
+ * pause; the answer of a request a newer one replaced is dropped. The server
+ * ends the rack view five minutes after the last change and a tapped bottle
+ * after three; the switch stays on, and the next change lights again.
+ * Turning it off ends both; leaving the page ends the rack view only, so a
+ * tapped bottle still shows the way to the rack.
  *
  * Offered only when a rack of the cellar has its lights set up and its
- * controller connected. Returns { available, on, setOn, note } — `note` says
- * what was left out, or why it failed, in one line.
+ * controller connected. Returns { available, on, setOn, note, tap, zonesFor }
+ * — `note` says what was left out, or why it failed, in one line; zonesFor
+ * (rackId) is { active, toggle(name) } for a rack whose lights can show its
+ * zones now, else null.
  */
 export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const info = useCellarLights(cellarId);
   const available = cellarLightsReady(info);
-  const [on, setOn] = useState(false);
+  const [on, setFollow] = useLightsFollow();
   const [note, setNote] = useState(null);
+  const [zone, setZone] = useState(null); // { rackId, name } shown instead of the rack view
 
   // What the search found, in all racks, as one value an effect can compare:
   // null while not searching (the whole cellar).
@@ -50,14 +60,20 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
   const sent = useRef(0); // the latest request wins
   const lit = useRef(false); // a rack view of ours may be on the lights
   const ends = useRef(null);
+  const tapped = useRef(0); // the latest tap wins
+  const tapLit = useRef(false); // a tapped bottle of ours may be lit
+
+  // A new "Color by" or search ends a zone: the lights show the view again.
+  useEffect(() => { setZone(null); }, [lens, found]);
 
   useEffect(() => {
     if (!on || !available) return undefined;
     const mine = ++sent.current;
     const timer = setTimeout(async () => {
-      const ids = found === null ? null : JSON.parse(found);
-      const body = { scene: 'lens', lens };
-      if (ids) body.bottles = ids.slice(0, MAX_SCENE_BOTTLES);
+      const ids = !zone && found !== null ? JSON.parse(found) : null;
+      let body = { scene: 'lens', lens };
+      if (zone) body = { scene: 'zone', rack: zone.rackId, zone: zone.name };
+      else if (ids) body.bottles = ids.slice(0, MAX_SCENE_BOTTLES);
       lit.current = true;
       try {
         const res = await setLightScene(apiFetch, cellarId, body);
@@ -71,18 +87,15 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
         const left = notShownLine(data?.notShown, t);
         if (left) lines.push(left);
         setNote(lines.length ? { kind: 'info', text: lines.join(' ') } : null);
-        // The server ends the rack view after its time; so does the switch.
+        // The server ends the rack view after its time: nothing left to end.
         clearTimeout(ends.current);
-        ends.current = setTimeout(() => {
-          lit.current = false;
-          setOn(false);
-        }, (data?.secondsLeft || 300) * 1000);
+        ends.current = setTimeout(() => { lit.current = false; }, (data?.secondsLeft || 300) * 1000);
       } catch (err) {
         if (mine === sent.current) setNote({ kind: 'error', text: friendlyError(err, t) });
       }
     }, LIGHTS_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [on, available, lens, found, cellarId, apiFetch, t]);
+  }, [on, available, lens, found, zone, cellarId, apiFetch, t]);
 
   // Off, another cellar or leaving the page: the rack view ends on the
   // lights, and an answer still on its way is dropped.
@@ -107,5 +120,48 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
     };
   }, [on, cellarId, apiFetch]);
 
-  return { available, on, setOn, note };
+  // A bottle tapped in a rack whose lights can show it pulses there; the
+  // next tap moves the light.
+  const tap = useCallback(async (rackId, slot) => {
+    const bottle = slot?.bottle;
+    if (!on || !bottle || !rackLightsReady(info, rackId)) return;
+    const mine = ++tapped.current;
+    tapLit.current = true;
+    try {
+      const res = await setLightScene(apiFetch, cellarId, { scene: 'locate', bottles: [String(bottle._id || bottle)] });
+      const data = await res.json().catch(() => null);
+      if (mine !== tapped.current) return;
+      if (!res.ok) setNote({ kind: 'error', text: messageForResponse(res, data, undefined, t) });
+      else if (data?.superseded) setNote({ kind: 'info', text: t('cellarLights.superseded', 'Someone else lit the cellar at the same moment. Try again.') });
+      else if (!(data?.lit > 0)) setNote({ kind: 'info', text: lightReasonSentence(data?.notShownBottles?.[0]?.reason, t) });
+    } catch (err) {
+      if (mine === tapped.current) setNote({ kind: 'error', text: friendlyError(err, t) });
+    }
+  }, [on, info, cellarId, apiFetch, t]);
+
+  // Turned off here: a tapped bottle goes dark too (the rack view or zone
+  // ends in the effect above), and no zone is picked.
+  const setOn = useCallback((next) => {
+    if (!next) setZone(null);
+    if (!next && tapLit.current) {
+      tapped.current += 1;
+      tapLit.current = false;
+      setLightScene(apiFetch, cellarId, { scene: 'off', layer: 'highlight' })
+        .catch(() => { /* it ends by itself within three minutes */ });
+    }
+    setFollow(next);
+  }, [apiFetch, cellarId, setFollow]);
+
+  // A rack's zone chips, while its lights can show them: the zone picked
+  // lights instead of the rack view; picking it again brings the view back.
+  const zonesFor = useCallback((rackId) => {
+    if (!on || !rackLightsReady(info, rackId)) return null;
+    const key = String(rackId);
+    return {
+      active: zone && zone.rackId === key ? zone.name : null,
+      toggle: (name) => setZone((z) => (z && z.rackId === key && z.name === name ? null : { rackId: key, name })),
+    };
+  }, [on, info, zone]);
+
+  return { available, on, setOn, note, tap, zonesFor };
 }

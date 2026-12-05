@@ -9,6 +9,9 @@
  *   lens   — every placed bottle of the cellar, or only the ones named (what
  *            the rack search found), in its colour in one of the four
  *            "Color by" views, dim: the BASE layer, 5 minutes;
+ *   zone   — every place of one zone of a rack, filled or empty, in the
+ *            zone's own colour, dim: the BASE layer (it takes the rack
+ *            view's place), 5 minutes;
  *   off    — ends one layer, or both.
  * Each layer of a cellar holds one scene, and the newest request wins. The
  * server works out every colour and LED: the light maps say where a bottle's
@@ -44,17 +47,20 @@ const { toNormalized } = require('../utils/ratingUtils');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
 const { mergeRanges } = require('../utils/lightFrames');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
-const { LENSES, typeTone, maturityTone, ageTone, ratingTone, ledStyle } = require('../config/lightPalette');
+const { LENSES, typeTone, maturityTone, ageTone, ratingTone, ledStyle, zoneStyle } = require('../config/lightPalette');
 const { errorBody } = require('../config/errorCodes');
 const { mapState, ledsOfMap, placedHere } = require('./lightMapOps');
 const { logger, onCellarChange } = require('./audit');
 const lightBus = require('./lightBus');
 
-// How long a scene lights: finding a bottle three minutes, a rack view five.
-const SCENE_TTL_S = Object.freeze({ locate: 180, lens: 300 });
-const LAYER_OF = Object.freeze({ locate: 'highlight', lens: 'base' });
+// How long a scene lights: finding a bottle three minutes, a rack view or a
+// zone five.
+const SCENE_TTL_S = Object.freeze({ locate: 180, lens: 300, zone: 300 });
+const LAYER_OF = Object.freeze({ locate: 'highlight', lens: 'base', zone: 'base' });
 const LAYERS = Object.freeze(['base', 'highlight']);
 const MAX_SCENE_BOTTLES = 500;
+// A zone is named by its name (models/Rack zoneSchema, at most 40 characters).
+const ZONE_NAME_MAX = 40;
 // A change in the cellar lights its scene again after this long, once for
 // all the changes in between (a racking session is many).
 const FOLLOW_DELAY_MS = 1000;
@@ -92,8 +98,9 @@ const secondsLeft = (scene, now = Date.now()) => Math.max(0, Math.ceil((scene.un
 // ── The scenes in memory ─────────────────────────────────────────────────
 // cellarId → { base, highlight: scene | null, seq: { base, highlight },
 // follow: { timer, running, again } }. A scene is { scene, lens, bottles
-// (ids, or null for every placed bottle), until, controllers: the ids it
-// lit, timer }. `seq` counts the requests for each layer, so an answer a
+// (ids, or null for every placed bottle), rack and zone (a zone's), until,
+// controllers: the ids it lit, timer }. `seq` counts the requests for each
+// layer, so an answer a
 // newer request overtook is not shown.
 const cellars = new Map();
 
@@ -137,7 +144,15 @@ function parseScene(body) {
     if (body.layer !== undefined && !LAYERS.includes(body.layer)) return { spec: null, problems: ['layer must be highlight or base'] };
     return { spec: { scene, layers: body.layer ? [body.layer] : [...LAYERS] }, problems: [] };
   }
-  if (scene !== 'locate' && scene !== 'lens') return { spec: null, problems: ['scene must be locate, lens or off'] };
+  if (scene === 'zone') {
+    const problems = [];
+    if (!isValidId(body.rack)) problems.push('rack must be a rack id');
+    const name = typeof body.zone === 'string' ? body.zone.trim() : '';
+    if (!name || name.length > ZONE_NAME_MAX) problems.push(`zone must be the name of a zone of the rack, at most ${ZONE_NAME_MAX} characters`);
+    if (problems.length) return { spec: null, problems };
+    return { spec: { scene, lens: null, bottles: null, rack: idKey(body.rack), zone: name }, problems };
+  }
+  if (scene !== 'locate' && scene !== 'lens') return { spec: null, problems: ['scene must be locate, lens, zone or off'] };
 
   const problems = [];
   let bottles = null;
@@ -265,6 +280,7 @@ async function tonesOf(lens, ids) {
  * [{ id, reason }] (only for bottles the scene names) }.
  */
 async function render(cellarId, scene, layer) {
+  if (scene.scene === 'zone') return renderZone(cellarId, scene, layer);
   const { rackLights, controllerById, mapped } = await loadLights(cellarId, scene.controllers);
   const placed = placesOf(rackLights);
   const named = scene.bottles;
@@ -318,6 +334,46 @@ async function render(cellarId, scene, layer) {
     notShown,
     notShownBottles: named ? named.filter((id) => why.has(id)).map((id) => ({ id, reason: why.get(id) })) : [],
   };
+}
+
+// A zone of a rack, worked out like render: its places, filled or empty, in
+// the zone's colour. Its zones are read on their own, from that one rack, so
+// the other scenes do not read every rack's zones. No bottle is named: what
+// cannot light is counted by place in `notShown`. A zone no longer there (a
+// rack edited since the page loaded) lights nothing.
+async function renderZone(cellarId, scene, layer) {
+  const { rackLights, controllerById } = await loadLights(cellarId, scene.controllers);
+  const rack = await Rack.findOne({ _id: scene.rack, cellar: cellarId, deletedAt: null }).select('zones').lean();
+  const zone = rack ? (rack.zones || []).find((z) => z.name === scene.zone) : null;
+  const notShown = {};
+  const count = (reason, n = 1) => { if (n > 0) notShown[reason] = (notShown[reason] || 0) + n; };
+  const answer = (frames = new Map(), lit = 0) => ({ frames, controllerById, lit, notShown, notShownBottles: [] });
+  if (!zone) return answer();
+
+  const places = [...new Set((zone.positions || []).filter(Number.isInteger))];
+  const rackLight = rackLights.find((r) => sameId(r.rack._id, scene.rack));
+  if (rackLight && rackLight.state === 'stale') { count(REASON.mapStale, places.length); return answer(); }
+  if (!rackLight || rackLight.state !== 'usable') { count(REASON.rackWithoutLights, places.length); return answer(); }
+
+  const byBehind = new Map(); // behind → ranges
+  let taken = 0;
+  for (const place of places) {
+    if (taken >= MAX_PLACES[layer]) { count(REASON.frameFull); continue; }
+    const leds = rackLight.ledsOf(place);
+    if (!leds) { count(REASON.placeWithoutLight); continue; }
+    taken += 1;
+    const behind = !!leds.behind;
+    if (!byBehind.has(behind)) byBehind.set(behind, []);
+    byBehind.get(behind).push([leds.output, leds.first, leds.count]);
+  }
+  const controllerId = String(rackLight.controller._id);
+  const layers = [...byBehind].map(([behind, ranges]) => ({ ...zoneStyle(zone.color, { behind }), leds: mergeRanges(ranges) }));
+  // Still sent: a controller that connects within the scene's time shows it.
+  if (!lightBus.isConnected(controllerId)) {
+    count(REASON.controllerAway, taken);
+    taken = 0;
+  }
+  return answer(layers.length ? new Map([[controllerId, layers]]) : new Map(), taken);
 }
 
 // A controller a scene of this cellar lit may be made dark by it: it is still
@@ -379,6 +435,7 @@ function sceneView(scene, now = Date.now()) {
     lens: scene.lens || null,
     // A rack view of the whole cellar names no bottles; a locate names them.
     bottles: scene.scene === 'locate' ? [...scene.bottles] : (scene.bottles ? scene.bottles.length : null),
+    ...(scene.scene === 'zone' ? { rack: scene.rack, zone: scene.zone } : {}),
     secondsLeft: secondsLeft(scene, now),
   };
 }
@@ -425,15 +482,17 @@ async function getCellarLights(_ctx, userId, cellarId) {
  * Light a scene in a cellar, or end one. The body is
  *   { scene: 'locate', bottles: [ids] }
  *   { scene: 'lens', lens: type | maturity | age | rating, bottles?: [ids] }
+ *   { scene: 'zone', rack: id, zone: the zone's name }
  *   { scene: 'off', layer?: 'highlight' | 'base' }
  * with at most 500 bottles. Any member. Nothing is stored and no audit row
  * is written (see the top of this file).
- * REST: POST /api/cellars/:id/lights/scene. Returns for locate and lens
- * { layer, scene, lens, secondsLeft, lit, notShown: { reason: count },
+ * REST: POST /api/cellars/:id/lights/scene. Returns for locate, lens and
+ * zone { layer, scene, lens, secondsLeft, lit, notShown: { reason: count },
  * notShownBottles: [{ id, reason }], superseded? } — `lit` counts the places
- * lit on a connected controller, `superseded` says a newer request for the
- * same layer came first and this one is not shown — and for off { off:
- * [layers] }.
+ * lit on a connected controller (a zone's empty places too; a zone counts
+ * `notShown` by place and names no bottle), `superseded` says a newer
+ * request for the same layer came first and this one is not shown — and for
+ * off { off: [layers] }.
  */
 async function setScene(_ctx, userId, cellarId, body) {
   const { spec, problems } = parseScene(body);
@@ -457,6 +516,7 @@ async function setScene(_ctx, userId, cellarId, body) {
     scene: spec.scene,
     lens: spec.lens,
     bottles: spec.bottles,
+    ...(spec.scene === 'zone' ? { rack: spec.rack, zone: spec.zone } : {}),
     until: Date.now() + SCENE_TTL_S[spec.scene] * 1000,
     // What the scene before lit, so a controller it no longer needs is cleared.
     controllers: new Set(before ? before.controllers : []),

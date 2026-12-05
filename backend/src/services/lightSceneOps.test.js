@@ -344,6 +344,79 @@ describe('a rack view (lens)', () => {
   });
 });
 
+describe('a zone of a rack', () => {
+  // Rack A's zone: places 1 and 43 hold bottles, 4 and 46 are empty.
+  const DRINK_SOON = { name: 'Drink soon', color: '#2E7D32', positions: [1, 4, 46, 43] };
+  beforeEach(() => {
+    connect(LC1);
+    world.racks[0].zones = [DRINK_SOON, { name: 'Sweet wines', color: '#C62828', positions: [7] }];
+    Rack.findOne.mockImplementation((f) => query(world.racks.find((r) => String(r._id) === String(f._id)
+      && String(r.cellar) === String(f.cellar) && !r.deletedAt) || null));
+  });
+
+  test('every place of the zone, filled or empty, in the zone\'s colour at full saturation, dim, for five minutes', async () => {
+    const result = await setScene(VIEWER, { scene: 'zone', rack: RACK_A, zone: 'Drink soon' });
+    expect(result).toEqual({
+      layer: 'base', scene: 'zone', lens: null, secondsLeft: 300, lit: 4, notShown: {}, notShownBottles: [],
+    });
+    // Places 1, 4, 43, 46 → LEDs 125, 134, 1, 10.
+    expect(ledsLit(LC1)).toEqual([['00FF0D', 'steady', 35, [[0, 1, 1], [0, 10, 1], [0, 125, 1], [0, 134, 1]]]]);
+    expect(lightBus.getFrame(LC1).ttl).toBe(300);
+  });
+
+  test('it takes the rack view\'s place and leaves a found bottle; a rack view takes it back', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    await setScene(OWNER, { scene: 'locate', bottles: [B(2)] });
+    await setScene(OWNER, { scene: 'zone', rack: RACK_A, zone: 'Sweet wines' });
+    expect(ledsLit(LC1)).toEqual([
+      ['FF0000', 'steady', 35, [[0, 143, 1]]],
+      ['FFFFFF', 'pulse', 100, [[0, 143, 1]]],
+    ]);
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    expect(ledsLit(LC1).map((l) => l[0])).not.toContain('FF0000');
+  });
+
+  test('a zone of a rack without lights, or one that changed shape, lights nothing and counts its places', async () => {
+    world.racks[1].zones = [{ name: 'Later', color: '#1565C0', positions: [1, 2, 3] }];
+    expect(await setScene(OWNER, { scene: 'zone', rack: RACK_B, zone: 'Later' }))
+      .toMatchObject({ lit: 0, notShown: { rack_without_lights: 3 }, notShownBottles: [] });
+    world.racks[0].rows = 8;
+    expect(await setScene(OWNER, { scene: 'zone', rack: RACK_A, zone: 'Drink soon' }))
+      .toMatchObject({ lit: 0, notShown: { map_stale: 4 } });
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a zone that is no longer there, or a rack of another cellar, lights nothing', async () => {
+    expect(await setScene(OWNER, { scene: 'zone', rack: RACK_A, zone: 'Renamed since' })).toMatchObject({ lit: 0, notShown: {} });
+    world.racks[1].cellar = OTHER_CELLAR;
+    world.racks[1].zones = [DRINK_SOON];
+    expect(await setScene(OWNER, { scene: 'zone', rack: RACK_B, zone: 'Drink soon' })).toMatchObject({ lit: 0, notShown: {} });
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a controller that is not connected: its places are counted, and the frame waits for it', async () => {
+    lightBus.dropController(LC1);
+    expect(await setScene(OWNER, { scene: 'zone', rack: RACK_A, zone: 'Drink soon' }))
+      .toMatchObject({ lit: 0, notShown: { controller_away: 4 } });
+    connect(LC1);
+    expect(lightBus.getFrame(LC1)).toMatchObject({ ttl: 300, layers: [{ color: '00FF0D', leds: [[0, 1, 1], [0, 10, 1], [0, 125, 1], [0, 134, 1]] }] });
+  });
+
+  test('it follows the rack: a zone given another place lights there about a second later', async () => {
+    await setScene(OWNER, { scene: 'zone', rack: RACK_A, zone: 'Sweet wines' });
+    world.racks[0].zones[1].positions = [7, 49];
+    follow(CELLAR, 'rack.update');
+    await after(1000);
+    expect(ledsLit(LC1)).toEqual([['FF0000', 'steady', 35, [[0, 19, 1], [0, 143, 1]]]]);
+  });
+
+  test('the GET says which zone is lit', async () => {
+    await setScene(OWNER, { scene: 'zone', rack: RACK_A, zone: 'Drink soon' });
+    const lights = await ops.getCellarLights({}, VIEWER, CELLAR);
+    expect(lights.scene.base).toEqual({ scene: 'zone', lens: null, bottles: null, rack: RACK_A, zone: 'Drink soon', secondsLeft: 300 });
+  });
+});
+
 describe('one controller for two neighbouring racks', () => {
   // Rack D hangs beside Rack A, numbered and wired the same way.
   const rackD = () => gridRack(RACK_D, 'Rack D', 7, 7, [[1, B(12)], [49, B(13)]]);
@@ -614,7 +687,11 @@ describe('who may', () => {
 describe('what a request may ask', () => {
   test.each([
     ['no object', null, 'must be a JSON object'],
-    ['an unknown scene', { scene: 'party' }, 'scene must be locate, lens or off'],
+    ['an unknown scene', { scene: 'party' }, 'scene must be locate, lens, zone or off'],
+    ['a zone without a rack', { scene: 'zone', zone: 'Drink soon' }, 'rack must be a rack id'],
+    ['a zone without its name', { scene: 'zone', rack: RACK_A }, 'zone must be the name of a zone'],
+    ['a zone name no zone can have', { scene: 'zone', rack: RACK_A, zone: 'x'.repeat(41) }, 'at most 40 characters'],
+    ['a zone named by an object', { scene: 'zone', rack: RACK_A, zone: { $ne: null } }, 'zone must be the name of a zone'],
     ['locate without bottles', { scene: 'locate' }, 'locate needs at least one bottle'],
     ['locate with an empty list', { scene: 'locate', bottles: [] }, 'locate needs at least one bottle'],
     ['a lens that is not a view', { scene: 'lens', lens: 'price' }, 'lens must be one of type, maturity, age, rating'],

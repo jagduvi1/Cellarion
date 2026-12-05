@@ -51,8 +51,8 @@ export function useLightControllersHere(cellarId) {
 
 /**
  * What a cellar's lights can do now, for "Show in cellar" on the bottle page
- * and "Show on lights" on the Racks page (GET /api/cellars/:id/lights): the
- * controllers placed in it, the racks with a light map and whether each may
+ * and "Show on lights" on the Racks page and the bottle list (GET
+ * /api/cellars/:id/lights): the controllers placed in it, the racks with a light map and whether each may
  * light, and what is lit. Early access (flag cellarLights): without it, or
  * without a cellar, nothing is fetched and the answer is null; so is an
  * answer that cannot be read, which leaves the buttons out.

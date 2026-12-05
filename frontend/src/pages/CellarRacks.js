@@ -1143,6 +1143,7 @@ function CellarRacks() {
                   setActivePopup(null);
                 } else {
                   setActivePopup({ rackId: rack._id, position: pos, slot: slotData || null });
+                  rackLens.lights.tap(rack._id, slotData);
                 }
               };
               const movingPos = moving?.rackId === rack._id ? moving.position : null;
@@ -1186,12 +1187,14 @@ function CellarRacks() {
                   setActivePopup(null);
                 } else {
                   setActivePopup({ rackId: rack._id, position: pos, slot: slotData || null });
+                  rackLens.lights.tap(rack._id, slotData);
                 }
               }}
               onDelete={() => setDeleteConfirm(rack._id)}
               onNfcLink={() => setNfcModal({ rackId: rack._id })}
               onZones={() => setZonesOpen(true)}
               onEdit={() => setEditRack(rack._id)}
+              zoneLights={rackLens.lights.zonesFor(rack._id)}
             />
           )}
           </div>

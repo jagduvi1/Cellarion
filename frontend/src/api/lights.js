@@ -94,7 +94,9 @@ export const getCellarLights = (apiFetch, cellarId) => apiFetch(`/api/cellars/${
 // POST /api/cellars/:id/lights/scene — any member. The body is
 // { scene: 'locate', bottles: [ids] } (they pulse, 3 minutes), { scene:
 // 'lens', lens: 'type' | 'maturity' | 'age' | 'rating', bottles?: [ids] }
-// (the rack view, 5 minutes) or { scene: 'off', layer?: 'highlight' | 'base' }.
+// (the rack view, 5 minutes), { scene: 'zone', rack: id, zone: name } (a
+// rack zone's places in its colour, in the rack view's place, 5 minutes) or
+// { scene: 'off', layer?: 'highlight' | 'base' }.
 // At most 500 bottles. Answers { layer, secondsLeft, lit, notShown: { reason:
 // count }, notShownBottles: [{ id, reason }], superseded? }, or { off }.
 // `keepalive` lets an `off` sent while the page closes still arrive.

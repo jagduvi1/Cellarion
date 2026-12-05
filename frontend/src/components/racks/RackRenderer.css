@@ -147,6 +147,21 @@
   padding: 0.12rem 0.55rem 0.12rem 0.4rem;
 }
 
+/* A zone the lights can show: a button (cellar lights). */
+.rack-zone-chip--lights {
+  cursor: pointer;
+}
+
+.rack-zone-chip--lights:hover {
+  border-color: var(--color-primary);
+}
+
+.rack-zone-chip--lights[aria-pressed="true"] {
+  color: var(--color-text);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.25);
+}
+
 .rack-zone-dot {
   width: 9px;
   height: 9px;

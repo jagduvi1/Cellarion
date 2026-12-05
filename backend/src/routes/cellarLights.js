@@ -50,7 +50,7 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
   send(res, await getCellarLights({ req }, req.user.id, req.params.id));
 }));
 
-// POST /api/cellars/:id/lights/scene { scene: locate | lens | off, … } →
+// POST /api/cellars/:id/lights/scene { scene: locate | lens | zone | off, … } →
 // what was lit and what could not be. Any member.
 router.post('/scene', sceneAddressLimiter, requireAuth, scenePersonLimiter, asyncHandler(async (req, res) => {
   send(res, await setScene({ req }, req.user.id, req.params.id, req.body));

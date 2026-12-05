@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { lazy } from '../utils/lazyWithReload';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCameBack } from '../utils/useBackHere';
@@ -23,7 +23,9 @@ import BottleUndoNotice from '../components/BottleUndoNotice';
 import OpenNowStrip from '../components/OpenNowStrip';
 import BottleAddedNotice from '../components/BottleAddedNotice';
 import LoadError from '../components/LoadError';
-import BottlesList from '../components/cellar/BottlesList';
+import BottlesList, { listItemBottleIds } from '../components/cellar/BottlesList';
+import { useListLights } from '../components/cellar/useListLights';
+import LightsLensSwitch, { LightsLensNote } from '../components/racks/LightsLensSwitch';
 import './CellarDetail.css';
 import { slotPlace } from '../utils/wallLayout';
 import { formatPrice } from '../utils/appLocale';
@@ -118,6 +120,12 @@ const readSavedFilters = (cellarId) => {
   return null;
 };
 
+// True when a search or a filter narrows the list (the sort does not).
+const listNarrowed = (filters) => Boolean(filters.search || filters.vintage?.length || filters.minRating || filters.maxRating
+  || toMaturityArray(filters.maturity).length || filters.unplaced || filters.reserved || filters.storage || filters.producer
+  || filters.bottleSize || filters.purchaseYear || filters.ratingBand || filters.type?.length || filters.country?.length
+  || filters.region?.length || filters.appellation?.length || filters.sweetnessCategory?.length || filters.grapes?.length);
+
 function CellarDetail() {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
@@ -211,6 +219,15 @@ function CellarDetail() {
   // from the live scope selection so a scope change never renders the just-loaded
   // (old-shape) list through the wrong BottlesList branch before the refetch lands.
   const [dataIsMulti, setDataIsMulti] = useState(false);
+  // "Show on lights" (cellar lights): what a search or filter found, or the
+  // ticked bottles, pulse on this cellar's lights. Never in the all-cellars view.
+  const [pickedIds, setPickedIds] = useState(null);
+  const narrowed = listNarrowed(filters);
+  const foundIds = useMemo(
+    () => (narrowed && !dataIsMulti ? bottles.flatMap(listItemBottleIds) : null),
+    [narrowed, dataIsMulti, bottles],
+  );
+  const listLights = useListLights({ cellarId: multiScope ? null : id, found: foundIds, picked: pickedIds });
   // Monotonic fetch token: only the most-recently-started fetch may commit its
   // result. Guards against out-of-order responses when the scope/filter changes
   // (or Load More fires) faster than the network replies — a stale response
@@ -934,7 +951,9 @@ function CellarDetail() {
                       onChange={setScopeIds}
                     />
                   )}
+                  <LightsLensSwitch lights={listLights} />
                 </div>
+                <LightsLensNote lights={listLights} />
 
                 {activeChips.length > 0 && (
                   <div className="active-filters-row">
@@ -1002,7 +1021,7 @@ function CellarDetail() {
             // cellar yet" here reads as "my bottles are gone".
             <LoadError message={error} {...retryProps} />
           ) : bottles.length === 0 && !bottlesLoading ? (
-            (filters.search || filters.vintage?.length || filters.minRating || filters.maxRating || toMaturityArray(filters.maturity).length || filters.unplaced || filters.reserved || filters.storage || filters.producer || filters.bottleSize || filters.purchaseYear || filters.ratingBand || filters.type?.length || filters.country?.length || filters.region?.length || filters.appellation?.length || filters.sweetnessCategory?.length || filters.grapes?.length) ? (
+            listNarrowed(filters) ? (
               <div className="empty-state">
                 <p>{t('cellarDetail.noSearchResults')}</p>
                 {filters.search && !multiScope && (
@@ -1048,6 +1067,7 @@ function CellarDetail() {
               canConsume={!dataIsMulti && canEdit}
               onBulkDone={() => { fetchCellarData(0); fetchStatistics(); fetchRacks(); }}
               onSelectModeChange={setSelecting}
+              onSelectionChange={setPickedIds}
               onTakenOut={setBottleNotice}
               placesKnown={!dataIsMulti && hasRacks !== null}
             />
