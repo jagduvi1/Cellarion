@@ -4,7 +4,8 @@ import { useState } from 'react';
 // "Show on lights" on the Racks page (cellar lights, early access). The switch
 // is remembered on the device and shared with the bottle list. While on, the
 // lights show the rack view's "Color by": the whole cellar, or the bottles the
-// search found in every rack; a zone picked from a rack's chips takes the
+// search found in every rack (with no "Color by" picked, only those, in their
+// wine-type colours); a zone picked from a rack's chips takes the
 // rack view's place; a bottle tapped in a rack pulses. Changes are sent after
 // a pause; an answer a newer request overtook is dropped; turning it off ends
 // what it lit; leaving the page ends the rack view only; after its five
@@ -63,8 +64,8 @@ function serve(read = READY) {
 
 // The toolbar's part, with a lens, a search box, two places to tap and a
 // zone chip of rack r1 to drive it.
-function Toolbar({ racks = RACKS }) {
-  const [lens, setLens] = useState('type');
+function Toolbar({ racks = RACKS, initialLens = 'type' }) {
+  const [lens, setLens] = useState(initialLens);
   const [search, setSearch] = useState('');
   const lights = useLightsLens({ cellarId: 'c1', racks, lens, rackSearch: search, searchActive: search.trim().length > 0 });
   const zones = lights.zonesFor('r1');
@@ -72,6 +73,7 @@ function Toolbar({ racks = RACKS }) {
     <>
       <input aria-label="search" value={search} onChange={(e) => setSearch(e.target.value)} />
       <button type="button" onClick={() => setLens('maturity')}>Drink window</button>
+      <button type="button" onClick={() => setLens('none')}>No colours</button>
       <button type="button" onClick={() => lights.tap('r1', racks[0].slots[0])}>Place 1 of rack 1</button>
       <button type="button" onClick={() => lights.tap('r1', racks[0].slots[1])}>Place 2 of rack 1</button>
       <button type="button" onClick={() => lights.tap('r2', racks[1].slots[0])}>Place 1 of rack 2</button>
@@ -83,12 +85,12 @@ function Toolbar({ racks = RACKS }) {
     </>
   );
 }
-function Page() {
+function Page({ initialLens }) {
   const [shown, setShown] = useState(true);
   return (
     <>
       <button type="button" onClick={() => setShown(false)}>Leave</button>
-      {shown && <Toolbar />}
+      {shown && <Toolbar initialLens={initialLens} />}
     </>
   );
 }
@@ -166,6 +168,38 @@ test('a new "Color by" is sent too', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Drink window' }));
   await pause();
   expect(lastBody()).toEqual({ scene: 'lens', lens: 'maturity' });
+});
+
+test('with no "Color by" picked the rack view leaves the lights; a search still lights what it found, in wine-type colours', async () => {
+  serve();
+  render(<Page />);
+  fireEvent.click(await screen.findByRole('switch', { name: 'Show on lights' }));
+  await pause();
+  fireEvent.click(screen.getByRole('button', { name: 'No colours' }));
+  await pause();
+  const box = screen.getByLabelText('search');
+  fireEvent.change(box, { target: { value: 'clos' } });
+  await pause();
+  fireEvent.change(box, { target: { value: '' } });
+  await pause();
+  expect(scenes).toEqual([
+    { body: { scene: 'lens', lens: 'type' }, keepalive: false },
+    { body: { scene: 'off', layer: 'base' }, keepalive: false },
+    { body: { scene: 'lens', lens: 'type', bottles: ['b1', 'b3'] }, keepalive: false },
+    { body: { scene: 'off', layer: 'base' }, keepalive: false },
+  ]);
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+test('on, with no "Color by" picked, it sends nothing by itself; a tapped bottle still pulses', async () => {
+  serve();
+  render(<Page initialLens="none" />);
+  fireEvent.click(await screen.findByRole('switch', { name: 'Show on lights' }));
+  await pause();
+  expect(scenes).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Place 1 of rack 1' }));
+  await waitFor(() => expect(scenes).toHaveLength(1));
+  expect(lastBody()).toEqual({ scene: 'locate', bottles: ['b1'] });
 });
 
 test('turning it off ends the rack view on the lights, and only once', async () => {

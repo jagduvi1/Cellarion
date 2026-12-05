@@ -19,6 +19,11 @@ import { toNormalized } from './ratingUtils';
 
 export const LENSES = ['type', 'maturity', 'age', 'rating'];
 
+// No "Color by" picked (the picked one tapped again): the rack keeps its
+// built-in wine-type colors on screen, without a legend, and the cellar's
+// lights leave the rack view out (components/racks/useLightsLens).
+export const LENS_NONE = 'none';
+
 const NEUTRAL = { fill: '#A89880', stroke: '#8A7A64', text: '#fff' };
 
 // ── Maturity (drink window) ──────────────────────────────────────────
