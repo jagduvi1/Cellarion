@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { setLightScene } from '../../api/lights';
-import { bottleMatchesSearch } from '../../utils/rackLens';
+import { LENSES, bottleMatchesSearch } from '../../utils/rackLens';
 import { useLightsFollow } from '../../utils/lightsFollow';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { useCellarLights, cellarLightsReady, rackLightsReady, notShownLine, lightReasonSentence } from './rackLights';
@@ -18,7 +18,9 @@ export const MAX_SCENE_BOTTLES = 500;
  * While it is on, the cellar's lights show the rack view's "Color by" (POST
  * /api/cellars/:id/lights/scene, `lens`, the base layer), for every placed
  * bottle of the cellar, or, while the rack search is active, only the bottles
- * it found in all racks; a zone of a rack picked from its chips takes the
+ * it found in all racks. With no "Color by" picked (LENS_NONE) the rack view
+ * is left off the lights: only what a search found shows, in its wine-type
+ * colors. A zone of a rack picked from its chips takes the
  * rack view's place (`zonesFor`: `zone`, the places of that zone in its
  * colour, until it is picked again or the view or the search changes); and a
  * bottle tapped in a rack pulses (`tap`: `locate`, the highlight layer). A
@@ -71,7 +73,26 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
     const mine = ++sent.current;
     const timer = setTimeout(async () => {
       const ids = !zone && found !== null ? JSON.parse(found) : null;
-      let body = { scene: 'lens', lens };
+      const colorBy = LENSES.includes(lens) ? lens : null;
+      if (!zone && !ids && !colorBy) {
+        // No "Color by" and no search: the rack view is not on the lights.
+        clearTimeout(ends.current);
+        setNote(null);
+        if (!lit.current) return;
+        lit.current = false;
+        try {
+          const res = await setLightScene(apiFetch, cellarId, { scene: 'off', layer: 'base' });
+          if (mine === sent.current && !res.ok) {
+            setNote({ kind: 'error', text: messageForResponse(res, await res.json().catch(() => null), undefined, t) });
+          }
+        } catch (err) {
+          if (mine === sent.current) setNote({ kind: 'error', text: friendlyError(err, t) });
+        }
+        return;
+      }
+      // Found bottles with no "Color by" show in their wine-type colors, as
+      // the rack on screen draws them.
+      let body = { scene: 'lens', lens: colorBy || 'type' };
       if (zone) body = { scene: 'zone', rack: zone.rackId, zone: zone.name };
       else if (ids) body.bottles = ids.slice(0, MAX_SCENE_BOTTLES);
       lit.current = true;

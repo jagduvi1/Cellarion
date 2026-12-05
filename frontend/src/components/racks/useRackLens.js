@@ -1,17 +1,18 @@
 import { useState, useMemo } from 'react';
-import { LENSES, getLensStyle, bottleMatchesSearch } from '../../utils/rackLens';
+import { LENSES, LENS_NONE, getLensStyle, bottleMatchesSearch } from '../../utils/rackLens';
 import { useLightsLens } from './useLightsLens';
 
 // The rack view's "Color by" lens and its search box: what the Racks page
 // shows in `RackLensToolbar` and hands to the rack renderers, and the
 // cellar's lights showing the same (`lights`, cellar lights early access).
 export function useRackLens(racks, cellarId) {
-  // Lens: which dimension colors the slots (type = classic wine-type colors).
-  // Persisted like the view mode so the choice survives navigation.
+  // Lens: which dimension colors the slots (type = classic wine-type colors;
+  // LENS_NONE = none picked). Persisted like the view mode so the choice
+  // survives navigation.
   const [lens, setLensState] = useState(() => {
     try {
       const stored = window.localStorage.getItem('cellarion.rackLens');
-      return LENSES.includes(stored) ? stored : 'type';
+      return LENSES.includes(stored) || stored === LENS_NONE ? stored : 'type';
     } catch {
       return 'type';
     }
@@ -33,7 +34,7 @@ export function useRackLens(racks, cellarId) {
   // Empty/disabled slots and non-matching bottles dim while searching so
   // matches pop; the lens picks the fill for filled slots.
   const getSlotStyle = useMemo(() => {
-    if (lens === 'type' && !searchActive) return null;
+    if ((lens === 'type' || lens === LENS_NONE) && !searchActive) return null;
     return (slot) => {
       const bottle = slot?.bottle;
       const style = bottle ? getLensStyle(lens, bottle) : null;
