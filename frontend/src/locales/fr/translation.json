@@ -1897,7 +1897,10 @@
       "shelfCount": "Tablettes",
       "spanHint": "Un module peut s'étendre sur le mur vide à côté ou en dessous.",
       "tooMany": "Ce mur contiendrait {{n}} bouteilles. Un casier peut en contenir au plus {{max}} : réduisez un module ou retirez-en un."
-    }
+    },
+    "disabledSlotLabel": "Emplacement désactivé {{position}}",
+    "rackLabel": "Casier : {{name}}",
+    "rackMapLabel": "Plan : {{name}}"
   },
   "nfc": {
     "linkTitle": "Lier un tag NFC",
@@ -2470,7 +2473,16 @@
       },
       "pendingRegion": "Nouvelle — non vérifiée",
       "pendingRegionTitle": "Cette région a été créée automatiquement par un utilisateur qui ajoutait un vin et n'a pas été vérifiée par un administrateur",
-      "approveRegion": "Approuver"
+      "approveRegion": "Approuver",
+      "agingNotesPlaceholder": "Notes facultatives sur les règles d'élevage",
+      "characteristicsPlaceholder": "Tannique, Corsé, Fruits noirs",
+      "countryDescriptionPlaceholder": "Rédigez une description soignée de la culture viticole de ce pays. Au moins 100 mots uniques pour le référencement.",
+      "descriptionLabel": "Description",
+      "descriptionPublicOn": "(affichée publiquement sur {{path}})",
+      "grapeDescriptionPlaceholder": "Rédigez une description soignée de ce cépage. Au moins 100 mots uniques pour le référencement.",
+      "prestigeLevelPlaceholder": "Premier Cru, Grand Cru...",
+      "regionDescriptionPlaceholder": "Rédigez une description soignée de cette région viticole. Au moins 100 mots uniques pour le référencement.",
+      "stylesPlaceholder": "Rouge, Blanc, Rosé"
     },
     "wines": {
       "title": "Admin : bibliothèque des vins",
@@ -2586,7 +2598,8 @@
       "reindexSearch": "Réindexer la recherche",
       "reindexSearchTitle": "Reconstruire les index de recherche à partir de la base de données — nécessaire après la restauration d'une sauvegarde, ou dès que les résultats de recherche semblent obsolètes",
       "reindexDone": "Recherche réindexée ({{winesMs}} ms vins, {{bottlesMs}} ms bouteilles)",
-      "reindexFailed": "Échec de la réindexation"
+      "reindexFailed": "Échec de la réindexation",
+      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins"
     },
     "images": {
       "title": "Admin : validation des images",
@@ -2657,7 +2670,10 @@
       "private": "privée",
       "visibilityLabel": "Visibilité :",
       "visibilityPublic": "Publique",
-      "visibilityPrivate": "Auteur de l'envoi uniquement"
+      "visibilityPrivate": "Auteur de l'envoi uniquement",
+      "altBottle": "Bouteille",
+      "altOriginal": "Original",
+      "altProcessed": "Traitée"
     },
     "audit": {
       "page": "Page {{current}} sur {{total}}"
@@ -3312,7 +3328,25 @@
       "languageSummary": "Langue : {{language}}",
       "translationOf": "Traduction de",
       "translationOfNone": "Aucune : c'est l'original",
-      "translationHint": "Une traduction n'apparaît pas dans la liste du blog : son original renvoie vers elle, et les moteurs de recherche la montrent aux personnes qui cherchent dans sa langue. Elle n'apparaît jamais comme un nouvel article dans l'application."
+      "translationHint": "Une traduction n'apparaît pas dans la liste du blog : son original renvoie vers elle, et les moteurs de recherche la montrent aux personnes qui cherchent dans sa langue. Elle n'apparaît jamais comme un nouvel article dans l'application.",
+      "coverPreviewAlt": "Aperçu de l'image de couverture",
+      "toolbar": {
+        "addImage": "Ajouter une image",
+        "addLink": "Ajouter un lien",
+        "addVideo": "Ajouter une vidéo YouTube",
+        "alignCenter": "Centrer",
+        "alignLeft": "Aligner à gauche",
+        "bold": "Gras",
+        "heading2": "Titre 2",
+        "heading3": "Titre 3",
+        "horizontalRule": "Ligne horizontale",
+        "italic": "Italique",
+        "quote": "Citation",
+        "redo": "Rétablir",
+        "removeLink": "Supprimer le lien",
+        "underline": "Souligné",
+        "undo": "Annuler"
+      }
     },
     "searchResults_one": "{{count}} article correspondant à « {{query}} »",
     "searchResults_other": "{{count}} articles correspondant à « {{query}} »",
@@ -3680,7 +3714,8 @@
     "typicalGrapes": "Cépages typiques",
     "regions": "Régions",
     "prev": "← Préc.",
-    "next": "Suiv. →"
+    "next": "Suiv. →",
+    "seoTitle": "{{name}} : vins — Cellarion"
   },
   "statsCard": {
     "title": "Votre carte de cave",
