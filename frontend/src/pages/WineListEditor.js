@@ -921,7 +921,7 @@ function WineListEditor() {
             {branding.logoUrl && (
               <img
                 src={logoSrc}
-                alt="Logo"
+                alt={t('wineLists.logo', 'Logo')}
                 className="wle-logo-preview"
               />
             )}

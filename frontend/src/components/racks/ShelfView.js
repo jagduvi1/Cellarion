@@ -337,7 +337,7 @@ function BottleOval({ cx, cy, neck = false, sideways = false, slot, position, di
         role="button"
         tabIndex={0}
         className="shelf-view-bottle disabled"
-        aria-label={`Disabled slot ${position}`}
+        aria-label={t('racks.disabledSlotLabel', 'Disabled slot {{position}}', { position })}
         style={{ cursor: 'default', ...dimStyle }}
       >
         <ellipse
