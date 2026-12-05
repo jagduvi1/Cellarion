@@ -16,7 +16,7 @@
   padding: 6px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.95rem;
+  font-size: var(--font-size-300);
   background: var(--color-input-bg);
   color: var(--color-text);
 }
@@ -27,7 +27,7 @@
 }
 
 .rating-input__suffix {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   min-width: 28px;
 }
@@ -36,7 +36,7 @@
 .rating-stars-preview {
   position: relative;
   display: inline-block;
-  font-size: 1.2rem;
+  font-size: 1.2rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   user-select: none;
 }
@@ -59,7 +59,7 @@
   padding: 5px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   background: var(--color-input-bg);
   color: var(--color-text);
   cursor: pointer;
@@ -71,6 +71,6 @@
 }
 
 .rating-input__hint {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
