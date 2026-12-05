@@ -191,7 +191,9 @@
 }
 
 .bd-mobile-action-btn {
-  flex: 1;
+  /* min-width: 0 lets the buttons give way, so the row always fits the bar */
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -238,13 +240,16 @@
 }
 
 /* On mobile the ⋮ is a narrow, label-less button (its aria-label names it),
-   so the labelled buttons beside it keep the room and stay on one line */
+   so the labelled buttons beside it keep the room and stay on one line. Its
+   width sits on the wrapper, and every button in the bar may shrink, so the
+   ⋮ stays on screen in WebKit too (iPhone browsers). */
 .bd-overflow-wrap--mobile {
-  flex: 0 0 auto;
+  flex: 0 1 48px;
+  min-width: 0;
   display: flex;
 }
 .bd-overflow-wrap--mobile .bd-mobile-action-more {
-  flex: 0 0 48px;
+  flex: 1 1 auto;
   padding: 0;
 }
 .bd-overflow-wrap--mobile .bd-overflow-menu {
