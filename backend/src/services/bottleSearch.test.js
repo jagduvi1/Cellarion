@@ -269,6 +269,19 @@ describe('ranking', () => {
     expect(idsOf(res).slice(6).sort()).toEqual([206, 207, 208]);
     expect(idsOf(await search('', { sort: '-vintage' }))).toEqual([206, 207, 208, 209, 205, 204, 201, 203, 202]);
   });
+
+  test('producer sorts by producer, then wine, then vintage; Z–A turns only the producers around', async () => {
+    // Brezza, Château Margaux (2010, 2015), Château Palmer, La Rioja Alta (two
+    // NV), Quinta do Noval, William Fèvre; the bottle with no wine last.
+    expect(idsOf(await search('', { sort: 'producer' }))).toEqual([204, 202, 201, 203, 207, 208, 206, 205, 209]);
+    expect(idsOf(await search('', { sort: '-producer' }))).toEqual([205, 206, 207, 208, 203, 202, 201, 204, 209]);
+  });
+
+  test('with words typed, relevance comes first and the producer order settles ties', async () => {
+    // Both Margaux bottles match in the name; Palmer only in the appellation.
+    expect(idsOf(await search('margaux', { sort: 'producer' }))).toEqual([202, 201, 203]);
+    expect(idsOf(await search('margaux', { sort: '-producer' }))).toEqual([202, 201, 203]);
+  });
 });
 
 describe('filters', () => {

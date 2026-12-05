@@ -761,3 +761,64 @@ describe('a query parameter that is not one plain value', () => {
     expect(opts.countryId).toBeUndefined();
   });
 });
+
+// ── Sort by producer ─────────────────────────────
+// Producer A–Z: producer, then the wine, then the vintage (utils/producerOrder);
+// Z–A turns only the producers around. No search here, so the route sorts the
+// list itself, on the single-cellar page and the "all my cellars" view alike.
+describe('?sort=producer — the list sorted by producer, then wine, then vintage', () => {
+  const B4 = '64b0000000000000000000b4';
+  const B5 = '64b0000000000000000000b5';
+  const B6 = '64b0000000000000000000b6';
+  const wine = (n, producer, name) => ({ _id: `64b0000000000000000000f${n}`, producer, name });
+  const savedList = [...LIST];
+  const savedRows = { ...ROWS };
+  beforeEach(() => {
+    const rows = [
+      bottleRow(B1, { wineDefinition: wine(1, 'Ridge', 'Monte Bello'), vintage: '2016' }),
+      bottleRow(B2, { wineDefinition: wine(2, 'Ridge', 'Geyserville'), vintage: '2018' }),
+      bottleRow(B3, { wineDefinition: wine(3, 'Château Musar', 'Château Musar'), vintage: '2001' }),
+      bottleRow(B4, { wineDefinition: wine(2, 'Ridge', 'Geyserville'), vintage: '2016' }),
+      // Still waiting for its wine: sorted by the producer its request names.
+      bottleRow(B5, { pendingWineRequest: { producer: 'Domaine Tempier', wineName: 'Bandol' } }),
+      bottleRow(B6),
+    ];
+    LIST.splice(0, LIST.length, ...rows);
+    for (const r of rows) ROWS[r._id] = r;
+  });
+  afterAll(() => {
+    LIST.splice(0, LIST.length, ...savedList);
+    for (const id of [B4, B5, B6]) delete ROWS[id];
+    Object.assign(ROWS, savedRows);
+  });
+
+  const A_TO_Z = [B3, B5, B4, B2, B1, B6];
+  const Z_TO_A = [B4, B2, B1, B5, B3, B6];
+
+  test('one cellar, A–Z and Z–A; a bottle with no producer comes last', async () => {
+    const az = await request(`/api/cellars/${CELLAR_ID}?sort=producer`);
+    expect(az.status).toBe(200);
+    expect(idsOf(az.body.bottles.items)).toEqual(A_TO_Z);
+    const za = await request(`/api/cellars/${CELLAR_ID}?sort=-producer`);
+    expect(idsOf(za.body.bottles.items)).toEqual(Z_TO_A);
+  });
+
+  test('grouped, the cards keep the producer order', async () => {
+    const { body } = await request(`/api/cellars/${CELLAR_ID}?group=1&sort=producer`);
+    expect(body.bottles.items.map((g) => idsOf(g.bottles))).toEqual(A_TO_Z.map((id) => [id]));
+  });
+
+  test('the "all my cellars" view sorts the same way', async () => {
+    const az = await request(`/api/cellars/multi/bottles?cellars=${CELLAR_ID}&sort=producer`);
+    expect(idsOf(az.body.bottles.items)).toEqual(A_TO_Z);
+    const za = await request(`/api/cellars/multi/bottles?cellars=${CELLAR_ID}&sort=-producer`);
+    expect(idsOf(za.body.bottles.items)).toEqual(Z_TO_A);
+  });
+
+  test('with a search, the multi view re-sorts every hit itself, as it does for name', async () => {
+    bottleSearch.searchBottles.mockResolvedValue(FOUND([B6, B1, B2, B3, B4, B5]));
+    const { body } = await request(`/api/cellars/multi/bottles?cellars=${CELLAR_ID}&search=m&sort=producer`);
+    expect(loads[0].ids).toEqual([B6, B1, B2, B3, B4, B5]);
+    expect(idsOf(body.bottles.items)).toEqual(A_TO_Z);
+  });
+});

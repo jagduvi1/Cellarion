@@ -1112,6 +1112,8 @@
     "sortOldest": "Oldest First",
     "sortNameAZ": "Name A-Z",
     "sortNameZA": "Name Z-A",
+    "sortProducerAZ": "Producer A-Z",
+    "sortProducerZA": "Producer Z-A",
     "sortVintageOld": "Vintage (Old→New)",
     "sortVintageNew": "Vintage (New→Old)",
     "sortPriceLow": "Price (Low→High)",

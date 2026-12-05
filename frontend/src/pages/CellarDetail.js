@@ -935,6 +935,8 @@ function CellarDetail() {
                     <option value="createdAt">{t('cellarDetail.sortOldest')}</option>
                     <option value="name">{t('cellarDetail.sortNameAZ')}</option>
                     <option value="-name">{t('cellarDetail.sortNameZA')}</option>
+                    <option value="producer">{t('cellarDetail.sortProducerAZ')}</option>
+                    <option value="-producer">{t('cellarDetail.sortProducerZA')}</option>
                     <option value="vintage">{t('cellarDetail.sortVintageOld')}</option>
                     <option value="-vintage">{t('cellarDetail.sortVintageNew')}</option>
                     <option value="price">{t('cellarDetail.sortPriceLow')}</option>

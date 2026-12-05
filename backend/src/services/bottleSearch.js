@@ -39,6 +39,7 @@ const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { grapeSearchNames } = require('../utils/grapeDisplay');
+const { PRODUCER_SORT, producerOrderKey, compareProducerOrder } = require('../utils/producerOrder');
 const { publishedValuesForBottles } = require('./registryDataOps');
 const { listForBottles } = require('./personalData');
 const { loadTerms } = require('./sweetnessOps');
@@ -52,7 +53,8 @@ const FACETS = ['type', 'countryName', 'regionName', 'appellation', 'vintage', '
 // 'other' = the non-wine category (WineDefinition.nonWine): a cider in the
 // cellar is filtered and counted as Other, never as the type it was typed with.
 const VALID_TYPES = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified', 'other'];
-const SORT_FIELDS = { name: 'wineName', createdAt: 'createdAt', vintage: 'vintage', price: 'price', rating: 'rating' };
+// The producer order is producer, wine name and vintage together (utils/producerOrder).
+const SORT_FIELDS = { name: 'wineName', createdAt: 'createdAt', vintage: 'vintage', price: 'price', rating: 'rating', [PRODUCER_SORT]: PRODUCER_SORT };
 
 const MAX_QUERY_WORDS = 10;      // Meilisearch read at most ten query words too
 // Bounds on the matching work one request can ask for:
@@ -439,11 +441,18 @@ function compareSortKeys(a, b) {
   return a.str < b.str ? -1 : a.str > b.str ? 1 : 0;
 }
 
+// The requested sort: the field, its direction, how to read a document's key
+// for it and how to compare two keys.
 function parseSort(sort) {
   if (!sort || typeof sort !== 'string') return null;
   const desc = sort.startsWith('-');
   const field = SORT_FIELDS[desc ? sort.slice(1) : sort];
-  return field ? { field, dir: desc ? -1 : 1 } : null;
+  if (!field) return null;
+  const dir = desc ? -1 : 1;
+  if (field === PRODUCER_SORT) {
+    return { field, dir, keyOf: (doc) => producerOrderKey(doc.values), compare: (a, b) => compareProducerOrder(a, b, dir) };
+  }
+  return { field, dir, keyOf: (doc) => sortKey(doc.sort[field]), compare: (a, b) => compareSortKeys(a, b) * dir };
 }
 
 /**
@@ -460,7 +469,7 @@ function compareHits(a, b, order) {
     if (r) return r;
   }
   if (order) {
-    const s = compareSortKeys(a.key, b.key) * order.dir;
+    const s = order.compare(a.key, b.key);
     if (s) return s;
   }
   if (a.rank && b.rank) return (a.rank.position - b.rank.position) || (a.rank.exactness - b.rank.exactness);
@@ -824,7 +833,7 @@ function emptyResult() {
  * @param {string} [opts.vintage] comma-separated vintages
  * @param {string} [opts.sweetnessCategory] comma-separated sweetness categories
  *   (dry, off-dry, medium-sweet, sweet) and "not-stated" (services/sweetnessCategory)
- * @param {string} [opts.sort] name | createdAt | vintage | price | rating, '-' for descending
+ * @param {string} [opts.sort] name | producer | createdAt | vintage | price | rating, '-' for descending
  * @param {number} [opts.limit=30]
  * @param {number} [opts.offset=0]
  * @param {boolean} [opts.withFacets=true] count the facets; false skips them
@@ -896,7 +905,7 @@ async function searchBottles(query, {
   }
 
   const order = parseSort(sort);
-  const keyed = hits.map((h) => ({ ...h, key: order ? sortKey(h.doc.sort[order.field]) : null }));
+  const keyed = hits.map((h) => ({ ...h, key: order ? order.keyOf(h.doc) : null }));
   keyed.sort((a, b) => compareHits(a, b, order) || (a.doc.id < b.doc.id ? -1 : a.doc.id > b.doc.id ? 1 : 0));
 
   const start = Math.max(0, Number(offset) || 0);

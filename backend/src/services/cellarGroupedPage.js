@@ -1,6 +1,6 @@
 // The grouped cellar page: identical bottles (same wine, vintage and size)
 // shown as one card. loadGroupedBottlePage groups and pages inside MongoDB
-// for the unfiltered page; the name and quantity orders are what the
+// for the unfiltered page; the name, producer and quantity orders are what the
 // filtered and searched lists in routes/cellars.js sort their groups with
 // (GET /api/cellars/:id and GET /api/cellars/multi/bottles).
 
@@ -8,6 +8,7 @@ const mongoose = require('mongoose');
 const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
 const { NOT_IN_CELLAR_STATUSES, WINE_POPULATE_LIST } = require('../config/constants');
+const { producerOrderKey, compareProducerOrder } = require('../utils/producerOrder');
 
 // Group key parts default like the JS grouping path: missing/empty vintage →
 // 'NV', missing/empty bottleSize → '750ml'. $ifNull alone misses empty strings.
@@ -32,6 +33,16 @@ const byWineName = (a, b) => {
   const bv = wineSortName(b);
   return av < bv ? -1 : av > bv ? 1 : 0;
 };
+// Producer A–Z (dir 1) or Z–A (dir -1), in place: utils/producerOrder. A
+// bottle still waiting for its wine sorts by the producer its request names.
+function sortBottlesByProducer(bottles, dir) {
+  const keys = new Map(bottles.map((b) => [b, producerOrderKey({
+    producer: b.wineDefinition?.producer || b.pendingWineRequest?.producer,
+    wineName: b.wineDefinition?.name || b.pendingWineRequest?.wineName,
+    vintage: b.vintage,
+  })]));
+  return bottles.sort((a, b) => compareProducerOrder(keys.get(a), keys.get(b), dir));
+}
 // Stable: groups holding as many keep the order their bottles came in.
 function sortGroupsByQuantity(groups, sortDir) {
   return groups.sort((a, b) => sortDir * (a.bottles.length - b.bottles.length));
@@ -150,6 +161,7 @@ async function loadGroupedBottlePage({ cellarId, excludeSet, onlyIds = null, sor
 module.exports = {
   QUANTITY_SORT,
   byWineName,
+  sortBottlesByProducer,
   sortGroupsByQuantity,
   loadGroupedBottlePage,
 };

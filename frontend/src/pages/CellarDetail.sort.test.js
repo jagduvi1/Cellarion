@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import CellarDetail from './CellarDetail';
+import { CELLAR_SORTS } from '../utils/cellarSort';
 
 // The cellar page opens in the sort the user picked last, on any cellar,
 // rather than going back to newest first on every visit. The choice is saved
@@ -113,4 +114,14 @@ test('nothing remembered, or a value the page no longer offers, opens newest fir
   auth.user = { id: 'u1', preferences: {} };
   renderAt('/cellars/c1');
   expect(sortSelect()).toHaveValue('-createdAt');
+});
+
+test('the menu offers exactly the orders that can be remembered, Producer A–Z and Z–A among them', async () => {
+  renderAt('/cellars/c1');
+  const offered = [...sortSelect().querySelectorAll('option')].map((o) => o.value);
+  expect([...offered].sort()).toEqual([...CELLAR_SORTS].sort());
+
+  fireEvent.change(sortSelect(), { target: { value: '-producer' } });
+  expect(auth.updatePreferences).toHaveBeenCalledWith({ cellarSort: '-producer' });
+  await waitFor(() => expect(lastBottleQuery().get('sort')).toBe('-producer'));
 });
