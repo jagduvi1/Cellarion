@@ -1137,7 +1137,9 @@
     "listView": "Vue en liste",
     "sweetnessLabel": "Sucrosité",
     "sweetnessNotStated": "Non indiquée",
-    "sweetnessNotStatedChip": "Sucrosité non indiquée"
+    "sweetnessNotStatedChip": "Sucrosité non indiquée",
+    "sortProducerAZ": "Producteur A-Z",
+    "sortProducerZA": "Producteur Z-A"
   },
   "addBottle": {
     "title": "Ajouter une bouteille",

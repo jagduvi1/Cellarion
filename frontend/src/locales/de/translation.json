@@ -1117,7 +1117,9 @@
     "listView": "Listenansicht",
     "sweetnessLabel": "Süße",
     "sweetnessNotStated": "Nicht angegeben",
-    "sweetnessNotStatedChip": "Süße nicht angegeben"
+    "sweetnessNotStatedChip": "Süße nicht angegeben",
+    "sortProducerAZ": "Erzeuger A-Z",
+    "sortProducerZA": "Erzeuger Z-A"
   },
   "addBottle": {
     "title": "Flasche hinzufügen",

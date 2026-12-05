@@ -1117,7 +1117,9 @@
     "listView": "Listvy",
     "sweetnessLabel": "Sötma",
     "sweetnessNotStated": "Inte angiven",
-    "sweetnessNotStatedChip": "Sötma inte angiven"
+    "sweetnessNotStatedChip": "Sötma inte angiven",
+    "sortProducerAZ": "Producent A–Ö",
+    "sortProducerZA": "Producent Ö–A"
   },
   "addBottle": {
     "title": "Lägg till flaska",
