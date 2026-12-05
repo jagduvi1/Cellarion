@@ -293,13 +293,14 @@ h1 {
 }
 
 h2 {
-  font-size: 1.35rem;
-  font-weight: 600;
+  font: var(--text-h2);
   margin: 0 0 1rem 0;
 }
 
+/* h3 keeps the heading family: it heads a block inside a section, and is
+   sized one step under h2. */
 h3 {
-  font-size: 1.1rem;
+  font-size: var(--font-size-400);
   font-weight: 600;
   margin: 0 0 0.5rem 0;
 }
@@ -401,10 +402,10 @@ a:hover {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
+  min-height: 44px;
   margin-bottom: 0.75rem;
-  font-size: 0.9rem;
-  font-weight: 500;
+  font: var(--text-ui);
   padding: 0.25rem 0;
   transition: color var(--transition-fast);
 }
@@ -438,7 +439,7 @@ a:hover {
 .producer {
   color: var(--color-text-secondary);
   margin: 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 /* ── Filters bar ── */
