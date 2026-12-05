@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { convertAmountHistorical } from '../../utils/currency';
 import { calculatePriceChange } from '../../utils/priceHistoryUtils';
 import timeAgo from '../../utils/timeAgo';
-import { formatPrice } from '../../utils/appLocale';
+import { formatNumber, formatPrice } from '../../utils/appLocale';
 
 function PriceHistoryTimeline({ history, rates, userCurrency }) {
   const { t } = useTranslation();
@@ -35,7 +35,7 @@ function PriceHistoryTimeline({ history, rates, userCurrency }) {
         )}
         {change && (
           <span className={`bd-price-change bd-price-change--${change.up ? 'up' : 'down'}`}>
-            {change.up ? '\u2191' : '\u2193'} {Math.abs(change.diff).toFixed(2)} ({change.up ? '+' : ''}{change.pct}%)
+            {change.up ? '\u2191' : '\u2193'} {formatPrice(Math.abs(change.diff))} ({change.up ? '+' : ''}{formatNumber(Number(change.pct), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)
           </span>
         )}
       </div>
