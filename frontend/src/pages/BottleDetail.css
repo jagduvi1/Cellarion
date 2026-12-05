@@ -74,8 +74,7 @@
   border: none;
   background: transparent;
   color: var(--color-text);
-  font-size: 0.9rem;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   text-align: left;
   text-decoration: none;
   border-radius: var(--radius-sm);
@@ -118,9 +117,7 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.8rem;
-  font-size: 0.85rem;
-  font-weight: 500;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   color: var(--color-text);
   background: var(--color-surface-raised, rgba(127, 127, 127, 0.08));
   border: 1px solid var(--color-border);
@@ -145,12 +142,12 @@
 }
 
 .bd-restore-hint {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 .bd-restore-error {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-danger, #b3392f);
 }
 
@@ -164,7 +161,7 @@
   background: none;
   border: none;
   padding: 0.25rem 0.5rem;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted, #888);
   cursor: pointer;
   text-decoration: underline;
@@ -200,9 +197,7 @@
   gap: 0.4rem;
   padding: 0.65rem 0.75rem;
   border-radius: var(--radius-sm);
-  font-size: 0.88rem;
-  font-weight: 500;
-  font-family: var(--font-body);
+  font: var(--text-ui);
   border: none;
   cursor: pointer;
   min-height: 44px;
@@ -325,7 +320,7 @@
   right: 0;
   background: rgba(0,0,0,0.78);
   color: var(--color-text-secondary);
-  font-size: 0.6rem;
+  font: var(--text-caption);
   text-align: center;
   padding: 2px 4px;
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
@@ -340,7 +335,7 @@
 }
 
 .bd-pending-badge {
-  font-size: 0.65rem;
+  font: var(--text-badge);
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.12);
   border: 1px solid rgba(154, 148, 132, 0.25);
@@ -385,7 +380,7 @@
   background: none;
   border: none;
   color: var(--color-text-muted);
-  font-size: 1.05rem;
+  font-size: 1.05rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -402,24 +397,23 @@
 }
 
 .bd-contribute__icon {
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   flex-shrink: 0;
   margin-top: 1px;
 }
 
 .bd-contribute__title {
   display: block;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-accent);
   margin-bottom: 0.2rem;
 }
 
 .bd-contribute__msg {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0;
-  line-height: 1.45;
 }
 
 .bd-contribute__action {
@@ -428,7 +422,7 @@
   border: 1px solid rgba(154, 148, 132, 0.35);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font: var(--text-ui);
   padding: 0.2rem 0.65rem;
   cursor: pointer;
   text-decoration: none;
@@ -452,15 +446,14 @@
 }
 
 .bd-wine-meta h1 {
-  font-size: 1.4rem;
+  font: var(--text-h1);
   margin: 0 0 0.35rem 0;
   color: var(--color-text);
-  line-height: 1.3;
 }
 
 .bd-producer {
   color: var(--color-text-muted);
-  font-size: 0.95rem;
+  font: var(--text-meta);
   margin: 0 0 0.5rem 0;
 }
 
@@ -473,8 +466,7 @@
   display: inline-block;
   padding: 0.15rem 0.6rem;
   border-radius: 10px;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font: var(--text-badge);
   text-transform: uppercase;
 }
 .wine-type-pill.red      { background: var(--wine-red); color: var(--color-danger); }
@@ -552,22 +544,20 @@
 }
 
 .bd-detail-label {
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.06em;
 }
 
 .bd-detail-value {
-  font-size: 1rem;
+  font: var(--text-body);
   color: var(--color-text);
 }
 
 .bd-detail-converted {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-weight: 400;
   display: block;
   margin-top: 0.1rem;
 }
@@ -587,11 +577,10 @@
 
 .bd-section-label {
   display: block;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.06em;
   margin-bottom: 0.4rem;
 }
 
@@ -607,12 +596,12 @@
 }
 
 .bd-drink-dates {
-  font-size: 0.95rem;
+  font: var(--text-body);
   color: var(--color-text);
 }
 
 .bd-no-dates {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-input-placeholder);
   font-style: italic;
 }
@@ -622,8 +611,7 @@
   display: inline-block;
   padding: 2px 10px;
   border-radius: 10px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
 }
 .drink-status-badge.overdue  { background: var(--drink-overdue-bg); color: var(--drink-overdue-text); border: 1px solid var(--drink-overdue-border); }
 .drink-status-badge.soon     { background: var(--drink-soon-bg); color: var(--drink-soon-text); border: 1px solid var(--drink-soon-border); }
@@ -634,7 +622,7 @@
 .bd-rack-link {
   color: var(--color-accent);
   text-decoration: none;
-  font-size: 0.9rem;
+  font: var(--text-ui);
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -648,9 +636,8 @@
 .bd-notes {
   margin: 0;
   color: var(--color-text-secondary);
+  font: var(--text-body);
   font-style: italic;
-  line-height: 1.6;
-  font-size: 0.95rem;
 }
 
 /* ── Purchase info ── */
@@ -658,7 +645,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -678,7 +665,7 @@
   align-items: flex-start;
   border-radius: 8px;
   padding: 0.85rem 1rem;
-  font-size: 0.88rem;
+  font: var(--text-meta);
 }
 
 .bd-price-evolution--locked {
@@ -687,7 +674,7 @@
 }
 
 .bd-price-evolution__icon {
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   flex-shrink: 0;
   margin-top: 0.05rem;
 }
@@ -719,14 +706,13 @@
 }
 
 .bd-price-latest__amount {
-  font-size: 1.35rem;
-  font-weight: 600;
+  font: var(--text-title);
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
 
 .bd-price-change {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   font-weight: 600;
   padding: 0.1rem 0.45rem;
   border-radius: 4px;
@@ -736,13 +722,12 @@
 .bd-price-change--down { background: rgba(224,112,96,0.15);  color: var(--color-danger); }
 
 .bd-price-converted {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-weight: 400;
 }
 
 .bd-price-latest__meta {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-bottom: 0.65rem;
 }
@@ -765,7 +750,7 @@
   flex-wrap: wrap;
   padding: 0.45rem 0.75rem;
   border-bottom: 1px solid var(--color-surface);
-  font-size: 0.82rem;
+  font: var(--text-meta);
 }
 
 .bd-price-entry:last-child {
@@ -780,7 +765,7 @@
 
 .bd-price-entry__converted {
   color: var(--color-text-muted);
-  font-size: 0.77rem;
+  font: var(--text-caption);
 }
 
 .bd-price-entry__date {
@@ -790,8 +775,8 @@
 
 .bd-price-entry__source {
   color: var(--color-text-muted);
+  font: var(--text-caption);
   font-style: italic;
-  font-size: 0.77rem;
 }
 
 /* Report wine */
@@ -803,7 +788,7 @@
 .btn-report-wine {
   background: none;
   border: none;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   cursor: pointer;
   padding: 0;
@@ -849,7 +834,7 @@
 
 .sublabel {
   display: block;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text-secondary);
   margin-bottom: 0.35rem;
@@ -860,7 +845,7 @@
    backdrop's blur/opacity depend on CSS bundle order) */
 .modal-wine-name {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 1.25rem 0;
   font-style: italic;
 }
@@ -879,7 +864,7 @@
 }
 
 .bd-maturity-note {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   font-style: italic;
 }
@@ -904,9 +889,8 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  font-size: 0.82rem;
+  font: var(--text-ui);
   color: var(--color-text-muted);
-  font-family: inherit;
 }
 
 .bd-somm-notes-btn:hover {
@@ -926,14 +910,13 @@
 
 .bd-maturity-notes {
   margin: 0;
-  font-size: 0.88rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   font-style: italic;
-  line-height: 1.5;
 }
 
 .bd-maturity-attribution {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
 }
 
@@ -953,7 +936,7 @@
   gap: 0.6rem;
   padding: 0.55rem 0.85rem;
   border-bottom: 1px solid var(--color-surface);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   opacity: 0.55;
   transition: opacity 0.15s;
 }
@@ -986,13 +969,13 @@
 
 .bd-maturity-phase-range {
   color: var(--color-text-secondary);
-  font-size: 0.82rem;
+  font: var(--text-meta);
   font-variant-numeric: tabular-nums;
 }
 
 .bd-maturity-phase-yrs {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font: var(--text-caption);
   min-width: 60px;
   text-align: right;
 }
@@ -1002,8 +985,7 @@
   display: inline-block;
   padding: 2px 10px;
   border-radius: 10px;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font: var(--text-badge);
 }
 
 .maturity-badge--not-ready { background: var(--color-info-bg); color: var(--color-info); border: 1px solid var(--color-info-border); }
@@ -1027,10 +1009,9 @@
   display: inline-block;
   padding: 1px 8px;
   border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   background: var(--color-surface-raised);
   color: var(--color-text-muted);
   border: 1px dashed var(--color-border);
@@ -1038,7 +1019,7 @@
 
 .bd-personal-window-years {
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
 
 /* The way to a window of one's own: a line under the sommelier's window. */
@@ -1061,8 +1042,7 @@
 /* Self-contained (BottleCard.css may not be loaded on a deep link here). */
 .bd-reservation .reserved-badge {
   display: inline-block;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font: var(--text-badge);
   padding: 1px 8px;
   border-radius: var(--radius-full);
   background: var(--color-warning-bg);
@@ -1072,7 +1052,7 @@
 
 .bd-reservation-hint {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font: var(--text-caption);
 }
 
 /* ── Bottle edit image upload ── */
@@ -1083,20 +1063,19 @@
 }
 
 .bd-label-optional {
-  font-weight: 400;
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85em;
 }
 
 .bd-image-default-hint {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0 0 0.5rem;
 }
 
 .bd-image-status--done {
   margin-top: 0.5rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-primary);
 }
 
@@ -1133,7 +1112,7 @@
   border: none;
   background: var(--color-danger-bg);
   color: var(--color-danger);
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   display: flex;
@@ -1152,9 +1131,8 @@
   gap: 0.4rem;
   margin-top: 0.6rem;
   margin-bottom: 0;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  line-height: 1.4;
 }
 
 /* ── Mobile ── */
@@ -1208,18 +1186,16 @@
 
 .bd-reviews__header h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font: var(--text-h2);
 }
 
 .bd-reviews__avg {
-  font-size: 1.1rem;
-  font-weight: 700;
+  font: var(--text-title);
   color: var(--color-text);
 }
 
 .bd-reviews__count {
-  font-size: 0.85rem;
-  font-weight: 400;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   margin-left: 0.25rem;
 }
@@ -1227,7 +1203,7 @@
 .bd-reviews__empty {
   color: var(--color-text-secondary);
   margin: 0 0 1rem;
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 .bd-reviews__filters {
@@ -1237,7 +1213,7 @@
 }
 
 .bd-reviews__filter-select {
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -1255,7 +1231,7 @@
 }
 
 .bd-reviews__page-info {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -1276,17 +1252,17 @@
 }
 
 .bd-consumed__icon {
-  font-size: 1.25rem;
+  font-size: 1.25rem; /* type-scale: exception: icon glyph */
 }
 
 .bd-consumed__reason {
+  font: var(--text-body);
   font-weight: 600;
-  font-size: 1rem;
   color: var(--color-text);
 }
 
 .bd-consumed__date {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin-left: auto;
 }
@@ -1300,9 +1276,9 @@
 
 .bd-consumed__note {
   margin: 0.75rem 0 0;
-  font-style: italic;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font: var(--text-meta);
+  font-style: italic;
 }
 
 .bd-consumed__rating-row {
@@ -1315,7 +1291,7 @@
   border: none;
   background: transparent;
   color: var(--color-primary);
-  font-size: 0.8rem;
+  font: var(--text-ui);
   cursor: pointer;
   padding: 0.2rem 0.4rem;
 }
@@ -1331,7 +1307,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-primary);
-  font-size: 0.85rem;
+  font: var(--text-ui);
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -1360,7 +1336,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-input-bg);
   color: var(--color-text);
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
   font-family: inherit;
   resize: vertical;
 }
@@ -1373,7 +1349,7 @@
 
 .bd-consumed__error {
   color: var(--color-danger);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   margin: 0;
 }
 
@@ -1390,7 +1366,7 @@
   gap: 0.4rem;
   margin-top: 0.75rem;
   padding: 0.35rem 0.75rem;
-  font-size: 0.82rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text-muted);
   background: var(--color-surface-raised);
@@ -1408,32 +1384,31 @@
   border-color: var(--color-primary);
 }
 .price-tracking-trigger__icon {
-  font-size: 0.95rem;
+  font-size: 0.95rem; /* type-scale: exception: icon glyph */
   line-height: 1;
 }
 
 /* Body of the price-tracking popup */
 .price-tracking-modal__label {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.95rem;
   color: var(--color-text);
 }
 .price-tracking-modal__hint {
   margin-top: 0.5rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  line-height: 1.45;
 }
 .price-tracking-modal__count {
   margin-top: 0.5rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   font-style: italic;
 }
 .price-tracking-modal__error {
   margin-top: 0.6rem;
   color: var(--color-danger, #b00);
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
 
 /* ── AI tasting profile ── */
@@ -1450,14 +1425,12 @@
 
 .bd-ai-profile__header h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font: var(--text-h2);
   color: var(--color-text);
-  font-family: var(--font-heading);
 }
 
 .bd-ai-tag {
-  font-size: 0.65rem;
-  font-weight: 700;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.12rem 0.45rem;
@@ -1478,8 +1451,7 @@
 }
 .bd-ai-group-label {
   display: block;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted, #888);
@@ -1492,7 +1464,7 @@
 }
 
 .bd-ai-chip {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   padding: 0.2rem 0.6rem;
   border-radius: var(--radius-full);
   background: var(--color-surface-raised, #f3f3f3);
@@ -1509,8 +1481,7 @@
 }
 
 .bd-ai-prose {
-  font-size: 0.92rem;
-  line-height: 1.6;
+  font: var(--text-body);
   color: var(--color-text);
 }
 
@@ -1520,7 +1491,7 @@
 
 .bd-ai-pairings {
   margin-top: 0.85rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -1539,8 +1510,7 @@
   border-top: 1px solid var(--color-border-light, var(--color-border, #eee));
 }
 .bottle-journey-title {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted, #999);
@@ -1558,14 +1528,13 @@
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font: var(--text-meta);
 }
-.bottle-journey-icon { font-size: 0.78rem; opacity: 0.7; flex-shrink: 0; }
+.bottle-journey-icon { font-size: 0.78rem; /* type-scale: exception: icon glyph */ opacity: 0.7; flex-shrink: 0; }
 .bottle-journey-text { color: var(--color-text-secondary, #666); }
 .bottle-journey-date {
   margin-left: auto;
-  font-size: 0.74rem;
+  font: var(--text-caption);
   color: var(--color-text-muted, #999);
   white-space: nowrap;
 }
@@ -1625,16 +1594,16 @@
 }
 .bd-on-order.is-late { border-left-color: var(--color-warning); }
 .bd-on-order-text { flex: 1; min-width: 14rem; display: flex; flex-direction: column; gap: 0.15rem; }
-.bd-on-order-when { font-size: 0.9rem; color: var(--color-info); }
+.bd-on-order-when { font: var(--text-meta); color: var(--color-info); }
 .bd-on-order.is-late .bd-on-order-when { color: var(--color-warning); font-weight: 600; }
-.bd-on-order-hint { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--color-text-secondary); }
+.bd-on-order-hint { margin: 0.2rem 0 0; font: var(--text-meta); color: var(--color-text-secondary); }
 
 /* ── Change wine modal ── */
 .change-wine-current { margin: 0 0 0.5rem; color: var(--color-text-secondary); }
 .change-wine-picker { margin: 0.75rem 0; }
 .change-wine-lot { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.5rem 0; cursor: pointer; }
 .change-wine-lot input { margin-top: 0.2rem; }
-.change-wine-hint { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--color-text-muted); }
+.change-wine-hint { margin: 0.5rem 0 0; font: var(--text-meta); color: var(--color-text-muted); }
 /* Inside the modal the results flow in the box (which scrolls) instead of
    floating over its edge, where the modal box would clip them. */
 .change-wine-picker .wine-search-picker__dropdown {
@@ -1651,7 +1620,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
-  font-size: 0.88rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -1661,11 +1630,9 @@
   border-radius: var(--radius-full);
   background: var(--color-primary);
   color: var(--color-text-inverse);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font: var(--text-badge);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  line-height: 1.4;
 }
 
 .bd-page-kind {
