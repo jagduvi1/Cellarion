@@ -46,11 +46,14 @@
   fill: #B89868;
 }
 
-/* Position number text */
+/* Position number text. The rack is an SVG drawn to scale, so these sizes are
+   drawing units: on screen the numbers are about 10px on a phone and 19px on a
+   wide screen. Two-digit numbers in neighbouring slots touch at 11, so the size
+   stays off the type scale, in the narrow system face. */
 .slot-number {
   fill: rgba(100, 70, 40, 0.4);
-  font-size: 11px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
+  font-family: system-ui, -apple-system, sans-serif; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
   font-weight: 500;
   user-select: none;
 }
@@ -86,12 +89,12 @@
 
 .rack-header h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font: var(--text-h2);
 }
 
 .rack-dims {
   color: var(--color-text-secondary, #888);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -103,9 +106,8 @@
   color: var(--color-text, #333);
   padding: 0.1rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font: var(--text-badge);
   text-transform: capitalize;
-  font-weight: 500;
   border: 1px solid rgba(180, 150, 100, 0.3);
 }
 
@@ -137,7 +139,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
