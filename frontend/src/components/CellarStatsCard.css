@@ -5,7 +5,7 @@
   background: linear-gradient(145deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
   color: #fff;
   border-radius: 20px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-body);
   overflow: hidden;
 }
 
@@ -44,17 +44,17 @@
 }
 
 .stats-card__brand {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.85rem;
   font-weight: 600;
   color: #7B9E88;
   letter-spacing: 0.03em;
 }
 
 .stats-card__user {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: rgba(255,255,255,0.5);
 }
 
@@ -68,8 +68,8 @@
 
 .stats-card__hero-number {
   display: block;
-  font-size: 4rem;
-  font-weight: 800;
+  font-size: 4rem; /* type-scale: exception: display number */
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
   background: linear-gradient(135deg, #fff 0%, #D4A373 100%);
@@ -79,12 +79,12 @@
 }
 
 .stats-card__hero-label {
+  font: var(--text-label);
   display: block;
-  font-size: 0.85rem;
   color: rgba(255,255,255,0.5);
   margin-top: 0.25rem;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
 }
 
 /* Metrics grid */
@@ -105,14 +105,14 @@
 }
 
 .stats-card__stat-value {
+  font: var(--text-h2);
+  font-family: var(--font-body);
   display: block;
-  font-size: 1.35rem;
-  font-weight: 700;
 }
 
 .stats-card__stat-label {
+  font: var(--text-label);
   display: block;
-  font-size: 0.7rem;
   color: rgba(255,255,255,0.45);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -132,18 +132,18 @@
 }
 
 .stats-card__value-amount {
+  font: var(--text-h2);
+  font-family: var(--font-body);
   display: block;
-  font-size: 1.5rem;
-  font-weight: 700;
   color: #D4A373;
 }
 
 .stats-card__value-label {
+  font: var(--text-label);
   display: block;
-  font-size: 0.7rem;
   color: rgba(212, 163, 115, 0.6);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   margin-top: 0.1rem;
 }
 
@@ -158,10 +158,10 @@
 }
 
 .stats-card__type-row {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.8rem;
 }
 
 .stats-card__type-dot {
@@ -207,10 +207,9 @@
 .stats-card__type-bar--fortified { background: #6B3A2A; }
 
 .stats-card__type-count {
+  font: var(--text-badge);
   width: 28px;
   text-align: right;
-  font-weight: 600;
-  font-size: 0.75rem;
   color: rgba(255,255,255,0.5);
 }
 
@@ -232,16 +231,16 @@
 }
 
 .stats-card__highlight-label {
+  font: var(--text-label);
   display: block;
-  font-size: 0.6rem;
   color: rgba(255,255,255,0.35);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .stats-card__highlight-value {
+  font: var(--text-ui);
   display: block;
-  font-size: 0.85rem;
   font-weight: 600;
   color: rgba(255,255,255,0.9);
   margin-top: 0.1rem;
@@ -252,8 +251,8 @@
 
 /* Footer */
 .stats-card__footer {
+  font: var(--text-caption);
   text-align: center;
-  font-size: 0.7rem;
   color: rgba(255,255,255,0.25);
   letter-spacing: 0.05em;
   position: relative;
@@ -268,6 +267,6 @@
   }
 
   .stats-card__hero-number {
-    font-size: 3rem;
+    font-size: 3rem; /* type-scale: exception: display number */
   }
 }

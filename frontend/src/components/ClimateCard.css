@@ -15,8 +15,8 @@
 }
 
 .climate-card-title {
+  font: var(--text-title);
   margin: 0;
-  font-size: 1.05rem;
 }
 
 .climate-card-actions {
@@ -38,12 +38,12 @@
 }
 
 .climate-device-name {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: #9A9484;
 }
 
 .climate-badge {
-  font-size: 0.72rem;
+  font: var(--text-badge);
   padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -81,18 +81,17 @@
   position: absolute;
   top: 8px;
   right: 10px;
-  font-size: 0.85rem;
+  font-size: 0.85rem; /* type-scale: exception: icon glyph */
   opacity: 0.85;
 }
 
 .climate-chip-value {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font: var(--text-title);
   font-variant-numeric: tabular-nums;
 }
 
 .climate-chip-label {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: #9A9484;
   max-width: 140px;
   overflow: hidden;
@@ -138,10 +137,10 @@
 }
 
 .climate-channel-offset {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
   color: #9A9484;
 }
 
@@ -153,11 +152,11 @@
    borrowed from the Statistics page's stylesheet, which lives in a lazy chunk
    that may not be loaded when the history modal opens. */
 .climate-tooltip {
+  font: var(--text-caption);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.6rem 0.75rem;
-  font-size: 0.78rem;
   color: var(--color-text);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
@@ -190,8 +189,8 @@
 }
 
 .climate-history-chart-title {
+  font: var(--text-meta);
   margin: 12px 0 4px;
-  font-size: 0.85rem;
   color: #9A9484;
 }
 

@@ -21,10 +21,10 @@
 }
 .dash-head h1 { display: flex; align-items: center; gap: 10px; margin: 0; }
 .dash-head-actions { display: flex; align-items: center; gap: 8px; }
-.dash-save-note { font-size: 0.8rem; color: var(--color-text-secondary); }
+.dash-save-note { font: var(--text-meta); color: var(--color-text-secondary); }
 .dash-save-error { color: var(--color-danger); }
 
-.dash-hint { margin: 0; font-size: 0.82rem; color: var(--color-text-secondary); }
+.dash-hint { font: var(--text-meta); margin: 0; color: var(--color-text-secondary); }
 
 .dash-grid {
   display: grid;
@@ -45,13 +45,13 @@
 .dash-full { grid-column: 1 / -1; }
 
 .dash-widget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.dash-widget-title { font-weight: 600; font-size: 0.95rem; }
-.dash-widget-title em { font-style: normal; font-weight: 400; font-size: 0.78rem; color: var(--color-text-secondary); }
+.dash-widget-title { font: var(--text-body); font-weight: 600; }
+.dash-widget-title em { font: var(--text-caption); font-style: normal; color: var(--color-text-secondary); }
 .dash-x {
   background: none;
   border: none;
   color: var(--color-text-secondary);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   cursor: pointer;
   padding: 0 4px;
 }
@@ -59,13 +59,13 @@
 
 .dash-kpis { display: flex; gap: 18px; flex-wrap: wrap; padding: 6px 2px; }
 .dash-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
-.dash-kpi-value { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.dash-kpi-label { font-size: 0.78rem; color: var(--color-text-secondary); }
+.dash-kpi-value { font: var(--text-h2); font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+.dash-kpi-label { font: var(--text-caption); color: var(--color-text-secondary); }
 
 .dash-empty, .dash-error {
+  font: var(--text-meta);
   padding: 14px;
   text-align: center;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 .dash-error { color: var(--color-danger); }
@@ -76,10 +76,10 @@
 
 /* Containment for the mini table + the board selector. */
 .dash-mini-scroll { overflow-x: auto; }
-.dash-mini-scroll table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.dash-mini-scroll table { font: var(--text-meta); width: 100%; border-collapse: collapse; }
 .dash-mini-scroll td { padding: 4px 8px; border-bottom: 1px solid var(--color-border); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .dash-mini-scroll tr:last-child td { border-bottom: none; }
-.dash-more { padding: 6px 8px 2px; font-size: 0.78rem; color: var(--color-text-secondary); }
+.dash-more { font: var(--text-caption); padding: 6px 8px 2px; color: var(--color-text-secondary); }
 .dash-board-select {
   background: var(--color-surface);
   color: var(--color-text);
