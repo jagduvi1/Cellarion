@@ -351,10 +351,10 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
             <button type="button" className="btn btn-primary btn-small on-order-arrive-btn" onClick={() => { setHowMany(count); setPanel('arrive'); }}>
               {t('onOrder.markArrived')}
             </button>
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => setPanel('month')}>
+            <button type="button" className="btn btn-secondary btn-small on-order-change-btn" onClick={() => setPanel('month')}>
               {t('onOrder.changeMonth')}
             </button>
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => { setNewQty(count); setPanel('qty'); }}>
+            <button type="button" className="btn btn-secondary btn-small on-order-change-btn" onClick={() => { setNewQty(count); setPanel('qty'); }}>
               {t('onOrder.changeQty', 'Change quantity')}
             </button>
           </div>
