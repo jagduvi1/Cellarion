@@ -21,13 +21,14 @@
 }
 
 .session-resume-info strong {
+  font: var(--text-ui);
   color: var(--color-primary);
-  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .session-resume-meta {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
 }
 
 .session-resume-actions {
@@ -39,7 +40,7 @@
 /* ── Save status indicator (review step actions bar) ─────────────────────── */
 
 .save-status {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   margin-left: auto;
   white-space: nowrap;
   transition: color 0.2s;
@@ -54,6 +55,7 @@
 /* ── Refreshed-items notice (review step, above table) ───────────────────── */
 
 .session-refresh-notice {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -62,7 +64,6 @@
   border-radius: 6px;
   padding: 0.65rem 0.9rem;
   margin-bottom: 0.75rem;
-  font-size: 0.85rem;
   color: var(--color-primary);
 }
 
@@ -75,7 +76,7 @@
   background: none;
   border: none;
   color: var(--color-text-muted);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: close glyph */
   cursor: pointer;
   line-height: 1;
   padding: 0 0.2rem;
@@ -98,8 +99,6 @@
 .import-header .back-link {
   color: var(--color-primary);
   text-decoration: none;
-  font-size: 0.88rem;
-  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -111,20 +110,18 @@
 }
 
 .import-header h1 {
-  font-size: 1.5rem;
   color: var(--color-text);
-  font-family: var(--font-heading);
   margin: 0.25rem 0 0;
 }
 
 /* ── Import support notice ─────────────────────────────────────────────────────────── */
 
 .import-support-notice {
+  font: var(--text-meta);
   background: rgba(var(--color-primary-rgb), 0.1);
   border: 1px solid rgba(var(--color-primary-rgb), 0.3);
   border-radius: 6px;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
   padding: 0.5rem 0.85rem;
   margin-bottom: 1.5rem;
 }
@@ -172,6 +169,7 @@
 }
 
 .step-number {
+  font: var(--text-caption);
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -180,7 +178,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
   transition: all 0.2s;
 }
@@ -198,7 +195,7 @@
 }
 
 .step-label {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -214,7 +211,8 @@
 
 .import-instructions h3 {
   color: var(--color-text);
-  font-size: 1rem;
+  /* Keeps the heading font of the global h3, one step smaller. */
+  font-size: var(--font-size-300);
   margin-bottom: 0.75rem;
 }
 
@@ -238,8 +236,8 @@
 }
 
 .format-card p {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   margin: 0;
 }
 
@@ -263,23 +261,23 @@
 
 .receipt-scan-text h3 {
   color: var(--color-text);
-  font-size: 1rem;
+  /* Keeps the heading font of the global h3, one step smaller. */
+  font-size: var(--font-size-300);
   margin: 0 0 0.35rem;
 }
 
 .receipt-scan-text p {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   margin: 0 0 0.35rem;
 }
 
 /* Same look as the Settings page's beta badge. */
 .receipt-beta-badge {
+  font: var(--text-label);
   display: inline-block;
   margin-left: 0.5rem;
   vertical-align: middle;
-  font-size: 0.6rem;
-  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   padding: 0.15rem 0.45rem;
@@ -289,7 +287,7 @@
 }
 
 .receipt-scan-text .receipt-scan-privacy {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   margin: 0;
 }
 
@@ -313,8 +311,8 @@
 
 .receipt-summary-meta,
 .receipt-summary-hint {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
 }
 
 .receipt-summary-hint {
@@ -322,7 +320,7 @@
 }
 
 .receipt-summary-skipped {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -335,10 +333,10 @@
   padding-left: 1.25rem;
 }
 
-.source-receipt-line {
+.source-info .source-receipt-line {
   color: var(--color-text-muted);
-  font-size: 0.72rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-size-100);
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
 }
 
@@ -367,7 +365,7 @@
 }
 
 .drop-zone-icon {
-  font-size: 2.5rem;
+  font-size: 2.5rem; /* type-scale: exception: upload icon glyph */
   display: block;
   margin-bottom: 0.5rem;
   color: var(--color-primary);
@@ -379,8 +377,8 @@
 }
 
 .drop-zone-hint {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
 }
 
 .drop-zone-loaded p {
@@ -389,8 +387,8 @@
 }
 
 .drop-zone-change {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
   margin-top: 0.5rem;
   display: block;
 }
@@ -399,7 +397,8 @@
 
 .import-preview h3 {
   color: var(--color-text);
-  font-size: 1rem;
+  /* Keeps the heading font of the global h3, one step smaller. */
+  font-size: var(--font-size-300);
   margin-bottom: 0.75rem;
 }
 
@@ -409,9 +408,9 @@
 }
 
 .preview-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
 }
 
 .preview-table th {
@@ -464,8 +463,8 @@
 }
 
 .summary-number {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: var(--font-size-500);
+  font-weight: 600;
 }
 
 .summary-exact { color: var(--color-success); }
@@ -476,7 +475,7 @@
 .summary-imported   { color: var(--color-primary-hover); }
 
 .summary-label {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 0.25rem;
 }
@@ -490,13 +489,13 @@
 
 .btn-sm {
   padding: 0.4rem 0.75rem;
-  font-size: 0.8rem;
+  font-size: var(--font-size-100);
   min-height: auto;
 }
 
 .btn-xs {
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--font-size-100);
   min-height: auto;
   border-radius: 4px;
 }
@@ -509,9 +508,9 @@
 }
 
 .review-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
 }
 
 .review-table th {
@@ -537,13 +536,12 @@
 
 /* Status badges */
 .status-badge {
+  font: var(--text-label);
   display: inline-block;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .status-badge.status-exact {
@@ -597,18 +595,19 @@
 }
 
 .source-info strong {
+  font: var(--text-ui);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .source-info span {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
 }
 
-.source-meta {
+.source-info .source-meta {
+  font: var(--text-caption);
   color: var(--color-text-muted) !important;
-  font-size: 0.75rem !important;
 }
 
 /* Match info */
@@ -619,32 +618,31 @@
 }
 
 .match-info strong {
+  font: var(--text-ui);
   color: var(--color-text);
-  font-size: 0.85rem;
-}
-
-.match-info span {
-  color: var(--color-text-secondary);
-  font-size: 0.8rem;
-}
-
-.match-meta {
-  color: var(--color-text-muted) !important;
-  font-size: 0.75rem !important;
-}
-
-.match-score {
-  color: var(--color-primary) !important;
-  font-size: 0.72rem !important;
   font-weight: 600;
 }
 
-.match-ai-badge {
+.match-info span {
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.match-info .match-meta {
+  font: var(--text-caption);
+  color: var(--color-text-muted) !important;
+}
+
+.match-info .match-score {
+  font: var(--text-badge);
+  color: var(--color-primary) !important;
+}
+
+.match-info .match-ai-badge {
+  font: var(--text-badge);
   display: inline-block;
   background: var(--color-info-bg);
   color: var(--color-info);
-  font-size: 0.65rem;
-  font-weight: 700;
   letter-spacing: 0.04em;
   padding: 1px 5px;
   border-radius: 3px;
@@ -657,15 +655,9 @@
 }
 
 .match-requested {
+  font: var(--text-caption);
   color: var(--color-accent);
   font-style: italic;
-  font-size: 0.8rem;
-}
-
-.match-imported {
-  color: var(--color-primary);
-  font-style: italic;
-  font-size: 0.8rem;
 }
 
 .status-imported {
@@ -674,28 +666,23 @@
   border-color: rgba(var(--color-primary-rgb), 0.3);
 }
 
-.btn-import-row {
-  font-size: 0.72rem;
-  padding: 0.2rem 0.5rem;
-}
-
 .match-pending {
+  font: var(--text-caption);
   color: var(--color-accent);
-  font-size: 0.8rem;
 }
 
 .match-error {
+  font: var(--text-caption);
   color: var(--color-danger);
-  font-size: 0.8rem;
 }
 
 /* Detail tags */
 .detail-tag {
+  font: var(--text-caption);
   display: inline-block;
   padding: 0.15rem 0.4rem;
   background: var(--color-surface);
   border-radius: 3px;
-  font-size: 0.72rem;
   color: var(--color-text-muted);
   margin: 0.1rem 0.15rem;
 }
@@ -714,12 +701,12 @@
 
 /* Banner above the review table when any rows have price warnings */
 .import-price-warning-banner {
+  font: var(--text-meta);
   background: rgba(191, 138, 46, 0.1);
   border-left: 3px solid #bf8a2e;
   padding: 0.75rem 1rem;
   margin: 0.75rem 0 1rem;
   border-radius: 4px;
-  font-size: 0.9rem;
   color: var(--color-text);
 }
 
@@ -729,18 +716,18 @@
 
 /* Banner above the review table when the daily AI budget skipped rows */
 .import-ai-budget-banner {
+  font: var(--text-meta);
   background: rgba(108, 92, 231, 0.08);
   border-left: 3px solid #6c5ce7;
   padding: 0.75rem 1rem;
   margin: 0.75rem 0 1rem;
   border-radius: 4px;
-  font-size: 0.9rem;
   color: var(--color-text);
 }
 
 .import-ai-budget-banner .ai-budget-usage {
+  font: var(--text-meta);
   margin: 0.5rem 0 0;
-  font-size: 0.85rem;
   opacity: 0.85;
 }
 
@@ -753,14 +740,14 @@
 }
 
 .import-ai-budget-banner .ai-budget-pending {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   font-style: italic;
   opacity: 0.85;
 }
 
 .import-ai-budget-banner .ai-budget-error {
+  font: var(--text-meta);
   margin: 0.5rem 0 0;
-  font-size: 0.85rem;
   color: #c0392b;
 }
 
@@ -770,19 +757,19 @@
 
 /* Parse-time warnings (CellarTracker truncation / skipped pending bottles) */
 .import-parse-warning-banner {
+  font: var(--text-meta);
   background: rgba(191, 138, 46, 0.1);
   border-left: 3px solid #bf8a2e;
   padding: 0.75rem 1rem;
   margin: 0.75rem 0;
   border-radius: 4px;
-  font-size: 0.9rem;
   color: var(--color-text);
   text-align: left;
 }
 
 /* Small "File encoding: …" info line (upload summary + review step) */
 .import-encoding-line {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   margin: 0.25rem 0;
 }
@@ -852,29 +839,28 @@
 }
 
 .candidate-info strong {
+  font: var(--text-ui);
   color: var(--color-text);
-  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .candidate-info span {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
 }
 
 .candidate-meta {
   color: var(--color-text-muted) !important;
-  font-size: 0.7rem !important;
 }
 
 .candidate-info .candidate-conflict {
+  font: var(--text-caption);
   display: block;
   color: var(--color-accent);
-  font-size: 0.7rem;
 }
 
 .candidate-score {
-  font-size: 0.8rem;
-  font-weight: 700;
+  font: var(--text-badge);
   color: var(--color-primary);
   white-space: nowrap;
   margin-left: 0.5rem;
@@ -907,14 +893,14 @@
 }
 
 .review-not-imported {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: -0.75rem 0 1.25rem;
 }
 
 .review-warning {
+  font: var(--text-meta);
   color: var(--color-accent);
-  font-size: 0.85rem;
   margin: 0;
 }
 
@@ -930,9 +916,9 @@
 }
 
 .validate-progress-label {
+  font: var(--text-body);
   color: var(--color-text);
   margin: 0 0 0.75rem;
-  font-size: 0.95rem;
 }
 
 .validate-progress-track {
@@ -978,8 +964,8 @@
 }
 
 .progress-hint {
+  font: var(--text-meta);
   color: var(--color-text-muted) !important;
-  font-size: 0.85rem;
 }
 
 /* ── Done Step ───────────────────────────────────────────────────────────── */
@@ -995,7 +981,7 @@
   border-radius: 50%;
   background: var(--color-success-bg);
   color: var(--color-success);
-  font-size: 2rem;
+  font-size: 2rem; /* type-scale: exception: check mark glyph */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1021,8 +1007,8 @@
 }
 
 .done-number {
-  font-size: 2rem;
-  font-weight: 700;
+  font-size: var(--font-size-600);
+  font-weight: 600;
   color: var(--color-success);
 }
 
@@ -1030,8 +1016,8 @@
 .done-errors { color: var(--color-danger); }
 
 .done-stat span:last-child {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
 }
 
 .done-errors-detail {
@@ -1047,16 +1033,16 @@
 }
 
 .done-errors-detail summary {
+  font: var(--text-ui);
   color: var(--color-danger);
   cursor: pointer;
-  font-size: 0.85rem;
 }
 
 .done-errors-detail ul {
+  font: var(--text-caption);
   margin: 0.5rem 0 0;
   padding-left: 1.5rem;
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
 }
 
 .done-actions {
@@ -1085,7 +1071,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
 }
 
 .search-modal-input input:focus {
@@ -1102,10 +1088,10 @@
 }
 
 .search-empty {
+  font: var(--text-meta);
   color: var(--color-text-muted);
   text-align: center;
   padding: 2rem;
-  font-size: 0.85rem;
 }
 
 .search-modal-footer {
@@ -1117,8 +1103,8 @@
 }
 
 .search-none-right {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
   margin: 0;
   flex: 1;
 }
@@ -1147,18 +1133,19 @@
 }
 
 .search-result-info strong {
+  font: var(--text-ui);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .search-result-info span {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
 }
 
-.search-result-meta {
+.search-result-info .search-result-meta {
+  font: var(--text-caption);
   color: var(--color-text-muted) !important;
-  font-size: 0.75rem !important;
 }
 
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
@@ -1189,10 +1176,6 @@
     padding: 0.5rem 1rem;
   }
 
-  .review-table-wrap {
-    font-size: 0.8rem;
-  }
-
   .col-details { display: none; }
 
   .review-footer {
@@ -1213,8 +1196,8 @@
 
 /* Admin AI debug panel */
 .ai-info-details {
+  font: var(--text-caption);
   margin-top: 0.4rem;
-  font-size: 0.8rem;
 }
 
 .ai-info-details summary {
@@ -1229,7 +1212,7 @@
 
 .ai-info-details summary::before {
   content: '▸';
-  font-size: 0.65rem;
+  font-size: 0.65rem; /* type-scale: exception: disclosure arrow glyph */
   transition: transform 0.15s;
 }
 
@@ -1263,32 +1246,6 @@
   color: var(--color-text-muted);
 }
 
-.ai-debug-details {
-  margin-top: 0.4rem;
-  font-size: 0.7rem;
-  color: var(--color-text-muted);
-}
-
-.ai-debug-details summary {
-  cursor: pointer;
-  color: var(--color-info);
-  user-select: none;
-}
-
-.ai-debug-pre {
-  margin: 0.3rem 0 0;
-  padding: 0.4rem 0.5rem;
-  background: var(--color-info-bg);
-  border: 1px solid var(--color-info-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-info);
-  font-size: 0.68rem;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
 .btn-retry-ai {
   color: var(--color-info);
   border-color: var(--color-info);
@@ -1307,10 +1264,10 @@
 }
 
 .import-currency-label {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: 0.9rem;
   color: var(--color-text);
 }
 
@@ -1320,13 +1277,13 @@
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
   min-width: 6rem;
 }
 
 .import-currency-hint {
+  font: var(--text-caption);
   margin: 0.4rem 0 0;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -1340,13 +1297,14 @@
 
 .import-rack-options h3 {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
+  /* Keeps the heading font of the global h3, one step smaller. */
+  font-size: var(--font-size-300);
   color: var(--color-text);
 }
 
 .rack-options-hint {
+  font: var(--text-meta);
   margin: 0 0 0.75rem;
-  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
@@ -1354,7 +1312,7 @@
   background: var(--color-bg);
   padding: 0.05rem 0.3rem;
   border-radius: 3px;
-  font-size: 0.8rem;
+  font-size: var(--font-size-100);
 }
 
 .rack-config-list {
@@ -1380,12 +1338,13 @@
 }
 
 .rack-config-card-head strong {
+  font: var(--text-body);
   color: var(--color-text);
-  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .rack-config-meta {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -1397,10 +1356,10 @@
 }
 
 .rack-config-field {
+  font: var(--text-caption);
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-  font-size: 0.7rem;
   color: var(--color-text-muted);
 }
 
@@ -1411,7 +1370,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
 }
 
 .rack-config-field select {
@@ -1420,13 +1379,13 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   min-width: 12rem;
 }
 
 .rack-config-capacity-line {
+  font: var(--text-caption);
   margin-top: 0.45rem;
-  font-size: 0.78rem;
   color: var(--color-text-muted);
 }
 
@@ -1435,11 +1394,11 @@
 }
 
 .rack-config-skip-toggle {
+  font: var(--text-caption);
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   margin-left: auto;
-  font-size: 0.78rem;
   color: var(--color-text-muted);
   cursor: pointer;
   user-select: none;
@@ -1456,7 +1415,7 @@
 }
 
 .rack-config-skipped-note {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   font-style: italic;
   margin-top: 0.3rem;
@@ -1476,21 +1435,20 @@
 }
 
 .rack-config-existing-badge {
+  font: var(--text-label);
   display: inline-block;
   background: var(--color-info, #5a7fa3);
   color: white;
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  font-size: 0.65rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* CellarTracker Location/Bin auto-map: detected pattern + placement counts */
 .rack-config-automap {
+  font: var(--text-caption);
   margin-top: 0.3rem;
-  font-size: 0.78rem;
-  line-height: 1.4;
   color: var(--color-text-muted);
 }
 
@@ -1503,10 +1461,9 @@
 }
 
 .rack-config-existing-note {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 0.3rem;
-  line-height: 1.4;
 }
 
 .rack-config-existing-note strong {
@@ -1514,8 +1471,8 @@
 }
 
 .rack-config-existing-warn {
+  font: var(--text-caption);
   margin-top: 0.4rem;
-  font-size: 0.78rem;
 }
 
 .anchor-picker {
@@ -1523,7 +1480,7 @@
 }
 
 .anchor-picker-label {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text);
   margin-bottom: 0.5rem;
 }
@@ -1536,6 +1493,7 @@
 }
 
 .anchor-btn {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1544,7 +1502,6 @@
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   cursor: pointer;
-  font-size: 0.85rem;
   color: var(--color-text);
   text-align: left;
   transition: border-color 0.15s, background 0.15s;
@@ -1582,8 +1539,8 @@
 }
 
 .anchor-sub {
+  font: var(--text-caption);
   display: block;
-  font-size: 0.7rem;
   color: var(--color-text-muted);
   margin-top: 0.1rem;
 }
@@ -1594,7 +1551,7 @@
 }
 
 .review-anchor-note {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0 0 0.5rem;
 }
@@ -1614,10 +1571,10 @@
 /* The 25-row page-export case deserves more than a soft note — a user who
    misses it imports 25 of maybe 2,000 bottles and thinks it worked. */
 .import-parse-warning-strong {
+  font: var(--text-body);
   background: rgba(191, 138, 46, 0.18);
   border: 1px solid #bf8a2e;
   border-left-width: 5px;
-  font-size: 0.95rem;
   padding: 1rem 1.25rem;
 }
 
@@ -1630,6 +1587,7 @@
 /* ── CellarTracker "what transfers" disclosure (upload step) ─────────────── */
 
 .ct-disclosure-panel {
+  font: var(--text-meta);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-primary);
@@ -1637,7 +1595,6 @@
   padding: 1rem 1.25rem;
   margin: 0.75rem 0;
   text-align: left;
-  font-size: 0.9rem;
 }
 
 .ct-disclosure-head {
@@ -1656,7 +1613,7 @@
   background: none;
   border: none;
   color: var(--color-text-muted);
-  font-size: 1.25rem;
+  font-size: 1.25rem; /* type-scale: exception: close glyph */
   line-height: 1;
   cursor: pointer;
   padding: 0 0.25rem;
@@ -1688,8 +1645,8 @@
 }
 
 .ct-disclosure-why {
+  font: var(--text-caption);
   margin: 0.5rem 0 0;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -1733,16 +1690,15 @@
 }
 
 .vivino-history-option-desc {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
 .vivino-history-recommended {
+  font: var(--text-label);
   margin-left: 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--color-success);
 }
 
@@ -1751,13 +1707,13 @@
 .done-icon-warn {
   background: rgba(191, 138, 46, 0.15);
   color: #bf8a2e;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .done-subtitle {
+  font: var(--text-body);
   color: var(--color-text-secondary);
   margin: -0.75rem 0 1.5rem;
-  font-size: 0.95rem;
 }
 
 .done-partial-note {
@@ -1765,7 +1721,7 @@
 }
 
 /* Import review: a row whose file had no vintage */
-.review-vintage-input { width: 5.5em; padding: 2px 6px; font: inherit; font-size: 0.85em; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
+.review-vintage-input { width: 5.5em; padding: 2px 6px; font: inherit; font-size: var(--font-size-300); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
 .import-flag { color: var(--color-warning, #b8860b); font-weight: 600; cursor: help; }
 
 /* A typed vintage that is not a real year. */
@@ -1781,10 +1737,10 @@
 }
 .import-on-order .rack-options-hint { margin: 0.35rem 0 0.5rem; }
 .import-on-order-month {
+  font: var(--text-meta);
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   max-width: 16rem;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
