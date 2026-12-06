@@ -24,9 +24,7 @@
 
 .add-bottle-header h1 {
   margin: 0.25rem 0 0;
-  font-size: 1.5rem;
   color: var(--color-text);
-  font-family: var(--font-heading);
 }
 
 /* ── Steps indicator ── */
@@ -49,6 +47,10 @@
   opacity: 1;
 }
 
+.step span {
+  font: var(--text-ui);
+}
+
 .step-number {
   width: 40px;
   height: 40px;
@@ -57,7 +59,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: bold;
+  font-weight: 600;
   color: var(--color-text-muted);
 }
 
@@ -106,14 +108,14 @@
 }
 
 .camera-prompt-card h2 {
+  font: var(--text-title);
   margin: 0;
-  font-size: 1.2rem;
   color: var(--color-text);
 }
 
 .camera-prompt-hint {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.9rem;
   line-height: 1.5;
   margin: 0;
 }
@@ -127,10 +129,10 @@
 }
 
 .wine-select-manual-link {
+  font: var(--text-ui);
   background: none;
   border: none;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   cursor: pointer;
   padding: 0.25rem;
   text-decoration: underline;
@@ -152,10 +154,10 @@
 .wine-select-manual-header h2 { margin: 0; }
 
 .btn-link-muted {
+  font: var(--text-caption);
   background: none;
   border: none;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
   cursor: pointer;
   padding: 0;
   white-space: nowrap;
@@ -164,7 +166,7 @@
 .btn-link-muted:hover { color: var(--color-text-secondary); }
 
 .wine-search-hint {
-  font-size: 0.82rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0 0 1rem;
   line-height: 1.4;
@@ -181,11 +183,6 @@
   white-space: nowrap;
 }
 
-.empty-state-sub {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-  margin: 0.25rem 0 0.75rem;
-}
 
 .search-section {
   margin-bottom: 1.5rem;
@@ -195,12 +192,12 @@
 .search-input-large {
   width: 100%;
   padding: 0.875rem 1rem;
-  font-size: 16px;
   border: 2px solid var(--color-border);
   border-radius: var(--radius-md);
   min-height: 48px;
   background: var(--color-surface);
   color: var(--color-text);
+  font-size: var(--font-size-300);
 }
 
 .search-input-with-camera {
@@ -242,6 +239,7 @@
 
 /* Scanning overlay shown inside the camera modal while Claude processes the image */
 .label-scan-overlay {
+  font: var(--text-body);
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.78);
@@ -251,9 +249,9 @@
   justify-content: center;
   gap: 1rem;
   color: white;
-  font-size: 1rem;
   font-weight: 600;
   z-index: 10;
+  font-weight: 600;
 }
 
 .label-scan-spinner {
@@ -266,16 +264,11 @@
 }
 
 .help-text {
+  font: var(--text-meta);
   margin-top: 0.5rem;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 
-.wines-list-label {
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  margin: 0 0 0.75rem 0;
-}
 
 .wines-list {
   display: grid;
@@ -338,7 +331,7 @@
   right: 0;
   background: rgba(0,0,0,0.78);
   color: var(--color-text-secondary);
-  font-size: 0.56rem;
+  font-size: 0.56rem; /* type-scale: exception: photo credit on a 48px thumbnail */
   text-align: center;
   padding: 2px 3px;
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
@@ -369,19 +362,20 @@
 }
 
 .wine-info h3 {
+  font: var(--text-ui);
   margin: 0 0 0.25rem 0;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .wine-meta {
+  font: var(--text-caption);
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.82rem;
   color: var(--color-text-muted);
   flex-wrap: wrap;
 }
@@ -401,17 +395,16 @@
 }
 
 .wine-grapes {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0.2rem 0 0 0;
   font-style: italic;
 }
 
 .wine-type-pill {
+  font: var(--text-badge);
   padding: 0.1rem 0.5rem;
   border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 600;
   text-transform: uppercase;
 }
 
@@ -468,13 +461,13 @@
 }
 
 .ai-search-row-title {
-  font-weight: 600;
-  font-size: 0.92rem;
+  font: var(--text-ui);
   color: var(--color-text);
+  font-weight: 600;
 }
 
 .ai-search-row-hint {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -514,15 +507,14 @@
 }
 
 .ai-result-badge {
+  font: var(--text-label);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.75rem;
-  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--color-primary);
   margin-bottom: 0.75rem;
+  letter-spacing: 0.06em;
 }
 
 .ai-result-wine {
@@ -558,8 +550,8 @@
 
 /* A finished library search that found nothing — said, not left blank. */
 .wine-search-no-results {
+  font: var(--text-meta);
   margin: 0.25rem 0 0.75rem;
-  font-size: 0.9rem;
   color: var(--color-text-secondary);
 }
 
@@ -607,20 +599,19 @@
 }
 
 .sublabel {
+  font: var(--text-ui);
   display: block;
-  font-size: 0.85rem;
-  font-weight: 600;
   color: var(--color-text-secondary);
   margin-bottom: 0.35rem;
 }
 
 .image-public-notice {
+  font: var(--text-caption);
   display: flex;
   align-items: flex-start;
   gap: 0.4rem;
   margin-top: 0.75rem;
   margin-bottom: 0;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
   line-height: 1.4;
 }
@@ -738,7 +729,7 @@
 }
 
 .scan-wine-shot-caption {
-  font-size: 0.68rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   text-align: center;
   line-height: 1.2;
@@ -782,14 +773,13 @@
 }
 
 .scan-wine-name {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font: var(--text-title);
   margin: 0 0 0.25rem 0;
   color: var(--color-text);
 }
 
 .scan-wine-producer {
-  font-size: 0.95rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0 0 0.75rem 0;
 }
@@ -804,11 +794,11 @@
 
 /* "Not the right wine?" — minimal text link */
 .btn-not-right {
+  font: var(--text-caption);
   background: none;
   border: none;
   padding: 0;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -851,12 +841,12 @@
 }
 
 .scan-confidence {
-  font-size: 0.82rem;
+  font: var(--text-caption);
   color: var(--color-primary);
-  font-weight: 600;
   background: var(--color-primary-light);
   padding: 0.15rem 0.5rem;
   border-radius: 10px;
+  font-weight: 600;
 }
 
 .wine-row-scan {
@@ -877,8 +867,8 @@
 }
 
 .scan-back-prompt-text {
+  font: var(--text-ui);
   margin: 0 0 0.75rem 0;
-  font-size: 0.92rem;
 }
 
 .scan-back-prompt-actions {
@@ -888,14 +878,14 @@
 }
 
 .scan-back-conflicts {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0 0 1rem 0;
   font-style: italic;
 }
 
 .scan-vintage-note {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0.5rem 0 1rem 0;
   font-style: italic;
@@ -945,10 +935,10 @@
 }
 
 .draft-wine-toggle span {
+  font: var(--text-ui);
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  font-size: 0.9rem;
 }
 
 .draft-wine-toggle small {
@@ -967,8 +957,8 @@
 
 /* "Found by its barcode" — a quiet line under the wine, not a banner. */
 .selected-wine-barcode-note {
+  font: var(--text-caption);
   margin: 0.4rem 0 0;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -987,9 +977,9 @@
 }
 
 .barcode-help p {
+  font: var(--text-caption);
   margin: 0;
   flex: 1 1 16rem;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -1012,8 +1002,8 @@
 /* The name wraps onto a second line rather than "Château Ma…" on a phone;
    a very long one ends in … after two. */
 .selected-wine-bar-name {
+  font: var(--text-ui);
   color: var(--color-text);
-  font-size: 0.95rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -1023,8 +1013,8 @@
 }
 
 .selected-wine-bar-producer {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.82rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1052,9 +1042,9 @@
 }
 
 .photo-section-title {
-  font-size: 0.88rem;
-  font-weight: 600;
+  font: var(--text-ui);
   color: var(--color-text);
+  font-weight: 600;
 }
 
 .photo-existing {
@@ -1062,21 +1052,22 @@
 }
 
 .photo-section-lead {
+  font: var(--text-caption);
   margin: 0 0 0.6rem;
-  font-size: 0.78rem;
   color: var(--color-text-muted);
   line-height: 1.45;
 }
 
 .photo-section-notice {
+  font: var(--text-caption);
   margin: 0.6rem 0 0;
-  font-size: 0.72rem;
   color: var(--color-text-muted);
   line-height: 1.4;
 }
 
 /* ── More details toggle ── */
 .details-toggle {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1088,8 +1079,6 @@
   border: none;
   border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
-  font-family: var(--font-body);
   cursor: pointer;
   transition: color 0.2s;
 }
@@ -1122,20 +1111,19 @@
 /* Answers "will this go on all of them?" before it is asked. Accent-tinted
    rather than a plain hint, because it needs to be read, not skimmed past. */
 .details-applies-all {
+  font: var(--text-meta);
   margin: 0 0 0.875rem;
   padding: 0.5rem 0.75rem;
   border-left: 3px solid var(--color-accent);
   border-radius: var(--radius-sm);
   background: var(--color-accent-light);
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
 }
 
 /* form-label: block label outside a form-group wrapper */
 .form-label {
+  font: var(--text-ui);
   display: block;
-  font-size: 0.875rem;
-  font-weight: 600;
   color: var(--color-text-secondary);
   margin-bottom: 0.35rem;
 }
@@ -1143,7 +1131,6 @@
 /* ── Mobile ── */
 @media (max-width: 768px) {
   .step span {
-    font-size: 0.82rem;
     text-align: center;
     max-width: 70px;
   }
@@ -1194,7 +1181,7 @@
 }
 
 .price-warning {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   padding: 0.35rem 0.6rem;
   border-radius: 4px;
   margin-top: 0.25rem;
@@ -1228,18 +1215,16 @@
   margin-top: 0.75rem;
 }
 .registry-wines-title {
+  font: var(--text-ui);
   margin: 0 0 0.5rem;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 .registry-badge {
+  font: var(--text-badge);
   display: inline-block;
   margin-left: 0.4rem;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
   vertical-align: middle;
   background: var(--color-info-bg);
   color: var(--color-text-secondary);

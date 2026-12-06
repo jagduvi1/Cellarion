@@ -18,7 +18,7 @@
   right: 0.5rem;
   background: none;
   border: none;
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   color: var(--color-text-secondary);
   cursor: pointer;
   padding: 0.2rem;
@@ -45,15 +45,15 @@
 }
 
 .wine-picker__section-label {
+  font: var(--text-label);
   padding: 0.4rem 0.75rem 0.2rem;
-  font-size: 0.7rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--color-text-secondary);
-  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
 .wine-picker__option {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -63,7 +63,6 @@
   border: none;
   text-align: left;
   cursor: pointer;
-  font-size: 0.85rem;
   color: var(--color-text);
   transition: background 0.12s;
 }
@@ -73,7 +72,7 @@
 }
 
 .wine-picker__option-icon {
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   flex-shrink: 0;
 }
 
@@ -85,13 +84,13 @@
 }
 
 .wine-picker__vintage {
+  font: var(--text-caption);
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
 }
 
 .wine-picker__producer {
+  font: var(--text-caption);
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
 }
 
 .wine-picker__no-results {
@@ -100,14 +99,14 @@
 }
 
 .wine-picker__no-results p {
+  font: var(--text-meta);
   margin: 0 0 0.5rem;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 
 .wine-picker__searching {
+  font: var(--text-caption);
   padding: 0.6rem 0.75rem;
-  font-size: 0.8rem;
   color: var(--color-text-secondary);
   text-align: center;
 }
@@ -116,13 +115,13 @@
    but not in the wine register", aiError a failed/unavailable lookup, so
    neither ends without feedback. */
 .wine-picker__ai-note {
+  font: var(--text-caption);
   margin: 0.35rem 0 0;
-  font-size: 0.78rem;
   color: var(--color-text-secondary);
 }
 
 .wine-picker__ai-error {
+  font: var(--text-caption);
   margin: 0.5rem 0 0;
-  font-size: 0.8rem;
   color: var(--color-danger, #c0392b);
 }
