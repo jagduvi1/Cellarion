@@ -512,7 +512,7 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
             {entry.key.name}
             {entry.vintage && (
               <span
-                style={{ marginLeft: 4, fontSize: '0.75rem', fontWeight: 400, color: 'var(--color-text-muted)' }}
+                className="pd-entry-vintage"
                 title={t('personalData.vintageScopeTitle', 'Applies only to bottles of this vintage')}
               >
                 ({formatVintage(entry.vintage, t)})
@@ -550,10 +550,6 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
     </div>
   );
 
-  const sectionTitleStyle = {
-    margin: '0.6rem 0 0.2rem', fontSize: '0.8rem', fontWeight: 700,
-    textTransform: 'uppercase', letterSpacing: '0.03em', color: 'var(--color-text-muted)',
-  };
 
   const bottleEntries = onVintagePage ? [] : data.bottleEntries;
   const hasEntries = bottleEntries.length > 0 || data.wineEntries.length > 0;
@@ -561,38 +557,38 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
   return (
     <div className="card pd-card" style={{ padding: '1rem 1.25rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: '1rem' }}>
+        <h2 className="pd-card__title">
           {t('personalData.title', 'Your wine data')}
         </h2>
         <button type="button" className="btn btn-small" style={{ marginLeft: 'auto' }} onClick={openAdd}>
           {t('personalData.add', '+ Add')}
         </button>
       </div>
-      <p style={{ margin: '0.25rem 0 0.4rem', color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
+      <p className="pd-intro">
         {t('personalData.intro', 'Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar, never published. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.')}
       </p>
 
       {!hasEntries && (
-        <p style={{ margin: '0.4rem 0 0', fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
+        <p className="pd-empty">
           {t('personalData.empty', 'Nothing recorded yet.')}
         </p>
       )}
 
       {bottleEntries.length > 0 && (
         <>
-          <h3 style={sectionTitleStyle}>{t('personalData.bottleSection', 'This bottle')}</h3>
+          <h3 className="pd-section-title section-label">{t('personalData.bottleSection', 'This bottle')}</h3>
           {renderEntries(bottleEntries)}
         </>
       )}
       {data.wineEntries.length > 0 && (
         <>
-          <h3 style={sectionTitleStyle}>{t('personalData.wineSection', 'This wine (all bottles of it)')}</h3>
+          <h3 className="pd-section-title section-label">{t('personalData.wineSection', 'This wine (all bottles of it)')}</h3>
           {renderEntries(data.wineEntries)}
         </>
       )}
 
       {promoteDone && (
-        <p role="status" style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', fontWeight: 600 }}>
+        <p role="status" className="pd-promote-done">
           {promoteDone === 'live'
             ? t('personalData.promotedLive', 'Added to the wine record — everyone on this server sees it now.')
             : promoteDone === 'value'
@@ -611,14 +607,14 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
             {promoteField ? (
               // A field the record already has: only the value is offered, so
               // the reason is optional and the slot is asked, not assumed.
-              <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem' }}>
+              <p className="pd-modal-intro">
                 {t('personalData.shareIntro', 'Offer “{{value}}” to the wine record as {{key}}, where every owner of this wine sees it. A curator checks it first.', { key: publicLabel(promoteField), value: formatValue(promote) })}
                 {!promoteYear && (
                   <>{' '}{t('personalData.promoteScopeWine', 'It will apply to every vintage of this wine.')}</>
                 )}
               </p>
             ) : (
-              <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem' }}>
+              <p className="pd-modal-intro">
                 {reviewed
                   ? t('personalData.promoteIntro', 'Offer “{{key}}: {{value}}” to the shared registry. A curator reviews it; if the field doesn’t exist in the public vocabulary yet, the field itself is proposed first.', { key: promote.key.name, value: String(promote.value) })
                   : t('personalData.promoteIntroUnreviewed', 'Add “{{key}}: {{value}}” to the shared wine record, where everyone on this server sees it. If the field doesn’t exist yet, it is added too.', { key: promote.key.name, value: String(promote.value) })}

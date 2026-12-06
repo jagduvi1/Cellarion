@@ -1,7 +1,7 @@
 /* "Drink one" picker: which bottle of a group leaves. */
 .drink-one__hint {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 0.75rem;
 }
 
@@ -48,7 +48,7 @@
   flex-wrap: wrap;
   gap: 0.4rem;
   align-items: center;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -60,6 +60,5 @@
   border-radius: var(--radius-sm);
   background: var(--color-primary-light);
   color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
 }
