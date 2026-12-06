@@ -297,11 +297,15 @@ async function findOrCreateGrapes(rawNames, userId) {
  *   Consumers: the registry-safe ephemeral-demo clone (so a throwaway account can't pollute
  *   the shared registry), POST /api/wines/identify-text, the MCP resolve_wine tool, and
  *   POST /api/wines/find-or-create, which resolves in step 1 of the add flows and
- *   leaves creation to the bottle/wishlist commit (services/wineCommit).
- *   ⚠️ Do NOT combine with confirmCreate outside the demo clone. The soft-zone candidate
- *   return sits ABOVE the matchOnly gate, so confirmCreate collapses every 0.85–0.95
- *   near-match into noMatch — for identify-text that would hide exactly the existing wines
- *   the user should have picked, the duplication a read-only lookup exists to prevent.
+ *   leaves creation to the bottle/wishlist commit (services/wineCommit), and POST
+ *   /api/bottles with an API token once the day's allowance of new wines is used up
+ *   (services/apiNewWines), where noMatch answers 429.
+ *   ⚠️ Combine with confirmCreate only where noMatch means "nothing is created" to the
+ *   caller (the demo clone; the token add past its allowance, whose caller confirmed a
+ *   create). The soft-zone candidate return sits ABOVE the matchOnly gate, so
+ *   confirmCreate collapses every 0.85–0.95 near-match into noMatch — for identify-text
+ *   that would hide exactly the existing wines the user should have picked, the
+ *   duplication a read-only lookup exists to prevent.
  *   ⚠️ Not throw-free: the .trim() on name/producer runs before any option is consulted, so
  *   callers passing model output must normalize types first (identify-text does).
  * @param {boolean} [opts.allowPending=false] - COMMIT paths only. When the identity is
@@ -1081,12 +1085,12 @@ async function findOrCreateWine({ name, producer, country, region, appellation, 
   const validTypes = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'];
   // A drink that is not wine (opts.nonWine — the Other category) has no wine
   // type at all: its pill reads "Other" and nothing infers a colour from it.
-  // A wine taken from a file with no stated type stores none, whether it
-  // waits for a curator's check or is published at once: a white counted as
-  // red is wrong for its owner and for everyone who finds it, and a wrong
-  // value does not prompt a curator to look the way an absent one does
-  // (models/WineDefinition.type).
-  const noTypeDefault = waitsForCheck || createdVia === 'import';
+  // A wine taken from a file, or sent by a program through the API, with no
+  // stated type stores none, whether it waits for a curator's check or is
+  // published at once: a white counted as red is wrong for its owner and for
+  // everyone who finds it, and a wrong value does not prompt a curator to look
+  // the way an absent one does (models/WineDefinition.type).
+  const noTypeDefault = waitsForCheck || createdVia === 'import' || createdVia === 'api';
   const wineType = nonWine === true ? null : (validTypes.includes(type) ? type : (noTypeDefault ? undefined : 'red'));
   // A stated colour (sparkling/dessert/fortified only — the model hook drops it
   // on any other type, and infers rosé from the name when none is stated).

@@ -88,7 +88,8 @@ const FIELD_MAX = 200;
 // label, small enough to keep an MCP image response inside its size cap.
 const MAX_BOTTLE_IMAGES = 3;
 
-/** Provenance values worth filtering a burst by (createdVia enum minus null). */
+/** Provenance values worth filtering a burst by (the createdVia enum minus null and
+ * 'bridge', whose wines come from another server's registry, not a member's add). */
 const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai', 'api'];
 
 /**

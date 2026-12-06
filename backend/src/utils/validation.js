@@ -133,4 +133,15 @@ function parseSlotPosition(raw) {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-module.exports = { isValidId, coerceStringQuery, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, DRINK_YEAR_MIN, DRINK_YEAR_MAX };
+/**
+ * True when a YYYY-MM-DD string names a day that exists: "2026-02-30" has the
+ * right shape and is no date (a Date would roll it over to 2 March). Used by
+ * the MCP add and update tools and the bottle add's pre-mint check
+ * (services/bottleOps validateBottleCommitFields).
+ */
+function isRealDay(day) {
+  const d = new Date(`${day}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
+}
+
+module.exports = { isValidId, coerceStringQuery, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, DRINK_YEAR_MIN, DRINK_YEAR_MAX };

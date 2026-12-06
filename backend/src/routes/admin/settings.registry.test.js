@@ -20,6 +20,7 @@ jest.mock('../../models/User', () => ({ findById: jest.fn(), exists: jest.fn().m
 const express = require('express');
 const http = require('http');
 const jwt = require('jsonwebtoken');
+const SiteConfig = require('../../models/SiteConfig');
 const rateLimitsConfig = require('../../config/rateLimits');
 const { updateSiteConfig } = require('../../utils/siteConfig');
 const { capsNow, capFor } = require('../../services/bridgeQuota');
@@ -130,4 +131,13 @@ test('apiWines.dailyMax out of range or not an integer is refused with the field
   }
   expect(updateSiteConfig).not.toHaveBeenCalled();
   expect(rateLimitsConfig.get().apiWines.dailyMax).toBe(1000);
+});
+
+test('load() keeps a stored apiWines.dailyMax, 0 included, and falls back to the default', async () => {
+  SiteConfig.findOne.mockResolvedValueOnce({ value: { apiWines: { dailyMax: 0 } } });
+  await rateLimitsConfig.load();
+  expect(rateLimitsConfig.get().apiWines).toEqual({ dailyMax: 0 });
+  SiteConfig.findOne.mockResolvedValueOnce({ value: { api: { max: 300 } } });
+  await rateLimitsConfig.load();
+  expect(rateLimitsConfig.get().apiWines).toEqual({ dailyMax: 1000 });
 });

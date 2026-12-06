@@ -17,6 +17,9 @@ const mongoose = require('mongoose');
  * keepStatusOnly) or one over the size cap. A row is therefore small: it
  * records that a write happened, not what the screen showed.
  *
+ * `fingerprint` is a hash of the request's JSON body: a repeat must carry the
+ * same body, or it is a different request and refused (422).
+ *
  * Scoped per user: a key is only ever looked up together with its owner, so one
  * account can never read or collide with another's outcome. `status: null`
  * marks a write still in progress. Rows expire 8 days after creation (TTL). The
@@ -35,6 +38,7 @@ const idempotencyRecordSchema = new mongoose.Schema({
   key: { type: String, required: true },
   method: { type: String, required: true },
   path: { type: String, required: true },
+  fingerprint: { type: String, default: null },
   status: { type: Number, default: null },
   body: { type: mongoose.Schema.Types.Mixed, default: null },
   createdAt: { type: Date, default: Date.now },

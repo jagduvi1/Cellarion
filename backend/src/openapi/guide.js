@@ -80,7 +80,8 @@ Every error is JSON: \`{"error": "A human-readable message"}\`, sometimes with a
 | \`401\` | No token, or it is invalid or revoked | Ask the user for a new token; retrying will not help |
 | \`403\` | The token lacks the scope, or the user lacks the role in that cellar | Ask for a token with the right scope |
 | \`404\` | Not found, or not visible to this user | Check the id |
-| \`409\` | The state moved on, e.g. the bottle already left the cellar | Refetch before trying again |
+| \`409\` | The state moved on, e.g. the bottle already left the cellar; or a request with the same \`Idempotency-Key\` is still being answered | Refetch before trying again; for a key still being answered, wait \`Retry-After\` seconds and send it again |
+| \`422\` | The \`Idempotency-Key\` was already used for a different request | Use a new key for each request you change |
 | \`429\` | Rate limited | Wait \`Retry-After\` seconds |
 | \`5xx\` | Server trouble | Retry later, with backoff |
 
@@ -99,7 +100,7 @@ New wines created by adding bottles have their own daily allowance per account; 
 - **When a few wines come close**, the answer is \`200\` with \`candidates\` and nothing is added. Send the request again with the right one as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when none of them is yours.
 - **A wine the registry does not have is created for you.** On a server that reviews contributions, such as cellarion.app, it waits for a curator's check: your bottle shows it at once, nobody else sees it until then, and the curator may complete it, correct it or merge it into a wine the registry already has. The bottle follows, so read the wine from the bottle later instead of keeping the id.
 - **New wines have a daily allowance per account.** Past it, a description of a wine the registry has still adds the bottle, and one that would create a wine answers \`429\` with \`code: new_wine_limit\` until the next UTC day.
-- **Send an \`Idempotency-Key\`** with every add, new for each bottle. If the answer is lost, send the same request with the same key: the bottle is added once.
+- **Send an \`Idempotency-Key\`** with every add, new for each bottle. If the answer is lost, send the same request with the same key: the bottle is added once. After \`candidates\`, the request completed with your choice may keep the key; any other change needs a new one.
 - **One bottle per call.** Six bottles are six calls. Then place them with \`PUT /api/racks/{rackId}/slots/{position}\`.
 
 Adding a bottle through the API makes no AI call: the wine's description and drink window come later, from the curators' work on the registry. Moving a whole cellar from CellarTracker, Vivino or a spreadsheet? In the app, open a cellar and choose *Import bottles*.

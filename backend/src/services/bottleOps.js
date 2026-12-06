@@ -16,7 +16,7 @@ const { CONSUMED_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { resolveRating } = require('../utils/ratingUtils');
 const resolveRatingUtil = resolveRating;
 const { stripHtml, isSafeUrl } = require('../utils/sanitize');
-const { parseAndValidateVintage, parseDrinkYear } = require('../utils/validation');
+const { parseAndValidateVintage, parseDrinkYear, isRealDay } = require('../utils/validation');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
 const { normalizeCurrency, parseCurrency } = require('../config/currencies');
 const { normalizeBarcode } = require('../utils/barcode');
@@ -435,6 +435,28 @@ function parseOnOrderFields({ onOrder, expectedArrival, addToHistory } = {}) {
 function validateBottleCommitFields(fields = {}) {
   const currencyCheck = parseCurrency(fields.currency);
   if (!currencyCheck.ok) return { error: { status: 400, message: currencyCheck.error } };
+  // Price and purchase day, refused here before a wine is minted for them
+  // rather than by the save: a number of 0 or more, as the Bottle model casts
+  // it; a date in text, whose day exists when it starts with one ("2026-02-31"
+  // would be saved as 3 March, a bare number as a day in 1970).
+  const filled = (value) => value !== undefined && value !== null && value !== '';
+  if (filled(fields.price)) {
+    const amount = typeof fields.price === 'number' || typeof fields.price === 'string' ? Number(fields.price) : NaN;
+    if (!Number.isFinite(amount) || amount < 0) {
+      return { error: { status: 400, message: 'Price must be a number of 0 or more' } };
+    }
+  }
+  if (filled(fields.purchaseDate)) {
+    const { purchaseDate } = fields;
+    const dayPart = typeof purchaseDate === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(purchaseDate) : null;
+    const valid = purchaseDate instanceof Date
+      ? !Number.isNaN(purchaseDate.getTime())
+      : typeof purchaseDate === 'string' && !Number.isNaN(new Date(purchaseDate).getTime())
+        && (!dayPart || isRealDay(dayPart[0]));
+    if (!valid) {
+      return { error: { status: 400, message: 'purchaseDate is not a valid date' } };
+    }
+  }
   const {
     vintage, purchaseLocation, purchaseUrl, location,
     notes, occasion, rating, ratingScale, drinkFrom, drinkTo, peakFrom, peakUntil,

@@ -219,6 +219,19 @@ describe('addBottle (real execution)', () => {
     expect(validateBottleCommitFields({ currency: 'EURO' }).error).toBeUndefined();
   });
 
+  test('the pre-mint check refuses a price or purchase day the save would refuse', () => {
+    for (const price of ['395,00', -1, 'cheap', [5], {}]) {
+      expect(validateBottleCommitFields({ price }).error).toEqual({ status: 400, message: 'Price must be a number of 0 or more' });
+    }
+    for (const purchaseDate of ['20/11/2026', 'yesterday', {}, '2026-02-31', '2026-02-31T10:00:00Z', 20261120]) {
+      expect(validateBottleCommitFields({ purchaseDate }).error).toEqual({ status: 400, message: 'purchaseDate is not a valid date' });
+    }
+    for (const fields of [{ price: 395 }, { price: '395.50' }, { price: 0 }, { price: '' }, { price: null },
+      { purchaseDate: '2026-11-20' }, { purchaseDate: '2026-11-20T10:00:00Z' }, { purchaseDate: '' }]) {
+      expect(validateBottleCommitFields(fields).error).toBeUndefined();
+    }
+  });
+
   test('a scanned barcode is stored in its canonical form; a bad one never refuses the add', async () => {
     expect((await addBottle(CELLAR, WINE, { barcode: '036000291452' }, REQ)).bottle.barcode).toBe('0036000291452'); // UPC-A → EAN-13
     const misread = await addBottle(CELLAR, WINE, { barcode: '4006381333932' }, REQ); // wrong check digit
