@@ -338,10 +338,10 @@
 /* Beside the card's buttons, as in the compact bottle card: the ui step
    keeps most names on one line. */
 .history-bottle-info h3 {
-  font: var(--text-ui);
+  /* Keeps the heading font of the global h3, one step smaller. */
   margin: 0 0 0.15rem 0;
+  font-size: var(--font-size-300);
   color: var(--color-text);
-  font-weight: 600;
 }
 
 .history-producer {

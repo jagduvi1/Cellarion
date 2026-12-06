@@ -51,9 +51,9 @@
 }
 
 .on-order-info h3 {
-  font: var(--text-body);
+  /* Keeps the heading font of the global h3, one step smaller. */
   margin: 0 0 0.15rem;
-  font-weight: 600;
+  font-size: var(--font-size-300);
 }
 
 .on-order-info h3 a {
