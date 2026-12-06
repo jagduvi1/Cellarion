@@ -561,7 +561,8 @@
   .navbar,
   .bottom-nav,
   .announcement-banner,
-  .install-prompt {
+  .install-prompt,
+  .skip-link {
     display: none !important;
   }
 
