@@ -11,9 +11,10 @@ import { formatDate } from '../utils/appLocale';
 // integrations like Home Assistant — create (password-confirmed, plaintext
 // shown once), list with last-used, revoke.
 //
-// `write` is the broadest scope: over REST it moves bottles (to another
-// cellar, into and out of rack slots), and over POST /api/mcp it opens the MCP
-// write tools (add / edit / organise a cellar from a connected AI).
+// `write` is the broadest scope: over REST it adds bottles (creating registry
+// wines that wait for a curator's check) and moves them (to another cellar,
+// into and out of rack slots), and over POST /api/mcp it opens the MCP write
+// tools (add / edit / organise a cellar from a connected AI).
 // Deliberately last and separately described so a user granting it
 // understands it is broader than read/consume.
 const ALL_SCOPES = ['read', 'consume', 'write'];

@@ -258,9 +258,13 @@ async function resolveOrMintWine(newWine, req, { allowPending = true, via: serve
       // skipSiblingMatch with confirmCreate: the user has already reviewed the
       // suggested matches (that is what confirmCreate means) — an appellation-
       // variant sibling must not silently override their explicit "create a
-      // new wine anyway".
+      // new wine anyway". Not for a program (via 'api'): it can send
+      // confirmCreate without anyone having looked, so the producer's wine of
+      // the same name is used, as for the MCP twin (mcp/mintWine.js).
       {
-        confirmCreate: !!newWine.confirmCreate, skipSiblingMatch: !!newWine.confirmCreate, createdVia: via, allowPending,
+        confirmCreate: !!newWine.confirmCreate,
+        skipSiblingMatch: !!newWine.confirmCreate && via !== 'api',
+        createdVia: via, allowPending,
         // PRIVATE DRAFT: the caller asked for the wine to stay theirs until
         // they publish it. Strictly boolean true — a body value can't turn a
         // string into a draft by accident.

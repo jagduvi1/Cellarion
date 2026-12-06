@@ -67,10 +67,35 @@ function normalizeBottleSize(input) {
   return ml > 0 ? `${ml}ml` : null;
 }
 
+// Format names a program may send in place of a volume ("Magnum"). Backend
+// only: the app's own form picks from BOTTLE_SIZES, so the frontend mirror has
+// no such table.
+const SIZE_NAMES = {
+  split: '187ml', half: '375ml', 'half bottle': '375ml', demi: '375ml', 'half litre': '500ml', 'half liter': '500ml',
+  clavelin: '620ml', standard: '750ml', litre: '1000ml', liter: '1000ml', magnum: '1500ml',
+  'double magnum': '3000ml', imperial: '6000ml',
+};
+
+/**
+ * A size as a program sends it, a volume ("1.5 L", "375ml") or a format name
+ * ("Magnum"), as a canonical code; null when it is neither. Callers: the MCP
+ * add and update tools (mcp/tools/write.js, bulk.js) and POST /api/bottles
+ * with a token (services/apiNewWines). Unlike the 750 ml fallback of the
+ * app's own form, a caller refuses what this cannot read.
+ */
+function resolveBottleSize(input) {
+  if (input == null) return null;
+  const name = String(input).trim().toLowerCase().replace(/\s+/g, ' ');
+  if (SIZE_NAMES[name]) return SIZE_NAMES[name];
+  return normalizeBottleSize(input);
+}
+
 module.exports = {
   BOTTLE_SIZES,
   CANONICAL_CODES,
   DEFAULT_SIZE,
+  SIZE_NAMES,
   isCanonicalCode,
   normalizeBottleSize,
+  resolveBottleSize,
 };

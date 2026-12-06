@@ -31,7 +31,7 @@ jest.mock('../services/audit', () => ({ logger: { warn: jest.fn() } }));
 
 const IdempotencyRecord = require('../models/IdempotencyRecord');
 const { logger } = require('../services/audit');
-const { idempotency, keepStatusOnly, STALE_MS } = require('./idempotency');
+const { idempotency, keepStatusOnly, releaseKey, STALE_MS } = require('./idempotency');
 
 let applied;
 let server;
@@ -56,6 +56,15 @@ beforeAll(async () => {
     res.json({ bottle: { _id: req.params.id, status: 'drank', n: applied } });
   });
   app.put('/api/racks/:id/slots/:pos', (req, res) => { applied++; res.status(409).json({ error: 'Slot taken' }); });
+  // An add that answers "did you mean?" until the caller names the wine.
+  app.post('/api/bottles', async (req, res) => {
+    if (!req.body.wineDefinition) {
+      await releaseKey(req);
+      return res.json({ candidates: [{ wine: { _id: 'w1' }, score: 0.9 }] });
+    }
+    applied++;
+    res.status(201).json({ bottle: { _id: `b${applied}` } });
+  });
   // An answer that draws current data: sent whole, kept as its status alone.
   app.post('/api/racks/:id/slots/:pos/move', (req, res) => {
     applied++;
@@ -72,10 +81,10 @@ beforeEach(() => { mockRows.clear(); applied = 0; failNext = false; limitNext = 
 
 const KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2';
 const DRAWN_SLOTS = Array.from({ length: 40 }, (_, i) => ({ position: i + 1, bottle: { _id: `b${i}`, wineDefinition: { name: `Wine ${i}` } } }));
-const send = (path, { key = KEY, method = 'POST', user } = {}) => fetch(`${base}${path}`, {
+const send = (path, { key = KEY, method = 'POST', user, body = {} } = {}) => fetch(`${base}${path}`, {
   method,
   headers: { 'Content-Type': 'application/json', ...(key ? { 'Idempotency-Key': key } : {}), ...(user ? { 'X-Test-User': user } : {}) },
-  body: method === 'GET' ? undefined : '{}',
+  body: method === 'GET' ? undefined : JSON.stringify(body),
 });
 const flush = () => new Promise((r) => setTimeout(r, 20));
 
@@ -144,6 +153,41 @@ test('the same key for a different request is refused', async () => {
   await flush();
   const other = await send('/api/bottles/b2/consume');
   expect(other.status).toBe(422);
+  expect(applied).toBe(1);
+});
+
+test('the same key with another body is refused, never answered with the first request', async () => {
+  await send('/api/bottles/b1/consume', { body: { reason: 'drank' } });
+  await flush();
+  // The same JSON again (another spacing of it parses the same) is a repeat.
+  const again = await fetch(`${base}/api/bottles/b1/consume`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': KEY }, body: '{ "reason" : "drank" }',
+  });
+  expect(again.headers.get('idempotent-replayed')).toBe('true');
+  const other = await send('/api/bottles/b1/consume', { body: { reason: 'gifted' } });
+  expect(other.status).toBe(422);
+  expect(applied).toBe(1);
+});
+
+test('a record kept before fingerprints is matched on method and path alone', async () => {
+  mockRows.set(`u1|${KEY}`, { _id: `u1|${KEY}`, user: 'u1', key: KEY, method: 'POST', path: '/api/bottles/b1/consume', status: 200, body: { kept: true }, createdAt: new Date() });
+  const res = await send('/api/bottles/b1/consume', { body: { reason: 'gifted' } });
+  expect(await res.json()).toEqual({ kept: true });
+  expect(applied).toBe(0);
+});
+
+test('a released answer is not kept: the completed request runs under the same key', async () => {
+  const asked = await send('/api/bottles', { body: { cellar: 'c1', newWine: { name: 'A' } } });
+  expect((await asked.json()).candidates).toHaveLength(1);
+  // Freed before the answer left: no wait needed.
+  expect(mockRows.size).toBe(0);
+  const chosen = await send('/api/bottles', { body: { cellar: 'c1', wineDefinition: 'w1' } });
+  expect(chosen.status).toBe(201);
+  expect(chosen.headers.get('idempotent-replayed')).toBeNull();
+  await flush();
+  // …and that one is kept as usual.
+  const repeat = await send('/api/bottles', { body: { cellar: 'c1', wineDefinition: 'w1' } });
+  expect(repeat.headers.get('idempotent-replayed')).toBe('true');
   expect(applied).toBe(1);
 });
 

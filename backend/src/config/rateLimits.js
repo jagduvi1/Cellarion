@@ -95,8 +95,8 @@ const defaults = {
   // API token (POST /api/bottles with `newWine`; services/apiNewWines.js).
   // A brake on a script that loops, not the quality gate: on a server that
   // reviews contributions every wine the API creates waits for a curator's
-  // check before anyone but its creator sees it. Sized above the largest real
-  // one-day import, so an import tool built on the API is not stopped by it.
+  // check before anyone but its creator sees it. Sized for a whole cellar
+  // imported in a day, so an import tool built on the API is not stopped by it.
   // 0 = the API adds bottles of wines the registry already has, and creates
   // none.
   apiWines: { dailyMax: 1000 },

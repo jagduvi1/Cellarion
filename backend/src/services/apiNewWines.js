@@ -14,6 +14,7 @@
 const WineDefinition = require('../models/WineDefinition');
 const rateLimitsConfig = require('../config/rateLimits');
 const contributionReview = require('../config/contributionReview');
+const { SIZE_NAMES, resolveBottleSize } = require('../config/bottleSizes');
 
 // The documented `newWine` fields (openapi/document.js NewWine). The app's own
 // add form sends more (a draft flag, scan photos, the Other category); a token
@@ -54,6 +55,29 @@ function apiNewWine(newWine) {
 /** The documented bottle fields of a token caller's body. */
 function apiBottleFields(body) {
   return pick(body || {}, BOTTLE_FIELDS);
+}
+
+/**
+ * A program's bottleSize as the stored code: a volume ("1.5L", "37.5cl") or
+ * a format name ("magnum"), read by config/bottleSizes resolveBottleSize.
+ * @returns {{ code: string } | { error: string }}
+ */
+function apiBottleSize(input) {
+  const code = resolveBottleSize(input);
+  if (code) return { code };
+  return {
+    error: `bottleSize "${String(input).slice(0, 50)}" is not a size Cellarion can read. `
+      + `Send a volume such as 750ml or 1.5L, or a name: ${Object.keys(SIZE_NAMES).join(', ')}.`,
+  };
+}
+
+/**
+ * The ids among these wines that are registry reads for the copy detector
+ * (services/registryReadTracker): a wine only its creator can see is not part
+ * of the shared registry yet, so a program reading its own is not counted.
+ */
+function registryWineIds(wines) {
+  return wines.filter((wine) => wine.pendingIdentity !== true).map((wine) => wine._id);
 }
 
 /**
@@ -136,7 +160,7 @@ function newWineLimitBody(limit) {
 }
 
 module.exports = {
-  apiNewWine, apiBottleFields, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, apiAddedWine, newWineLimitBody,
+  apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
+  apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
   NEW_WINE_FIELDS, BOTTLE_FIELDS,
 };
