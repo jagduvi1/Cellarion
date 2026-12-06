@@ -128,7 +128,7 @@ The exact timing of `pulse` and `blink` is not part of this first version.
 |---|---|---|
 | `401` | No token, or the token ended (the controller was removed) | Stop and ask for a new token. Retrying does not help. |
 | `403` | Not a controller's token: a token of another scope, or a signed-in session (that answer carries `code: lights_device_token_required`) | Use the controller's own token. |
-| `404` | No controller belongs to this token (`code: lights_controller_not_found`) | As for `401`. |
+| `404` | No controller belongs to this token (`code: lights_controller_not_found`, a JSON answer) | As for `401`. A `404` that is not JSON comes from a proxy in front of Cellarion, which answers that for the few seconds Cellarion restarts: retry as when there is no answer. |
 | `400` | A status report that breaks a limit (`code: lights_status_invalid`) | Fix the report. |
 | `429` | Too many requests, or the server is full | Wait `Retry-After` seconds. |
 
