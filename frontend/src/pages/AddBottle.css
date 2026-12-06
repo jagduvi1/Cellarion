@@ -361,14 +361,14 @@
   min-width: 0;
 }
 
+/* Keeps the heading font of the global h3, one step smaller. */
 .wine-info h3 {
-  font: var(--text-ui);
   margin: 0 0 0.25rem 0;
+  font-size: var(--font-size-300);
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
 }
 
 .wine-meta {
