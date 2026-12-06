@@ -91,6 +91,15 @@ const defaults = {
   // same kill switch the MCP surface has. Key management and the self-hosted
   // client's own Settings card stay up; only registry access stops.
   bridge: { enabled: 1, searches: 600, fetches: 300, changeChecks: 1, contributions: 50, burstPerMinute: 60 },
+  // New registry wines one member may create per UTC day through a personal
+  // API token (POST /api/bottles with `newWine`; services/apiNewWines.js).
+  // A brake on a script that loops, not the quality gate: on a server that
+  // reviews contributions every wine the API creates waits for a curator's
+  // check before anyone but its creator sees it. Sized above the largest real
+  // one-day import, so an import tool built on the API is not stopped by it.
+  // 0 = the API adds bottles of wines the registry already has, and creates
+  // none.
+  apiWines: { dailyMax: 1000 },
   // Ephemeral public-demo accounts (POST /api/auth/demo-login). Cloning a
   // snapshot cellar per visitor is write-heavy, so this is bounded on three
   // axes: per-IP creation rate, a DURABLE global ceiling on concurrent live
@@ -155,6 +164,7 @@ let cache = {
   publicWineRead: { ...defaults.publicWineRead },
   registryRead: { ...defaults.registryRead },
   bridge: { ...defaults.bridge },
+  apiWines: { ...defaults.apiWines },
   demo: { ...defaults.demo },
   mcp: { ...defaults.mcp },
 };
@@ -213,6 +223,9 @@ async function load() {
           changeChecks:   doc.value.bridge?.changeChecks   ?? defaults.bridge.changeChecks,
           contributions:  doc.value.bridge?.contributions  ?? defaults.bridge.contributions,
           burstPerMinute: doc.value.bridge?.burstPerMinute ?? defaults.bridge.burstPerMinute,
+        },
+        apiWines: {
+          dailyMax: doc.value.apiWines?.dailyMax ?? defaults.apiWines.dailyMax,
         },
         demo: {
           createMax:      doc.value.demo?.createMax      ?? defaults.demo.createMax,

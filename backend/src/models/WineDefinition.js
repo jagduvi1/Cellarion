@@ -432,13 +432,15 @@ const wineDefinitionSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
-  // Provenance: which surface minted this registry entry ('mcp' = a connected
-  // AI via the MCP write tools). Lets admins review AI-created wines as a
-  // class. null when the minting surface recorded none; actor detail stays in
+  // Provenance: which surface minted this registry entry ('mcp' = through the
+  // MCP write tools, usually a connected AI; 'api' = a program, through a
+  // personal API token on POST /api/bottles). Lets admins review the wines
+  // one surface created as a class. Set by the server, never by the caller.
+  // null when the minting surface recorded none; actor detail stays in
   // AuditLog (wine.create).
   createdVia: {
     type: String,
-    enum: ['ui', 'import', 'mcp', 'ai', 'bridge', null],
+    enum: ['ui', 'import', 'mcp', 'ai', 'bridge', 'api', null],
     default: null
   },
   // WHOSE DATA THIS IS, when the row was minted from someone else's
@@ -901,6 +903,11 @@ wineDefinitionSchema.index({ 'contribution.instanceHost': 1 }, { sparse: true })
 // Partial on draft:true so the ordinary registry pays nothing for them.
 wineDefinitionSchema.index({ draft: 1, draftExpiresAt: 1 }, { partialFilterExpression: { draft: true } });
 wineDefinitionSchema.index({ createdBy: 1, draft: 1 }, { partialFilterExpression: { draft: true } });
+// Wines a program created through an API token: one member's count for today
+// (services/apiNewWines, the daily allowance) and the list an admin starts
+// from to clean up after a script that went wrong. Partial, so the rest of
+// the registry pays nothing for it.
+wineDefinitionSchema.index({ createdBy: 1, createdAt: -1 }, { partialFilterExpression: { createdVia: 'api' } });
 // Quarantined non-wines: a member's own search looks for theirs among these
 // (services/ownHiddenWines). Partial, so it holds only the flagged rows.
 wineDefinitionSchema.index({ nonWine: 1 }, { partialFilterExpression: { nonWine: true } });

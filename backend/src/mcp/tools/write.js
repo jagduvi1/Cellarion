@@ -236,7 +236,7 @@ registerTool({
       peakUntil: args.peak_until,
       onOrder: args.on_order === true,
       expectedArrival: args.on_order === true ? args.expected_arrival : undefined,
-    }, ctx.req);
+    }, ctx.req, { via: 'mcp' });
     if (result.error) return fail('invalid_input', result.error.message);
     const { bottle } = result;
     // category "other" on a record the registry already had as wine: the

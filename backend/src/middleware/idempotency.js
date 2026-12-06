@@ -7,7 +7,7 @@
  *
  *  - Repeat while the first is still running → 409, `Retry-After: 2`.
  *  - Same key reused for a different method/path → 422.
- *  - 5xx answers are not stored: the key stays free for a real retry.
+ *  - 5xx and 429 answers are not stored: the key stays free for a real retry.
  *  - No header → untouched.
  *  - An answer the ledger does not keep (keepStatusOnly, or one over
  *    MAX_STORED_BODY) is repeated as its status with `{ replayed: true }`.
@@ -108,8 +108,10 @@ async function idempotency(req, res, next) {
   const settle = (status, body) => {
     if (settled) return;
     settled = true;
-    if (status >= 500) {
-      IdempotencyRecord.deleteOne({ _id: recordId }).catch(logLedgerFailure('freeing the key after a 5xx', recordId));
+    // A 5xx is the server's failure and a 429 asks for the same request later:
+    // either way the write did not happen, so the key is freed for the retry.
+    if (status >= 500 || status === 429) {
+      IdempotencyRecord.deleteOne({ _id: recordId }).catch(logLedgerFailure(`freeing the key after a ${status}`, recordId));
       return;
     }
     IdempotencyRecord.updateOne({ _id: recordId }, { $set: { status, body: storedBody(req, body) } })

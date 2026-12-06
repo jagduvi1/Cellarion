@@ -89,7 +89,7 @@ const FIELD_MAX = 200;
 const MAX_BOTTLE_IMAGES = 3;
 
 /** Provenance values worth filtering a burst by (createdVia enum minus null). */
-const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai'];
+const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai', 'api'];
 
 /**
  * One queue page, newest first.

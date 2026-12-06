@@ -162,6 +162,7 @@ async function seedContractData() {
     revoked: await token(alice, 'contract revoked', ['read'], { revokedAt: new Date() }),
     selfRevoke: await token(alice, 'contract self-revoke', ['read']),
     bobRead: await token(bob, 'bob read', ['read']),
+    bobWrite: await token(bob, 'bob write', ['write']),
     carolRead: await token(carol, 'carol read', ['read']),
   };
   await ClimateDevice.create({ user: alice._id, name: 'Fridge sensor', token: tokens.climate.doc._id, cellar: home._id });

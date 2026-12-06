@@ -47,8 +47,9 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             Context Protocol endpoint, whose per-tool authorization is
  *             enforced inside the MCP registry (a read token sees read tools).
  *   consume — POST /api/bottles/:id/consume only.
- *   write   — moving a bottle: to another cellar, into a rack slot, out of
- *             one. Every other write is an MCP write tool behind POST /api/mcp.
+ *   write   — adding a bottle (POST /api/bottles; services/apiNewWines) and
+ *             moving one: to another cellar, into a rack slot, out of one.
+ *             Every other write is an MCP write tool behind POST /api/mcp.
  *   climate — POST /api/climate/ingest only: the sensor-device credential.
  *             A leaked device token can post readings and nothing else.
  *   lights  — a light controller's credential (models/LightController):
@@ -111,6 +112,12 @@ const SCOPE_ALLOWLIST = {
     // reaches (move_bottle, place_bottle, unplace_bottle), so these rules give
     // a token no power it lacked. Database writes only — never AI money.
     { method: 'POST', pattern: /^\/api\/bottles\/[a-f0-9]{24}\/move$/ },
+    // Adding a bottle — exact-anchored, so the bulk add and every other POST
+    // under /api/bottles stay unreachable. Its MCP twin is add_bottle. The
+    // route gives a token the documented fields only, holds the wines it
+    // creates for a curator's check, caps them per day, and spends no AI
+    // money (services/apiNewWines).
+    { method: 'POST', pattern: /^\/api\/bottles$/ },
     { method: 'PUT', pattern: /^\/api\/racks\/[a-f0-9]{24}\/slots\/\d{1,9}$/ },
     { method: 'DELETE', pattern: /^\/api\/racks\/[a-f0-9]{24}\/slots\/\d{1,9}$/ },
     // MCP endpoint — every other write is an MCP write tool; per-tool authz

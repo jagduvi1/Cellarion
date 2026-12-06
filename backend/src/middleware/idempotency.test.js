@@ -37,6 +37,7 @@ let applied;
 let server;
 let base;
 let failNext;
+let limitNext;
 let slow;
 
 beforeAll(async () => {
@@ -50,6 +51,7 @@ beforeAll(async () => {
   app.post('/api/bottles/:id/consume', async (req, res) => {
     if (slow) await slow;
     if (failNext) { failNext = false; return res.status(500).json({ error: 'boom' }); }
+    if (limitNext) { limitNext = false; return res.status(429).json({ error: 'Not now', code: 'new_wine_limit' }); }
     applied++;
     res.json({ bottle: { _id: req.params.id, status: 'drank', n: applied } });
   });
@@ -66,7 +68,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 afterAll(() => new Promise((r) => server.close(r)));
-beforeEach(() => { mockRows.clear(); applied = 0; failNext = false; slow = null; });
+beforeEach(() => { mockRows.clear(); applied = 0; failNext = false; limitNext = false; slow = null; });
 
 const KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2';
 const DRAWN_SLOTS = Array.from({ length: 40 }, (_, i) => ({ position: i + 1, bottle: { _id: `b${i}`, wineDefinition: { name: `Wine ${i}` } } }));
@@ -104,6 +106,16 @@ test('a 5xx is not stored: the retry runs for real', async () => {
   const retry = await send('/api/bottles/b1/consume');
   expect(retry.status).toBe(200);
   expect(retry.headers.get('idempotent-replayed')).toBeNull();
+  expect(applied).toBe(1);
+});
+
+test('a 429 is not stored: the same request later runs for real', async () => {
+  limitNext = true;
+  expect((await send('/api/bottles/b1/consume')).status).toBe(429);
+  await flush();
+  const later = await send('/api/bottles/b1/consume');
+  expect(later.status).toBe(200);
+  expect(later.headers.get('idempotent-replayed')).toBeNull();
   expect(applied).toBe(1);
 });
 
