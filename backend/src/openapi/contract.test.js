@@ -434,6 +434,7 @@ describeWithMongo('public API contract', () => {
 
   // Adds go to a cellar of their own, so no other case's counts move.
   test('add: by id, by description, a new wine that waits, candidates, the daily allowance, a replay; refusals', async () => {
+    const contributionReview = require('../config/contributionReview');
     const Cellar = require('../models/Cellar');
     const Bottle = require('../models/Bottle');
     const WineDefinition = require('../models/WineDefinition');
@@ -469,6 +470,23 @@ describeWithMongo('public API contract', () => {
     expect(replay.headers['idempotent-replayed']).toBe('true');
     expect(replay.body.bottle._id).toBe(byId.body.bottle._id);
     expect(await Bottle.countDocuments({ cellar: box })).toBe(1);
+    // The same key for another bottle: refused, never answered with the first.
+    await add(422, {
+      token: 'write', headers: key(1), body: { cellar: box, wineDefinition: red, vintage: '2017', price: 395, currency: 'SEK' },
+    });
+    expect(await Bottle.countDocuments({ cellar: box })).toBe(1);
+
+    // A size by its name; the fields a token may not send are dropped (the
+    // bottle is not added to history, gets no barcode and no occasion).
+    const sized = await add(201, {
+      token: 'write',
+      body: { cellar: box, wineDefinition: red, bottleSize: 'Magnum', addToHistory: true, consumedReason: 'drank', barcode: '7310000000001', occasion: 'Party' },
+    });
+    expect(sized.body.bottle).toMatchObject({ bottleSize: '1500ml', status: 'active' });
+    const sizedRow = await Bottle.findById(sized.body.bottle._id).lean();
+    expect(sizedRow.barcode ?? null).toBeNull();
+    expect(sizedRow.occasion ?? null).toBeNull();
+    await add(400, { token: 'write', body: { cellar: box, wineDefinition: red, bottleSize: 'a big one' } });
 
     // By description of a wine the registry has: that wine, nothing created.
     const described = await add(201, {
@@ -499,13 +517,42 @@ describeWithMongo('public API contract', () => {
     expect(bobs.status).toBe(404);
 
     // The same identity with a sweetness stated on one side only: the
-    // registry's wine is offered, and nothing is added.
+    // registry's wine is offered, and nothing is added. "None of them" then
+    // creates the wine, under the same key: a candidates answer holds none.
     const before = await Bottle.countDocuments({ cellar: box });
     const offered = await add(200, {
-      token: 'write', body: { cellar: box, newWine: { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' } },
+      token: 'write', headers: key(3), body: { cellar: box, newWine: { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' } },
     });
     expect(offered.body.candidates.map((c) => c.wine._id)).toEqual([String(world.wines.white._id)]);
     expect(await Bottle.countDocuments({ cellar: box })).toBe(before);
+    const confirmed = await add(201, {
+      token: 'write', headers: key(3), body: { cellar: box, newWine: { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France', confirmCreate: true } },
+    });
+    expect(confirmed.body.wine).toMatchObject({ created: true, waitsForCheck: true });
+    expect(confirmed.body.wine._id).not.toBe(String(world.wines.white._id));
+
+    // A price or a purchase day the bottle cannot store is refused before a
+    // wine is created for it.
+    await add(400, { token: 'write', body: { cellar: box, newWine: { name: 'Prix Faux', producer: 'Domaine Nouveau', country: 'France' }, price: '395,00' } });
+    await add(400, { token: 'write', body: { cellar: box, newWine: { name: 'Prix Faux', producer: 'Domaine Nouveau', country: 'France' }, purchaseDate: '2026-02-31' } });
+    expect(await WineDefinition.countDocuments({ name: 'Prix Faux' })).toBe(0);
+
+    // On a server that does not review contributions, the wine is published
+    // as created, and a wine sent without a type has none.
+    const review = contributionReview.get();
+    try {
+      contributionReview.set({ enabled: false });
+      const open = await add(201, {
+        token: 'write', body: { cellar: box, newWine: { name: 'Clos Ouvert', producer: 'Domaine Nouveau', country: 'France' } },
+      });
+      expect(open.body.wine).toMatchObject({ created: true, waitsForCheck: false });
+      const openRow = await WineDefinition.findById(open.body.wine._id).lean();
+      expect(openRow.createdVia).toBe('api');
+      expect(openRow.uncheckedIdentity).not.toBe(true);
+      expect(openRow.type ?? null).toBeNull();
+    } finally {
+      contributionReview.set(review);
+    }
 
     // The allowance: with one new wine a day, today's is used up. A
     // description that would create one is refused until the next UTC day; a
@@ -521,6 +568,10 @@ describeWithMongo('public API contract', () => {
       expect(await WineDefinition.countDocuments({ name: 'Cuvée Interdite' })).toBe(0);
       // A 429 does not hold the key: the same request later runs for real.
       expect(await IdempotencyRecord.countDocuments({ key: key(2)['Idempotency-Key'] })).toBe(0);
+      // A confirmed create is no way past the allowance.
+      await add(429, {
+        token: 'write', body: { cellar: box, newWine: { name: 'Cuvée Interdite', producer: 'Domaine Nouveau', country: 'France', confirmCreate: true } },
+      });
       await add(201, {
         token: 'write', body: { cellar: box, newWine: { name: 'Château Exemple', producer: 'Château Exemple', country: 'France', appellation: 'Pauillac' } },
       });
@@ -529,6 +580,8 @@ describeWithMongo('public API contract', () => {
         token: 'write', body: { cellar: box, newWine: { name: 'Cuvée Interdite', producer: 'Domaine Nouveau', country: 'France' } },
       });
       expect(none.body).toMatchObject({ code: 'new_wine_limit', limit: 0 });
+      // Waiting will not help: no Retry-After.
+      expect(none.headers['retry-after']).toBeUndefined();
     } finally {
       rateLimitsConfig.set(saved);
     }

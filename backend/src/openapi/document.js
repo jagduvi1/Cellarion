@@ -28,6 +28,8 @@
  */
 
 const { guideMarkdown, codeSamples } = require('./guide');
+const { SIZE_NAMES } = require('../config/bottleSizes');
+const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { lightsSection } = require('./lights');
 
 const OBJECT_ID = { type: 'string', pattern: '^[a-f0-9]{24}$', examples: ['66f0c0ffee0123456789abcd'] };
@@ -154,6 +156,7 @@ const exampleBottle = {
 
 // The list and detail answers add the image fields; a write answer has none.
 const withoutImageUrls = ({ defaultImageUrl, vintageImageUrl, pendingImageUrl, otherVintageImageUrl, ...bottle }) => bottle;
+const omit = (object, ...keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
 
 const exampleRack = {
   _id: ID.rack, cellar: ID.cellar, name: 'Wine fridge', group: null, type: 'cabinet', rows: 2, cols: 3,
@@ -170,6 +173,7 @@ const schemas = {
     properties: {
       error: { type: 'string' },
       code: { type: 'string', description: 'Present on some errors, e.g. `state_changed` on a consume with `ifActive`, `slot_changed` when a rack slot holds something other than you expected, or `new_wine_limit` when today\'s allowance of new wines is used up.' },
+      limit: { type: 'integer', minimum: 0, description: 'With `new_wine_limit`: the daily allowance of new wines, `0` when this server creates no wines through the API.' },
     },
   },
   Health: {
@@ -693,10 +697,10 @@ const schemas = {
       wineDefinition: { ...OBJECT_ID, description: 'A wine you already have the id of: the wine of one of your bottles (`GET /api/inventory`), or a candidate this operation offered.' },
       newWine: ref('NewWine'),
       vintage: { type: 'string', examples: ['2015', 'NV'], description: 'A year, `NV` for a non-vintage wine, or `Unknown`. `NV` when left out.' },
-      bottleSize: { type: 'string', examples: ['750ml', '1.5L', 'magnum'], description: 'A volume or a format name. A standard 750 ml bottle when left out.' },
+      bottleSize: { type: 'string', examples: ['750ml', '1.5L', 'magnum'], description: `A volume, such as \`750ml\`, \`1.5L\` or \`37.5cl\`, or a format name: ${Object.keys(SIZE_NAMES).join(', ')}. A standard 750 ml bottle when left out; a size that cannot be read answers \`400\`.` },
       price: { type: 'number', minimum: 0, description: 'What one bottle cost, in `currency`.' },
-      currency: { type: 'string', pattern: '^[A-Za-z]{3}$', examples: ['SEK', 'EUR'], description: 'An ISO 4217 code.' },
-      purchaseDate: { type: 'string', examples: ['2026-11-20'], description: 'The day it was bought. Today when left out.' },
+      currency: { type: 'string', pattern: '^[A-Za-z]{3}$', examples: ['SEK', 'EUR'], description: `One of ${SUPPORTED_CURRENCIES.join(', ')}; another code answers \`400\`. \`USD\` when left out.` },
+      purchaseDate: { type: 'string', examples: ['2026-11-20'], description: 'The day it was bought, as `YYYY-MM-DD` (a date and time is accepted too). Today when left out; a day that does not exist answers `400`.' },
       purchaseLocation: { type: 'string', maxLength: 500, description: 'The shop, merchant or place it was bought.' },
       purchaseUrl: { type: 'string', maxLength: 2048, description: 'An `http` or `https` link to the purchase or the product page.' },
       location: { type: 'string', maxLength: 500, description: 'Free-text location. Rack slots are set with `PUT /api/racks/{rackId}/slots/{position}`.' },
@@ -727,7 +731,7 @@ const schemas = {
       type: { type: 'string', enum: ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'], description: 'Left out, or a value not listed here, and the wine has no type until a curator sets one.' },
       colour: { type: 'string', enum: ['red', 'white', 'rosé'], description: 'The colour of a sparkling, dessert or fortified wine.' },
       grapes: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 200 }, description: 'Grape varieties, by name.' },
-      confirmCreate: { type: 'boolean', description: 'Send `true` after an answer with `candidates` when none of them is your wine: the wine is then created.' },
+      confirmCreate: { type: 'boolean', description: 'Send `true` after an answer with `candidates` when none of them is your wine: the wine is then created. One exception: when the registry has a wine of this name from this producer under another appellation, that wine is used (`created: false`).' },
     },
   },
   AddedWine: {
@@ -1059,7 +1063,8 @@ const paths = {
       },
       responses: {
         201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), {
-          bottle: { ...withoutImageUrls(exampleBottle), wineDefinition: ID.wine, vintage: '2016', price: 395, rating: null, ratingScale: null, location: null, notes: null },
+          // A new bottle: the fields its request left out are absent.
+          bottle: { ...omit(withoutImageUrls(exampleBottle), 'rating', 'location', 'notes'), wineDefinition: ID.wine, vintage: '2016', price: 395, ratingScale: '5', purchaseDate: '2026-11-20T00:00:00.000Z', addedToCellarAt: '2026-11-20T18:00:00.000Z', createdAt: '2026-11-20T18:00:00.000Z', updatedAt: '2026-11-20T18:00:00.000Z' },
           wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false },
         }),
         200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), {
@@ -1361,7 +1366,7 @@ const components = {
       name: 'Idempotency-Key',
       in: 'header',
       schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{16,100}$' },
-      description: 'A key of your own, new for each bottle (a UUID will do). A retry with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; a retry while the first is still running answers `409`. A key is remembered for 8 days. An answer of `429` or `5xx` is not remembered, so the same key can be sent again later.',
+      description: 'A key of your own, new for each bottle (a UUID will do). The same request sent again with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; sent while the first is still running, it answers `409`. The same key with a different request, such as another bottle, answers `422`. A key is remembered for 8 days. Not remembered: an answer of `429` or `5xx`, and a `200` with `candidates`, so the request completed with your choice may carry the same key.',
     },
   },
   headers: {
@@ -1381,9 +1386,9 @@ const components = {
     },
     NotFound: { description: 'No such resource visible to the caller, or a server older than this operation.', content: json(ref('Error'), { error: 'Bottle not found' }) },
     Conflict: { description: 'The state moved on, e.g. the bottle already left the cellar (`code: state_changed`), is still on order, or a rack slot holds something other than you expected (`code: slot_changed`). Also a request whose `Idempotency-Key` is still being answered: wait `Retry-After` seconds.', content: json(ref('Error'), { error: 'This bottle has already left the cellar', code: 'state_changed' }) },
-    KeyReused: { description: 'The `Idempotency-Key` was already used for a different request. Use a new key for each bottle.', content: json(ref('Error'), { error: 'Idempotency-Key was already used for a different request' }) },
+    KeyReused: { description: 'The `Idempotency-Key` was already used for a different request: another operation, or this one with a different body. Use a new key for each bottle, and for a request you changed.', content: json(ref('Error'), { error: 'Idempotency-Key was already used for a different request' }) },
     TooManyRequests: {
-      description: 'Rate limited. Wait `Retry-After` seconds. On `POST /api/bottles`, `code: new_wine_limit` means today\'s allowance of new wines is used up: `Retry-After` is the time to the next UTC day, and bottles of wines the registry has can still be added.',
+      description: 'Rate limited. Wait `Retry-After` seconds. On `POST /api/bottles`, `code: new_wine_limit` means today\'s allowance of new wines is used up: `Retry-After` is the time to the next UTC day (absent when `limit` is `0`: waiting will not help), and bottles of wines the registry has can still be added.',
       headers: { 'Retry-After': { $ref: '#/components/headers/RetryAfter' }, ...rateLimitHeaders },
       content: json(ref('Error'), { error: 'Too many requests, please try again later' }),
     },

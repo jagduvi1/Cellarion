@@ -1,6 +1,6 @@
 const express = require('express');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
-const { idempotency } = require('../middleware/idempotency');
+const { idempotency, releaseKey } = require('../middleware/idempotency');
 const { requireBottleAccess } = require('../middleware/bottleAccess');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
@@ -41,8 +41,8 @@ const {
 // wishlist route; findOrCreateWine itself is lazy-required inside the service.
 const { resolveOrMintWine } = require('../services/wineCommit');
 const {
-  apiNewWine, apiBottleFields, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, apiAddedWine, newWineLimitBody,
+  apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
+  apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
 } = require('../services/apiNewWines');
 const { recordRead, readerFor } = require('../services/registryReadTracker');
 const { applyOtherCategoryAfterAdd } = require('../services/nonWineOps');
@@ -86,8 +86,8 @@ const MAX_CUSTOM_FIELDS = 20;
 
 // All routes require authentication
 router.use(requireAuth);
-// Writes sent with an Idempotency-Key (the offline queue) apply at most once;
-// without the header nothing changes.
+// Writes sent with an Idempotency-Key (the offline queue, API clients) apply
+// at most once; without the header nothing changes.
 router.use(idempotency);
 
 // GET /api/bottles — the bottles in the cellars the user owns, narrowed, sorted
@@ -210,6 +210,14 @@ router.post('/', requireNonDemo, async (req, res) => {
     if (wineDefinition && newWine) {
       return res.status(400).json({ error: 'Provide wineDefinition or newWine, not both' });
     }
+    // A program's size is a volume or a format name, and one that cannot be
+    // read is refused: the app's own fallback to 750 ml would store a magnum
+    // as a standard bottle.
+    if (viaApi && fields.bottleSize !== undefined && fields.bottleSize !== null && fields.bottleSize !== '') {
+      const size = apiBottleSize(fields.bottleSize);
+      if (size.error) return res.status(400).json({ error: size.error });
+      fields.bottleSize = size.code;
+    }
 
     // Access + existence checks stay on the route — the shared service takes
     // ACCESS-CHECKED docs (same contract as the MCP tools). Soft-deleted
@@ -268,16 +276,22 @@ router.post('/', requireNonDemo, async (req, res) => {
         return res.status(minted.error.status).json({ error: minted.error.message });
       }
       if (minted.noMatch) {
-        res.set('Retry-After', String(allowance.resetsInS));
+        // Nothing was written: the same request may come back with its key.
+        await releaseKey(req);
+        // Waiting helps only when there is an allowance to come back to.
+        if (allowance.limit > 0) res.set('Retry-After', String(allowance.resetsInS));
         return res.status(429).json(newWineLimitBody(allowance.limit));
       }
       if (minted.candidates) {
         // Nothing was created — a multi-bottle client submit stops on the
-        // FIRST bottle, so the whole batch waits on the user's answer.
+        // FIRST bottle, so the whole batch waits on the user's answer. The
+        // answer is not kept against an Idempotency-Key: the bottle comes
+        // again with the chosen wine, and may come with the same key.
+        await releaseKey(req);
         if (viaApi) {
           // Registry identities shown to a program are reads of the registry,
           // counted for the daily readers report like any other.
-          await recordRead(readerFor(req), minted.candidates.map((c) => c.wine._id));
+          await recordRead(readerFor(req), registryWineIds(minted.candidates.map((c) => c.wine)));
           return res.status(200).json({ candidates: apiCandidates(minted.candidates) });
         }
         return res.status(200).json({ candidates: minted.candidates });
@@ -294,7 +308,7 @@ router.post('/', requireNonDemo, async (req, res) => {
     if (result.error) return res.status(result.error.status).json({ error: result.error.message });
     const { bottle } = result;
     if (viaApi) {
-      if (!wineCreated) await recordRead(readerFor(req), wineDoc._id);
+      if (!wineCreated) await recordRead(readerFor(req), registryWineIds([wineDoc]));
       // The bottle with its wine as an id, like the consume and move answers.
       return res.status(201).json({ bottle, wine: apiAddedWine(wineDoc, wineCreated) });
     }

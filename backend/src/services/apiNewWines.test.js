@@ -10,9 +10,11 @@ const WineDefinition = require('../models/WineDefinition');
 const contributionReview = require('../config/contributionReview');
 const rateLimitsConfig = require('../config/rateLimits');
 const {
-  apiNewWine, apiBottleFields, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, apiAddedWine, newWineLimitBody,
+  apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
+  apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
+  NEW_WINE_FIELDS, BOTTLE_FIELDS,
 } = require('./apiNewWines');
+const { buildOpenApiDocument } = require('../openapi/document');
 
 const USER = '64b000000000000000000001';
 
@@ -34,6 +36,14 @@ describe('apiNewWine / apiBottleFields', () => {
     expect(apiNewWine('Cuvée A')).toBe('Cuvée A');
     expect(apiNewWine(['a'])).toEqual(['a']);
     expect(apiNewWine(null)).toBeNull();
+  });
+
+  test('the kept fields are exactly the documented ones', () => {
+    const { schemas } = buildOpenApiDocument({ version: 'test' }).components;
+    expect([...NEW_WINE_FIELDS].sort()).toEqual(Object.keys(schemas.NewWine.properties).sort());
+    const readByRoute = ['cellar', 'wineDefinition', 'newWine'];
+    expect([...BOTTLE_FIELDS].sort())
+      .toEqual(Object.keys(schemas.AddBottleRequest.properties).filter((k) => !readByRoute.includes(k)).sort());
   });
 
   test('keeps the documented bottle fields and drops personal data, photos and the like', () => {
@@ -69,6 +79,22 @@ describe('newWineAllowance', () => {
     expect(a).toEqual({ limit: 0, used: 0, left: 0, resetsInS: 1 });
     expect(WineDefinition.countDocuments).not.toHaveBeenCalled();
   });
+});
+
+test('a size is a volume or a format name; anything else is refused with the names', () => {
+  expect(apiBottleSize('Magnum')).toEqual({ code: '1500ml' });
+  expect(apiBottleSize('double  magnum')).toEqual({ code: '3000ml' });
+  expect(apiBottleSize('1.5L')).toEqual({ code: '1500ml' });
+  expect(apiBottleSize('37.5cl')).toEqual({ code: '375ml' });
+  expect(apiBottleSize(750)).toEqual({ code: '750ml' });
+  const refused = apiBottleSize('a big one');
+  expect(refused.error).toContain('bottleSize "a big one"');
+  expect(refused.error).toContain('magnum');
+});
+
+test('only wines in the shared registry count as registry reads', () => {
+  expect(registryWineIds([{ _id: 'w1' }, { _id: 'w2', pendingIdentity: true }, { _id: 'w3', pendingIdentity: false }]))
+    .toEqual(['w1', 'w3']);
 });
 
 test('API wines wait for a check exactly when the server reviews contributions', () => {

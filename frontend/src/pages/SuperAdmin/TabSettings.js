@@ -258,6 +258,12 @@ function RegistryLimitsPanel({ apiFetch, config, defaults, error }) {
   }, [config, defaults]);
 
   const save = async () => {
+    // Number('') is 0, and 0 is a real setting here (the API creates no
+    // wines): an empty field must not save it.
+    if (String(form.apiWinesDailyMax).trim() === '') {
+      setMsg({ ok: false, text: 'Enter the number of new wines through the API (0 = none)' });
+      return;
+    }
     setSaving(true); setMsg(null);
     try {
       const res = await adminSaveRateLimits(apiFetch, {
