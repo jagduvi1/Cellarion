@@ -25,8 +25,9 @@ test('a fresh copy: the translated note, flavours and pairings, marked with thei
   expect(container.querySelector('.bd-ai-prose')).toHaveAttribute('lang', 'de');
   expect(screen.getByText('Teer').parentElement).toHaveAttribute('lang', 'de');
   expect(screen.queryByText('Firm and fragrant.')).toBeNull();
-  // The structure stays as it always was, and so does the provenance tag.
-  expect(screen.getByText('full-bodied')).toBeInTheDocument();
+  // The structure is the interface's labels, not the copy's language, and the
+  // provenance tag stays.
+  expect(screen.getByText('somm.profile.structure.body.full')).toBeInTheDocument();
   expect(screen.getByText('AI-generated')).toBeInTheDocument();
 });
 
@@ -44,4 +45,15 @@ test('no copy: the English card, with no language marks', () => {
   expect(screen.getByText('Firm and fragrant.')).toBeInTheDocument();
   expect(container.querySelector('.bd-ai-pairings').textContent).toBe('Pairs with:braised beef');
   expect(container.querySelector('[lang]')).toBeNull();
+});
+
+test('the structure reads through translation keys, never built English', () => {
+  render(<TastingProfileCard wine={{ aiProfile: ENGLISH }} />);
+  for (const key of [
+    'somm.profile.structure.body.full',
+    'somm.profile.structure.tannin.high',
+    'somm.profile.structure.acidity.high',
+    'somm.profile.value.dry',
+  ]) expect(screen.getByText(key)).toBeInTheDocument();
+  for (const english of ['full-bodied', 'high tannin', 'high acidity']) expect(screen.queryByText(english)).toBeNull();
 });

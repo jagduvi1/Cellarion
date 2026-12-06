@@ -3164,9 +3164,22 @@
         "offdry": "Off-dry",
         "sweet": "Sweet"
       },
-      "descriptor": {
-        "tannin": "{{value}} tannin",
-        "acidity": "{{value}} acidity"
+      "structure": {
+        "body": {
+          "light": "Light-bodied",
+          "medium": "Medium-bodied",
+          "full": "Full-bodied"
+        },
+        "tannin": {
+          "low": "Low tannin",
+          "medium": "Medium tannin",
+          "high": "High tannin"
+        },
+        "acidity": {
+          "low": "Low acidity",
+          "medium": "Medium acidity",
+          "high": "High acidity"
+        }
       }
     }
   },

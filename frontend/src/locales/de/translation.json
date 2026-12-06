@@ -2701,10 +2701,6 @@
         "dry": "Trocken",
         "offdry": "Halbtrocken",
         "sweet": "Süß"
-      },
-      "descriptor": {
-        "acidity": "Säure: {{value}}",
-        "tannin": "Tannin: {{value}}"
       }
     }
   },

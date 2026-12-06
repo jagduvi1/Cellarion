@@ -2981,10 +2981,6 @@
         "dry": "Torr",
         "offdry": "Halvtorr",
         "sweet": "Söt"
-      },
-      "descriptor": {
-        "acidity": "Syra: {{value}}",
-        "tannin": "Tannin: {{value}}"
       }
     }
   },

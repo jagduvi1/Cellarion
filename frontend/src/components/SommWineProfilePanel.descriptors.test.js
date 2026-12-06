@@ -18,9 +18,9 @@ test('body, tannin, acidity and sweetness read as translated labels', () => {
   const wine = { _id: 'w1', aiProfile: { body: 'full', tannin: 'high', acidity: 'medium', sweetness: 'off-dry', source: 'ai' } };
   render(<SommWineProfilePanel wine={wine} />);
   expect(screen.getByText([
-    'somm.profile.value.full',
-    'somm.profile.descriptor.tannin:{"value":"somm.profile.value.high"}',
-    'somm.profile.descriptor.acidity:{"value":"somm.profile.value.medium"}',
+    'somm.profile.structure.body.full',
+    'somm.profile.structure.tannin.high',
+    'somm.profile.structure.acidity.medium',
     'somm.profile.value.offdry',
   ].join(' · '))).toBeInTheDocument();
   expect(screen.queryByText(/high tannin/)).toBeNull();
