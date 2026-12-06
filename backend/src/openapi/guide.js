@@ -22,7 +22,7 @@ The stable REST API for **your own Cellarion data**: your cellars and the ones s
 
 | You are building | Use |
 |---|---|
-| A dashboard, a home-automation integration, a script | **This REST API**, starting with \`GET /api/inventory\`. It reads the cellar, takes bottles out and moves them |
+| A dashboard, a home-automation integration, a script, an import tool | **This REST API**, starting with \`GET /api/inventory\`. It reads the cellar, adds bottles, takes them out and moves them |
 | Something that should react when the cellar changes | The **event stream**, \`GET /api/events/stream\`, then refetch |
 | An AI assistant (Claude, ChatGPT and others) | **MCP**: see [Connect an AI assistant](/connect-ai) |
 | A temperature or humidity sensor | **Climate ingest**, \`POST /api/climate/ingest\` |
@@ -32,7 +32,7 @@ The API gives you your own data. It does not expose Cellarion's AI features (lab
 
 ## Getting started
 
-1. **Create a token.** In the app, open *Settings → API tokens* and create one with the fewest scopes you need: \`read\` for a dashboard, plus \`consume\` if your integration takes bottles out, plus \`write\` if it moves them. The token is shown once; store it like a password.
+1. **Create a token.** In the app, open *Settings → API tokens* and create one with the fewest scopes you need: \`read\` for a dashboard, plus \`consume\` if your integration takes bottles out, plus \`write\` if it adds or moves them. The token is shown once; store it like a password.
 2. **Pick the base URL.** \`https://cellarion.app\`, or your own server's address if you self-host. A self-hosted server can run an older version (see *Stability and versioning*).
 3. **Make a first call.**
 
@@ -66,7 +66,7 @@ Send the token in the \`Authorization\` header: \`Authorization: Bearer cel_…\
 | \`consume\` | Taking bottles out of the cellar |
 | \`climate\` | Posting sensor readings. Device tokens get it when you add a climate device in the app |
 | \`lights\` | A light controller's own stream, frame and status report, nothing else. Device tokens get it when you add a light controller in the app. Experimental |
-| \`write\` | Moving a bottle to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust |
+| \`write\` | Adding a bottle, and moving one to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust |
 
 A request outside the token's scopes answers \`403\`. An unknown or revoked token answers \`401\`.
 
@@ -87,6 +87,22 @@ Every error is JSON: \`{"error": "A human-readable message"}\`, sometimes with a
 ## Rate limits
 
 Every answer carries \`RateLimit-Limit\`, \`RateLimit-Remaining\`, \`RateLimit-Reset\` (seconds until the window resets) and \`RateLimit-Policy\` (e.g. \`200;w=900\`: 200 requests per 900 seconds). A \`429\` also carries \`Retry-After\`. Today that is about 200 reads per 15 minutes per address, 60 writes per 15 minutes, and 60 inventory reads per 10 minutes per user. These numbers can change: read the headers rather than hard-coding them.
+
+New wines created by adding bottles have their own daily allowance per account; see *Adding bottles*.
+
+## Adding bottles
+
+\`POST /api/bottles\` adds one bottle to a cellar you own or edit (\`write\` scope).
+
+- **Name the wine by its id** when you have one: the wine of a bottle you hold (\`GET /api/inventory\`), or a candidate from an earlier answer.
+- **Or describe it** with \`newWine\`: the name and the country, and the producer whenever you know it, as the label says them. The description is matched against the shared wine registry first, and a wine the registry has is used as it is.
+- **When a few wines come close**, the answer is \`200\` with \`candidates\` and nothing is added. Send the request again with the right one as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when none of them is yours.
+- **A wine the registry does not have is created for you.** On a server that reviews contributions, such as cellarion.app, it waits for a curator's check: your bottle shows it at once, nobody else sees it until then, and the curator may complete it, correct it or merge it into a wine the registry already has. The bottle follows, so read the wine from the bottle later instead of keeping the id.
+- **New wines have a daily allowance per account.** Past it, a description of a wine the registry has still adds the bottle, and one that would create a wine answers \`429\` with \`code: new_wine_limit\` until the next UTC day.
+- **Send an \`Idempotency-Key\`** with every add, new for each bottle. If the answer is lost, send the same request with the same key: the bottle is added once.
+- **One bottle per call.** Six bottles are six calls. Then place them with \`PUT /api/racks/{rackId}/slots/{position}\`.
+
+Adding a bottle through the API makes no AI call: the wine's description and drink window come later, from the curators' work on the registry. Moving a whole cellar from CellarTracker, Vivino or a spreadsheet? In the app, open a cellar and choose *Import bottles*.
 
 ## Caching with ETag
 
@@ -182,6 +198,7 @@ const python = (source) => ({ lang: 'Python', label: 'Python', source });
 function codeSamples(base) {
   const ID = '66f0a1b2c3d4e5f6a7b8c906';
   const RACK = '66f0a1b2c3d4e5f6a7b8c904';
+  const CELLAR = '66f0a1b2c3d4e5f6a7b8c902';
   const CELLAR_2 = '66f0a1b2c3d4e5f6a7b8c90d';
   const BOTTLE_2 = '66f0a1b2c3d4e5f6a7b8c907';
   return {
@@ -208,6 +225,32 @@ function codeSamples(base) {
     getBottle: [
       curl(`curl ${H(base)}/api/bottles/${ID}"`),
       python(PY_PLAIN(base, `/api/bottles/${ID}`)),
+    ],
+    addBottle: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"cellar": "${CELLAR}", "vintage": "2016", "price": 395, "currency": "SEK",\n       "newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${H(base)}/api/bottles"`),
+      python(`import json, urllib.request, uuid
+
+body = {
+    "cellar": "${CELLAR}",
+    "vintage": "2016",
+    "newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"},
+}
+req = urllib.request.Request(
+    "${base}/api/bottles",
+    method="POST",
+    headers={
+        "Authorization": "Bearer cel_…",
+        "Content-Type": "application/json",
+        "Idempotency-Key": str(uuid.uuid4()),  # keep it for a retry of this same bottle
+    },
+    data=json.dumps(body).encode(),
+)
+with urllib.request.urlopen(req) as res:
+    answer = json.load(res)
+if "candidates" in answer:
+    pass  # nothing added: send again with the right wine's id, or newWine.confirmCreate
+else:
+    print(answer["bottle"]["_id"], answer["wine"]["waitsForCheck"])`),
     ],
     consumeBottle: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"reason": "drank", "rating": 4, "consumedRatingScale": "5", "ifActive": true}' \\\n  ${H(base)}/api/bottles/${ID}/consume"`),

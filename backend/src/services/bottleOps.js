@@ -497,9 +497,16 @@ function validateBottleCommitFields(fields = {}) {
  * enrichment/embedding calls inherit their internal kill-switch + per-user
  * budget gates.
  *
+ * `via` names the surface on the audit row: 'ui' (the app), 'api' (a personal
+ * API token on the REST route) or 'mcp'. An 'api' add makes no AI or
+ * embedding call: nothing a token reaches over REST spends that money
+ * (openapi/contract.test.js). The weekly embedding sweep embeds the vintage;
+ * a wine waiting for a check is embedded and profiled when a curator
+ * publishes it (services/pendingWineOps).
+ *
  * Returns { error: { status, message } } | { bottle }.
  */
-async function addBottle(cellarDoc, wineDoc, fields = {}, req) {
+async function addBottle(cellarDoc, wineDoc, fields = {}, req, { via = null } = {}) {
   const {
     vintage, price, currency, bottleSize,
     purchaseDate, purchaseLocation, purchaseUrl, location,
@@ -656,14 +663,16 @@ async function addBottle(cellarDoc, wineDoc, fields = {}, req) {
   // vintage. wineDoc is the resolved registry wine.
   logAudit(req, addToHistory ? 'bottle.addToHistory' : 'bottle.add',
     { type: 'bottle', id: bottle._id, cellarId: cellarDoc._id },
-    { wineName: wineDoc.name, vintage: bottle.vintage, ...(order.onOrder ? { onOrder: true } : {}) });
+    { wineName: wineDoc.name, vintage: bottle.vintage, ...(order.onOrder ? { onOrder: true } : {}), ...(via ? { via } : {}) });
   // Fire-and-forget AI enrichment — both calls carry their own kill-switch /
   // per-user budget gates (embeddingJob: chatEnabled; enrichmentJob: tryDebitAi).
-  const { embedSinglePair } = require('./embeddingJob');
-  embedSinglePair(wineDoc._id, bottle.vintage).catch(() => {});
-  const { enrichWineById } = require('./enrichmentJob');
-  // trigger:'add' — subject to the enrichmentOnAdd policy (aiConfig).
-  enrichWineById(wineDoc._id, { budgetUserId: req && req.user ? req.user.id : undefined, trigger: 'add' }).catch(() => {});
+  if (via !== 'api') {
+    const { embedSinglePair } = require('./embeddingJob');
+    embedSinglePair(wineDoc._id, bottle.vintage).catch(() => {});
+    const { enrichWineById } = require('./enrichmentJob');
+    // trigger:'add' — subject to the enrichmentOnAdd policy (aiConfig).
+    enrichWineById(wineDoc._id, { budgetUserId: req && req.user ? req.user.id : undefined, trigger: 'add' }).catch(() => {});
+  }
   const { resolveRestockAlerts } = require('./restockChecker');
   resolveRestockAlerts(req?.user?.id || cellarDoc.user, wineDoc._id, bottle._id).catch(() => {});
 

@@ -38,7 +38,7 @@ beforeEach(() => {
 test('on_order adds the bottle on order, with its expected month', async () => {
   addBottle.mockResolvedValue({ bottle: { _id: 'b1', vintage: '2023', status: 'ordered' } });
   const res = parse(await tool('add_bottle').handler({ cellar_id: CELLAR, wine_id: WINE, vintage: '2023', on_order: true, expected_arrival: '2027-03' }, CTX));
-  expect(addBottle).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ onOrder: true, expectedArrival: '2027-03' }), CTX.req);
+  expect(addBottle).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ onOrder: true, expectedArrival: '2027-03' }), CTX.req, { via: 'mcp' });
   expect(res.summary).toMatch(/on order/);
 });
 

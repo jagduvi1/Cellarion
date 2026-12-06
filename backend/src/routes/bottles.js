@@ -40,6 +40,11 @@ const {
 // (or resolved) INSIDE the bottle create, never before it. Shared with the
 // wishlist route; findOrCreateWine itself is lazy-required inside the service.
 const { resolveOrMintWine } = require('../services/wineCommit');
+const {
+  apiNewWine, apiBottleFields, newWineAllowance, apiWinesWaitForCheck,
+  apiCandidates, apiAddedWine, newWineLimitBody,
+} = require('../services/apiNewWines');
+const { recordRead, readerFor } = require('../services/registryReadTracker');
 const { applyOtherCategoryAfterAdd } = require('../services/nonWineOps');
 const { MOVE_MIN_ROLE, findMoveDestination, moveBottleToCellar } = require('../services/rackOps');
 const { getDataVersion } = require('../services/dataVersion');
@@ -185,9 +190,19 @@ router.get('/', async (req, res) => {
 // { candidates } and creates NOTHING — the client re-submits with either an
 // existing wineDefinition id or newWine + confirmCreate:true. The candidates
 // have the shape the step-1 lookup (POST /api/wines/find-or-create) answers.
+//
+// With a personal API token this is the documented addBottle operation
+// (openapi/document.js): a program sends the documented fields only, a wine it
+// creates is stamped 'api' and waits for a curator's check, today's allowance
+// of new wines applies, no AI or embedding call is made, and the answer has
+// its own documented shape. The rules live in services/apiNewWines.
 router.post('/', requireNonDemo, async (req, res) => {
   try {
-    const { cellar, wineDefinition, newWine, price, personalData: customFields } = req.body;
+    const { cellar, wineDefinition, price } = req.body;
+    const viaApi = !!req.apiToken;
+    const newWine = viaApi ? apiNewWine(req.body.newWine) : req.body.newWine;
+    const fields = viaApi ? apiBottleFields(req.body) : req.body;
+    const customFields = viaApi ? undefined : req.body.personalData;
 
     if (!cellar || (!wineDefinition && !newWine)) {
       return res.status(400).json({ error: 'Cellar and a wine (wineDefinition or newWine) are required' });
@@ -202,7 +217,7 @@ router.post('/', requireNonDemo, async (req, res) => {
     // everywhere (all cellar lists filter deletedAt) and effectively lost.
     // Cellar access is checked BEFORE any registry work, so a viewer (or a
     // stranger) can never mint a wine through a cellar they cannot add to.
-    if (!mongoose.isValidObjectId(cellar)) {
+    if (!isValidId(cellar)) {
       return res.status(400).json({ error: 'Invalid cellar ID' });
     }
     const cellarDoc = await Cellar.findById(cellar);
@@ -215,8 +230,9 @@ router.post('/', requireNonDemo, async (req, res) => {
     }
 
     let wineDoc;
+    let wineCreated = false;
     if (wineDefinition) {
-      if (!mongoose.isValidObjectId(wineDefinition)) {
+      if (!isValidId(wineDefinition)) {
         return res.status(400).json({ error: 'Invalid wine definition ID' });
       }
       // Visible-to-this-user (services/wineVisibility). The CREATOR clause is
@@ -234,32 +250,54 @@ router.post('/', requireNonDemo, async (req, res) => {
       // vintage/rating/notes 400 after resolveOrMintWine would leave the
       // exact orphan mint-at-commit exists to prevent. Checks-only — addBottle
       // still validates and resolves values itself below.
-      const preCheck = validateBottleCommitFields(req.body);
+      const preCheck = validateBottleCommitFields(fields);
       if (preCheck.error) {
         return res.status(preCheck.error.status).json({ error: preCheck.error.message });
       }
+      // A program creates wines within today's allowance; past it, a wine the
+      // registry has still resolves and nothing new is created.
+      const allowance = viaApi ? await newWineAllowance(req.user.id) : null;
       // Mint-at-commit: validation caps, dedup/soft-zone, wine.create audit
-      // (via 'ui'/'ai' per newWine.source) and IndexNow all live in the shared
-      // service — one implementation with POST /api/wishlist's newWine branch.
-      const minted = await resolveOrMintWine(newWine, req);
+      // (via 'ui'/'ai' per newWine.source, 'api' for a token) and IndexNow all
+      // live in the shared service — one implementation with POST
+      // /api/wishlist's newWine branch.
+      const minted = await resolveOrMintWine(newWine, req, viaApi
+        ? { via: 'api', unchecked: apiWinesWaitForCheck(), matchOnly: allowance.left === 0 }
+        : undefined);
       if (minted.error) {
         return res.status(minted.error.status).json({ error: minted.error.message });
+      }
+      if (minted.noMatch) {
+        res.set('Retry-After', String(allowance.resetsInS));
+        return res.status(429).json(newWineLimitBody(allowance.limit));
       }
       if (minted.candidates) {
         // Nothing was created — a multi-bottle client submit stops on the
         // FIRST bottle, so the whole batch waits on the user's answer.
+        if (viaApi) {
+          // Registry identities shown to a program are reads of the registry,
+          // counted for the daily readers report like any other.
+          await recordRead(readerFor(req), minted.candidates.map((c) => c.wine._id));
+          return res.status(200).json({ candidates: apiCandidates(minted.candidates) });
+        }
         return res.status(200).json({ candidates: minted.candidates });
       }
       wineDoc = minted.wine;
+      wineCreated = minted.created;
     }
 
     // ONE shared implementation with the MCP add_bottle tool:
     // validation, defaults, priceSetAt + FX snapshot, journey seed, migration
     // helpers (dateAdded / addToHistory), indexing, vintage-profile seed,
     // audit and the gated AI side effects all live in bottleOps.addBottle.
-    const result = await addBottle(cellarDoc, wineDoc, req.body, req);
+    const result = await addBottle(cellarDoc, wineDoc, fields, req, { via: viaApi ? 'api' : 'ui' });
     if (result.error) return res.status(result.error.status).json({ error: result.error.message });
     const { bottle } = result;
+    if (viaApi) {
+      if (!wineCreated) await recordRead(readerFor(req), wineDoc._id);
+      // The bottle with its wine as an id, like the consume and move answers.
+      return res.status(201).json({ bottle, wine: apiAddedWine(wineDoc, wineCreated) });
+    }
     // The Other category on a record the registry already had as wine: the
     // member now holds a bottle of it, so their word applies (few holders)
     // or files for a curator, exactly as from the bottle page. Before the

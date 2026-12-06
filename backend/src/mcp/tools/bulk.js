@@ -299,7 +299,7 @@ registerTool({
           ratingScale: item.rating_scale,
           drinkFrom: item.drink_from,
           drinkTo: item.drink_to,
-        }, ctx.req);
+        }, ctx.req, { via: 'mcp' });
         if (result.error) failures.push({ index: i, error: result.error.message });
         else {
           added.push(String(result.bottle._id));

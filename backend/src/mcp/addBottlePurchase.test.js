@@ -48,7 +48,7 @@ test('the shop, its link and the day bought reach the bottle in one call', async
   expect(refused(res)).toBe(false);
   expect(addBottle).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({
     purchaseLocation: 'Shop Example', purchaseUrl: LINK, purchaseDate: '2026-11-20',
-  }), CTX.req);
+  }), CTX.req, { via: 'mcp' });
 });
 
 test('left out, neither is set: the bottle gets no link and today as its day', async () => {

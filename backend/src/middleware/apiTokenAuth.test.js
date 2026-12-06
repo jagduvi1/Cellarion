@@ -320,7 +320,13 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(WRITE, 'PUT', `/api/racks/${ID}/slots/1000000000`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'DELETE', `/api/racks/${ID}/slots/1000000000000000000000`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'PUT', '/api/racks/not-an-id/slots/1')).toBe(false);
-    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles')).toBe(false);
+    // Adding a bottle: the exact path only, never the bulk add or a sub-route.
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk/add')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/import/confirm')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'PUT', '/api/bottles')).toBe(false);
     expect(isRequestAllowed(WRITE, 'PUT', `/api/bottles/${ID}`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'DELETE', `/api/bottles/${ID}`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'POST', `/api/bottles/${ID}/consume`)).toBe(false);
@@ -328,9 +334,10 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(WRITE, 'GET', '/api/mcp/activity')).toBe(false);
   });
 
-  test('the moves need write: read and consume tokens are refused', () => {
+  test('the moves and the add need write: read and consume tokens are refused', () => {
     const ID = 'a'.repeat(24);
-    for (const scopes of [READ, CONSUME, BOTH, ['climate']]) {
+    for (const scopes of [READ, CONSUME, BOTH, ['climate'], ['lights']]) {
+      expect([scopes, isRequestAllowed(scopes, 'POST', '/api/bottles')]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'POST', `/api/bottles/${ID}/move`)]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'PUT', `/api/racks/${ID}/slots/12`)]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'DELETE', `/api/racks/${ID}/slots/12`)]).toEqual([scopes, false]);
@@ -605,9 +612,10 @@ describe('authenticateApiToken', () => {
     }
   });
 
-  test('an OAuth token with the write scope CANNOT use the REST moves a personal write token reaches', async () => {
+  test('an OAuth token with the write scope CANNOT use the REST writes a personal write token reaches', async () => {
     const ID = 'a'.repeat(24);
     for (const [method, baseUrl, path] of [
+      ['POST', '/api/bottles', '/'],
       ['POST', '/api/bottles', `/${ID}/move`],
       ['PUT', '/api/racks', `/${ID}/slots/3`],
       ['DELETE', '/api/racks', `/${ID}/slots/3`],

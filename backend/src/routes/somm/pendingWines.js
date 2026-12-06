@@ -1,12 +1,13 @@
 /**
  * /api/somm/pending-wines — the pending-identity curation queue.
  *
- *   GET  /            — newest first, paged. ?createdVia=ui|import|mcp|ai
+ *   GET  /            — newest first, paged. ?createdVia=ui|import|mcp|ai|api
  *                       narrows a burst (a 500-row CSV is one 'import' sweep).
  *                       ?includeUnavailable=1 also lists the rows dispositioned
  *                       "no producer on the label" (excluded by default: this
  *                       queue is a list of WORK). ?kind=needs_check lists
- *                       only the wines from a member's file that wait for a
+ *                       only the wines from a member's file or a program
+ *                       (REST API) that wait for a
  *                       curator's check, oldest first; ?kind=needs_identity
  *                       only the incomplete ones. Envelope: { wines, total,
  *                       page, pages, pendingTotal, unavailableTotal,

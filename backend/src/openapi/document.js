@@ -83,7 +83,7 @@ const ok = (description, schema, example, headers = {}) => ({
 });
 
 const errors = (...codes) => Object.fromEntries(codes.map((c) => [String(c), { $ref: `#/components/responses/${{
-  400: 'BadRequest', 401: 'Unauthorized', 403: 'Forbidden', 404: 'NotFound', 409: 'Conflict', 429: 'TooManyRequests',
+  400: 'BadRequest', 401: 'Unauthorized', 403: 'Forbidden', 404: 'NotFound', 409: 'Conflict', 422: 'KeyReused', 429: 'TooManyRequests',
 }[c]}` }]));
 
 const scope = (s) => [{ apiToken: [s] }];
@@ -169,7 +169,7 @@ const schemas = {
     required: ['error'],
     properties: {
       error: { type: 'string' },
-      code: { type: 'string', description: 'Present on some errors, e.g. `state_changed` on a consume with `ifActive`, or `slot_changed` when a rack slot holds something other than you expected.' },
+      code: { type: 'string', description: 'Present on some errors, e.g. `state_changed` on a consume with `ifActive`, `slot_changed` when a rack slot holds something other than you expected, or `new_wine_limit` when today\'s allowance of new wines is used up.' },
     },
   },
   Health: {
@@ -454,7 +454,7 @@ const schemas = {
       cellar: OBJECT_ID,
       wineDefinition: {
         oneOf: [{ type: 'null' }, OBJECT_ID, ref('WineSummary')],
-        description: 'The wine: an object in lists and the bottle detail, its id alone in the consume and move answers; null while the bottle waits on a wine request.',
+        description: 'The wine: an object in lists and the bottle detail, its id alone in the add, consume and move answers; null while the bottle waits on a wine request.',
       },
       pendingWineRequest: {
         description: 'The wine request the bottle waits on, when it has no wine yet.',
@@ -680,6 +680,104 @@ const schemas = {
     properties: {
       unreadCount: { type: 'integer', minimum: 0 },
       newestId: { ...NULL_ID, description: 'The newest notification\'s id: when it changes, fetch the list.' },
+    },
+  },
+
+  // Adding
+  AddBottleRequest: {
+    type: 'object',
+    required: ['cellar'],
+    description: 'Name the wine with `wineDefinition` or describe it with `newWine`, never both. One bottle per call; for six bottles, call six times, each with its own `Idempotency-Key`. A field not listed here is ignored.',
+    properties: {
+      cellar: { ...OBJECT_ID, description: 'The cellar to add the bottle to. You must own it or be its editor.' },
+      wineDefinition: { ...OBJECT_ID, description: 'A wine you already have the id of: the wine of one of your bottles (`GET /api/inventory`), or a candidate this operation offered.' },
+      newWine: ref('NewWine'),
+      vintage: { type: 'string', examples: ['2015', 'NV'], description: 'A year, `NV` for a non-vintage wine, or `Unknown`. `NV` when left out.' },
+      bottleSize: { type: 'string', examples: ['750ml', '1.5L', 'magnum'], description: 'A volume or a format name. A standard 750 ml bottle when left out.' },
+      price: { type: 'number', minimum: 0, description: 'What one bottle cost, in `currency`.' },
+      currency: { type: 'string', pattern: '^[A-Za-z]{3}$', examples: ['SEK', 'EUR'], description: 'An ISO 4217 code.' },
+      purchaseDate: { type: 'string', examples: ['2026-11-20'], description: 'The day it was bought. Today when left out.' },
+      purchaseLocation: { type: 'string', maxLength: 500, description: 'The shop, merchant or place it was bought.' },
+      purchaseUrl: { type: 'string', maxLength: 2048, description: 'An `http` or `https` link to the purchase or the product page.' },
+      location: { type: 'string', maxLength: 500, description: 'Free-text location. Rack slots are set with `PUT /api/racks/{rackId}/slots/{position}`.' },
+      notes: { type: 'string', maxLength: 5000 },
+      rating: { type: 'number', minimum: 0, description: 'Your rating of the wine, in `ratingScale`.' },
+      ratingScale: RATING_SCALE,
+      drinkFrom: { type: 'integer', description: 'Your own drink window: the first year.' },
+      drinkTo: { type: 'integer', description: 'Your own drink window: the last year.' },
+      onOrder: { type: 'boolean', description: 'Bought but not delivered yet: the bottle is `ordered` until it arrives.' },
+      expectedArrival: { type: 'string', pattern: '^\\d{4}-\\d{2}$', examples: ['2027-03'], description: 'With `onOrder`: the month it is expected.' },
+    },
+  },
+  NewWine: {
+    type: 'object',
+    required: ['name', 'country'],
+    description: [
+      'A wine described by what its label says, for when you have no wine id. It is matched against the registry first: a wine the registry has is used as it is, and when a few come close the answer is `200` with `candidates` and nothing is added.',
+      '',
+      'Only a wine the registry does not have is created. On a server that reviews contributions, such as cellarion.app, it waits for a curator\'s check: your bottle shows it at once, nobody else sees it, and the curator may complete it, correct it or merge it into a wine the registry already has. Your bottle then follows, so read the wine id from the bottle rather than keeping the one this answer gave. Wines created this way count against a daily allowance per account.',
+    ].join('\n'),
+    properties: {
+      name: { type: 'string', maxLength: 200, description: 'The wine\'s name as the label prints it, without the vintage.' },
+      producer: { type: 'string', maxLength: 200, description: 'Who made it. Send it whenever you know it: without one the wine waits for a curator to find it.' },
+      country: { type: 'string', examples: ['France'], description: 'The country\'s English name. A country this server does not recognise answers 400.' },
+      region: { type: 'string', maxLength: 200 },
+      appellation: { type: 'string', maxLength: 200 },
+      classification: { type: 'string', maxLength: 200, description: 'A quality tier the label states, such as `Grand Cru Classé`.' },
+      type: { type: 'string', enum: ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'], description: 'Left out, or a value not listed here, and the wine has no type until a curator sets one.' },
+      colour: { type: 'string', enum: ['red', 'white', 'rosé'], description: 'The colour of a sparkling, dessert or fortified wine.' },
+      grapes: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 200 }, description: 'Grape varieties, by name.' },
+      confirmCreate: { type: 'boolean', description: 'Send `true` after an answer with `candidates` when none of them is your wine: the wine is then created.' },
+    },
+  },
+  AddedWine: {
+    type: 'object',
+    required: ['_id', 'name', 'producer', 'created', 'waitsForCheck'],
+    properties: {
+      _id: OBJECT_ID,
+      name: { type: 'string' },
+      producer: { type: ['string', 'null'] },
+      created: { type: 'boolean', description: 'True when this call created the wine; false when the registry had it.' },
+      waitsForCheck: { type: 'boolean', description: 'True while the wine waits for a curator: only you see it until then.' },
+    },
+  },
+  AddBottleResponse: {
+    type: 'object',
+    required: ['bottle', 'wine'],
+    properties: {
+      bottle: ref('Bottle'),
+      wine: ref('AddedWine'),
+    },
+  },
+  WineCandidates: {
+    type: 'object',
+    required: ['candidates'],
+    description: 'Nothing was added: the registry has wines close to the one you described. Send the request again with the right one\'s id as `wineDefinition`, or with `newWine.confirmCreate: true` when none of them is yours.',
+    properties: {
+      candidates: {
+        type: 'array',
+        minItems: 1,
+        items: {
+          type: 'object',
+          required: ['wine', 'score'],
+          properties: {
+            wine: {
+              type: 'object',
+              required: ['_id', 'name'],
+              properties: {
+                _id: OBJECT_ID,
+                name: { type: 'string' },
+                producer: { type: ['string', 'null'] },
+                appellation: { type: ['string', 'null'] },
+                type: WINE_TYPE,
+                country: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
+                region: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
+              },
+            },
+            score: { type: 'number', minimum: 0, maximum: 1, description: 'How close it is to what you described; 1 is the same identity.' },
+          },
+        },
+      },
     },
   },
 
@@ -934,6 +1032,40 @@ const paths = {
       responses: {
         200: ok('One page of bottles.', ref('BottleList'), { bottles: { count: 1, total: 1, limit: 30, skip: 0, items: [exampleBottle] } }),
         ...errors(401, 403),
+      },
+    },
+    post: {
+      operationId: 'addBottle',
+      tags: ['Adding bottles'],
+      summary: 'Add a bottle to a cellar',
+      description: [
+        'Adds one bottle to a cellar you own or edit. Needs the `write` scope. A bottle belongs to the owner of the cellar it is in.',
+        '',
+        'Name the wine by its id (`wineDefinition`) when you have one, or describe it (`newWine`). A description is matched against the registry: a wine the registry has is used as it is; when several come close the answer is `200` with `candidates` and nothing is added; only a wine it does not have is created, and on a server that reviews contributions it waits for a curator\'s check (see `NewWine`).',
+        '',
+        'New wines count against a daily allowance per account (UTC days). When it is used up, a description of a wine the registry has still adds the bottle, and one that would create a wine answers `429` with `code: new_wine_limit` and the allowance as `limit` (`0` when this server creates no wines through the API).',
+        '',
+        'Send an `Idempotency-Key` so a retry after a lost answer never adds the bottle twice. Place the bottle in a rack afterwards with `PUT /api/racks/{rackId}/slots/{position}`.',
+      ].join('\n'),
+      security: scope('write'),
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+      requestBody: {
+        required: true,
+        content: json(ref('AddBottleRequest'), {
+          cellar: ID.cellar,
+          newWine: { name: 'Château Exemple', producer: 'Château Exemple', country: 'France', appellation: 'Pauillac', type: 'red' },
+          vintage: '2016', price: 395, currency: 'SEK', purchaseDate: '2026-11-20', purchaseLocation: 'Wine shop',
+        }),
+      },
+      responses: {
+        201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), {
+          bottle: { ...withoutImageUrls(exampleBottle), wineDefinition: ID.wine, vintage: '2016', price: 395, rating: null, ratingScale: null, location: null, notes: null },
+          wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false },
+        }),
+        200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), {
+          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' } }, score: 0.82 }],
+        }),
+        ...errors(400, 401, 403, 404, 409, 422, 429),
       },
     },
   },
@@ -1212,7 +1344,7 @@ const components = {
         '- `consume`: take bottles out of the cellar.',
         '- `climate`: post sensor readings (device tokens, made when you add a climate device).',
         '- `lights`: a light controller\'s stream, frame and status report, nothing else (device tokens, made when you add a light controller). Experimental.',
-        '- `write`: move a bottle to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust.',
+        '- `write`: add a bottle, and move one to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust.',
         '',
         'A request the token\'s scopes don\'t cover answers 403. A revoked or unknown token answers 401.',
       ].join('\n'),
@@ -1225,6 +1357,12 @@ const components = {
     Limit: { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 30 } },
     Offset: { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 }, description: 'Items to skip. `skip` is accepted as a synonym.' },
     IfNoneMatch: { name: 'If-None-Match', in: 'header', schema: { type: 'string' }, description: 'The `ETag` of the copy you hold, exactly as you received it.' },
+    IdempotencyKey: {
+      name: 'Idempotency-Key',
+      in: 'header',
+      schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{16,100}$' },
+      description: 'A key of your own, new for each bottle (a UUID will do). A retry with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; a retry while the first is still running answers `409`. A key is remembered for 8 days. An answer of `429` or `5xx` is not remembered, so the same key can be sent again later.',
+    },
   },
   headers: {
     ETag: { description: 'A weak validator for this answer. Send it back as `If-None-Match`.', schema: { type: 'string', pattern: '^W/".+"$' } },
@@ -1242,9 +1380,10 @@ const components = {
       content: json(ref('Error'), { error: 'API token scope insufficient for this request' }),
     },
     NotFound: { description: 'No such resource visible to the caller, or a server older than this operation.', content: json(ref('Error'), { error: 'Bottle not found' }) },
-    Conflict: { description: 'The state moved on, e.g. the bottle already left the cellar (`code: state_changed`), is still on order, or a rack slot holds something other than you expected (`code: slot_changed`).', content: json(ref('Error'), { error: 'This bottle has already left the cellar', code: 'state_changed' }) },
+    Conflict: { description: 'The state moved on, e.g. the bottle already left the cellar (`code: state_changed`), is still on order, or a rack slot holds something other than you expected (`code: slot_changed`). Also a request whose `Idempotency-Key` is still being answered: wait `Retry-After` seconds.', content: json(ref('Error'), { error: 'This bottle has already left the cellar', code: 'state_changed' }) },
+    KeyReused: { description: 'The `Idempotency-Key` was already used for a different request. Use a new key for each bottle.', content: json(ref('Error'), { error: 'Idempotency-Key was already used for a different request' }) },
     TooManyRequests: {
-      description: 'Rate limited. Wait `Retry-After` seconds.',
+      description: 'Rate limited. Wait `Retry-After` seconds. On `POST /api/bottles`, `code: new_wine_limit` means today\'s allowance of new wines is used up: `Retry-After` is the time to the next UTC day, and bottles of wines the registry has can still be added.',
       headers: { 'Retry-After': { $ref: '#/components/headers/RetryAfter' }, ...rateLimitHeaders },
       content: json(ref('Error'), { error: 'Too many requests, please try again later' }),
     },
@@ -1256,6 +1395,7 @@ const TAGS = [
   { name: 'Inventory', description: 'Everything in your cellars in one cheap, cacheable read. Most integrations need only this.' },
   { name: 'Live updates', description: 'Know when to refetch, without polling.' },
   { name: 'Cellars and bottles', description: 'Cellars, filtered bottle lists, one bottle, racks.' },
+  { name: 'Adding bottles', description: 'Add a bottle, of a wine the registry has or one you describe.' },
   { name: 'Drinking', description: 'Take a bottle out of the cellar.' },
   { name: 'Moving bottles', description: 'Move a bottle to another cellar, into a rack slot or out of one.' },
   { name: 'Statistics', description: 'Totals and drink-window counts for dashboards.' },
@@ -1279,7 +1419,7 @@ function buildOpenApiDocument({ version, serverUrl = 'https://cellarion.app' } =
     info: {
       title: 'Cellarion API',
       version: version || '0.0.0',
-      summary: 'Read your cellar, take bottles out, move them, post sensor readings.',
+      summary: 'Read your cellar, add bottles, take them out, move them, post sensor readings.',
       description: guideMarkdown(serverUrl),
       termsOfService: `${serverUrl}/developers#section/Terms-of-use`,
       license: { name: 'AGPL-3.0', identifier: 'AGPL-3.0-only' },

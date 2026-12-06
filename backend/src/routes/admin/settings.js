@@ -34,7 +34,7 @@ router.get('/rate-limits', async (req, res) => {
 // accountLockout.threshold to 9999 effectively turns lockout off).
 router.patch('/rate-limits', async (req, res) => {
   try {
-    const { api, write, auth, accountLockout, chatBurst, aiDailyBudget, aiImportPerRequestCap, aiGlobalDailyCap, imageUploadBurst, demo, mcp, registryRead, bridge } = req.body;
+    const { api, write, auth, accountLockout, chatBurst, aiDailyBudget, aiImportPerRequestCap, aiGlobalDailyCap, imageUploadBurst, demo, mcp, registryRead, bridge, apiWines } = req.body;
 
     const previous = { ...rateLimitsConfig.get() };
 
@@ -154,6 +154,13 @@ router.patch('/rate-limits', async (req, res) => {
       requireIntInRange('bridge.burstPerMinute', bridge.burstPerMinute, 5,  10_000);
     }
 
+    // New registry wines per member per UTC day through an API token
+    // (services/apiNewWines.js). 0 is a decision, not a typo: the API then
+    // adds bottles of wines the registry already has and creates none.
+    if (apiWines !== undefined) {
+      requireIntInRange('apiWines.dailyMax', apiWines.dailyMax, 0, 100_000);
+    }
+
     if (errors.length > 0) {
       return res.status(400).json({ error: errors[0], errors });
     }
@@ -206,6 +213,9 @@ router.patch('/rate-limits', async (req, res) => {
         changeChecks:   bridge?.changeChecks   ?? previous.bridge?.changeChecks   ?? rateLimitsConfig.defaults.bridge.changeChecks,
         contributions:  bridge?.contributions  ?? previous.bridge?.contributions  ?? rateLimitsConfig.defaults.bridge.contributions,
         burstPerMinute: bridge?.burstPerMinute ?? previous.bridge?.burstPerMinute ?? rateLimitsConfig.defaults.bridge.burstPerMinute,
+      },
+      apiWines: {
+        dailyMax: apiWines?.dailyMax ?? previous.apiWines?.dailyMax ?? rateLimitsConfig.defaults.apiWines.dailyMax,
       },
       mcp: {
         enabled:       mcp?.enabled       ?? previous.mcp?.enabled       ?? rateLimitsConfig.defaults.mcp.enabled,
