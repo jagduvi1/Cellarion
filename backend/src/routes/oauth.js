@@ -10,6 +10,7 @@ const { clearSignupBinding } = require('../services/signupBinding');
 const { resolvePendingShares } = require('../services/pendingShares');
 const { CookieStateStore } = require('../services/oauthStateStore');
 const { isReservedUsername } = require('../utils/deletedUser');
+const { envSwitchOn } = require('../utils/envSwitch');
 
 const router = express.Router();
 
@@ -392,8 +393,9 @@ if (GOOGLE_ENABLED || OIDC_ENABLED) {
 router.get('/sso/providers', (req, res) => {
   // oidcName travels with the flag because the button needs the provider's own
   // name to be worth showing: "Continue with OIDC" means nothing to the person
-  // reading it.
-  res.json({ google: GOOGLE_ENABLED, oidc: OIDC_ENABLED, oidcName: OIDC_PROVIDER_NAME });
+  // reading it. passwordSignup tells the login page whether the password
+  // sign-up tab exists at all (SSO keeps working either way).
+  res.json({ google: GOOGLE_ENABLED, oidc: OIDC_ENABLED, oidcName: OIDC_PROVIDER_NAME, passwordSignup: envSwitchOn('PASSWORD_SIGNUP_ENABLED') });
 });
 
 // GET /api/auth/google — start the OAuth redirect to Google.

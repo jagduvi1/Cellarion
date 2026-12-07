@@ -33,6 +33,7 @@ const ERROR_CODES = {
   username_invalid: 'Username must be 3–30 characters and use only letters, numbers, dots, underscores, or hyphens.',
   consent_required: 'You must accept the privacy policy and consent to data processing to register',
   REGISTRATION_REJECTED: 'Registration failed. Please check your details and try again.',
+  password_signup_disabled: 'Password sign-up is disabled on this server.',
   // Email confirmation and password reset
   verification_token_invalid: 'Invalid or expired verification token',
   reset_token_invalid: 'Invalid or expired reset token',
