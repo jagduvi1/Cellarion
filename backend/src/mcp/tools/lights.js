@@ -30,7 +30,8 @@ const COLOR_BY = 'The rack view\'s "Color by": type = wine type, maturity = drin
 const REASONS = 'Reasons: not_in_cellar (no such bottle in a cellar of the user, or drunk, gone or still on order), ' +
   'not_in_rack, rack_without_lights, map_stale (the rack changed since its lights were set up), place_without_light, ' +
   'controller_away (its controller is not connected now; the light is sent and shows if it connects before the time ' +
-  'is up), frame_full, superseded (a newer request for the same lights came first and is shown instead).';
+  'is up), frame_full, superseded (a newer request for the same lights came first and is shown instead), failed ' +
+  '(lighting that cellar failed; try again).';
 
 // What a cellar's lights now show for one request.
 const sceneOut = (r) => ({
@@ -40,6 +41,7 @@ const sceneOut = (r) => ({
   seconds_left: r.secondsLeft,
   lit: r.lit,
   not_shown: r.notShown,
+  ...(r.zone ? { zone: r.zone } : {}),
   ...(r.superseded ? { superseded: true } : {}),
 });
 
@@ -97,7 +99,8 @@ registerTool({
     const res = await scenes().lightBottles(via(ctx), ctx.user.id, args.bottle_ids, { lens: args.color_by || null });
     if (res.error) return failFrom(res.error);
     const notLit = new Map(res.notShownBottles.map((b) => [b.id, b.reason]));
-    for (const c of res.cellars) if (c.superseded) for (const id of c.bottles) notLit.set(id, 'superseded');
+    // Overtaken: the bottles it would have lit; a bottle not lit for its own reason keeps it.
+    for (const c of res.cellars) if (c.superseded) for (const id of c.bottles) if (!notLit.has(id)) notLit.set(id, 'superseded');
     const lit = res.cellars.flatMap((c) => c.bottles).filter((id) => !notLit.has(id));
     const named = [...new Set(args.bottle_ids.map((id) => id.toLowerCase()))];
     const seconds = res.cellars.length ? res.cellars[0].secondsLeft : 0;
@@ -119,7 +122,8 @@ registerTool({
     'Shows a whole cellar on its lights: every bottle placed in a rack with lights glows dim in its colour of one ' +
     'color_by view; or, with rack_id and zone (zone names from list_racks), every place of that zone, filled or ' +
     'empty, in the zone\'s own colour. 5 minutes, on the base layer: it replaces a colour view or a zone shown before ' +
-    'and leaves found bottles pulsing over it. Give color_by, or rack_id and zone. The answer counts what lit and ' +
+    'and leaves found bottles pulsing over it. Give color_by, or rack_id and zone (its name is matched without ' +
+    'regard to case; one the rack does not have is refused, naming its zones). The answer counts what lit and ' +
     'what could not, by reason.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -134,10 +138,11 @@ registerTool({
     if (zone === (args.color_by !== undefined) || (zone && !(args.rack_id && args.zone))) {
       return fail('invalid_input', 'Give color_by, or rack_id and zone (not both).');
     }
-    const body = zone ? { scene: 'zone', rack: args.rack_id, zone: args.zone } : { scene: 'lens', lens: args.color_by };
-    const res = await scenes().setScene(via(ctx), ctx.user.id, args.cellar_id, body);
+    const res = zone
+      ? await scenes().lightZone(via(ctx), ctx.user.id, args.cellar_id, args.rack_id, args.zone)
+      : await scenes().setScene(via(ctx), ctx.user.id, args.cellar_id, { scene: 'lens', lens: args.color_by });
     if (res.error) return failFrom(res.error);
-    const what = zone ? `zone "${args.zone}"` : `the cellar by ${args.color_by}`;
+    const what = zone ? `zone "${res.zone || args.zone}"` : `the cellar by ${args.color_by}`;
     return ok(res.superseded ? 'A newer request for these lights came first; it is shown instead'
       : `${what} lit: ${res.lit} place(s) for ${Math.round(res.secondsLeft / 60)} minutes`, sceneOut(res));
   },

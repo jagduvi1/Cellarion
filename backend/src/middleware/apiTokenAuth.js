@@ -149,7 +149,9 @@ const SCOPE_ALLOWLIST = {
  *                                 show (routes/cellarLights.js): signed-in
  *                                 sessions only, while the deprecated read
  *                                 rule (config/apiDeprecations) still admits
- *                                 every GET under /api/cellars
+ *                                 every GET under /api/cellars; a token
+ *                                 reaches the same service through MCP
+ *                                 (mcp/tools/lights.js) by its scopes
  *   - /api/bottles/import/*     — the import subsystem (a separate router
  *                                 mounted under the /api/bottles prefix)
  * When adding a new sub-route under /api/cellars or /api/bottles, ask whether

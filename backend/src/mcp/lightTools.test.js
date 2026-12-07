@@ -6,7 +6,7 @@
  * naming every tool.
  */
 jest.mock('../services/lightSceneOps', () => ({
-  getCellarLights: jest.fn(), setScene: jest.fn(), lightBottles: jest.fn(),
+  getCellarLights: jest.fn(), setScene: jest.fn(), lightBottles: jest.fn(), lightZone: jest.fn(),
 }));
 
 const ops = require('../services/lightSceneOps');
@@ -92,14 +92,15 @@ describe('light_bottles', () => {
 
   test('color_by asks for that view; a cellar whose lights a newer request took shows none of them', async () => {
     ops.lightBottles.mockResolvedValue({
-      cellars: [{ cellarId: C1, bottles: [B(1)], layer: 'base', scene: 'lens', lens: 'maturity', secondsLeft: 300, lit: 1, notShown: {}, notShownBottles: [], superseded: true }],
-      notShownBottles: [],
+      cellars: [{ cellarId: C1, bottles: [B(1), B(2)], layer: 'base', scene: 'lens', lens: 'maturity', secondsLeft: 300, lit: 1, notShown: { not_in_rack: 1 }, notShownBottles: [{ id: B(2), reason: 'not_in_rack' }], superseded: true }],
+      notShownBottles: [{ id: B(2), reason: 'not_in_rack' }],
     });
-    const res = parse(await tool('light_bottles').handler({ bottle_ids: [B(1)], color_by: 'maturity' }, CTX));
-    expect(ops.lightBottles).toHaveBeenCalledWith(VIA, 'u1', [B(1)], { lens: 'maturity' });
-    expect(res.summary).toBe('None of 1 bottle(s) could be lit');
+    const res = parse(await tool('light_bottles').handler({ bottle_ids: [B(1), B(2)], color_by: 'maturity' }, CTX));
+    expect(ops.lightBottles).toHaveBeenCalledWith(VIA, 'u1', [B(1), B(2)], { lens: 'maturity' });
+    expect(res.summary).toBe('None of 2 bottle(s) could be lit');
     expect(res.data.lit).toEqual([]);
-    expect(res.data.not_lit).toEqual([{ bottle_id: B(1), reason: 'superseded' }]);
+    // The bottle the newer request overtook says so; the one that could not light anyway keeps its own reason.
+    expect(res.data.not_lit).toEqual([{ bottle_id: B(1), reason: 'superseded' }, { bottle_id: B(2), reason: 'not_in_rack' }]);
     expect(res.data.cellars[0]).toMatchObject({ color_by: 'maturity', superseded: true });
   });
 
@@ -119,11 +120,19 @@ describe('light_cellar', () => {
     expect(res.data).toEqual({ layer: 'base', scene: 'lens', color_by: 'type', seconds_left: 300, lit: 14, not_shown: { controller_away: 2 } });
   });
 
-  test('rack_id and zone show that zone', async () => {
-    ops.setScene.mockResolvedValue({ layer: 'base', scene: 'zone', lens: null, secondsLeft: 300, lit: 7, notShown: {}, notShownBottles: [] });
-    const res = parse(await tool('light_cellar').handler({ cellar_id: C1, rack_id: R1, zone: 'Drink soon' }, CTX));
-    expect(ops.setScene).toHaveBeenCalledWith(VIA, 'u1', C1, { scene: 'zone', rack: R1, zone: 'Drink soon' });
+  test('rack_id and zone show that zone, checked first, by the name the rack gives it', async () => {
+    ops.lightZone.mockResolvedValue({ layer: 'base', scene: 'zone', lens: null, secondsLeft: 300, lit: 7, notShown: {}, notShownBottles: [], zone: 'Drink soon' });
+    const res = parse(await tool('light_cellar').handler({ cellar_id: C1, rack_id: R1, zone: 'drink soon' }, CTX));
+    expect(ops.lightZone).toHaveBeenCalledWith(VIA, 'u1', C1, R1, 'drink soon');
+    expect(ops.setScene).not.toHaveBeenCalled();
     expect(res.summary).toBe('zone "Drink soon" lit: 7 place(s) for 5 minutes');
+    expect(res.data.zone).toBe('Drink soon');
+  });
+
+  test('a zone the rack does not have is invalid_input, naming the zones it has', async () => {
+    ops.lightZone.mockResolvedValue({ error: { status: 400, message: 'The lights cannot show that.', problems: ["zone must be one of this rack's zones: Drink soon"] } });
+    const res = parse(await tool('light_cellar').handler({ cellar_id: C1, rack_id: R1, zone: 'Top shelf' }, CTX));
+    expect(res.error).toEqual({ code: 'invalid_input', message: "The lights cannot show that.: zone must be one of this rack's zones: Drink soon" });
   });
 
   test.each([
