@@ -2601,7 +2601,8 @@
       "reindexSearchTitle": "Reconstruire les index de recherche à partir de la base de données — nécessaire après la restauration d'une sauvegarde, ou dès que les résultats de recherche semblent obsolètes",
       "reindexDone": "Recherche réindexée ({{winesMs}} ms vins, {{bottlesMs}} ms bouteilles)",
       "reindexFailed": "Échec de la réindexation",
-      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins"
+      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins",
+      "scanDuplicates": "Trouver les doublons"
     },
     "images": {
       "title": "Admin : validation des images",
@@ -2806,6 +2807,23 @@
         "dry": "Sec",
         "offdry": "Demi-sec",
         "sweet": "Doux"
+      },
+      "structure": {
+        "body": {
+          "light": "Léger",
+          "medium": "Moyennement corsé",
+          "full": "Corsé"
+        },
+        "tannin": {
+          "low": "Peu tannique",
+          "medium": "Moyennement tannique",
+          "high": "Très tannique"
+        },
+        "acidity": {
+          "low": "Acidité faible",
+          "medium": "Acidité moyenne",
+          "high": "Acidité élevée"
+        }
       }
     }
   },
@@ -3343,7 +3361,9 @@
         "redo": "Rétablir",
         "removeLink": "Supprimer le lien",
         "underline": "Souligné",
-        "undo": "Annuler"
+        "undo": "Annuler",
+        "bulletList": "Liste à puces",
+        "orderedList": "Liste numérotée"
       }
     },
     "searchResults_one": "{{count}} article correspondant à « {{query}} »",
