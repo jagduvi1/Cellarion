@@ -14,7 +14,8 @@ const { getCellarLights, setScene } = require('../services/lightSceneOps');
 //
 // Signed-in sessions only: middleware/apiTokenAuth.js refuses every API token
 // here (TOKEN_EXCLUSIONS), also a `read` token the deprecated rule for
-// /api/cellars would otherwise let through.
+// /api/cellars would otherwise let through. A token reaches the same service
+// through the MCP tools (mcp/tools/lights.js), by its read and write scopes.
 
 const router = express.Router({ mergeParams: true });
 

@@ -20,7 +20,7 @@
  */
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() }, onCellarChange: jest.fn() }));
-jest.mock('../models/Cellar', () => ({ findOne: jest.fn(), exists: jest.fn() }));
+jest.mock('../models/Cellar', () => ({ findOne: jest.fn(), find: jest.fn(), exists: jest.fn() }));
 jest.mock('../models/Rack', () => ({ find: jest.fn(), findOne: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 jest.mock('../models/LightController', () => ({ find: jest.fn(), findOne: jest.fn(), findById: jest.fn(), exists: jest.fn() }));
@@ -124,6 +124,8 @@ beforeEach(() => {
   };
 
   Cellar.findOne.mockImplementation((f) => query(world.cellar && String(f._id) === CELLAR && !world.cellar.deletedAt ? world.cellar : null));
+  Cellar.find.mockImplementation((f) => query([world.cellar, ...(world.moreCellars || [])]
+    .filter((c) => c && has(f._id.$in, c._id) && !c.deletedAt)));
   Cellar.exists.mockImplementation(async () => (world.cellar && !world.cellar.deletedAt ? { _id: CELLAR } : null));
   Rack.find.mockImplementation((f) => query(racksOf(f)));
   RackLightMap.exists.mockImplementation(async (f) => (world.maps.some((m) => String(m.cellar) === String(f.cellar)) ? { _id: 'a-map' } : null));
@@ -131,7 +133,9 @@ beforeEach(() => {
   LightController.find.mockImplementation((f) => query(world.controllers.filter((c) => (f.$or
     ? f.$or.some((o) => (o.cellar !== undefined ? String(c.cellar) === String(o.cellar) : has(o._id.$in, c._id)))
     : has(f._id.$in, c._id)))));
-  Bottle.find.mockImplementation((f) => query(world.bottles.filter((b) => has(f._id.$in, b._id) && (!f.cellar || String(b.cellar) === String(f.cellar)))));
+  Bottle.find.mockImplementation((f) => query(world.bottles.filter((b) => has(f._id.$in, b._id)
+    && (!f.cellar || String(b.cellar) === String(f.cellar))
+    && (!f.status || !f.status.$nin.includes(b.status)))));
   WineVintageProfile.find.mockImplementation((f) => query(world.profiles.filter((p) => has(f.wineDefinition.$in, p.wineDefinition))));
 });
 
@@ -392,6 +396,37 @@ describe('a zone of a rack', () => {
     world.racks[1].zones = [DRINK_SOON];
     expect(await setScene(OWNER, { scene: 'zone', rack: RACK_B, zone: 'Drink soon' })).toMatchObject({ lit: 0, notShown: {} });
     expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  // The AI connector types a zone's name; the app's chips never mistype one.
+  const zoneFor = (userId, rack, name) => ops.lightZone({ req: {}, via: 'mcp' }, userId, CELLAR, rack, name);
+
+  test('a zone named for the AI connector is matched without regard to case and answered by its own name', async () => {
+    const result = await zoneFor(VIEWER, RACK_A, '  drink SOON ');
+    expect(result).toMatchObject({ layer: 'base', scene: 'zone', lit: 4, zone: 'Drink soon' });
+    expect(ledsLit(LC1)[0][3]).toEqual([[0, 1, 1], [0, 10, 1], [0, 125, 1], [0, 134, 1]]);
+  });
+
+  test('a zone the rack does not have is refused, naming its zones, and the rack view stays lit', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    const before = ledsLit(LC1);
+
+    const result = await zoneFor(OWNER, RACK_A, 'Top shelf');
+
+    expect(codeOf(result)).toEqual([400, 'lights_scene_invalid']);
+    expect(result.error.problems).toEqual(["zone must be one of this rack's zones: Drink soon, Sweet wines"]);
+    expect(ledsLit(LC1)).toEqual(before);
+  });
+
+  test('a rack of another cellar reads as no rack, and a non-member is told only that the cellar is not found', async () => {
+    world.racks[1].cellar = OTHER_CELLAR;
+    world.racks[1].zones = [DRINK_SOON];
+    expect((await zoneFor(OWNER, RACK_B, 'Drink soon')).error.problems).toEqual(['rack must be a rack of this cellar']);
+    expect((await zoneFor(OWNER, 'nope', 'Drink soon')).error.problems).toEqual(['rack must be a rack of this cellar']);
+
+    Rack.findOne.mockClear();
+    expect(codeOf(await zoneFor(STRANGER, RACK_A, 'Drink soon'))).toEqual([404, 'cellar_not_found']);
+    expect(Rack.findOne).not.toHaveBeenCalled();
   });
 
   test('a controller that is not connected: its places are counted, and the frame waits for it', async () => {
@@ -694,7 +729,7 @@ describe('lighting bottles wherever they are (the AI connector)', () => {
     const result = await light(OWNER, [id(999), B(1), B(9), B(7), B(2), B(8)]);
 
     expect(result.cellars).toEqual([expect.objectContaining({
-      cellarId: CELLAR, bottles: [B(1), B(2), B(7), B(8)], layer: 'highlight', scene: 'locate', secondsLeft: 180, lit: 2,
+      cellarId: CELLAR, bottles: [B(1), B(2), B(7)], layer: 'highlight', scene: 'locate', secondsLeft: 180, lit: 2,
     })]);
     // B(9) is in a cellar this user is no member of: it reads as a bottle that is not there.
     expect(result.notShownBottles).toEqual([
@@ -738,6 +773,46 @@ describe('lighting bottles wherever they are (the AI connector)', () => {
   test('nothing is stored and no audit row is written', async () => {
     await light(VIEWER, [B(1)]);
     expect(audit.logAudit).not.toHaveBeenCalled();
+  });
+
+  test('a drunk bottle reads not_in_cellar and its cellar keeps what it showed', async () => {
+    await setScene(EDITOR, { scene: 'locate', bottles: [B(2)] });
+    const before = ledsLit(LC1);
+
+    const result = await light(OWNER, [B(8)]);
+
+    expect(result).toEqual({ cellars: [], notShownBottles: [{ id: B(8), reason: 'not_in_cellar' }] });
+    expect(ledsLit(LC1)).toEqual(before);
+  });
+
+  test('membership of every cellar is read once; a cellar the caller is no member of is never looked into', async () => {
+    await light(OWNER, [B(9), B(1)]);
+    expect(Cellar.find).toHaveBeenCalledTimes(1);
+    expect(Cellar.findOne.mock.calls.map(([f]) => String(f._id))).not.toContain(OTHER_CELLAR);
+  });
+
+  test('bottles in more cellars than one call may light are refused before anything lights', async () => {
+    world.moreCellars = [];
+    for (let i = 0; i < ops.MAX_SCENE_CELLARS; i += 1) {
+      world.moreCellars.push({ _id: id(300 + i), user: OWNER, deletedAt: null, members: [] });
+      world.bottles.push({ _id: id(400 + i), cellar: id(300 + i), status: 'active', vintage: '2018', wineDefinition: null });
+    }
+    const ids = [B(1), ...world.moreCellars.map((c, i) => id(400 + i))];
+
+    const result = await light(OWNER, ids);
+
+    expect(codeOf(result)).toEqual([400, 'lights_scene_invalid']);
+    expect(result.error.problems).toEqual([`bottles must be in at most ${ops.MAX_SCENE_CELLARS} cellars; light them in several calls`]);
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a cellar that fails to light is said to have failed and is logged; nothing is thrown', async () => {
+    RackLightMap.exists.mockRejectedValueOnce(new Error('connection lost'));
+
+    const result = await light(OWNER, [B(1), B(7)]);
+
+    expect(result).toEqual({ cellars: [], notShownBottles: [{ id: B(1), reason: 'failed' }, { id: B(7), reason: 'failed' }] });
+    expect(audit.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ cellarId: CELLAR }), expect.any(String));
   });
 
   test('the light_bottles tool takes as many bottles as a scene does', () => {
