@@ -38,6 +38,8 @@ function Login() {
   // newcomer lands on the form they came for instead of the sign-in tab.
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState(() => (searchParams.get('mode') === 'register' ? 'register' : 'login'));
+  // ^ may still flip to 'login' once the probe says sign-up is off — see the
+  // useEffect below.
   const [formData, setFormData] = useState({ username: '', email: '', password: '' });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -52,6 +54,10 @@ function Login() {
   const [googleEnabled, setGoogleEnabled] = useState(false);
   // null when no OIDC provider is configured; { name } when one is.
   const [oidcProvider, setOidcProvider] = useState(null);
+  // Password sign-up can be switched off server-side (PASSWORD_SIGNUP_ENABLED);
+  // assume it's on until the probe answers, so the tab never flickers away on
+  // deployments that never heard of the switch.
+  const [passwordSignup, setPasswordSignup] = useState(true);
   // Arrived here because the server ended a session that was in use — say so,
   // or the page reads as "the app threw me out". The word stays (this tab only)
   // until the next sign-in clears it: clearing it on mount lost it to React's
@@ -78,6 +84,11 @@ function Login() {
         if (!active || !data) return;
         setGoogleEnabled(Boolean(data.google));
         setOidcProvider(data.oidc ? { name: data.oidcName || 'SSO' } : null);
+        const signup = data.passwordSignup !== false;
+        setPasswordSignup(signup);
+        // ?mode=register links (e.g. "Create account" buttons) must land on
+        // sign-in when password sign-up is off, not on a hidden tab.
+        if (!signup) setMode((m) => (m === 'register' ? 'login' : m));
       })
       .catch(() => { /* leave SSO buttons hidden if the probe fails */ });
     return () => { active = false; };
@@ -183,6 +194,7 @@ function Login() {
   };
 
   const switchMode = (newMode) => {
+    if (newMode === 'register' && !passwordSignup) return;
     setMode(newMode);
     setError(null);
     setPendingVerificationEmail(null);
@@ -335,12 +347,14 @@ function Login() {
           >
             {t('auth.login')}
           </button>
-          <button
-            className={mode === 'register' ? 'active' : ''}
-            onClick={() => switchMode('register')}
-          >
-            {t('auth.register')}
-          </button>
+          {passwordSignup && (
+            <button
+              className={mode === 'register' ? 'active' : ''}
+              onClick={() => switchMode('register')}
+            >
+              {t('auth.register')}
+            </button>
+          )}
         </div>
 
         {/* Set by VerifyEmail on the way here: the link worked, and this is

@@ -12,6 +12,7 @@ const eventBus = require('../services/eventBus');
 const { revokeOAuthConnectionsForUser } = require('../services/mcpOAuth');
 const { CURRENT_PRIVACY_POLICY_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
+const { envSwitchOn } = require('../utils/envSwitch');
 const rateLimitsConfig = require('../config/rateLimits');
 const { sendVerificationEmail, sendPasswordResetEmail, sendAccountLockoutAlert, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
 const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttempts } = require('../utils/loginAttempts');
@@ -115,6 +116,12 @@ const demoLimiter = liveWindowLimiter({
 
 // POST /api/auth/register - Register new user
 router.post('/register', authLimiter, async (req, res) => {
+  // Private instance: PASSWORD_SIGNUP_ENABLED=false closes password sign-up
+  // (SSO keeps creating accounts either way); only pre-existing accounts can
+  // log in. Empty/unset means on, per utils/envSwitch.
+  if (!envSwitchOn('PASSWORD_SIGNUP_ENABLED')) {
+    return res.status(403).json(errorBody('password_signup_disabled'));
+  }
   try {
     const { username, email, password, consentPrivacyPolicy, consentDataProcessing, signupSource } = req.body;
 

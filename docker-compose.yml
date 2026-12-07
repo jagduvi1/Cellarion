@@ -118,6 +118,10 @@ services:
       # account. A private install sets DEMO_ENABLED=false; left unset it
       # arrives here as an empty value, which keeps the demo on.
       - DEMO_ENABLED=${DEMO_ENABLED:-}
+      # Password sign-up: a private install sets PASSWORD_SIGNUP_ENABLED=false
+      # to close open registration (403 password_signup_disabled); SSO keeps
+      # working and existing accounts keep logging in. Unset/empty = on.
+      - PASSWORD_SIGNUP_ENABLED=${PASSWORD_SIGNUP_ENABLED:-}
       # Reverse-proxy hop count for req.ip resolution (security audit M-3).
       # Default 1 matches this shipped single-hop chain (nginx → backend). The
       # hosted CF→Traefik→nginx deploy sets TRUST_PROXY_HOPS=2 in its .env.
