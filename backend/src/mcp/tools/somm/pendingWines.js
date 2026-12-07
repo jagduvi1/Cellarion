@@ -54,10 +54,12 @@ registerTool({
     'typed where the producer belongs. Their bottles are already in their owners\' cellars and work normally; the ' +
     'wine itself is hidden from every other user until a curator completes it, so this queue is what un-hides them. ' +
     'Newest first. Pass created_via to work one source at a time — "import" is typically one user\'s CSV burst and is ' +
-    'best cleared in a batch, "api" is a program adding bottles through the REST API, "ui" is the trickle of label ' +
+    'best cleared in a batch, "api" is a program adding bottles through the REST API, "mcp" is a connected AI, "ui" ' +
+    'is the trickle of label ' +
     'scans. Each row carries image ids: call ' +
     'get_pending_wine_images to actually READ the label, then fix_pending_wine. Owners are never identified here. ' +
-    'The queue also holds wines taken from a member\'s own data, a cellar FILE or a program using the REST API, that ' +
+    'The queue also holds wines taken from a member\'s own data, a cellar FILE, a program using the REST API or a ' +
+    'connected AI, that ' +
     'wait for a curator\'s check (waiting_for_check: true), on a server that checks such wines before they are ' +
     'public. Those usually have a complete identity ' +
     'and no photo: the row is what the file or program said. Pass kind "needs_check" to work them, OLDEST first (their owners ' +
@@ -71,7 +73,7 @@ registerTool({
     created_via: z.enum(CREATED_VIA_FILTERS).optional()
       .describe('Narrow to one entry surface — the practical way to work a large import burst'),
     kind: z.enum(['needs_check', 'needs_identity']).optional()
-      .describe('One half of the queue: "needs_check" = wines from a member\'s file or a program (REST API) waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first); "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
+      .describe('One half of the queue: "needs_check" = wines from a member\'s file, a program (REST API) or a connected AI (MCP) waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first); "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
     deferred: z.boolean().optional()
       .describe('With kind "needs_check": true lists only the waiting wines a curator deferred (each with its reason and how often), false only the ones nobody has deferred. Omit for both.'),
     include_unavailable: z.boolean().optional()
@@ -101,7 +103,7 @@ registerTool({
       created_via: r.createdVia,
       bottle_count: r.bottleCount,
       identity_unavailable: r.identityUnavailable,
-      // From a member's file or a program, waiting for a check: published only by
+      // From a member's file, a program or an AI, waiting for a check: published only by
       // fix_pending_wine identity_checked (or ended by merge_pending_wine).
       waiting_for_check: r.unchecked,
       // A curator's earlier "could not settle it" (defer_pending_wine).
@@ -125,7 +127,7 @@ registerTool({
     }));
     return ok(
       `${pendingTotal} wine(s) in the pending queue (showing ${data.length} of ${total}${args.created_via ? ` via ${args.created_via}` : ''}${args.kind ? `, ${args.kind}` : ''})` +
-      (uncheckedTotal ? `; ${uncheckedTotal} of them from a member's file or a program, waiting for a check` : '') +
+      (uncheckedTotal ? `; ${uncheckedTotal} of them from a member's file, a program or an AI, waiting for a check` : '') +
       (deferredTotal ? ` (${deferredTotal} of those deferred)` : '') +
       (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : ''),
       data,
@@ -400,7 +402,7 @@ registerTool({
     'is SHARED registry data other users will see: base it on the label photo (get_pending_wine_images) or on the ' +
     'somm\'s own knowledge, never on a guess from the broken string. When the label genuinely prints no producer at ' +
     'all, identity_unavailable clears the row from the queue WITHOUT promoting it — read its description first. ' +
-    'A wine with waiting_for_check: true (from a member\'s file or a program) is NOT promoted by a complete producer and name: it ' +
+    'A wine with waiting_for_check: true (from a member\'s file, a program or an AI) is NOT promoted by a complete producer and name: it ' +
     'is promoted only by identity_checked: true, sent alone when the record is right as it stands, or together with ' +
     'the corrections. If that answers a conflict naming an existing wine, the registry already holds it: call ' +
     'merge_pending_wine with that wine instead.',

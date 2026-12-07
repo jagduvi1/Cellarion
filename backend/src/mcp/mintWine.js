@@ -3,14 +3,54 @@
 // bulk_add keeps its own loop (mcp/tools/bulk.js): it previews and reports per row.
 //
 // Every wine minted here goes through findOrCreateWine — the same chokepoint
-// every other surface uses — and MCP is deliberately STRICTER than REST:
+// every other surface uses — and MCP is deliberately STRICTER than the app:
 // sibling matching stays ON even for a confirmed create (an exact
 // producer+name sibling IS the same wine), and the mint is stamped
 // createdVia:'mcp' and audited (wine.create), so admins can review the wines
 // AI assistants created as a class.
 const { logAudit } = require('../services/audit');
 const { announceMintedWine } = require('../services/wineCommit');
+const contributionReview = require('../config/contributionReview');
 const { fail } = require('./toolUtil');
+
+/**
+ * Whether a wine an MCP write tool creates waits for a curator's check
+ * (findOrCreateWine `unchecked`): yes wherever this server reviews
+ * contributions. Used by add_bottle, add_to_wishlist and bulk_add. The REST
+ * twin is services/apiNewWines apiWinesWaitForCheck: the same write token
+ * reaches both, so an AI's wines and a program's wines are held alike.
+ */
+function mcpWinesWaitForCheck() {
+  return contributionReview.isOn();
+}
+
+// How an MCP answer names a wine nobody else can see yet. A draft is pending
+// by invariant and has its own wording, so neither check counts one.
+// Waiting for a check: created from what the caller sent, with a producer.
+const waitsForCheck = (wine) => wine.uncheckedIdentity === true && wine.draft !== true && !!wine.producer;
+// The producer is missing: a curator completes the identity (a wine waiting
+// for a check without one is this case too).
+const producerMissing = (wine) => wine.pendingIdentity === true && wine.draft !== true && !wine.producer;
+
+/**
+ * The detail of a wine.create audit row from MCP, in the shape the import
+ * and the REST mint write: `pendingIdentity` means the producer was missing,
+ * `unchecked` that the wine waits for a check. `extra` is merged after `via`
+ * (bulk_add marks its rows). Used by resolveOrMintMcpWine and bulk_add.
+ */
+function mcpWineCreateDetail(wine, result, extra = {}) {
+  return {
+    via: 'mcp', ...extra, name: wine.name, producer: wine.producer || null,
+    ...(producerMissing(wine) ? { pendingIdentity: true } : {}),
+    ...(wine.uncheckedIdentity === true ? { unchecked: true } : {}),
+    ...(wine.draft ? { draft: true } : {}),
+    // The refused producer string survives ONLY here — the pending row
+    // stores '', and a curator needs what the caller actually said.
+    ...(result.producerRejected
+      ? { rejectedProducer: result.producerRejected.producer, rejectedByCheck: result.producerRejected.check }
+      : {}),
+  };
+}
 
 /**
  * Resolve new_wine against the registry, minting it when the registry does
@@ -41,6 +81,8 @@ async function resolveOrMintMcpWine(ctx, newWine, { confirm = false, draft = fal
       draft: draft === true,
       // The Other category: born outside the shared wine registry.
       nonWine,
+      // Neither a draft nor a drink that is not wine waits (findOrCreateWine).
+      unchecked: mcpWinesWaitForCheck(),
     });
   } catch (err) {
     if (err?.status === 400) return { failure: fail('invalid_input', err.message) };
@@ -61,22 +103,11 @@ async function resolveOrMintMcpWine(ctx, newWine, { confirm = false, draft = fal
   const wine = result.wine;
   const created = !!result.created;
   if (created) {
-    logAudit(ctx.req, 'wine.create',
-      { type: 'wine', id: wine._id },
-      { via: 'mcp', name: wine.name, producer: wine.producer || null,
-        // A draft is pending by invariant; for the audit "pendingIdentity"
-        // keeps meaning "the producer was missing".
-        ...(wine.pendingIdentity && !wine.draft ? { pendingIdentity: true } : {}),
-        ...(wine.draft ? { draft: true } : {}),
-        // The refused producer string survives ONLY here — the pending row
-        // stores '', and a curator needs what the caller actually said.
-        ...(result.producerRejected
-          ? { rejectedProducer: result.producerRejected.producer, rejectedByCheck: result.producerRejected.check }
-          : {}) });
+    logAudit(ctx.req, 'wine.create', { type: 'wine', id: wine._id }, mcpWineCreateDetail(wine, result));
     // The REST mint's IndexNow rule (pending rows and drafts excluded).
     announceMintedWine(wine);
   }
   return { wine, created };
 }
 
-module.exports = { resolveOrMintMcpWine };
+module.exports = { resolveOrMintMcpWine, mcpWinesWaitForCheck, mcpWineCreateDetail, waitsForCheck, producerMissing };

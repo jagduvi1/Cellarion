@@ -666,8 +666,8 @@ const wineDefinitionSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  // UNCHECKED IDENTITY. A wine taken from a member's own data (a cellar file)
-  // exactly as that data states it: the bottle saves at once, with its name,
+  // UNCHECKED IDENTITY. A wine taken from a member's own data (a cellar file,
+  // a program on the REST API, an AI on MCP) exactly as that data states it: the bottle saves at once, with its name,
   // producer and country, and the row waits for a curator to check it before
   // it enters the shared registry. Raw file text is not registry content: it
   // would reach the public wine pages and search, and split one wine across

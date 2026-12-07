@@ -833,7 +833,7 @@ describe('wines from a member\u2019s file, waiting for a check', () => {
     expect(queryPendingWines).toHaveBeenCalledWith(expect.objectContaining({ kind: 'needs_check' }));
     expect(body.data[0]).toMatchObject({ wine_id: W1, waiting_for_check: true, created_via: 'import', has_images: false });
     expect(body.summary).toMatch(/9 wine\(s\) in the pending queue/);
-    expect(body.summary).toMatch(/4 of them from a member's file or a program, waiting for a check/);
+    expect(body.summary).toMatch(/4 of them from a member's file, a program or an AI, waiting for a check/);
   });
 
   test('a row that is not waiting says so, and the count is left out when there are none', async () => {
@@ -1027,7 +1027,7 @@ describe('defer_pending_wine — a waiting wine the curator cannot settle yet', 
     queryPendingWines.mockResolvedValue({ rows: [], total: 0, pendingTotal: 9, uncheckedTotal: 6, deferredTotal: 4 });
     const body = parse(await tool('list_pending_wines').handler({ kind: 'needs_check', deferred: true, limit: 20, offset: 0 }, SOMM_CTX));
     expect(queryPendingWines).toHaveBeenCalledWith(expect.objectContaining({ kind: 'needs_check', deferred: true }));
-    expect(body.summary).toMatch(/6 of them from a member's file or a program, waiting for a check \(4 of those deferred\)/);
+    expect(body.summary).toMatch(/6 of them from a member's file, a program or an AI, waiting for a check \(4 of those deferred\)/);
 
     await tool('list_pending_wines').handler({ kind: 'needs_check', limit: 20, offset: 0 }, SOMM_CTX);
     expect(queryPendingWines).toHaveBeenLastCalledWith(expect.not.objectContaining({ deferred: expect.anything() }));
