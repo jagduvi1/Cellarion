@@ -108,6 +108,8 @@ describe('place_bottle', () => {
     const wall = {
       _id: oid('e'), cellar: oid('c'), name: 'Cellar wall', type: 'wall', rows: 1, cols: 2,
       typeConfig: { boxes: [{ x: 0, y: 0, w: 1, h: 1, kind: 'x', perSection: 6 }, { x: 1, y: 0, w: 1, h: 1, kind: 'shelves', rows: 2, cols: 5 }] },
+      // The two bottles under position 9 in its pile.
+      slots: [{ position: 7, bottle: oid('1') }, { position: 8, bottle: oid('2') }],
     };
     Rack.findOne.mockReturnValue(chain(wall));
     ownCellar();
@@ -120,6 +122,91 @@ describe('place_bottle', () => {
     const cleared = parse(await tool('unplace_bottle').handler({ rack_id: oid('e'), position: 32 }, CTX));
     expect(cleared.data).toMatchObject({ position: 32, wall: { box: 'B1', kind: 'shelves', row: 2, col: 3 } });
     expect(cleared.summary).toBe('Cleared position 32 (box B1, shelf 2, 3 from the left) in "Cellar wall"');
+  });
+
+  describe('in a wall, by box', () => {
+    // A1: an X of three a pile (top 1–3, left 4–6, right 7–9, bottom 10–12).
+    // B1: shelves, two of three (13–18).
+    const wallRack = (slots = [], extra = {}) => ({
+      _id: oid('e'), cellar: oid('c'), name: 'Cellar wall', type: 'wall', rows: 1, cols: 2,
+      typeConfig: { boxes: [{ x: 0, y: 0, w: 1, h: 1, kind: 'x', perSection: 3 }, { x: 1, y: 0, w: 1, h: 1, kind: 'shelves', rows: 2, cols: 3 }] },
+      slots, disabledPositions: [], ...extra,
+    });
+    const place = (args) => tool('place_bottle').handler({ rack_id: oid('e'), bottle_id: oid('d'), ...args }, CTX).then(parse);
+    const placedAt = (position) => rackOps.placeBottleInRack.mockResolvedValue({ rack: {}, displaced: null, previousPosition: null, position });
+
+    test('a box without a position takes its next free spot, the lowest free place of a pile', async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack([{ position: 1, bottle: oid('1') }])));
+      ownCellar();
+      placedAt(2);
+      const body = await place({ box: 'A1' });
+      expect(rackOps.placeBottleInRack.mock.calls[0][1]).toBe(2);
+      expect(body.data).toMatchObject({ position: 2, wall: { box: 'A1', section: 'top', slot: 2 } });
+    });
+
+    test('a pile can be named, and the box in lower case', async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack([{ position: 4, bottle: oid('1') }])));
+      ownCellar();
+      placedAt(5);
+      await place({ box: 'a1', pile: 'left' });
+      expect(rackOps.placeBottleInRack.mock.calls[0][1]).toBe(5);
+    });
+
+    test('a spot with a free place under it in its pile is refused, naming that place; nothing is placed', async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack([{ position: 1, bottle: oid('1') }])));
+      ownCellar();
+      const body = await place({ position: 3 });
+      expect(body.error.code).toBe('conflict');
+      expect(body.error.message).toBe('Position 3 (box A1, top pile, 3 from the bottom) would lie on nothing: position 2 '
+        + '(box A1, top pile, 2 from the bottom) under it is free. A pile fills from the bottom: place it at position 2, '
+        + 'or give box "A1" and pile "top" with no position to take the lowest free spot.');
+      expect(rackOps.placeBottleInRack).not.toHaveBeenCalled();
+    });
+
+    test("the bottle's own slot counts as free, as it leaves it; allow_gap places it all the same", async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack([{ position: 1, bottle: oid('d') }, { position: 2, bottle: oid('1') }])));
+      ownCellar();
+      expect((await place({ position: 3 })).error.message).toMatch(/position 1 \(box A1, top pile, 1 from the bottom\) under it is free/);
+      placedAt(3);
+      expect((await place({ position: 3, allow_gap: true })).data.position).toBe(3);
+      expect(rackOps.placeBottleInRack.mock.calls[0][1]).toBe(3);
+    });
+
+    test('a rack or shelves box has no piles: any free slot is taken as given', async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack()));
+      ownCellar();
+      placedAt(18);
+      expect((await place({ position: 18 })).data.position).toBe(18);
+    });
+
+    test('a bottle that already lies where its box would put it is left as it is, with nothing to undo', async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack([{ position: 1, bottle: oid('d') }])));
+      ownCellar();
+      const body = await place({ box: 'A1' });
+      expect(body.data).toMatchObject({ position: 1, unchanged: true });
+      expect(rackOps.placeBottleInRack).not.toHaveBeenCalled();
+      expect(McpActionLog.create).not.toHaveBeenCalled();
+    });
+
+    test('a full box, an unknown box and a pile the box lacks are refused with what to do instead', async () => {
+      Rack.findOne.mockReturnValue(chain(wallRack([13, 14, 15, 16, 17, 18].map((position, i) => ({ position, bottle: oid(String(i)) })))));
+      ownCellar();
+      const full = await place({ box: 'B1' });
+      expect(full.error).toEqual({ code: 'conflict', message: 'Box B1 has no free spot: choose another box (get_rack shows what is free)' });
+      expect((await place({ box: 'C1' })).error.code).toBe('invalid_input');
+      expect((await place({ box: 'A1', pile: 'upper' })).error.message).toMatch(/has the piles top, left, right, bottom/);
+      expect(rackOps.placeBottleInRack).not.toHaveBeenCalled();
+    });
+
+    test('box and position together, neither, a pile without a box, or a box on a rack that is no wall are refused', async () => {
+      Rack.findOne.mockReturnValue(chain({ _id: oid('e'), cellar: oid('c'), type: 'grid', rows: 4, cols: 8, slots: [] }));
+      ownCellar();
+      expect((await place({ box: 'A1', position: 1 })).error.code).toBe('invalid_input');
+      expect((await place({})).error.code).toBe('invalid_input');
+      expect((await place({ position: 1, pile: 'top' })).error.message).toBe('pile goes with box');
+      expect((await place({ box: 'A1' })).error.message).toBe('box applies to a wall rack only: give position');
+      expect(rackOps.placeBottleInRack).not.toHaveBeenCalled();
+    });
   });
 
   test('reports the displaced bottle + records rack/position for undo', async () => {

@@ -94,7 +94,7 @@ registerTool({
     'and each slot says its box and the spot in it (wall): say "box B2, left pile, third from the bottom", not the position number. ' +
     'A box with several piles (kind x, slash, backslash) names each pile with its positions (piles); inside a pile, and in an open bin, ' +
     'the positions count from the lowest bottle up, and in a rack or shelves box row by row from the top, left to right. ' +
-    'That is how to find the position of an empty spot the user points at ("put it in B2, left pile": the lowest free position of that pile).',
+    'To put a bottle in a box ("put it in B2, left pile"), give place_bottle the box and pile with no position: it takes the lowest free place of that pile.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: { rack_id: objectId.describe('Rack id from list_racks') },

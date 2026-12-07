@@ -246,7 +246,7 @@ function wallNumbering(rows, cols, typeConfig) {
  * from the same corner. Switched-off positions are left out. The positions
  * that stay empty follow, so the answer lists every usable position once.
  * Callers: the Arrange preview (routes/racks.js) and MCP auto_arrange, which
- * hand it to rackArrange.buildArrangePlan as the fill order.
+ * hand it to rackArrange.buildArrangePlan as the fill order; nextFreeInBox.
  */
 function wallFillOrder(rows, cols, typeConfig, { count = 0, disabled = [], corner = 'top-left' } = {}) {
   const off = new Set(disabled);
@@ -289,6 +289,67 @@ function wallFillOrder(rows, cols, typeConfig, { count = 0, disabled = [], corne
     }
   }
   return [...filled, ...empty];
+}
+
+/**
+ * Where a bottle goes when it is put in a box of a wall without a spot: the
+ * box's first free position in the order an arrangement from the top left
+ * fills it (wallFillOrder), so a pile takes its lowest free place, the piles
+ * of an X in the order top, left, right, bottom (a diagonal box: upper,
+ * lower), a rack or shelves box row by row from the top left. `box` is the
+ * box's name ("B2", either case); `pile` narrows it to one pile by its
+ * SECTION_NAMES word. `taken` are the positions holding a bottle, `disabled`
+ * the switched-off ones. Caller: MCP place_bottle.
+ * Returns { position }, or { error, code } with code 'invalid' (no such box
+ * or pile, or a box that holds no bottles) or 'full'.
+ */
+function nextFreeInBox(rows, cols, typeConfig, { box, pile, taken = [], disabled = [] } = {}) {
+  const label = String(box ?? '').trim().toUpperCase();
+  const range = wallRanges(rows, cols, typeConfig).find((r) => r.label === label);
+  if (!range) return { error: `This wall has no box "${label}"`, code: 'invalid' };
+  if (range.capacity === 0) return { error: `Box ${label} holds no bottles`, code: 'invalid' };
+  let from = range.start;
+  let to = range.start + range.capacity;
+  if (pile !== undefined && pile !== null) {
+    const names = isPile(range.box.kind) ? SECTION_NAMES[range.box.kind] : [];
+    const section = names.indexOf(pile);
+    if (section < 0) {
+      return {
+        error: names.length > 1
+          ? `Box ${label} has the piles ${names.join(', ')}`
+          : `Box ${label} is one ${range.box.kind === 'bin' ? 'pile' : 'grid of slots'}: give the box alone`,
+        code: 'invalid',
+      };
+    }
+    from = range.start + section * range.box.perSection;
+    to = from + range.box.perSection;
+  }
+  const busy = new Set(taken);
+  const position = wallFillOrder(rows, cols, typeConfig, { disabled }).find((p) => p > from && p <= to && !busy.has(p));
+  if (position === undefined) {
+    return { error: `Box ${label}${pile ? `, ${pile} pile,` : ''} has no free spot`, code: 'full' };
+  }
+  return { position };
+}
+
+/**
+ * The lowest free place under a position of a pile, or null when there is
+ * none: bottles in a pile lie on one another, so a bottle put at `position`
+ * would lie on nothing while this place is free. A switched-off place is
+ * never free. null too for a position outside a pile (a rack or shelves box,
+ * or no such position). `taken` and `disabled` as for nextFreeInBox.
+ * Caller: MCP place_bottle.
+ */
+function freePlaceBelow(rows, cols, typeConfig, position, { taken = [], disabled = [] } = {}) {
+  const range = wallRanges(rows, cols, typeConfig)
+    .find((r) => r.capacity > 0 && position > r.start && position <= r.start + r.capacity);
+  if (!range || !isPile(range.box.kind)) return null;
+  const { perSection } = range.box;
+  const bottom = range.start + Math.floor((position - range.start - 1) / perSection) * perSection + 1;
+  const busy = new Set(taken);
+  const off = new Set(disabled);
+  for (let p = bottom; p < position; p++) if (!busy.has(p) && !off.has(p)) return p;
+  return null;
 }
 
 /**
@@ -410,4 +471,5 @@ module.exports = {
   BOX_KINDS, PILE_SECTIONS, SECTION_NAMES, WALL_MAX_PER_SECTION, WALL_MAX_BOX_DIM, WALL_MAX_SLOTS,
   boxCapacity, wallBoxes, wallTotalSlots, wallRanges, boxLabel, wallPlace, wallPlacer, compactPlace,
   validateWallConfig, importedRackShape, planWallEdit, wallNumbering, wallFillOrder, renumberedSince,
+  nextFreeInBox, freePlaceBelow,
 };
