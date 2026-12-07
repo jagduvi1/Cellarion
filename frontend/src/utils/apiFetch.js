@@ -38,6 +38,49 @@ export const SLOW_GET_MS = 6000;
 // mode). Safe even if it then lands: the queued copy carries the same
 // Idempotency-Key, so the server answers it with the stored result.
 export const SLOW_WRITE_MS = 8000;
+// Absolute cap on WAITING FOR RESPONSE HEADERS for the calls that go through
+// fetchWithHeaderTimeout: direct sends (the offline queue's own replays), the
+// writes AuthContext does not route through withOffline, and the 401 retry.
+// 120 s for JSON calls; multipart uploads (photos, cellar imports, receipts)
+// get the longer cap — a phone uplink can take a while. Once headers arrive
+// the timer is cleared: reading the body (a multi-minute cellar-export ZIP)
+// is not capped. GETs and queueable writes that withOffline handles use plain
+// fetch and stay uncapped — capping those is a separate decision.
+export const API_TIMEOUT_MS = 120000;
+export const UPLOAD_TIMEOUT_MS = 300000;
+
+// fetch() plus a header-wait timeout that also honours a caller-provided
+// abort signal. Plain AbortController/setTimeout (no AbortSignal.timeout or
+// AbortSignal.any) so older browsers work too. The timer is cleared as soon
+// as fetch resolves — i.e. when the response HEADERS arrived — so slow body
+// downloads are never cut off. The caller's abort listener stays attached
+// after that (it is `once`): cancelling mid-download must still reject the
+// body read, with the caller's own reason. A timer abort rejects with a
+// TimeoutError, so callers can tell "timed out" apart from "cancelled".
+async function fetchWithHeaderTimeout(url, init, timeoutMs) {
+  const controller = new AbortController();
+  const callerSignal = init.signal;
+  const onCallerAbort = () => controller.abort(callerSignal.reason);
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
+    timeoutMs,
+  );
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort(callerSignal.reason);
+    else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    // fetch rejected: nothing left to cancel, drop the listener. On resolve
+    // the listener deliberately stays, so a caller abort during the body
+    // read still rejects it.
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const TIMED_OUT = Symbol('timed-out');
 
@@ -91,7 +134,7 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
   offlineFallback, offlineWriteKey, offlineWrite, onLive, onMutation,
 } = {}) {
   return async function apiFetch(url, options = {}) {
-    const { __direct = false, ...opts } = options;
+    const { __direct = false, timeoutMs, ...opts } = options;
     if (!isApiTarget(url)) {
       const { headers: callerHeaders = {}, ...rest } = opts;
       return fetch(url, { ...rest, headers: { ...callerHeaders }, credentials: 'omit' });
@@ -103,11 +146,15 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
     const method = String(opts.method || 'GET').toUpperCase();
     const isGet = method === 'GET';
 
+    // How long the capped calls wait for response headers (see API_TIMEOUT_MS):
+    // the caller's own timeoutMs, else by the kind of body.
+    const isUpload = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+    const effectiveTimeout = timeoutMs || (isUpload ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
     // credentials: 'include' is required so the httpOnly refresh cookie is sent
     const init = { ...opts, headers, credentials: 'include' };
     let res;
     if (__direct) {
-      res = await fetch(url, init);
+      res = await fetchWithHeaderTimeout(url, init, effectiveTimeout);
     } else if (isGet && offlineFallback) {
       res = await withOffline(url, init, SLOW_GET_MS, () => offlineFallback(url));
     } else if (!isGet && offlineWrite && offlineWriteKey) {
@@ -116,10 +163,10 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
         headers['Idempotency-Key'] = key;
         res = await withOffline(url, init, SLOW_WRITE_MS, () => offlineWrite(url, init, key));
       } else {
-        res = await fetch(url, init);
+        res = await fetchWithHeaderTimeout(url, init, effectiveTimeout);
       }
     } else {
-      res = await fetch(url, init);
+      res = await fetchWithHeaderTimeout(url, init, effectiveTimeout);
     }
     if (res.headers?.get?.('X-Cellarion-Offline') != null) return res; // the device's copy / queued
     if (onLive) onLive();
@@ -128,7 +175,7 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
       const newToken = await onRefresh();
       if (newToken) {
         headers['Authorization'] = `Bearer ${newToken}`;
-        res = await fetch(url, { ...opts, headers, credentials: 'include' });
+        res = await fetchWithHeaderTimeout(url, { ...opts, headers, credentials: 'include' }, effectiveTimeout);
       } else {
         onLogout();
       }

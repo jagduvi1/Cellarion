@@ -1,4 +1,5 @@
 import { JSON_HEADERS } from './apiConstants';
+import { UPLOAD_TIMEOUT_MS } from '../utils/apiFetch';
 
 export const searchWines = (apiFetch, params) =>
   apiFetch(`/api/wines?${params}`);
@@ -25,6 +26,8 @@ export const scanLabel = (apiFetch, image, mediaType = 'image/jpeg') =>
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ image, mediaType }),
+    // A photo sent over a phone uplink, then the vision call: the long wait.
+    timeoutMs: UPLOAD_TIMEOUT_MS,
   });
 
 /**
@@ -58,6 +61,7 @@ export const scanLabelBack = (apiFetch, payload) =>
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
+    timeoutMs: UPLOAD_TIMEOUT_MS,
   });
 
 /**
