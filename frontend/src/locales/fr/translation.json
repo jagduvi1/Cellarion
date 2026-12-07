@@ -166,7 +166,8 @@
       "demo_disabled": "La démo est désactivée sur ce serveur.",
       "password_confirmation_required": "Saisissez le mot de passe de votre compte pour confirmer.",
       "password_incorrect": "Ce mot de passe n'est pas correct. Vérifiez-le et réessayez.",
-      "rack_not_found": "Ce casier n'existe plus."
+      "rack_not_found": "Ce casier n'existe plus.",
+      "password_signup_disabled": "L'inscription par mot de passe est désactivée sur ce serveur."
     }
   },
   "auth": {
@@ -6533,5 +6534,9 @@
       "sparkling": "Vin effervescent",
       "still": "Vin tranquille"
     }
+  },
+  "grapeColor": {
+    "red": "Rouge",
+    "white": "Blanc"
   }
 }

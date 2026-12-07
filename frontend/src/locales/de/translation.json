@@ -165,7 +165,8 @@
       "demo_disabled": "Die Demo ist auf diesem Server abgeschaltet.",
       "password_confirmation_required": "Gib zur Bestätigung das Passwort deines Kontos ein.",
       "password_incorrect": "Das Passwort stimmt nicht. Prüfe es und versuche es erneut.",
-      "rack_not_found": "Dieses Regal gibt es nicht mehr."
+      "rack_not_found": "Dieses Regal gibt es nicht mehr.",
+      "password_signup_disabled": "Die Registrierung mit Passwort ist auf diesem Server abgeschaltet."
     }
   },
   "auth": {
@@ -6273,5 +6274,9 @@
       "sparkling": "Schaumwein",
       "still": "Stillwein"
     }
+  },
+  "grapeColor": {
+    "red": "Rot",
+    "white": "Weiß"
   }
 }
