@@ -42,6 +42,7 @@ require('./taxonomy');
 require('./images');
 require('./account');
 require('./pickLists');
+require('./lights');
 require('./export');
 require('./wineLists');
 require('./adminRegistry');

@@ -1,8 +1,8 @@
 /**
  * Cellar lights: scenes — the ONE implementation behind REST
  * GET /api/cellars/:id/lights and POST /api/cellars/:id/lights/scene
- * (routes/cellarLights.js). A tool that lights bottles for the AI connector
- * would call the same two functions.
+ * (routes/cellarLights.js) and the MCP tools get_cellar_lights,
+ * light_bottles, light_cellar and turn_off_lights (mcp/tools/lights.js).
  *
  * A scene is what someone asked a cellar's lights to show:
  *   locate — these bottles pulse, bright: the HIGHLIGHT layer, 3 minutes;
@@ -542,6 +542,49 @@ async function setScene(_ctx, userId, cellarId, body) {
   return answer;
 }
 
+/**
+ * Light bottles named by id, wherever they are: the bottles of each cellar
+ * are one scene there, a locate, or with `lens` a rack view of only those
+ * bottles, set as the cellar's own pages set it (setScene). A bottle in no
+ * cellar the caller is a member of reads not_in_cellar, as a drunk one does,
+ * so an id says nothing about a cellar the caller cannot see.
+ * MCP: light_bottles (the app lights the bottles of one cellar at a time,
+ * through setScene). Returns { cellars: [{ cellarId, bottles: [ids],
+ * …setScene's answer }], notShownBottles: [{ id, reason }] in the order
+ * named }, or the error setScene gives a list it refuses.
+ */
+async function lightBottles(ctx, userId, bottleIds, { lens = null } = {}) {
+  const body = lens ? { scene: 'lens', lens, bottles: bottleIds } : { scene: 'locate', bottles: bottleIds };
+  const { spec, problems } = parseScene(body);
+  if (problems.length) return invalid(problems);
+  if (!spec.bottles || !spec.bottles.length) return invalid(['bottles must name at least one bottle']);
+
+  const found = await Bottle.find({ _id: { $in: spec.bottles } }).select('cellar').lean();
+  const byCellar = new Map();
+  for (const bottle of found) {
+    const key = String(bottle.cellar);
+    if (!byCellar.has(key)) byCellar.set(key, []);
+    byCellar.get(key).push(idKey(bottle._id));
+  }
+  const why = new Map(spec.bottles.map((id) => [id, REASON.notInCellar]));
+  for (const bottle of found) why.delete(idKey(bottle._id));
+
+  const cellarsLit = [];
+  for (const [cellarId, ids] of byCellar) {
+    const result = await setScene(ctx, userId, cellarId, { ...body, bottles: ids });
+    if (result.error) {
+      for (const id of ids) why.set(id, REASON.notInCellar);
+      continue;
+    }
+    for (const { id, reason } of result.notShownBottles) why.set(id, reason);
+    cellarsLit.push({ cellarId, bottles: ids, ...result });
+  }
+  return {
+    cellars: cellarsLit,
+    notShownBottles: spec.bottles.filter((id) => why.has(id)).map((id) => ({ id, reason: why.get(id) })),
+  };
+}
+
 // ── Following the cellar ─────────────────────────────────────────────────
 
 async function followNow(cellarId) {
@@ -609,6 +652,7 @@ onCellarChange(cellarChanged);
 module.exports = {
   getCellarLights,
   setScene,
+  lightBottles,
   cellarChanged,
   closeAll,
   SCENE_TTL_S,

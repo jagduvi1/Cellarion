@@ -684,6 +684,71 @@ describe('who may', () => {
   });
 });
 
+// An assistant names bottles from a search over all the user's cellars; each
+// cellar they are in lights them as its own pages would.
+describe('lighting bottles wherever they are (the AI connector)', () => {
+  beforeEach(() => connect(LC1));
+  const light = (userId, ids, opts) => ops.lightBottles({ req: {}, via: 'mcp' }, userId, ids, opts);
+
+  test('the bottles of a cellar pulse as Show in cellar does; every other one is named with its reason, in the order asked', async () => {
+    const result = await light(OWNER, [id(999), B(1), B(9), B(7), B(2), B(8)]);
+
+    expect(result.cellars).toEqual([expect.objectContaining({
+      cellarId: CELLAR, bottles: [B(1), B(2), B(7), B(8)], layer: 'highlight', scene: 'locate', secondsLeft: 180, lit: 2,
+    })]);
+    // B(9) is in a cellar this user is no member of: it reads as a bottle that is not there.
+    expect(result.notShownBottles).toEqual([
+      { id: id(999), reason: 'not_in_cellar' },
+      { id: B(9), reason: 'not_in_cellar' },
+      { id: B(7), reason: 'not_in_rack' },
+      { id: B(8), reason: 'not_in_cellar' },
+    ]);
+    expect(ledsLit(LC1)).toEqual([['FFFFFF', 'pulse', 100, [[0, 125, 1], [0, 143, 1]]]]);
+  });
+
+  test('with a Color by, the bottles glow in that view\'s colours, as the rack view with a search lights them', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type', bottles: [B(1), B(2)] });
+    const fromThePage = ledsLit(LC1);
+    await setScene(OWNER, { scene: 'off' });
+
+    const result = await light(OWNER, [B(1), B(2)], { lens: 'type' });
+
+    expect(result.cellars[0]).toMatchObject({ layer: 'base', scene: 'lens', lens: 'type', secondsLeft: 300, lit: 2 });
+    expect(result.notShownBottles).toEqual([]);
+    expect(ledsLit(LC1)).toEqual(fromThePage);
+  });
+
+  test('someone who is no member of the cellar lights nothing and learns nothing of its bottles', async () => {
+    const result = await light(STRANGER, [B(1), B(7)]);
+    expect(result).toEqual({
+      cellars: [],
+      notShownBottles: [{ id: B(1), reason: 'not_in_cellar' }, { id: B(7), reason: 'not_in_cellar' }],
+    });
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('a list the scene would refuse is refused before anything is read', async () => {
+    expect(codeOf(await light(OWNER, []))).toEqual([400, 'lights_scene_invalid']);
+    expect(codeOf(await light(OWNER, [], { lens: 'type' }))).toEqual([400, 'lights_scene_invalid']);
+    expect(codeOf(await light(OWNER, ['x']))).toEqual([400, 'lights_scene_invalid']);
+    expect(codeOf(await light(OWNER, [B(1)], { lens: 'price' }))).toEqual([400, 'lights_scene_invalid']);
+    expect(Bottle.find).not.toHaveBeenCalled();
+  });
+
+  test('nothing is stored and no audit row is written', async () => {
+    await light(VIEWER, [B(1)]);
+    expect(audit.logAudit).not.toHaveBeenCalled();
+  });
+
+  test('the light_bottles tool takes as many bottles as a scene does', () => {
+    const { z } = require('zod');
+    require('../mcp/tools/lights');
+    const { allTools } = require('../mcp/registry');
+    const { inputSchema } = allTools().find((t) => t.name === 'light_bottles');
+    expect(z.toJSONSchema(z.object(inputSchema)).properties.bottle_ids.maxItems).toBe(ops.MAX_SCENE_BOTTLES);
+  });
+});
+
 describe('what a request may ask', () => {
   test.each([
     ['no object', null, 'must be a JSON object'],
