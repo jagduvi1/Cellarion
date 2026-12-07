@@ -38,20 +38,33 @@ export const SLOW_GET_MS = 6000;
 // mode). Safe even if it then lands: the queued copy carries the same
 // Idempotency-Key, so the server answers it with the stored result.
 export const SLOW_WRITE_MS = 8000;
-// Absolute cap on JSON API calls: 120 s. Multipart uploads (photos, cellar
-// imports, receipts) get the longer cap — a phone uplink can take a while.
+// Absolute cap on WAITING FOR RESPONSE HEADERS: 120 s for JSON calls.
+// Multipart uploads (photos, cellar imports, receipts) get the longer cap —
+// a phone uplink can take a while. Once headers arrive the timer is cleared:
+// reading the body (a multi-minute cellar-export ZIP) is not capped.
 export const API_TIMEOUT_MS = 120000;
 export const UPLOAD_TIMEOUT_MS = 300000;
 
-// Combine the caller's own abort signal with our timeout so neither is lost
-// (AbortSignal.any where the browser has it; older engines fall back to the
-// caller's signal and lose only the timeout).
-function combinedSignal(callerSignal, timeoutMs) {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  if (callerSignal && typeof AbortSignal.any === 'function') {
-    return AbortSignal.any([callerSignal, timeout]);
+// fetch() plus a header-wait timeout that also honours a caller-provided
+// abort signal. Plain AbortController/setTimeout (no AbortSignal.timeout or
+// AbortSignal.any) so older browsers work too. The timer is cleared as soon
+// as fetch resolves — i.e. when the response HEADERS arrived — so slow body
+// downloads are never cut off.
+async function fetchWithHeaderTimeout(url, init, timeoutMs) {
+  const controller = new AbortController();
+  const callerSignal = init.signal;
+  const onCallerAbort = () => controller.abort();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
   }
-  return callerSignal || timeout;
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+  }
 }
 
 const TIMED_OUT = Symbol('timed-out');
@@ -124,10 +137,10 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
     // bbox hiccup) must not leave the UI spinning forever.
     const isUpload = typeof FormData !== 'undefined' && opts.body instanceof FormData;
     const effectiveTimeout = timeoutMs || (isUpload ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
-    const init = { ...opts, headers, credentials: 'include', signal: combinedSignal(opts.signal, effectiveTimeout) };
+    const init = { ...opts, headers, credentials: 'include' };
     let res;
     if (__direct) {
-      res = await fetch(url, init);
+      res = await fetchWithHeaderTimeout(url, init, effectiveTimeout);
     } else if (isGet && offlineFallback) {
       res = await withOffline(url, init, SLOW_GET_MS, () => offlineFallback(url));
     } else if (!isGet && offlineWrite && offlineWriteKey) {
@@ -136,10 +149,10 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
         headers['Idempotency-Key'] = key;
         res = await withOffline(url, init, SLOW_WRITE_MS, () => offlineWrite(url, init, key));
       } else {
-        res = await fetch(url, init);
+        res = await fetchWithHeaderTimeout(url, init, effectiveTimeout);
       }
     } else {
-      res = await fetch(url, init);
+      res = await fetchWithHeaderTimeout(url, init, effectiveTimeout);
     }
     if (res.headers?.get?.('X-Cellarion-Offline') != null) return res; // the device's copy / queued
     if (onLive) onLive();
@@ -148,7 +161,7 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
       const newToken = await onRefresh();
       if (newToken) {
         headers['Authorization'] = `Bearer ${newToken}`;
-        res = await fetch(url, { ...opts, headers, credentials: 'include', signal: combinedSignal(opts.signal, effectiveTimeout) });
+        res = await fetchWithHeaderTimeout(url, { ...opts, headers, credentials: 'include' }, effectiveTimeout);
       } else {
         onLogout();
       }

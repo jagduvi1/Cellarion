@@ -143,32 +143,91 @@ describe('createApiFetch', () => {
     expect(onLogout).not.toHaveBeenCalled();
   });
 
-  test("a caller's own abort signal still reaches fetch alongside the timeout", async () => {
-    fetchMock.mockResolvedValue(okRes);
+  test("a caller's own abort signal still aborts the request", async () => {
+    fetchMock.mockImplementation((url, init) => new Promise((_, reject) => {
+      init.signal.addEventListener('abort', () => reject(init.signal.reason || new Error('aborted')));
+    }));
     const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
     const caller = new AbortController();
 
-    await apiFetch('/api/cellars', { signal: caller.signal });
-
-    const [, options] = fetchMock.mock.calls[0];
-    // the passed signal must not be replaced by the timeout signal alone:
-    // aborting the caller's controller has to abort the request's signal
-    expect(options.signal.aborted).toBe(false);
+    const p = apiFetch('/api/cellars', { signal: caller.signal });
     caller.abort();
-    expect(options.signal.aborted).toBe(true);
+    await expect(p).rejects.toThrow();
+  });
+
+  test('the header-wait timer aborts a request that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation((url, init) => new Promise((resolve) => {
+        init.signal.addEventListener('abort', () => resolve(okRes)); // settle, we assert the signal
+      }));
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+
+      const p = apiFetch('/api/cellars');
+      const signal = fetchMock.mock.calls[0][1].signal;
+      expect(signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(signal.aborted).toBe(true);
+      await p;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a response that arrives in time is not aborted while its body is still read', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveFetch;
+      fetchMock.mockImplementation(() => new Promise((r) => { resolveFetch = r; }));
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+
+      const p = apiFetch('/api/export');
+      const signal = fetchMock.mock.calls[0][1].signal;
+      resolveFetch(okRes); // headers arrived → timer must be cleared
+      await p;
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000); // long after the 120 s cap
+      expect(signal.aborted).toBe(false); // body download never cut off
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('the 401 retry goes through the same header-timeout path', async () => {
+    fetchMock
+      .mockResolvedValueOnce(unauthorizedRes)
+      .mockResolvedValueOnce(okRes);
+    const apiFetch = createApiFetch(() => 'tok-123', vi.fn(async () => 'tok-456'), vi.fn());
+
+    await apiFetch('/api/cellars');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1].headers['Authorization']).toBe('Bearer tok-456');
+    expect(fetchMock.mock.calls[1][1].signal).toBeTruthy(); // timed fetch, not raw
   });
 
   test('multipart uploads get the long timeout, JSON calls the default cap', async () => {
-    fetchMock.mockResolvedValue(okRes);
-    const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation((url, init) => new Promise((resolve) => {
+        init.signal.addEventListener('abort', () => resolve(okRes)); // settle, we assert the signal
+      }));
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
 
-    await apiFetch('/api/images', { method: 'POST', body: new FormData() });
-    await apiFetch('/api/cellars', { method: 'POST', body: JSON.stringify({}) });
+      const up = apiFetch('/api/images', { method: 'POST', body: new FormData() });
+      const upSignal = fetchMock.mock.calls[0][1].signal;
+      await vi.advanceTimersByTimeAsync(120000); // past the JSON cap: upload must NOT abort
+      expect(upSignal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(300000); // past the upload cap: now it aborts
+      expect(upSignal.aborted).toBe(true);
+      await up;
 
-    const upSignal = fetchMock.mock.calls[0][1].signal;
-    const jsonSignal = fetchMock.mock.calls[1][1].signal;
-    expect(upSignal).not.toBe(jsonSignal);
-    expect(upSignal.aborted).toBe(false);
-    expect(jsonSignal.aborted).toBe(false);
+      const json = apiFetch('/api/cellars', { method: 'POST', body: JSON.stringify({}) });
+      const jsonSignal = fetchMock.mock.calls[1][1].signal;
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(jsonSignal.aborted).toBe(true);
+      await json;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
