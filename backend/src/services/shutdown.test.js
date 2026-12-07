@@ -141,7 +141,8 @@ describe('over a real HTTP server', () => {
     const app = express();
     app.use(drainingConnectionClose);
     const slow = deferred();
-    app.get('/slow', async (req, res) => { await slow.promise; res.json({ ok: true }); });
+    const slowBeingServed = deferred();
+    app.get('/slow', async (req, res) => { slowBeingServed.resolve(); await slow.promise; res.json({ ok: true }); });
     // A stream that never ends by itself — like /api/events/stream.
     const openStreams = new Set();
     app.get('/stream', (req, res) => {
@@ -156,6 +157,9 @@ describe('over a real HTTP server', () => {
     // One request in flight on a KEEP-ALIVE connection, one stream open.
     const keepAlive = new http.Agent({ keepAlive: true });
     const inFlight = get(port, '/slow', keepAlive);
+    // The shutdown must find this request INSIDE its handler: one that has not
+    // reached the server yet is refused like any new connection.
+    await slowBeingServed.promise;
     await new Promise((resolve) => {
       http.get({ port, path: '/stream', agent: false }, (res) => { res.once('data', resolve); res.resume(); });
     });
