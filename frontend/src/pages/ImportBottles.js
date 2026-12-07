@@ -56,7 +56,6 @@ import {
   CT_TABLE_LABEL_KEYS, CT_PATTERN_LABEL_KEYS, TYPE_DOTS,
 } from './import/importConstants';
 import { formatDate, formatDateTime, formatNumber } from '../utils/appLocale';
-import { DOT } from '../utils/dot';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -1124,7 +1123,7 @@ function ImportBottles() {
         <p className="receipt-summary-head">
           <strong>{t('importBottles.receipt.summary', { count: r.bottles, lines: t('importBottles.receipt.lines', { count: r.lines }) })}</strong>
           {(r.store || r.purchaseDate) && (
-            <span className="receipt-summary-meta">{[r.store, r.purchaseDate].filter(Boolean).join(DOT)}</span>
+            <span className="receipt-summary-meta">{[r.store, r.purchaseDate].filter(Boolean).join(' · ')}</span>
           )}
         </p>
         {secondDocument && (
