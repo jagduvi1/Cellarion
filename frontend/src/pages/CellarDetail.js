@@ -29,6 +29,7 @@ import LightsLensSwitch, { LightsLensNote } from '../components/racks/LightsLens
 import './CellarDetail.css';
 import { slotPlace } from '../utils/wallLayout';
 import { formatPrice } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 // The overview cards round to whole units: 3 006 NOK, not 3 005,89 NOK.
 const WHOLE_UNITS = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
@@ -985,7 +986,7 @@ function CellarDetail() {
                       {t('onOrder.linkCount', { count: onOrder.count })}
                       {onOrder.nextExpected && (
                         <span className={`on-order-link-next${isArrivalLate(onOrder.nextExpected) ? ' is-late' : ''}`}>
-                          {' · '}{t(isArrivalLate(onOrder.nextExpected) ? 'onOrder.linkLate' : 'onOrder.linkNext',
+                          {DOT}{t(isArrivalLate(onOrder.nextExpected) ? 'onOrder.linkLate' : 'onOrder.linkNext',
                             { month: formatArrivalMonth(onOrder.nextExpected, i18n.language) })}
                         </span>
                       )}

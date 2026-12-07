@@ -6,6 +6,7 @@ import { requestImageFor } from '../utils/requestImage';
 import safeUrl from '../utils/safeUrl';
 import './WineRequests.css';
 import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 // Links a request may carry: the required source plus two more — a
 // winery page and a review give the reviewer different evidence. The same
@@ -365,7 +366,7 @@ function WineRequests() {
                 <p className="request-links"><strong>{t('common.source')}:</strong>{' '}
                   {linksOf(request).map((url, index) => (
                     <span key={url}>
-                      {index > 0 && ' · '}
+                      {index > 0 && DOT}
                       <a href={safeUrl(url) || undefined} target="_blank" rel="noopener noreferrer">{url}</a>
                     </span>
                   ))}

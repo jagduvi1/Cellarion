@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { authorDisplayName } from '../utils/deletedUser';
 import timeAgo from '../utils/timeAgo';
 import './DiscussionsFeedWidget.css';
+import { DOT } from '../utils/dot';
 
 // Compact "latest from the community" widget for the landing page and similar
 // surfaces. Public-readable: fetches via plain fetch (no auth header) so anon
@@ -57,7 +58,7 @@ export default function DiscussionsFeedWidget({ limit = 5, sort = 'active' }) {
               <Link to={`/community/discussions/${slugOrId}`} className="discussions-feed-widget__link">
                 <span className="discussions-feed-widget__title">{d.title}</span>
                 <span className="discussions-feed-widget__meta">
-                  {authorName} · {d.replyCount || 0} {d.replyCount === 1 ? t('discussions.reply') : t('discussions.replies')} · {timeAgo(d.lastActivityAt)}
+                  {authorName}{DOT}{d.replyCount || 0} {d.replyCount === 1 ? t('discussions.reply') : t('discussions.replies')}{DOT}{timeAgo(d.lastActivityAt)}
                 </span>
               </Link>
             </li>

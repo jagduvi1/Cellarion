@@ -10,6 +10,7 @@ import { getMaturityStatus, maturityBadgeText } from '../utils/drinkStatus';
 import './SommMaturity.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -204,7 +205,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
     [t('somm.maturity.phaseLate', 'late'), s.lateFrom, s.lateUntil],
   ].filter(([, from, until]) => from != null || until != null)
     .map(([label, from, until]) => `${label} ${from ?? '…'}–${until ?? '…'}`)
-    .join(' · ');
+    .join(DOT);
 
   const handleSave = async (e) => {
     e.preventDefault();

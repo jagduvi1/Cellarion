@@ -335,7 +335,10 @@ h3 {
    for browsers without the alt-text syntax. The dot's width is in rem, not
    em: an em would resolve against each item's own font size, so a smaller
    item after a larger one (a region after the vintage) got a narrower dot
-   than the pull, and the clip cut its first letter. */
+   than the pull, and the clip cut its first letter. Use it for short facts
+   on cards. A line of text whose items can be long (wine names, shops,
+   pairings) joins them with DOT from utils/dot.js instead: a long item then
+   wraps on and the next follows it, where .dot-list would start a new line. */
 .dot-list {
   --dot-list-dot: 0.6rem;
   display: flex;

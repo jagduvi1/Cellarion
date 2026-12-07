@@ -3,6 +3,7 @@ import Modal from './Modal';
 import WineImage from './WineImage';
 import { swatchType } from '../utils/wineColour';
 import './WineModalThumbs.css';
+import { DOT } from '../utils/dot';
 
 /**
  * Shown when the dedup soft zone returns candidates — the wine the user is
@@ -61,8 +62,8 @@ function SimilarWinesModal({ candidates, queryName, onPick, onCreateNew, onCance
               <div style={{ fontWeight: 600 }}>{wine.name}</div>
               <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary, #666)' }}>
                 {wine.producer}
-                {wine.country?.name ? ` · ${wine.country.name}` : ''}
-                {wine.region?.name ? ` · ${wine.region.name}` : ''}
+                {wine.country?.name ? `${DOT}${wine.country.name}` : ''}
+                {wine.region?.name ? `${DOT}${wine.region.name}` : ''}
               </div>
               {wine.appellation && (
                 <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary, #888)' }}>{wine.appellation}</div>

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { DOT } from '../../utils/dot';
 
 // The second half of "Set up lights" (RackLightsSetup): the rack's places as
 // Cellarion numbers them (place 1 top left, row by row), with what Cellarion
@@ -74,7 +75,7 @@ export default function RackLightsWalk({
       </div>
       {place != null && (
         <p className="rack-lights-place" role="status">
-          {[label(place), lit, nudged].filter(Boolean).join(' · ')}
+          {[label(place), lit, nudged].filter(Boolean).join(DOT)}
         </p>
       )}
       {left > 0 && (

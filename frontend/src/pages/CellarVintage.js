@@ -45,6 +45,7 @@ import './CellarVintage.css';
 import { formatVintage } from '../utils/vintage';
 import { useContributionReviewed } from '../utils/contributionReview';
 import { formatDay, formatPrice } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 const DrinkOneModal = lazy(() => import('../components/DrinkOneModal'));
 const AddToPickListModal = lazy(() => import('../components/AddToPickListModal'));
@@ -57,9 +58,6 @@ const ImageGallery = lazy(() => import('../components/ImageGallery'));
 const ImageUpload = lazy(() => import('../components/ImageUpload'));
 
 const filled = (v) => v !== null && v !== undefined && String(v).trim() !== '';
-// The separator between joined facts. A no-break space before the dot keeps
-// it with the word before, so a wrapped line never starts with "· France".
-const DOT = '\u00a0· ';
 
 // More bottles than this and the list starts folded under its stock line.
 const FOLD_BOTTLES_OVER = 6;
@@ -451,7 +449,7 @@ function CellarVintage() {
   // Offered once the sommelier's window has loaded: the editor starts from it.
   const windowLink = (label, { ariaLabel, afterSentence = false } = {}) => canEditVintage && profileLoaded && (
     <span>
-      {afterSentence ? ' ' : ' · '}
+      {afterSentence ? ' ' : DOT}
       <button ref={windowActionRef} type="button" className="cvb-inline-link" aria-label={ariaLabel} onClick={openWindowEditor}>
         {label}
       </button>
@@ -740,7 +738,7 @@ function CellarVintage() {
                         <span>
                           {from || to ? `${from || '…'}–${to || '…'}` : null}
                           {(peakFrom || peakUntil) && (
-                            <span className="cellar-vintage-peak">{from || to ? ' · ' : ''}{t('cellarVintage.peak', 'peak {{range}}', { range: `${peakFrom || '…'}–${peakUntil || '…'}` })}</span>
+                            <span className="cellar-vintage-peak">{from || to ? DOT : ''}{t('cellarVintage.peak', 'peak {{range}}', { range: `${peakFrom || '…'}–${peakUntil || '…'}` })}</span>
                           )}
                         </span>
                         {windowLink(t('bottleDetail.windowChange', 'Change'), { ariaLabel: t('bottleDetail.windowChangeLabel', 'Change your drink window') })}
