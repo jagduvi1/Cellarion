@@ -30,6 +30,11 @@
  *                       (label scan); defaults to AI_MODEL
  *   OPENAI_TIMEOUT_MS – optional per-request timeout, default 120000 (local
  *                       models can be slow)
+ *   AI_REASONING_EFFORT – optional; sent as `reasoning_effort` on every
+ *                       OpenAI-compatible call. Only set it for models that
+ *                       accept the field (Mistral mistral-large-4 / magistral-*);
+ *                       other providers may 400 the whole request. Never sent
+ *                       on the Anthropic path.
  */
 
 const { EventEmitter } = require('events');

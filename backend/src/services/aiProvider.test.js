@@ -296,6 +296,22 @@ describe('openai create', () => {
     expect(res.usage).toEqual({ input_tokens: 0, output_tokens: 0 });
   });
 
+  test('reasoning_effort is sent when AI_REASONING_EFFORT is set and omitted when unset', async () => {
+    global.fetch.mockResolvedValue(okJson({ choices: [{ message: { content: 'ok' } }] }));
+    await aiProvider.getChatClient().messages.create({
+      max_tokens: 10, messages: [{ role: 'user', content: 'q' }],
+    });
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).reasoning_effort).toBeUndefined();
+
+    process.env.AI_REASONING_EFFORT = 'low';
+    global.fetch.mockResolvedValueOnce(okJson({ choices: [{ message: { content: 'ok' } }] }));
+    await aiProvider.getChatClient().messages.create({
+      max_tokens: 10, messages: [{ role: 'user', content: 'q' }],
+    });
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).reasoning_effort).toBe('low');
+    delete process.env.AI_REASONING_EFFORT;
+  });
+
   test('content returned as a part list (Mistral thinking/text) yields only the text', async () => {
     global.fetch.mockResolvedValueOnce(okJson({
       choices: [{

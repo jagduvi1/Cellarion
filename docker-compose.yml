@@ -118,17 +118,6 @@ services:
       # account. A private install sets DEMO_ENABLED=false; left unset it
       # arrives here as an empty value, which keeps the demo on.
       - DEMO_ENABLED=${DEMO_ENABLED:-}
-      # Password sign-up: a private install sets PASSWORD_SIGNUP_ENABLED=false
-      # to close open registration (SSO still creates accounts; existing users
-      # keep logging in). Unset/empty = on.
-      - PASSWORD_SIGNUP_ENABLED=${PASSWORD_SIGNUP_ENABLED:-}
-      # Label-scan token budget: reasoning-capable vision models (Mistral
-      # Large 4, Magistral) can spend a small budget on thinking and return no
-      # text; raise it (e.g. 16384) when using one. Default 600 in code.
-      - LABEL_SCAN_MAX_TOKENS=${LABEL_SCAN_MAX_TOKENS:-}
-      # Reasoning effort for OpenAI-compatible reasoning models
-      # (mistral-large-4, magistral-*): low | medium | high. Unset = provider default.
-      - AI_REASONING_EFFORT=${AI_REASONING_EFFORT:-}
       # Reverse-proxy hop count for req.ip resolution (security audit M-3).
       # Default 1 matches this shipped single-hop chain (nginx → backend). The
       # hosted CF→Traefik→nginx deploy sets TRUST_PROXY_HOPS=2 in its .env.
@@ -190,6 +179,11 @@ services:
       - AI_MODEL=${AI_MODEL:-}
       - AI_VISION_MODEL=${AI_VISION_MODEL:-}
       - OPENAI_TIMEOUT_MS=${OPENAI_TIMEOUT_MS:-}
+      # Reasoning effort sent to OpenAI-compatible REASONING models only
+      # (Mistral mistral-large-4 / magistral-*; other providers reject the
+      # field): low | medium | high. Unset = provider default. Never sent to
+      # Anthropic (the field is dropped on that path anyway).
+      - AI_REASONING_EFFORT=${AI_REASONING_EFFORT:-}
       # Self-hosted embeddings (issue #698 phase 2) — optional; unset keeps Voyage.
       - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-}
       - EMBEDDING_BASE_URL=${EMBEDDING_BASE_URL:-}
