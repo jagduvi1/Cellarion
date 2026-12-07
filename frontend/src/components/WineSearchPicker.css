@@ -78,19 +78,20 @@
 }
 
 .wine-search-picker__option-name {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.88rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--color-text);
+  font-weight: 600;
 }
 
 .wine-search-picker__option-sub {
+  font: var(--text-caption);
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.78rem;
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -103,15 +104,14 @@
 }
 
 .wine-search-picker__option-type {
-  font-size: 0.72rem;
+  font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-weight: 600;
   padding: 0.1rem 0.35rem;
   border-radius: 3px;
   flex-shrink: 0;
   color: #fff;
   background: var(--color-text-secondary);
+  letter-spacing: 0.06em;
 }
 
 .wine-search-picker__option-type.red       { background: #c0392b; }
@@ -122,14 +122,15 @@
 .wine-search-picker__option-type.fortified { background: #27ae60; }
 
 .wine-search-picker__no-results {
+  font: var(--text-meta);
   padding: 0.75rem;
   text-align: center;
-  font-size: 0.84rem;
   color: var(--color-text-secondary);
 }
 
 /* ── Selected wine chip ── */
 .wine-search-picker__selected {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -137,7 +138,6 @@
   background: var(--color-surface, #f5f5f5);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  font-size: 0.88rem;
 }
 
 .wine-search-picker__type-dot {
@@ -173,7 +173,7 @@
   border: none;
   color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   padding: 0 0.2rem;
   line-height: 1;
   flex-shrink: 0;

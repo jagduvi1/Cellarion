@@ -28,8 +28,8 @@
 }
 
 .barcode-scan-hint {
+  font: var(--text-meta);
   margin: 0;
-  font-size: 0.88rem;
   color: var(--color-text-muted);
   text-align: center;
 }
@@ -46,8 +46,7 @@
 }
 
 .barcode-scan-form label {
-  font-size: 0.88rem;
-  font-weight: 600;
+  font: var(--text-ui);
 }
 
 .barcode-scan-row {
@@ -67,7 +66,7 @@
 }
 
 .barcode-scan-scope {
+  font: var(--text-meta);
   margin: 0 0 0.75rem;
-  font-size: 0.88rem;
   color: var(--color-text-secondary);
 }
