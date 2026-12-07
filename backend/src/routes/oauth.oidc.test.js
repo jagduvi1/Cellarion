@@ -113,7 +113,7 @@ function stateCookie(res) {
 describe('GET /api/auth/sso/providers', () => {
   it('advertises OIDC by name, and does not advertise unconfigured Google', async () => {
     const res = await get('/api/auth/sso/providers');
-    expect(await res.json()).toEqual({ google: false, oidc: true, oidcName: 'Pocket ID' });
+    expect(await res.json()).toEqual({ google: false, oidc: true, oidcName: 'Pocket ID', passwordSignup: true });
   });
 });
 
