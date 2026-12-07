@@ -153,6 +153,31 @@
   box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
 }
 
+/* A field marked .input outside a .form-group (search boxes, filters in a
+   toolbar) looks like the fields in a form. Width stays with the page, which
+   places the field; inside a .form-group the rules above already apply. */
+.input {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-300);  /* 16px, as above: iOS zooms in on anything smaller */
+  min-height: 44px;
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.input::placeholder {
+  color: var(--color-input-placeholder);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-border-focus);
+  background: var(--color-input-focus-bg);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
+}
+
 .form-actions {
   display: flex;
   gap: 1rem;
