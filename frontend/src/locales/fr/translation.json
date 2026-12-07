@@ -4793,7 +4793,10 @@
     "networkError": "Erreur réseau",
     "failedUpdateStatus": "Échec de la mise à jour du statut",
     "failedRemove": "Échec du retrait de l'élément",
-    "failedUpdate": "Échec de la mise à jour"
+    "failedUpdate": "Échec de la mise à jour",
+    "typeFilter": "Type de vin",
+    "typeAll": "Tous les types",
+    "noMatches": "Aucun vin ne correspond à votre recherche ou au type choisi"
   },
   "addToWishlist": {
     "title": "Ajouter à la liste d'envies",
