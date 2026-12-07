@@ -192,12 +192,12 @@ describe('LABEL_SCAN_MAX_TOKENS budget', () => {
     expect(sent().max_tokens).toBe(16384);
   });
 
-  test('clamps out-of-range values to [600, 32768]', async () => {
+  test('clamps out-of-range values to [600, 16384]', async () => {
     process.env.LABEL_SCAN_MAX_TOKENS = '-5';
     await scanLabelFull('AAAA', 'image/jpeg');
     expect(sent().max_tokens).toBe(600);
     process.env.LABEL_SCAN_MAX_TOKENS = '999999';
     await scanLabelFull('AAAA', 'image/jpeg');
-    expect(sent().max_tokens).toBe(32768);
+    expect(sent().max_tokens).toBe(16384);
   });
 });

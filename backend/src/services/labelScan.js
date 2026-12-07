@@ -3,12 +3,15 @@ const ALLOWED_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
 // Reasoning-capable vision models (Mistral Large 4, Magistral, …) can spend a
 // small token budget almost entirely on thinking and return an empty text
 // part, which the caller reads as "unreadable label". The budget is therefore
-// configurable via LABEL_SCAN_MAX_TOKENS, clamped to [600, 32768] so a typo
+// configurable via LABEL_SCAN_MAX_TOKENS, clamped to [600, 16384] so a typo
 // ("16k" parses as 16, "-5", …) cannot starve or blow up the scan. The
+// ceiling stays below what the Anthropic SDK accepts without streaming
+// (it refuses a non-streaming call from about 21,300 tokens), so the same
+// setting can never break scans on an Anthropic install. The
 // default 600 keeps the historical behaviour (fine for non-reasoning vision
 // models and for Anthropic).
 const LABEL_SCAN_MIN_TOKENS = 600;
-const LABEL_SCAN_MAX_TOKENS_CAP = 32768;
+const LABEL_SCAN_MAX_TOKENS_CAP = 16384;
 const labelScanMaxTokens = () => {
   const v = parseInt(process.env.LABEL_SCAN_MAX_TOKENS || '', 10);
   if (!Number.isFinite(v)) return LABEL_SCAN_MIN_TOKENS;
