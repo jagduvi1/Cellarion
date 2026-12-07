@@ -131,6 +131,37 @@ describe('add_to_wishlist', () => {
     expect(body.summary).toMatch(/sommelier completion/);
   });
 
+  // The REST twin holds a program's new wines the same way (routes/bottles.js,
+  // services/apiNewWines): one write token reaches both surfaces.
+  test('where the server reviews contributions, the new wine waits for a curator\'s check and the answer says who sees it', async () => {
+    findOrCreateWine.mockResolvedValue({
+      wine: { ...WINE, pendingIdentity: true, uncheckedIdentity: true }, created: true, unchecked: true,
+    });
+
+    const body = await call('add_to_wishlist', { new_wine: NEW_WINE });
+
+    expect(findOrCreateWine).toHaveBeenCalledWith(NEW_WINE, ME, expect.objectContaining({ unchecked: true }));
+    expect(body.data.wine_waiting_for_check).toBe(true);
+    expect(body.data.wine_pending_identity).toBeUndefined();
+    expect(body.summary).toMatch(/other members see it once a curator has checked it/);
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'wine.create', { type: 'wine', id: WINE_ID },
+      expect.objectContaining({ via: 'mcp', unchecked: true }));
+    expect(logAudit.mock.calls.find((c) => c[1] === 'wine.create')[3].pendingIdentity).toBeUndefined();
+  });
+
+  test('a server that does not review contributions publishes the new wine as it is made', async () => {
+    const review = jest.spyOn(require('../config/contributionReview'), 'isOn').mockReturnValue(false);
+    try {
+      findOrCreateWine.mockResolvedValue({ wine: { ...WINE, pendingIdentity: false }, created: true });
+      const body = await call('add_to_wishlist', { new_wine: NEW_WINE });
+      expect(findOrCreateWine).toHaveBeenCalledWith(NEW_WINE, ME, expect.objectContaining({ unchecked: false }));
+      expect(body.data.wine_waiting_for_check).toBeUndefined();
+      expect(body.summary).toMatch(/new registry wine created/);
+    } finally {
+      review.mockRestore();
+    }
+  });
+
   test('a refused item field stops the add BEFORE any wine is minted', async () => {
     const body = await call('add_to_wishlist', { new_wine: NEW_WINE, shop_url: 'ftp://shop.example/x' });
 

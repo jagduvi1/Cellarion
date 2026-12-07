@@ -22,6 +22,8 @@ const { readSweetnessCategories } = require('../../services/sweetnessCategory');
 // shared registry, so it says so wherever it is returned.
 const OWN_HIDDEN_NOTE = 'Not in the shared registry: a drink other than wine that only this user has. They can still '
   + 'add bottles of it — pass this wine_id to add_bottle.';
+const WAITING_NOTE = 'Not in the shared registry yet: this user\'s new wine waits for a curator\'s check, and other '
+  + 'members see it once it is checked. Their bottles of it work normally; more can be added with this wine_id.';
 
 const REGISTRY_LIMIT = 10; // == USER_SEARCH_LIMIT in routes/wines.js
 
@@ -138,14 +140,17 @@ registerTool({
     // surface gets the prose-only profile — the structured dataset stays with
     // signed-in connections.
     const anonymous = !!ctx?.anonymous || !ctx?.user;
-    // A signed-in caller may read their OWN private draft — the one exception to the absolute pending exclusion, and
-    // it is in the QUERY, keyed on the creator, so nobody else's draft can
-    // ever match. The anonymous surface keeps the absolute rule.
+    // A signed-in caller may read their OWN private draft and their OWN wine
+    // waiting for a curator's check (the one add_bottle just created) — the
+    // two exceptions to the absolute pending exclusion, both in the QUERY and
+    // keyed on the creator, so nobody else's row can ever match. The app's
+    // wine page shows a creator their own rows as well (services/wineVisibility
+    // canSeeWine). The anonymous surface keeps the absolute rule.
     const visible = anonymous
       ? VISIBLE
-      : { nonWine: { $ne: true }, $or: [{ pendingIdentity: { $ne: true } }, { draft: true, createdBy: ctx.user.id }] };
+      : { nonWine: { $ne: true }, $or: [{ pendingIdentity: { $ne: true } }, { draft: true, createdBy: ctx.user.id }, { uncheckedIdentity: true, createdBy: ctx.user.id }] };
     let raw = await WineDefinition.findOne({ _id: args.wine_id, ...visible })
-      .select(SAFE_SELECT).populate(TAXONOMY_POPULATE).lean();
+      .select(`${SAFE_SELECT} uncheckedIdentity`).populate(TAXONOMY_POPULATE).lean();
     // The caller's own quarantined drink: search_registry lists it for them,
     // so reading it by id works too. Anyone else gets the same not_found.
     let ownHidden = false;
@@ -174,8 +179,10 @@ registerTool({
     // correction and having it refused. Signed-in callers see the queue state (fields + whether it is theirs; never whose
     // otherwise, never the proposed values). Omitted for the anonymous
     // surface — queue state is not public-site content.
-    // A draft has no queue state: it is edited directly, never corrected.
-    const pendingCorrection = anonymous || w.draft === true
+    // A draft has no queue state: it is edited directly, never corrected. Nor
+    // does a wine waiting for a check: a curator settles it in the pending queue.
+    const waiting = !anonymous && w.uncheckedIdentity === true;
+    const pendingCorrection = anonymous || w.draft === true || waiting
       ? undefined
       : await require('../../services/wineProposalOps').pendingForWine(w._id, ctx.user.id);
     // The category the record reads as (null when it states none), from the
@@ -216,13 +223,14 @@ registerTool({
           }
         : null,
       // A draft has no public page and no queue state: it is the caller's own
-      // record. Neither does an own quarantined drink.
-      public_url: w.draft === true || ownHidden ? null : (w.slug ? `${siteBaseUrl()}/wines/${w.slug}` : null),
+      // record. Neither does an own quarantined drink, or a wine waiting for a check.
+      public_url: w.draft === true || ownHidden || waiting ? null : (w.slug ? `${siteBaseUrl()}/wines/${w.slug}` : null),
       ...(ownHidden ? { only_in_your_cellar: true, note: OWN_HIDDEN_NOTE } : {}),
+      ...(waiting ? { waiting_for_check: true, note: WAITING_NOTE } : {}),
       // The fields in the correction tools' own spelling (sweetness_style).
       ...(anonymous ? {} : {
-        pending_correction: w.draft === true || !pendingCorrection
-          ? (w.draft === true ? null : pendingCorrection)
+        pending_correction: w.draft === true || waiting || !pendingCorrection
+          ? (w.draft === true || waiting ? null : pendingCorrection)
           : { ...pendingCorrection, fields: (pendingCorrection.fields || []).map(proposalFieldName) },
       }),
       // (a draft answers null above: nothing to read, nothing to file)

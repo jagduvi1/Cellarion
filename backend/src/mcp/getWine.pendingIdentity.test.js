@@ -59,13 +59,18 @@ describe('get_wine — pendingIdentity is excluded in the QUERY', () => {
 
     await tool('get_wine').handler({ wine_id: WINE }, CTX);
 
-    // A signed-in caller's clause carries both exclusions PLUS the one
-    // exception: their OWN private draft, keyed on the creator in
-    // the query itself, so nobody else's draft can match.
+    // A signed-in caller's clause carries both exclusions PLUS the two
+    // exceptions: their OWN private draft and their OWN wine waiting for a
+    // check, keyed on the creator in the query itself, so nobody else's row
+    // can match.
     expect(WineDefinition.findOne).toHaveBeenCalledWith({
       _id: WINE,
       nonWine: { $ne: true },
-      $or: [{ pendingIdentity: { $ne: true } }, { draft: true, createdBy: CTX.user.id }],
+      $or: [
+        { pendingIdentity: { $ne: true } },
+        { draft: true, createdBy: CTX.user.id },
+        { uncheckedIdentity: true, createdBy: CTX.user.id },
+      ],
     });
     // findById is what the dead-gate version used — it must not come back.
     expect(WineDefinition.findById).not.toHaveBeenCalled();
@@ -85,6 +90,16 @@ describe('get_wine — pendingIdentity is excluded in the QUERY', () => {
     WineDefinition.findOne.mockReturnValue(chain({ _id: WINE, name: 'Kaefferkopf', producer: 'Cave', slug: 'kaefferkopf', draft: true, grapes: [] }));
     const body = parse(await tool('get_wine').handler({ wine_id: WINE }, CTX));
     expect(body.data.draft).toBe(true);
+    expect(body.data.public_url).toBeNull();
+    expect(body.data.pending_correction).toBeNull();
+    expect(pendingForWine).not.toHaveBeenCalled();
+  });
+
+  test('the creator reading their own wine waiting for a check is told so: no public page, no queue state', async () => {
+    WineDefinition.findOne.mockReturnValue(chain({ _id: WINE, name: 'Cuvée Lune', producer: 'Domaine Exemple', slug: 'domaine-exemple-cuvee-lune', uncheckedIdentity: true, grapes: [] }));
+    const body = parse(await tool('get_wine').handler({ wine_id: WINE }, CTX));
+    expect(body.data.waiting_for_check).toBe(true);
+    expect(body.data.note).toMatch(/waits for a curator's check/);
     expect(body.data.public_url).toBeNull();
     expect(body.data.pending_correction).toBeNull();
     expect(pendingForWine).not.toHaveBeenCalled();

@@ -6,8 +6,8 @@
  *                       ?includeUnavailable=1 also lists the rows dispositioned
  *                       "no producer on the label" (excluded by default: this
  *                       queue is a list of WORK). ?kind=needs_check lists
- *                       only the wines from a member's file or a program
- *                       (REST API) that wait for a
+ *                       only the wines from a member's file, a program
+ *                       (REST API) or an AI (MCP) that wait for a
  *                       curator's check, oldest first; ?kind=needs_identity
  *                       only the incomplete ones. Envelope: { wines, total,
  *                       page, pages, pendingTotal, unavailableTotal,
