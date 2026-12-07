@@ -88,6 +88,41 @@ async function getSnapshotsForDates(dates) {
 }
 
 /**
+ * The rates to convert at for each of the given days ('YYYY-MM-DD'): the
+ * day's own snapshot, else the newest one before it, else the oldest one
+ * stored (for days before the first snapshot). Snapshots are only taken on
+ * days the app needs a rate, so an exact match alone would send most days to
+ * today's rate. Returns Map<day, rates>; empty when no snapshot is stored.
+ * Two queries: every stored date, then the rates of the dates picked.
+ */
+async function getRatesForDays(days) {
+  const wanted = [...new Set((days || []).filter(Boolean))];
+  if (wanted.length === 0) return new Map();
+  const stored = (await ExchangeRateSnapshot.find({}, { date: 1 }).sort({ date: 1 }).lean())
+    .map(s => s.date);
+  if (stored.length === 0) return new Map();
+
+  // Newest stored date on or before `day`, else the oldest stored date.
+  const pick = (day) => {
+    let lo = 0, hi = stored.length - 1, found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (stored[mid] <= day) { found = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return stored[found === -1 ? 0 : found];
+  };
+  const pickedFor = new Map(wanted.map(day => [day, pick(day)]));
+  const snapshots = await ExchangeRateSnapshot.find({ date: { $in: [...new Set(pickedFor.values())] } }).lean();
+  const ratesOf = new Map(snapshots.map(s => [s.date, s.rates]));
+
+  const result = new Map();
+  for (const [day, picked] of pickedFor) {
+    if (ratesOf.has(picked)) result.set(day, ratesOf.get(picked));
+  }
+  return result;
+}
+
+/**
  * Converts an amount from one currency to another using a USD-based rates map.
  * Returns null if the conversion is not possible (missing rates, same currency is handled as a no-op).
  *
@@ -113,4 +148,4 @@ function convertCurrency(amount, from, to, rates) {
   return (amount / fromRate) * toRate;
 }
 
-module.exports = { getOrCreateDailySnapshot, getSnapshotForDate, getRecentSnapshot, getSnapshotsForDates, convertCurrency };
+module.exports = { getOrCreateDailySnapshot, getSnapshotForDate, getRecentSnapshot, getSnapshotsForDates, getRatesForDays, convertCurrency };
