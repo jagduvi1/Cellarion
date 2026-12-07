@@ -80,6 +80,11 @@ function WineListEditor() {
   const lastSavedRef = useRef(null);
   const lastErrorRef = useRef(null);
   const savingRef = useRef(false);
+  // On a phone the tabs scroll sideways; the chosen one is brought into view.
+  const activeTabRef = useRef(null);
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab]);
 
   // Load wine list and the cellar's distinct wines
   const fetchData = useCallback(async () => {
@@ -581,6 +586,7 @@ function WineListEditor() {
         {tabs.map(tab => (
           <button
             key={tab.id}
+            ref={activeTab === tab.id ? activeTabRef : undefined}
             className={`wle-tab ${activeTab === tab.id ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.id)}
           >
