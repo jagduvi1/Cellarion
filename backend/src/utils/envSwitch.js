@@ -11,7 +11,8 @@ const OFF_WORDS = new Set(['false', '0', 'off', 'no']);
 /**
  * True unless the variable says off (false, 0, off, no; any letter case).
  * Read per call, so a test can change the variable without reloading the
- * modules that ask. Callers: config/demo.
+ * modules that ask. Callers: config/demo, routes/auth (register) and
+ * routes/oauth (sso/providers).
  */
 function envSwitchOn(name) {
   return !OFF_WORDS.has(String(process.env[name] ?? '').trim().toLowerCase());

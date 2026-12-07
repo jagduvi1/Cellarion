@@ -1,6 +1,6 @@
 /**
  * POST /api/auth/register on an install that switched password sign-up off
- * (PASSWORD_SIGNUP_ENABLED=false, per the agreement on #2100).
+ * (PASSWORD_SIGNUP_ENABLED=false).
  *
  * WHY THIS TEST EXISTS:
  * A private install decides who gets in. With the switch off, /register must
@@ -104,10 +104,10 @@ test('switch off: /sso/providers reports passwordSignup:false so the login page 
 
 test('unset or empty keeps open sign-up, and providers reports passwordSignup:true', async () => {
   delete process.env.PASSWORD_SIGNUP_ENABLED;
-  expect((await register()).status).not.toBe(403);
+  expect((await register()).status).toBe(201);
   expect(await providers()).toMatchObject({ passwordSignup: true });
 
   process.env.PASSWORD_SIGNUP_ENABLED = ''; // what docker-compose passes for an unset var
-  expect((await register()).status).not.toBe(403);
+  expect((await register()).status).toBe(201);
   expect(await providers()).toMatchObject({ passwordSignup: true });
 });
