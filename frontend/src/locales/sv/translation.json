@@ -2791,7 +2791,8 @@
         "loadError": "Det gick inte att läsa in kön för fullständighet",
         "actionError": "Det gick inte att registrera det"
       },
-      "scanDuplicatesTitle": "Sök igenom vinregistret efter troliga dubbletter"
+      "scanDuplicatesTitle": "Sök igenom vinregistret efter troliga dubbletter",
+      "scanDuplicates": "Hitta dubbletter"
     },
     "images": {
       "title": "Admin: Bildgranskning",
@@ -2990,6 +2991,23 @@
         "dry": "Torr",
         "offdry": "Halvtorr",
         "sweet": "Söt"
+      },
+      "structure": {
+        "body": {
+          "light": "Lätt",
+          "medium": "Medelfyllig",
+          "full": "Fyllig"
+        },
+        "tannin": {
+          "low": "Låg tanninhalt",
+          "medium": "Medelhög tanninhalt",
+          "high": "Hög tanninhalt"
+        },
+        "acidity": {
+          "low": "Låg syra",
+          "medium": "Medelhög syra",
+          "high": "Hög syra"
+        }
       }
     }
   },
@@ -3503,7 +3521,9 @@
         "redo": "Gör om",
         "removeLink": "Ta bort länk",
         "underline": "Understruken",
-        "undo": "Ångra"
+        "undo": "Ångra",
+        "bulletList": "Punktlista",
+        "orderedList": "Numrerad lista"
       }
     },
     "searchResults_one": "{{count}} inlägg matchar ”{{query}}”",
