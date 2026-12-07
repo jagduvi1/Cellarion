@@ -4636,7 +4636,10 @@
     "networkError": "Netzwerkfehler",
     "failedUpdateStatus": "Status konnte nicht aktualisiert werden",
     "failedRemove": "Eintrag konnte nicht entfernt werden",
-    "failedUpdate": "Aktualisierung fehlgeschlagen"
+    "failedUpdate": "Aktualisierung fehlgeschlagen",
+    "typeFilter": "Weintyp",
+    "typeAll": "Alle Typen",
+    "noMatches": "Keine Weine passen zu deiner Suche oder dem gewählten Typ"
   },
   "addToWishlist": {
     "title": "Zur Wunschliste hinzufügen",

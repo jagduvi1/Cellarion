@@ -5047,7 +5047,10 @@
     "networkError": "Nätverksfel",
     "failedUpdateStatus": "Kunde inte uppdatera status",
     "failedRemove": "Kunde inte ta bort posten",
-    "failedUpdate": "Kunde inte uppdatera"
+    "failedUpdate": "Kunde inte uppdatera",
+    "typeFilter": "Vintyp",
+    "typeAll": "Alla typer",
+    "noMatches": "Inga viner matchar din sökning eller den typ du valt"
   },
   "addToWishlist": {
     "title": "Lägg till i önskelistan",
