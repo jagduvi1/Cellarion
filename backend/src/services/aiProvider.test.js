@@ -296,6 +296,23 @@ describe('openai create', () => {
     expect(res.usage).toEqual({ input_tokens: 0, output_tokens: 0 });
   });
 
+  test('content returned as a part list (Mistral thinking/text) yields only the text', async () => {
+    global.fetch.mockResolvedValueOnce(okJson({
+      choices: [{
+        message: {
+          content: [
+            { type: 'thinking', thinking: [{ type: 'text', text: 'hmm' }], closed: true },
+            { type: 'text', text: '{"answer":42}' },
+          ],
+        },
+      }],
+    }));
+    const res = await aiProvider.getChatClient().messages.create({
+      max_tokens: 10, messages: [{ role: 'user', content: 'q' }],
+    });
+    expect(res.content).toEqual([{ type: 'text', text: '{"answer":42}' }]);
+  });
+
   test('retries 429 honouring retry-after, then succeeds', async () => {
     global.fetch
       .mockResolvedValueOnce(errorRes(429, { 'retry-after': '1' }))
@@ -374,6 +391,22 @@ describe('openai stream', () => {
     const body = JSON.parse(global.fetch.mock.calls[0][1].body);
     expect(body.stream).toBe(true);
     expect(body.stream_options).toEqual({ include_usage: true });
+  });
+
+  test('delta content as a part list (Mistral) is flattened to text only', async () => {
+    global.fetch.mockResolvedValueOnce(streamRes([
+      'data: {"choices":[{"delta":{"content":[{"type":"thinking","thinking":"hmm"}]}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":[{"type":"text","text":"Hel"},{"type":"text","text":"lo"}]}}]}\n\n',
+      'data: [DONE]\n\n',
+    ]));
+
+    const stream = aiProvider.getChatClient().messages.stream({
+      max_tokens: 10, messages: [{ role: 'user', content: 'q' }],
+    });
+    const { deltas, msg } = await collect(stream);
+    // one SSE frame carrying two text parts flattens to a single text delta
+    expect(deltas).toEqual(['Hello']);
+    expect(msg.content[0].text).toBe('Hello');
   });
 
   test('non-retryable non-ok response emits an error with status', async () => {

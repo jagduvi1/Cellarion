@@ -109,6 +109,7 @@ function openAiEnv() {
     apiKey: process.env.OPENAI_API_KEY || '',
     model: process.env.AI_MODEL || '',
     visionModel: process.env.AI_VISION_MODEL || process.env.AI_MODEL || '',
+    reasoningEffort: process.env.AI_REASONING_EFFORT || '',
     timeoutMs: parseInt(process.env.OPENAI_TIMEOUT_MS || '', 10) || DEFAULT_TIMEOUT_MS,
   };
 }
@@ -157,6 +158,9 @@ function buildRequestBody(params, env, stream) {
     messages,
     max_tokens: params.max_tokens,
   };
+  // Reasoning models (Mistral Large 4, Magistral) accept reasoning_effort;
+  // harmless to send only when configured.
+  if (env.reasoningEffort) body.reasoning_effort = env.reasoningEffort;
   if (stream) {
     body.stream = true;
     // Ask for a final usage chunk (supported by OpenAI, vLLM, Ollama, LM
@@ -195,9 +199,15 @@ async function openAiCreate(params, { maxRetries = 2 } = {}) {
   );
 
   const json = await res.json();
+  // OpenAI-compatible servers may return message.content as a plain string,
+  // but Mistral returns a list of parts (thinking/text) — keep only the text.
+  const rawContent = json.choices?.[0]?.message?.content;
+  const text = Array.isArray(rawContent)
+    ? rawContent.filter((p) => p?.type === 'text').map((p) => p.text ?? '').join('')
+    : (rawContent ?? '');
   return {
     model: json.model,
-    content: [{ type: 'text', text: json.choices?.[0]?.message?.content ?? '' }],
+    content: [{ type: 'text', text }],
     usage: {
       input_tokens: json.usage?.prompt_tokens ?? 0,
       output_tokens: json.usage?.completion_tokens ?? 0,
@@ -297,7 +307,10 @@ class OpenAiCompatStream extends EventEmitter {
         throw Object.assign(new Error(`AI provider stream error: ${msg}`), { status: 502 });
       }
       if (json.usage) usage = json.usage;
-      const delta = json.choices?.[0]?.delta?.content;
+      let delta = json.choices?.[0]?.delta?.content;
+      if (Array.isArray(delta)) {
+        delta = delta.filter((p) => p?.type === 'text').map((p) => p.text ?? '').join('');
+      }
       if (delta) {
         fullText += delta;
         this.emit('text', delta);
