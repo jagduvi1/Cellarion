@@ -6,6 +6,7 @@
 
 /* Loading */
 .stats-loading {
+  font: var(--text-meta);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13,7 +14,6 @@
   min-height: 50vh;
   gap: 1rem;
   color: var(--color-text-muted);
-  font-size: 0.95rem;
 }
 
 .stats-spinner {
@@ -53,31 +53,17 @@
 }
 
 .stats-subtitle {
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0;
-  font-size: 0.875rem;
 }
 
 /* Quieter than the subtitle: a standing hint, not a headline. */
 .stats-hint {
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0.35rem 0 0;
-  font-size: 0.8rem;
   opacity: 0.85;
-}
-
-.stats-premium-badge {
-  background: linear-gradient(135deg, #7B5A8A 0%, #C08840 100%);
-  color: #fff;
-  padding: 0.35rem 1rem;
-  border-radius: 20px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  flex-shrink: 0;
-  margin-top: 0.25rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
 }
 
 /* ── KPI Grid ───────────────────────────────────────────────────────────────── */
@@ -114,15 +100,15 @@
 }
 
 .kpi-icon {
-  font-size: 1.4rem;
+  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   margin-bottom: 0.4rem;
   line-height: 1;
   display: block;
 }
 
 .kpi-value {
-  font-size: 1.45rem;
-  font-weight: 700;
+  font: var(--text-h2);
+  font-family: var(--font-body);
   color: var(--color-text);
   line-height: 1.2;
   margin-bottom: 0.25rem;
@@ -130,7 +116,7 @@
 }
 
 .kpi-label {
-  font-size: 0.7rem;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -138,7 +124,7 @@
 }
 
 .kpi-sub {
-  font-size: 0.7rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   margin-top: 0.25rem;
   line-height: 1.3;
@@ -174,11 +160,10 @@
 }
 
 .stats-card-title {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   margin: 0 0 1.25rem;
   display: flex;
   align-items: center;
@@ -187,16 +172,15 @@
 }
 
 .stats-card-title-note {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   text-transform: none;
   letter-spacing: 0;
-  font-weight: 400;
 }
 
 .stats-empty {
+  font: var(--text-meta);
   color: var(--color-input-placeholder);
-  font-size: 0.875rem;
   font-style: italic;
   text-align: center;
   padding: 1.5rem 0;
@@ -204,9 +188,9 @@
 }
 
 .stats-footnote {
+  font: var(--text-caption);
   margin-top: 2rem;
   color: var(--color-input-placeholder);
-  font-size: 0.75rem;
   text-align: center;
   line-height: 1.5;
 }
@@ -219,13 +203,12 @@
 }
 
 .stats-empty-icon {
-  font-size: 3.5rem;
+  font-size: 3.5rem; /* type-scale: exception: icon glyph */
   margin-bottom: 1rem;
   display: block;
 }
 
 .stats-empty-state h2 {
-  font-size: 1.4rem;
   color: var(--color-text);
   margin: 0 0 0.5rem;
 }
@@ -258,10 +241,10 @@
 }
 
 .donut-legend-item {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
 }
 
 .donut-legend-dot {
@@ -286,8 +269,8 @@
 }
 
 .donut-legend-pct {
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
-  font-size: 0.77rem;
   min-width: 36px;
   text-align: right;
   flex-shrink: 0;
@@ -307,8 +290,8 @@
 }
 
 .hbar-label {
+  font: var(--text-caption);
   width: 110px;
-  font-size: 0.78rem;
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -338,7 +321,7 @@
 }
 
 .hbar-count {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   width: 24px;
   text-align: right;
@@ -346,7 +329,7 @@
 }
 
 .hbar-pct {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   width: 30px;
   text-align: right;
@@ -388,7 +371,7 @@
 }
 
 .vintage-bar-count {
-  font-size: 0.6rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   min-height: 12px;
   text-align: center;
@@ -411,7 +394,7 @@
 }
 
 .vintage-bar-label {
-  font-size: 0.65rem;
+  font-size: 0.65rem; /* type-scale: exception: chart axis year, one under each bar */
   color: var(--color-text-muted);
   position: absolute;
   bottom: 0;
@@ -429,6 +412,7 @@
 }
 
 .rating-view-btn {
+  font: var(--text-ui);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -437,8 +421,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 0.85rem;
   cursor: pointer;
   transition: border-color var(--transition-fast), color var(--transition-fast);
 }
@@ -454,7 +436,7 @@
 }
 
 .rating-view-count {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -471,12 +453,12 @@
 }
 
 .rating-stars {
-  font-size: 0.8rem;
+  font-size: 0.8rem; /* type-scale: exception: star glyphs, sized to fit the label column */
   color: var(--color-accent);
   width: 68px;
   flex-shrink: 0;
-  letter-spacing: -1px;
   line-height: 1;
+  letter-spacing: -1px;
 }
 
 .rating-track {
@@ -495,7 +477,7 @@
 }
 
 .rating-count {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   width: 20px;
   text-align: right;
@@ -503,7 +485,7 @@
 }
 
 .rating-pct {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   width: 30px;
   text-align: right;
@@ -511,17 +493,17 @@
 }
 
 .rating-avg {
+  font: var(--text-meta);
   margin-top: 0.875rem;
   padding-top: 0.875rem;
   border-top: 1px solid var(--color-surface-raised);
-  font-size: 0.85rem;
   color: var(--color-text-muted);
   text-align: center;
 }
 
 .rating-avg strong {
+  font: var(--text-title);
   color: var(--color-accent);
-  font-size: 1.15rem;
   margin-right: 0.15rem;
 }
 
@@ -547,10 +529,10 @@
 }
 
 .drink-legend-item {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
 }
 
 .drink-legend-dot {
@@ -561,7 +543,7 @@
 }
 
 .drink-legend-icon {
-  font-size: 0.75rem;
+  font-size: 0.75rem; /* type-scale: exception: icon glyph */
   color: var(--color-input-placeholder);
   width: 14px;
   text-align: center;
@@ -574,11 +556,11 @@
 }
 
 .drink-legend-count {
+  font: var(--text-ui);
   color: var(--color-text);
   font-weight: 600;
   min-width: 24px;
   text-align: right;
-  font-size: 0.9rem;
 }
 
 /* ── Consumption Chart ──────────────────────────────────────────────────────── */
@@ -620,14 +602,14 @@
 }
 
 .consumption-bar-count {
-  font-size: 0.6rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   min-height: 12px;
   text-align: center;
 }
 
 .consumption-year-label {
-  font-size: 0.58rem;
+  font-size: 0.58rem; /* type-scale: exception: chart axis year, one under each bar */
   color: var(--color-input-placeholder);
   position: absolute;
   bottom: 0;
@@ -643,10 +625,10 @@
 }
 
 .consumption-legend-item {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.82rem;
   color: var(--color-text-muted);
 }
 
@@ -659,10 +641,10 @@
 }
 
 .consumption-totals {
+  font: var(--text-meta);
   margin-top: 0.875rem;
   padding-top: 0.875rem;
   border-top: 1px solid var(--color-surface-raised);
-  font-size: 0.82rem;
   color: var(--color-text-muted);
   text-align: center;
 }
@@ -697,9 +679,8 @@
 }
 
 .top-bottle-rank {
-  font-size: 0.72rem;
+  font: var(--text-badge);
   color: var(--color-input-placeholder);
-  font-weight: 700;
   width: 22px;
   text-align: center;
   flex-shrink: 0;
@@ -722,16 +703,15 @@
 }
 
 .top-bottle-name {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 500;
 }
 
 .top-bottle-meta {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -739,8 +719,8 @@
 }
 
 .top-bottle-price {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font: var(--text-ui);
+  font-weight: 600;
   flex-shrink: 0;
 }
 
@@ -765,16 +745,15 @@
 }
 
 .cellar-breakdown-name {
-  font-size: 0.875rem;
+  font: var(--text-ui);
   color: var(--color-text);
-  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .cellar-breakdown-value {
-  font-size: 0.8rem;
+  font: var(--text-ui);
   color: var(--color-accent);
   font-weight: 600;
   flex-shrink: 0;
@@ -795,9 +774,9 @@
 }
 
 .cellar-breakdown-meta {
+  font: var(--text-caption);
   display: flex;
   gap: 1rem;
-  font-size: 0.72rem;
   color: var(--color-input-placeholder);
 }
 
@@ -810,229 +789,12 @@
   grid-template-columns: repeat(5, 1fr);
 }
 
-/* ── Plan Badges ────────────────────────────────────────────────────────────── */
-.stats-plan-badge {
-  padding: 0.35rem 1rem;
-  border-radius: 20px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  flex-shrink: 0;
-  margin-top: 0.25rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-  color: var(--color-bg);
-}
-
-.stats-plan-badge--premium {
-  background: linear-gradient(135deg, #7B5A8A 0%, #C08840 100%);
-}
-
-.stats-plan-badge--basic {
-  background: linear-gradient(135deg, #2a6a7a 0%, #4a8a9a 100%);
-}
-
-/* ── Upgrade Card ───────────────────────────────────────────────────────────── */
-.upgrade-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-}
-
-.upgrade-card--basic {
-  border-color: rgba(74, 138, 154, 0.2);
-  background: linear-gradient(135deg, var(--color-surface) 0%, #161e21 100%);
-}
-
-.upgrade-card--premium {
-  border-color: rgba(123, 90, 138, 0.2);
-  background: linear-gradient(135deg, var(--color-surface) 0%, #1a1620 100%);
-}
-
-.upgrade-card-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 0.875rem;
-  max-width: 640px;
-  width: 100%;
-  padding: 0.5rem 1rem;
-}
-
-.upgrade-card-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.upgrade-card-icon {
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
-.upgrade-card-badge {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.upgrade-card-tagline {
-  font-size: 1rem;
-  color: var(--color-text-secondary);
-  margin: 0;
-  font-weight: 500;
-}
-
-.upgrade-card-features {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem 1.5rem;
-  width: 100%;
-  text-align: left;
-}
-
-.upgrade-card-feature {
-  font-size: 0.82rem;
-  color: var(--color-text-muted);
-}
-
-.upgrade-card-btn {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  padding: 0.6rem 1.75rem;
-  background: transparent;
-  border: 1px solid;
-  border-radius: 6px;
-  text-decoration: none;
-  font-weight: 600;
-  transition: background 0.15s, color 0.15s;
-}
-
-.upgrade-card-btn:hover {
-  background: rgba(255,255,255,0.06);
-}
-
 /* ── Responsive ─────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .kpi-grid--3,
   .kpi-grid--5 {
     grid-template-columns: repeat(2, 1fr);
   }
-  .upgrade-card-features {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ── Premium Gate ───────────────────────────────────────────────────────────── */
-.premium-gate {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 4rem 2rem 3rem;
-  max-width: 640px;
-  margin: 0 auto;
-  overflow: hidden;
-}
-
-.premium-gate-glow {
-  position: absolute;
-  top: -60px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 400px;
-  height: 300px;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(123, 158, 136, 0.12) 0%,
-    transparent 70%
-  );
-  pointer-events: none;
-}
-
-.premium-gate-icon {
-  font-size: 4rem;
-  margin-bottom: 1.25rem;
-  position: relative;
-  z-index: 1;
-}
-
-.premium-gate h1 {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--color-text);
-  margin: 0 0 0.875rem;
-  letter-spacing: -0.02em;
-  position: relative;
-  z-index: 1;
-}
-
-.premium-gate-sub {
-  color: var(--color-text-muted);
-  font-size: 1rem;
-  margin: 0 0 2rem;
-  line-height: 1.65;
-  max-width: 500px;
-  position: relative;
-  z-index: 1;
-}
-
-.premium-gate-features {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  width: 100%;
-  margin-bottom: 2rem;
-  position: relative;
-  z-index: 1;
-}
-
-.pgf-item {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  text-align: left;
-  transition: border-color 0.15s;
-}
-
-.pgf-item:hover {
-  border-color: var(--color-btn-secondary-border);
-}
-
-.pgf-item span {
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
-
-.premium-gate-btn {
-  font-size: 1rem;
-  padding: 0.875rem 2.75rem;
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 4px 16px rgba(123, 158, 136, 0.25);
-}
-
-.premium-gate-trial {
-  margin-top: 1rem;
-  font-size: 0.85rem;
-  color: var(--color-input-placeholder);
-  position: relative;
-  z-index: 1;
-}
-
-.premium-gate-trial a {
-  color: var(--color-primary);
-  text-decoration: underline;
 }
 
 /* ── Responsive ─────────────────────────────────────────────────────────────── */
@@ -1059,9 +821,6 @@
   .kpi-grid--secondary {
     grid-template-columns: repeat(2, 1fr);
   }
-  .kpi-value {
-    font-size: 1.2rem;
-  }
   .donut-layout {
     flex-direction: column;
     align-items: center;
@@ -1073,9 +832,6 @@
   }
   .donut-legend {
     width: 100%;
-  }
-  .premium-gate-features {
-    grid-template-columns: 1fr;
   }
   .stats-header {
     margin-bottom: 1.25rem;
@@ -1092,7 +848,6 @@
   /* Horizontal bar charts: narrower labels, hide % to save space */
   .hbar-label {
     width: 80px;
-    font-size: 0.72rem;
     white-space: normal;
     line-height: 1.25;
   }
@@ -1102,7 +857,6 @@
 
   /* Consumption stacked bars: show count above bars */
   .consumption-bar-count {
-    font-size: 0.72rem;
     font-weight: 600;
     color: var(--color-text);
   }
@@ -1113,9 +867,8 @@
     color: var(--color-text);
   }
 
-  /* Vintage / Purchase bar charts: bigger count labels, rotated year labels */
+  /* Vintage / Purchase bar charts: bolder count labels, rotated year labels */
   .vintage-bar-count {
-    font-size: 0.72rem;
     font-weight: 600;
     color: var(--color-text);
   }
@@ -1123,16 +876,15 @@
     padding-bottom: 36px;
   }
   .vintage-bar-label {
-    font-size: 0.62rem;
+    font-size: 0.62rem; /* type-scale: exception: chart axis year, one under each bar */
     transform: rotate(-50deg);
     transform-origin: top right;
     bottom: -4px;
     right: 50%;
   }
 
-  /* Forecast chart: bigger count labels */
+  /* Forecast chart: bolder count labels */
   .forecast-count {
-    font-size: 0.72rem;
     font-weight: 600;
   }
   .forecast-col {
@@ -1142,7 +894,7 @@
   /* Rating chart: narrower label, hide % */
   .rating-stars {
     width: 58px;
-    font-size: 0.72rem;
+    font-size: 0.72rem; /* type-scale: exception: star glyphs, sized to fit the label column */
   }
   .rating-pct {
     display: none;
@@ -1151,13 +903,11 @@
   /* Holding time: narrower bucket label */
   .holding-bucket {
     width: 48px;
-    font-size: 0.72rem;
   }
 
   /* Joy Per Dollar: narrower label */
   .jpd-label {
     width: 56px;
-    font-size: 0.72rem;
   }
 
   /* Regret Signal: hide the ratings column on mobile, keep delta */
@@ -1165,23 +915,15 @@
     display: none;
   }
 
-  /* Urgency: tighter padding, smaller text */
+  /* Urgency: tighter padding */
   .urgency-item {
     padding: 0.5rem 0.65rem;
     gap: 0.5rem;
   }
-  .urgency-name {
-    font-size: 0.8rem;
-  }
 
   /* Consumption chart: bigger year labels */
   .consumption-year-label {
-    font-size: 0.62rem;
-  }
-
-  /* Regret number: smaller on mobile */
-  .regret-number {
-    font-size: 2.5rem;
+    font-size: 0.62rem; /* type-scale: exception: chart axis year, one under each bar */
   }
 }
 
@@ -1195,16 +937,7 @@
     padding: 0.75rem 0.5rem;
   }
   .kpi-icon {
-    font-size: 1.15rem;
-  }
-  .kpi-value {
-    font-size: 1rem;
-  }
-  .kpi-label {
-    font-size: 0.62rem;
-  }
-  .kpi-sub {
-    font-size: 0.6rem;
+    font-size: 1.15rem; /* type-scale: exception: icon glyph */
   }
   .stats-card {
     padding: 0.875rem;
@@ -1212,7 +945,6 @@
   /* Horizontal bar charts: even narrower */
   .hbar-label {
     width: 64px;
-    font-size: 0.68rem;
   }
 
   /* Vintage bars: tighter */
@@ -1228,42 +960,31 @@
     padding-bottom: 40px;
   }
   .vintage-bar-label {
-    font-size: 0.55rem;
+    font-size: 0.55rem; /* type-scale: exception: chart axis year, one under each bar */
   }
 
   /* Forecast: tighter */
   .forecast-col {
     min-width: 24px;
   }
-  .forecast-year {
-    font-size: 0.56rem;
-  }
 
   /* Rating: even narrower */
   .rating-stars {
     width: 50px;
-    font-size: 0.68rem;
+    font-size: 0.68rem; /* type-scale: exception: star glyphs, sized to fit the label column */
   }
 
   /* Holding: narrower */
   .holding-bucket {
     width: 40px;
-    font-size: 0.68rem;
   }
   .holding-rating {
     min-width: 32px;
-    font-size: 0.68rem;
   }
 
   /* Joy Per Dollar: narrower */
   .jpd-label {
     width: 48px;
-    font-size: 0.68rem;
-  }
-
-  /* Donut chart: smaller on small screens */
-  .donut-legend-item {
-    font-size: 0.78rem;
   }
 
   /* Urgency: smaller padding */
@@ -1271,29 +992,11 @@
     padding: 0.45rem 0.5rem;
     gap: 0.4rem;
   }
-  .urgency-name {
-    font-size: 0.75rem;
-  }
-  .urgency-meta {
-    font-size: 0.65rem;
-  }
-  .urgency-days {
-    font-size: 0.72rem;
-  }
-  .urgency-price {
-    font-size: 0.65rem;
-  }
 
   /* Top bottles: tighter */
   .top-bottle-item {
     padding: 0.5rem 0.5rem;
     gap: 0.4rem;
-  }
-  .top-bottle-name {
-    font-size: 0.78rem;
-  }
-  .top-bottle-price {
-    font-size: 0.8rem;
   }
 
   /* Consumption: tighter */
@@ -1303,14 +1006,8 @@
   .consumption-bar-stack {
     width: 16px;
   }
-  .consumption-bar-count {
-    font-size: 0.62rem;
-  }
   .consumption-legend {
     gap: 0.5rem;
-  }
-  .consumption-legend-item {
-    font-size: 0.72rem;
   }
 
   /* Health gauge: smaller */
@@ -1318,37 +1015,13 @@
     width: 90px;
     height: 90px;
   }
-  .health-grade {
-    font-size: 1.5rem;
-  }
-
-  /* Pace stat values smaller */
-  .pace-stat-value {
-    font-size: 1.3rem;
-  }
-  .pace-runway-num {
-    font-size: 1.6rem;
-  }
-
-  /* Drink legend */
-  .drink-legend-item {
-    font-size: 0.78rem;
-  }
 
   /* Maturity status legend: hide icon on small screens */
   .drink-legend-icon {
     display: none;
   }
 
-  /* Regret */
-  .regret-number {
-    font-size: 2rem;
-  }
-  .regret-desc {
-    font-size: 0.78rem;
-  }
   .regret-message {
-    font-size: 0.78rem;
     padding: 0.4rem 0.65rem;
   }
 }
@@ -1361,10 +1034,10 @@
 
 /* ── Drink Window Coverage Note ─────────────────────────────────────────────── */
 .drink-coverage-note {
+  font: var(--text-caption);
   margin-top: 1rem;
   padding-top: 0.875rem;
   border-top: 1px solid var(--color-surface-raised);
-  font-size: 0.72rem;
   color: var(--color-input-placeholder);
   line-height: 1.4;
 }
@@ -1404,14 +1077,14 @@
 }
 
 .health-grade {
-  font-size: 1.8rem;
-  font-weight: 800;
+  font-size: 1.8rem; /* type-scale: exception: display number */
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.05em;
 }
 
 .health-score-num {
-  font-size: 0.6rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   line-height: 1;
 }
@@ -1424,10 +1097,10 @@
 }
 
 .health-row {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 0.82rem;
 }
 
 .health-dot {
@@ -1460,30 +1133,30 @@
 }
 
 .regret-number {
-  font-size: 3.5rem;
-  font-weight: 800;
+  font-size: 3.5rem; /* type-scale: exception: display number */
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.04em;
   margin-bottom: 0.25rem;
+  letter-spacing: -0.04em;
 }
 
 .regret-label {
-  font-size: 0.7rem;
+  font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   color: var(--color-text-muted);
   margin-bottom: 0.875rem;
 }
 
 .regret-desc {
-  font-size: 0.875rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   margin-bottom: 1rem;
   line-height: 1.5;
 }
 
 .regret-message {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   border-left: 3px solid;
   padding: 0.5rem 0.875rem;
@@ -1515,7 +1188,7 @@
 }
 
 .regret-bar-label {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   white-space: nowrap;
   flex-shrink: 0;
@@ -1552,11 +1225,11 @@
 
 .forecast-col--current .forecast-year {
   color: var(--color-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .forecast-count {
-  font-size: 0.65rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   min-height: 14px;
   text-align: center;
@@ -1575,7 +1248,7 @@
 }
 
 .forecast-year {
-  font-size: 0.62rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   position: absolute;
   bottom: 0;
@@ -1583,11 +1256,11 @@
 }
 
 .forecast-now-label {
+  font: var(--text-caption);
   position: absolute;
   bottom: -1px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.58rem;
   color: var(--color-primary);
   margin-top: 2px;
 }
@@ -1618,8 +1291,7 @@
 }
 
 .urgency-rank {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font: var(--text-badge);
   width: 20px;
   text-align: center;
   flex-shrink: 0;
@@ -1638,16 +1310,15 @@
 }
 
 .urgency-name {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text);
-  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .urgency-meta {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   display: flex;
   align-items: center;
@@ -1658,14 +1329,13 @@
 }
 
 .urgency-source-badge {
-  font-size: 0.6rem;
+  font: var(--text-badge);
   background: rgba(var(--color-primary-rgb), 0.15);
   color: var(--color-primary);
   padding: 0.1rem 0.4rem;
   border-radius: 3px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  font-weight: 700;
 }
 
 .urgency-right {
@@ -1677,12 +1347,12 @@
 }
 
 .urgency-days {
-  font-size: 0.8rem;
-  font-weight: 700;
+  font: var(--text-ui);
+  font-weight: 600;
 }
 
 .urgency-price {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -1701,8 +1371,8 @@
 }
 
 .holding-bucket {
+  font: var(--text-caption);
   width: 56px;
-  font-size: 0.78rem;
   color: var(--color-text-secondary);
   flex-shrink: 0;
   text-align: right;
@@ -1724,7 +1394,7 @@
 }
 
 .holding-count {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   width: 24px;
   text-align: right;
@@ -1732,7 +1402,7 @@
 }
 
 .holding-rating {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-accent);
   min-width: 40px;
   text-align: right;
@@ -1740,7 +1410,7 @@
 }
 
 .holding-note {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   font-style: italic;
   line-height: 1.4;
@@ -1769,8 +1439,8 @@
 }
 
 .jpd-label {
+  font: var(--text-caption);
   width: 72px;
-  font-size: 0.78rem;
   color: var(--color-text-secondary);
   flex-shrink: 0;
   text-align: right;
@@ -1801,23 +1471,23 @@
 }
 
 .jpd-rating {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-accent);
   font-weight: 600;
 }
 
 .jpd-price {
-  font-size: 0.68rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 .jpd-count {
-  font-size: 0.65rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
 }
 
 .jpd-note {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   font-style: italic;
   margin: 0;
@@ -1826,7 +1496,7 @@
 
 /* ── Regret Signal ───────────────────────────────────────────────────────────── */
 .regret-signal-avg {
-  font-size: 0.875rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   text-align: center;
   margin-bottom: 1.25rem;
@@ -1841,10 +1511,9 @@
 }
 
 .regret-signal-col-header {
-  font-size: 0.72rem;
+  font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 700;
+  letter-spacing: 0.06em;
   margin-bottom: 0.75rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--color-surface-raised);
@@ -1878,7 +1547,7 @@
 }
 
 .rs-name {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1886,13 +1555,13 @@
 }
 
 .rs-vintage {
-  font-size: 0.68rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
 }
 
 .rs-delta {
-  font-size: 0.82rem;
-  font-weight: 700;
+  font: var(--text-ui);
+  font-weight: 600;
   flex-shrink: 0;
   min-width: 36px;
   text-align: right;
@@ -1902,7 +1571,7 @@
 .rs-delta--negative { color: var(--color-danger); }
 
 .rs-ratings {
-  font-size: 0.68rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   flex-shrink: 0;
   min-width: 52px;
@@ -1936,14 +1605,14 @@
 }
 
 .pace-stat-value {
-  font-size: 1.6rem;
-  font-weight: 700;
+  font: var(--text-h2);
+  font-family: var(--font-body);
   color: var(--color-text);
   line-height: 1;
 }
 
 .pace-stat-label {
-  font-size: 0.65rem;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-align: center;
   text-transform: uppercase;
@@ -1970,14 +1639,14 @@
 }
 
 .pace-runway-num {
-  font-size: 2rem;
-  font-weight: 800;
+  font-size: 2rem; /* type-scale: exception: display number */
+  font-weight: 600;
   color: var(--color-primary);
   line-height: 1;
 }
 
 .pace-runway-label {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.4;
 }
@@ -2000,18 +1669,18 @@
 }
 
 .worldmap-info-name {
-  font-size: 0.875rem;
+  font: var(--text-ui);
   color: var(--color-text);
   font-weight: 600;
 }
 
 .worldmap-info-count {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-primary);
 }
 
 .worldmap-info-hint {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   font-style: italic;
 }
@@ -2026,10 +1695,10 @@
 }
 
 .worldmap-legend-scale {
+  font: var(--text-caption);
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.7rem;
   color: var(--color-input-placeholder);
 }
 
@@ -2045,7 +1714,7 @@
 }
 
 .worldmap-legend-note {
-  font-size: 0.7rem;
+  font: var(--text-caption);
   color: var(--color-border);
   font-style: italic;
 }
@@ -2097,9 +1766,6 @@
     flex-direction: column;
     align-items: flex-start;
   }
-  .worldmap-info-hint {
-    font-size: 0.72rem;
-  }
 }
 
 /* ── Value Over Time Chart ─────────────────────────────────────────────── */
@@ -2108,11 +1774,11 @@
 }
 
 .value-chart-tooltip {
+  font: var(--text-caption);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.6rem 0.75rem;
-  font-size: 0.78rem;
   color: var(--color-text);
   box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
@@ -2138,9 +1804,9 @@
 }
 
 .value-chart-seed-msg {
+  font: var(--text-meta);
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   padding: 2rem 1rem;
   line-height: 1.5;
 }
@@ -2167,12 +1833,12 @@
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
-/* The button's own font, without overriding a size the item sets itself: the
-   legends are smaller than the text around them (0.85rem, 0.82rem, less on a
-   phone). :where() gives this no specificity, so each item's own font-size
-   wins, while it still replaces the browser's button font. With a plain
-   `font: inherit` here, a clickable legend item (a count above zero) was
-   larger than the rows beside it that are not buttons. */
+/* The button's own font, without overriding the role the item sets itself:
+   the legend items use the meta role, smaller than the text around them.
+   :where() gives this no specificity, so each item's own font wins, while it
+   still replaces the browser's button font. With a plain `font: inherit`
+   here, a clickable legend item (a count above zero) was larger than the
+   rows beside it that are not buttons. */
 :where(.hbar-row--clickable,
   .rating-row--clickable,
   .drink-legend-item--clickable,
