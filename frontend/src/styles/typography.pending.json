@@ -1,5 +1,4 @@
 {
-  "components/AddToPickListModal.css": 1,
   "components/AnalyticsTable.css": 23,
   "components/BetaBadge.css": 4,
   "components/BottlePlaceholder.css": 2,
@@ -24,7 +23,6 @@
   "components/SupportModal.css": 5,
   "components/WatchThreadButton.css": 2,
   "components/WineDiscussionsPanel.css": 2,
-  "components/WineListMenu.css": 9,
   "components/charts/CellarMaturityTable.css": 2,
   "components/racks/WallBuilder.css": 3,
   "pages/AddToWishlist.css": 1,
@@ -58,10 +56,8 @@
   "pages/Journal.css": 17,
   "pages/LandingPage.css": 25,
   "pages/Login.css": 9,
-  "pages/PickList.css": 4,
   "pages/Plans.css": 36,
   "pages/PrivacyPolicy.css": 7,
-  "pages/PublicWineList.css": 3,
   "pages/Recommendations.css": 7,
   "pages/Restock.css": 15,
   "pages/ReviewFeed.css": 7,
@@ -73,8 +69,6 @@
   "pages/SupportPage.css": 11,
   "pages/UserProfile.css": 12,
   "pages/WineDrafts.css": 3,
-  "pages/WineListEditor.css": 29,
-  "pages/WineLists.css": 5,
   "pages/WineRequests.css": 9,
   "pages/Wishlist.css": 14
 }

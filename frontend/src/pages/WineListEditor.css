@@ -9,7 +9,6 @@
 }
 
 .wle-header .back-link {
-  font-size: 0.85rem;
   color: var(--color-text-muted);
   text-decoration: none;
 }
@@ -26,9 +25,8 @@
 }
 
 .wle-title-input {
+  font: var(--text-title);
   flex: 1;
-  font-size: 1.4rem;
-  font-weight: 700;
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -56,11 +54,11 @@
 }
 
 .wle-tab {
+  font: var(--text-ui);
   padding: 0.6rem 1.2rem;
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 0.9rem;
   color: var(--color-text-muted);
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
@@ -89,10 +87,10 @@
 
 /* Structure mode toggle */
 .wle-mode-toggle {
+  font: var(--text-ui);
   display: flex;
   gap: 1.5rem;
   margin-bottom: 1.25rem;
-  font-size: 0.9rem;
 }
 
 .wle-mode-toggle label {
@@ -141,13 +139,13 @@
 
 .wle-section-title-input {
   flex: 1;
-  font-size: 1rem;
   font-weight: 600;
   border: none;
   border-bottom: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-text);
   padding: 0.2rem 0;
+  font-size: var(--font-size-300);
 }
 
 .wle-section-title-input:focus {
@@ -156,11 +154,11 @@
 }
 
 .wle-entry-row {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.3rem 0;
-  font-size: 0.85rem;
 }
 
 .wle-entry-name {
@@ -168,21 +166,15 @@
 }
 
 .wle-move-select {
-  font-size: 0.75rem;
   padding: 0.15rem 0.3rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-}
-
-/* Subtitle */
-.wle-subtitle {
-  font-size: 1rem;
-  margin: 1.25rem 0 0.75rem;
-  color: var(--color-text-secondary);
+  font-size: var(--font-size-300);
 }
 
 /* Bulk pricing */
 .wle-bulk-pricing {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -191,7 +183,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  font-size: 0.85rem;
 }
 
 .wle-bulk-pricing input[type="number"] {
@@ -199,7 +190,7 @@
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
 }
 
 /* Bottle list */
@@ -235,10 +226,10 @@
 }
 
 .wle-bottle-info {
+  font: var(--text-meta);
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-  font-size: 0.85rem;
 }
 
 .wle-price-inputs {
@@ -252,7 +243,7 @@
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.8rem;
+  font-size: var(--font-size-300);
 }
 
 /* Layout grid */
@@ -264,11 +255,11 @@
 }
 
 .wle-checkbox {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  font-size: 0.9rem;
 }
 
 /* Glass price calculation */
@@ -291,7 +282,7 @@
 }
 
 .wle-glass-calc-fields .form-group label {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   margin-bottom: 0.25rem;
   display: block;
 }
@@ -327,20 +318,19 @@
   padding: 0.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.8rem;
   background: var(--color-input-bg);
   color: var(--color-text);
+  font-size: var(--font-size-300);
 }
 
 /* Status badges (imported from WineLists.css) */
 .status-badge {
+  font: var(--text-label);
+  letter-spacing: 0.06em;
   display: inline-block;
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-sm);
-  font-size: 0.7rem;
-  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .status-badge.published {
@@ -367,8 +357,8 @@
 }
 
 .wle-quickstart-content p {
+  font: var(--text-meta);
   margin: 0.25rem 0 0;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 
@@ -380,6 +370,7 @@
 
 /* Tab count badge */
 .wle-tab-count {
+  font: var(--text-badge);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -387,8 +378,6 @@
   height: 1.2rem;
   padding: 0 0.35rem;
   margin-left: 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 700;
   background: var(--color-primary);
   color: #fff;
   border-radius: 10px;
@@ -438,14 +427,14 @@
 }
 
 .wle-stats-summary .stat-card h2 {
+  font: var(--text-h2);
   margin: 0 0 0.25rem;
-  font-size: 1.3rem;
   color: var(--color-primary);
 }
 
 .wle-stats-summary .stat-card p {
+  font: var(--text-caption);
   margin: 0;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -459,20 +448,19 @@
 }
 
 .wle-stats-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
 }
 
 .wle-stats-table th {
+  font: var(--text-label);
+  letter-spacing: 0.06em;
   text-align: left;
   padding: 0.5rem 0.75rem;
   border-bottom: 2px solid var(--color-border);
   color: var(--color-text-secondary);
-  font-weight: 600;
-  font-size: 0.75rem;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .wle-stats-table td {
@@ -490,7 +478,7 @@
 }
 
 .wle-save-state {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   align-self: center;
   color: var(--color-text-secondary, #666);
   white-space: nowrap;
@@ -515,7 +503,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  font-size: 0.55rem;
+  font-size: 0.55rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   padding: 1px 4px;
   color: var(--color-text-secondary, #888);
@@ -542,12 +530,11 @@
 }
 
 .wle-stock-badge {
+  font: var(--text-badge);
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.05rem 0.4rem;
   border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 600;
   background: var(--color-surface, #f0f0f0);
   color: var(--color-text-secondary, #666);
 }
@@ -558,10 +545,10 @@
 }
 
 .wle-glass-toggle {
+  font: var(--text-caption);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.8rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -684,9 +671,6 @@
     align-items: stretch;
   }
 
-  .wle-stats-table {
-    font-size: 0.75rem;
-  }
 
   .wle-stats-table th,
   .wle-stats-table td {
