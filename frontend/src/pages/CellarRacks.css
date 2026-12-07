@@ -807,20 +807,77 @@
 .move-rack-short { color: var(--color-text-secondary); }
 
 /* Phone: the search fills the first row beside the ⋮, the lens tabs get a
-   full-width scrollable row of their own, and "Show on lights" comes last. */
+   scrollable row of their own across the whole width, under the ⋮ too, and
+   "Show on lights" comes last. The controls box steps aside (display:
+   contents) so the tabs are not held to its width; the ⋮ still ends the
+   first row. */
 @media (max-width: 700px) {
+  .rack-lens-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
   .rack-lens-controls {
-    flex: 1 1 auto;
+    display: contents;
   }
 
   .rack-lens-search-wrap {
     max-width: none;
-    flex: 1 1 auto;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rack-lens-toolbar .rack-tools {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .rack-lens-toolbar .rack-lights-switch {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 
   .rack-lens-segment {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
+    /* Faded edges say the lenses scroll. Kept on one row so the rack stays
+       high on the screen. Without scroll-driven animations only the right
+       edge fades, where the hidden lenses start out. */
+    --rack-lens-fade-start: 0px;
+    --rack-lens-fade-end: 1.5rem;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rack-lens-fade-start), #000 calc(100% - var(--rack-lens-fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--rack-lens-fade-start), #000 calc(100% - var(--rack-lens-fade-end)), transparent);
   }
+
+  /* Where the browser can tie an animation to scrolling, each edge fades only
+     while something is hidden behind it, and neither does when all the
+     lenses fit (the timeline is then inactive and both stay 0px). */
+  @supports (animation-timeline: scroll()) {
+    .rack-lens-segment {
+      --rack-lens-fade-end: 0px;
+      animation: rack-lens-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+@property --rack-lens-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --rack-lens-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes rack-lens-fade {
+  from { --rack-lens-fade-start: 0px; --rack-lens-fade-end: 1.5rem; }
+  10% { --rack-lens-fade-start: 1.5rem; }
+  90% { --rack-lens-fade-end: 1.5rem; }
+  to { --rack-lens-fade-start: 1.5rem; --rack-lens-fade-end: 0px; }
 }
 
 /* ---- Auto-arrange modal ---- */
