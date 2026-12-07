@@ -20,7 +20,7 @@ jest.mock('../utils/unsubscribe', () => ({
   createScopedUnsubscribeToken: (id, scope) => `stok-${scope}-${id}`,
 }));
 
-const KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_REQUIRE_TLS', 'SMTP_TLS_VERIFY', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM',
+const KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_REQUIRE_TLS', 'SMTP_TLS_VERIFY', 'SMTP_USER', 'SMTP_PASS', 'SMTP_PASS_EXPIRES', 'MAIL_FROM',
   'MAILGUN_API_KEY', 'MAILGUN_DOMAIN', 'MAILGUN_FROM', 'MAILGUN_API_URL', 'SUPPORT_REPLY_TO', 'FRONTEND_URL'];
 const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 afterAll(() => {
@@ -98,7 +98,7 @@ test('with nothing set up there is no provider, and delivering refuses', async (
 
 test('the services status names provider, server and sender, never a login or password', () => {
   const status = load(SMTP).describeMail();
-  expect(status).toEqual({ configured: true, provider: 'smtp', server: 'smtp.example.org:587', from: 'Cellarion <no-reply@example.org>' });
+  expect(status).toEqual({ configured: true, provider: 'smtp', server: 'smtp.example.org:587', from: 'Cellarion <no-reply@example.org>', passExpiry: null });
   expect(JSON.stringify(status)).not.toMatch(/smtp-secret|project-user/);
 });
 
@@ -209,5 +209,38 @@ describe('verifyMail: the SuperAdmin login check', () => {
   test('has nothing to check for Mailgun or no mail', async () => {
     await expect(load(MAILGUN).verifyMail()).resolves.toBeNull();
     await expect(load({}).verifyMail()).resolves.toBeNull();
+  });
+});
+
+describe('smtpPassExpiry: the day the SMTP password stops working', () => {
+  const NOON = new Date('2027-10-02T12:00:00Z');
+
+  test('counts whole days from today (UTC), 0 on the day and below 0 after it', () => {
+    const mail = load({ ...SMTP, SMTP_PASS_EXPIRES: '2027-11-01' });
+    expect(mail.smtpPassExpiry(NOON)).toEqual({ date: '2027-11-01', daysLeft: 30 });
+    expect(mail.smtpPassExpiry(new Date('2027-10-31T23:59:00Z'))).toEqual({ date: '2027-11-01', daysLeft: 1 });
+    expect(mail.smtpPassExpiry(new Date('2027-11-01T00:00:00Z'))).toEqual({ date: '2027-11-01', daysLeft: 0 });
+    expect(mail.smtpPassExpiry(new Date('2027-11-03T08:00:00Z'))).toEqual({ date: '2027-11-01', daysLeft: -2 });
+  });
+
+  test('the services status carries it, never the password', () => {
+    const status = load({ ...SMTP, SMTP_PASS_EXPIRES: ' 2027-11-01 ' }).describeMail();
+    expect(status.passExpiry).toEqual({ date: '2027-11-01', daysLeft: expect.any(Number) });
+    expect(JSON.stringify(status)).not.toMatch(/smtp-secret|project-user/);
+  });
+
+  test.each(['2027-02-30', '01/11/2027', '2027-11-1', 'next year', '2027-11-01T00:00:00Z'])(
+    'a value that is not a calendar day (%s) warns and shows as invalid, never as a date',
+    (value) => {
+      const mail = load({ ...SMTP, SMTP_PASS_EXPIRES: value });
+      expect(mail.smtpPassExpiry(NOON)).toEqual({ invalid: true });
+      expect(mockWarn).toHaveBeenCalledWith({ setting: 'SMTP_PASS_EXPIRES' }, expect.stringContaining('SMTP_PASS_EXPIRES'));
+    },
+  );
+
+  test('nothing when it is not set, or when mail does not go over SMTP', () => {
+    expect(load(SMTP).smtpPassExpiry(NOON)).toBeNull();
+    expect(load({ ...MAILGUN, SMTP_PASS_EXPIRES: '2027-11-01' }).smtpPassExpiry(NOON)).toBeNull();
+    expect(load({ SMTP_PASS_EXPIRES: '2027-11-01' }).smtpPassExpiry(NOON)).toBeNull();
   });
 });
