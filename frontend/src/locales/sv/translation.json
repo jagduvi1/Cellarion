@@ -515,7 +515,7 @@
       "errorWrongPassword": "Fel lösenord.",
       "errorRateLimited": "För många försök. Vänta några minuter och försök igen.",
       "scope_write": "skriv",
-      "scopeDesc_write": "Skriv (AI-agent) — låt en ansluten AI lägga till, redigera och organisera flaskor via MCP. Vidaste behörigheten; ge den bara till en assistent du litar på.",
+      "scopeDesc_write": "Skriva – lägga till flaskor, vilket kan lägga till nya viner i det delade vinregistret, och flytta flaskor mellan dina källare och platser i ställ via API:t. Den mest omfattande behörigheten: samma token låter också en ansluten AI lägga till, redigera och ta bort flaskor, ställ och källare, ändra din profil och exportera dina kontouppgifter via MCP. Ge den bara till något du litar på.",
       "developersLink": "Bygger du en integration? Läs API-guiden för utvecklare",
       "scopesHelpLink": "Vad varje behörighet tillåter, och användarvillkoren (API-guide, öppnas i en ny flik)",
       "deprecatedUse_one": "Anropar fortfarande en slutpunkt som API-tokens inte kan använda från och med {{date}}:",
@@ -2634,7 +2634,16 @@
         "frontBackDisagree": "Fram- och baksidesetiketter skiljer sig åt –",
         "showUnavailable": "Visa ”ingen producent på etiketten” ({{n}})",
         "showUnavailableTitle": "Inkludera raderna som redan är registrerade som utan producent på etiketten. De behöver inte åtgärdas, men registreringen kan återställas härifrån.",
-        "empty": "Inget väntar – varje vin har en användbar identitet."
+        "empty": "Inget väntar – varje vin har en användbar identitet.",
+        "uncheckedBadge": "väntar på granskning",
+        "uncheckedIntro": "Ett vin märkt ”väntar på granskning” kommer från en medlems egna uppgifter, en import eller ett program som använder API:t, så som det stod där. Rätta det som är fel och spara för att publicera det; ett vin som stämmer som det är kan publiceras direkt.",
+        "publishBtn": "Publicera som det är",
+        "publishTitle": "Namn, producent och plats stämmer: gör vinet synligt för alla.",
+        "saveAndPublish": "Spara och publicera",
+        "mergeBtn": "Slå ihop med {{wine}}",
+        "mergeConfirm": "Registret har redan det här vinet som ”{{wine}}”. Flytta den här radens flaskor dit och ta bort raden? Detta kan inte ångras.",
+        "typeLabel": "Vintyp",
+        "noType": "ingen typ"
       },
       "proposals": {
         "button": "Förslag",
