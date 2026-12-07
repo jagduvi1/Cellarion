@@ -6,6 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#FAF8F6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+    <!-- Apply the theme before first paint (no flash of the wrong theme):
+         stored choice, else the OS/browser preference. Mirrors ThemeContext. -->
+    <script>
+      (function () {
+        try {
+          var choice = localStorage.getItem('cellarion-theme');
+          var dark = choice ? choice === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var t = dark ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.style.colorScheme = t;
+        } catch (e) { /* storage blocked: React applies the theme after load */ }
+      })();
+    </script>
     <meta name="description" content="A free wine cellar app with every feature included: no bottle limit, no subscription. Track bottles, 3D racks, drink-window alerts and cellar value." />
     <meta name="keywords" content="wine cellar management, wine tracking, bottle tracker, wine collection, open source wine app, drink window, wine rack" />
 

@@ -4,6 +4,7 @@
 
 /* ── Light Mode (default) ── */
 :root {
+  color-scheme: light;
   /* Primary */
   --color-primary: #7A1E2D;
   --color-primary-hover: #621826;
@@ -167,6 +168,7 @@
 
 /* ── Dark Mode ── */
 [data-theme="dark"] {
+  color-scheme: dark;
   --color-primary: #B89263;
   --color-primary-hover: #CBA474;
   --color-primary-light: rgba(184, 146, 99, 0.12);

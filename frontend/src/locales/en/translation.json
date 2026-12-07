@@ -127,11 +127,14 @@
     "more": "More",
     "systemMonitor": "System Monitor",
     "mainNavigation": "Main navigation",
-    "switchToDark": "Switch to dark mode",
-    "switchToLight": "Switch to light mode",
     "dashboard": "Dashboard",
     "pickLists": "Pick lists",
-    "help": "Help"
+    "help": "Help",
+    "theme_system": "System",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
+    "themeCurrent": "Theme: {{current}}",
+    "switchTheme": "Switch theme (next: {{next}})"
   },
   "errors": {
     "network": "Cellarion could not be reached. Check your connection and try again.",

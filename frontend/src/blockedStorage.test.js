@@ -93,18 +93,22 @@ it('the storage getters really throw in these tests', () => {
   expect(() => window.sessionStorage).toThrow('insecure');
 });
 
-it('the app providers start, signed in, in the light theme', async () => {
+it('the app providers start, signed in, on the system theme resolved to light (no matchMedia in jsdom)', async () => {
   renderApp();
   expect(await screen.findByText('user:anna')).toBeInTheDocument();
   expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+  expect(theme.theme).toBe('system'); // the choice
+  expect(theme.resolvedTheme).toBe('light'); // resolved from prefers-color-scheme (absent in jsdom)
   expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-  expect(theme.theme).toBe('light');
 });
 
 it('the theme still toggles, it is just not remembered', async () => {
   renderApp();
   await screen.findByText('user:anna');
-  act(() => theme.toggleTheme());
+  act(() => theme.toggleTheme()); // system → light
+  expect(theme.theme).toBe('light');
+  expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  act(() => theme.toggleTheme()); // light → dark
   expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
 });
