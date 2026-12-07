@@ -191,6 +191,30 @@
   font-size: var(--font-size-300);
 }
 
+/* The shared field rule (.form-group input:not(…), styles/common.css) is
+   more specific than the rule above, so its 0.7rem padding and 44 px height
+   won and left the number almost no room: "1.0" showed as "1.(". This rule
+   matches its specificity. The font stays 16 px so iOS does not zoom in;
+   each label sits above its field so the three fit on one row of the panel,
+   and the row wraps (long translated labels) instead of squeezing them. */
+.room-rack-size-controls {
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+}
+
+.room-rack-size-controls .form-group-inline {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+
+.room-rack-size-controls .form-group-inline input:not([type="checkbox"]):not([type="radio"]) {
+  width: 72px;
+  flex-shrink: 0;
+  padding: 0.3rem 0.4rem;
+  min-height: 36px;
+}
+
 .room-rack-detail-actions {
   display: flex;
   flex-wrap: wrap;
