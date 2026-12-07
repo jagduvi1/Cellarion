@@ -150,6 +150,7 @@
       "verification_token_invalid": "This confirmation link is invalid or has expired. Ask for a new confirmation email.",
       "reset_token_invalid": "This reset link is invalid or has expired. Ask for a new one from the login page.",
       "demo_disabled": "The demo is switched off on this server.",
+      "password_signup_disabled": "Password sign-up is disabled on this server.",
       "wishlist_shop_url_invalid": "The shop link must be a web address, such as https://shop.example/wine.",
       "bridge_not_connected": "This install is not connected to the shared registry.",
       "contribution_wine_ids_invalid": "Choose between 1 and {{max}} wines to offer.",
@@ -2758,7 +2759,7 @@
         "emptyFiltered": "Nothing waiting in this view. {{n}} wine(s) are recorded as having no producer on the label — tick the box above to see them, or clear the source filter.",
         "unavailableBadge": "recorded: no producer on the label",
         "uncheckedBadge": "waiting for a check",
-        "uncheckedIntro": "A wine marked \"waiting for a check\" came from a member's own data, an import or a program using the API, as it was written there. Correct what is wrong and save to publish it; a wine that is right as it stands can be published at once.",
+        "uncheckedIntro": "A wine marked \"waiting for a check\" came from a member's own data, an import, a program using the API or an AI assistant, as it was written there. Correct what is wrong and save to publish it; a wine that is right as it stands can be published at once.",
         "publishBtn": "Publish as it is",
         "publishTitle": "The name, producer and place are right: make this wine visible to everyone.",
         "saveAndPublish": "Save and publish",
@@ -5233,6 +5234,8 @@
     "tabBought": "Bought",
     "tabAll": "All",
     "searchPlaceholder": "Search wines...",
+    "typeFilter": "Wine type",
+    "typeAll": "All types",
     "sortNewest": "Newest first",
     "sortOldest": "Oldest first",
     "sortName": "By name",
@@ -5241,6 +5244,7 @@
     "emptyWanted": "No wines on your wishlist yet",
     "emptyBought": "No bought wines yet",
     "emptyAll": "Your wishlist is empty",
+    "noMatches": "No wines match your search or the type you picked",
     "addFirstWine": "Add your first wine",
     "wineCount_one": "{{count}} wine",
     "wineCount_other": "{{count}} wines",
@@ -5984,6 +5988,10 @@
   "followButton": {
     "follow": "Follow",
     "following": "Following"
+  },
+  "grapeColor": {
+    "red": "Red",
+    "white": "White"
   },
   "grapePicker": {
     "removeGrape": "Remove {{name}}",

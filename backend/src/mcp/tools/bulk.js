@@ -19,6 +19,7 @@ const { registerTool } = require('../registry');
 const { addBottle } = require('../../services/bottleOps');
 const { logAudit } = require('../../services/audit');
 const { announceMintedWine } = require('../../services/wineCommit');
+const { mcpWinesWaitForCheck, mcpWineCreateDetail, waitsForCheck } = require('../mintWine');
 const { isValidId } = require('../../utils/validation');
 const { parseAndValidateVintage, parseDrinkYear } = require('../../utils/validation');
 const { resolveRating } = require('../../utils/ratingUtils');
@@ -113,7 +114,9 @@ async function planItem(item, userId, roles) {
   const res = await findOrCreateWine(
     { ...item.new_wine, producer: item.new_wine.producer || '' },
     userId,
-    { matchOnly: true }
+    // With `unchecked` the caller's own wine still waiting for a check is a
+    // match too, as it is at apply (findOrCreateWine).
+    { matchOnly: true, unchecked: mcpWinesWaitForCheck() }
   );
   if (res.wine) {
     // Registry already knows it — upgrade the item to the existing wine.
@@ -247,6 +250,7 @@ registerTool({
     const { findOrCreateWine } = require('../../services/findOrCreateWine');
     const added = [];
     const winesCreated = [];
+    let winesWaiting = 0;
     const failures = [];
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -277,12 +281,16 @@ registerTool({
             draft: draft === true,
             // The Other category: born outside the shared wine registry.
             nonWine: item.new_wine.category === 'other',
+            // As add_bottle: a new wine waits for a curator's check where the
+            // server reviews contributions (never a draft or an Other drink).
+            unchecked: mcpWinesWaitForCheck(),
           });
           if (!res.wine) { failures.push({ index: i, error: 'similar wines appeared since the preview — resolve this item individually with resolve_wine' }); continue; }
           wineDoc = res.wine;
           if (res.created) {
             winesCreated.push(String(wineDoc._id));
-            logAudit(ctx.req, 'wine.create', { type: 'wine', id: wineDoc._id }, { via: 'mcp', bulk: true, name: wineDoc.name, producer: wineDoc.producer || null, ...(wineDoc.pendingIdentity && !wineDoc.draft ? { pendingIdentity: true } : {}), ...(wineDoc.draft ? { draft: true } : {}), ...(res.producerRejected ? { rejectedProducer: res.producerRejected.producer, rejectedByCheck: res.producerRejected.check } : {}) });
+            if (waitsForCheck(wineDoc)) winesWaiting += 1;
+            logAudit(ctx.req, 'wine.create', { type: 'wine', id: wineDoc._id }, mcpWineCreateDetail(wineDoc, res, { bulk: true }));
             announceMintedWine(wineDoc); // pending rows and drafts excluded
           }
         }
@@ -315,10 +323,13 @@ registerTool({
     }
 
     const envelope = {
-      summary: `Bulk add: ${added.length} bottle(s) added${winesCreated.length ? `, ${winesCreated.length} new registry wine(s)` : ''}${failures.length ? `, ${failures.length} FAILED` : ''} in "${access.cellar.name}"`,
+      summary: `Bulk add: ${added.length} bottle(s) added${winesCreated.length ? `, ${winesCreated.length} new registry wine(s)${winesWaiting ? ` (${winesWaiting} waiting for a curator's check)` : ''}` : ''}${failures.length ? `, ${failures.length} FAILED` : ''} in "${access.cellar.name}"`,
       data: {
         added_bottle_ids: added,
         wines_created: winesCreated.length,
+        // New wines other members see once a curator has checked them; the
+        // user's bottles and the wines themselves work at once.
+        ...(winesWaiting ? { wines_waiting_for_check: winesWaiting } : {}),
         failures,
         undo: 'undo_last reverts the whole batch (while all its bottles are still active)',
       },

@@ -11,6 +11,7 @@ import BetaBadge from '../components/BetaBadge';
 import './PickList.css';
 import { formatVintage } from '../utils/vintage';
 import { wallWords } from '../utils/slotLabel';
+import { DOT } from '../utils/dot';
 
 const BulkConsumeModal = lazy(() => import('../components/BulkConsumeModal'));
 
@@ -200,7 +201,7 @@ export default function PickList() {
     [it.wine.producer, it.wine.name].filter(Boolean).join(' — ') || t('common.unknownWine', 'Unknown wine'),
     it.vintage && it.vintage !== 'Unknown' ? formatVintage(it.vintage, t) : null,
     it.bottleSize && it.bottleSize !== '750ml' ? bottleSizeLabel(it.bottleSize, t) : null,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(DOT);
 
   return (
     <div className="pick-list-page">

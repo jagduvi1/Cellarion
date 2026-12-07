@@ -12,6 +12,7 @@
 }
 
 .bottles-chip {
+  font: var(--text-ui);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -22,7 +23,6 @@
   border: 1px solid var(--color-border);
   padding: 0.3rem 0.7rem;
   border-radius: 999px;
-  font-size: 0.85rem;
   line-height: 1.2;
 }
 
@@ -33,7 +33,7 @@
   cursor: pointer;
   padding: 0;
   margin-left: 0.1rem;
-  font-size: 1.05rem;
+  font-size: 1.05rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   opacity: 0.7;
 }
@@ -43,12 +43,12 @@
 }
 
 .bottles-chip-clear {
+  font: var(--text-ui);
   background: none;
   border: none;
   color: var(--color-text-muted, #9A9484);
   cursor: pointer;
   padding: 0.3rem 0.5rem;
-  font-size: 0.85rem;
   text-decoration: underline;
 }
 
@@ -81,13 +81,13 @@
 }
 
 .bottles-pagination button {
+  font: var(--text-ui);
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
   padding: 0.5rem 1rem;
   border-radius: 6px;
   cursor: pointer;
-  font-size: 0.9rem;
 }
 
 .bottles-pagination button:disabled {
@@ -100,8 +100,8 @@
 }
 
 .bottles-page-indicator {
+  font: var(--text-meta);
   color: var(--color-text-muted, #9A9484);
-  font-size: 0.9rem;
 }
 
 .bottles-search {
@@ -118,8 +118,8 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  /* 16px: anything smaller makes iOS Safari zoom the page on focus. */
-  font-size: 16px;
+  /* The 16px step: anything smaller makes iOS Safari zoom the page on focus. */
+  font-size: var(--font-size-300);
   min-height: 44px;
 }
 
@@ -134,8 +134,8 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  /* 16px: anything smaller makes iOS Safari zoom the page on focus. */
-  font-size: 16px;
+  /* The 16px step: anything smaller makes iOS Safari zoom the page on focus. */
+  font-size: var(--font-size-300);
   min-height: 44px;
 }
 

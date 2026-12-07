@@ -8,6 +8,7 @@ import { backLabel } from '../utils/backLabel';
 import { formatVintage } from '../utils/vintage';
 import { CONSUMED_LABEL_KEYS } from '../components/BottleJourney';
 import { formatDate, formatDateTime } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 function formatTimestamp(ts) {
   return formatDateTime(ts, {
@@ -136,7 +137,7 @@ function formatDetail(action, detail, t) {
         // Field names are stored as codes; show their labels, as bulk edits do.
         return `${t(`cellarAudit.field.${field}`, field)}: ${fmtVal(from)} → ${fmtVal(to)}`;
       })
-      .join(' · ');
+      .join(DOT);
   }
   return null;
 }

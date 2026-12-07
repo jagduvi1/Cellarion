@@ -28,6 +28,7 @@ import { formatVintage } from '../../utils/vintage';
 import { wallWords } from '../../utils/slotLabel';
 import { useContributionReviewed } from '../../utils/contributionReview';
 import { formatDay, formatPrice } from '../../utils/appLocale';
+import { DOT } from '../../utils/dot';
 
 function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null }) {
   const { t } = useTranslation();
@@ -201,10 +202,10 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
                 title={t('bottleDetail.currentReleaseTooltip', 'Estimated from what Cellarion users paid for the latest vintage of this wine (standard 750 ml), in this currency. A replacement-price guide, not a secondary-market valuation.')}
               >
                 {currentRelease.confidence === 'firm'
-                  ? ` · ${currentRelease.sampleSize} ${currentRelease.sampleSize === 1
+                  ? `${DOT}${currentRelease.sampleSize} ${currentRelease.sampleSize === 1
                       ? t('bottleDetail.buyerOne', 'buyer')
                       : t('bottleDetail.buyerOther', 'buyers')}`
-                  : ` · ${t('bottleDetail.indicativePrice', 'indicative')}`}
+                  : `${DOT}${t('bottleDetail.indicativePrice', 'indicative')}`}
               </span>
             </span>
           </div>

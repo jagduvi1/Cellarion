@@ -46,7 +46,7 @@ const http = require('http');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const { seedContractData, assertContractDb } = require('../openapi/contract.fixtures');
-const { generateWineKey, pendingWineKey, draftWineKey, stripSweetnessKeySegment } = require('../utils/normalize');
+const { generateWineKey, pendingWineKey, draftWineKey, uncheckedWineKey, stripSweetnessKeySegment } = require('../utils/normalize');
 const { computeCanonicalKey } = require('../utils/wineIdentity');
 
 const BASE_URI = process.env.CONTRACT_MONGO_URI;
@@ -235,7 +235,10 @@ describeWithMongo('a Champagne cru typed into the appellation, on every write pa
       const added = await mcp('add_bottle', { cellar_id: home(), vintage: '2014', confirm_new_wine: true, new_wine: newWine(a, { appellation: 'Champagne 1er Cru', classification: 'Old Vines' }) });
       expect(added.isError).toBe(false);
       const [minted] = await byIdentity(a);
-      await expectChampagne(minted._id, ['Old Vines', 'Premier Cru'], { key: generateWineKey(a.name, a.producer, 'Champagne') });
+      // An AI's new wine waits for a curator's check on a server that reviews
+      // contributions (mcp/mintWine): its key is in its creator's namespace.
+      const heldKey = (w) => uncheckedWineKey(w.name, w.producer, world.users.alice._id, 'Champagne');
+      await expectChampagne(minted._id, ['Old Vines', 'Premier Cru'], { key: heldKey(a) });
 
       const b = fresh();
       const twin = await stored(b);
@@ -255,7 +258,7 @@ describeWithMongo('a Champagne cru typed into the appellation, on every write pa
       expect(applied.isError).toBe(false);
       expect(applied.data).toMatchObject({ wines_created: 1, failures: [] });
       const [bulkMinted] = await byIdentity(e);
-      await expectChampagne(bulkMinted._id, ['Grand Cru', 'Reserve'], { key: generateWineKey(e.name, e.producer, 'Champagne') });
+      await expectChampagne(bulkMinted._id, ['Grand Cru', 'Reserve'], { key: heldKey(e) });
       expect((await byIdentity(f)).map((w) => String(w._id))).toEqual([String(bulkTwin._id)]);
       await expectChampagne(bulkTwin._id, ['Old Vines']);
 

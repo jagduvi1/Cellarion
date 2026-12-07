@@ -9,9 +9,7 @@
 
 .audit-header h1 {
   margin: 0.25rem 0 0;
-  font-size: 1.5rem;
   color: var(--color-text);
-  font-family: var(--font-heading);
 }
 
 /* ── Event list ── */
@@ -42,7 +40,7 @@
 }
 
 .cellar-audit-icon {
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   line-height: 1.4;
   flex-shrink: 0;
   width: 1.4rem;
@@ -63,21 +61,20 @@
 }
 
 .cellar-audit-label {
+  font: var(--text-ui);
   color: var(--color-text);
-  font-weight: 500;
-  font-size: 0.9rem;
 }
 
 .cellar-audit-detail {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
 }
 
 .cellar-audit-meta {
+  font: var(--text-caption);
   display: flex;
   gap: 0.4rem;
   align-items: center;
-  font-size: 0.78rem;
   color: var(--color-text-muted);
 }
 

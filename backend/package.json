@@ -1,6 +1,6 @@
 {
   "name": "wine-cellar-backend",
-  "version": "1.322.0",
+  "version": "1.324.0",
   "license": "AGPL-3.0",
   "description": "Wine cellar management backend",
   "main": "server.js",
@@ -59,7 +59,9 @@
   },
   "overrides": {
     "brace-expansion": "^2.1.7",
-    "qs": "^6.17.1"
+    "qs": "^6.17.1",
+    "glob": "^14.0.6",
+    "test-exclude": "^7.0.1"
   },
   "jest": {
     "transform": {

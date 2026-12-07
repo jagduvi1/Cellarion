@@ -309,7 +309,10 @@ async function resolveOrMintWine(newWine, req, { allowPending = true, via: serve
       { type: 'wine', id: wine._id },
       {
         via, name: wine.name, producer: wine.producer || null,
-        ...(pendingIdentity ? { pendingIdentity: true } : {}),
+        // As the import and MCP write it: a wine waiting for a check is
+        // `unchecked`, and pendingIdentity only when its producer is missing.
+        ...(pendingIdentity && !wine.producer ? { pendingIdentity: true } : {}),
+        ...(wine.uncheckedIdentity === true ? { unchecked: true } : {}),
         ...(draft ? { draft: true } : {}),
         // A producer the cross-field rules refused at mint time is NOT stored
         // on the row (the wine keys pending with producer ''), so the audit

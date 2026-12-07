@@ -676,6 +676,58 @@
   display: none;
 }
 
+/* Phone: the bar and its controls row take the room's width, so the lens
+   tabs are held to it and scroll sideways instead of running past the edge.
+   On a wider screen both keep the width of what is in them. */
+@media (max-width: 768px) {
+  .room-lens-bar {
+    width: calc(100% - 20px);
+  }
+
+  .room-lens-controls {
+    width: 100%;
+  }
+
+  .room-lens-segment {
+    /* Faded edges say the lenses scroll. Without scroll-driven animations
+       only the right edge fades, where the hidden lenses start out. */
+    --room-lens-fade-start: 0px;
+    --room-lens-fade-end: 1.5rem;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--room-lens-fade-start), #000 calc(100% - var(--room-lens-fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--room-lens-fade-start), #000 calc(100% - var(--room-lens-fade-end)), transparent);
+  }
+
+  /* Where the browser can tie an animation to scrolling, each edge fades only
+     while something is hidden behind it, and neither does when all the
+     lenses fit (the timeline is then inactive and both stay 0px). */
+  @supports (animation-timeline: scroll()) {
+    .room-lens-segment {
+      --room-lens-fade-end: 0px;
+      animation: room-lens-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+@property --room-lens-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --room-lens-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes room-lens-fade {
+  from { --room-lens-fade-start: 0px; --room-lens-fade-end: 1.5rem; }
+  10% { --room-lens-fade-start: 1.5rem; }
+  90% { --room-lens-fade-end: 1.5rem; }
+  to { --room-lens-fade-start: 1.5rem; --room-lens-fade-end: 0px; }
+}
+
 .room-lens-segment-btn {
   border: none;
   background: transparent;

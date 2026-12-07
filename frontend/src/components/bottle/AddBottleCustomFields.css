@@ -10,14 +10,14 @@
 }
 
 .abcf-intro {
+  font: var(--text-meta);
   margin: 0;
-  font-size: 0.82rem;
   color: var(--color-text-muted);
 }
 
 .abcf-known {
+  font: var(--text-meta);
   margin: 0;
-  font-size: 0.82rem;
   color: var(--color-text-muted);
 }
 
@@ -70,7 +70,7 @@
   flex: 0 0 auto;
   padding: 0.3rem 0.7rem;
   line-height: 1;
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
 }
 
 .abcf-row-opts {
@@ -86,7 +86,7 @@
 .abcf .abcf-type,
 .abcf .abcf-level,
 .abcf .abcf-unit {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   padding: 0.25rem 2.2rem 0.25rem 0.5rem;
   width: auto;
   max-width: 100%;
@@ -108,8 +108,8 @@
 }
 
 .abcf-add {
+  font: var(--text-ui);
   align-self: flex-start;
-  font-size: 0.85rem;
 }
 
 /* The row's controls stack rather than squeeze on a phone — a 3-across row

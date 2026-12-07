@@ -165,7 +165,8 @@
       "demo_disabled": "Demon är avstängd på den här servern.",
       "password_confirmation_required": "Ange lösenordet till ditt konto för att bekräfta.",
       "password_incorrect": "Lösenordet stämmer inte. Kontrollera det och försök igen.",
-      "rack_not_found": "Det här stället finns inte längre."
+      "rack_not_found": "Det här stället finns inte längre.",
+      "password_signup_disabled": "Registrering med lösenord är avstängd på den här servern."
     }
   },
   "auth": {
@@ -2791,7 +2792,8 @@
         "loadError": "Det gick inte att läsa in kön för fullständighet",
         "actionError": "Det gick inte att registrera det"
       },
-      "scanDuplicatesTitle": "Sök igenom vinregistret efter troliga dubbletter"
+      "scanDuplicatesTitle": "Sök igenom vinregistret efter troliga dubbletter",
+      "scanDuplicates": "Hitta dubbletter"
     },
     "images": {
       "title": "Admin: Bildgranskning",
@@ -2990,6 +2992,23 @@
         "dry": "Torr",
         "offdry": "Halvtorr",
         "sweet": "Söt"
+      },
+      "structure": {
+        "body": {
+          "light": "Lätt",
+          "medium": "Medelfyllig",
+          "full": "Fyllig"
+        },
+        "tannin": {
+          "low": "Låg tanninhalt",
+          "medium": "Medelhög tanninhalt",
+          "high": "Hög tanninhalt"
+        },
+        "acidity": {
+          "low": "Låg syra",
+          "medium": "Medelhög syra",
+          "high": "Hög syra"
+        }
       }
     }
   },
@@ -3503,7 +3522,9 @@
         "redo": "Gör om",
         "removeLink": "Ta bort länk",
         "underline": "Understruken",
-        "undo": "Ångra"
+        "undo": "Ångra",
+        "bulletList": "Punktlista",
+        "orderedList": "Numrerad lista"
       }
     },
     "searchResults_one": "{{count}} inlägg matchar ”{{query}}”",
@@ -5027,7 +5048,10 @@
     "networkError": "Nätverksfel",
     "failedUpdateStatus": "Kunde inte uppdatera status",
     "failedRemove": "Kunde inte ta bort posten",
-    "failedUpdate": "Kunde inte uppdatera"
+    "failedUpdate": "Kunde inte uppdatera",
+    "typeFilter": "Vintyp",
+    "typeAll": "Alla typer",
+    "noMatches": "Inga viner matchar din sökning eller den typ du valt"
   },
   "addToWishlist": {
     "title": "Lägg till i önskelistan",
@@ -6661,5 +6685,9 @@
       "sparkling": "Mousserande vin",
       "still": "Stilla vin"
     }
+  },
+  "grapeColor": {
+    "red": "Röd",
+    "white": "Vit"
   }
 }

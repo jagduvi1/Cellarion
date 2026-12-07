@@ -1,4 +1,5 @@
 const { isHostedCellarion } = require('../config/hostedInstance');
+const { siteBaseUrl } = require('../utils/siteUrl');
 const { MAIL_CONFIGURED, DEFAULT_FROM, deliver } = require('./mailTransport');
 
 // Every letter Cellarion sends is written here; services/mailTransport.js
@@ -1160,6 +1161,70 @@ async function sendAiCapAlertEmail(toEmail, alert) {
   });
 }
 
+/**
+ * Warn the site contact address that the SMTP password stops working soon
+ * (services/smtpPassExpiryJob, from SMTP_PASS_EXPIRES). Without a new key
+ * every email stops on that day, sign-up confirmation included.
+ *
+ * alert: { expires: 'YYYY-MM-DD', daysLeft (0 = today, negative = past), server: 'host:port' }
+ */
+async function sendSmtpPassExpiryEmail(toEmail, { expires, daysLeft, server }) {
+  if (!EMAIL_VERIFICATION_ENABLED) return;
+
+  const adminUrl = `${siteBaseUrl()}/super-admin`;
+  let subject;
+  if (daysLeft < 0) subject = `Cellarion email: the SMTP password expired on ${expires}`;
+  else if (daysLeft === 0) subject = `Cellarion email: the SMTP password expires today (${expires})`;
+  else if (daysLeft === 1) subject = `Cellarion email: the SMTP password expires tomorrow (${expires})`;
+  else subject = `Cellarion email: the SMTP password expires in ${daysLeft} days (${expires})`;
+  const summary = `The password this server uses to send email through ${server} stops working on ${expires}. `
+    + 'From then on no email goes out: no sign-up confirmations (a new member who signs up with a password cannot log in), '
+    + 'no password resets, no alerts. The only trace is a login error in the backend log.';
+  const steps = [
+    'Create a new password (API key) at your mail provider.',
+    "In the server's .env, put it in SMTP_PASS and its expiry date in SMTP_PASS_EXPIRES.",
+    'Recreate the backend container so it reads them (docker compose up -d backend).',
+    'Open SuperAdmin → Services: Email should say "Configured, login OK". Then delete the old key at the provider.',
+  ];
+  const footer = 'Sent 30, 14, 7, 3 and 1 day before the date, and on the day.';
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject,
+    text: [
+      subject,
+      '',
+      summary,
+      '',
+      'What to do:',
+      ...steps.map((s, i) => `${i + 1}. ${s}`),
+      '',
+      `SuperAdmin: ${adminUrl}`,
+      '',
+      footer,
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#2a2a2a;">
+        <p><strong>${escapeHtml(subject)}</strong></p>
+        <p>${escapeHtml(summary)}</p>
+        <p style="margin-bottom:0.25rem;">What to do:</p>
+        <ol style="margin-top:0;">${steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+        <p style="margin:2rem 0;">
+          <a href="${escapeHtml(adminUrl)}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Open SuperAdmin
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${escapeHtml(footer)}</p>
+      </div>
+    `,
+  });
+}
+
 // "1 December 2028" — the deletion date as the notices print it (UTC, so the
 // date in the email is the date the job uses).
 const longDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -1231,4 +1296,4 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
+module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };

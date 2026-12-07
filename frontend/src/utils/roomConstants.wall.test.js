@@ -51,6 +51,19 @@ describe('a wall rack scaled into the 3D room', () => {
     }
   });
 
+  it('lays every bottle where the flat drawing does, in its box: a pile looks the same in the room', () => {
+    for (const b of flat.wall.boxes) {
+      const s3 = box(b.key);
+      const scale = s3.w / b.width;
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      flat.slots.slice(b.start, b.start + b.capacity).forEach((s, i) => {
+        const p = scaled.positions[b.start + i];
+        expect(p.x - s3.cx).toBeCloseTo((s.cx - cx) * scale, 9);
+        expect(p.y - s3.cy).toBeCloseTo((cy - s.cy) * scale, 9);
+      });
+    }
+  });
+
   it('the top row of the flat drawing is the top of the room: an X above a diagonal', () => {
     expect(box('a').cy).toBeGreaterThan(box('c').cy);
     // A pile's first bottle lies lowest, in the room as in the drawing.

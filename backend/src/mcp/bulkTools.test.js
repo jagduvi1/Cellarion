@@ -82,8 +82,9 @@ describe('preview', () => {
     expect(body.data.plan[0].wine_id).toBe(oid('f'));
     expect(body.data.applyable).toBe(false); // blocked item present
     expect(bottleOps.addBottle).not.toHaveBeenCalled(); // nothing written
-    // matchOnly on every preview resolution
-    for (const call of findOrCreateWine.mock.calls) expect(call[2]).toEqual({ matchOnly: true });
+    // matchOnly on every preview resolution; with `unchecked` (this server
+    // reviews contributions) the caller's own waiting wine counts as a match
+    for (const call of findOrCreateWine.mock.calls) expect(call[2]).toEqual({ matchOnly: true, unchecked: true });
     // plan persisted for the apply step
     expect(McpActionLog.create.mock.calls[0][0].action).toBe('bulk_preview');
     // …and the preview itself is budgeted: ceil(3/4) = 1 slot, older unconsumed previews trimmed
@@ -247,6 +248,31 @@ describe('apply', () => {
     await tool('bulk_add').handler({ mode: 'apply', preview_id: oid('9') }, CTX);
     expect(submitUrls).toHaveBeenCalledTimes(1);
     expect(submitUrls).toHaveBeenCalledWith('/wines/fresh-wine');
+  });
+
+  // As add_bottle: a wine the batch creates waits for a curator's check where
+  // the server reviews contributions, and the answer counts those wines.
+  test('a wine the batch creates waits for a check: held at the mint, counted, audited as unchecked', async () => {
+    const { logAudit } = require('../services/audit');
+    McpActionLog.findOne.mockReturnValue(chain(freshPreview()));
+    McpActionLog.findOneAndUpdate.mockResolvedValue(freshPreview());
+    ownCellar();
+    WineDefinition.findById.mockReturnValue(chain({ _id: oid('f'), name: 'Known' }));
+    findOrCreateWine.mockResolvedValue({
+      wine: { _id: oid('e'), name: 'Fresh Wine', producer: 'P', pendingIdentity: true, uncheckedIdentity: true }, created: true, unchecked: true,
+    });
+    bottleOps.addBottle
+      .mockResolvedValueOnce({ bottle: { _id: new mongoose.Types.ObjectId(oid('1')) } })
+      .mockResolvedValueOnce({ bottle: { _id: new mongoose.Types.ObjectId(oid('2')) } });
+
+    const body = parse(await tool('bulk_add').handler({ mode: 'apply', preview_id: oid('9') }, CTX));
+    expect(findOrCreateWine.mock.calls[0][2]).toMatchObject({ unchecked: true, createdVia: 'mcp' });
+    expect(body.data.wines_created).toBe(1);
+    expect(body.data.wines_waiting_for_check).toBe(1);
+    expect(body.summary).toMatch(/1 waiting for a curator's check/);
+    const detail = logAudit.mock.calls.find((c) => c[1] === 'wine.create')[3];
+    expect(detail).toMatchObject({ via: 'mcp', bulk: true, unchecked: true });
+    expect(detail.pendingIdentity).toBeUndefined();
   });
 
   test('refuses: exhausted budget, non-applyable plan, used/expired/foreign preview', async () => {

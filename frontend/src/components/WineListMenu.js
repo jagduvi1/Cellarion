@@ -1,5 +1,6 @@
 import { GLASS_LABEL, LAST_BOTTLE_LABEL, bottleCountText } from '../utils/wineListSections';
 import './WineListMenu.css';
+import { DOT } from '../utils/dot';
 
 // Same palettes as the PDF generator (backend/src/services/wineListPdf.js)
 const COLOR_SCHEMES = {
@@ -74,7 +75,7 @@ function WineListMenu({ branding = {}, layout = {}, language = 'en', sections = 
                   const producerRegion = [wine.producer, wine.region].filter(Boolean).join(' — ');
                   // The count is present only when the list shows it.
                   const count = wine.bottleCount != null ? bottleCountText(wine.bottleCount, language) : '';
-                  const details = [producerRegion, grapes, count].filter(Boolean).join(' · ');
+                  const details = [producerRegion, grapes, count].filter(Boolean).join(DOT);
                   const priceText = renderPrice(wine);
                   return (
                     <li key={wine.key || j} className="wlm-wine">

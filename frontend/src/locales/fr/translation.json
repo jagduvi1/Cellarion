@@ -166,7 +166,8 @@
       "demo_disabled": "La démo est désactivée sur ce serveur.",
       "password_confirmation_required": "Saisissez le mot de passe de votre compte pour confirmer.",
       "password_incorrect": "Ce mot de passe n'est pas correct. Vérifiez-le et réessayez.",
-      "rack_not_found": "Ce casier n'existe plus."
+      "rack_not_found": "Ce casier n'existe plus.",
+      "password_signup_disabled": "L'inscription par mot de passe est désactivée sur ce serveur."
     }
   },
   "auth": {
@@ -2601,7 +2602,8 @@
       "reindexSearchTitle": "Reconstruire les index de recherche à partir de la base de données — nécessaire après la restauration d'une sauvegarde, ou dès que les résultats de recherche semblent obsolètes",
       "reindexDone": "Recherche réindexée ({{winesMs}} ms vins, {{bottlesMs}} ms bouteilles)",
       "reindexFailed": "Échec de la réindexation",
-      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins"
+      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins",
+      "scanDuplicates": "Trouver les doublons"
     },
     "images": {
       "title": "Admin : validation des images",
@@ -2806,6 +2808,23 @@
         "dry": "Sec",
         "offdry": "Demi-sec",
         "sweet": "Doux"
+      },
+      "structure": {
+        "body": {
+          "light": "Léger",
+          "medium": "Moyennement corsé",
+          "full": "Corsé"
+        },
+        "tannin": {
+          "low": "Peu tannique",
+          "medium": "Moyennement tannique",
+          "high": "Très tannique"
+        },
+        "acidity": {
+          "low": "Acidité faible",
+          "medium": "Acidité moyenne",
+          "high": "Acidité élevée"
+        }
       }
     }
   },
@@ -3343,7 +3362,9 @@
         "redo": "Rétablir",
         "removeLink": "Supprimer le lien",
         "underline": "Souligné",
-        "undo": "Annuler"
+        "undo": "Annuler",
+        "bulletList": "Liste à puces",
+        "orderedList": "Liste numérotée"
       }
     },
     "searchResults_one": "{{count}} article correspondant à « {{query}} »",
@@ -4773,7 +4794,10 @@
     "networkError": "Erreur réseau",
     "failedUpdateStatus": "Échec de la mise à jour du statut",
     "failedRemove": "Échec du retrait de l'élément",
-    "failedUpdate": "Échec de la mise à jour"
+    "failedUpdate": "Échec de la mise à jour",
+    "typeFilter": "Type de vin",
+    "typeAll": "Tous les types",
+    "noMatches": "Aucun vin ne correspond à votre recherche ou au type choisi"
   },
   "addToWishlist": {
     "title": "Ajouter à la liste d'envies",
@@ -6510,5 +6534,9 @@
       "sparkling": "Vin effervescent",
       "still": "Vin tranquille"
     }
+  },
+  "grapeColor": {
+    "red": "Rouge",
+    "white": "Blanc"
   }
 }

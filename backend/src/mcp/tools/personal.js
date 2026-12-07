@@ -18,7 +18,7 @@ const {
   parseNewItemFields, addWishlistItem, updateWishlistItem, removeWishlistItem,
   PRIORITIES, NOTES_MAX, VINTAGE_MAX,
 } = require('../../services/wishlistOps');
-const { resolveOrMintMcpWine } = require('../mintWine');
+const { resolveOrMintMcpWine, waitsForCheck, producerMissing } = require('../mintWine');
 const { NEW_WINE_SHAPE } = require('./write');
 
 // A foreign item is not_found here, as everywhere in MCP (never reveal that
@@ -93,7 +93,8 @@ registerTool({
     'Puts a wine the user wants to buy on their wishlist. Reference the wine by wine_id (from resolve_wine / ' +
     'search_registry) — or, only after resolve_wine returned no_match and the user confirmed the details, pass ' +
     'new_wine to add it to the registry (the same rules as add_bottle: producer kept out of the name; a wine without ' +
-    'a producer is filed for sommelier completion). A wine the user read about on a web page is fine: take name, ' +
+    'a producer is filed for sommelier completion; where the server checks new wines, a new wine waits for a ' +
+    'curator\'s check before other members see it). A wine the user read about on a web page is fine: take name, ' +
     'producer, country, type and grapes from the page, and pass the page as shop_url when it sells the wine. ' +
     'Confirm with the user first. One item per wine and vintage: the same wine and vintage still wanted is a conflict ' +
     'naming the existing wishlist_id. Reverse an add with remove_from_wishlist.',
@@ -126,7 +127,7 @@ registerTool({
       if (!isValidId(args.wine_id)) return fail('invalid_input', 'wine_id must be a 24-hex Mongo id.');
       // noDrafts: an item on an empty draft would be orphaned by its expiry (as on REST).
       wine = await findVisibleWine(args.wine_id, {
-        userId: ctx.user.id, roles: ctx.user.roles, select: '_id name pendingIdentity', lean: true, noDrafts: true,
+        userId: ctx.user.id, roles: ctx.user.roles, select: '_id name producer pendingIdentity uncheckedIdentity', lean: true, noDrafts: true,
       });
       if (!wine) return fail('not_found', 'No registry wine with that id. Use resolve_wine or search_registry.');
     } else {
@@ -143,20 +144,25 @@ registerTool({
       }
       return failFrom(added.error);
     }
-    // A response flag, not a gate. A wishlist wine is never a private draft
-    // (noDrafts on the wine_id path, draft:false on the mint), so a pending
-    // row here is one whose producer was missing.
-    const pendingIdentity = wine.pendingIdentity === true;
+    // Response flags, not gates. A wishlist wine is never a private draft
+    // (noDrafts on the wine_id path, draft:false on the mint); a pending row
+    // here lacks its producer or waits for a check (mcp/mintWine).
+    const pendingIdentity = producerMissing(wine);
+    const waitingForCheck = waitsForCheck(wine);
     const item = wishlistItemOut(added.item);
     return ok(
       `Added ${wine.name}${item.vintage ? ` ${item.vintage}` : ''} to the wishlist` +
-        (created ? (pendingIdentity ? ' (registry wine filed for sommelier completion — no producer)' : ' (new registry wine created)') : ''),
+        (created ? (pendingIdentity ? ' (registry wine filed for sommelier completion — no producer)' : waitingForCheck ? ' (new registry wine — other members see it once a curator has checked it)' : ' (new registry wine created)') : ''),
       {
         wishlist_item: item,
         wine_created: created,
         ...(pendingIdentity ? {
           wine_pending_identity: true,
           note: 'The wine could not be fully identified, so it is filed for sommelier completion: the item is on the wishlist, but the wine is invisible to other users until a curator finishes it.',
+        } : {}),
+        ...(waitingForCheck ? {
+          wine_waiting_for_check: true,
+          note: 'The wine waits for a curator\'s check before it joins the shared registry: the item is on the wishlist and the user sees the wine, but other members do not until a curator has checked it.',
         } : {}),
         undo: 'remove_from_wishlist takes it off again if it was a mistake',
       }

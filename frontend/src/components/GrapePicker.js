@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { grapeColorLabel } from '../utils/grapeColor';
 import './GrapePicker.css';
 
 /**
@@ -72,7 +73,7 @@ function GrapePicker({ grapes = [], selected = [], onChange, placeholder, noMatc
               onClick={() => add(g._id)}
             >
               {g.name}
-              {g.color && <em className="gpw-color"> {g.color}</em>}
+              {g.color && <em className="gpw-color"> {grapeColorLabel(t, g.color)}</em>}
             </button>
           ))
         )}

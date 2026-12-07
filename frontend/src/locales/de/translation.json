@@ -165,7 +165,8 @@
       "demo_disabled": "Die Demo ist auf diesem Server abgeschaltet.",
       "password_confirmation_required": "Gib zur Bestätigung das Passwort deines Kontos ein.",
       "password_incorrect": "Das Passwort stimmt nicht. Prüfe es und versuche es erneut.",
-      "rack_not_found": "Dieses Regal gibt es nicht mehr."
+      "rack_not_found": "Dieses Regal gibt es nicht mehr.",
+      "password_signup_disabled": "Die Registrierung mit Passwort ist auf diesem Server abgeschaltet."
     }
   },
   "auth": {
@@ -2504,7 +2505,8 @@
       "reindexSearchTitle": "Die Suchindizes aus der Datenbank neu aufbauen — nötig nach dem Wiederherstellen eines Backups oder wenn Suchergebnisse veraltet wirken",
       "reindexDone": "Suche neu indexiert ({{winesMs}} ms Weine, {{bottlesMs}} ms Flaschen)",
       "reindexFailed": "Neuindexierung fehlgeschlagen",
-      "scanDuplicatesTitle": "Das Weinregister nach wahrscheinlichen Duplikaten durchsuchen"
+      "scanDuplicatesTitle": "Das Weinregister nach wahrscheinlichen Duplikaten durchsuchen",
+      "scanDuplicates": "Duplikate finden"
     },
     "images": {
       "title": "Admin: Bildprüfung",
@@ -2701,6 +2703,23 @@
         "dry": "Trocken",
         "offdry": "Halbtrocken",
         "sweet": "Süß"
+      },
+      "structure": {
+        "body": {
+          "light": "Leichter Körper",
+          "medium": "Mittlerer Körper",
+          "full": "Kräftiger Körper"
+        },
+        "tannin": {
+          "low": "Wenig Tannin",
+          "medium": "Mittleres Tannin",
+          "high": "Viel Tannin"
+        },
+        "acidity": {
+          "low": "Niedrige Säure",
+          "medium": "Mittlere Säure",
+          "high": "Hohe Säure"
+        }
       }
     }
   },
@@ -3214,7 +3233,9 @@
         "redo": "Wiederholen",
         "removeLink": "Link entfernen",
         "underline": "Unterstrichen",
-        "undo": "Rückgängig"
+        "undo": "Rückgängig",
+        "bulletList": "Aufzählungsliste",
+        "orderedList": "Nummerierte Liste"
       }
     },
     "searchResults_one": "{{count}} Beitrag zu „{{query}}“",
@@ -3284,7 +3305,7 @@
     "underline": "Unterstrichen",
     "strike": "Durchgestrichen",
     "bulletList": "Aufzählungsliste",
-    "orderedList": "Numerierte Liste",
+    "orderedList": "Nummerierte Liste",
     "quote": "Zitat",
     "link": "Link",
     "linkUrl": "Link-URL (https:// oder mailto:)",
@@ -4616,7 +4637,10 @@
     "networkError": "Netzwerkfehler",
     "failedUpdateStatus": "Status konnte nicht aktualisiert werden",
     "failedRemove": "Eintrag konnte nicht entfernt werden",
-    "failedUpdate": "Aktualisierung fehlgeschlagen"
+    "failedUpdate": "Aktualisierung fehlgeschlagen",
+    "typeFilter": "Weintyp",
+    "typeAll": "Alle Typen",
+    "noMatches": "Keine Weine passen zu deiner Suche oder dem gewählten Typ"
   },
   "addToWishlist": {
     "title": "Zur Wunschliste hinzufügen",
@@ -6250,5 +6274,9 @@
       "sparkling": "Schaumwein",
       "still": "Stillwein"
     }
+  },
+  "grapeColor": {
+    "red": "Rot",
+    "white": "Weiß"
   }
 }

@@ -299,6 +299,51 @@ describe('add_bottle — private drafts (2026-09-12)', () => {
   });
 });
 
+// The same write token reaches REST POST /api/bottles, whose new wines wait
+// for a check (services/apiNewWines); an AI's new wines are held alike.
+describe('add_bottle — a new wine waits for a curator\'s check', () => {
+  const NEW = { name: 'Cuvée Lune', producer: 'Domaine Exemple', country: 'France', type: 'red' };
+  const add = async (wine) => {
+    ownCellar();
+    findOrCreateWine.mockResolvedValue({ wine: { _id: oid('f'), grapes: [], ...wine }, created: true });
+    bottleOps.addBottle.mockResolvedValue({ bottle: { _id: oid('d'), vintage: '2019', cellar: oid('c') } });
+    return parse(await tool('add_bottle').handler({ cellar_id: oid('c'), new_wine: NEW, vintage: '2019' }, CTX));
+  };
+  const createDetail = () => logAudit.mock.calls.find((c) => c[1] === 'wine.create')[3];
+
+  test('where the server reviews contributions the mint is held, and the answer says who sees the wine', async () => {
+    const body = await add({ name: NEW.name, producer: NEW.producer, pendingIdentity: true, uncheckedIdentity: true });
+    expect(findOrCreateWine.mock.calls[0][2]).toMatchObject({ unchecked: true, createdVia: 'mcp' });
+    expect(body.data.wine_waiting_for_check).toBe(true);
+    expect(body.data.note).toMatch(/other members do not until a curator has checked it/);
+    // Its producer is there: not the "could not be identified" case.
+    expect(body.data.wine_pending_identity).toBeUndefined();
+    expect(body.summary).toMatch(/other members see it once a curator has checked it/);
+    expect(createDetail()).toMatchObject({ via: 'mcp', unchecked: true });
+    expect(createDetail().pendingIdentity).toBeUndefined();
+  });
+
+  test('a held wine without a producer is the "filed for completion" case, and the audit says both', async () => {
+    const body = await add({ name: NEW.name, producer: '', pendingIdentity: true, uncheckedIdentity: true });
+    expect(body.data.wine_pending_identity).toBe(true);
+    expect(body.data.wine_waiting_for_check).toBeUndefined();
+    expect(createDetail()).toMatchObject({ pendingIdentity: true, unchecked: true });
+  });
+
+  test('a server that does not review contributions publishes the new wine as it is made', async () => {
+    const review = jest.spyOn(require('../config/contributionReview'), 'isOn').mockReturnValue(false);
+    try {
+      const body = await add({ name: NEW.name, producer: NEW.producer, slug: 'domaine-exemple-cuvee-lune' });
+      expect(findOrCreateWine.mock.calls[0][2]).toMatchObject({ unchecked: false });
+      expect(body.data.wine_waiting_for_check).toBeUndefined();
+      expect(body.summary).toMatch(/new registry wine created/);
+      expect(createDetail().unchecked).toBeUndefined();
+    } finally {
+      review.mockRestore();
+    }
+  });
+});
+
 // An MCP mint announces its public page to IndexNow like the REST mint does
 // (services/wineCommit.announceMintedWine). A pending row or a draft has no
 // public page, so it is never announced.

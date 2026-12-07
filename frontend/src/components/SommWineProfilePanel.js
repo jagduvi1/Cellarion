@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { updateSommWineProfile } from '../api/somm';
 import { structureLabels } from '../utils/structureLabels';
+import { DOT } from '../utils/dot';
 
 // Two decimals in the app's language ("0,87" in Bokmål), not the "0.87" toFixed
 // gives whatever the language.
@@ -122,7 +123,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
 
   if (!editing) {
     // The same labels the bottle and wine pages show (utils/structureLabels).
-    const descriptors = structureLabels(profile, t).join(' · ');
+    const descriptors = structureLabels(profile, t).join(DOT);
     return (
       <div className="somm-profile-panel">
         <div className="somm-profile-head">
@@ -151,7 +152,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
             {[
               profile.servingTempMin != null ? `${profile.servingTempMin}–${profile.servingTempMax} °C` : null,
               profile.needsAir ? t(`somm.profile.needsAirValue.${profile.needsAir}`) : null,
-            ].filter(Boolean).join(' · ')}
+            ].filter(Boolean).join(DOT)}
           </p>
         )}
       </div>

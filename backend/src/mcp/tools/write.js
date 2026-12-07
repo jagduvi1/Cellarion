@@ -24,7 +24,7 @@ const { addBottle, updateBottleFields, markArrived } = require('../../services/b
 const { parseExpectedArrival } = require('../../utils/onOrder');
 const { ORDERED_STATUS } = require('../../config/constants');
 const { findLotSiblings, pickLotFields, LOT_FIELDS, LOT_FIELDS_ON_REQUEST, LOT_LIMIT } = require('../../services/bottleLot');
-const { resolveOrMintMcpWine } = require('../mintWine');
+const { resolveOrMintMcpWine, waitsForCheck, producerMissing } = require('../mintWine');
 const { isValidId, isRealDay } = require('../../utils/validation');
 const { decorateGrapes } = require('../../utils/grapeDisplay');
 const { parseCurrency } = require('../../config/currencies');
@@ -111,6 +111,8 @@ registerTool({
     'PRIVATE DRAFT — visible only to them, editable with update_wine_draft without any review, published to the ' +
     'shared registry with publish_wine when the record is complete (an untouched draft holding bottles publishes ' +
     'by itself after 7 days). Prefer it when the user is still gathering the facts of a wine the registry does not know. ' +
+    'Where the server checks new wines, a new_wine (not a draft) waits for a curator\'s check: the user\'s bottle and ' +
+    'wine work at once, other members see the wine once it is checked (wine_waiting_for_check in the answer). ' +
     'on_order:true adds a bottle that is bought but not delivered yet (en primeur, a pre-order, a delivery on its way): it ' +
     'stays out of the cellar counts, racks and suggestions until mark_arrived; expected_arrival is its month (YYYY-MM, ' +
     'update_bottle changes it). One call adds one bottle — call it again for each further bottle of an order. ' +
@@ -242,11 +244,14 @@ registerTool({
     }
 
     const wineDraft = wineDoc.draft === true;
-    // A draft is pending by invariant; "pending identity" here keeps its own
-    // meaning — the producer was missing and a curator finishes the row.
-    const pendingIdentity = wineDoc.pendingIdentity === true && !wineDraft;
+    // "Pending identity" keeps its own meaning — the producer was missing and
+    // a curator finishes the row; a draft or a wine waiting for a check with
+    // its producer is not that (mcp/mintWine).
+    const pendingIdentity = producerMissing(wineDoc);
+    const waitingForCheck = waitsForCheck(wineDoc);
+    const placedAs = bottle.status === ORDERED_STATUS ? 'saved on order' : 'in the cellar';
     const envelope = {
-      summary: `Added ${wineDoc.name} ${bottle.vintage} to "${access.cellar.name}"${bottle.status === ORDERED_STATUS ? ' — on order, not in the cellar until it arrives (mark_arrived)' : ''}${wineDraft ? (wineCreated ? ' (private draft wine — only you can see it; publish_wine when the record is complete)' : ' (on your private draft wine)') : wineCreated ? (pendingIdentity ? ' (registry wine filed for sommelier completion — no producer)' : ' (new registry wine created)') : ''}`,
+      summary: `Added ${wineDoc.name} ${bottle.vintage} to "${access.cellar.name}"${bottle.status === ORDERED_STATUS ? ' — on order, not in the cellar until it arrives (mark_arrived)' : ''}${wineDraft ? (wineCreated ? ' (private draft wine — only you can see it; publish_wine when the record is complete)' : ' (on your private draft wine)') : wineCreated ? (pendingIdentity ? ' (registry wine filed for sommelier completion — no producer)' : waitingForCheck ? ' (new registry wine — other members see it once a curator has checked it)' : ' (new registry wine created)') : ''}`,
       data: {
         bottle_id: bottle._id,
         // Only a wine read by its id asked for the style; a wine this call
@@ -258,7 +263,12 @@ registerTool({
         // shared registry content until a curator completes the identity.
         ...(pendingIdentity ? {
           wine_pending_identity: true,
-          note: `The wine could not be fully identified, so it is filed for sommelier completion: the bottle is ${bottle.status === ORDERED_STATUS ? 'saved on order' : 'in the cellar'} and works normally, but the wine is invisible to other users until a curator finishes it.`,
+          note: `The wine could not be fully identified, so it is filed for sommelier completion: the bottle is ${placedAs} and works normally, but the wine is invisible to other users until a curator finishes it.`,
+        } : {}),
+        // Not an error and nothing for the user to do: say only who sees it.
+        ...(waitingForCheck ? {
+          wine_waiting_for_check: true,
+          note: `The wine waits for a curator's check before it joins the shared registry: the bottle is ${placedAs} and works normally, and the user sees the wine, but other members do not until a curator has checked it.`,
         } : {}),
         ...(wineDraft ? {
           wine_draft: true,
