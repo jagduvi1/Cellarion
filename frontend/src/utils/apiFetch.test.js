@@ -230,4 +230,54 @@ describe('createApiFetch', () => {
       vi.useRealTimers();
     }
   });
+
+  test('the header-wait timeout rejects with TimeoutError, not a plain AbortError', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation((url, init) => new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => reject(init.signal.reason));
+      }));
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+
+      const p = apiFetch('/api/cellars');
+      const assertion = expect(p).rejects.toMatchObject({ name: 'TimeoutError' });
+      await vi.advanceTimersByTimeAsync(120000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a caller's abort surfaces the caller's own reason", async () => {
+    const reason = new Error('user navigated away');
+    fetchMock.mockImplementation((url, init) => new Promise((_, reject) => {
+      init.signal.addEventListener('abort', () => reject(init.signal.reason));
+    }));
+    const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+    const caller = new AbortController();
+
+    const p = apiFetch('/api/cellars', { signal: caller.signal });
+    const assertion = expect(p).rejects.toBe(reason);
+    caller.abort(reason);
+    await assertion;
+  });
+
+  test("a caller's abort after the headers arrived still cancels the body read, with the caller's reason", async () => {
+    const reason = new DOMException('stop', 'AbortError');
+    fetchMock.mockImplementation((url, init) => Promise.resolve({
+      status: 200,
+      ok: true,
+      headers: { get: () => null },
+      text: () => new Promise((_, reject) => {
+        if (init.signal.aborted) reject(init.signal.reason);
+        else init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+      }),
+    }));
+    const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+    const caller = new AbortController();
+
+    const res = await apiFetch('/api/export', { signal: caller.signal });
+    caller.abort(reason); // mid-download cancel
+    await expect(res.text()).rejects.toBe(reason);
+  });
 });

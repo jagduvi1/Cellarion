@@ -38,10 +38,14 @@ export const SLOW_GET_MS = 6000;
 // mode). Safe even if it then lands: the queued copy carries the same
 // Idempotency-Key, so the server answers it with the stored result.
 export const SLOW_WRITE_MS = 8000;
-// Absolute cap on WAITING FOR RESPONSE HEADERS: 120 s for JSON calls.
-// Multipart uploads (photos, cellar imports, receipts) get the longer cap —
-// a phone uplink can take a while. Once headers arrive the timer is cleared:
-// reading the body (a multi-minute cellar-export ZIP) is not capped.
+// Absolute cap on WAITING FOR RESPONSE HEADERS for the calls that go through
+// fetchWithHeaderTimeout: direct sends (the offline queue's own replays), the
+// writes AuthContext does not route through withOffline, and the 401 retry.
+// 120 s for JSON calls; multipart uploads (photos, cellar imports, receipts)
+// get the longer cap — a phone uplink can take a while. Once headers arrive
+// the timer is cleared: reading the body (a multi-minute cellar-export ZIP)
+// is not capped. GETs and queueable writes that withOffline handles use plain
+// fetch and stay uncapped — capping those is a separate decision.
 export const API_TIMEOUT_MS = 120000;
 export const UPLOAD_TIMEOUT_MS = 300000;
 
@@ -49,21 +53,32 @@ export const UPLOAD_TIMEOUT_MS = 300000;
 // abort signal. Plain AbortController/setTimeout (no AbortSignal.timeout or
 // AbortSignal.any) so older browsers work too. The timer is cleared as soon
 // as fetch resolves — i.e. when the response HEADERS arrived — so slow body
-// downloads are never cut off.
+// downloads are never cut off. The caller's abort listener stays attached
+// after that (it is `once`): cancelling mid-download must still reject the
+// body read, with the caller's own reason. A timer abort rejects with a
+// TimeoutError, so callers can tell "timed out" apart from "cancelled".
 async function fetchWithHeaderTimeout(url, init, timeoutMs) {
   const controller = new AbortController();
   const callerSignal = init.signal;
-  const onCallerAbort = () => controller.abort();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onCallerAbort = () => controller.abort(callerSignal.reason);
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
+    timeoutMs,
+  );
   if (callerSignal) {
-    if (callerSignal.aborted) controller.abort();
+    if (callerSignal.aborted) controller.abort(callerSignal.reason);
     else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
   }
   try {
     return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    // fetch rejected: nothing left to cancel, drop the listener. On resolve
+    // the listener deliberately stays, so a caller abort during the body
+    // read still rejects it.
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+    throw err;
   } finally {
     clearTimeout(timer);
-    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
   }
 }
 
