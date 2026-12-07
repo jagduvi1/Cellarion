@@ -207,12 +207,11 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        {/* No Layout — the book prints as a clean document without app chrome */}
         <Route
           path="/cellars/:id/book"
           element={
             <ProtectedRoute>
-              <CellarBook />
+              <Layout><CellarBook /></Layout>
             </ProtectedRoute>
           }
         />

@@ -1,8 +1,8 @@
 /* ── Cellar Book — screen ─────────────────────────────────────────── */
+/* The layout's content area gives the padding, as on the other cellar tabs. */
 .cellar-book {
   max-width: 860px;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
   color: var(--color-text);
 }
 
