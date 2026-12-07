@@ -5,10 +5,10 @@
 }
 
 .discussion-detail__back {
+  font: var(--text-ui);
   display: inline-block;
   color: var(--color-text-muted);
   text-decoration: none;
-  font-size: 0.85rem;
   margin-bottom: 1.25rem;
 }
 
@@ -17,10 +17,10 @@
 }
 
 .discussion-detail__loading {
+  font: var(--text-meta);
   text-align: center;
   color: var(--color-text-muted);
   padding: 2rem 0;
-  font-size: 0.9rem;
 }
 
 /* ── Header (Original Post) ──
@@ -46,12 +46,11 @@
    self-evident from layout (it's the top post); the pill exists only to
    match the visual rhythm with the category badge beside it. */
 .discussion-detail__op-pill {
+  font: var(--text-badge);
   display: inline-block;
   padding: 0.1rem 0.5rem;
   background: var(--color-surface-hover);
   color: var(--color-text-muted);
-  font-size: 0.68rem;
-  font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   border-radius: var(--radius-full);
@@ -73,20 +72,16 @@
 
 .discussion-detail__title {
   margin: 0 0 0.5rem;
-  font-size: 1.625rem;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
   color: var(--color-text);
 }
 
 .discussion-detail__author-line {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 1.25rem;
   flex-wrap: wrap;
-  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
@@ -129,8 +124,7 @@
 }
 
 .discussion-detail__section-title {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
@@ -138,8 +132,8 @@
 }
 
 .discussion-detail__no-replies {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.9rem;
   padding: 1rem 0;
 }
 
@@ -163,21 +157,21 @@
 
 /* ── Quote preview above textarea ── */
 .discussion-detail__quote-preview {
+  font: var(--text-meta);
   border-left: 2px solid var(--color-border);
   background: var(--color-surface-hover);
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  font-size: 0.85rem;
 }
 
 .discussion-detail__quote-preview-header {
+  font: var(--text-caption);
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 0.25rem;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
 }
 
 .discussion-detail__quote-remove {
@@ -185,7 +179,7 @@
   border: none;
   color: var(--color-text-muted);
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: the × glyph of the remove button */
   padding: 0 0.25rem;
   line-height: 1;
 }
@@ -209,10 +203,10 @@
 }
 
 .discussion-detail__wine-picker-toggle summary {
+  font: var(--text-ui);
   list-style: none;
   cursor: pointer;
   display: inline-block;
-  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
@@ -241,10 +235,10 @@
 }
 
 .discussion-detail__locked-notice {
+  font: var(--text-meta);
   padding: 1rem 1.25rem;
   color: var(--color-text-muted);
   text-align: center;
-  font-size: 0.9rem;
   background: var(--color-surface-hover);
   border-radius: var(--radius-sm);
 }
@@ -258,15 +252,6 @@
   .discussion-detail__header {
     padding-bottom: 1.125rem;
     margin-bottom: 1rem;
-  }
-
-  .discussion-detail__title {
-    font-size: 1.375rem;
-    line-height: 1.3;
-  }
-
-  .discussion-detail__op-pill {
-    font-size: 0.66rem;
   }
 
   .discussion-detail__actions {

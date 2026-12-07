@@ -30,6 +30,7 @@
 }
 
 .reply-card__avatar {
+  font: var(--text-badge);
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -40,42 +41,40 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
-  font-size: 0.78rem;
   flex-shrink: 0;
 }
 
 .reply-card__author-name {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.9rem;
   color: var(--color-text);
   transition: color var(--transition-fast);
 }
 
 .reply-card__time {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 .reply-card__edited {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 .reply-card__quote {
+  font: var(--text-meta);
   margin: 0.5rem 0 0.75rem;
   padding: 0.5rem 0.85rem;
   border-left: 2px solid var(--color-border);
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
   line-height: 1.55;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .reply-card__quote-author {
+  font: var(--text-caption);
   font-weight: 600;
-  font-size: 0.78rem;
   margin-bottom: 0.2rem;
   color: var(--color-text-muted);
 }
@@ -132,13 +131,12 @@
 }
 
 .reply-card__action-btn {
+  font: var(--text-ui);
   background: none;
   border: none;
   color: var(--color-text-muted);
   cursor: pointer;
   padding: 0.2rem 0;
-  font-size: 0.78rem;
-  font-weight: 500;
   transition: color var(--transition-fast);
 }
 
@@ -161,14 +159,13 @@
 }
 
 .reply-card__body--deleted {
+  font: var(--text-meta);
   font-style: italic;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
 }
 
 .reply-card__deleted-badge {
-  font-size: 0.62rem;
-  font-weight: 600;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.05rem 0.35rem;
@@ -196,13 +193,13 @@
 }
 
 .reply-card__ban-option {
+  font: var(--text-ui);
   display: block;
   width: 100%;
   text-align: left;
   background: none;
   border: none;
   padding: 0.4rem 0.85rem;
-  font-size: 0.82rem;
   cursor: pointer;
   color: var(--color-text);
 }
@@ -228,11 +225,7 @@
 
   .reply-card .reply-card__action-btn {
     padding: 0.4rem 0;
-    font-size: 0.85rem;
     min-height: 1.8rem;
   }
 
-  .reply-card__quote {
-    font-size: 0.82rem;
   }
-}

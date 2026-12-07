@@ -14,13 +14,10 @@
 
 .discussions-feed-widget__header h2 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .discussions-feed-widget__see-all {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-primary);
   text-decoration: none;
 }
@@ -61,13 +58,13 @@
 }
 
 .discussions-feed-widget__title {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.95rem;
   color: var(--color-text);
   line-height: 1.4;
 }
 
 .discussions-feed-widget__meta {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }

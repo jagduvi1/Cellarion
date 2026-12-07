@@ -15,8 +15,8 @@
 }
 
 .community-cta__message {
+  font: var(--text-body);
   margin: 0;
-  font-size: 0.95rem;
   color: var(--color-text, inherit);
 }
 

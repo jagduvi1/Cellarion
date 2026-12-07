@@ -15,7 +15,6 @@
 
 .wine-discussions-panel__header h2 {
   margin: 0;
-  font-size: 1.25rem;
 }
 
 .wine-discussions-panel__list {
@@ -30,7 +29,7 @@
 }
 
 .wine-discussions-panel__more {
-  font-size: 0.95rem;
+  font: var(--text-ui);
   color: var(--color-primary, inherit);
   text-decoration: none;
 }

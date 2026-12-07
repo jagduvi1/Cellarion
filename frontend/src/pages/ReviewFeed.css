@@ -20,14 +20,14 @@
 }
 
 .review-feed__section-tab {
+  font: var(--text-ui);
+  font-weight: 600;
   flex: 1;
   text-align: center;
   text-decoration: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
   padding: 0.6rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
   color: var(--color-text-secondary);
   transition: color 0.15s, border-color 0.15s;
 }
@@ -60,20 +60,20 @@
 }
 
 .review-feed__search-header {
+  font: var(--text-meta);
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 0.5rem;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 
 .review-feed__search-clear {
+  font: var(--text-ui);
   background: none;
   border: none;
   color: var(--color-primary);
   cursor: pointer;
-  font-size: 0.85rem;
   padding: 0;
 }
 
@@ -82,8 +82,8 @@
 }
 
 .review-feed__search-empty {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
   margin: 0.5rem 0 0;
 }
 
@@ -119,6 +119,8 @@
 }
 
 .review-feed__user-avatar {
+  font: var(--text-ui);
+  font-weight: 600;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -127,8 +129,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
-  font-size: 0.95rem;
   flex-shrink: 0;
 }
 
@@ -146,7 +146,7 @@
 }
 
 .review-feed__user-reviews {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
 }
 
@@ -159,14 +159,13 @@
 }
 
 .review-feed__tab {
+  font: var(--text-ui);
   flex: 1;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
   padding: 0.6rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 500;
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
