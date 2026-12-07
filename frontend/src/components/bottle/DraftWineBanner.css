@@ -16,7 +16,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 .draft-wine-banner-text strong {
@@ -24,7 +24,7 @@
 }
 
 .draft-wine-banner-link {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   align-self: flex-start;
 }
 
