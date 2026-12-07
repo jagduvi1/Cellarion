@@ -118,7 +118,9 @@ export function friendlyError(err, t) {
   if (err instanceof SyntaxError) {
     return t('errors.serverUnavailable', 'Cellarion could not answer just now. Try again in a moment.');
   }
-  if (NETWORK_FAILURE.test(String(err?.message || ''))) {
+  // A request the fetch wrapper gave up waiting for (utils/apiFetch.js ends it
+  // with a TimeoutError) is, for the person, the same as no connection.
+  if (err?.name === 'TimeoutError' || NETWORK_FAILURE.test(String(err?.message || ''))) {
     return t('errors.network', 'Cellarion could not be reached. Check your connection and try again.');
   }
   // One of the app's own (`new Error(t('…'))`) already says what happened. A
