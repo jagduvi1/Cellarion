@@ -150,6 +150,7 @@
       "verification_token_invalid": "This confirmation link is invalid or has expired. Ask for a new confirmation email.",
       "reset_token_invalid": "This reset link is invalid or has expired. Ask for a new one from the login page.",
       "demo_disabled": "The demo is switched off on this server.",
+      "password_signup_disabled": "Password sign-up is disabled on this server.",
       "wishlist_shop_url_invalid": "The shop link must be a web address, such as https://shop.example/wine.",
       "bridge_not_connected": "This install is not connected to the shared registry.",
       "contribution_wine_ids_invalid": "Choose between 1 and {{max}} wines to offer.",
@@ -2935,6 +2936,7 @@
         "loadError": "Failed to load the completeness queue",
         "actionError": "Failed to record that"
       },
+      "scanDuplicates": "Find duplicates",
       "scanDuplicatesTitle": "Scan the wine registry for likely duplicates"
     },
     "images": {
@@ -3164,9 +3166,22 @@
         "offdry": "Off-dry",
         "sweet": "Sweet"
       },
-      "descriptor": {
-        "tannin": "{{value}} tannin",
-        "acidity": "{{value}} acidity"
+      "structure": {
+        "body": {
+          "light": "Light-bodied",
+          "medium": "Medium-bodied",
+          "full": "Full-bodied"
+        },
+        "tannin": {
+          "low": "Low tannin",
+          "medium": "Medium tannin",
+          "high": "High tannin"
+        },
+        "acidity": {
+          "low": "Low acidity",
+          "medium": "Medium acidity",
+          "high": "High acidity"
+        }
       }
     }
   },
@@ -3678,6 +3693,8 @@
         "underline": "Underline",
         "heading2": "Heading 2",
         "heading3": "Heading 3",
+        "bulletList": "Bullet list",
+        "orderedList": "Numbered list",
         "quote": "Quote",
         "addLink": "Add link",
         "removeLink": "Remove link",
@@ -5217,6 +5234,8 @@
     "tabBought": "Bought",
     "tabAll": "All",
     "searchPlaceholder": "Search wines...",
+    "typeFilter": "Wine type",
+    "typeAll": "All types",
     "sortNewest": "Newest first",
     "sortOldest": "Oldest first",
     "sortName": "By name",
@@ -5225,6 +5244,7 @@
     "emptyWanted": "No wines on your wishlist yet",
     "emptyBought": "No bought wines yet",
     "emptyAll": "Your wishlist is empty",
+    "noMatches": "No wines match your search or the type you picked",
     "addFirstWine": "Add your first wine",
     "wineCount_one": "{{count}} wine",
     "wineCount_other": "{{count}} wines",
@@ -5968,6 +5988,10 @@
   "followButton": {
     "follow": "Follow",
     "following": "Following"
+  },
+  "grapeColor": {
+    "red": "Red",
+    "white": "White"
   },
   "grapePicker": {
     "removeGrape": "Remove {{name}}",

@@ -440,12 +440,16 @@
   text-overflow: ellipsis;
 }
 
+/* The vintage takes this font, the producer's size and colour. Without it the
+   vintage inherited the body text and stood larger than the wine name. */
 .bottle-grid-meta {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   flex-wrap: wrap;
   margin-top: 0.1rem;
+  font: var(--text-caption);
+  color: var(--color-text-secondary);
 }
 
 .bottle-grid-region {

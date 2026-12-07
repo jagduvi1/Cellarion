@@ -3,6 +3,10 @@ const mongoose = require('mongoose');
 const { requireAuth } = require('../middleware/auth');
 const WishlistItem = require('../models/WishlistItem');
 const { escapeRegex } = require('../utils/sanitize');
+const asyncHandler = require('../utils/asyncHandler');
+const { parsePagination } = require('../utils/pagination');
+const { coerceStringQuery } = require('../utils/validation');
+const { WINE_TYPES } = require('../services/wineProfileOps');
 // Mint-at-commit for the POST route's `newWine` branch (shared with POST
 // /api/bottles) — findOrCreateWine itself is lazy-required inside the service.
 const { resolveOrMintWine } = require('../services/wineCommit');
@@ -18,160 +22,172 @@ const router = express.Router();
 // All wishlist routes require authentication
 router.use(requireAuth);
 
+// The type filter's values: the wine types, plus 'other' for a drink that is
+// not wine. As on the cellar page (services/bottleSearch), a non-wine drink is
+// Other and never the type it was typed with — the list's type pill says the
+// same (frontend utils/wineColour wineTypeLabel).
+const TYPE_FILTERS = [...WINE_TYPES, 'other'];
+const typeMatch = (type) => (type === 'other'
+  ? { 'wineDefinition.nonWine': true }
+  : { 'wineDefinition.type': type, 'wineDefinition.nonWine': { $ne: true } });
+
+// What the search box reads: the wine's own names, its place and grapes, and
+// what the member wrote on the item. The country and region are matched by
+// the stored (English) name, which is the name the list shows.
+const SEARCH_FIELDS = [
+  'wineDefinition.name', 'wineDefinition.producer',
+  'wineDefinition.country.name', 'wineDefinition.region.name', 'wineDefinition.grapes.name',
+  'notes', 'shopUrl',
+];
+
 /**
  * GET /api/wishlist
  * List the authenticated user's wishlist items.
  * Query params:
  *   status  – 'wanted' | 'bought' | 'all' (default: 'all')
+ *   type    – one of TYPE_FILTERS (default: every type)
  *   sort    – 'newest' | 'oldest' | 'name' | 'priority' (default: 'newest')
- *   search  – free-text filter on wine name / producer
+ *   search  – case-insensitive text in any of SEARCH_FIELDS
  *   limit   – pagination limit (max 100, default 50)
  *   skip    – pagination offset
  */
-router.get('/', async (req, res) => {
-  try {
-    const { status, sort = 'newest', search, limit: rawLimit, skip: rawSkip } = req.query;
+router.get('/', asyncHandler(async (req, res) => {
+  const { status, sort = 'newest' } = req.query;
+  const search = coerceStringQuery(req.query.search).trim();
+  const type = coerceStringQuery(req.query.type);
 
-    const filter = { user: new mongoose.Types.ObjectId(req.user.id) };
-    if (status && status !== 'all') {
-      if (!['wanted', 'bought'].includes(status)) {
-        return res.status(400).json({ error: 'Invalid status filter' });
+  const filter = { user: new mongoose.Types.ObjectId(req.user.id) };
+  if (status && status !== 'all') {
+    if (!['wanted', 'bought'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status filter' });
+    }
+    filter.status = status;
+  }
+  if (type && !TYPE_FILTERS.includes(type)) {
+    return res.status(400).json({ error: 'Invalid type filter' });
+  }
+
+  const { limit, offset: skip } = parsePagination(req.query, { limit: 50, maxLimit: 100 });
+
+  // Build the aggregation so we can filter on populated wine fields
+  const pipeline = [
+    { $match: filter },
+    // Populate wineDefinition
+    {
+      $lookup: {
+        from: 'winedefinitions',
+        localField: 'wineDefinition',
+        foreignField: '_id',
+        as: 'wineDefinition'
       }
-      filter.status = status;
-    }
+    },
+    { $unwind: '$wineDefinition' },
+    // Populate country
+    {
+      $lookup: {
+        from: 'countries',
+        localField: 'wineDefinition.country',
+        foreignField: '_id',
+        as: 'wineDefinition.country'
+      }
+    },
+    {
+      $unwind: {
+        path: '$wineDefinition.country',
+        preserveNullAndEmptyArrays: true
+      }
+    },
+    // Populate region
+    {
+      $lookup: {
+        from: 'regions',
+        localField: 'wineDefinition.region',
+        foreignField: '_id',
+        as: 'wineDefinition.region'
+      }
+    },
+    {
+      $unwind: {
+        path: '$wineDefinition.region',
+        preserveNullAndEmptyArrays: true
+      }
+    },
+    // Populate grapes
+    {
+      $lookup: {
+        from: 'grapes',
+        localField: 'wineDefinition.grapes',
+        foreignField: '_id',
+        as: 'wineDefinition.grapes'
+      }
+    },
+    // Same rule as the populates below: the list endpoint returns the whole
+    // registry document, so it drops every member-hidden field
+    // (config/constants). None of these is ever part of a wishlist answer:
+    // createdBy and contribution name the contributing member, normalizedKey
+    // carries a pending row's creator id verbatim, and the scan pointers and
+    // front/back disagreements are CURATION evidence. The sweetness style
+    // goes too: a $lookup ignores the model's select: false, and this list
+    // does not send it in its outgoing shape.
+    { $unset: [...MEMBER_WINE_HIDDEN_FIELDS, 'sweetnessStyle'].map((f) => `wineDefinition.${f}`) }
+  ];
 
-    const limit = Math.min(Math.max(parseInt(rawLimit, 10) || 50, 1), 100);
-    const skip  = Math.max(parseInt(rawSkip, 10) || 0, 0);
+  if (type) pipeline.push({ $match: typeMatch(type) });
+  if (search) {
+    const escaped = escapeRegex(search);
+    pipeline.push({
+      $match: { $or: SEARCH_FIELDS.map((field) => ({ [field]: { $regex: escaped, $options: 'i' } })) },
+    });
+  }
 
-    // Build the aggregation so we can filter on populated wine fields
-    const pipeline = [
-      { $match: filter },
-      // Populate wineDefinition
-      {
-        $lookup: {
-          from: 'winedefinitions',
-          localField: 'wineDefinition',
-          foreignField: '_id',
-          as: 'wineDefinition'
-        }
-      },
-      { $unwind: '$wineDefinition' },
-      // Populate country
-      {
-        $lookup: {
-          from: 'countries',
-          localField: 'wineDefinition.country',
-          foreignField: '_id',
-          as: 'wineDefinition.country'
-        }
-      },
-      {
-        $unwind: {
-          path: '$wineDefinition.country',
-          preserveNullAndEmptyArrays: true
-        }
-      },
-      // Populate region
-      {
-        $lookup: {
-          from: 'regions',
-          localField: 'wineDefinition.region',
-          foreignField: '_id',
-          as: 'wineDefinition.region'
-        }
-      },
-      {
-        $unwind: {
-          path: '$wineDefinition.region',
-          preserveNullAndEmptyArrays: true
-        }
-      },
-      // Populate grapes
-      {
-        $lookup: {
-          from: 'grapes',
-          localField: 'wineDefinition.grapes',
-          foreignField: '_id',
-          as: 'wineDefinition.grapes'
-        }
-      },
-      // Same rule as the populates below: the list endpoint returns the whole
-      // registry document, so it drops every member-hidden field
-      // (config/constants). None of these is ever part of a wishlist answer:
-      // createdBy and contribution name the contributing member, normalizedKey
-      // carries a pending row's creator id verbatim, and the scan pointers and
-      // front/back disagreements are CURATION evidence. The sweetness style
-      // goes too: a $lookup ignores the model's select: false, and this list
-      // does not send it in its outgoing shape.
-      { $unset: [...MEMBER_WINE_HIDDEN_FIELDS, 'sweetnessStyle'].map((f) => `wineDefinition.${f}`) }
-    ];
-
-    // Free-text search on wine name or producer. Guard the type: an object/array
-    // query param (?search[$gt]=) would otherwise throw on .trim() → 500.
-    if (typeof search === 'string' && search.trim()) {
-      const escaped = escapeRegex(search.trim());
+  // Sort
+  let sortStage;
+  switch (sort) {
+    case 'oldest':
+      sortStage = { createdAt: 1 };
+      break;
+    case 'name':
+      sortStage = { 'wineDefinition.name': 1, createdAt: -1 };
+      break;
+    case 'priority': {
+      // high > medium > low
       pipeline.push({
-        $match: {
-          $or: [
-            { 'wineDefinition.name': { $regex: escaped, $options: 'i' } },
-            { 'wineDefinition.producer': { $regex: escaped, $options: 'i' } }
-          ]
-        }
-      });
-    }
-
-    // Sort
-    let sortStage;
-    switch (sort) {
-      case 'oldest':
-        sortStage = { createdAt: 1 };
-        break;
-      case 'name':
-        sortStage = { 'wineDefinition.name': 1, createdAt: -1 };
-        break;
-      case 'priority': {
-        // high > medium > low
-        pipeline.push({
-          $addFields: {
-            _priorityOrder: {
-              $switch: {
-                branches: [
-                  { case: { $eq: ['$priority', 'high'] }, then: 0 },
-                  { case: { $eq: ['$priority', 'medium'] }, then: 1 },
-                  { case: { $eq: ['$priority', 'low'] }, then: 2 }
-                ],
-                default: 1
-              }
+        $addFields: {
+          _priorityOrder: {
+            $switch: {
+              branches: [
+                { case: { $eq: ['$priority', 'high'] }, then: 0 },
+                { case: { $eq: ['$priority', 'medium'] }, then: 1 },
+                { case: { $eq: ['$priority', 'low'] }, then: 2 }
+              ],
+              default: 1
             }
           }
-        });
-        sortStage = { _priorityOrder: 1, createdAt: -1 };
-        break;
-      }
-      default: // newest
-        sortStage = { createdAt: -1 };
+        }
+      });
+      sortStage = { _priorityOrder: 1, createdAt: -1 };
+      break;
     }
-
-    pipeline.push({ $sort: sortStage });
-
-    // Count before pagination
-    const countPipeline = [...pipeline, { $count: 'total' }];
-    const [countResult] = await WishlistItem.aggregate(countPipeline);
-    const total = countResult?.total || 0;
-
-    pipeline.push({ $skip: skip }, { $limit: limit });
-
-    // Remove internal sort field
-    pipeline.push({ $project: { _priorityOrder: 0 } });
-
-    const items = await WishlistItem.aggregate(pipeline);
-
-    res.json({ items, total, limit, skip });
-  } catch (err) {
-    console.error('[wishlist] GET / error:', err);
-    res.status(500).json({ error: 'Failed to fetch wishlist' });
+    default: // newest
+      sortStage = { createdAt: -1 };
   }
-});
+
+  pipeline.push({ $sort: sortStage });
+
+  // Count before pagination
+  const countPipeline = [...pipeline, { $count: 'total' }];
+  const [countResult] = await WishlistItem.aggregate(countPipeline);
+  const total = countResult?.total || 0;
+
+  pipeline.push({ $skip: skip }, { $limit: limit });
+
+  // Remove internal sort field
+  pipeline.push({ $project: { _priorityOrder: 0 } });
+
+  const items = await WishlistItem.aggregate(pipeline);
+
+  res.json({ items, total, limit, skip });
+}));
 
 // The item's own work — field checks, the duplicate check, the write, the
 // audit row — is services/wishlistOps, the same body the MCP wishlist tools

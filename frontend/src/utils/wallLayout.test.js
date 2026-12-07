@@ -9,7 +9,9 @@
  * wrong bin. So both run the same cases file, the counting halves are
  * compared on walls made up here, and the drawing is held to the two things
  * the position contract promises: a box's slots lie inside that box, and a
- * pile's slots lie inside their own section, the lowest one first.
+ * pile's slots lie inside their own section, the lowest one first. A pile
+ * built for fewer bottles than its box has room for is also held to looking
+ * tidy: its last row lies in the middle, mirrored where the section is.
  */
 import { describe, test, expect } from 'vitest';
 import backendWall from '../../../backend/src/utils/wallGeometry.js';
@@ -224,6 +226,195 @@ describe('where the slots of a wall are drawn', () => {
     // utils/wallLayout.js keeps its own copy of these two numbers.
     expect(SLOT_RADIUS).toBe(20);
     expect(CELL_SIZE).toBe(48);
+  });
+});
+
+describe('the places a pile box shows', () => {
+  // utils/wallLayout.js keeps these inside: a pile's centre-to-centre pitch,
+  // the height between its rows, and how far a slot's centre keeps from
+  // every plank.
+  const PITCH = 44;
+  const ROW_H = PITCH * Math.sqrt(3) / 2;
+  const CLEAR = SLOT_RADIUS + 4;
+  const EPS = 1e-6;
+
+  // The areas a pile box's planks make, in the contract's order.
+  const sectionsOf = (box) => {
+    const x0 = box.x + box.inset, y0 = box.y + box.inset;
+    const x1 = box.x + box.width - box.inset, y1 = box.y + box.height - box.inset;
+    const TL = [x0, y0], TR = [x1, y0], BR = [x1, y1], BL = [x0, y1], C = [(x0 + x1) / 2, (y0 + y1) / 2];
+    if (box.kind === 'x') return [[TL, TR, C], [TL, C, BL], [TR, BR, C], [BL, C, BR]];
+    if (box.kind === 'slash') return [[TL, TR, BL], [BL, TR, BR]];
+    if (box.kind === 'backslash') return [[TL, TR, BR], [TL, BR, BL]];
+    return [[TL, TR, BR, BL]];
+  };
+  // How far a point lies inside a convex area: its distance to the nearest edge, negative outside.
+  const depthIn = (poly, x, y) => {
+    const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+    const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+    return Math.min(...poly.map((a, i) => {
+      const b = poly[(i + 1) % poly.length];
+      const nx = -(b[1] - a[1]), ny = b[0] - a[0], len = Math.hypot(nx, ny);
+      const side = (px, py) => (nx * (px - a[0]) + ny * (py - a[1])) / len;
+      return side(cx, cy) >= 0 ? side(x, y) : -side(x, y);
+    }));
+  };
+  // The piles of every pile box of a wall: { box, section, poly, places }.
+  const pilesOf = (rows, cols, boxes) => {
+    const layout = wallLayout(rows, cols, { boxes });
+    return layout.wall.boxes.filter((b) => PILE_SECTIONS[b.kind]).flatMap((box) => {
+      const per = box.capacity / PILE_SECTIONS[box.kind];
+      return sectionsOf(box).map((poly, section) => ({
+        box, section, poly, places: layout.slots.slice(box.start + section * per, box.start + (section + 1) * per),
+      }));
+    });
+  };
+  const axisOf = (box) => box.x + box.width / 2;
+  const mirrored = (a, b, axis) => a.length === b.length
+    && a.every((p) => b.some((q) => Math.abs(q.cx - (2 * axis - p.cx)) < EPS && Math.abs(q.cy - p.cy) < EPS));
+  const unpaired = (places, axis) => places.filter((p) => !places.some((q) => Math.abs(q.cx - (2 * axis - p.cx)) < EPS
+    && Math.abs(q.cy - p.cy) < EPS));
+  // No bottle fits anywhere below the line y in this area.
+  const nothingBelow = (poly, box, y) => {
+    for (let x = box.x; x <= box.x + box.width; x += 0.5) if (depthIn(poly, x, y + 0.5) >= CLEAR) return false;
+    return true;
+  };
+  // The same box with every pile size from 1 up, in a wall whose cell a
+  // large bin sets, and alone at the cell its own size asks for.
+  const upTo = (most) => Array.from({ length: most }, (_, i) => i + 1);
+  const walls = (kind, perSection) => [
+    [1, 2, [{ x: 0, y: 0, w: 1, h: 1, kind, perSection }, { x: 1, y: 0, w: 1, h: 1, kind: 'bin', perSection: 60 }]],
+    [1, 1, [{ x: 0, y: 0, w: 1, h: 1, kind, perSection }]],
+  ];
+
+  test('every place lies in its own section, clear of every plank, and no two overlap', () => {
+    for (const kind of ['x', 'slash', 'backslash', 'bin']) {
+      for (const n of upTo(30)) {
+        for (const [rows, cols, boxes] of walls(kind, n)) {
+          for (const { poly, places } of pilesOf(rows, cols, boxes)) {
+            for (const p of places) expect(depthIn(poly, p.cx, p.cy)).toBeGreaterThanOrEqual(CLEAR - EPS);
+          }
+          expect(minSlotDistance(wallLayout(rows, cols, { boxes }).slots)).toBeGreaterThanOrEqual(2 * SLOT_RADIUS);
+        }
+      }
+    }
+  });
+
+  test('a pile is laid from its lowest line up, every bottle resting in the dips of the row beneath or on a plank', () => {
+    for (const kind of ['x', 'slash', 'backslash', 'bin']) {
+      for (const n of upTo(30)) {
+        for (const [rows, cols, boxes] of walls(kind, n)) {
+          pilesOf(rows, cols, boxes).filter((p) => p.box.kind === kind).forEach(({ box, poly, places }) => {
+            // Slot 1 lies on the lowest line, and no slot lies lower than the one before it.
+            expect(nothingBelow(poly, box, places[0].cy)).toBe(true);
+            for (let j = 1; j < places.length; j++) expect(places[j].cy).toBeLessThanOrEqual(places[j - 1].cy + EPS);
+            for (const p of places.filter((q) => q.cy < places[0].cy - EPS)) {
+              for (const dx of [-PITCH / 2, PITCH / 2]) {
+                const x = p.cx + dx, y = p.cy + ROW_H;
+                const held = places.some((q) => Math.abs(q.cx - x) < EPS && Math.abs(q.cy - y) < EPS);
+                // A dip with no bottle in it must be a place no bottle fits: the plank is there.
+                expect(held || depthIn(poly, x, y) < CLEAR - EPS).toBe(true);
+              }
+            }
+          });
+        }
+      }
+    }
+  });
+
+  test('the top and bottom piles of an X and an open bin are their own mirror image, but for one bottle at most, in the top row', () => {
+    let symmetric = 0, checked = 0;
+    for (const kind of ['x', 'bin']) {
+      for (const n of upTo(40)) {
+        for (const [rows, cols, boxes] of walls(kind, n)) {
+          for (const { box, section, places } of pilesOf(rows, cols, boxes)) {
+            if (box.kind !== kind || (kind === 'x' && (section === 1 || section === 2))) continue;
+            checked += 1;
+            const odd = unpaired(places, axisOf(box));
+            expect(odd.length).toBeLessThanOrEqual(1);
+            if (odd.length === 0) { symmetric += 1; continue; }
+            // What no layout can mend: an odd bottle over a row that has no
+            // middle dip. It lies in the top row, half a place or more off the middle.
+            expect(odd[0].cy).toBeCloseTo(Math.min(...places.map((p) => p.cy)), 6);
+            expect(Math.abs(odd[0].cx - axisOf(box))).toBeGreaterThanOrEqual(PITCH / 2 - EPS);
+          }
+        }
+      }
+    }
+    // Most sizes come out exactly mirrored.
+    expect(symmetric / checked).toBeGreaterThan(0.8);
+  });
+
+  test("an X's left and right piles mirror each other, and a slash box mirrors a backslash box", () => {
+    for (const n of upTo(40)) {
+      for (const [rows, cols, boxes] of walls('x', n)) {
+        const [, left, right] = pilesOf(rows, cols, boxes);
+        expect(mirrored(left.places, right.places, axisOf(left.box))).toBe(true);
+      }
+    }
+    for (const n of upTo(40)) {
+      const boxes = [
+        { x: 0, y: 0, w: 1, h: 1, kind: 'slash', perSection: n },
+        { x: 1, y: 0, w: 1, h: 1, kind: 'backslash', perSection: n },
+        { x: 2, y: 0, w: 1, h: 1, kind: 'bin', perSection: 60 },
+      ];
+      const piles = pilesOf(1, 3, boxes);
+      for (const section of [0, 1]) {
+        const slash = piles.find((p) => p.box.kind === 'slash' && p.section === section);
+        const back = piles.find((p) => p.box.kind === 'backslash' && p.section === section);
+        // Moved onto the slash box, the backslash box's places mirror about the slash box's centre line.
+        const shift = back.box.x - slash.box.x;
+        const moved = back.places.map((p) => ({ cx: p.cx - shift, cy: p.cy }));
+        expect(mirrored(slash.places, moved, axisOf(slash.box))).toBe(true);
+      }
+    }
+  });
+
+  describe('in a wall whose fullest box sets a cell with room to spare', () => {
+    const c = cases.find((k) => k.name.startsWith('piles built for fewer bottles'));
+    const piles = pilesOf(c.rows, c.cols, c.boxes);
+    const pileAt = (label, section) => piles.find((p) => p.box.label === label && p.section === section);
+    const rowsOf = (places) => [...new Set(places.map((p) => p.cy.toFixed(6)))].map((y) => places.filter((p) => p.cy.toFixed(6) === y));
+
+    test('a bottom row that is not full closes up around the middle of the floor', () => {
+      // An X of three a triangle at a cell made for ten: the bottom pile lies on the floor alone.
+      const { box, places } = pileAt('A1', 3);
+      expect(rowsOf(places)).toHaveLength(1);
+      expect(places.map((p) => p.cx - axisOf(box))).toEqual([-PITCH, 0, PITCH].map((v) => expect.closeTo(v, 6)));
+      // An open bin of five, the same.
+      const bin = pileAt('C2', 0);
+      expect(bin.places.map((p) => p.cx - axisOf(bin.box))).toEqual([-2, -1, 0, 1, 2].map((v) => expect.closeTo(v * PITCH, 6)));
+    });
+
+    test('an even number over a row with a middle dip leaves that dip free and lies half to each side', () => {
+      // An X of five: one bottle, two on it, and the last two either side of the free middle.
+      const { box, places } = pileAt('B1', 0);
+      const rowCounts = rowsOf(places).map((r) => r.length);
+      expect(rowCounts).toEqual([1, 2, 2]);
+      const top = rowsOf(places)[2].map((p) => p.cx - axisOf(box));
+      expect(top).toEqual([-PITCH, PITCH].map((v) => expect.closeTo(v, 6)));
+    });
+
+    test('a higher row that is not full takes the dips in its middle', () => {
+      // An X of ten a triangle: the top pile's fourth row takes four of its six dips, the middle four.
+      const { box, places } = pileAt('D1', 0);
+      const top = rowsOf(places).at(-1).map((p) => p.cx - axisOf(box));
+      expect(top).toEqual([-3, -1, 1, 3].map((v) => expect.closeTo(v * PITCH / 2, 6)));
+    });
+  });
+
+  test('an odd number over a row without a middle dip lays its odd bottle on the middle pair, in the row above', () => {
+    // An X of nine a triangle in a cell made for an X of twenty-five: 1, 2, 3,
+    // then three over a row of six dips: two in the middle and one on them.
+    const [top] = pilesOf(1, 2, [
+      { x: 0, y: 0, w: 1, h: 1, kind: 'x', perSection: 9 }, { x: 1, y: 0, w: 1, h: 1, kind: 'x', perSection: 25 },
+    ]);
+    const axis = axisOf(top.box);
+    expect(unpaired(top.places, axis)).toEqual([]);
+    const [a, b, peak] = top.places.slice(6);
+    expect([a.cx - axis, b.cx - axis]).toEqual([-PITCH / 2, PITCH / 2].map((v) => expect.closeTo(v, 6)));
+    expect(peak.cx).toBeCloseTo(axis, 6);
+    expect(peak.cy).toBeCloseTo(a.cy - ROW_H, 6);
   });
 });
 

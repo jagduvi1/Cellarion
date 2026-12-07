@@ -516,7 +516,7 @@
       "errorWrongPassword": "Votre mot de passe est incorrect.",
       "errorRateLimited": "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer.",
       "scope_write": "écriture",
-      "scopeDesc_write": "Écriture (agent IA) — permet à une IA connectée d'ajouter, de modifier et d'organiser des bouteilles via MCP. C'est la portée la plus large ; ne l'accordez qu'à un assistant de confiance.",
+      "scopeDesc_write": "Écriture — ajouter des bouteilles (ce qui peut faire entrer de nouveaux vins dans le registre des vins partagé) et déplacer des bouteilles entre vos caves et les emplacements des casiers via l'API. C'est la portée la plus large : le même jeton permet aussi à une IA connectée d'ajouter, de modifier et de supprimer des bouteilles, des casiers et des caves, de modifier votre profil et d'exporter les données de votre compte via MCP. Ne l'accordez qu'à un outil de confiance.",
       "developersLink": "Vous créez une intégration ? Lisez le guide de l'API pour les développeurs",
       "scopesHelpLink": "Ce que permet chaque portée, et les conditions d'utilisation (guide de l'API, s'ouvre dans un nouvel onglet)",
       "deprecatedUse_one": "Appelle encore une route que les jetons d'API ne pourront plus utiliser à partir du {{date}} :",
@@ -2601,7 +2601,8 @@
       "reindexSearchTitle": "Reconstruire les index de recherche à partir de la base de données — nécessaire après la restauration d'une sauvegarde, ou dès que les résultats de recherche semblent obsolètes",
       "reindexDone": "Recherche réindexée ({{winesMs}} ms vins, {{bottlesMs}} ms bouteilles)",
       "reindexFailed": "Échec de la réindexation",
-      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins"
+      "scanDuplicatesTitle": "Rechercher les doublons probables dans le registre des vins",
+      "scanDuplicates": "Trouver les doublons"
     },
     "images": {
       "title": "Admin : validation des images",
@@ -2807,9 +2808,22 @@
         "offdry": "Demi-sec",
         "sweet": "Doux"
       },
-      "descriptor": {
-        "acidity": "Acidité : {{value}}",
-        "tannin": "Tanins : {{value}}"
+      "structure": {
+        "body": {
+          "light": "Léger",
+          "medium": "Moyennement corsé",
+          "full": "Corsé"
+        },
+        "tannin": {
+          "low": "Peu tannique",
+          "medium": "Moyennement tannique",
+          "high": "Très tannique"
+        },
+        "acidity": {
+          "low": "Acidité faible",
+          "medium": "Acidité moyenne",
+          "high": "Acidité élevée"
+        }
       }
     }
   },
@@ -3347,7 +3361,9 @@
         "redo": "Rétablir",
         "removeLink": "Supprimer le lien",
         "underline": "Souligné",
-        "undo": "Annuler"
+        "undo": "Annuler",
+        "bulletList": "Liste à puces",
+        "orderedList": "Liste numérotée"
       }
     },
     "searchResults_one": "{{count}} article correspondant à « {{query}} »",
@@ -4777,7 +4793,10 @@
     "networkError": "Erreur réseau",
     "failedUpdateStatus": "Échec de la mise à jour du statut",
     "failedRemove": "Échec du retrait de l'élément",
-    "failedUpdate": "Échec de la mise à jour"
+    "failedUpdate": "Échec de la mise à jour",
+    "typeFilter": "Type de vin",
+    "typeAll": "Tous les types",
+    "noMatches": "Aucun vin ne correspond à votre recherche ou au type choisi"
   },
   "addToWishlist": {
     "title": "Ajouter à la liste d'envies",

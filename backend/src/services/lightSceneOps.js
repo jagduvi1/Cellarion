@@ -1,8 +1,8 @@
 /**
  * Cellar lights: scenes — the ONE implementation behind REST
  * GET /api/cellars/:id/lights and POST /api/cellars/:id/lights/scene
- * (routes/cellarLights.js). A tool that lights bottles for the AI connector
- * would call the same two functions.
+ * (routes/cellarLights.js) and the MCP tools get_cellar_lights,
+ * light_bottles, light_cellar and turn_off_lights (mcp/tools/lights.js).
  *
  * A scene is what someone asked a cellar's lights to show:
  *   locate — these bottles pulse, bright: the HIGHLIGHT layer, 3 minutes;
@@ -59,6 +59,9 @@ const SCENE_TTL_S = Object.freeze({ locate: 180, lens: 300, zone: 300 });
 const LAYER_OF = Object.freeze({ locate: 'highlight', lens: 'base', zone: 'base' });
 const LAYERS = Object.freeze(['base', 'highlight']);
 const MAX_SCENE_BOTTLES = 500;
+// The cellars one lightBottles call may light: each is a scene worked out on
+// its own, so a call over every cellar of a member of many stays bounded.
+const MAX_SCENE_CELLARS = 20;
 // A zone is named by its name (models/Rack zoneSchema, at most 40 characters).
 const ZONE_NAME_MAX = 40;
 // A change in the cellar lights its scene again after this long, once for
@@ -78,6 +81,7 @@ const REASON = Object.freeze({
   placeWithoutLight: 'place_without_light', // a place the map holds no LED for
   controllerAway: 'controller_away', // the controller is not connected now
   frameFull: 'frame_full', // more places than one frame may light
+  failed: 'failed', // lightBottles only: lighting its cellar failed (logged)
 });
 
 const err = (status, message, extra = {}) => ({ error: { status, message, ...extra } });
@@ -542,6 +546,92 @@ async function setScene(_ctx, userId, cellarId, body) {
   return answer;
 }
 
+/**
+ * Light bottles named by id in whatever cellars they are, one scene in each
+ * cellar the caller is a member of (setScene); every other bottle reads
+ * not_in_cellar. MCP: light_bottles. Returns { cellars: [{ cellarId, bottles,
+ * …setScene's answer }], notShownBottles: [{ id, reason }] in the order named }.
+ */
+async function lightBottles(ctx, userId, bottleIds, { lens = null } = {}) {
+  const body = lens ? { scene: 'lens', lens, bottles: bottleIds } : { scene: 'locate', bottles: bottleIds };
+  const { spec, problems } = parseScene(body);
+  if (problems.length) return invalid(problems);
+  if (!spec.bottles || !spec.bottles.length) return invalid(['bottles must name at least one bottle']);
+
+  // A drunk or gone bottle reads not_in_cellar without its cellar's scene
+  // being replaced by one that lights nothing.
+  const found = await Bottle.find({ _id: { $in: spec.bottles }, status: { $nin: NOT_IN_CELLAR_STATUSES } })
+    .select('cellar').lean();
+  // Membership of every cellar in one read: a cellar the caller is no member
+  // of costs no more than a bottle that does not exist, and is never lit.
+  const cellarIds = [...new Set(found.map((b) => String(b.cellar)))].filter(isValidId);
+  const cellarDocs = cellarIds.length
+    ? await Cellar.find({ _id: { $in: cellarIds }, deletedAt: null }).select('user members').lean()
+    : [];
+  const mine = new Set(cellarDocs.filter((c) => getCellarRole(c, userId)).map((c) => String(c._id)));
+  if (mine.size > MAX_SCENE_CELLARS) {
+    return invalid([`bottles must be in at most ${MAX_SCENE_CELLARS} cellars; light them in several calls`]);
+  }
+
+  const why = new Map(spec.bottles.map((id) => [id, REASON.notInCellar]));
+  const byCellar = new Map();
+  for (const bottle of found) {
+    const key = String(bottle.cellar);
+    if (!mine.has(key)) continue;
+    if (!byCellar.has(key)) byCellar.set(key, []);
+    byCellar.get(key).push(idKey(bottle._id));
+    why.delete(idKey(bottle._id));
+  }
+
+  const cellarsLit = [];
+  for (const [cellarId, ids] of byCellar) {
+    let result;
+    try {
+      result = await setScene(ctx, userId, cellarId, { ...body, bottles: ids });
+    } catch (err) {
+      logger.warn({ err, cellarId }, 'Could not light bottles in a cellar; the other cellars are lit');
+      for (const id of ids) why.set(id, REASON.failed);
+      continue;
+    }
+    // The membership read above and this one can differ only by a change in between.
+    if (result.error) {
+      for (const id of ids) why.set(id, REASON.notInCellar);
+      continue;
+    }
+    for (const { id, reason } of result.notShownBottles) why.set(id, reason);
+    cellarsLit.push({ cellarId, bottles: ids, ...result });
+  }
+  return {
+    cellars: cellarsLit,
+    notShownBottles: spec.bottles.filter((id) => why.has(id)).map((id) => ({ id, reason: why.get(id) })),
+  };
+}
+
+/**
+ * Light one zone of a rack after checking that the rack is the cellar's and
+ * the zone one of its own (exact name, else the one that matches without case),
+ * so a mistyped name is refused instead of darkening the cellar's rack view.
+ * MCP: light_cellar. Returns setScene's answer with the zone's own name, or 400
+ * naming the rack's zones.
+ */
+async function lightZone(ctx, userId, cellarId, rackId, zoneName) {
+  const at = await loadCellar(userId, cellarId);
+  if (at.error) return at;
+  const rack = isValidId(rackId)
+    ? await Rack.findOne({ _id: rackId, cellar: at.cellar._id, deletedAt: null }).select('zones.name').lean()
+    : null;
+  if (!rack) return invalid(['rack must be a rack of this cellar']);
+  const names = (rack.zones || []).map((z) => z.name);
+  const wanted = typeof zoneName === 'string' ? zoneName.trim() : '';
+  const loose = names.filter((n) => n.toLowerCase() === wanted.toLowerCase());
+  const name = names.includes(wanted) ? wanted : (loose.length === 1 ? loose[0] : null);
+  if (!name) {
+    return invalid([names.length ? `zone must be one of this rack's zones: ${names.join(', ')}` : 'this rack has no zones']);
+  }
+  const result = await setScene(ctx, userId, cellarId, { scene: 'zone', rack: rackId, zone: name });
+  return result.error ? result : { ...result, zone: name };
+}
+
 // ── Following the cellar ─────────────────────────────────────────────────
 
 async function followNow(cellarId) {
@@ -609,10 +699,13 @@ onCellarChange(cellarChanged);
 module.exports = {
   getCellarLights,
   setScene,
+  lightBottles,
+  lightZone,
   cellarChanged,
   closeAll,
   SCENE_TTL_S,
   MAX_SCENE_BOTTLES,
+  MAX_SCENE_CELLARS,
   FOLLOW_DELAY_MS,
   REASON,
 };

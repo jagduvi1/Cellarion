@@ -13,6 +13,7 @@ import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import './CellarBook.css';
 import { formatVintage } from '../utils/vintage';
 import { wallWords } from '../utils/slotLabel';
+import { DOT } from '../utils/dot';
 
 // The cellar bottles endpoint caps page size at 200 — loop until we have
 // every active bottle. Hard ceiling well above any real cellar as a
@@ -135,7 +136,7 @@ function CellarBook() {
             placed: book.placedCount,
             unplaced: book.unplaced.length,
           })}
-          {' · '}{printedAt}
+          {DOT}{printedAt}
         </p>
       </header>
 

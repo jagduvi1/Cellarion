@@ -8,6 +8,7 @@ import { slotLabel } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
 import './AddToPickListModal.css';
 import { formatDay, formatPrice } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 const NEW_LIST = '__new__';
 
@@ -130,7 +131,7 @@ export default function AddToPickListModal({ bottleIds: fixedIds = [], choices, 
                   b.purchaseDate ? formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }) : null,
                   b.purchaseLocation || null,
                   b.price != null && b.price !== '' ? `${formatPrice(b.price)} ${b.currency || ''}`.trim() : null,
-                ].filter(Boolean).join(' · ');
+                ].filter(Boolean).join(DOT);
                 return (
                   <li key={id}>
                     <label className="pick-choices__row">

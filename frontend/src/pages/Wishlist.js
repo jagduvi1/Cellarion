@@ -8,12 +8,19 @@ import AddToCellarButton from '../components/AddToCellarButton';
 import './AddBottle.css';
 import WineImage from '../components/WineImage';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
+import { WINE_TYPES } from '../config/wineTypes';
 import './Wishlist.css';
 import { formatVintage, parseVintageInput } from '../utils/vintage';
 import { messageForResponse } from '../utils/friendlyError';
 import { formatDate } from '../utils/appLocale';
 
 const PRIORITY_KEYS = { high: 'wishlist.priorityHigh', medium: 'wishlist.priorityMedium', low: 'wishlist.priorityLow' };
+
+// A filter rather than words in the search box: the type is stored as a code,
+// so the type's name typed in the reader's language could never match it.
+// 'other' is a drink that is not wine, the one its type pill shows as Other;
+// GET /api/wishlist filters it the same way.
+const TYPE_FILTERS = [...WINE_TYPES, 'other'];
 
 // An entry's shop link as the list shows it: only an http(s) address (the
 // server stores nothing else), labelled by its site.
@@ -39,6 +46,7 @@ function Wishlist() {
 
   // Filters
   const [statusFilter, setStatusFilter] = useState('wanted');
+  const [typeFilter, setTypeFilter] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -64,7 +72,7 @@ function Wishlist() {
   // so derive the effective skip for the current render — otherwise a filter
   // change fires a request with the stale offset whose slow response can
   // clobber the correct page-0 one.
-  const filtersKey = `${statusFilter}|${sortBy}|${search}`;
+  const filtersKey = `${statusFilter}|${typeFilter}|${sortBy}|${search}`;
   const skipFiltersRef = useRef(filtersKey);
   const effectiveSkip = skipFiltersRef.current === filtersKey ? skip : 0;
   useEffect(() => {
@@ -87,12 +95,13 @@ function Wishlist() {
       params.set('sort', sortBy);
       params.set('limit', LIMIT);
       params.set('skip', effectiveSkip);
+      if (typeFilter) params.set('type', typeFilter);
       if (search.trim()) params.set('search', search.trim());
 
       const res = await getWishlist(apiFetch, params.toString());
       const data = await res.json();
       if (seq !== fetchSeq.current) return;
-      if (!res.ok) { setError(data.error || t('wishlist.failedLoad')); return; }
+      if (!res.ok) { setError(messageForResponse(res, data, t('wishlist.failedLoad'), t)); return; }
       setItems(data.items || []);
       setTotal(data.total || 0);
     } catch {
@@ -100,7 +109,7 @@ function Wishlist() {
     } finally {
       if (seq === fetchSeq.current) setLoading(false);
     }
-  }, [apiFetch, statusFilter, sortBy, search, effectiveSkip]);
+  }, [apiFetch, statusFilter, typeFilter, sortBy, search, effectiveSkip]);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
 
@@ -239,6 +248,12 @@ function Wishlist() {
               className="wishlist-search-input"
             />
           </form>
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="wishlist-type-select" aria-label={t('wishlist.typeFilter')}>
+            <option value="">{t('wishlist.typeAll')}</option>
+            {TYPE_FILTERS.map((type) => (
+              <option key={type} value={type}>{t(`statistics.typeLabels.${type}`)}</option>
+            ))}
+          </select>
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="wishlist-sort-select">
             <option value="newest">{t('wishlist.sortNewest')}</option>
             <option value="oldest">{t('wishlist.sortOldest')}</option>
@@ -253,6 +268,10 @@ function Wishlist() {
       {/* List */}
       {loading && items.length === 0 ? (
         <div className="wishlist-loading">{t('wishlist.loading')}</div>
+      ) : total === 0 && (search.trim() || typeFilter) ? (
+        <div className="wishlist-empty">
+          <p>{t('wishlist.noMatches')}</p>
+        </div>
       ) : total === 0 ? (
         <div className="wishlist-empty">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -2043,10 +2043,6 @@
         "dry": "Tørr",
         "offdry": "Halvtørr",
         "sweet": "Søt"
-      },
-      "descriptor": {
-        "tannin": "Garvestoff: {{value}}",
-        "acidity": "Syre: {{value}}"
       }
     },
     "maturity": {

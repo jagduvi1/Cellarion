@@ -10,6 +10,7 @@ import './DrinkOneModal.css';
 import { slotLabel as slotWords } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
 import { formatDay, formatPrice } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * "Drink one" from a grouped entry or the vintage page: pick WHICH bottle of
@@ -35,7 +36,7 @@ export default function DrinkOneModal({ bottles, rackMap, wineName, onClose, onD
     if (b.purchaseDate) parts.push(formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }));
     if (b.price != null && b.price !== '') parts.push(`${formatPrice(b.price)} ${b.currency || ''}`.trim());
     if (b.purchaseLocation) parts.push(b.purchaseLocation);
-    return parts.join(' · ');
+    return parts.join(DOT);
   };
   // What a row of the picker shows — equal for every bottle means the picker
   // would offer identical rows, so any of them is the answer. Only when the

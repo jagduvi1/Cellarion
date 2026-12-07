@@ -23,7 +23,8 @@
   border: none;
   border-radius: var(--radius-sm);
   background: none;
-  font-size: 0.8rem;
+  font: var(--text-caption);
+  font-weight: 500;
   color: var(--color-primary, #7c2d3a);
   cursor: pointer;
   opacity: 0.85;
@@ -38,7 +39,7 @@
 .wr-mode-toggle--active {
   padding: 0.15rem 0.6rem;
   background: var(--color-primary-light);
-  font-weight: 700;
+  font-weight: 600;
   opacity: 1;
 }
 
@@ -48,7 +49,7 @@
 
 .wr-intro {
   margin: 0.15rem 0 0.4rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -92,13 +93,12 @@
 
 .wr-key {
   color: var(--color-text-secondary);
-  font-size: 0.85rem;
-  font-weight: 500;
+  font: var(--text-meta);
 }
 
 .wr-value {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.95rem;
   overflow-wrap: anywhere;
 }
 
@@ -117,7 +117,7 @@
 }
 
 .wr-pill {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   font-weight: 500;
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.1);
@@ -134,9 +134,8 @@
   border: 1px solid transparent;
   border-radius: var(--radius-full, 9999px);
   background: var(--color-primary-light);
-  font-size: 0.78rem;
+  font: var(--text-caption);
   font-weight: 600;
-  line-height: 1.2;
   color: var(--color-primary, #7c2d3a);
   white-space: nowrap;
   cursor: pointer;
@@ -153,7 +152,7 @@
   border: none;
   background: none;
   padding: 0.15rem 0;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-primary, #7c2d3a);
   cursor: pointer;
   opacity: 0.8;
@@ -166,7 +165,7 @@
 }
 
 .wr-pending {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   font-style: italic;
   white-space: nowrap;
@@ -175,8 +174,7 @@
 /* The suggester's own pending value, under the recorded one. */
 .wr-pending-line {
   grid-column: 2 / -1;
-  font-size: 0.8rem;
-  line-height: 1.4;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -201,7 +199,7 @@
 
 .wr-thanks {
   margin: 0.5rem 0 0;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   font-weight: 600;
 }
 
@@ -212,7 +210,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
-  font-size: 0.92rem;
+  font: var(--text-meta);
   overflow-wrap: anywhere;
 }
 
@@ -225,8 +223,7 @@
 
 .wr-help {
   margin: 0.4rem 0 0;
-  font-size: 0.8rem;
-  line-height: 1.45;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -241,8 +238,7 @@
 .wr-group-label {
   display: block;
   margin-bottom: 0.4rem;
-  font-weight: 500;
-  font-size: 0.9rem;
+  font: var(--text-ui);
   color: var(--color-text-secondary);
 }
 
@@ -258,7 +254,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full, 9999px);
   background: var(--color-surface);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text);
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast);
@@ -295,9 +291,7 @@
   margin-left: 0.4rem;
   padding: 0 0.4rem;
   border-radius: var(--radius-sm);
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.5;
+  font: var(--text-badge);
   background: var(--color-primary);
   color: var(--color-text-inverse);
   vertical-align: 1px;
@@ -316,7 +310,7 @@
 }
 .wr-scope-choice legend {
   padding: 0 0.3rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   font-weight: 600;
 }
 .wr-scope-option {
@@ -324,7 +318,7 @@
   align-items: flex-start;
   gap: 0.5rem;
   margin: 0.35rem 0 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   cursor: pointer;
 }
 .wr-scope-option input {
@@ -333,19 +327,24 @@
 }
 .wr-current-note {
   margin: -0.3rem 0 0.7rem;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 /* The sweetness style: the term stays the value; who names it reads beside it,
    lighter, so it is never taken for a word the label prints. */
 .wr-style-source {
-  font-weight: 400;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 .wr-style-source a {
   color: inherit;
   text-decoration: underline;
+}
+
+.wr-modal-intro {
+  margin: 0 0 0.6rem;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
 }

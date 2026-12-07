@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { grapeColorLabel } from '../utils/grapeColor';
 import SEOHead from '../components/SEOHead';
 import Layout from '../components/Layout';
 import MarkdownText from '../components/MarkdownText';
@@ -9,6 +10,7 @@ import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import stripMarkdown from '../utils/stripMarkdown';
 import './TaxonomyDetail.css';
+import { DOT } from '../utils/dot';
 
 export default function GrapeDetail() {
   const { t } = useTranslation();
@@ -77,7 +79,7 @@ export default function GrapeDetail() {
       <div className="taxonomy-header">
         <h1>{grape.name}</h1>
         <p className="taxonomy-subtitle">
-          {[grape.color, grape.origin].filter(Boolean).join(' · ')}
+          {[grapeColorLabel(t, grape.color), grape.origin].filter(Boolean).join(DOT)}
         </p>
       </div>
 

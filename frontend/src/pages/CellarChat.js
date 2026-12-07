@@ -8,6 +8,7 @@ import { track } from '../utils/track';
 import { isHostedOrigin } from '../utils/mcpConnect';
 import './CellarChat.css';
 import { formatVintage } from '../utils/vintage';
+import { DOT } from '../utils/dot';
 
 // ── Session storage keys ─────────────────────────────────────────────────────
 
@@ -49,7 +50,7 @@ function WineCard({ wine }) {
     <Wrapper className="cellar-chat__wine-card" aria-label={wine.grapes?.join(', ')} {...linkProps}>
       <div className="cellar-chat__wine-card-name">{wine.name}</div>
       <div className="cellar-chat__wine-card-meta">
-        {[wine.producer, formatVintage(wine.vintage, t)].filter(Boolean).join(' · ')}
+        {[wine.producer, formatVintage(wine.vintage, t)].filter(Boolean).join(DOT)}
       </div>
       {wine.region && (
         <div className="cellar-chat__wine-card-meta">{wine.region}</div>

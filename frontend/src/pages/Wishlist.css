@@ -71,7 +71,8 @@
   border-color: var(--color-primary);
 }
 
-.wishlist-sort-select {
+.wishlist-sort-select,
+.wishlist-type-select {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

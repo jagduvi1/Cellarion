@@ -21,7 +21,7 @@ function PrivacyPolicy() {
       </Helmet>
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-updated">Last updated: 18 November 2026 — Version 2026-11-18</p>
+        <p className="privacy-updated">Last updated: 7 December 2026 — Version 2026-12-07.2</p>
 
         <p>
           Cellarion ("we", "us", or "our") operates the Cellarion wine cellar management
@@ -33,8 +33,8 @@ function PrivacyPolicy() {
 
         <h2>1. Data controller</h2>
         <p>
-          The data controller responsible for your personal data is Cellarion.
-          You can contact us at{' '}
+          Cellarion is run by Johan Eklund, an individual based in Sweden, who is the data
+          controller responsible for your personal data. You can contact us at{' '}
           <a href="mailto:privacy@cellarion.app">privacy@cellarion.app</a> for any
           data protection queries.
         </p>
@@ -91,9 +91,15 @@ function PrivacyPolicy() {
           </thead>
           <tbody>
             <tr>
-              <td>Mailgun</td>
+              <td>Scaleway (Transactional Email)</td>
               <td>Transactional email delivery</td>
               <td>Email address, username, bottle names (in digest emails), the wine and the curator's question (in emails asking about a wine you own), the name of your API token and the parts of the API it used (in notices about API changes), and the date your account was last used and how many bottles it holds (in notices before an unused account is deleted)</td>
+              <td>EU (France)</td>
+            </tr>
+            <tr>
+              <td>Mailgun</td>
+              <td>Our previous email provider. Until 31 December 2026 we may switch back to it if email through Scaleway fails; after that date it is no longer used</td>
+              <td>The same as Scaleway, and only while it sends our email</td>
               <td>US/EU</td>
             </tr>
             <tr>
@@ -142,9 +148,8 @@ function PrivacyPolicy() {
         </table>
         <p>
           The following components run on Cellarion's own infrastructure and are not third-party
-          sub-processors: <strong>Meilisearch</strong> (wine search), <strong>Qdrant</strong>
-          (vector storage for AI cellar chat), <strong>rembg</strong> (image background removal),
-          and <strong>Umami</strong> (privacy-friendly, cookieless usage analytics). Self-hosted
+          sub-processors: <strong>Meilisearch</strong> (wine search), <strong>rembg</strong>
+          (image background removal), and <strong>Umami</strong> (privacy-friendly, cookieless usage analytics). Self-hosted
           Cellarion instances run all of these themselves; the hosted cellarion.app additionally
           uses Stripe, Voyage AI, Cloudflare and Google sign-in as noted above. The site's fonts are
           served from our own server, and currency exchange rates are fetched by our server once a
@@ -243,7 +248,8 @@ function PrivacyPolicy() {
 
         <h2>10. International data transfers</h2>
         <p>
-          Some of our sub-processors (Mailgun, Anthropic, Voyage AI, Stripe, Cloudflare, Google) are based in
+          Some of our sub-processors (Anthropic, Voyage AI, Stripe, Cloudflare, Google, and Mailgun
+          while it remains our fallback email provider) are based in
           or route traffic through the United States. Where personal data is transferred outside the
           EU/EEA, we ensure appropriate safeguards are in place, such as Standard Contractual Clauses
           (SCCs) or the EU-US Data Privacy Framework.

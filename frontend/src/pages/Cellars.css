@@ -3,37 +3,6 @@
   margin: 0 auto;
 }
 
-/* Plan limit notice */
-.plan-limit-notice {
-  display: flex;
-  gap: 0.85rem;
-  align-items: flex-start;
-  background: var(--color-accent-light);
-  border: 1px solid rgba(var(--color-accent-rgb), 0.25);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1rem;
-  margin-bottom: 1.25rem;
-}
-
-.plan-limit-notice__icon {
-  font-size: 1.1rem;
-  flex-shrink: 0;
-  margin-top: 0.1rem;
-}
-
-.plan-limit-notice strong {
-  color: var(--color-accent);
-  display: block;
-  margin-bottom: 0.2rem;
-}
-
-.plan-limit-notice p {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--color-text-secondary);
-  line-height: 1.5;
-}
-
 /* ── Cellar grid ── */
 .cellars-grid {
   display: grid;
@@ -97,9 +66,8 @@
 }
 
 .role-badge {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font: var(--text-label);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
@@ -120,9 +88,9 @@
 }
 
 .cellar-card .description {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   margin: 0.5rem 0;
-  font-size: 0.9rem;
 }
 
 .cellar-footer {
@@ -196,8 +164,8 @@
    that a wine list can be brought in at all (bottle import lives inside a
    cellar's ⋯ menu, unreachable before a cellar exists). */
 .empty-state-import {
+  font: var(--text-meta);
   margin-top: 1rem;
-  font-size: 0.9rem;
   color: var(--color-text-secondary);
   max-width: 46ch;
   margin-left: auto;

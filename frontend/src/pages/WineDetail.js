@@ -35,6 +35,7 @@ import { getWineImageUrl } from '../utils/wineImageUrl';
 import { API_URL } from '../api/apiConstants';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { profileText } from '../utils/profileText';
+import { structureLabels } from '../utils/structureLabels';
 import './WineDetail.css';
 
 // Lazy like BottleDetail: the report modal is a rare interaction and must not
@@ -284,14 +285,11 @@ export default function WineDetail() {
 
           {(() => {
             const ap = wine.aiProfile;
-            // Anonymous visitors receive the structure as one `style` line
-            // instead of the fields; members get the fields.
-            const structure = ap.style ? [ap.style] : [
-              ap.body && `${ap.body}-bodied`,
-              ap.tannin && `${ap.tannin} tannin`,
-              ap.acidity && `${ap.acidity} acidity`,
-              ap.sweetness,
-            ].filter(Boolean);
+            // Anonymous visitors receive the structure as one English `style`
+            // line instead of the fields; members get the fields, translated.
+            const structure = ap.style
+              ? [ap.style.charAt(0).toUpperCase() + ap.style.slice(1)]
+              : structureLabels(ap, t);
             const flavours = proseText.flavors;
             return (
               <>
@@ -339,7 +337,7 @@ export default function WineDetail() {
               {t('wineDetail.profilePending', 'Not yet assessed')}
             </span>
           </div>
-          <p style={{ color: 'var(--color-text-muted)', margin: 0, fontSize: '0.9rem' }}>
+          <p className="bd-ai-pending-text">
             {t('wineDetail.profilePendingBody', 'This wine hasn’t been assessed yet. A tasting profile appears here once it has been.')}
           </p>
           <ServingLine serving={wine.serving} user={user} t={t} />

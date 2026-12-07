@@ -17,13 +17,11 @@
 }
 .bd-ai-profile__header h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font: var(--text-h2);
   color: var(--color-text);
-  font-family: var(--font-heading);
 }
 .bd-ai-tag {
-  font-size: 0.65rem;
-  font-weight: 700;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.12rem 0.45rem;
@@ -37,8 +35,7 @@
 }
 .bd-ai-group-label {
   display: block;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted, #888);
@@ -50,7 +47,7 @@
   gap: 0.4rem;
 }
 .bd-ai-chip {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   padding: 0.2rem 0.6rem;
   border-radius: var(--radius-full);
   background: var(--color-surface-raised, #f3f3f3);
@@ -62,11 +59,9 @@
   color: var(--color-primary);
   border-color: transparent;
   font-weight: 600;
-  text-transform: capitalize;
 }
 .bd-ai-prose {
-  font-size: 0.92rem;
-  line-height: 1.6;
+  font: var(--text-body);
   color: var(--color-text);
 }
 .bd-ai-prose p {
@@ -74,7 +69,7 @@
 }
 .bd-ai-pairings {
   margin-top: 0.85rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 .bd-ai-pairings__label {
@@ -116,14 +111,13 @@
 }
 
 .wd-name {
-  font-size: 1.5rem;
+  font: var(--text-h1);
   margin: 0 0 0.25rem;
   color: var(--color-text);
-  line-height: 1.3;
 }
 
 .wd-producer {
-  font-size: 1rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary, #666);
   margin: 0 0 0.75rem;
 }
@@ -144,15 +138,14 @@
 }
 
 .wd-detail-label {
-  font-size: 0.75rem;
+  font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--color-text-secondary, #999);
-  font-weight: 600;
 }
 
 .wd-detail-value {
-  font-size: 0.95rem;
+  font: var(--text-body);
   color: var(--color-text);
 }
 
@@ -166,13 +159,12 @@
 }
 
 .wd-rating-value {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font: var(--text-title);
   color: var(--color-text);
 }
 
 .wd-rating-count {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary, #888);
 }
 
@@ -191,16 +183,14 @@
 
 .wd-cta-title {
   margin: 0 0 0.5rem;
-  font-size: 1.25rem;
-  font-weight: 700;
+  font: var(--text-title);
   color: #fff;
 }
 
 .wd-cta-text {
   margin: 0 0 1.25rem;
-  font-size: 0.95rem;
+  font: var(--text-body);
   opacity: 0.9;
-  line-height: 1.5;
 }
 
 .wd-cta-actions {
@@ -268,13 +258,12 @@
 }
 .wd-ctx-text {
   margin: 0.15rem 0 0.35rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 .wd-ctx-text strong { color: var(--color-text); }
 .wd-ctx-grape + .wd-ctx-grape { margin-top: 0.5rem; }
-.wd-ctx-more { font-size: 0.85rem; }
+.wd-ctx-more { font: var(--text-ui); }
 .wd-ctx-list {
   list-style: none;
   margin: 0.25rem 0 0;
@@ -286,7 +275,7 @@
   gap: 0.75rem;
   padding: 0.45rem 0;
   border-top: 1px solid var(--color-border, #e5e5e5);
-  font-size: 0.92rem;
+  font: var(--text-meta);
 }
 .wd-ctx-list li:first-child { border-top: 0; }
 .wd-ctx-name {
@@ -296,11 +285,11 @@
   flex: 1;
 }
 .wd-ctx-sub {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
 }
 .wd-ctx-vintage {
-  font-weight: 700;
+  font-weight: 600;
   min-width: 3.2rem;
   color: var(--color-text);
 }
@@ -309,8 +298,7 @@
    in page stylesheets that may not have loaded on this page. */
 .wd-ctx-pill {
   flex: none;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-badge);
   padding: 0.12rem 0.5rem;
   border-radius: var(--radius-full, 999px);
   background: var(--color-surface-raised, #f3f3f3);
@@ -332,4 +320,10 @@
   color: var(--color-primary);
   text-decoration: none;
   border-bottom: 1px dotted currentColor;
+}
+
+.bd-ai-pending-text {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
 }

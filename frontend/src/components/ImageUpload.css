@@ -9,6 +9,7 @@
 }
 
 .btn-upload {
+  font: var(--text-ui);
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -18,9 +19,7 @@
   color: var(--color-primary);
   border-radius: 20px;
   cursor: pointer;
-  font-size: 0.85rem;
   font-weight: 600;
-  font-family: var(--font-body);
   transition: all 0.2s;
   min-height: 40px;
 }
@@ -45,29 +44,28 @@
 }
 
 .upload-status {
+  font: var(--text-ui);
   margin-top: 0.75rem;
   color: var(--color-primary);
-  font-size: 0.85rem;
-  font-weight: 500;
 }
 
 .upload-error {
+  font: var(--text-meta);
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;
   background: var(--color-danger-bg);
   color: var(--color-danger);
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
 }
 
 /* "Keep the background" opt-out of background removal (label-only photos,
    product shots). A plain checkbox row under the upload buttons. */
 .upload-option {
+  font: var(--text-ui);
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
   margin-top: 0.6rem;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
   cursor: pointer;
 }
@@ -85,8 +83,8 @@
 }
 
 .upload-option-hint {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.78rem;
   line-height: 1.3;
 }
 
@@ -134,6 +132,7 @@
 
 /* Processing / failed overlay */
 .preview-overlay {
+  font: var(--text-caption);
   position: absolute;
   inset: 0;
   display: flex;
@@ -143,10 +142,9 @@
   gap: 0.5rem;
   background: rgba(0, 0, 0, 0.5);
   color: white;
-  font-size: 0.8rem;
-  font-weight: 500;
   text-align: center;
   padding: 0.5rem;
+  font-weight: 500;
 }
 
 .preview-overlay-failed {
@@ -168,6 +166,7 @@
 }
 
 .btn-retry {
+  font: var(--text-caption);
   margin-top: 0.25rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid white;
@@ -175,7 +174,6 @@
   color: white;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 0.75rem;
 }
 
 .btn-retry:hover {
@@ -193,35 +191,35 @@
 }
 
 .preview-badge-ok {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-success);
   text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .preview-badge-processing {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-primary);
   text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .preview-badge-failed {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-danger);
   text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .btn-remove {
+  font: var(--text-caption);
   border: none;
   background: none;
   color: var(--color-danger);
   cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 500;
   padding: 0.15rem 0.3rem;
   border-radius: 3px;
+  font-weight: 500;
 }
 
 .btn-remove:hover {
@@ -316,10 +314,10 @@
 }
 
 .overlay-hint {
+  font: var(--text-body);
   position: absolute;
   bottom: 110px;
   color: rgba(255,255,255,0.9);
-  font-size: 0.95rem;
   font-weight: 600;
   text-shadow: 0 2px 6px rgba(0,0,0,0.8);
   letter-spacing: 0.03em;
@@ -361,7 +359,7 @@
   border-radius: 50%;
   background: rgba(255,255,255,0.2);
   color: white;
-  font-size: 1.3rem;
+  font-size: 1.3rem; /* type-scale: exception: icon glyph */
   backdrop-filter: blur(4px);
 }
 
@@ -393,7 +391,7 @@
   border-radius: 50%;
   background: rgba(255,255,255,0.2);
   color: white;
-  font-size: 1.5rem;
+  font-size: 1.5rem; /* type-scale: exception: icon glyph */
   backdrop-filter: blur(4px);
 }
 
@@ -409,7 +407,7 @@
 }
 
 .camera-error-overlay p {
-  font-size: 1rem;
+  font: var(--text-body);
   max-width: 300px;
 }
 

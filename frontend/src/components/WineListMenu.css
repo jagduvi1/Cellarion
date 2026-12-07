@@ -7,6 +7,15 @@
   line-height: 1.45;
 }
 
+/* The headings take the list's font from .wlm, like the rest of the menu.
+   The app's own h1 and h2 rules set its heading font on the element, so
+   without this they stay in that font whichever one the list chose. */
+.wlm-restaurant,
+.wlm-section-title,
+.wlm-sub-title {
+  font-family: inherit;
+}
+
 .wlm-header {
   text-align: center;
   margin-bottom: 1.5rem;

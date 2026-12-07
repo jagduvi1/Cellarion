@@ -23,7 +23,8 @@
  *
  *   name        → fold accents, lowercase, drop punctuation
  *   tokens      → drop variety names (from the live taxonomy), label
- *                 furniture, and the row's own appellation tokens
+ *                 furniture, and the row's own appellation tokens (only
+ *                 while the two rows agree on the appellation, see below)
  *   compare     → set equality, so word order stops mattering
  *
  * THE GUARD THAT KEEPS IT HONEST. Reduced-set equality ALONE would merge a
@@ -33,6 +34,19 @@
  * variety and the other names none, it is one wine written twice. So the
  * stripped varieties must be COMPATIBLE: one side's set empty, or one a
  * subset of the other. Disjoint non-empty variety sets are a hard reject.
+ *
+ * THE SAME GUARD FOR PLACES. A range is bottled per appellation or per
+ * vineyard as often as per variety: J.J. Prüm "Bernkasteler Badstube Riesling
+ * Spätlese" and "Wehlener Sonnenuhr Riesling Spätlese", a retailer's "Diamond
+ * Reserve Oakville" and "Diamond Reserve Pauillac", Vietti "Barbera d'Asti Tre
+ * Vigne" and "Tre Vigne" (Barbera d'Alba). The place word in the name repeats
+ * the appellation field only while both rows state the SAME appellation.
+ * Where both state one and the two differ, that word is what tells the wines
+ * apart, so nothing is stripped for the appellation and the names are compared
+ * with their place words in. A row without an appellation is silence, not
+ * disagreement: its pair is reduced as before. Two rows whose names carry no
+ * place word at all still match across an appellation written at two
+ * granularities ("Bin 389", South Australia / Barossa Valley).
  *
  * WHAT THIS DELIBERATELY CANNOT DO. A vineyard or site token dropped from a
  * later label (Penfolds "Kalimna Bin 28" → "Bin 28 Shiraz") is the same class
@@ -44,7 +58,7 @@
  * so that case stays a curator judgement. Do not read the four transformations
  * below as the complete set.
  */
-const { normalizeString } = require('../utils/normalize');
+const { normalizeString, normalizeAppellation, normalizeAppellationKey } = require('../utils/normalize');
 const { conflictingStyleTerms } = require('../utils/styleTerms');
 
 // Label furniture: real words on labels that never distinguish two wines of
@@ -108,6 +122,14 @@ function reduceName(name, { grapeTokens, appellation } = {}) {
 const eqSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 const subset = (a, b) => [...a].every((x) => b.has(x));
 
+const appellationKey = (w) => normalizeAppellationKey(normalizeAppellation(w.appellation || ''));
+/** Both rows state an appellation and the two differ (a legal tier aside). */
+const appellationsDisagree = (a, b) => {
+  const ka = appellationKey(a);
+  const kb = appellationKey(b);
+  return Boolean(ka && kb && ka !== kb);
+};
+
 /**
  * Are these two names the same wine under different label forms?
  *
@@ -117,8 +139,13 @@ const subset = (a, b) => [...a].every((x) => b.has(x));
  * @returns {{match:boolean, reason:string}}
  */
 function isLabelVariant(a, b, grapeTokens) {
-  const ra = reduceName(a.name, { grapeTokens, appellation: a.appellation });
-  const rb = reduceName(b.name, { grapeTokens, appellation: b.appellation });
+  // Under two different appellations a place word in a name is identity, not
+  // a repeat of the field, so it stays in the comparison (see the header).
+  const placesDisagree = appellationsDisagree(a, b);
+  const reduce = (w, stripAppellation) =>
+    reduceName(w.name, { grapeTokens, appellation: stripAppellation ? w.appellation : '' });
+  const ra = reduce(a, !placesDisagree);
+  const rb = reduce(b, !placesDisagree);
 
   // An empty core means the name was ENTIRELY furniture and varieties
   // ("Chardonnay"): nothing identifying is left, so equality here would match
@@ -127,6 +154,11 @@ function isLabelVariant(a, b, grapeTokens) {
     return { match: false, reason: 'no identifying tokens after reduction' };
   }
   if (!eqSet(ra.core, rb.core)) {
+    // Equal once each row's own appellation is taken out of its name: the
+    // place is the only thing between them.
+    if (placesDisagree && eqSet(reduce(a, true).core, reduce(b, true).core)) {
+      return { match: false, reason: 'the rows state different appellations and a name carries its own — a range, not a duplicate' };
+    }
     return { match: false, reason: 'reduced names differ' };
   }
   // The guard: differing named varieties mean two wines in one range.

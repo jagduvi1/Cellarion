@@ -1,8 +1,8 @@
 /* ── Cellar Book — screen ─────────────────────────────────────────── */
+/* The layout's content area gives the padding, as on the other cellar tabs. */
 .cellar-book {
   max-width: 860px;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
   color: var(--color-text);
 }
 
@@ -22,20 +22,22 @@
 
 .cb-header h1 {
   margin: 0;
-  font-size: 1.9rem;
+  /* The large step on paper too: the global h1 drops to 22px under 768px,
+     which a printed page counts as. */
+  font-size: var(--font-size-600);
 }
 
 .cb-subtitle {
+  font: var(--text-body);
   margin: 0.15rem 0 0;
-  font-size: 1rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
 
 .cb-meta {
+  font: var(--text-meta);
   margin: 0.5rem 0 0;
-  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
@@ -52,12 +54,11 @@
 
 .cb-rack-section h2 {
   margin: 0;
-  font-size: 1.25rem;
 }
 
 .cb-rack-meta {
+  font: var(--text-caption);
   margin: 0.2rem 0 0.75rem;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -73,15 +74,15 @@
 }
 
 .cb-rack-empty {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 /* ── Bottle table ─────────────────────────────────────────────────── */
 .cb-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
 }
 
 .cb-table th {
@@ -100,9 +101,8 @@
 
 /* A wall rack: the box and the spot in it, under the slot number. */
 .cb-pos-wall {
+  font: var(--text-caption);
   display: block;
-  font-weight: 400;
-  font-size: 0.85em;
   white-space: nowrap;
 }
 
@@ -174,10 +174,10 @@
 .cb-type-dot.type-other { background: #9A9A9A; }
 
 .cb-footer {
+  font: var(--text-caption);
   margin-top: 3rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--color-border);
-  font-size: 0.72rem;
   color: var(--color-text-muted);
 }
 

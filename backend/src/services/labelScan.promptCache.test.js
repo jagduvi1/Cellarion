@@ -173,3 +173,31 @@ describe('import lookup', () => {
     expect(aiProvider.getChatClient).toHaveBeenLastCalledWith({ maxRetries: 4, feature: 'text_lookup' });
   });
 });
+
+describe('LABEL_SCAN_MAX_TOKENS budget', () => {
+  afterEach(() => { delete process.env.LABEL_SCAN_MAX_TOKENS; });
+
+  test('defaults to 600 when unset or unparsable', async () => {
+    delete process.env.LABEL_SCAN_MAX_TOKENS;
+    await scanLabelFull('AAAA', 'image/jpeg');
+    expect(sent().max_tokens).toBe(600);
+    process.env.LABEL_SCAN_MAX_TOKENS = '16k'; // parseInt stops at the letter
+    await scanLabelFull('AAAA', 'image/jpeg');
+    expect(sent().max_tokens).toBe(600);
+  });
+
+  test('uses a set in-range value', async () => {
+    process.env.LABEL_SCAN_MAX_TOKENS = '16384';
+    await scanLabelFull('AAAA', 'image/jpeg');
+    expect(sent().max_tokens).toBe(16384);
+  });
+
+  test('clamps out-of-range values to [600, 16384]', async () => {
+    process.env.LABEL_SCAN_MAX_TOKENS = '-5';
+    await scanLabelFull('AAAA', 'image/jpeg');
+    expect(sent().max_tokens).toBe(600);
+    process.env.LABEL_SCAN_MAX_TOKENS = '999999';
+    await scanLabelFull('AAAA', 'image/jpeg');
+    expect(sent().max_tokens).toBe(16384);
+  });
+});

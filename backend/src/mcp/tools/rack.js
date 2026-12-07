@@ -16,9 +16,15 @@ const {
   ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
   resolveCellarAccess, resolveBottleAccess, wallSpot, wallText,
 } = require('../toolUtil');
-const { logAction, replay } = require('../actionLedger');
+const { logAction, replay, releaseClaim } = require('../actionLedger');
 const { totalSlots, slotPlace } = require('../../utils/rackGeometry');
-const { BOX_KINDS, PILE_SECTIONS, WALL_MAX_PER_SECTION, WALL_MAX_BOX_DIM } = require('../../utils/wallGeometry');
+const {
+  BOX_KINDS, PILE_SECTIONS, SECTION_NAMES, WALL_MAX_PER_SECTION, WALL_MAX_BOX_DIM, nextFreeInBox, freePlaceBelow,
+} = require('../../utils/wallGeometry');
+
+// Every word that names a pile of some box (SECTION_NAMES): top, left, right,
+// bottom, upper, lower.
+const PILE_WORDS = [...new Set(Object.values(SECTION_NAMES).flat().filter(Boolean))];
 
 // Load a rack + confirm the caller can edit its cellar. Returns { rack, cellar }
 // or null (missing/foreign → not_found, same as the rest of the surface).
@@ -202,28 +208,92 @@ registerTool({
   },
 });
 
+// The position place_bottle puts the bottle at. A box (and pile) of a wall
+// stands for its next free spot (wallGeometry.nextFreeInBox). A position in a
+// pile with a free place under it is refused, naming that place: bottles in
+// a pile lie on one another, and an AI that fills a wall one bottle at a time
+// otherwise leaves them floating. Refused rather than moved down, so the
+// bottle never lands elsewhere than the caller asked and a planned batch never
+// displaces its own earlier bottles. The web app's slot picker
+// (PUT /api/racks/:id/slots/:position) has no such rule: a person at the wall
+// puts the bottle where it lies, and a pile gets holes when a bottle is drunk
+// from its middle. The bottle's own slot counts as free: it leaves it.
+// Returns { position, already? } or { error, code }.
+function wallTarget(rack, args) {
+  const isWall = rack.type === 'wall' && !rack.isModular;
+  if (args.box !== undefined && !isWall) return { error: 'box applies to a wall rack only: give position', code: 'invalid_input' };
+  if (!isWall) return { position: args.position };
+  const id = String(args.bottle_id).toLowerCase();
+  const slots = rack.slots || [];
+  const taken = slots.filter((s) => String(s.bottle) !== id).map((s) => s.position);
+  const disabled = rack.disabledPositions || [];
+  if (args.box !== undefined) {
+    const next = nextFreeInBox(rack.rows, rack.cols, rack.typeConfig, { box: args.box, pile: args.pile, taken, disabled });
+    if (next.error) {
+      return next.code === 'full'
+        ? { error: `${next.error}: choose another box (get_rack shows what is free)`, code: 'conflict' }
+        : { error: `${next.error}. get_rack lists the wall's boxes and piles.`, code: 'invalid_input' };
+    }
+    const own = slots.find((s) => String(s.bottle) === id);
+    return { position: next.position, already: !!own && own.position === next.position };
+  }
+  if (args.allow_gap) return { position: args.position };
+  const below = freePlaceBelow(rack.rows, rack.cols, rack.typeConfig, args.position, { taken, disabled });
+  if (below === null) return { position: args.position };
+  const at = slotPlace(rack, args.position);
+  return {
+    error: `Position ${args.position} (${wallText(at)}) would lie on nothing: position ${below} (${wallText(slotPlace(rack, below))}) ` +
+      `under it is free. A pile fills from the bottom: place it at position ${below}, or give box "${at.box}"` +
+      `${at.section ? ` and pile "${at.section}"` : ''} with no position to take the lowest free spot.`,
+    code: 'conflict',
+  };
+}
+
 registerTool({
   name: 'place_bottle',
   title: 'Place a bottle into a rack slot',
   description:
     'Puts one of the user\'s bottles into a specific rack position (the bottle must be in that rack\'s cellar). Moves ' +
-    'the bottle if it was placed elsewhere, and reports any bottle displaced from the target slot. On a wall rack the ' +
-    'answer says which box and spot that position is (wall): check it is the place the user meant, and find the ' +
-    'position of a box or pile with get_rack first. Reversible via undo_last (clears the slot again).',
+    'the bottle if it was placed elsewhere, and reports any bottle displaced from the target slot. On a wall rack, give ' +
+    'box (and pile) instead of position and the bottle takes that box\'s next free spot — in a pile the lowest free ' +
+    'place, so bottles lie on one another the way they do in the box; do this when moving many bottles into a wall. ' +
+    'A position in a pile above a free place of that pile is refused with the free place to use, unless allow_gap. ' +
+    'The answer says which box and spot the bottle went to (wall): check it is the place the user meant (get_rack ' +
+    'lists the boxes, piles and positions). Reversible via undo_last (clears the slot again).',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
     rack_id: objectId,
-    position: z.number().int().min(1),
+    position: z.number().int().min(1).optional().describe('The slot. Required unless box is given'),
+    box: z.string().trim().min(1).max(8).optional()
+      .describe('Wall rack only, instead of position: the box ("B2"). The bottle takes its next free spot: the lowest free place of a pile, the piles of an x top, left, right, bottom (a slash or backslash: upper, lower); a rack or shelves box row by row from the top left'),
+    pile: z.enum(PILE_WORDS).optional()
+      .describe('With box, a box of several piles: put the bottle in this pile (x: top, left, right, bottom; slash or backslash: upper, lower)'),
+    allow_gap: z.boolean().optional()
+      .describe('Wall rack, with position: place it even with a free place under it in its pile. Only when the user says the bottle lies there'),
     bottle_id: objectId,
     idempotency_key: z.string().max(100).optional().describe('Retry-safe key: a retry with the same key returns the original result instead of placing twice.'),
   },
   handler: async (args, ctx) => {
     const replayed = await replay(ctx, args.idempotency_key, 'place_bottle');
     if (replayed) return replayed;
+    if ((args.position === undefined) === (args.box === undefined)) {
+      return fail('invalid_input', 'Give position, or on a wall rack box (and pile) for the box\'s next free spot — one of the two');
+    }
+    if (args.pile !== undefined && args.box === undefined) return fail('invalid_input', 'pile goes with box');
     const access = await resolveRackAccess(ctx.user.id, args.rack_id, 'editor');
     if (!access) return fail('not_found', 'No such rack, or you have no access to it. Use list_racks for valid ids.');
-    const result = await placeBottleInRack(access.rack, args.position, args.bottle_id, ctx.req);
+    const spot = wallTarget(access.rack, args);
+    if (spot.error) return fail(spot.code, spot.error);
+    if (spot.already) {
+      // Nothing to log or undo: the key is free again for a later call.
+      await releaseClaim(ctx, args.idempotency_key, 'place_bottle');
+      const wall = slotPlace(access.rack, spot.position);
+      return ok(`The bottle already lies in "${access.rack.name}" position ${spot.position} (${wallText(wall)}) — nothing changed`, {
+        rack_id: access.rack._id, position: spot.position, wall: wallSpot(wall), bottle_id: args.bottle_id, unchanged: true,
+      });
+    }
+    const result = await placeBottleInRack(access.rack, spot.position, args.bottle_id, ctx.req);
     if (result.error) {
       const code = result.error.code === 'conflict' ? 'conflict' : (result.error.status === 404 ? 'not_found' : 'invalid_input');
       return fail(code, result.error.message);

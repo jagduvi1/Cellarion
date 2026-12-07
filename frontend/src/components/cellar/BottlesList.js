@@ -12,6 +12,7 @@ import { bottleNoticeName } from '../BottleUndoNotice';
 import { CARD_FIELDS, cardDetails, readCardFields, storeCardFields } from '../../utils/cardDetails';
 import { summarizeSelection } from '../../utils/bulkSelection';
 import { formatVintage } from '../../utils/vintage';
+import { DOT } from '../../utils/dot';
 
 // Lazy: each dialog is loaded when its action is first used.
 const MoveBottleModal = lazy(() => import('../MoveBottleModal'));
@@ -377,7 +378,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             return (
               <Fragment key={item.key}>
                 <div className="bottle-group-bar">
-                  <span><strong>{wineName}</strong> · {formatVintage(rep.vintage || 'NV', t)} · {t('cellarDetail.groupBottleCount', { count: item.count })}</span>
+                  <span><strong>{wineName}</strong>{DOT}{formatVintage(rep.vintage || 'NV', t)}{DOT}{t('cellarDetail.groupBottleCount', { count: item.count })}</span>
                   <button type="button" className="bottle-group-collapse" onClick={() => toggleGroup(item.key)}>
                     {t('cellarDetail.collapseGroup')}
                   </button>

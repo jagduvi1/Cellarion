@@ -497,7 +497,7 @@ function AdminWines() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-secondary" onClick={() => setShowDuplicatesScanner(true)} title={t('admin.wines.scanDuplicatesTitle', 'Scan the wine registry for likely duplicates')}>
-            Find duplicates
+            {t('admin.wines.scanDuplicates', 'Find duplicates')}
           </button>
           <button className="btn btn-secondary" onClick={() => setShowProducerInName(true)} title={t('admin.wines.producerInName.buttonTitle')}>
             {t('admin.wines.producerInName.button')}

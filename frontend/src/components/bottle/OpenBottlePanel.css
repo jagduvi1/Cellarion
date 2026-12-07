@@ -25,12 +25,12 @@
 }
 
 .obp-title {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.9rem;
 }
 
 .obp-deadline {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   font-weight: 600;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .obp-remaining {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0.35rem 0 0.6rem;
 }
@@ -70,7 +70,7 @@
   border: none;
   background: none;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font: var(--text-caption);
   text-decoration: underline;
   cursor: pointer;
   margin-left: auto;
