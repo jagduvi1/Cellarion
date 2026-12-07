@@ -14,6 +14,7 @@ const { runUncheckedWineSweep } = require('./uncheckedWineSweepJob');
 const { runSearchIndexReconcile } = require('./searchReconcileJob');
 const { runSecurityAlertCheck } = require('./securityAlertJob');
 const { runAiCapAlertCheck } = require('./aiCapAlertJob');
+const { runSmtpPassExpiryCheck } = require('./smtpPassExpiryJob');
 const { runClimateOfflineCheck } = require('./climateOfflineJob');
 const { runDemoSweep } = require('./demoSweepJob');
 const { runRegistryHealthCheck } = require('./registryHealthJob');
@@ -336,6 +337,18 @@ function startScheduler() {
     }
   });
 
+  // SMTP password expiry: daily at 07:07 UTC, morning in Europe. Emails the
+  // contact address 30, 14, 7, 3 and 1 day before SMTP_PASS_EXPIRES and on the
+  // day; idle when that is not set (services/smtpPassExpiryJob).
+  cron.schedule('7 7 * * *', async () => {
+    try {
+      const r = await runSmtpPassExpiryCheck();
+      if (r?.sent) console.log('[scheduler] SMTP password expiry warning sent:', JSON.stringify(r));
+    } catch (err) {
+      console.error('[scheduler] SMTP password expiry check failed:', err);
+    }
+  });
+
   // Private-draft expiry: hourly, because the 24-hour warning before an empty
   // draft is deleted cannot be honoured by a daily pass.
   cron.schedule('23 * * * *', async () => {
@@ -362,7 +375,7 @@ function startScheduler() {
     }
   });
 
-  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
+  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
 }
 
 /**

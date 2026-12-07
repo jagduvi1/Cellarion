@@ -53,6 +53,41 @@ function chooseProvider() {
 
 const MAIL_PROVIDER = chooseProvider();
 const MAIL_CONFIGURED = MAIL_PROVIDER !== null;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * SMTP_PASS_EXPIRES: the day SMTP_PASS stops working (YYYY-MM-DD), for a
+ * provider whose keys expire. { day, ms }, { invalid: true } when it is not a
+ * real calendar day (warned once here, and shown in SuperAdmin), or null when
+ * it is not set.
+ */
+function readPassExpiry() {
+  const raw = env('SMTP_PASS_EXPIRES');
+  if (!raw) return null;
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? Date.parse(`${raw}T00:00:00Z`) : NaN;
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== raw) {
+    warn('SMTP_PASS_EXPIRES is not a date (YYYY-MM-DD): no warning before the SMTP password expires', { setting: 'SMTP_PASS_EXPIRES' });
+    return { invalid: true };
+  }
+  return { day: raw, ms };
+}
+
+// Only SMTP has a password here; on Mailgun or no mail the setting means nothing.
+const PASS_EXPIRY = MAIL_PROVIDER === 'smtp' ? readPassExpiry() : null;
+
+/**
+ * When the SMTP password expires: { date: 'YYYY-MM-DD', daysLeft } (0 = today,
+ * negative = already past), { invalid: true }, or null when mail does not go
+ * over SMTP or SMTP_PASS_EXPIRES is not set. Read by the expiry warning
+ * (services/smtpPassExpiryJob) and the SuperAdmin services tab (describeMail).
+ */
+function smtpPassExpiry(now = new Date()) {
+  if (!PASS_EXPIRY) return null;
+  if (PASS_EXPIRY.invalid) return { invalid: true };
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return { date: PASS_EXPIRY.day, daysLeft: Math.round((PASS_EXPIRY.ms - today) / DAY_MS) };
+}
 const DEFAULT_FROM = MAIL_FROM || env('MAILGUN_FROM') || `Cellarion <no-reply@${MAILGUN_DOMAIN}>`;
 
 // Ports that speak TLS from the first byte; every other port upgrades with STARTTLS.
@@ -119,13 +154,17 @@ async function deliver({ from = DEFAULT_FROM, to, subject, text, html, replyTo }
   throw new Error('No mail provider is configured');
 }
 
-/** The mail setup for the SuperAdmin services tab: provider, where it sends, and the sender. Never a secret. */
+/**
+ * The mail setup for the SuperAdmin services tab: provider, where it sends,
+ * the sender, and when the SMTP password expires (smtpPassExpiry). Never a secret.
+ */
 function describeMail() {
   return {
     configured: MAIL_CONFIGURED,
     provider: MAIL_PROVIDER,
     server: MAIL_PROVIDER === 'smtp' ? `${SMTP_HOST}:${smtpPort}` : (MAIL_PROVIDER === 'mailgun' ? MAILGUN_DOMAIN : null),
     from: MAIL_CONFIGURED ? DEFAULT_FROM : null,
+    passExpiry: smtpPassExpiry(),
   };
 }
 
@@ -157,4 +196,4 @@ async function verifyMail() {
   }
 }
 
-module.exports = { MAIL_PROVIDER, MAIL_CONFIGURED, DEFAULT_FROM, deliver, describeMail, verifyMail };
+module.exports = { MAIL_PROVIDER, MAIL_CONFIGURED, DEFAULT_FROM, deliver, describeMail, verifyMail, smtpPassExpiry };

@@ -1,5 +1,21 @@
 import { bytes, num, fmtDate, StatusDot, BarFill, useApi } from './helpers';
 
+// The backend emails the contact address from 30 days before the SMTP
+// password expires (services/smtpPassExpiryJob); the card turns amber then too.
+const PASS_EXPIRY_WARN_DAYS = 30;
+
+function passExpirySoon(expiry) {
+  return !!expiry && (expiry.invalid || expiry.daysLeft <= PASS_EXPIRY_WARN_DAYS);
+}
+
+function passExpiryText(expiry) {
+  if (expiry.invalid) return 'SMTP_PASS_EXPIRES is not a date (YYYY-MM-DD)';
+  const { date, daysLeft } = expiry;
+  if (daysLeft < 0) return `Password expired on ${date}`;
+  if (daysLeft === 0) return `Password expires today (${date})`;
+  return `Password expires ${date} (in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'})`;
+}
+
 export default function TabServices() {
   const { data, loading, error, reload } = useApi('/api/superadmin/services');
   const { data: procData, reload: reloadProc } = useApi('/api/superadmin/process');
@@ -77,7 +93,9 @@ export default function TabServices() {
 
         {/* Email: SMTP or Mailgun's API */}
         <div className="sa-service">
-          <StatusDot status={!data.email?.configured ? 'not_configured' : data.email?.check?.ok === false ? 'error' : 'ok'} />
+          <StatusDot status={!data.email?.configured ? 'not_configured'
+            : data.email?.check?.ok === false ? 'error'
+            : passExpirySoon(data.email?.passExpiry) ? 'warn' : 'ok'} />
           <div>
             <div className="sa-service-name">Email{data.email?.provider === 'smtp' ? ' (SMTP)' : data.email?.provider === 'mailgun' ? ' (Mailgun)' : ''}</div>
             <div className="sa-service-status">
@@ -86,6 +104,7 @@ export default function TabServices() {
                 : data.email?.check?.ok ? 'Configured, login OK' : 'Configured'}
             </div>
             {data.email?.server && <div className="sa-service-latency">{data.email.server}</div>}
+            {data.email?.passExpiry && <div className="sa-service-latency">{passExpiryText(data.email.passExpiry)}</div>}
           </div>
         </div>
       </div>
