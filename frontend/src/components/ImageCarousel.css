@@ -46,7 +46,7 @@
   right: 0;
   background: rgba(0,0,0,0.6);
   color: white;
-  font-size: 0.65rem;
+  font: var(--text-caption);
   text-align: center;
   padding: 2px;
 }
@@ -60,7 +60,7 @@
   padding: 0.35rem 0.6rem;
   background: rgba(0, 0, 0, 0.55);
   color: rgba(255, 255, 255, 0.75);
-  font-size: 0.68rem;
+  font: var(--text-caption);
   font-style: italic;
   letter-spacing: 0.01em;
   text-align: right;
@@ -84,7 +84,7 @@
   border: none;
   background: rgba(0,0,0,0.4);
   color: white;
-  font-size: 1.2rem;
+  font-size: 1.2rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   display: flex;
@@ -239,7 +239,7 @@
 /* Feedback + report chooser for the gallery's own actions. */
 .gallery-action-note {
   margin: 0.4rem 0 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -255,7 +255,7 @@
 }
 
 /* The owner's own photo: its review state as a pill. */
-.carousel-state { position: absolute; top: 6px; left: 6px; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.02em; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.62); color: #fff; pointer-events: none; }
+.carousel-state { position: absolute; top: 6px; left: 6px; font: var(--text-badge); letter-spacing: 0.02em; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.62); color: #fff; pointer-events: none; }
 .carousel-state-published { background: rgba(47, 122, 58, 0.88); }
 .carousel-state-review { background: rgba(161, 92, 0, 0.88); }
 
@@ -268,8 +268,7 @@
   border-radius: var(--radius-full);
   background: rgba(0, 0, 0, 0.6);
   color: rgba(255, 255, 255, 0.9);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font: var(--text-badge);
   letter-spacing: 0.02em;
   pointer-events: none;
 }

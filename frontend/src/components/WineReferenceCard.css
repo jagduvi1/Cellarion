@@ -6,13 +6,12 @@
   background: var(--color-surface, #f9fafb);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  font-size: 0.84rem;
+  font: var(--text-meta);
   margin: 0.35rem 0;
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
   width: 100%;
   text-align: left;
-  font-family: inherit;
   color: inherit;
 }
 
@@ -64,7 +63,7 @@
   align-items: center;
   gap: 0.4rem;
   flex-shrink: 0;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
 }
 
@@ -99,7 +98,7 @@
   padding: 1.5rem 0;
   text-align: center;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 .wine-modal__header {
@@ -110,8 +109,7 @@
 }
 
 .wine-modal__type-badge {
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 0.15rem 0.5rem;
@@ -129,14 +127,13 @@
 .wine-modal__type-badge.other { background: #9a9a9a; }
 
 .wine-modal__rating {
-  font-size: 0.9rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: #d97706;
 }
 
 .wine-modal__rating-count {
-  font-weight: 400;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
 }
 
@@ -154,17 +151,16 @@
 }
 
 .wine-modal__row dt {
-  font-size: 0.8rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
   min-width: 100px;
   flex-shrink: 0;
 }
 
 .wine-modal__row dd {
   margin: 0;
-  font-size: 0.92rem;
+  font: var(--text-ui);
   color: var(--color-text);
 }
