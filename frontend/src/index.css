@@ -268,6 +268,14 @@
   box-sizing: border-box;
 }
 
+/* Keep room for the scrollbar on every page, so a short page and a long one
+   centre their content in the same place and the layout does not shift
+   sideways when you move between them. Overlay scrollbars (phones, macOS by
+   default) take no room, so nothing changes there. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);
