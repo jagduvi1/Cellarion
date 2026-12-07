@@ -28,13 +28,15 @@ For a tighter loop outside Docker: `cd backend && npm run dev` and `cd frontend 
 1. Fork, then branch off `main`. Prefix the branch with what it is: `feat/`, `fix/`, `refactor/`, `docs/`, `chore/`.
 2. Keep the change focused. One concern per pull request merges faster and is easier to revert if it has to be.
 3. Write or update tests next to the code they cover. Backend tests are Jest files beside their source; frontend tests are Vitest.
-4. **Run both suites** — pull requests with failing tests are not merged:
+4. **Run both suites on this branch on its own** — pull requests with failing tests are not merged:
    ```bash
    cd frontend && npm test
    cd backend && npm test
    ```
 5. **Smoke-test in Docker** (`docker compose up --build`) and actually use the thing you changed. If it is visual, look at it in both the light and dark theme.
 6. Sign your commits (next section), push, and open the pull request against `main`. The template asks for a short description and a checklist; fill it in honestly.
+
+On your first contribution, please open one pull request at a time; we review the next once the first has landed.
 
 Pull requests are squash-merged, so a tidy history on your branch is nice but not required. Commit messages follow the `type(scope): what changed` shape you will see in the log, for example `fix(cellars): transfer notification now delivers`.
 
@@ -95,7 +97,7 @@ Never skip a feature because of this; implement it properly instead. Ask in the 
 
 ## AI-assisted contributions
 
-Welcome, and please say so in the pull request. Two conditions: you must have run the change and looked at the result yourself, not only read the diff, and you take responsibility for it as you would for code you typed. A pull request whose description admits it was never run in the app will be sent back for that alone.
+Welcome, and please say so in the pull request. Three conditions: you must have run the change and looked at the result yourself, not only read the diff; you take responsibility for it as you would for code you typed; and you check every claim in the description, test results included, against the branch itself. A pull request whose description admits it was never run in the app will be sent back for that alone. We go by CI, and a description that doesn't match the checks is sent back too.
 
 ## What to expect
 
