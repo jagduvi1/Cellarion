@@ -21,7 +21,7 @@ function PrivacyPolicy() {
       </Helmet>
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-updated">Last updated: 7 December 2026 — Version 2026-12-07</p>
+        <p className="privacy-updated">Last updated: 7 December 2026 — Version 2026-12-07.2</p>
 
         <p>
           Cellarion ("we", "us", or "our") operates the Cellarion wine cellar management
@@ -33,8 +33,8 @@ function PrivacyPolicy() {
 
         <h2>1. Data controller</h2>
         <p>
-          The data controller responsible for your personal data is Cellarion.
-          You can contact us at{' '}
+          Cellarion is run by Johan Eklund, an individual based in Sweden, who is the data
+          controller responsible for your personal data. You can contact us at{' '}
           <a href="mailto:privacy@cellarion.app">privacy@cellarion.app</a> for any
           data protection queries.
         </p>
