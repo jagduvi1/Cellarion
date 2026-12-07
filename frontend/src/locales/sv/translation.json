@@ -165,7 +165,8 @@
       "demo_disabled": "Demon är avstängd på den här servern.",
       "password_confirmation_required": "Ange lösenordet till ditt konto för att bekräfta.",
       "password_incorrect": "Lösenordet stämmer inte. Kontrollera det och försök igen.",
-      "rack_not_found": "Det här stället finns inte längre."
+      "rack_not_found": "Det här stället finns inte längre.",
+      "password_signup_disabled": "Registrering med lösenord är avstängd på den här servern."
     }
   },
   "auth": {
@@ -6684,5 +6685,9 @@
       "sparkling": "Mousserande vin",
       "still": "Stilla vin"
     }
+  },
+  "grapeColor": {
+    "red": "Röd",
+    "white": "Vit"
   }
 }
