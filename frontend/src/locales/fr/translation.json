@@ -516,7 +516,7 @@
       "errorWrongPassword": "Votre mot de passe est incorrect.",
       "errorRateLimited": "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer.",
       "scope_write": "écriture",
-      "scopeDesc_write": "Écriture (agent IA) — permet à une IA connectée d'ajouter, de modifier et d'organiser des bouteilles via MCP. C'est la portée la plus large ; ne l'accordez qu'à un assistant de confiance.",
+      "scopeDesc_write": "Écriture — ajouter des bouteilles (ce qui peut faire entrer de nouveaux vins dans le registre des vins partagé) et déplacer des bouteilles entre vos caves et les emplacements des casiers via l'API. C'est la portée la plus large : le même jeton permet aussi à une IA connectée d'ajouter, de modifier et de supprimer des bouteilles, des casiers et des caves, de modifier votre profil et d'exporter les données de votre compte via MCP. Ne l'accordez qu'à un outil de confiance.",
       "developersLink": "Vous créez une intégration ? Lisez le guide de l'API pour les développeurs",
       "scopesHelpLink": "Ce que permet chaque portée, et les conditions d'utilisation (guide de l'API, s'ouvre dans un nouvel onglet)",
       "deprecatedUse_one": "Appelle encore une route que les jetons d'API ne pourront plus utiliser à partir du {{date}} :",

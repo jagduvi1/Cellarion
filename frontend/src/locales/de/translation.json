@@ -515,7 +515,7 @@
       "errorWrongPassword": "Dein Passwort ist falsch.",
       "errorRateLimited": "Zu viele Versuche. Bitte warte ein paar Minuten und versuche es erneut.",
       "scope_write": "schreiben",
-      "scopeDesc_write": "Schreiben (KI-Agent) – einer verbundenen KI erlauben, Flaschen hinzuzufügen, zu bearbeiten und zu organisieren über MCP. Größter Bereich; gewähre ihn nur einem Assistenten, dem du vertraust.",
+      "scopeDesc_write": "Schreiben – Flaschen hinzufügen, wodurch neue Weine ins gemeinsame Weinregister kommen können, und Flaschen über die API zwischen deinen Kellern und Regalplätzen verschieben. Der umfassendste Bereich: Dasselbe Token erlaubt einer verbundenen KI außerdem, über MCP Flaschen, Regale und Keller hinzuzufügen, zu bearbeiten und zu löschen, dein Profil zu ändern und deine Kontodaten zu exportieren. Gewähre ihn nur etwas, dem du vertraust.",
       "developersLink": "Du baust eine Integration? Lies die API-Anleitung für Entwickler",
       "scopesHelpLink": "Was jeder Bereich erlaubt, und die Nutzungsbedingungen (API-Anleitung, öffnet in einem neuen Tab)",
       "deprecatedUse_one": "Ruft noch eine Route auf, die API-Tokens ab {{date}} nicht mehr nutzen können:",
