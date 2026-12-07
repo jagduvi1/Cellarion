@@ -172,6 +172,10 @@ services:
       - SUPPORT_REPLY_TO=${SUPPORT_REPLY_TO:-}
       - SUPPORT_SIGNATURE=${SUPPORT_SIGNATURE:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # Label-scan vision budget: reasoning-capable models (Mistral Large 4,
+      # Magistral) can spend a small budget on thinking and return no text.
+      # Clamped in code to [600, 16384]; default 600. Raise for those models.
+      - LABEL_SCAN_MAX_TOKENS=${LABEL_SCAN_MAX_TOKENS:-}
       - VOYAGE_API_KEY=${VOYAGE_API_KEY:-}
       # Self-hosted AI provider (issue #698) — optional; unset keeps Anthropic.
       - AI_PROVIDER=${AI_PROVIDER:-}
