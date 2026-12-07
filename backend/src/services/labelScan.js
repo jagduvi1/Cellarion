@@ -3,10 +3,17 @@ const ALLOWED_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
 // Reasoning-capable vision models (Mistral Large 4, Magistral, …) can spend a
 // small token budget almost entirely on thinking and return an empty text
 // part, which the caller reads as "unreadable label". The budget is therefore
-// configurable; the default keeps the historical 600 (fine for non-reasoning
-// vision models and for Anthropic).
-const labelScanMaxTokens = () =>
-  parseInt(process.env.LABEL_SCAN_MAX_TOKENS || '', 10) || 600;
+// configurable via LABEL_SCAN_MAX_TOKENS, clamped to [600, 32768] so a typo
+// ("16k" parses as 16, "-5", …) cannot starve or blow up the scan. The
+// default 600 keeps the historical behaviour (fine for non-reasoning vision
+// models and for Anthropic).
+const LABEL_SCAN_MIN_TOKENS = 600;
+const LABEL_SCAN_MAX_TOKENS_CAP = 32768;
+const labelScanMaxTokens = () => {
+  const v = parseInt(process.env.LABEL_SCAN_MAX_TOKENS || '', 10);
+  if (!Number.isFinite(v)) return LABEL_SCAN_MIN_TOKENS;
+  return Math.min(Math.max(v, LABEL_SCAN_MIN_TOKENS), LABEL_SCAN_MAX_TOKENS_CAP);
+};
 const aiConfig = require('../config/aiConfig');
 const { extractFirstJsonObject } = require('../utils/jsonExtract');
 const { textFromResponse, thinkingOff } = require('../utils/aiResponse');
