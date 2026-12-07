@@ -137,12 +137,19 @@
 
 /* ── Step Indicator ──────────────────────────────────────────────────────── */
 
+/* Equal columns, as wide as the longest label, so the distance between two
+   circles is one column plus the gap whatever the labels say. The line
+   between them can then run from edge to edge. */
 .step-indicator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  margin-bottom: 2rem;
+  --step-gap: 2rem;
+  --step-circle: 28px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--step-gap);
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto 2rem;
   padding: 1rem 0;
 }
 
@@ -157,9 +164,9 @@
 .step-dot:not(:last-child)::after {
   content: '';
   position: absolute;
-  top: 14px;
-  left: calc(50% + 18px);
-  width: calc(2rem + 20px);
+  top: calc(var(--step-circle) / 2 - 1px);
+  left: calc(50% + var(--step-circle) / 2 + 4px);
+  width: calc(100% + var(--step-gap) - var(--step-circle) - 8px);
   height: 2px;
   background: var(--color-border);
 }
@@ -170,8 +177,8 @@
 
 .step-number {
   font: var(--text-caption);
-  width: 28px;
-  height: 28px;
+  width: var(--step-circle);
+  height: var(--step-circle);
   border-radius: 50%;
   background: var(--color-surface);
   border: 2px solid var(--color-border);
@@ -1161,11 +1168,7 @@
   }
 
   .step-indicator {
-    gap: 1rem;
-  }
-
-  .step-dot:not(:last-child)::after {
-    width: calc(1rem + 20px);
+    --step-gap: 1rem;
   }
 
   .review-summary {
