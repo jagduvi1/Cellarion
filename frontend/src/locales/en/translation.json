@@ -5988,6 +5988,10 @@
     "follow": "Follow",
     "following": "Following"
   },
+  "grapeColor": {
+    "red": "Red",
+    "white": "White"
+  },
   "grapePicker": {
     "removeGrape": "Remove {{name}}",
     "searchPlaceholder_one": "Search {{count}} grape…",
