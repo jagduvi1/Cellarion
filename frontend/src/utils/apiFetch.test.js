@@ -1,4 +1,4 @@
-import { createApiFetch } from './apiFetch';
+import { createApiFetch, API_TIMEOUT_MS, UPLOAD_TIMEOUT_MS } from './apiFetch';
 
 const okRes = { status: 200, ok: true, body: 'fine' };
 const unauthorizedRes = { status: 401, ok: false };
@@ -279,5 +279,73 @@ describe('createApiFetch', () => {
     const res = await apiFetch('/api/export', { signal: caller.signal });
     caller.abort(reason); // mid-download cancel
     await expect(res.text()).rejects.toBe(reason);
+  });
+
+  // The app always passes the offline hooks (AuthContext), so its calls take
+  // other branches than the hook-less ones above.
+  describe('with the offline hooks the app passes', () => {
+    const appHooks = (over = {}) => ({
+      offlineFallback: vi.fn(async () => null),
+      offlineWriteKey: vi.fn(() => null), // a write that cannot be queued
+      offlineWrite: vi.fn(async () => null),
+      ...over,
+    });
+    const rejectOnAbort = (url, init) => new Promise((_, reject) => {
+      init.signal.addEventListener('abort', () => reject(init.signal.reason));
+    });
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    test('a write that cannot be queued is ended by the header-wait cap', async () => {
+      fetchMock.mockImplementation(rejectOnAbort);
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn(), appHooks());
+
+      const p = apiFetch('/api/wines/scan-label', { method: 'POST', body: '{}' });
+      const assertion = expect(p).rejects.toMatchObject({ name: 'TimeoutError' });
+      await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
+      await assertion;
+    });
+
+    test("the offline queue's own send (__direct) is ended by the header-wait cap", async () => {
+      fetchMock.mockImplementation(rejectOnAbort);
+      const hooks = appHooks({ offlineWriteKey: vi.fn(() => 'key-1') });
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn(), hooks);
+
+      const p = apiFetch('/api/bottles/b1/consume', { method: 'POST', body: '{}', __direct: true });
+      const assertion = expect(p).rejects.toMatchObject({ name: 'TimeoutError' });
+      await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS);
+      await assertion;
+      expect(hooks.offlineWrite).not.toHaveBeenCalled(); // never queued a second time
+    });
+
+    test("a call's own timeoutMs replaces the default cap and is not handed to fetch", async () => {
+      fetchMock.mockImplementation((url, init) => new Promise((resolve) => {
+        init.signal.addEventListener('abort', () => resolve(okRes)); // settle, we assert the signal
+      }));
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn(), appHooks());
+
+      const p = apiFetch('/api/wines/scan-label', { method: 'POST', body: '{}', timeoutMs: UPLOAD_TIMEOUT_MS });
+      const init = fetchMock.mock.calls[0][1];
+      expect(init).not.toHaveProperty('timeoutMs');
+      await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS); // past the default cap
+      expect(init.signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - API_TIMEOUT_MS);
+      expect(init.signal.aborted).toBe(true);
+      await p;
+    });
+
+    test('a GET and a queueable write keep the offline path: no header-wait cap', async () => {
+      fetchMock.mockResolvedValue(okRes);
+      const hooks = appHooks({ offlineWriteKey: vi.fn(() => 'key-1') });
+      const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn(), hooks);
+
+      await apiFetch('/api/cellars');
+      await apiFetch('/api/bottles/b1/consume', { method: 'POST', body: '{}' });
+
+      expect(fetchMock.mock.calls[0][1].signal).toBeUndefined();
+      expect(fetchMock.mock.calls[1][1].signal).toBeUndefined();
+      expect(fetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBe('key-1');
+    });
   });
 });

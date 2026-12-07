@@ -146,12 +146,11 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
     const method = String(opts.method || 'GET').toUpperCase();
     const isGet = method === 'GET';
 
-    // credentials: 'include' is required so the httpOnly refresh cookie is sent
-    // Hard timeout: a scan POST carries a multi-MB base64 image and the vision
-    // call can take a while, but a fetch that never answers (dead 4G uplink,
-    // bbox hiccup) must not leave the UI spinning forever.
+    // How long the capped calls wait for response headers (see API_TIMEOUT_MS):
+    // the caller's own timeoutMs, else by the kind of body.
     const isUpload = typeof FormData !== 'undefined' && opts.body instanceof FormData;
     const effectiveTimeout = timeoutMs || (isUpload ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
+    // credentials: 'include' is required so the httpOnly refresh cookie is sent
     const init = { ...opts, headers, credentials: 'include' };
     let res;
     if (__direct) {
