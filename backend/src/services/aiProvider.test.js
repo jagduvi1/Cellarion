@@ -13,7 +13,7 @@ const { recordAiUsage } = require('./aiCostLedger');
 
 const ENV_KEYS = [
   'AI_PROVIDER', 'ANTHROPIC_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_API_KEY',
-  'AI_MODEL', 'AI_VISION_MODEL', 'OPENAI_TIMEOUT_MS',
+  'AI_MODEL', 'AI_VISION_MODEL', 'OPENAI_TIMEOUT_MS', 'AI_REASONING_EFFORT',
 ];
 const savedEnv = {};
 

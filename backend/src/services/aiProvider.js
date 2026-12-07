@@ -31,10 +31,11 @@
  *   OPENAI_TIMEOUT_MS – optional per-request timeout, default 120000 (local
  *                       models can be slow)
  *   AI_REASONING_EFFORT – optional; sent as `reasoning_effort` on every
- *                       OpenAI-compatible call. Only set it for models that
- *                       accept the field (Mistral mistral-large-4 / magistral-*);
- *                       other providers may 400 the whole request. Never sent
- *                       on the Anthropic path.
+ *                       OpenAI-compatible call, text and vision. Only set it
+ *                       when every configured model accepts the field (e.g.
+ *                       Mistral Large 4: low|medium|high; the accepted values
+ *                       depend on the model); a model that rejects it fails
+ *                       the whole request. Not read on the Anthropic path.
  */
 
 const { EventEmitter } = require('events');
@@ -163,8 +164,8 @@ function buildRequestBody(params, env, stream) {
     messages,
     max_tokens: params.max_tokens,
   };
-  // Reasoning models (Mistral Large 4, Magistral) accept reasoning_effort;
-  // harmless to send only when configured.
+  // Only when the operator set AI_REASONING_EFFORT: a model that does not take
+  // the field refuses the request (see the env list above).
   if (env.reasoningEffort) body.reasoning_effort = env.reasoningEffort;
   if (stream) {
     body.stream = true;
