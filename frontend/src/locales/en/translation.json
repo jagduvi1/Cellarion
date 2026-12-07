@@ -6690,8 +6690,18 @@
         "name": "Cellar lights",
         "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.",
         "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights. A bottle's page has Show in cellar in its ⋮ menu, and the Racks page and a cellar's bottle list have a Show on lights switch."
+      },
+      "wineHeader": {
+        "name": "One top for the vintage and bottle pages",
+        "description": "The wine first: its name and vintage, who made it and where, and a small photo you can tap to see them all. The vintage page and a bottle's page show it the same way, so the tasting profile is closer to the top on a phone.",
+        "where": "At the top of a vintage's page and a bottle's page. Add a photo is in the ⋮ menu."
       }
     }
+  },
+  "wineHeader": {
+    "openPhotos": "Show the photos",
+    "photos": "Photos",
+    "betaNote": "The wine first, the same on the vintage page and a bottle's page."
   },
   "cellarLights": {
     "showInCellar": "Show in cellar",

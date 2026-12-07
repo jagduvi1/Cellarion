@@ -778,3 +778,44 @@ describe('NV maturity', () => {
     expect(await screen.findByText('bottleDetail.awaitingSommelier')).toBeInTheDocument();
   });
 });
+
+describe('the shared top (early access, flag wineHeader)', () => {
+  beforeEach(() => { __setFeatureFlagsForTest([{ key: 'wineHeader', state: 'beta' }]); });
+  afterEach(() => { __setFeatureFlagsForTest([]); });
+
+  test('the wine first: name and vintage, origin, the two pills and the bottle count; the wine card goes', async () => {
+    renderPage();
+    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+    const header = document.querySelector('.wine-header');
+    expect(within(header).getByRole('heading', { level: 1 })).toHaveTextContent('Château Margaux 2015');
+    expect(header.querySelector('.wine-header-origin').textContent).toBe('Château Margaux · Margaux · France');
+    expect(within(header).getByText('cellarVintageBeta.kind')).toHaveClass('page-kind');
+    expect(header.querySelector('.wine-type-pill.red')).not.toBeNull();
+    expect(screen.getByTestId('beta-badge')).toHaveTextContent('wineHeader');
+    // Named once: the card under "The wine" is gone, its heading stays.
+    expect(document.querySelector('.cvb-wine')).toBeNull();
+    expect(screen.getByText('cellarVintageBeta.wineTitle')).toBeInTheDocument();
+    // No photo: the drawn bottle, not a button; "Add a photo" is in the menu.
+    expect(screen.queryByLabelText('wineHeader.openPhotos')).toBeNull();
+    expect(header.querySelector('.bottle-placeholder')).not.toBeNull();
+    fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
+    expect(screen.getByText('cellarVintageBeta.addPhoto')).toBeInTheDocument();
+  });
+
+  test('a wine whose producer is not confirmed yet says so, as on a bottle\'s page', async () => {
+    page.wine = { ...WINE, producer: '' };
+    renderPage();
+    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+    expect(document.querySelector('.wine-header-origin').textContent).toBe('bottleDetail.producerPending\u00a0· Margaux\u00a0· France');
+  });
+
+  test('a photo opens this vintage\'s gallery in a window', async () => {
+    page.bottles[0].defaultImageUrl = '/api/uploads/margaux.webp';
+    renderPage();
+    const open = await screen.findByLabelText('wineHeader.openPhotos');
+    expect(open.querySelector('img')).toHaveAttribute('src', '/api/uploads/margaux.webp');
+    expect(screen.queryByTestId('gallery')).toBeNull();
+    fireEvent.click(open);
+    expect(await screen.findByTestId('gallery')).toHaveTextContent('b1:2015:all-bottles');
+  });
+});
