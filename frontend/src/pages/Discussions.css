@@ -20,11 +20,12 @@
 }
 
 /* ── Search bar ── */
+/* The buttons stretch to the field's height, as on the review feed and the
+   moderators page: centred, a small button stood lower than the 44 px field. */
 .discussions__search {
   display: flex;
   gap: 0.5rem;
   margin-bottom: 1rem;
-  align-items: center;
 }
 
 .discussions__search-input {
@@ -33,10 +34,12 @@
 }
 
 /* ── Controls ── */
+/* The filters are a column (categories, then language and sort), so the New
+   Discussion button lines up with its last row, not the middle of the column. */
 .discussions__controls {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
   gap: 1rem;
   margin-bottom: 1.25rem;
   flex-wrap: wrap;
