@@ -31,6 +31,7 @@ const { guideMarkdown, codeSamples } = require('./guide');
 const { SIZE_NAMES } = require('../config/bottleSizes');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { lightsSection } = require('./lights');
+const { bulkAddSection, BULK_ADD_MAX } = require('./bulkAdd');
 
 const OBJECT_ID = { type: 'string', pattern: '^[a-f0-9]{24}$', examples: ['66f0c0ffee0123456789abcd'] };
 const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
@@ -157,6 +158,13 @@ const exampleBottle = {
 // The list and detail answers add the image fields; a write answer has none.
 const withoutImageUrls = ({ defaultImageUrl, vintageImageUrl, pendingImageUrl, otherVintageImageUrl, ...bottle }) => bottle;
 const omit = (object, ...keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+
+// The single add's 201, which each added bottle of a bulk add repeats. A new
+// bottle: the fields its request left out are absent.
+const exampleAdded = {
+  bottle: { ...omit(withoutImageUrls(exampleBottle), 'rating', 'location', 'notes'), wineDefinition: ID.wine, vintage: '2016', price: 395, ratingScale: '5', purchaseDate: '2026-11-20T00:00:00.000Z', addedToCellarAt: '2026-11-20T18:00:00.000Z', createdAt: '2026-11-20T18:00:00.000Z', updatedAt: '2026-11-20T18:00:00.000Z' },
+  wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false },
+};
 
 const exampleRack = {
   _id: ID.rack, cellar: ID.cellar, name: 'Wine fridge', group: null, type: 'cabinet', rows: 2, cols: 3,
@@ -691,7 +699,7 @@ const schemas = {
   AddBottleRequest: {
     type: 'object',
     required: ['cellar'],
-    description: 'Name the wine with `wineDefinition` or describe it with `newWine`, never both. One bottle per call; for six bottles, call six times, each with its own `Idempotency-Key`. A field not listed here is ignored.',
+    description: `Name the wine with \`wineDefinition\` or describe it with \`newWine\`, never both. One bottle per call; \`POST /api/bottles/bulk-add\` adds up to ${BULK_ADD_MAX} in one. A field not listed here is ignored.`,
     properties: {
       cellar: { ...OBJECT_ID, description: 'The cellar to add the bottle to. You must own it or be its editor.' },
       wineDefinition: { ...OBJECT_ID, description: 'A wine you already have the id of: the wine of one of your bottles (`GET /api/inventory`), or a candidate this operation offered.' },
@@ -894,6 +902,10 @@ const schemas = {
   },
 };
 
+// The bulk add, written in openapi/bulkAdd.js, with the single add's fields.
+const bulkAdd = bulkAddSection({ ref, json, ok, errors, scope, OBJECT_ID, bottleFields: omit(schemas.AddBottleRequest.properties, 'cellar'), ID, addedBottle: exampleAdded });
+Object.assign(schemas, bulkAdd.schemas);
+
 // ── Examples ───────────────────────────────────────────────────────────────
 const examples = {
   inventory: {
@@ -1062,11 +1074,7 @@ const paths = {
         }),
       },
       responses: {
-        201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), {
-          // A new bottle: the fields its request left out are absent.
-          bottle: { ...omit(withoutImageUrls(exampleBottle), 'rating', 'location', 'notes'), wineDefinition: ID.wine, vintage: '2016', price: 395, ratingScale: '5', purchaseDate: '2026-11-20T00:00:00.000Z', addedToCellarAt: '2026-11-20T18:00:00.000Z', createdAt: '2026-11-20T18:00:00.000Z', updatedAt: '2026-11-20T18:00:00.000Z' },
-          wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false },
-        }),
+        201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), exampleAdded),
         200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), {
           candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' } }, score: 0.82 }],
         }),
@@ -1074,6 +1082,7 @@ const paths = {
       },
     },
   },
+  ...bulkAdd.paths,
   '/api/bottles/{bottleId}': {
     get: {
       operationId: 'getBottle',
@@ -1349,7 +1358,7 @@ const components = {
         '- `consume`: take bottles out of the cellar.',
         '- `climate`: post sensor readings (device tokens, made when you add a climate device).',
         '- `lights`: a light controller\'s stream, frame and status report, nothing else (device tokens, made when you add a light controller). Experimental.',
-        '- `write`: add a bottle, and move one to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust.',
+        '- `write`: add bottles, and move one to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust.',
         '',
         'A request the token\'s scopes don\'t cover answers 403. A revoked or unknown token answers 401.',
       ].join('\n'),
@@ -1366,7 +1375,7 @@ const components = {
       name: 'Idempotency-Key',
       in: 'header',
       schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{16,100}$' },
-      description: 'A key of your own, new for each bottle (a UUID will do). The same request sent again with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; sent while the first is still running, it answers `409`. The same key with a different request, such as another bottle, answers `422`. A key is remembered for 8 days. Not remembered: an answer of `429` or `5xx`, and a `200` with `candidates`, so the request completed with your choice may carry the same key.',
+      description: 'A key of your own, new for each request: each bottle added alone, each call of a bulk add (a UUID will do). The same request sent again with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; sent while the first is still running, it answers `409`. The same key with a different request, such as another bottle, answers `422`. A key is remembered for 8 days. Not remembered: an answer of `429` or `5xx`, a `200` with `candidates`, and a bulk add that added no bottle, so the request completed with your choice may carry the same key.',
     },
   },
   headers: {
@@ -1386,9 +1395,9 @@ const components = {
     },
     NotFound: { description: 'No such resource visible to the caller, or a server older than this operation.', content: json(ref('Error'), { error: 'Bottle not found' }) },
     Conflict: { description: 'The state moved on, e.g. the bottle already left the cellar (`code: state_changed`), is still on order, or a rack slot holds something other than you expected (`code: slot_changed`). Also a request whose `Idempotency-Key` is still being answered: wait `Retry-After` seconds.', content: json(ref('Error'), { error: 'This bottle has already left the cellar', code: 'state_changed' }) },
-    KeyReused: { description: 'The `Idempotency-Key` was already used for a different request: another operation, or this one with a different body. Use a new key for each bottle, and for a request you changed.', content: json(ref('Error'), { error: 'Idempotency-Key was already used for a different request' }) },
+    KeyReused: { description: 'The `Idempotency-Key` was already used for a different request: another operation, or this one with a different body. Use a new key for each request, and for a request you changed.', content: json(ref('Error'), { error: 'Idempotency-Key was already used for a different request' }) },
     TooManyRequests: {
-      description: 'Rate limited. Wait `Retry-After` seconds. On `POST /api/bottles`, `code: new_wine_limit` means today\'s allowance of new wines is used up: `Retry-After` is the time to the next UTC day (absent when `limit` is `0`: waiting will not help), and bottles of wines the registry has can still be added.',
+      description: 'Rate limited. Wait `Retry-After` seconds. On `POST /api/bottles`, `code: new_wine_limit` means today\'s allowance of new wines is used up: `Retry-After` is the time to the next UTC day (absent when `limit` is `0`: waiting will not help), and bottles of wines the registry has can still be added. A bulk add answers it for each bottle in its `results`, with `retryAfter`.',
       headers: { 'Retry-After': { $ref: '#/components/headers/RetryAfter' }, ...rateLimitHeaders },
       content: json(ref('Error'), { error: 'Too many requests, please try again later' }),
     },
@@ -1400,7 +1409,7 @@ const TAGS = [
   { name: 'Inventory', description: 'Everything in your cellars in one cheap, cacheable read. Most integrations need only this.' },
   { name: 'Live updates', description: 'Know when to refetch, without polling.' },
   { name: 'Cellars and bottles', description: 'Cellars, filtered bottle lists, one bottle, racks.' },
-  { name: 'Adding bottles', description: 'Add a bottle, of a wine the registry has or one you describe.' },
+  { name: 'Adding bottles', description: `Add a bottle, or up to ${BULK_ADD_MAX} at once, of a wine the registry has or one you describe.` },
   { name: 'Drinking', description: 'Take a bottle out of the cellar.' },
   { name: 'Moving bottles', description: 'Move a bottle to another cellar, into a rack slot or out of one.' },
   { name: 'Statistics', description: 'Totals and drink-window counts for dashboards.' },

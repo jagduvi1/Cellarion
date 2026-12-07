@@ -1,6 +1,7 @@
 /**
- * What a program may do through a personal API token when it adds a bottle
- * (POST /api/bottles, routes/bottles.js): the fields it may send, the daily
+ * What a program may do through a personal API token when it adds bottles
+ * (POST /api/bottles and POST /api/bottles/bulk-add, through
+ * services/apiBottleAdd): the fields it may send, the daily
  * allowance of new registry wines per member, and whether those wines wait for
  * a curator. The MCP add_bottle tool never comes here: it has its own budgets
  * (mcp/mutationBudget.js) and stamps its wines 'mcp'.
@@ -34,6 +35,11 @@ const BOTTLE_FIELDS = Object.freeze([
 ]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The most bottles one POST /api/bottles/bulk-add takes (openapi/bulkAdd.js
+// documents it). A call counts once against the per-address write limiter,
+// so this is what lets an import move faster than one bottle per write.
+const BULK_ADD_MAX = 50;
 
 function pick(source, keys) {
   const out = {};
@@ -82,10 +88,11 @@ function registryWineIds(wines) {
 
 /**
  * Today's (UTC) allowance of new registry wines through the API for one
- * member. REST caller: POST /api/bottles with a token; no MCP twin. Counted
- * from the wines themselves (a partial index on createdVia 'api'), so it
- * survives restarts. Count-then-create is not atomic: requests in flight
- * together can pass the limit by a few, which a brake can afford.
+ * member. REST callers: POST /api/bottles and POST /api/bottles/bulk-add with
+ * a token (services/apiBottleAdd); no MCP twin. Counted from the wines
+ * themselves (a partial index on createdVia 'api'), so it survives restarts.
+ * Count-then-create is not atomic: requests in flight together can pass the
+ * limit by a few, which a brake can afford.
  *
  * @returns {Promise<{limit:number, used:number, left:number, resetsInS:number}>}
  */
@@ -162,5 +169,5 @@ function newWineLimitBody(limit) {
 module.exports = {
   apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
   apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
-  NEW_WINE_FIELDS, BOTTLE_FIELDS,
+  NEW_WINE_FIELDS, BOTTLE_FIELDS, BULK_ADD_MAX,
 };
