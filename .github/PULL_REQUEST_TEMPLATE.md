@@ -8,8 +8,9 @@
 
 ## Checklist
 
-- [ ] `cd frontend && npm test` passes
-- [ ] `cd backend && npm test` passes
+- [ ] `cd frontend && npm test` passes on this branch on its own
+- [ ] `cd backend && npm test` passes on this branch on its own
+- [ ] This pull request holds only this change (nothing from my other open branches)
 - [ ] Smoke-tested in Docker (`docker compose up --build`) and used the change in the app
 - [ ] Commits are signed off (`git commit -s`, see CONTRIBUTING.md)
 - [ ] No non-English `translation.json` files touched (those go through Weblate)
