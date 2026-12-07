@@ -16,6 +16,7 @@ import {
   listViews, saveView, updateView, deleteView, starPreset,
 } from '../api/analytics';
 import './AnalyticsTable.css';
+import { DOT } from '../utils/dot';
 
 /**
  * The self-service analytics table — a third view mode on the cellar page.
@@ -464,7 +465,7 @@ export default function AnalyticsTable({ cellarId }) {
           </span>
           <button className="at-chip" onClick={() => setScopeOpen((o) => !o)} aria-expanded={scopeOpen}>
             {t(`analytics.scope.${bottleScope}`, bottleScope === 'active' ? 'Active bottles' : bottleScope === 'consumed' ? 'Consumed bottles' : 'All bottles')}
-            {' · '}
+            {DOT}
             {scopeNames.length ? scopeNames.join(', ') : t('analytics.scope.allCellars', 'All cellars')}
           </button>
           {scopeOpen && (

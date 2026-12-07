@@ -6,6 +6,7 @@ import Modal from './Modal';
 import { getCellarClimate, updateCellarClimateConfig } from '../api/climate';
 import { formatTemperature, temperatureUnitOf } from '../utils/temperature';
 import './ClimateCard.css';
+import { DOT } from '../utils/dot';
 
 // Chart modal pulls in recharts — load it only when opened.
 const ClimateHistoryModal = lazy(() => import('./ClimateHistoryModal'));
@@ -113,7 +114,7 @@ function ClimateCard({ cellarId }) {
             ) : (
               <span className="climate-badge climate-badge--offline">
                 {t('climate.offline')}
-                {dev.lastSeenAt && ` · ${t('climate.lastSeen', { time: agoLabel(dev.lastSeenAt) })}`}
+                {dev.lastSeenAt && `${DOT}${t('climate.lastSeen', { time: agoLabel(dev.lastSeenAt) })}`}
               </span>
             )}
           </div>
