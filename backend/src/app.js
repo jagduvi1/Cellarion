@@ -3,6 +3,7 @@ const compression = require('compression');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 const { rateLimitKey } = require('./utils/clientIp');
 const { requireAuth } = require('./middleware/auth');
@@ -328,6 +329,25 @@ const lightSetUpStep = (req) => {
 const LIGHT_SCENE = /^\/api\/cellars\/[a-f0-9]{24}\/lights\/scene$/;
 const isLightScene = (req) => req.method === 'POST' && LIGHT_SCENE.test(req.originalUrl.split('?')[0]);
 
+// Optional (RATE_LIMIT_EXEMPT_AUTHENTICATED=true): a request whose Bearer
+// token VERIFIES belongs to a logged-in user, so the per-IP HTTP limiters are
+// skipped for it (routes still 401 invalid tokens via requireAuth, and the
+// signature check here means a forged header earns nothing). Useful on
+// self-hosted instances where a whole household shares one egress IP. Off by
+// default; anonymous traffic always keeps the full per-IP budgets.
+const EXEMPT_AUTHENTICATED = process.env.RATE_LIMIT_EXEMPT_AUTHENTICATED === 'true';
+const isExemptAuthenticated = (req) => {
+  if (!EXEMPT_AUTHENTICATED) return false;
+  const m = /^Bearer\s+(\S+)$/.exec(req.headers.authorization || '');
+  if (!m) return false;
+  try {
+    jwt.verify(m[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 // Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
 const apiLimiter = rateLimit({
@@ -336,7 +356,7 @@ const apiLimiter = rateLimit({
   keyGenerator: (req) => rateLimitKey(req),
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req),
+  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req) || isExemptAuthenticated(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'api', limit: rateLimitsConfig.get().api.max });
     res.status(429).json({ error: 'Too many requests, please try again later' });
@@ -367,7 +387,7 @@ const writeLimiter = rateLimit({
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
     || (req.method === 'POST' && req.path === '/analytics/query')
     || lightSetUpStep(req) !== null || isLightScene(req)
-    || isCookielessRefresh(req),
+    || isCookielessRefresh(req) || isExemptAuthenticated(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'write', limit: rateLimitsConfig.get().write.max });
     res.status(429).json({ error: 'Too many write requests, please try again later' });
