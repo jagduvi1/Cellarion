@@ -8,7 +8,10 @@
  * What only the drawing decides is WHERE a slot is:
  *   - A pile (an X's triangle, half of a diagonal box, an open bin) fills
  *     from its lowest point, row nesting on row, the way bottles lie in a
- *     real bin. Slot i of a pile is the i-th bottle from the bottom.
+ *     real bin. Slot i of a pile is the i-th bottle from the bottom. The
+ *     last row a pile reaches is laid in its middle (placesFor), so a box
+ *     looks tidy whatever number it is built for. Where a slot is drawn is
+ *     the drawing's alone: no stored slot number depends on it.
  *   - The wall is true to scale: every cell is as large as the fullest box
  *     needs, so a box that holds less is drawn with room to spare.
  */
@@ -190,17 +193,20 @@ function lowestY(edges) {
   return best;
 }
 
-// A pile in one section: rows from the lowest point up, each row nesting in
-// the one below. In fill order, the lowest bottle first.
+// Everything a pile in one section can hold: rows from the lowest point up,
+// each row nesting in the one below. A row is its line `y`, the span [lo, hi]
+// a slot's centre may take on it, and its places `xs` from left to right.
+// `size` is the number of places in all the rows.
 function pile(poly) {
   const edges = edgesOf(poly);
   const y0 = lowestY(edges);
-  if (y0 === null) return [];
+  if (y0 === null) return { rows: [], size: 0 };
   const first = xRange(edges, y0);
-  if (!first) return [];
+  if (!first) return { rows: [], size: 0 };
   const n0 = Math.floor((first[1] - first[0]) / PITCH + 1e-6) + 1;
   const start = (first[0] + first[1]) / 2 - (n0 - 1) * PITCH / 2;
-  const out = [];
+  const rows = [];
+  let size = 0;
   for (let i = 0; ; i++) {
     const y = y0 - i * ROW_H;
     const r = xRange(edges, y);
@@ -208,7 +214,68 @@ function pile(poly) {
     const base = start + (i % 2) * PITCH / 2;
     const jMin = Math.ceil((r[0] - base) / PITCH - 1e-6);
     const jMax = Math.floor((r[1] - base) / PITCH + 1e-6);
-    for (let j = jMin; j <= jMax; j++) out.push({ x: base + j * PITCH, y });
+    const xs = [];
+    for (let j = jMin; j <= jMax; j++) xs.push(base + j * PITCH);
+    rows.push({ y, lo: r[0], hi: r[1], xs });
+    size += xs.length;
+  }
+  return { rows, size };
+}
+
+// The places a pile of `count` bottles takes, in fill order: the rows below
+// are full, and the last row the pile reaches is laid in its middle, so that
+// a box looks the same from either side however many bottles it is built for.
+//   - The lowest row has nothing beneath it: its bottles close up around the
+//     middle of the row.
+//   - A higher row rests in the dips of the full row below, so its bottles
+//     take the dips nearest the middle. When an even number would straddle a
+//     middle dip, that dip stays free and half go to each side; when an odd
+//     number has no middle dip, the odd bottle lies on the middle pair, in
+//     the row above.
+// Only what neither can mend (one bottle over a row without a middle dip, or
+// no row above) sits half a place off the middle, on the side nearer `axis`
+// (the box's own centre line), else on the left. Slot i is still the i-th
+// place from the bottom: no place lies lower than the one before it.
+function placesFor({ rows }, count, axis) {
+  const out = [];
+  let left = count;
+  for (let i = 0; i < rows.length && left > 0; i++) {
+    const { y, lo, hi, xs } = rows[i];
+    if (xs.length <= left) {
+      for (const x of xs) out.push({ x, y });
+      left -= xs.length;
+      continue;
+    }
+    const mid = (lo + hi) / 2;
+    if (i === 0) {
+      for (let j = 0; j < left; j++) out.push({ x: mid + (j - (left - 1) / 2) * PITCH, y });
+      return out;
+    }
+    const take = (from, n) => { for (let j = from; j < from + n; j++) out.push({ x: xs[j], y }); };
+    // The run of `left` dips whose middle is nearest the row's middle; two
+    // runs tie when the row's dips lie mirrored about its middle.
+    const ideal = (mid - xs[0]) / PITCH - (left - 1) / 2;
+    const lower = Math.max(0, Math.min(xs.length - left, Math.floor(ideal + 1e-6)));
+    const tied = Math.abs(ideal - lower - 0.5) < 1e-6 && lower + 1 <= xs.length - left;
+    if (!tied) {
+      take(Math.max(0, Math.min(xs.length - left, Math.round(ideal))), left);
+      return out;
+    }
+    if (left % 2 === 0) {
+      // The middle dip is xs[lower + left / 2]; it stays free.
+      take(lower, left / 2);
+      take(lower + left / 2 + 1, left / 2);
+      return out;
+    }
+    const above = rows[i + 1]?.xs.find((x) => Math.abs(x - mid) < 1e-6);
+    if (left >= 3 && above !== undefined) {
+      take(lower + 1, left - 1);
+      out.push({ x: above, y: rows[i + 1].y });
+      return out;
+    }
+    const towardAxis = Math.abs(mid + PITCH / 2 - axis) < Math.abs(mid - PITCH / 2 - axis) - 1e-6;
+    take(towardAxis ? lower + 1 : lower, left);
+    return out;
   }
   return out;
 }
@@ -242,7 +309,7 @@ function needCell(box) {
       if (needCache.size > 400) needCache.clear();
       need = MAX_CELL;
       for (let u = onStep(MIN_CELL); u <= MAX_CELL; u += CELL_STEP) {
-        if (pilesFor(box.kind, box.w * u, box.h * u).every((p) => p.length >= box.perSection)) { need = u; break; }
+        if (pilesFor(box.kind, box.w * u, box.h * u).every((p) => p.size >= box.perSection)) { need = u; break; }
       }
       needCache.set(key, need);
     }
@@ -268,7 +335,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export function fitFor(kind, w, h, cell) {
   const bw = w * cell, bh = h * cell;
   if (isPile(kind)) {
-    return { perSection: clamp(Math.min(...pilesFor(kind, bw, bh).map((p) => p.length)), 1, MAX_PER_SECTION) };
+    return { perSection: clamp(Math.min(...pilesFor(kind, bw, bh).map((p) => p.size)), 1, MAX_PER_SECTION) };
   }
   const across = clamp(Math.floor((bw - 2 * INSET - 8) / CELL), 1, MAX_BOX_DIM);
   if (kind === 'rack') return { rows: clamp(Math.floor((bh - 2 * INSET - 8) / CELL), 1, MAX_BOX_DIM), cols: across };
@@ -296,7 +363,7 @@ function boxSlots(box, cell) {
   const w = box.w * cell, h = box.h * cell;
   if (isPile(box.kind)) {
     return pilesFor(box.kind, w, h).flatMap((p) => {
-      const slots = p.slice(0, box.perSection);
+      const slots = placesFor(p, box.perSection, w / 2);
       // A pile always fits at the wall's cell size; should one ever not, its
       // last slots share a place instead of leaving positions undrawn.
       while (slots.length < box.perSection) slots.push(slots[slots.length - 1] || { x: w / 2, y: h / 2 });

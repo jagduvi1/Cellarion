@@ -59,6 +59,26 @@
       ],
       "total": 12,
       "ranges": [["A1", 0, 12]]
+    },
+    {
+      "name": "piles built for fewer bottles than their box has room for: the fullest box sets the cell of the whole wall",
+      "rows": 2,
+      "cols": 4,
+      "boxes": [
+        { "x": 3, "y": 1, "w": 1, "h": 1, "kind": "bin", "perSection": 8 },
+        { "x": 0, "y": 0, "w": 1, "h": 1, "kind": "x", "perSection": 3 },
+        { "x": 1, "y": 0, "w": 1, "h": 1, "kind": "x", "perSection": 5 },
+        { "x": 2, "y": 0, "w": 1, "h": 1, "kind": "x", "perSection": 7 },
+        { "x": 3, "y": 0, "w": 1, "h": 1, "kind": "x", "perSection": 10 },
+        { "x": 0, "y": 1, "w": 1, "h": 1, "kind": "slash", "perSection": 4 },
+        { "x": 1, "y": 1, "w": 1, "h": 1, "kind": "slash", "perSection": 6 },
+        { "x": 2, "y": 1, "w": 1, "h": 1, "kind": "bin", "perSection": 5 }
+      ],
+      "total": 133,
+      "ranges": [
+        ["A1", 0, 12], ["B1", 12, 20], ["C1", 32, 28], ["D1", 60, 40],
+        ["A2", 100, 8], ["B2", 108, 12], ["C2", 120, 5], ["D2", 125, 8]
+      ]
     }
   ]
 }
