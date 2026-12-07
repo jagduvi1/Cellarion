@@ -72,6 +72,13 @@ function createServerI18n(resources = loadResources()) {
     resolve,
     /** A t() for one recipient's preferences.language. */
     tFor: (language) => instance.getFixedT(resolve(language), 'server'),
+    // The locale for dates and numbers in the same text: the language the
+    // text is written in, so an English sentence never carries a Norwegian
+    // month. English keeps en-GB, as the server wrote before ("March 2027").
+    localeFor: (language) => {
+      const code = resolve(language);
+      return code === FALLBACK ? 'en-GB' : code;
+    },
   };
 }
 
@@ -79,6 +86,7 @@ const shared = createServerI18n();
 
 module.exports = {
   tFor: shared.tFor,
+  localeFor: shared.localeFor,
   createServerI18n,
   loadResources,
   LOCALES_DIR,

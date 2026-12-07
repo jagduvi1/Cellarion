@@ -25,14 +25,16 @@ jest.mock('../utils/serverI18n', () => {
           peak: { title: 'På topp (test)', message: '{{wine}} er på topp (test)' },
           peakGroup: { title_one: '{{count}} vin på topp (test)', title_other: '{{count}} viner på topp (test)' },
         },
+        reservation: { title: 'Reservert flaske (test)', messageFor: '{{wine}} til {{who}} i {{year}} (test)' },
+        arrival: { single: { message: '{{wine}} skulle komme i {{month}} (test)' } },
       },
     },
   };
-  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
-  return { ...actual, tFor };
+  const { tFor, localeFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor, localeFor };
 });
 
-const { processUser, runDrinkWindowCheck } = require('./drinkWindowNotifier');
+const { processUser, processReservations, processArrivals, runDrinkWindowCheck } = require('./drinkWindowNotifier');
 const User = require('../models/User');
 const SiteConfig = require('../models/SiteConfig');
 const Cellar = require('../models/Cellar');
@@ -105,4 +107,44 @@ test('the daily run reads the language with the user', async () => {
 
   await runDrinkWindowCheck();
   expect(select.mock.calls[0][0].split(/\s+/)).toContain('preferences.language');
+});
+
+describe('the bottle reminders', () => {
+  beforeEach(() => {
+    Bottle.updateOne.mockResolvedValue({});
+    Bottle.updateMany.mockResolvedValue({});
+  });
+  const reserved = { _id: 'r1', cellar: 'cellar1', vintage: '2015', reservedUntil: 2026, reservedFor: 'Anna', wineDefinition: { name: 'Barolo' } };
+  const ordered = (iso) => ({ _id: 'o1', cellar: 'cellar1', vintage: '2020', expectedArrival: new Date(`${iso}-01T12:00:00Z`), wineDefinition: { name: 'Rioja' } });
+  const mockOrdered = (bottles) => {
+    Bottle.find.mockReturnValue({ select: () => ({ populate: () => ({ lean: () => Promise.resolve(bottles) }) }) });
+  };
+
+  test('a reservation: the member\'s language, with the name and the year', async () => {
+    mockBottles([reserved]);
+    await processReservations(user('nb'));
+    expect(sent()).toEqual([{ title: 'Reservert flaske (test)', message: 'Barolo 2015 til Anna i 2026 (test)' }]);
+  });
+
+  test('an order: the month in the language the sentence is written in', async () => {
+    mockOrdered([ordered('2026-03')]);
+    await processArrivals(user('nb'));
+    // The title is not translated in the test language: English, per key.
+    expect(sent()).toEqual([{ title: 'Has your order arrived?', message: 'Rioja 2020 skulle komme i mars 2026 (test)' }]);
+  });
+
+  test('in English, the order reminder reads as before', async () => {
+    mockOrdered([ordered('2026-03')]);
+    await processArrivals(user('en'));
+    expect(sent()[0].message).toBe('Rioja 2020 was expected in March 2026. Has it arrived? Mark it as arrived, or update the expected month.');
+  });
+
+  test('several late orders in one cellar: a plural sentence with the count', async () => {
+    mockOrdered([ordered('2026-03'), { ...ordered('2026-02'), _id: 'o2' }]);
+    await processArrivals(user('en'));
+    expect(sent()).toEqual([{
+      title: 'Have your orders arrived?',
+      message: '2 bottles on order were expected by now, including Rioja 2020. Have they arrived? Mark them as arrived, or update the expected month.',
+    }]);
+  });
 });

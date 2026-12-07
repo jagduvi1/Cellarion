@@ -15,7 +15,7 @@ const { createServerI18n, loadResources, LOCALES_DIR, tFor } = require('./server
 const en = loadResources().en;
 // A test language with ONE key translated: the rest must come from English.
 const nb = { server: { notifications: { drinkWindow: { peak: { title: 'På topp (test)' } } } } };
-const { tFor: tTest, resolve } = createServerI18n({ en, nb });
+const { tFor: tTest, resolve, localeFor } = createServerI18n({ en, nb });
 
 describe('language of the recipient', () => {
   test('a translated key comes in that language', () => {
@@ -38,6 +38,17 @@ describe('language of the recipient', () => {
     [null, 'en'],
   ])('%p is written in %p', (language, code) => {
     expect(resolve(language)).toBe(code);
+  });
+});
+
+describe('the locale for dates in the text', () => {
+  test.each([
+    ['nb', 'nb'],
+    ['nb-NO', 'nb'],
+    ['en', 'en-GB'],
+    ['fi', 'en-GB'],
+  ])('%p: %p, the language the text is written in', (language, locale) => {
+    expect(localeFor(language)).toBe(locale);
   });
 });
 
