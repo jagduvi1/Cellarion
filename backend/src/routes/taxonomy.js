@@ -21,6 +21,7 @@ const WineDefinition = require('../models/WineDefinition');
 const { parsePagination } = require('../utils/pagination');
 const { baseLanguage, localizedName } = require('../utils/localizedName');
 const { intlCountryName } = require('../utils/intlCountryName');
+const { namesFromFiles } = require('../utils/nameFiles');
 const { rateLimitKey } = require('../utils/clientIp');
 const { requireAuth } = require('../middleware/auth');
 
@@ -136,7 +137,9 @@ const winesFilter = (base, offset) => (offset < CANARY_DEPTH ? { ...base, canary
  * Only translated entries are included, so an untranslated language returns
  * empty maps and costs the client nothing. A country with an ISO code and no
  * stored name in this language gets ICU's name for it, so every language the
- * app ships has country names without anyone typing them in.
+ * app ships has country names without anyone typing them in. A region with
+ * no stored name takes the one in src/locales/<lang>/regions.json, the file
+ * translators edit in Weblate.
  */
 router.get('/display-names', async (req, res) => {
   try {
@@ -161,22 +164,28 @@ router.get('/display-names', async (req, res) => {
     // Countries are also read when they have an ISO code: one without a
     // stored name in this language takes it from ICU (utils/intlCountryName).
     // There are a few dozen countries, so this stays a small read.
+    // Region names also come from src/locales/<lang>/regions.json, which
+    // translators edit in Weblate (utils/nameFiles). Only the regions named
+    // there are read for it.
+    const regionFile = namesFromFiles('regions', lang);
+    const inFile = Object.keys(regionFile);
     const [countries, regions] = await Promise.all([
       Country.find({ $or: [translated, { code: { $exists: true, $ne: '' } }] }).select('name code translations').lean(),
-      Region.find(translated).select('name translations').lean(),
+      Region.find(inFile.length ? { $or: [translated, { name: { $in: inFile } }] } : translated)
+        .select('name translations').lean(),
     ]);
 
     const byId = {};
     const byName = {};
     const withName = (doc, fromIntl) => {
       // A stored translation goes first: localizedName returns the canonical
-      // name when there is none, and only then is ICU asked.
+      // name when there is none, and only then is ICU or the file asked.
       const stored = localizedName(doc, lang);
       return stored !== doc.name ? stored : (fromIntl && fromIntl(doc, lang)) || stored;
     };
     const named = [
       ...countries.map((doc) => [doc, withName(doc, intlCountryName)]),
-      ...regions.map((doc) => [doc, withName(doc)]),
+      ...regions.map((doc) => [doc, withName(doc, (region) => regionFile[region.name])]),
     ];
     for (const [doc, value] of named) {
       // localizedName falls back to the canonical name, so an equal value means
