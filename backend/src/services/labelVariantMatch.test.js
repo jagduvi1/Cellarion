@@ -82,6 +82,62 @@ describe('the guard: a range bottled in several varietals is NOT a duplicate', (
   });
 });
 
+describe('the guard: a range bottled per appellation is NOT a duplicate', () => {
+  const across = (a, apA, b, apB) =>
+    isLabelVariant({ name: a, appellation: apA }, { name: b, appellation: apB }, G);
+
+  // Pairs of different wines that sit side by side in the registry. Each name
+  // carries its own appellation, so stripping it left both sides equal.
+  test.each([
+    ['Bernkasteler Badstube Riesling Spätlese', 'Bernkasteler Badstube', 'Wehlener Sonnenuhr Riesling Spätlese', 'Wehlener Sonnenuhr'],
+    ['Diamond Reserve Cabernet Sauvignon Oakville', 'Oakville', 'Diamond Reserve Cabernet Sauvignon Stags Leap District', 'Stags Leap District'],
+    ['Diamond Reserve Pauillac', 'Pauillac', 'Diamond Reserve Cabernet Sauvignon Oakville', 'Oakville'],
+    ['Cuvée Tradition Gigondas', 'Gigondas', 'Cuvée Tradition Vacqueyras', 'Vacqueyras'],
+  ])('"%s" (%s) vs "%s" (%s) — the place is the only thing between them', (a, apA, b, apB) => {
+    const v = across(a, apA, b, apB);
+    expect(v.match).toBe(false);
+    expect(v.reason).toMatch(/different appellations/);
+  });
+
+  test('…also when only ONE name carries its appellation', () => {
+    for (const [a, apA, b, apB] of [
+      ["Barbera d'Asti Tre Vigne", "Barbera d'Asti", 'Tre Vigne', "Barbera d'Alba"],
+      ['Bramare Malbec Uco Valley', 'Uco Valley', 'Bramare Malbec', 'Luján de Cuyo'],
+      ['Oratorio Crozes-Hermitage', 'Crozes-Hermitage', 'Oratorio', 'Côtes du Rhône'],
+    ]) {
+      const v = across(a, apA, b, apB);
+      expect(v.match).toBe(false);
+      expect(v.reason).toMatch(/different appellations/);
+    }
+  });
+
+  test('…and when the place sits in the appellation field alone on one side', () => {
+    expect(across('Diamond Reserve Cabernet Sauvignon', 'Rutherford', 'Diamond Reserve Cabernet Sauvignon Oakville', 'Oakville').match).toBe(false);
+  });
+
+  test('the same appellation on both rows is still stripped: one wine written twice', () => {
+    expect(across('Barolo Cannubi', 'Barolo', 'Cannubi', 'Barolo').match).toBe(true);
+  });
+
+  test('a legal tier on one side is not a different appellation', () => {
+    expect(across('Barolo Cannubi', 'Barolo DOCG', 'Cannubi', 'Barolo').match).toBe(true);
+  });
+
+  test('a row without an appellation is silence, not disagreement', () => {
+    expect(across('Barolo Cannubi', 'Barolo', 'Cannubi', '').match).toBe(true);
+    expect(across('Cannubi', null, 'Barolo Cannubi', 'Barolo').match).toBe(true);
+  });
+
+  test('names without a place word still match across two granularities of one place', () => {
+    expect(across('Bin 389', 'South Australia', 'Bin 389 Cabernet Shiraz', 'Barossa Valley').match).toBe(true);
+  });
+
+  test('one appellation in two spellings: equal names still match', () => {
+    const v = across("Naboth's Vineyard Clos de Ste. Anne Chardonnay", 'Clos de Sainte Anne', "Clos de Ste. Anne Naboth's Vineyard Chardonnay", 'Clos de Ste. Anne');
+    expect(v.match).toBe(true);
+  });
+});
+
 describe('the documented non-goal: a dropped vineyard token', () => {
   // Penfolds labelled this "Kalimna Bin 28" for decades, then simplified to
   // "Bin 28 Shiraz". It IS the same wine — and this detector must NOT claim
