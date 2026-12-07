@@ -1,7 +1,7 @@
 // A cellar's "Recently deleted" and the bulk actions on bottles:
 //   GET  /api/bottles/trash          POST /api/bottles/trash/restore
 //   POST /api/bottles/bulk-move      POST /api/bottles/bulk-delete
-//   POST /api/bottles/bulk
+//   POST /api/bottles/bulk           POST /api/bottles/bulk-add (API tokens)
 // Mounted by routes/bottles.js after its requireAuth and idempotency
 // middleware, so every handler here runs behind both.
 
@@ -20,6 +20,13 @@ const { parseExpectedArrival } = require('../utils/onOrder');
 const { MOVE_MIN_ROLE, findMoveDestination, moveBottleToCellar } = require('../services/rackOps');
 const DeletedBottle = require('../models/DeletedBottle');
 const { TRASH_DAYS, trashBottle, restoreTrashed } = require('../services/bottleTrash');
+const { requireNonDemo } = require('../middleware/auth');
+const { releaseKey } = require('../middleware/idempotency');
+const asyncHandler = require('../utils/asyncHandler');
+const { logger } = require('../services/audit');
+const { isValidId } = require('../utils/validation');
+const { apiBottleInput, addApiBottle } = require('../services/apiBottleAdd');
+const { newWineAllowance, BULK_ADD_MAX } = require('../services/apiNewWines');
 
 const router = express.Router();
 
@@ -475,5 +482,59 @@ router.post('/bulk', async (req, res) => {
     res.status(500).json({ error: 'Failed to apply the change to the bottles' });
   }
 });
+
+// POST /api/bottles/bulk-add — a program adds up to BULK_ADD_MAX bottles to
+// one cellar in one call: the documented addBottles operation
+// (openapi/bulkAdd.js), for personal API tokens only. Each bottle is added as
+// POST /api/bottles would add it alone (services/apiBottleAdd), in order,
+// and answered in `results` with the status that call would have answered;
+// one that is refused never stops the others, and they share one allowance
+// of new wines. MCP twin: bulk_add (mcp/tools/bulk.js), which previews for a
+// model before it applies, and saves through the same bottleOps addBottle.
+// Body: { cellar, bottles: [ { wineDefinition | newWine, vintage, … } ] }.
+// Response: 200 { added, results: [{ index, status, …that bottle's answer }] }.
+router.post('/bulk-add', requireNonDemo, asyncHandler(async (req, res) => {
+  // The app adds one bottle at a time; this is the token's import path.
+  if (!req.apiToken) return res.status(404).json({ error: 'Not found' });
+  const { cellar, bottles } = req.body || {};
+  if (!cellar) return res.status(400).json({ error: 'A cellar is required' });
+  if (!isValidId(cellar)) return res.status(400).json({ error: 'Invalid cellar ID' });
+  if (!Array.isArray(bottles) || bottles.length === 0 || bottles.length > BULK_ADD_MAX) {
+    return res.status(400).json({ error: `bottles must be a list of 1 to ${BULK_ADD_MAX} bottles` });
+  }
+  if (bottles.some((b) => !b || typeof b !== 'object' || Array.isArray(b))) {
+    return res.status(400).json({ error: 'Each bottle must be an object' });
+  }
+  // The same checks and answers as the single add, made once: a cellar the
+  // caller cannot add to is refused before any registry work.
+  const cellarDoc = await Cellar.findById(cellar);
+  if (!cellarDoc || cellarDoc.deletedAt) return res.status(404).json({ error: 'Cellar not found' });
+  const role = getCellarRole(cellarDoc, req.user.id);
+  if (!role || role === 'viewer') return res.status(403).json({ error: 'Not authorized to add bottles to this cellar' });
+
+  let allowance = null;
+  const results = [];
+  for (let index = 0; index < bottles.length; index++) {
+    const input = apiBottleInput(bottles[index]);
+    if (input.error) {
+      results.push({ index, status: 400, error: input.error });
+      continue;
+    }
+    try {
+      if (input.newWine && !allowance) allowance = await newWineAllowance(req.user.id);
+      const out = await addApiBottle(cellarDoc, input, req, { allowance });
+      results.push({ index, status: out.status, ...out.body, ...(out.retryAfterS ? { retryAfter: out.retryAfterS } : {}) });
+    } catch (err) {
+      // The bottles before it are saved: answering 500 for the call would
+      // free its Idempotency-Key, and the retry would add them twice.
+      logger.warn({ err, index, cellar: String(cellarDoc._id) }, 'bulk-add: a bottle could not be added');
+      results.push({ index, status: 500, error: 'This bottle could not be added; the others were not affected.' });
+    }
+  }
+  const added = results.filter((r) => r.status === 201).length;
+  // Nothing was applied: the same call may come back with its key.
+  if (added === 0) await releaseKey(req);
+  res.json({ added, results });
+}));
 
 module.exports = router;

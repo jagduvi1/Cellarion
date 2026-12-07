@@ -618,6 +618,120 @@ describeWithMongo('public API contract', () => {
     expect(adds).toBe(await Bottle.countDocuments({ cellar: box }));
   });
 
+  // Bob's adds, into a cellar of his own and from an address of their own:
+  // his allowance of new wines is untouched by alice's adds above.
+  test('bulk add: each bottle answered as alone, one allowance, a replay, a freed key; refusals', async () => {
+    const Cellar = require('../models/Cellar');
+    const Bottle = require('../models/Bottle');
+    const WineDefinition = require('../models/WineDefinition');
+    const IdempotencyRecord = require('../models/IdempotencyRecord');
+    const AuditLog = require('../models/AuditLog');
+    const rateLimitsConfig = require('../config/rateLimits');
+    const { newWineAllowance, BULK_ADD_MAX } = require('../services/apiNewWines');
+    const bob = world.users.bob._id;
+    const crate = String((await Cellar.create({ name: 'Delivery crate', user: bob }))._id);
+    const red = String(world.wines.red._id);
+    const white = String(world.wines.white._id);
+    const key = (n) => ({ 'Idempotency-Key': `contract-bulk-${String(n).padStart(8, '0')}` });
+    await IdempotencyRecord.createIndexes();
+    const PROGRAM = { 'X-Forwarded-For': '203.0.113.8' };
+    const bulk = (status, { headers = {}, ...opts }) => expectContract('addBottles', status, { ...opts, headers: { ...PROGRAM, ...headers } });
+    const tryBulk = ({ headers = {}, ...opts }) => call('addBottles', { ...opts, headers: { ...PROGRAM, ...headers } });
+    const inCrate = () => Bottle.countDocuments({ cellar: crate });
+
+    const body = {
+      cellar: crate,
+      bottles: [
+        { wineDefinition: red, vintage: '2016', price: 395, currency: 'SEK' },
+        { newWine: { name: 'Clos du Lot', producer: 'Domaine du Lot', country: 'France', type: 'red' }, vintage: '2020' },
+        { newWine: { name: 'Clos du Lot Blanc', producer: 'Domaine du Lot', country: 'France' } },
+        { newWine: { name: 'Château Exemple', producer: 'Château Exemple', country: 'France', appellation: 'Pauillac' }, vintage: '2019' },
+        { newWine: { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' } },
+        { wineDefinition: red, bottleSize: 'a big one' },
+        { wineDefinition: ID_ZERO },
+        { wineDefinition: red, newWine: { name: 'X', country: 'France' } },
+      ],
+    };
+    const saved = JSON.parse(JSON.stringify(rateLimitsConfig.get()));
+    let first;
+    try {
+      // One new wine left today: the first bottle that creates one takes it.
+      rateLimitsConfig.set({ ...saved, apiWines: { dailyMax: (await newWineAllowance(bob)).used + 1 } });
+      first = await bulk(200, { token: 'bobWrite', headers: key(1), body });
+    } finally {
+      rateLimitsConfig.set(saved);
+    }
+    const r = first.body.results;
+    expect(first.body.added).toBe(3);
+    expect(r.map((x) => [x.index, x.status])).toEqual([[0, 201], [1, 201], [2, 429], [3, 201], [4, 200], [5, 400], [6, 404], [7, 400]]);
+    // By id, as the single add answers it.
+    expect(r[0].bottle).toMatchObject({ cellar: crate, wineDefinition: red, vintage: '2016', status: 'active' });
+    expect(r[0].wine).toEqual({ _id: red, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false });
+    // A wine the registry does not have: created, stamped 'api', waiting for a check.
+    expect(r[1].wine).toMatchObject({ name: 'Clos du Lot', created: true, waitsForCheck: true });
+    expect(await WineDefinition.findById(r[1].wine._id).lean()).toMatchObject({ createdVia: 'api', uncheckedIdentity: true, createdBy: bob });
+    // The allowance it used up is the batch's: the next new wine is refused,
+    // a wine the registry has is still added.
+    expect(r[2]).toMatchObject({ code: 'new_wine_limit', retryAfter: expect.any(Number) });
+    expect(r[2].retryAfter).toBeGreaterThan(0);
+    expect(await WineDefinition.countDocuments({ name: 'Clos du Lot Blanc' })).toBe(0);
+    expect(r[3].wine).toMatchObject({ _id: red, created: false });
+    // Close to a wine the registry has: offered, nothing added.
+    expect(r[4].candidates.map((c) => c.wine._id)).toEqual([white]);
+    expect(r[5].error).toMatch(/bottleSize/);
+    expect(r[6].error).toBe('Wine definition not found');
+    expect(r[7].error).toBe('Provide wineDefinition or newWine, not both');
+    expect(await inCrate()).toBe(3);
+
+    // The same call with the same key: the first answer, nothing added twice.
+    const replay = await tryBulk({ token: 'bobWrite', headers: key(1), body });
+    expect(replay.status).toBe(200);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(replay.body).toEqual(first.body);
+    expect(await inCrate()).toBe(3);
+    // The same key for the bottles sent again: refused, so it needs a new one.
+    await bulk(422, { token: 'bobWrite', headers: key(1), body: { cellar: crate, bottles: [{ wineDefinition: white }] } });
+
+    // The bottle that was offered candidates, sent again with the right wine.
+    const chosen = await bulk(200, { token: 'bobWrite', headers: key(2), body: { cellar: crate, bottles: [{ wineDefinition: white }] } });
+    expect(chosen.body).toMatchObject({ added: 1, results: [{ index: 0, status: 201, wine: { _id: white, created: false } }] });
+    expect(await inCrate()).toBe(4);
+
+    // A call that added nothing frees its key: the corrected call may carry it.
+    const nothing = await bulk(200, { token: 'bobWrite', headers: key(3), body: { cellar: crate, bottles: [{ wineDefinition: red, vintage: 'soon' }] } });
+    expect(nothing.body).toMatchObject({ added: 0, results: [{ index: 0, status: 400 }] });
+    expect(await IdempotencyRecord.countDocuments({ key: key(3)['Idempotency-Key'] })).toBe(0);
+    const corrected = await bulk(200, { token: 'bobWrite', headers: key(3), body: { cellar: crate, bottles: [{ wineDefinition: red, vintage: '2017' }] } });
+    expect(corrected.body.added).toBe(1);
+    expect(await inCrate()).toBe(5);
+
+    // A key still being answered, and a key used for another request.
+    await IdempotencyRecord.create({ user: bob, key: 'contract-bulk-inflight', method: 'POST', path: '/api/bottles/bulk-add', status: null });
+    await bulk(409, { token: 'bobWrite', headers: { 'Idempotency-Key': 'contract-bulk-inflight' }, body: { cellar: crate, bottles: [{ wineDefinition: red }] } });
+    await IdempotencyRecord.create({ user: bob, key: 'contract-bulk-elsewhere', method: 'POST', path: '/api/bottles', status: 201, body: {} });
+    await bulk(422, { token: 'bobWrite', headers: { 'Idempotency-Key': 'contract-bulk-elsewhere' }, body: { cellar: crate, bottles: [{ wineDefinition: red }] } });
+
+    // Refusals of the whole call, before any bottle.
+    const one = [{ wineDefinition: red }];
+    await bulk(400, { token: 'bobWrite', body: { bottles: one } });
+    await bulk(400, { token: 'bobWrite', body: { cellar: 'crate', bottles: one } });
+    await bulk(400, { token: 'bobWrite', body: { cellar: crate, bottles: [] } });
+    await bulk(400, { token: 'bobWrite', body: { cellar: crate, bottles: Array.from({ length: BULK_ADD_MAX + 1 }, () => ({ wineDefinition: red })) } });
+    await bulk(400, { token: 'bobWrite', body: { cellar: crate, bottles: [{ wineDefinition: red }, 'magnum'] } });
+    await bulk(401, { token: 'revoked', body: { cellar: crate, bottles: one } });
+    await bulk(403, { token: 'bobRead', body: { cellar: crate, bottles: one } });
+    // A cellar bob only views: refused before any registry work.
+    const viewed = await Cellar.create({ name: 'Viewed for bulk adds', user: world.users.alice._id, members: [{ user: bob, role: 'viewer' }] });
+    await bulk(403, { token: 'bobWrite', body: { cellar: String(viewed._id), bottles: [{ newWine: { name: 'Never Minted Either', producer: 'Nobody', country: 'France' } }] } });
+    expect(await WineDefinition.countDocuments({ name: 'Never Minted Either' })).toBe(0);
+    await bulk(404, { token: 'bobWrite', body: { cellar: ID_ZERO, bottles: one } });
+    expect(await inCrate()).toBe(5);
+
+    // Each bottle added has its own audit row, stamped 'api'.
+    const adds = await AuditLog.countDocuments({ action: 'bottle.add', 'resource.cellarId': crate, 'detail.via': 'api' });
+    expect(adds).toBe(5);
+  });
+
   test('climate ingest', async () => {
     const res = await expectContract('ingestClimate', 202, {
       token: 'climate',

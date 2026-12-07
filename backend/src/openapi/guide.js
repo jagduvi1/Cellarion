@@ -10,6 +10,7 @@
  */
 
 const { DEPRECATED_SINCE, SUNSET } = require('../config/apiDeprecations');
+const { BULK_ADD_MAX } = require('../services/apiNewWines');
 
 const H = (base) => `-H "Authorization: Bearer $CELLARION_TOKEN" "${base}`;
 const longDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -100,8 +101,9 @@ New wines created by adding bottles have their own daily allowance per account; 
 - **When a few wines come close**, the answer is \`200\` with \`candidates\` and nothing is added. Send the request again with the right one as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when none of them is yours.
 - **A wine the registry does not have is created for you.** On a server that reviews contributions, such as cellarion.app, it waits for a curator's check: your bottle shows it at once, nobody else sees it until then, and the curator may complete it, correct it or merge it into a wine the registry already has. The bottle follows, so read the wine from the bottle later instead of keeping the id.
 - **New wines have a daily allowance per account.** Past it, a description of a wine the registry has still adds the bottle, and one that would create a wine answers \`429\` with \`code: new_wine_limit\` until the next UTC day.
-- **Send an \`Idempotency-Key\`** with every add, new for each bottle. If the answer is lost, send the same request with the same key: the bottle is added once. After \`candidates\`, the request completed with your choice may keep the key; any other change needs a new one.
-- **One bottle per call.** Six bottles are six calls. Then place them with \`PUT /api/racks/{rackId}/slots/{position}\`.
+- **Send an \`Idempotency-Key\`** with every add, new for each request. If the answer is lost, send the same request with the same key: nothing is added twice. After \`candidates\`, the request completed with your choice may keep the key; any other change needs a new one.
+- **Many bottles at once:** \`POST /api/bottles/bulk-add\` takes up to ${BULK_ADD_MAX} bottles for one cellar, each with the fields of a single add, and counts once against the write limit. Each bottle is added as it would be alone and gets its own result in \`results\`, with the status the single add would have answered; one that is refused never stops the others. Send the bottles that were not added again in a new call, with a new key.
+- **Then place them** in a rack with \`PUT /api/racks/{rackId}/slots/{position}\`.
 
 Adding a bottle through the API makes no AI call: the wine's description and drink window come later, from the curators' work on the registry. Moving a whole cellar from CellarTracker, Vivino or a spreadsheet? In the app, open a cellar and choose *Import bottles*.
 
@@ -202,6 +204,7 @@ function codeSamples(base) {
   const CELLAR = '66f0a1b2c3d4e5f6a7b8c902';
   const CELLAR_2 = '66f0a1b2c3d4e5f6a7b8c90d';
   const BOTTLE_2 = '66f0a1b2c3d4e5f6a7b8c907';
+  const WINE = '66f0a1b2c3d4e5f6a7b8c905';
   return {
     getInventory: [
       curl(`curl -i ${H(base)}/api/inventory"\n\n# Later: send the ETag back; 304 means nothing changed\ncurl -i -H 'If-None-Match: W/"…"' ${H(base)}/api/inventory"`),
@@ -252,6 +255,32 @@ if "candidates" in answer:
     pass  # nothing added: send again with the right wine's id, or newWine.confirmCreate
 else:
     print(answer["bottle"]["_id"], answer["wine"]["waitsForCheck"])`),
+    ],
+    addBottles: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"cellar": "${CELLAR}", "bottles": [\n       {"wineDefinition": "${WINE}", "vintage": "2016"},\n       {"vintage": "2018", "newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France"}}]}' \\\n  ${H(base)}/api/bottles/bulk-add"`),
+      python(`import json, urllib.request, uuid
+
+bottles = [
+    {"wineDefinition": "${WINE}", "vintage": "2016"},
+    {"vintage": "2018", "newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France"}},
+]  # up to ${BULK_ADD_MAX} in one call
+req = urllib.request.Request(
+    "${base}/api/bottles/bulk-add",
+    method="POST",
+    headers={
+        "Authorization": "Bearer cel_…",
+        "Content-Type": "application/json",
+        "Idempotency-Key": str(uuid.uuid4()),  # keep it for a retry of this same call
+    },
+    data=json.dumps({"cellar": "${CELLAR}", "bottles": bottles}).encode(),
+)
+with urllib.request.urlopen(req) as res:
+    answer = json.load(res)
+for result in answer["results"]:
+    if result["status"] == 201:
+        print(result["index"], result["bottle"]["_id"])
+    else:
+        print(result["index"], "not added:", result["status"], result.get("error") or "candidates")`),
     ],
     consumeBottle: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"reason": "drank", "rating": 4, "consumedRatingScale": "5", "ifActive": true}' \\\n  ${H(base)}/api/bottles/${ID}/consume"`),

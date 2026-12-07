@@ -166,6 +166,9 @@ app.use('/api/bottles/import/sessions', express.json({ limit: '5mb' }));
 // coordinated batch-wide), so the limit must hold a large import — up to
 // MAX_IMPORT_SIZE (2000) items with notes. 8mb leaves comfortable headroom.
 app.use('/api/bottles/import', express.json({ limit: '8mb' }));
+// A program's bulk add carries up to BULK_ADD_MAX (services/apiNewWines)
+// bottles: that many worst-case bottles (the 10kb case below) fit in 1mb.
+app.use('/api/bottles/bulk-add', express.json({ limit: '1mb' }));
 // Mint-at-commit: POST /api/bottles may carry a `newWine` object (name/
 // producer/taxonomy strings, all capped at 200 chars) alongside the bottle
 // fields — a worst-case legitimate payload (5000-char notes + 20 grapes)

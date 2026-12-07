@@ -129,6 +129,7 @@ describe('isRequestAllowed (default-deny)', () => {
     ['POST', `/api/racks/${oid}/arrange/apply`],
     // Writes are never granted by read
     ['POST', '/api/bottles'],
+    ['POST', '/api/bottles/bulk-add'],
     ['DELETE', `/api/cellars/${oid}`],
     ['POST', `/api/bottles/${oid}/consume`],
     ['POST', '/api/tokens'],
@@ -320,9 +321,13 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(WRITE, 'PUT', `/api/racks/${ID}/slots/1000000000`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'DELETE', `/api/racks/${ID}/slots/1000000000000000000000`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'PUT', '/api/racks/not-an-id/slots/1')).toBe(false);
-    // Adding a bottle: the exact path only, never the bulk add or a sub-route.
+    // Adding bottles: the two exact paths only, never the bulk edits or a sub-route.
     expect(isRequestAllowed(WRITE, 'POST', '/api/bottles')).toBe(true);
     expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk-add')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk-add/')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk-add/x')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'PUT', '/api/bottles/bulk-add')).toBe(false);
     expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk')).toBe(false);
     expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk/add')).toBe(false);
     expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/import/confirm')).toBe(false);
@@ -338,6 +343,7 @@ describe('isRequestAllowed (default-deny)', () => {
     const ID = 'a'.repeat(24);
     for (const scopes of [READ, CONSUME, BOTH, ['climate'], ['lights']]) {
       expect([scopes, isRequestAllowed(scopes, 'POST', '/api/bottles')]).toEqual([scopes, false]);
+      expect([scopes, isRequestAllowed(scopes, 'POST', '/api/bottles/bulk-add')]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'POST', `/api/bottles/${ID}/move`)]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'PUT', `/api/racks/${ID}/slots/12`)]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'DELETE', `/api/racks/${ID}/slots/12`)]).toEqual([scopes, false]);
@@ -616,6 +622,7 @@ describe('authenticateApiToken', () => {
     const ID = 'a'.repeat(24);
     for (const [method, baseUrl, path] of [
       ['POST', '/api/bottles', '/'],
+      ['POST', '/api/bottles', '/bulk-add'],
       ['POST', '/api/bottles', `/${ID}/move`],
       ['PUT', '/api/racks', `/${ID}/slots/3`],
       ['DELETE', '/api/racks', `/${ID}/slots/3`],
