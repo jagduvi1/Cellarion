@@ -176,6 +176,8 @@ Once a rack's lights are set up, the app lights bottles. Cellarion works out eve
 
 The app's routes are `GET /api/cellars/{id}/lights` (what the lights can do now) and `POST /api/cellars/{id}/lights/scene`. They take a signed-in session only; no API token reaches them.
 
+An AI assistant connected through Cellarion's MCP server lights the same scenes with the same rules: `get_cellar_lights` (what the lights can do and show now), `light_bottles` (bottles by id in whatever cellars they are: pulsing, or in a *Color by* view's colours), `light_cellar` (a whole cellar in one *Color by* view, or one zone) and `turn_off_lights`. Its requests and the app's share each cellar's two layers, so the newest wins whichever sent it.
+
 ## What Cellarion keeps
 
 The controller and what it last reported are stored with the account, and so are the light maps you made: they are in the data export and are deleted with it. A frame, what the lights show and the open connection are held only in the server's memory and are not part of the export: nothing of them is stored. After a restart the lights stay as they are until `ttl` runs out, and the controller reconnects to a dark frame.
@@ -192,7 +194,7 @@ The controller and what it last reported are stored with the account, and so are
 | The light map, its places and its shape | `backend/src/models/RackLightMap.js`, `backend/src/utils/rackLightRows.js` |
 | The mapping sums (place → LEDs, the guess of the rows) | `backend/src/utils/lightMapping.js` |
 | Setting up a rack's lights | `backend/src/services/lightMapOps.js`, `backend/src/routes/rackLightMap.js`, `frontend/src/components/racks/RackLightsSetup.js` |
-| What the lights show: found bottles, the rack view, a zone | `backend/src/services/lightSceneOps.js`, `backend/src/routes/cellarLights.js` |
+| What the lights show: found bottles, the rack view, a zone | `backend/src/services/lightSceneOps.js`, `backend/src/routes/cellarLights.js`, `backend/src/mcp/tools/lights.js` |
 | The lights' colours | `backend/src/config/lightPalette.js` (its tones follow `frontend/src/utils/rackLens.js`) |
 | *Show in cellar*, *Show on lights* | `frontend/src/components/bottle/ShowInCellar.js`, `frontend/src/components/racks/useLightsLens.js` (Racks page), `frontend/src/components/cellar/useListLights.js` (bottle list), `frontend/src/utils/lightsFollow.js` (the remembered switch) |
 | The API reference entries | `backend/src/openapi/lights.js` |
