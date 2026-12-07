@@ -66,7 +66,7 @@ test('a visitor sees the translated description (the tier sends no lists)', asyn
   };
   renderPage();
   expect(await screen.findByText('Fest und duftig.')).toBeInTheDocument();
-  expect(screen.getByText('full-bodied, high tannin')).toBeInTheDocument();
+  expect(screen.getByText('Full-bodied, high tannin')).toBeInTheDocument();
 });
 
 test('a copy made of an older English text: the English', async () => {

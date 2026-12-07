@@ -2806,10 +2806,6 @@
         "dry": "Sec",
         "offdry": "Demi-sec",
         "sweet": "Doux"
-      },
-      "descriptor": {
-        "acidity": "Acidité : {{value}}",
-        "tannin": "Tanins : {{value}}"
       }
     }
   },

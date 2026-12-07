@@ -1477,7 +1477,6 @@
   color: var(--color-primary);
   border-color: transparent;
   font-weight: 600;
-  text-transform: capitalize;
 }
 
 .bd-ai-prose {

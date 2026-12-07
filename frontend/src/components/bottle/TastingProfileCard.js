@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { profileText } from '../../utils/profileText';
+import { structureLabels } from '../../utils/structureLabels';
 
 /**
  * The wine's tasting profile (generated or curator-verified, vintage-neutral):
@@ -41,12 +42,7 @@ export default function TastingProfileCard({ wine, onReport }) {
   // fresh copy, else the English (utils/profileText); `lang` marks it.
   const text = profileText(ap);
   const lang = text.lang || undefined;
-  const structure = [
-    ap.body && `${ap.body}-bodied`,
-    ap.tannin && `${ap.tannin} tannin`,
-    ap.acidity && `${ap.acidity} acidity`,
-    ap.sweetness,
-  ].filter(Boolean);
+  const structure = structureLabels(ap, t);
   const flavours = text.flavors;
 
   return (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { updateSommWineProfile } from '../api/somm';
+import { structureLabels } from '../utils/structureLabels';
 
 // Two decimals in the app's language ("0,87" in Bokmål), not the "0.87" toFixed
 // gives whatever the language.
@@ -120,15 +121,8 @@ function SommWineProfilePanel({ wine, onSaved }) {
   }
 
   if (!editing) {
-    // The stored values are codes ("full", "high", "off-dry"): show them as the
-    // editor's own option labels, and tannin/acidity as a sentence per language.
-    const valueLabel = (v) => t(`somm.profile.value.${String(v).replace('-', '')}`, v);
-    const descriptors = [
-      profile.body && valueLabel(profile.body),
-      profile.tannin && t('somm.profile.descriptor.tannin', { value: valueLabel(profile.tannin) }),
-      profile.acidity && t('somm.profile.descriptor.acidity', { value: valueLabel(profile.acidity) }),
-      profile.sweetness && valueLabel(profile.sweetness),
-    ].filter(Boolean).join(' · ');
+    // The same labels the bottle and wine pages show (utils/structureLabels).
+    const descriptors = structureLabels(profile, t).join(' · ');
     return (
       <div className="somm-profile-panel">
         <div className="somm-profile-head">
