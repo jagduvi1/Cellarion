@@ -24,6 +24,11 @@ describe('friendlyError', () => {
     expect(friendlyError(new TypeError('Load failed'), t)).toMatch(/could not be reached/);
   });
 
+  test('a request the app gave up waiting for is a connection problem; a cancel is not', () => {
+    expect(friendlyError(new DOMException('Request timed out', 'TimeoutError'), t)).toMatch(/could not be reached/);
+    expect(friendlyError(new DOMException('The operation was aborted.', 'AbortError'), t)).not.toMatch(/could not be reached/);
+  });
+
   test("a proxy's HTML error page is the server being unavailable, not a JSON parse error", () => {
     expect(friendlyError(new SyntaxError("Unexpected token '<', \"<html>\" is not valid JSON"), t))
       .toMatch(/could not answer just now/);
