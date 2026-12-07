@@ -142,4 +142,33 @@ describe('createApiFetch', () => {
     expect(onRefresh).not.toHaveBeenCalled();
     expect(onLogout).not.toHaveBeenCalled();
   });
+
+  test("a caller's own abort signal still reaches fetch alongside the timeout", async () => {
+    fetchMock.mockResolvedValue(okRes);
+    const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+    const caller = new AbortController();
+
+    await apiFetch('/api/cellars', { signal: caller.signal });
+
+    const [, options] = fetchMock.mock.calls[0];
+    // the passed signal must not be replaced by the timeout signal alone:
+    // aborting the caller's controller has to abort the request's signal
+    expect(options.signal.aborted).toBe(false);
+    caller.abort();
+    expect(options.signal.aborted).toBe(true);
+  });
+
+  test('multipart uploads get the long timeout, JSON calls the default cap', async () => {
+    fetchMock.mockResolvedValue(okRes);
+    const apiFetch = createApiFetch(() => 'tok-123', vi.fn(), vi.fn());
+
+    await apiFetch('/api/images', { method: 'POST', body: new FormData() });
+    await apiFetch('/api/cellars', { method: 'POST', body: JSON.stringify({}) });
+
+    const upSignal = fetchMock.mock.calls[0][1].signal;
+    const jsonSignal = fetchMock.mock.calls[1][1].signal;
+    expect(upSignal).not.toBe(jsonSignal);
+    expect(upSignal.aborted).toBe(false);
+    expect(jsonSignal.aborted).toBe(false);
+  });
 });

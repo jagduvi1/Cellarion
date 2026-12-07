@@ -38,6 +38,21 @@ export const SLOW_GET_MS = 6000;
 // mode). Safe even if it then lands: the queued copy carries the same
 // Idempotency-Key, so the server answers it with the stored result.
 export const SLOW_WRITE_MS = 8000;
+// Absolute cap on JSON API calls: 120 s. Multipart uploads (photos, cellar
+// imports, receipts) get the longer cap — a phone uplink can take a while.
+export const API_TIMEOUT_MS = 120000;
+export const UPLOAD_TIMEOUT_MS = 300000;
+
+// Combine the caller's own abort signal with our timeout so neither is lost
+// (AbortSignal.any where the browser has it; older engines fall back to the
+// caller's signal and lose only the timeout).
+function combinedSignal(callerSignal, timeoutMs) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (callerSignal && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([callerSignal, timeout]);
+  }
+  return callerSignal || timeout;
+}
 
 const TIMED_OUT = Symbol('timed-out');
 
@@ -91,7 +106,7 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
   offlineFallback, offlineWriteKey, offlineWrite, onLive, onMutation,
 } = {}) {
   return async function apiFetch(url, options = {}) {
-    const { __direct = false, ...opts } = options;
+    const { __direct = false, timeoutMs, ...opts } = options;
     if (!isApiTarget(url)) {
       const { headers: callerHeaders = {}, ...rest } = opts;
       return fetch(url, { ...rest, headers: { ...callerHeaders }, credentials: 'omit' });
@@ -104,7 +119,12 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
     const isGet = method === 'GET';
 
     // credentials: 'include' is required so the httpOnly refresh cookie is sent
-    const init = { ...opts, headers, credentials: 'include' };
+    // Hard timeout: a scan POST carries a multi-MB base64 image and the vision
+    // call can take a while, but a fetch that never answers (dead 4G uplink,
+    // bbox hiccup) must not leave the UI spinning forever.
+    const isUpload = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+    const effectiveTimeout = timeoutMs || (isUpload ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS);
+    const init = { ...opts, headers, credentials: 'include', signal: combinedSignal(opts.signal, effectiveTimeout) };
     let res;
     if (__direct) {
       res = await fetch(url, init);
@@ -128,7 +148,7 @@ export function createApiFetch(getToken, onRefresh, onLogout, {
       const newToken = await onRefresh();
       if (newToken) {
         headers['Authorization'] = `Bearer ${newToken}`;
-        res = await fetch(url, { ...opts, headers, credentials: 'include' });
+        res = await fetch(url, { ...opts, headers, credentials: 'include', signal: combinedSignal(opts.signal, effectiveTimeout) });
       } else {
         onLogout();
       }

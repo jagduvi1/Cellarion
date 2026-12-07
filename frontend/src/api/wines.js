@@ -25,6 +25,8 @@ export const scanLabel = (apiFetch, image, mediaType = 'image/jpeg') =>
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ image, mediaType }),
+    // Vision call + upload on a phone uplink: allow up to 5 minutes.
+    timeoutMs: 300000,
   });
 
 /**
@@ -58,6 +60,7 @@ export const scanLabelBack = (apiFetch, payload) =>
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
+    timeoutMs: 300000,
   });
 
 /**
