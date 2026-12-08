@@ -16,10 +16,10 @@
 /* Separate borders: with collapsed ones the row lines do not travel with the
    sticky cell. */
 .cellar-maturity-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -36,7 +36,7 @@
 }
 
 .cellar-maturity-table thead th {
-  font-size: 0.72rem;
+  font: var(--text-caption);
   font-weight: 600;
   color: var(--color-text-muted);
 }

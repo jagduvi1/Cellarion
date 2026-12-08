@@ -10,8 +10,8 @@
 }
 
 .stats-card-subtitle {
+  font: var(--text-meta);
   color: var(--color-text-secondary, #666);
-  font-size: 0.9rem;
   margin: 0 0 1.5rem;
 }
 
@@ -31,10 +31,10 @@
 }
 
 .stats-card-toggle {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.9rem;
   color: var(--color-text);
   cursor: pointer;
   user-select: none;
