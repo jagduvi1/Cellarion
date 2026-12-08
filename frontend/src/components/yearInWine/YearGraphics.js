@@ -195,3 +195,48 @@ export function Confetti() {
     </div>
   );
 }
+
+/** A few bottles lying end to end, running off the edge of the card: the line goes on. */
+export function BottleLine({ bottles }) {
+  const drawn = Math.max(1, Math.min(14, bottles));
+  return (
+    <div className="yiw-line" aria-hidden="true">
+      {Array.from({ length: drawn }, (_, i) => (
+        <svg key={i} className="yiw-line-bottle" viewBox="0 0 32 12" style={{ '--i': i }}>
+          <path d={BOTTLE} transform="translate(32 0) rotate(90)" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+// Where each bubble sits, how large it is and how late it starts to rise.
+const BUBBLES = [
+  [8, 14, 0], [17, 8, 5], [26, 20, 2], [35, 10, 8], [44, 16, 1], [52, 7, 6], [61, 22, 3], [69, 11, 9],
+  [77, 15, 4], [85, 9, 7], [92, 18, 10], [22, 6, 11], [57, 12, 12], [73, 7, 13],
+  [13, 12, 3.5], [40, 9, 13.5], [65, 14, 6.5], [88, 7, 1.5], [31, 17, 10.5], [96, 10, 4.5],
+];
+
+/** Bubbles rising behind the text of the sparkling card. */
+export function Bubbles() {
+  return (
+    <div className="yiw-bubbles" aria-hidden="true">
+      {BUBBLES.map(([x, size, delay], i) => (
+        <span key={i} style={{ '--x': `${x}%`, '--s': `${size}px`, '--i': delay }} />
+      ))}
+    </div>
+  );
+}
+
+// The picture of each thing the bottles are compared with (utils/yearInWine
+// LENGTHS and WEIGHTS name them). Emoji: each device draws its own.
+const THINGS = {
+  bicycle: '\u{1F6B2}', car: '\u{1F697}', bus: '\u{1F68C}', bowlingLane: '\u{1F3B3}', blueWhale: '\u{1F40B}',
+  pool: '\u{1F3CA}', jumboJet: '\u2708\uFE0F', footballPitch: '\u26BD',
+  watermelon: '\u{1F349}', dog: '\u{1F415}', panda: '\u{1F43C}', piano: '\u{1F3B9}', bear: '\u{1F43B}', horse: '\u{1F40E}',
+};
+
+/** The thing a figure is compared with, as a large picture beside the words that name it. */
+export function Thing({ name }) {
+  return <span className="yiw-thing" aria-hidden="true">{THINGS[name]}</span>;
+}

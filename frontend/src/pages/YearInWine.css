@@ -25,12 +25,6 @@
   margin: 0;
 }
 
-.yiw-lead-text {
-  font: var(--text-meta);
-  color: var(--color-text-muted);
-  margin: 0.35rem 0 0;
-}
-
 .yiw-status {
   font: var(--text-meta);
   color: var(--color-text-muted);
@@ -123,6 +117,42 @@
   --yiw-bg: #1B1517;
   --yiw-bg2: #0B0809;
   --yiw-ink: #F7EFE6;
+}
+
+.yiw-card-length {
+  --yiw-bg: #B34A26;
+  --yiw-bg2: #7E2E14;
+  --yiw-ink: #FFF6EE;
+  --yiw-accent: #FFD9A0;
+}
+
+.yiw-card-bubbles {
+  --yiw-bg: #DFF3F4;
+  --yiw-bg2: #BFE3E6;
+  --yiw-ink: #0E3B43;
+  --yiw-accent: #0F7C8A;
+  --yiw-soft: rgba(14, 59, 67, 0.14);
+}
+
+.yiw-card-world {
+  --yiw-bg: #123B6B;
+  --yiw-bg2: #0A2444;
+  --yiw-ink: #EEF5FF;
+  --yiw-accent: #7FD1AE;
+}
+
+.yiw-card-timeTravel {
+  --yiw-bg: #3B2A6B;
+  --yiw-bg2: #20154A;
+  --yiw-ink: #F3EEFF;
+  --yiw-accent: #C9B6FF;
+}
+
+.yiw-card-weight {
+  --yiw-bg: #37474F;
+  --yiw-bg2: #1F2A30;
+  --yiw-ink: #F4F7F8;
+  --yiw-accent: #FFB74D;
 }
 
 /* Rings in one corner, a soft disc in the other: behind the text. */
@@ -664,6 +694,10 @@
   margin: 0 0 0.3rem;
 }
 
+.yiw-sub + .yiw-track {
+  margin-top: 0.9rem;
+}
+
 .yiw-track-end {
   font: 600 1.5rem/1.1 var(--font-body); /* type-scale: exception: the two years of the line, as figures */
   font-variant-numeric: tabular-nums;
@@ -720,6 +754,77 @@
   margin-top: 0.35rem;
 }
 
+/* Bottles lying end to end, running off the card's edge: the line goes on. */
+.yiw-line {
+  display: flex;
+  gap: 3px;
+  margin: 0 -1.5rem 1rem 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
+  mask-image: linear-gradient(90deg, #000 55%, transparent);
+}
+
+.yiw-line-bottle {
+  flex: none;
+  width: 64px;
+  height: 24px;
+  fill: var(--yiw-accent);
+}
+
+/* What a figure is compared with: its picture, then the words. */
+.yiw-than {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0.5rem 0 0;
+  font: var(--text-title);
+}
+
+.yiw-thing {
+  flex: none;
+  font-size: 3.5rem; /* type-scale: exception: an emoji shown as the poster's picture */
+  line-height: 1;
+}
+
+/* Bubbles behind the text of the sparkling card. */
+.yiw-bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.yiw-bubbles span {
+  position: absolute;
+  left: var(--x);
+  bottom: calc(4% + var(--i) * 6%);
+  box-sizing: border-box;
+  width: var(--s);
+  height: var(--s);
+  border: 1.5px solid var(--yiw-accent);
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+/* The world, the countries drunk from lit (YearWorldMap). */
+.yiw-world {
+  margin: 0 -0.5rem 0.5rem;
+  /* The map's own shape, so its place is the same before it has arrived. */
+  aspect-ratio: 2 / 1;
+}
+
+.yiw-world path {
+  fill: var(--yiw-soft);
+  stroke: var(--yiw-bg2);
+  stroke-width: 0.4;
+  outline: none;
+}
+
+.yiw-world path.is-lit {
+  fill: var(--yiw-accent);
+}
+
 /* Confetti on the closing card: behind the text, scattered over its top. */
 .yiw-confetti {
   position: absolute;
@@ -759,6 +864,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  /* The run-through brings itself into view when it opens (YearStory): on a
+     phone its buttons end above the bottom bar, not under it. */
+  scroll-margin-bottom: calc(var(--bottom-nav-height) + 1rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* Tall enough to be a poster, short enough that the buttons under it stay
@@ -818,12 +926,39 @@
   margin-right: auto;
 }
 
+.yiw-story-pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* On a phone the four buttons share one row, above the bottom bar: the place
+   in the run is in the bar on the card, and stays here for a screen reader. */
+@media (max-width: 480px) {
+  .yiw-story-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .yiw-story-controls .btn {
+    flex: 1 1 auto;
+  }
+}
+
 /* Motion is the run-through's alone, and only for a reader who did not ask
    for less of it: the full page and the picture stand still. A drawing comes
    in from nothing to the size its figures give it. */
 @media (prefers-reduced-motion: no-preference) {
   .yiw-progress-fill.is-running {
     animation: yiw-fill linear forwards;
+  }
+
+  .yiw-progress-fill.is-paused {
+    animation-play-state: paused;
   }
 
   /* Opacity only: a transform here would move the confetti's frame. */
@@ -871,6 +1006,25 @@
   .yiw-veil span {
     animation: yiw-shimmer 2.4s linear infinite;
   }
+
+  .yiw-stage .yiw-line-bottle {
+    animation: yiw-slide 0.5s ease-out both;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+
+  .yiw-stage .yiw-thing {
+    animation: yiw-pop 0.5s ease-out 0.6s both;
+  }
+
+  /* A negative delay: the bubbles are already on their way when the card opens. */
+  .yiw-stage .yiw-bubbles span {
+    animation: yiw-bubble 3.2s linear infinite;
+    animation-delay: calc(var(--i) * -260ms);
+  }
+
+  .yiw-stage .yiw-world path.is-lit {
+    animation: yiw-light 0.9s ease-out 0.3s both;
+  }
 }
 
 @keyframes yiw-fill {
@@ -908,6 +1062,20 @@
 
 @keyframes yiw-fall {
   from { opacity: 0; transform: translateY(-260px) rotate(0deg); }
+}
+
+@keyframes yiw-slide {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+
+@keyframes yiw-bubble {
+  from { opacity: 0; transform: translateY(40px); }
+  15% { opacity: 0.6; }
+  to { opacity: 0; transform: translateY(-560px); }
+}
+
+@keyframes yiw-light {
+  from { fill: var(--yiw-soft); }
 }
 
 @keyframes yiw-shimmer {

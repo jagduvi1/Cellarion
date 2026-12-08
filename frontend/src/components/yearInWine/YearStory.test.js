@@ -34,10 +34,10 @@ test('the cards move on by themselves, wait on the covered cost, and end after t
   const y = fullYear();
   render(<Harness y={y} onDone={onDone} />);
   expect(screen.getByText('2025')).toBeInTheDocument();
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 1, total: 10 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 1, total: 14 }));
 
-  // intro → opened → colours → months → favourites → best → patience → window → money
-  for (let i = 0; i < 8; i++) step();
+  // intro → opened → length → colours → months → favourites → world → best → patience → timeTravel → window → weight → money
+  for (let i = 0; i < 12; i++) step();
   expect(screen.getByText('yearInWine.money.dare')).toBeInTheDocument();
 
   // What it cost is not shown until asked for: the run-through waits.
@@ -56,7 +56,8 @@ test('the cards move on by themselves, wait on the covered cost, and end after t
 test('turning the cost down moves on as well', () => {
   const y = fullYear({ level: 'short' });
   render(<Harness y={y} onDone={vi.fn()} />);
-  step(); step();
+  // intro → opened → weight → money
+  step(); step(); step();
   expect(screen.getByText('yearInWine.money.dare')).toBeInTheDocument();
   fireEvent.click(screen.getByText('yearInWine.money.decline'));
   expect(screen.getByText('yearInWine.money.declined')).toBeInTheDocument();
@@ -69,11 +70,11 @@ test('→ and a tap move on, ← goes back, Escape and Skip end it once', () => 
   render(<Harness y={fullYear()} onDone={onDone} />);
   const stage = screen.getByText('2025').closest('.yiw-stage');
   fireEvent.keyDown(stage, { key: 'ArrowRight' });
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 10 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 14 }));
   fireEvent.click(stage);
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 10 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 14 }));
   fireEvent.keyDown(stage, { key: 'ArrowLeft' });
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 10 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 14 }));
   fireEvent.keyDown(stage, { key: 'Escape' });
   fireEvent.click(screen.getByText('yearInWine.story.skip'));
   expect(onDone).toHaveBeenCalledTimes(1);
@@ -85,27 +86,27 @@ test('the keys work with the focus on a button under the card too', () => {
   const nextButton = screen.getByText('yearInWine.story.next');
   fireEvent.click(nextButton);
   fireEvent.keyDown(nextButton, { key: 'ArrowRight' });
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 10 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 14 }));
   fireEvent.keyDown(nextButton, { key: 'Escape' });
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
 test('a tap on the cost card\'s own buttons answers the button, not the tap', () => {
   render(<Harness y={fullYear({ level: 'short' })} onDone={vi.fn()} />);
-  step(); step();
+  step(); step(); step();
   fireEvent.click(screen.getByText('yearInWine.money.show'));
   // Still on the money card, now open.
   expect(screen.getByText('yearInWine.money.spent')).toBeInTheDocument();
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 4 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 4, total: 5 }));
 });
 
 test('the run-through never links away: a wine is its name only', () => {
   render(<Harness y={fullYear()} onDone={vi.fn()} />);
-  for (let i = 0; i < 5; i++) step();
+  for (let i = 0; i < 7; i++) step();
   expect(screen.getByText('Barolo Cannubi').closest('a')).toBeNull();
 });
 
-test('each poster has the colours of its card, and its drawing', () => {
+test('each poster has the colours of its card, and its drawing', async () => {
   render(<Harness y={fullYear()} onDone={vi.fn()} />);
   const stage = () => document.querySelector('.yiw-stage');
   expect(stage()).toHaveClass('yiw-poster', 'yiw-card-intro');
@@ -115,10 +116,77 @@ test('each poster has the colours of its card, and its drawing', () => {
   expect(stage().querySelectorAll('.yiw-bottle')).toHaveLength(9);
   expect(stage().querySelectorAll('.yiw-bottle.is-gifted')).toHaveLength(1);
   step();
+  // Seven bottles end to end are longer than a bicycle.
+  expect(stage()).toHaveClass('yiw-card-length');
+  expect(stage().querySelectorAll('.yiw-line-bottle')).toHaveLength(7);
+  expect(screen.getByText('yearInWine.length.than.bicycle')).toBeInTheDocument();
+  step();
   expect(stage()).toHaveClass('yiw-card-colours');
   expect(stage().querySelectorAll('.yiw-glass-wine rect')).toHaveLength(2);
   step();
   expect(stage()).toHaveClass('yiw-card-months');
   expect(stage().querySelectorAll('.yiw-months li')).toHaveLength(12);
   expect(stage().querySelectorAll('.yiw-months li.is-peak')).toHaveLength(1);
+  step(); step();
+  // The map is fetched for the card; until it is there its place is kept.
+  expect(stage()).toHaveClass('yiw-card-world');
+  expect(stage().querySelector('.yiw-world')).not.toBeNull();
+  await act(async () => { await vi.dynamicImportSettled(); });
+  // The two countries the map knows are lit; none of its shapes takes the keyboard.
+  expect(stage().querySelectorAll('.yiw-world path.is-lit')).toHaveLength(2);
+  expect(stage().querySelector('.yiw-world path').getAttribute('tabindex')).toBe('-1');
+});
+
+test('the run-through brings its card and buttons onto the screen when it opens, and no further than needed', () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  try {
+    render(<Harness y={fullYear()} onDone={vi.fn()} />);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.instances[0]).toBe(document.querySelector('.yiw-story'));
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    step();
+    expect(scroll).toHaveBeenCalledTimes(1);
+  } finally {
+    delete Element.prototype.scrollIntoView;
+  }
+});
+
+test('Pause holds a card, and Play gives it what was left of its time', () => {
+  render(<Harness y={fullYear()} onDone={vi.fn()} />);
+  const first = testT('yearInWine.story.progress', { n: 1, total: 14 });
+  act(() => { vi.advanceTimersByTime(CARD_MS - 1000); });
+  fireEvent.click(screen.getByRole('button', { name: 'yearInWine.story.pause' }));
+  act(() => { vi.advanceTimersByTime(CARD_MS * 3); });
+  expect(count()).toBe(first);
+  expect(document.querySelector('.yiw-progress-fill.is-paused')).not.toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'yearInWine.story.play' }));
+  act(() => { vi.advanceTimersByTime(900); });
+  expect(count()).toBe(first);
+  act(() => { vi.advanceTimersByTime(200); });
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 14 }));
+});
+
+test('the space bar pauses from the card; on a button it presses that button', () => {
+  render(<Harness y={fullYear()} onDone={vi.fn()} />);
+  const stage = document.querySelector('.yiw-stage');
+  fireEvent.keyDown(stage, { key: ' ' });
+  expect(screen.getByRole('button', { name: 'yearInWine.story.play' })).toBeInTheDocument();
+  step(); step();
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 1, total: 14 }));
+  fireEvent.keyDown(screen.getByText('yearInWine.story.next'), { key: ' ' });
+  expect(screen.getByRole('button', { name: 'yearInWine.story.play' })).toBeInTheDocument();
+  fireEvent.keyDown(stage, { key: ' ' });
+  expect(screen.getByRole('button', { name: 'yearInWine.story.pause' })).toBeInTheDocument();
+});
+
+test('a card moved to by hand gets a whole turn, whatever was left of the one before', () => {
+  render(<Harness y={fullYear()} onDone={vi.fn()} />);
+  act(() => { vi.advanceTimersByTime(CARD_MS - 500); });
+  fireEvent.click(screen.getByText('yearInWine.story.next'));
+  act(() => { vi.advanceTimersByTime(CARD_MS - 100); });
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 14 }));
+  act(() => { vi.advanceTimersByTime(200); });
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 14 }));
 });

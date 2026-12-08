@@ -71,18 +71,27 @@ test('a year that is not a year is a 400 before anything is read', async () => {
 test('the year asked for is the one read, in the member\'s currency', async () => {
   const res = await get('/api/stats/year-in-wine?year=2025&tz=Europe/Stockholm');
   expect(res.status).toBe(200);
-  expect(res.body.yearInWine).toMatchObject({ year: 2025, complete: true, level: 'none', currency: 'SEK' });
+  expect(res.body.yearInWine).toMatchObject({ year: 2025, level: 'none', currency: 'SEK' });
   // The opened bottles are those that left the cellar in 2025, Stockholm time.
   expect(Bottle.find.mock.calls[0][0].consumedAt).toEqual({
     $gte: new Date('2024-12-31T23:00:00.000Z'), $lt: new Date('2025-12-31T23:00:00.000Z'),
   });
 });
 
-test('no year is the default year; a time zone the server does not know is read as UTC', async () => {
+test('the running year is locked: a 400 that says when it opens, before anything is read', async () => {
+  const running = new Date().getUTCFullYear();
+  const res = await get(`/api/stats/year-in-wine?year=${running}`);
+  expect(res.status).toBe(400);
+  expect(res.body.error).toBe(`${running} is not over: its year in wine opens on 1 January ${running + 1}`);
+  expect(User.findById).not.toHaveBeenCalled();
+  expect(Bottle.find).not.toHaveBeenCalled();
+});
+
+test('no year is the last year that is over; a time zone the server does not know is read as UTC', async () => {
   const res = await get('/api/stats/year-in-wine?tz=Not/AZone');
   expect(res.status).toBe(200);
   const y = res.body.yearInWine.year;
   const now = new Date();
-  expect(y).toBe(now.getUTCMonth() === 11 ? now.getUTCFullYear() : now.getUTCFullYear() - 1);
+  expect(y).toBe(now.getUTCFullYear() - 1);
   expect(Bottle.find.mock.calls[0][0].consumedAt.$gte).toEqual(new Date(Date.UTC(y, 0, 1)));
 });

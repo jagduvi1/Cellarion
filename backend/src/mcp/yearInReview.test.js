@@ -15,11 +15,13 @@ const parse = (res) => JSON.parse(res.content[0].text);
 
 const bottle = { id: 'b1', cellarId: 'c1', name: 'Barolo', producer: 'Vietti', vintage: '2016', type: 'red' };
 const YEAR = {
-  year: 2026, complete: false, level: 'full', joinedThisYear: false, currency: 'SEK', ratingScale: '5',
+  year: 2026, level: 'full', joinedThisYear: false, currency: 'SEK', ratingScale: '5',
   opened: { total: 6, drank: 5, gifted: 1, sold: 0, other: 0 },
   added: { total: 9, stillInCellar: 7, net: 3 },
   drankByMonth: [0, 1, 0, 0, 0, 2, 0, 0, 1, 0, 1, 0],
   drankByType: [{ type: 'red', count: 4 }, { type: 'white', count: 1 }],
+  drankByCountry: [{ name: 'Italy', count: 4, code: 'IT' }, { name: 'Germany', count: 1, code: 'DE' }],
+  vintageYears: { total: 46, bottles: 5 },
   favourites: {
     grape: { name: 'Nebbiolo', count: 3 }, region: null, country: null, countries: 1,
     topGrapes: [{ name: 'Nebbiolo', count: 3 }, { name: 'Riesling', count: 1 }], topRegions: [], topCountries: [{ name: 'Italy', count: 4, code: 'IT' }],
@@ -59,6 +61,8 @@ test('carries the counts behind the graphics of the page: per month, per type, t
   const body = parse(await tool.handler({ year: 2026 }, CTX));
   expect(body.data.drunk_by_month).toEqual(YEAR.drankByMonth);
   expect(body.data.drunk_by_type).toEqual(YEAR.drankByType);
+  expect(body.data.drunk_by_country).toEqual(YEAR.drankByCountry);
+  expect(body.data.vintage_years).toEqual({ total: 46, bottles: 5 });
   expect(body.data.favourites.top_grapes).toEqual(YEAR.favourites.topGrapes);
   expect(body.data.favourites.top_regions).toEqual([]);
   expect(body.data.favourites.top_countries).toEqual(YEAR.favourites.topCountries);

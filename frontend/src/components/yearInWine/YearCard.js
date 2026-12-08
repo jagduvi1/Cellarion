@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { formatRating } from '../../utils/ratingUtils';
@@ -5,11 +6,22 @@ import { formatVintage } from '../../utils/vintage';
 import { taxonomyName } from '../../utils/taxonomyName';
 import { fmt, fmtCurrency } from '../charts/chartHelpers';
 import { formatNumber } from '../../utils/appLocale';
-import { glassLayers, inWindowPercent, monthPeak, waitUnit, wallPlan } from '../../utils/yearInWine';
+import {
+  bubblesOf, glassLayers, inWindowPercent, lengthOf, mapCountries, monthPeak, timeTravel, waitUnit, wallPlan, weightOf,
+} from '../../utils/yearInWine';
 import useCountUp from '../../hooks/useCountUp';
 import {
-  BottleWall, Confetti, MonthBars, Ring, Stars, TopBars, Track, TypeGlass, longMonth, starsOf, typeColor,
+  BottleLine, BottleWall, Bubbles, Confetti, MonthBars, Ring, Stars, Thing, TopBars, Track, TypeGlass, longMonth, starsOf, typeColor,
 } from './YearGraphics';
+
+// The map and its data weigh more than the rest of the page together, and
+// most years have no map card: they are fetched when a year has one (the page
+// calls loadWorldMap as soon as it knows), so the run-through reaches the card
+// with the map there. A drawing that could not be fetched leaves its place
+// empty: the words under it name the same countries.
+const mapPlace = <div className="yiw-world" aria-hidden="true" />;
+export const loadWorldMap = () => import('./YearWorldMap').catch(() => ({ default: () => mapPlace }));
+const YearWorldMap = lazy(loadWorldMap);
 
 // One card of the year (pages/YearInWine): the same card in the run-through
 // and on the full page, each with its own drawing (YearGraphics). `links`
@@ -32,6 +44,14 @@ function Wine({ bottle, links }) {
 
 function Count({ value, animate }) {
   return fmt(useCountUp(value, animate));
+}
+
+// A length or a weight with its unit, as the reader's language writes it. A
+// small one keeps a decimal and stands still; a large one counts up.
+function Measure({ value, unit, animate }) {
+  const small = value < 10;
+  const counted = useCountUp(Math.round(value), animate && !small);
+  return formatNumber(small ? value : counted, { style: 'unit', unit, maximumFractionDigits: small ? 1 : 0 });
 }
 
 function Big({ children, label, small = false }) {
@@ -137,8 +157,7 @@ export default function YearCard({ id, y, names, links = false, animate = false,
           <p className="yiw-kicker">{t('yearInWine.title')}</p>
           <h2 className="yiw-year">{y.year}</h2>
           <p className="yiw-lead">
-            {!y.complete ? t('yearInWine.intro.soFar')
-              : y.joinedThisYear ? t('yearInWine.intro.firstYear') : t('yearInWine.intro.lead')}
+            {y.joinedThisYear ? t('yearInWine.intro.firstYear') : t('yearInWine.intro.lead')}
           </p>
         </>
       );
@@ -166,6 +185,65 @@ export default function YearCard({ id, y, names, links = false, animate = false,
                   : t('yearInWine.opened.same')}
             </li>
           </ul>
+        </>
+      );
+    }
+    case 'length': {
+      const { metres, than } = lengthOf(y.opened.drank);
+      return (
+        <>
+          <h2 className="yiw-heading">{t('yearInWine.length.title')}</h2>
+          <Big label={t('yearInWine.length.lead', { count: y.opened.drank })}><Measure value={metres} unit="meter" animate={animate} /></Big>
+          <BottleLine bottles={y.opened.drank} />
+          {than && <p className="yiw-than"><Thing name={than} />{t(`yearInWine.length.than.${than}`)}</p>}
+        </>
+      );
+    }
+    case 'bubbles': {
+      const { bottles, bubbles } = bubblesOf(y.drankByType);
+      return (
+        <>
+          <Bubbles />
+          <h2 className="yiw-heading">{t('yearInWine.bubbles.title')}</h2>
+          <Big label={t('yearInWine.bubbles.lead', { count: bottles })}>
+            {formatNumber(bubbles, { notation: 'compact', compactDisplay: 'long', maximumSignificantDigits: 2 })}
+          </Big>
+          <p className="yiw-sub">{t('yearInWine.bubbles.note')}</p>
+        </>
+      );
+    }
+    case 'world': {
+      const countries = mapCountries(y.drankByCountry);
+      return (
+        <>
+          <h2 className="yiw-heading">{t('yearInWine.world.title')}</h2>
+          <Suspense fallback={mapPlace}>
+            <YearWorldMap codes={countries.map((country) => country.code)} />
+          </Suspense>
+          <p className="yiw-lead">{t('yearInWine.favourites.countries', { count: y.favourites.countries })}</p>
+          <p className="yiw-sub">{countries.slice(0, 3).map((country) => taxonomyName(country.name, names)).join(' · ')}</p>
+        </>
+      );
+    }
+    case 'timeTravel': {
+      const { years, to, bc } = timeTravel(y.vintageYears, y.year);
+      return (
+        <>
+          <h2 className="yiw-heading">{t('yearInWine.timeTravel.title')}</h2>
+          <Big label={t('yearInWine.timeTravel.years', { count: years })}><Count value={years} animate={animate} /></Big>
+          <p className="yiw-sub">{t('yearInWine.timeTravel.lead')}</p>
+          <Track from={bc ? t('yearInWine.timeTravel.bc', { year: to }) : to} to={y.year} />
+          <p className="yiw-lead">{t(bc ? 'yearInWine.timeTravel.backBc' : 'yearInWine.timeTravel.back', { year: y.year, to })}</p>
+        </>
+      );
+    }
+    case 'weight': {
+      const { kg, than } = weightOf(y.added.total);
+      return (
+        <>
+          <h2 className="yiw-heading">{t('yearInWine.weight.title')}</h2>
+          <Big label={t('yearInWine.weight.lead', { count: y.added.total })}><Measure value={kg} unit="kilogram" animate={animate} /></Big>
+          <p className="yiw-than"><Thing name={than} />{t(`yearInWine.weight.than.${than}`)}</p>
         </>
       );
     }
@@ -201,7 +279,7 @@ export default function YearCard({ id, y, names, links = false, animate = false,
       );
     }
     case 'favourites': {
-      const { grape, region, country, countries, topGrapes } = y.favourites;
+      const { grape, region, country, topGrapes } = y.favourites;
       const grapes = topGrapes && topGrapes.length > 0 ? topGrapes : (grape ? [grape] : []);
       return (
         <>
@@ -218,7 +296,6 @@ export default function YearCard({ id, y, names, links = false, animate = false,
               {country && <div><dt>{t('yearInWine.favourites.country')}</dt><dd>{taxonomyName(country.name, names)}</dd></div>}
             </dl>
           )}
-          {countries > 1 && <p className="yiw-sub">{t('yearInWine.favourites.countries', { count: countries })}</p>}
         </>
       );
     }
@@ -279,7 +356,7 @@ export default function YearCard({ id, y, names, links = false, animate = false,
       return (
         <>
           <Confetti />
-          <h2 className="yiw-heading yiw-heading-large">{y.complete ? t('yearInWine.outro.cheers', { year: y.year + 1 }) : t('yearInWine.outro.rest', { year: y.year })}</h2>
+          <h2 className="yiw-heading yiw-heading-large">{t('yearInWine.outro.cheers', { year: y.year + 1 })}</h2>
           <p className="yiw-lead">{t('yearInWine.outro.lead')}</p>
         </>
       );

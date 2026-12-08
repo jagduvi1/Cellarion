@@ -6559,8 +6559,7 @@
   "yearInWine": {
     "banner": {
       "cta": "Voir",
-      "ready": "Votre année en vin {{year}} est prête",
-      "soFar": "Votre année en vin {{year}} jusqu'à présent"
+      "ready": "Votre année en vin {{year}} est prête"
     },
     "best": {
       "title": "Votre meilleure bouteille"
@@ -6580,8 +6579,7 @@
     },
     "intro": {
       "firstYear": "Votre première année avec Cellarion, d'après les bouteilles que vous avez enregistrées.",
-      "lead": "Votre année, d'après les bouteilles que vous avez enregistrées.",
-      "soFar": "Votre année jusqu'à présent, d'après les bouteilles que vous avez enregistrées."
+      "lead": "Votre année, d'après les bouteilles que vous avez enregistrées."
     },
     "loading": "Préparation de votre année…",
     "longest": {
@@ -6641,8 +6639,7 @@
     },
     "outro": {
       "cheers": "À {{year}} !",
-      "lead": "Tout cela d'après les bouteilles que vous avez enregistrées.",
-      "rest": "Le reste de {{year}} est encore à venir"
+      "lead": "Tout cela d'après les bouteilles que vous avez enregistrées."
     },
     "pageTitle": "Votre année en vin {{year}}",
     "share": {
@@ -6661,7 +6658,6 @@
       "withoutCost": "Sans ce que cela a coûté",
       "working": "Création de l'image…"
     },
-    "soFar": "L'année n'est pas encore finie : voici votre année jusqu'à présent.",
     "story": {
       "back": "Retour",
       "label": "Votre année en vin, carte par carte",

@@ -81,12 +81,13 @@ function monthReader(timeZone) {
 }
 
 /**
- * The year a member means when they name none: this year from 1 December,
- * the year before until then (in January the year just ended is the story).
+ * The latest year there is a year in wine for: the last one that is over. A
+ * year is told when it is whole, so it opens on 1 January in the member's
+ * zone; the running year is locked until then, in the app and the MCP alike.
+ * Twin of the frontend's utils/yearInWine latestYear.
  */
-function defaultYear(now, timeZone) {
-  const p = zonedParts(now, timeZone);
-  return p.month === 12 ? p.year : p.year - 1;
+function latestYear(now, timeZone) {
+  return zonedParts(now, timeZone).year - 1;
 }
 
 // ── Summary ───────────────────────────────────────────────────────────────────
@@ -146,7 +147,7 @@ function topList(counts, n = TOP_N) {
  * the year, `monthOf(date)` is the month (1-12) an instant falls in for the
  * member (UTC when not given).
  */
-function summariseYear({ year, complete, opened, purchased, added, joinedThisYear, ratingScale, currency, paidPrice, phaseOf, monthOf = utcMonth }) {
+function summariseYear({ year, opened, purchased, added, joinedThisYear, ratingScale, currency, paidPrice, phaseOf, monthOf = utcMonth }) {
   const byReason = { drank: 0, gifted: 0, sold: 0, other: 0 };
   for (const b of opened) {
     const reason = byReason[b.consumedReason] !== undefined ? b.consumedReason : 'other';
@@ -183,6 +184,8 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
     if (month >= 1 && month <= 12) byMonth[month - 1]++;
   }
   const byType = topList(types, types.size).map(({ name, count }) => ({ type: name, count }));
+  // Every country drunk from, for the page's map.
+  const byCountry = topList(countries, countries.size);
 
   // The best bottle: the highest rating given when drinking; a tie goes to
   // the one with a note, then the later one.
@@ -205,8 +208,14 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
   // has no wait and is skipped, as in the Statistics holding-time chart).
   let oldest = null;
   let longest = null;
+  // The ages of everything drunk, added up: "together they were N years old".
+  const vintageYears = { total: 0, bottles: 0 };
   for (const b of drank) {
     const v = /^\d{4}$/.test(String(b.vintage || '')) ? Number(b.vintage) : null;
+    if (v && v <= year) {
+      vintageYears.total += year - v;
+      vintageYears.bottles++;
+    }
     if (v && v <= year && (!oldest || v < oldest.vintage)) oldest = { b, vintage: v };
     const anchor = b.purchaseDate || b.createdAt;
     if (b.consumedAt && anchor) {
@@ -267,7 +276,6 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
 
   return {
     year,
-    complete,
     level,
     joinedThisYear,
     currency,
@@ -275,6 +283,8 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
     opened: { total: opened.length, ...byReason },
     drankByMonth: byMonth,
     drankByType: byType,
+    drankByCountry: byCountry,
+    vintageYears: vintageYears.bottles > 0 ? vintageYears : null,
     added: { total: added.total, stillInCellar: added.stillInCellar, net: added.total - opened.length },
     favourites,
     best: best ? {
@@ -293,17 +303,21 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
 // ── Load ──────────────────────────────────────────────────────────────────────
 
 /**
- * A member's year in wine. `year` defaults to defaultYear(); `timeZone` is an
+ * A member's year in wine. `year` defaults to latestYear(), and the running
+ * year is refused: it is not answered before it is over. `timeZone` is an
  * IANA zone (the browser's), UTC when absent or unknown.
  * Callers: GET /api/stats/year-in-wine, MCP year_in_review.
  * Returns { ok: true, year: <summary> } or { ok: false, code: 'invalid', message }.
  */
 async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
   const tz = isTimeZone(timeZone) ? timeZone : 'UTC';
-  const thisYear = zonedParts(now, tz).year;
-  const y = year == null ? defaultYear(now, tz) : year;
-  if (!Number.isInteger(y) || y < MIN_YEAR || y > thisYear) {
-    return { ok: false, code: 'invalid', message: `year must be a whole year from ${MIN_YEAR} to ${thisYear}` };
+  const latest = latestYear(now, tz);
+  const y = year == null ? latest : year;
+  if (y === latest + 1) {
+    return { ok: false, code: 'invalid', message: `${y} is not over: its year in wine opens on 1 January ${y + 1}` };
+  }
+  if (!Number.isInteger(y) || y < MIN_YEAR || y > latest) {
+    return { ok: false, code: 'invalid', message: `year must be a whole year from ${MIN_YEAR} to ${latest}` };
   }
 
   const start = zonedYearStart(y, tz);
@@ -353,7 +367,6 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
     ok: true,
     year: summariseYear({
       year: y,
-      complete: y < thisYear,
       opened,
       purchased,
       added: { total: addedTotal, stillInCellar: addedStill },
@@ -370,7 +383,7 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
 module.exports = {
   computeYearInWine,
   summariseYear,
-  defaultYear,
+  latestYear,
   zonedYearStart,
   isTimeZone,
   FULL_MIN_DRANK,

@@ -3,7 +3,7 @@
  * the calendar in the member's time zone, and the year a member may ask for.
  */
 const {
-  summariseYear, defaultYear, zonedYearStart, isTimeZone, computeYearInWine, FULL_MIN_DRANK,
+  summariseYear, latestYear, zonedYearStart, isTimeZone, computeYearInWine, FULL_MIN_DRANK,
 } = require('./yearInWine');
 const { toNormalized } = require('../utils/ratingUtils');
 
@@ -18,7 +18,7 @@ const opened = (over = {}) => ({
   vintage: '2016', bottleSize: '750ml', wineDefinition: wine(), ...over,
 });
 const summary = (over = {}) => summariseYear({
-  year: 2026, complete: false, opened: [], purchased: [], added: { total: 0, stillInCellar: 0 },
+  year: 2026, opened: [], purchased: [], added: { total: 0, stillInCellar: 0 },
   joinedThisYear: false, ratingScale: '5', currency: 'SEK',
   paidPrice: (b) => (b.price > 0 ? b.price : null), phaseOf: () => null, ...over,
 });
@@ -65,6 +65,24 @@ describe('summariseYear: favourites', () => {
     expect(y.favourites.region).toEqual({ name: 'Piedmont', count: 2 });
     expect(y.favourites.country).toEqual({ name: 'Italy', count: 2, code: 'IT' });
     expect(y.favourites.countries).toBe(2);
+  });
+
+  test('every country drunk from is listed with its code, most drunk first, for the map', () => {
+    const from = (name, code) => wine({ country: { name, code } });
+    const y = summary({
+      opened: [
+        ...drankN(2, { wineDefinition: from('Spain', 'ES') }),
+        ...drankN(3),
+        opened({ wineDefinition: from('Chile', 'CL') }), opened({ wineDefinition: from('France', 'FR') }),
+        opened({ wineDefinition: from('Georgia', 'GE') }), opened({ wineDefinition: from('Austria', 'AT') }),
+        opened({ wineDefinition: from('Greece', 'GR') }),
+        opened({ consumedReason: 'gifted', wineDefinition: from('Portugal', 'PT') }),
+      ],
+    });
+    expect(y.drankByCountry.map((c) => c.code)).toEqual(['IT', 'ES', 'AT', 'CL', 'FR', 'GE', 'GR']);
+    expect(y.drankByCountry[0]).toEqual({ name: 'Italy', count: 3, code: 'IT' });
+    expect(y.favourites.topCountries).toHaveLength(5);
+    expect(summary().drankByCountry).toEqual([]);
   });
 
   test('a tie goes to the name that sorts first, whatever order the bottles came in', () => {
@@ -169,6 +187,17 @@ describe('summariseYear: oldest and longest held', () => {
     expect(y.oldest.age).toBe(28);
   });
 
+  test('the ages of everything drunk are added up, a bottle given away or without a vintage left out', () => {
+    const y = summary({
+      opened: [
+        opened({ vintage: '2016' }), opened({ vintage: '1996' }), opened({ vintage: 'NV' }), opened({ vintage: '2031' }),
+        opened({ vintage: '1990', consumedReason: 'gifted' }),
+      ],
+    });
+    expect(y.vintageYears).toEqual({ total: 10 + 30, bottles: 2 });
+    expect(summary({ opened: [opened({ vintage: 'NV' })] }).vintageYears).toBeNull();
+  });
+
   test('held from the purchase, else from the day it was added; under 30 days is no wait', () => {
     const bought = opened({ purchaseDate: new Date('2020-06-01'), consumedAt: new Date('2026-06-01') });
     const added = opened({ purchaseDate: null, createdAt: new Date('2022-06-01'), consumedAt: new Date('2026-06-01') });
@@ -232,13 +261,13 @@ describe('the calendar', () => {
     expect(zonedYearStart(2026, 'Pacific/Kiritimati').toISOString()).toBe('2025-12-31T10:00:00.000Z');
   });
 
-  test('the year asked for by default: this year from 1 December, else the year before', () => {
-    expect(defaultYear(new Date('2026-12-08T12:00:00Z'), 'UTC')).toBe(2026);
-    expect(defaultYear(new Date('2026-11-15T12:00:00Z'), 'UTC')).toBe(2025);
-    expect(defaultYear(new Date('2027-01-03T12:00:00Z'), 'UTC')).toBe(2026);
-    // 23:30 UTC on 30 November is already 1 December in Stockholm.
-    expect(defaultYear(new Date('2026-11-30T23:30:00Z'), 'Europe/Stockholm')).toBe(2026);
-    expect(defaultYear(new Date('2026-11-30T23:30:00Z'), 'UTC')).toBe(2025);
+  test('the latest year is the last one that is over, from 1 January in the member\'s zone', () => {
+    expect(latestYear(new Date('2026-12-08T12:00:00Z'), 'UTC')).toBe(2025);
+    expect(latestYear(new Date('2026-12-31T23:59:59Z'), 'UTC')).toBe(2025);
+    expect(latestYear(new Date('2027-01-01T00:00:00Z'), 'UTC')).toBe(2026);
+    // 23:30 UTC on 31 December is already the new year in Stockholm, and not yet in New York.
+    expect(latestYear(new Date('2026-12-31T23:30:00Z'), 'Europe/Stockholm')).toBe(2026);
+    expect(latestYear(new Date('2027-01-01T03:00:00Z'), 'America/New_York')).toBe(2025);
   });
 
   test('only a time zone this server knows is used', () => {
@@ -251,6 +280,16 @@ describe('computeYearInWine: the year asked for', () => {
   const NOW = new Date('2026-12-08T12:00:00Z');
   test.each([[1999], [2027], [2026.5], [Number.NaN]])('%p is refused before anything is read', async (year) => {
     const res = await computeYearInWine({ userId: 'u1', year, now: NOW });
-    expect(res).toEqual({ ok: false, code: 'invalid', message: 'year must be a whole year from 2000 to 2026' });
+    expect(res).toEqual({ ok: false, code: 'invalid', message: 'year must be a whole year from 2000 to 2025' });
+  });
+
+  test('the running year is locked until it is over, and says when it opens', async () => {
+    const locked = { ok: false, code: 'invalid', message: '2026 is not over: its year in wine opens on 1 January 2027' };
+    expect(await computeYearInWine({ userId: 'u1', year: 2026, now: NOW })).toEqual(locked);
+    // One second before midnight on 31 December, by the member's own clock.
+    expect(await computeYearInWine({ userId: 'u1', year: 2026, now: new Date('2026-12-31T23:59:59Z') })).toEqual(locked);
+    expect(await computeYearInWine({
+      userId: 'u1', year: 2026, timeZone: 'America/New_York', now: new Date('2027-01-01T04:59:59Z'),
+    })).toEqual(locked);
   });
 });

@@ -6299,8 +6299,7 @@
   "yearInWine": {
     "banner": {
       "cta": "Ansehen",
-      "ready": "Dein Jahr mit Wein {{year}} ist fertig",
-      "soFar": "Dein Jahr mit Wein {{year}} bis jetzt"
+      "ready": "Dein Jahr mit Wein {{year}} ist fertig"
     },
     "best": {
       "title": "Deine beste Flasche"
@@ -6319,8 +6318,7 @@
     },
     "intro": {
       "firstYear": "Dein erstes Jahr mit Cellarion, aus den Flaschen, die du erfasst hast.",
-      "lead": "Dein Jahr, aus den Flaschen, die du erfasst hast.",
-      "soFar": "Dein Jahr bis jetzt, aus den Flaschen, die du erfasst hast."
+      "lead": "Dein Jahr, aus den Flaschen, die du erfasst hast."
     },
     "loading": "Dein Jahr wird zusammengestellt…",
     "longest": {
@@ -6370,8 +6368,7 @@
     },
     "outro": {
       "cheers": "Auf {{year}}!",
-      "lead": "Alles aus den Flaschen, die du erfasst hast.",
-      "rest": "Der Rest von {{year}} kommt noch"
+      "lead": "Alles aus den Flaschen, die du erfasst hast."
     },
     "pageTitle": "Dein Jahr mit Wein {{year}}",
     "share": {
@@ -6389,7 +6386,6 @@
       "withoutCost": "Ohne die Kosten",
       "working": "Bild wird erstellt…"
     },
-    "soFar": "Das Jahr ist noch nicht vorbei: Das ist dein Jahr bis jetzt.",
     "story": {
       "back": "Zurück",
       "label": "Dein Jahr mit Wein, Karte für Karte",

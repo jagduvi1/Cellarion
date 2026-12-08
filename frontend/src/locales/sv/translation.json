@@ -6710,8 +6710,7 @@
   "yearInWine": {
     "banner": {
       "cta": "Visa",
-      "ready": "Ditt år med vin {{year}} är klart",
-      "soFar": "Ditt år med vin {{year}} hittills"
+      "ready": "Ditt år med vin {{year}} är klart"
     },
     "best": {
       "title": "Din bästa flaska"
@@ -6730,8 +6729,7 @@
     },
     "intro": {
       "firstYear": "Ditt första år med Cellarion, utifrån flaskorna du har registrerat.",
-      "lead": "Ditt år, utifrån flaskorna du har registrerat.",
-      "soFar": "Ditt år hittills, utifrån flaskorna du har registrerat."
+      "lead": "Ditt år, utifrån flaskorna du har registrerat."
     },
     "loading": "Samlar ihop ditt år…",
     "longest": {
@@ -6781,8 +6779,7 @@
     },
     "outro": {
       "cheers": "Skål för {{year}}",
-      "lead": "Allt utifrån flaskorna du har registrerat.",
-      "rest": "Resten av {{year}} återstår"
+      "lead": "Allt utifrån flaskorna du har registrerat."
     },
     "pageTitle": "Ditt år med vin {{year}}",
     "share": {
@@ -6800,7 +6797,6 @@
       "withoutCost": "Utan vad det kostade",
       "working": "Skapar bilden…"
     },
-    "soFar": "Året är inte slut än: det här är ditt år hittills.",
     "story": {
       "back": "Tillbaka",
       "label": "Ditt år med vin, kort för kort",

@@ -113,7 +113,7 @@ test('the full page shows every card as a poster with its drawing, and the pictu
   renderPage();
   await screen.findByText('yearInWine.watchAgain');
   const cards = document.querySelector('.yiw-cards');
-  expect(cards.querySelectorAll('.yiw-poster')).toHaveLength(10);
+  expect(cards.querySelectorAll('.yiw-poster')).toHaveLength(14);
   expect(cards.querySelector('.yiw-card-opened .yiw-wall').querySelectorAll('.yiw-bottle')).toHaveLength(9);
   expect(cards.querySelector('.yiw-card-colours .yiw-glass')).not.toBeNull();
   expect(within(cards).getByText(/^yearInWine\.months\.peak:/).textContent).toContain('"count":3');
@@ -141,6 +141,33 @@ test('the glass in the picture carries its colours itself: the copy that becomes
     expect(shape.getAttribute('fill')).toBeTruthy();
     expect(shape.getAttribute('class')).toBeNull();
   }
+});
+
+describe('a year opens when it is over', () => {
+  const thisYear = new Date().getFullYear();
+
+  test.each([['everyone'], ['beta']])(
+    'the running year is locked (flag %s, early access on): its address goes to the last full year, and it is never asked for',
+    async (state) => {
+      __setFeatureFlagsForTest([{ key: 'yearInWine', state }]);
+      renderPage(`/year-in-wine/${thisYear}`);
+      await screen.findByText('yearInWine.story.skip');
+      expect(api).toHaveBeenCalledTimes(1);
+      expect(api.mock.calls[0][0]).toContain(`year=${thisYear - 1}&`);
+      expect(api.mock.calls[0][0]).not.toContain(`year=${thisYear}`);
+    },
+  );
+
+  test('the way on to the next year stops at the last one that is open', async () => {
+    __setFeatureFlagsForTest([{ key: 'yearInWine', state: 'everyone' }]);
+    window.localStorage.setItem(`yearInWine.seen.${thisYear - 1}`, '1');
+    answer = fullYear({ year: thisYear - 1 });
+    renderPage(`/year-in-wine/${thisYear - 1}`);
+    await screen.findByText('yearInWine.watchAgain');
+    const years = document.querySelector('.yiw-years');
+    expect(within(years).getAllByRole('link')).toHaveLength(1);
+    expect(within(years).getByRole('link')).toHaveAttribute('href', `/year-in-wine/${thisYear - 2}`);
+  });
 });
 
 test('a reader who asked for less motion gets the full page at once', async () => {

@@ -9,7 +9,6 @@ const wine = (id, over = {}) => ({
 export function fullYear(over = {}) {
   return {
     year: 2025,
-    complete: true,
     level: 'full',
     joinedThisYear: false,
     currency: 'SEK',
@@ -18,6 +17,8 @@ export function fullYear(over = {}) {
     added: { total: 12, stillInCellar: 10, net: 3 },
     drankByMonth: [0, 1, 0, 0, 0, 2, 0, 1, 0, 0, 0, 3],
     drankByType: [{ type: 'red', count: 5 }, { type: 'white', count: 2 }],
+    drankByCountry: [{ name: 'Italy', code: 'IT', count: 4 }, { name: 'Germany', code: 'DE', count: 2 }, { name: 'Elsewhere', code: null, count: 1 }],
+    vintageYears: { total: 73, bottles: 7 },
     favourites: {
       grape: { name: 'Nebbiolo', count: 3 },
       region: { name: 'Piedmont', count: 3 },

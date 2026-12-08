@@ -6715,14 +6715,13 @@
     "pageTitle": "Your year in wine {{year}}",
     "betaNote": "Your year from your own bottles, in early access.",
     "loading": "Gathering your year…",
-    "soFar": "The year is not over yet: this is your year so far.",
     "empty": "Nothing was logged in {{year}}: no bottle came in and none went out.",
     "emptyCta": "Go to your cellars",
     "watchAgain": "Play the run-through again",
     "entry": "Your year in wine →",
     "banner": {
       "ready": "Your {{year}} in wine is ready",
-      "soFar": "Your {{year}} in wine so far",
+      "opens": "Your {{year}} in wine opens on 1 January",
       "cta": "See it"
     },
     "story": {
@@ -6730,11 +6729,12 @@
       "progress": "Card {{n}} of {{total}}",
       "skip": "Skip",
       "back": "Back",
-      "next": "Next"
+      "next": "Next",
+      "pause": "Pause",
+      "play": "Play"
     },
     "intro": {
       "lead": "Your year, from the bottles you logged.",
-      "soFar": "Your year so far, from the bottles you logged.",
       "firstYear": "Your first year with Cellarion, from the bottles you logged."
     },
     "opened": {
@@ -6756,8 +6756,55 @@
       "shrank_other": "Your cellar is {{count}} bottles lighter",
       "same": "As many bottles came in as went out"
     },
+    "length": {
+      "title": "End to end",
+      "lead_one": "your {{count}} bottle, laid end to end",
+      "lead_other": "your {{count}} bottles, laid end to end",
+      "than": {
+        "bicycle": "Longer than a bicycle",
+        "car": "Longer than a car",
+        "bus": "Longer than a city bus",
+        "bowlingLane": "Longer than a bowling lane",
+        "blueWhale": "Longer than a blue whale",
+        "pool": "Longer than an Olympic pool",
+        "jumboJet": "Longer than a jumbo jet",
+        "footballPitch": "Longer than a football pitch"
+      }
+    },
     "colours": {
       "title": "Your year in colour"
+    },
+    "bubbles": {
+      "title": "Bubbles",
+      "lead_one": "bubbles, from your {{count}} sparkling bottle",
+      "lead_other": "bubbles, from your {{count}} sparkling bottles",
+      "note": "About a million rise in every glass."
+    },
+    "world": {
+      "title": "Around the world"
+    },
+    "timeTravel": {
+      "title": "Time travel",
+      "years_one": "year",
+      "years_other": "years",
+      "lead": "The age of every bottle you drank, added together.",
+      "back": "Counted back from {{year}}, that is the year {{to}}.",
+      "backBc": "Counted back from {{year}}, that is {{to}} BC.",
+      "bc": "{{year}} BC"
+    },
+    "weight": {
+      "title": "Heavy lifting",
+      "lead_one": "the {{count}} bottle you added, full",
+      "lead_other": "the {{count}} bottles you added, full",
+      "than": {
+        "watermelon": "Heavier than a watermelon",
+        "dog": "Heavier than a Labrador",
+        "panda": "Heavier than a giant panda",
+        "piano": "Heavier than an upright piano",
+        "bear": "Heavier than a brown bear",
+        "horse": "Heavier than a horse",
+        "car": "Heavier than a small car"
+      }
     },
     "months": {
       "title": "Month by month",
@@ -6820,7 +6867,6 @@
     },
     "outro": {
       "cheers": "Here's to {{year}}",
-      "rest": "The rest of {{year}} is still to come",
       "lead": "All of it from the bottles you logged."
     },
     "share": {
