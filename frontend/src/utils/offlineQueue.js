@@ -20,6 +20,7 @@ import { putQueued, deleteQueued, readQueue } from './offlineStore';
 import { buildOp, queueableKind, responseFor } from './offlineOps';
 import { getWorkingIndex, rebuildWorking } from './offlineSnapshot';
 import { isOfflineModeEnabled } from './offlineMode';
+import { newKey } from './randomKey';
 
 const OTHER_ACCOUNT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 // Any op, anyone's, after three months: a change queued by an account that
@@ -89,11 +90,6 @@ export async function listAttention(userId) {
   return (await refreshQueueStatus(userId))
     .filter((o) => o.status === 'attention')
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-}
-
-function newKey() {
-  try { return crypto.randomUUID().replace(/-/g, ''); } catch { /* old browser */ }
-  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 }
 
 /**

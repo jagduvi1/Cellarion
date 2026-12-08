@@ -69,6 +69,9 @@ const ERROR_CODES = {
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
   // Cellars
   cellar_not_found: 'Cellar not found',
+  // Importing a reviewed file (POST /api/bottles/import/confirm, sent again with the same import key)
+  import_already_started: 'This import was already sent and may still be running. Check the cellar before you import the file again.',
+  import_already_done: 'This import was already added to the cellar.',
   // Racks
   rack_not_found: 'Rack not found',
   // Cellar lights: a rack's light map and its set-up (/api/racks/:id/light-map)

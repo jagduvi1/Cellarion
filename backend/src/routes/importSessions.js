@@ -228,7 +228,8 @@ router.put('/sessions/:id', async (req, res) => {
 /**
  * DELETE /api/bottles/import/sessions/:id
  *
- * Deletes a session (called after a successful import).
+ * Deletes a session. The confirm deletes the draft it imported itself
+ * (services/importConfirmClaim).
  */
 router.delete('/sessions/:id', async (req, res) => {
   try {

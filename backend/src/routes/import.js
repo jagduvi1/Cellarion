@@ -56,6 +56,8 @@ const { withDerivedCountry } = require('../services/importCountry');
 // The failure reasons grouped for the audit row, and the archive of the
 // file's identity columns.
 const { summariseReasons, writeImportArchive } = require('../services/importArchive');
+const { claimImportConfirm, settleImportConfirm } = require('../services/importConfirmClaim');
+const asyncHandler = require('../utils/asyncHandler');
 
 /**
  * A row flagged `onOrder` (a CellarTracker pending purchase, or a receipt the
@@ -791,11 +793,15 @@ router.post('/validate', validateLimiter, async (req, res) => {
  *   photoUrl        — a photo the file links to, sent only when the owner chose
  *                     to bring photos in; copied onto the bottle after the
  *                     response (services/importPhotos), allowed stores only.
+ * Optional body fields importKey (one per reviewed file) and sessionId (its
+ * draft): the run claims them, and a second send is refused with 409
+ * (services/importConfirmClaim).
  * Response: { created, skipped, errors[], wishlistCreated, photosQueued?, photosNotQueued?, ... }
  */
-router.post('/confirm', async (req, res) => {
+router.post('/confirm', asyncHandler(async (req, res) => {
+  let claim = null;
   try {
-    const { cellarId, items, positionAnchor: rawAnchor, rackConfigs: rawRackConfigs, defaultCurrency: rawDefaultCurrency, importNotes: rawImportNotes, importOccasion: rawImportOccasion } = req.body;
+    const { cellarId, items, positionAnchor: rawAnchor, rackConfigs: rawRackConfigs, defaultCurrency: rawDefaultCurrency, importNotes: rawImportNotes, importOccasion: rawImportOccasion, importKey, sessionId } = req.body;
 
     if (!cellarId) {
       return res.status(400).json({ error: 'cellarId is required' });
@@ -851,6 +857,10 @@ router.post('/confirm', async (req, res) => {
       return res.status(403).json({ error: 'Not authorized to import bottles to this cellar' });
     }
 
+    const claimed = await claimImportConfirm({ userId: req.user.id, cellarId, importKey, sessionId });
+    if (claimed.refused) return res.status(claimed.refused.status).json(claimed.refused.body);
+    claim = claimed.claim;
+
     // Ensure exchange rate snapshot exists if any items have prices
     const hasPrice = items.some(i => i.price != null && i.price !== '');
     if (hasPrice) {
@@ -861,6 +871,8 @@ router.post('/confirm', async (req, res) => {
     // Before the bottles, so the placement step below finds every rack
     // (services/importRacks).
     const createdRacks = await createImportRacks({ req, cellar, cellarId, items, rackConfigs });
+    // From here rows are written: a failure keeps the claim, so a resend cannot add them twice.
+    claim.wrote = true;
 
     let created = 0;
     // Split of `created` for the done-screen breakdown: active bottles vs
@@ -1422,6 +1434,7 @@ router.post('/confirm', async (req, res) => {
     // Each photo then goes where any member's upload goes (services/importPhotos).
     const { queued: photosQueued, notQueued: photosNotQueued } = queueImportPhotos(req, photoRows, { cellarId: cellar._id });
 
+    await settleImportConfirm(claim, 200);
     res.json({
       ...(photosQueued ? { photosQueued } : {}),
       ...(photosNotQueued ? { photosNotQueued } : {}),
@@ -1443,10 +1456,10 @@ router.post('/confirm', async (req, res) => {
       ...(uncheckedCount ? { uncheckedCount } : {})
     });
   } catch (error) {
-    console.error('Import confirm error:', error);
-    res.status(500).json({ error: 'Import failed' });
+    await settleImportConfirm(claim, 500);
+    throw error;
   }
-});
+}));
 
 // ─── Import Session routes ────────────────────────────────────────────────────
 //

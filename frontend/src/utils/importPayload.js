@@ -1,5 +1,10 @@
 import { photoLinkFor } from './importPhotoLinks';
 
+// The confirm's importKey: made once per reviewed file and sent with every
+// try, so the server adds that review's bottles once (backend
+// services/importConfirmClaim).
+export { newKey as newImportKey } from './randomKey';
+
 /**
  * Builds one /api/bottles/import/confirm item from a review row + the user's
  * selection. Extracted from ImportBottles so the payload boundary is unit-

@@ -11,7 +11,8 @@ import {
   parseAndMap, parseJSON, summariseRacks, getDefaultRackConfig, getDefaultAnchor, decodeImportBuffer,
   parseCSV, detectDelimiter, detectPlocFile, parsePlocFiles, resumedImportWarnings,
 } from '../utils/importMappers';
-import { buildImportItem as buildImportItemPayload, applyImportOnOrder, applyImportPhotoChoice } from '../utils/importPayload';
+import { buildImportItem as buildImportItemPayload, applyImportOnOrder, applyImportPhotoChoice, newImportKey } from '../utils/importPayload';
+import { messageForResponse } from '../utils/friendlyError';
 import { prepareImportItems } from '../utils/importPrepare';
 import { describePriceWarning } from '../utils/priceValidation';
 import { summariseImportOutcome, buildImportReportCsv } from '../utils/importReport';
@@ -44,8 +45,7 @@ import {
   listImportSessions,
   createImportSession,
   getImportSession,
-  updateImportSession,
-  deleteImportSession
+  updateImportSession
 } from '../api/importSessions';
 import Modal from '../components/Modal';
 import './ImportBottles.css';
@@ -184,6 +184,7 @@ function ImportBottles() {
   const [draftSessions, setDraftSessions] = useState([]); // existing drafts to offer resume
   const [refreshedItems, setRefreshedItems] = useState({}); // { [index]: match } – newly matched on resume
   const saveTimerRef = useRef(null);
+  const importKeyRef = useRef(null); // this file's importKey (utils/importPayload); a new file gets a new one
   // Ref so the debounced callback always reads current values without needing them in deps
   const saveDataRef = useRef({});
 
@@ -362,6 +363,7 @@ function ImportBottles() {
       setCtTextFallback(meta.ctTextFallback);
       setSummary(computeSummary(updatedResults));
       setSessionId(s._id);
+      importKeyRef.current = null;
       setDraftSessions([]);
       // Restore the user's picker choices so they don't have to redo them
       if (s.positionAnchor) setPositionAnchor(s.positionAnchor);
@@ -391,6 +393,7 @@ function ImportBottles() {
       return;
     }
     setParsedItems(items);
+    importKeyRef.current = null;
     setDetectedFormat(format);
     setDetectedEncoding(encoding);
     setCtTable(parsed.ctTable || null);
@@ -1053,11 +1056,12 @@ function ImportBottles() {
         cellarId, items, positionAnchor, rackConfigs, defaultCurrency: importCurrency,
         importNotes: importNotes.trim() || undefined,
         importOccasion: importOccasion.trim() || undefined,
+        importKey: importKeyRef.current || (importKeyRef.current = newImportKey()), sessionId: sessionId || undefined,
       });
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || t('importBottles.errors.importFailed'));
+        setError(messageForResponse(res, data, t('importBottles.errors.importFailed'), t));
         setStep('review');
         setImporting(false);
         return;
@@ -1066,11 +1070,7 @@ function ImportBottles() {
       setImportResult(data);
       setStep('done');
       track('import-finished', { format: detectedFormat || 'unknown', rows: items.length });
-      // Clean up the saved session after a successful import
-      if (sessionId) {
-        deleteImportSession(apiFetch, sessionId).catch(() => {});
-        setSessionId(null);
-      }
+      setSessionId(null); // the server deleted the draft once it had imported it
     } catch (err) {
       setError(t('importBottles.errors.importNetwork'));
       setStep('review');

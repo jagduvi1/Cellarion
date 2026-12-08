@@ -29,6 +29,10 @@ const mongoose = require('mongoose');
  * ?expect=, expectPours; an open refuses a bottle already open), which refuses
  * a second apply instead of replaying it.
  *
+ * The import confirm keeps its import key here too, under its own path and
+ * without the middleware (services/importConfirmClaim): a long import must
+ * never be taken over as abandoned, nor run again after a failure part-way.
+ *
  * GDPR: registered in services/userDataRegistry.js — purged on account
  * deletion; not exported (a transient technical record of a request already
  * reflected in the exported data itself).
