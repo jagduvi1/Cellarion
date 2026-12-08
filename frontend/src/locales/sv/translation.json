@@ -2637,7 +2637,7 @@
         "showUnavailableTitle": "Inkludera raderna som redan är registrerade som utan producent på etiketten. De behöver inte åtgärdas, men registreringen kan återställas härifrån.",
         "empty": "Inget väntar – varje vin har en användbar identitet.",
         "uncheckedBadge": "väntar på granskning",
-        "uncheckedIntro": "Ett vin märkt ”väntar på granskning” kommer från en medlems egna uppgifter, en import eller ett program som använder API:t, så som det stod där. Rätta det som är fel och spara för att publicera det; ett vin som stämmer som det är kan publiceras direkt.",
+        "uncheckedIntro": "Ett vin märkt ”väntar på granskning” kommer från en medlems egna uppgifter, en import, ett program som använder API:t eller en AI-assistent, så som det stod där. Rätta det som är fel och spara för att publicera det; ett vin som stämmer som det är kan publiceras direkt.",
         "publishBtn": "Publicera som det är",
         "publishTitle": "Namn, producent och plats stämmer: gör vinet synligt för alla.",
         "saveAndPublish": "Spara och publicera",
