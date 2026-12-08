@@ -42,18 +42,20 @@ const importSessionSchema = new mongoose.Schema({
   defaultCurrency: { type: String, default: 'USD', uppercase: true, trim: true },
   // 'draft' while it is reviewed; 'importing' once a confirm has claimed it
   // (services/importConfirmClaim), which takes it off the resume list and
-  // refuses a second confirm. Finishing the import deletes it; a run that died
-  // part-way leaves it 'importing' until the TTL below removes it.
+  // refuses a second confirm. Once bottles were written it keeps only user,
+  // cellar and status: 'imported' when the import finished, still 'importing'
+  // when it failed part-way. A run that died keeps its rows, 'importing'. The
+  // TTL below removes each of them.
   status: {
     type: String,
-    enum: ['draft', 'importing'],
+    enum: ['draft', 'importing', 'imported'],
     default: 'draft',
     index: true
   }
 }, { timestamps: true });
 
-// Auto-purge sessions untouched for 7 days: abandoned drafts, and one left
-// 'importing' by a run that died
+// Auto-purge sessions untouched for 7 days: abandoned drafts, the markers of
+// finished imports, and one left 'importing' by a run that died
 importSessionSchema.index({ updatedAt: 1 }, {
   expireAfterSeconds: 7 * 24 * 60 * 60
 });

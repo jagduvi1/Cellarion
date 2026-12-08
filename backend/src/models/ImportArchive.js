@@ -7,8 +7,8 @@ const mongoose = require('mongoose');
  * WHY THIS EXISTS. Import defects are only visible in the shape of the file
  * that triggered them, and by the time anyone reports one the file is gone:
  * parsing happens in the BROWSER (utils/importMappers), the server sees only
- * the mapped rows, and ImportSession — which does hold them — is deleted the
- * moment an import succeeds and TTLs at 7 days otherwise. Without this, a
+ * the mapped rows, and ImportSession — which does hold them — drops them the
+ * moment an import writes its bottles and TTLs at 7 days otherwise. Without this, a
  * defect (a name column that never maps, a grape string one export format
  * writes its own way) can only be diagnosed by inference from the wreckage
  * rather than by reading the input.

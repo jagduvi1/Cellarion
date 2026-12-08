@@ -147,11 +147,39 @@ describeWithMongo('an import confirm adds its bottles once (real MongoDB)', () =
     expect(await bottles()).toBe(0);
   });
 
-  test('the draft it imported is deleted, so a reload cannot resume it', async () => {
+  test('the draft it imported keeps none of the file and cannot be resumed', async () => {
     const session = await draft();
     const first = await confirm({ importKey: newKey(), sessionId: String(session._id) });
     expect(first.status).toBe(200);
-    expect(await ImportSession.exists({ _id: session._id })).toBeNull();
+    const marker = await ImportSession.findById(session._id).lean();
+    expect(Object.keys(marker).sort()).toEqual(['__v', '_id', 'cellar', 'createdAt', 'status', 'updatedAt', 'user']);
+    expect(marker.status).toBe('imported');
+  });
+
+  test('a second tab on the same draft, sending after the first finished, is told it is done', async () => {
+    const session = await draft();
+    const first = await confirm({ importKey: newKey(), sessionId: String(session._id) });
+    expect(first.status).toBe(200);
+    // The other tab made its own key when it loaded the draft.
+    const importKey = newKey();
+    const other = await confirm({ importKey, sessionId: String(session._id) });
+    expect(other.status).toBe(409);
+    expect(other.body.code).toBe('import_already_done');
+    expect(await bottles()).toBe(3);
+    expect(await IdempotencyRecord.exists({ user: USER, key: importKey })).toBeNull();
+  });
+
+  test('a draft whose import failed part-way keeps none of the file and refuses a later send', async () => {
+    const session = await draft();
+    mockFailAfterRows = true;
+    expect((await confirm({ importKey: newKey(), sessionId: String(session._id) })).status).toBe(500);
+    const marker = await ImportSession.findById(session._id).lean();
+    expect(marker).toMatchObject({ status: 'importing' });
+    expect(marker.results).toBeUndefined();
+    const other = await confirm({ importKey: newKey(), sessionId: String(session._id) });
+    expect(other.status).toBe(409);
+    expect(other.body.code).toBe('import_already_started');
+    expect(await bottles()).toBe(3);
   });
 
   test('a draft another send has claimed is refused, whatever key comes with it', async () => {

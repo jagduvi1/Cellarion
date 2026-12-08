@@ -9,7 +9,10 @@
  * claims it before its first write: a second send with that key is refused
  * with 409 while the first runs, after it finished, and after it stopped
  * part-way. The draft the review was saved as (models/ImportSession) is claimed
- * with it, so a reload that resumes that draft cannot run it again either.
+ * with it, so a reload that resumes that draft cannot run it again either. Once
+ * bottles were written the draft stays as a marker without the file's rows, so
+ * another tab that loaded the same draft, and sends after the first finished,
+ * is refused too.
  *
  * The key is kept as an IdempotencyRecord (unique per user and key, 8-day TTL,
  * purged with the account) under the confirm's path. Not through
@@ -30,6 +33,14 @@ const { isValidId } = require('../utils/validation');
 const { KEY_PATTERN } = require('../middleware/idempotency');
 
 const CONFIRM_PATH = '/api/bottles/import/confirm';
+
+// What a draft keeps once its bottles were written: who, where, and how it
+// ended. Every other path (the file's rows, the choices made in review) goes,
+// a path added to the schema later included.
+const MARKER_PATHS = new Set(['_id', '__v', 'user', 'cellar', 'status', 'createdAt', 'updatedAt']);
+const filePaths = () => Object.fromEntries(
+  Object.keys(ImportSession.schema.paths).filter((p) => !MARKER_PATHS.has(p)).map((p) => [p, 1]),
+);
 
 const refuse = (status, body) => ({ refused: { status, body } });
 
@@ -71,11 +82,15 @@ async function claimImportConfirm({ userId, cellarId, importKey, sessionId }) {
         { $set: { status: 'importing' } },
         { projection: { _id: 1 } },
       ).lean();
-      // A draft already claimed: another tab, or a page that resumed it, sent it first.
-      // A draft that is gone (replaced by a newer one, or expired) is no reason to refuse.
-      if (!claimedSession && await ImportSession.exists({ _id: { $eq: draftId }, user: userId, status: 'importing' })) {
+      // A draft already claimed or imported: another tab, or a page that resumed
+      // it, sent it first. A draft that is gone (replaced by a newer one, or
+      // expired) is no reason to refuse.
+      const earlier = claimedSession ? null : await ImportSession.findOne(
+        { _id: { $eq: draftId }, user: userId, status: { $ne: 'draft' } },
+      ).select('status').lean();
+      if (earlier) {
         if (recordId) await IdempotencyRecord.deleteOne({ _id: recordId });
-        return refuse(409, errorBody('import_already_started'));
+        return refuse(409, errorBody(earlier.status === 'imported' ? 'import_already_done' : 'import_already_started'));
       }
     } catch (err) {
       if (recordId) await IdempotencyRecord.deleteOne({ _id: recordId }).catch((e) => logger.warn({ err: e }, 'Import confirm claim: freeing the key failed'));
@@ -91,8 +106,10 @@ async function claimImportConfirm({ userId, cellarId, importKey, sessionId }) {
  * route sets claim.wrote before its first bottle. Nothing written: the key is
  * freed and the draft is a draft again, so the same review may be sent again.
  * Rows written: the key keeps the status, so a resend is refused, and the
- * draft is deleted. Called by routes/import.js POST /confirm. Never throws: a
- * failed write here is logged, and the claim then stays as it was.
+ * draft becomes a marker without the file's rows ('imported' after a 200,
+ * still 'importing' after a failure), which refuses a later send naming it;
+ * the 7-day TTL removes it. Called by routes/import.js POST /confirm. Never
+ * throws: a failed write here is logged, and the claim then stays as it was.
  */
 async function settleImportConfirm(claim, status) {
   if (!claim) return;
@@ -106,7 +123,10 @@ async function settleImportConfirm(claim, status) {
     }
     await Promise.all([
       claim.recordId && IdempotencyRecord.updateOne({ _id: claim.recordId }, { $set: { status } }),
-      claim.sessionId && ImportSession.deleteOne({ _id: claim.sessionId }),
+      claim.sessionId && ImportSession.updateOne(
+        { _id: claim.sessionId },
+        { $set: { status: status === 200 ? 'imported' : 'importing' }, $unset: filePaths() },
+      ),
     ]);
   } catch (err) {
     logger.warn({ err, recordId: String(claim.recordId), sessionId: String(claim.sessionId), status }, 'Import confirm claim: recording the outcome failed');
