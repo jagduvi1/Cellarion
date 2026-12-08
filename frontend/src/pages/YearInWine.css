@@ -761,8 +761,11 @@
   gap: 0.75rem;
 }
 
+/* Tall enough to be a poster, short enough that the buttons under it stay
+   on a phone's screen above the app's bottom bar. */
 .yiw-stage {
-  min-height: min(72vh, 575px);
+  min-height: min(62vh, 575px);
+  min-height: min(62svh, 575px);
   padding: 2.75rem 1.75rem 2rem;
   cursor: pointer;
   user-select: none;
