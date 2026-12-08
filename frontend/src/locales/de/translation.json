@@ -166,7 +166,9 @@
       "password_confirmation_required": "Gib zur Bestätigung das Passwort deines Kontos ein.",
       "password_incorrect": "Das Passwort stimmt nicht. Prüfe es und versuche es erneut.",
       "rack_not_found": "Dieses Regal gibt es nicht mehr.",
-      "password_signup_disabled": "Die Registrierung mit Passwort ist auf diesem Server abgeschaltet."
+      "password_signup_disabled": "Die Registrierung mit Passwort ist auf diesem Server abgeschaltet.",
+      "import_already_started": "Dieser Import wurde bereits gesendet und läuft vielleicht noch. Öffne den Keller in ein paar Minuten und sieh nach, welche Flaschen schon hinzugefügt wurden, bevor du die Datei erneut importierst.",
+      "import_already_done": "Dieser Import wurde bereits zum Keller hinzugefügt. Öffne den Keller, um die Flaschen zu sehen."
     }
   },
   "auth": {
@@ -4928,7 +4930,7 @@
       "validationFailed": "Validierung fehlgeschlagen (HTTP {{status}})",
       "validationNetwork": "Netzwerkfehler während der Validierung",
       "importFailed": "Import fehlgeschlagen",
-      "importNetwork": "Netzwerkfehler während des Imports",
+      "importNetwork": "Cellarion hat nicht geantwortet. Der Import läuft vielleicht noch: Öffne den Keller in ein paar Minuten und sieh nach, welche Flaschen schon hinzugefügt wurden, bevor du erneut importierst.",
       "tooManyRows": "{{count}} Zeilen können nicht in einem Durchgang importiert werden — das Limit ist {{max}}. Überspringe Zeilen bei der Prüfung, oder teile die Datei und importiere den Rest in einem zweiten Durchgang.",
       "ctErrorPage": "Dies ist eine CellarTracker-Fehlerseite, kein Export – melde dich bei CellarTracker an und exportere erneut.",
       "ctAvailability": "Dies ist die CellarTracker-Verfügbarkeitstabelle – Trinkfenster-Statistiken, kein Keller-Export. Exportere stattdessen die List- oder Inventory-Tabelle.",

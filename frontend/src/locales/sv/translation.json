@@ -166,7 +166,9 @@
       "password_confirmation_required": "Ange lösenordet till ditt konto för att bekräfta.",
       "password_incorrect": "Lösenordet stämmer inte. Kontrollera det och försök igen.",
       "rack_not_found": "Det här stället finns inte längre.",
-      "password_signup_disabled": "Registrering med lösenord är avstängd på den här servern."
+      "password_signup_disabled": "Registrering med lösenord är avstängd på den här servern.",
+      "import_already_started": "Den här importen har redan skickats och kan fortfarande pågå. Öppna källaren om några minuter och se vilka flaskor som har lagts till innan du importerar filen igen.",
+      "import_already_done": "Den här importen har redan lagts till i källaren. Öppna källaren för att se flaskorna."
     }
   },
   "auth": {
@@ -5339,7 +5341,7 @@
       "validationFailed": "Valideringen misslyckades (HTTP {{status}})",
       "validationNetwork": "Nätverksfel under valideringen",
       "importFailed": "Importen misslyckades",
-      "importNetwork": "Nätverksfel under importen",
+      "importNetwork": "Cellarion svarade inte. Importen kan fortfarande pågå: öppna källaren om några minuter och se vilka flaskor som har lagts till innan du importerar igen.",
       "tooManyRows": "Det går inte att importera {{count}} rader i en körning — gränsen är {{max}}. Hoppa över rader vid granskningen eller dela upp filen och importera resten i en andra körning.",
       "ctErrorPage": "Filen är en felsida från CellarTracker, inte en export — logga in på CellarTracker och exportera igen.",
       "ctAvailability": "Det här är CellarTrackers Availability-tabell — statistik över drickfönster, inte en källarexport. Exportera tabellen List eller Inventory istället.",
