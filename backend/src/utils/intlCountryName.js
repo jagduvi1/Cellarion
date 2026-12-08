@@ -19,10 +19,14 @@ const OLDER_ENGLISH_NAMES = {
   Turkey: 'TR',
 };
 
+// One formatter per language asked for. The language comes from a query
+// string, so at the cap the map starts over rather than growing.
 const namesFor = new Map(); // lang -> Intl.DisplayNames | null
+const MAX_LANGUAGES = 32;
 
 function displayNames(lang) {
   if (!namesFor.has(lang)) {
+    if (namesFor.size >= MAX_LANGUAGES) namesFor.clear();
     // supportedLocalesOf stops a language ICU does not know from falling
     // back to the machine's own language, which would differ per server.
     const ok = Intl.DisplayNames.supportedLocalesOf([lang]).length > 0;
@@ -49,4 +53,4 @@ function intlCountryName(country, lang) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-module.exports = { intlCountryName };
+module.exports = { intlCountryName, MAX_LANGUAGES, _cachedLanguagesForTests: () => namesFor.size };
