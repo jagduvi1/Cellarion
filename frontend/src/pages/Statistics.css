@@ -397,7 +397,9 @@
   font-size: 0.65rem; /* type-scale: exception: chart axis year, one under each bar */
   color: var(--color-text-muted);
   position: absolute;
-  bottom: 0;
+  /* The bar ends at the bottom of the wrap; the label goes in the padding
+     of .vintage-bars below it, not on top of the bar. */
+  top: calc(100% + 4px);
   white-space: nowrap;
 }
 
@@ -612,7 +614,7 @@
   font-size: 0.58rem; /* type-scale: exception: chart axis year, one under each bar */
   color: var(--color-input-placeholder);
   position: absolute;
-  bottom: 0;
+  top: calc(100% + 4px);
   white-space: nowrap;
 }
 
@@ -879,7 +881,6 @@
     font-size: 0.62rem; /* type-scale: exception: chart axis year, one under each bar */
     transform: rotate(-50deg);
     transform-origin: top right;
-    bottom: -4px;
     right: 50%;
   }
 
@@ -1199,8 +1200,9 @@
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  height: 180px;
-  padding-bottom: 28px;
+  /* Room under the bars for the year and, under this year, "now". */
+  height: 192px;
+  padding-bottom: 40px;
   padding-top: 20px;
   overflow-x: auto;
 }
@@ -1251,18 +1253,18 @@
   font: var(--text-caption);
   color: var(--color-input-placeholder);
   position: absolute;
-  bottom: 0;
+  top: calc(100% + 4px);
   white-space: nowrap;
 }
 
 .forecast-now-label {
   font: var(--text-caption);
   position: absolute;
-  bottom: -1px;
+  /* One caption line (line-height 1.4) under the year. */
+  top: calc(100% + 4px + 1.4em);
   left: 50%;
   transform: translateX(-50%);
   color: var(--color-primary);
-  margin-top: 2px;
 }
 
 /* ── Urgency Ladder ──────────────────────────────────────────────────────────── */
