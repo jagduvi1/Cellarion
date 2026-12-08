@@ -175,7 +175,7 @@
   background: var(--color-primary);
 }
 
-.step-number {
+.step-dot .step-number {
   font: var(--text-caption);
   width: var(--step-circle);
   height: var(--step-circle);
@@ -201,7 +201,7 @@
   color: var(--color-primary);
 }
 
-.step-label {
+.step-dot .step-label {
   font: var(--text-caption);
   color: var(--color-text-muted);
 }
