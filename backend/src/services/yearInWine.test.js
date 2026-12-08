@@ -76,6 +76,58 @@ describe('summariseYear: favourites', () => {
       expect(y.favourites.region.name).toBe('Bandol');
     }
   });
+
+  test('the top lists carry at most five names, most drunk first, ties by name', () => {
+    const of = (grape, n) => drankN(n, { wineDefinition: wine({ grapes: [grape], country: { name: grape, code: 'XX' } }) });
+    const y = summary({
+      opened: [...of('Syrah', 1), ...of('Merlot', 3), ...of('Gamay', 2), ...of('Aligoté', 2), ...of('Pinot Noir', 4), ...of('Zweigelt', 1)],
+    });
+    expect(y.favourites.topGrapes).toEqual([
+      { name: 'Pinot Noir', count: 4 }, { name: 'Merlot', count: 3 }, { name: 'Aligoté', count: 2 },
+      { name: 'Gamay', count: 2 }, { name: 'Syrah', count: 1 },
+    ]);
+    expect(y.favourites.topCountries[0]).toEqual({ name: 'Pinot Noir', count: 4, code: 'XX' });
+    expect(y.favourites.topRegions).toEqual([{ name: 'Piedmont', count: 13 }]);
+    expect(y.favourites.grape).toEqual(y.favourites.topGrapes[0]);
+  });
+});
+
+describe('summariseYear: what was drunk by type and by month', () => {
+  test('counts the bottles drunk, not those given away; a wine without a type is unknown', () => {
+    const y = summary({
+      opened: [
+        ...drankN(3),
+        ...drankN(2, { wineDefinition: wine({ type: 'white' }) }),
+        opened({ wineDefinition: wine({ type: 'sparkling' }) }),
+        opened({ wineDefinition: wine({ type: undefined }) }),
+        opened({ wineDefinition: wine({ type: 'red', nonWine: true }) }),
+        ...drankN(4, { consumedReason: 'gifted', wineDefinition: wine({ type: 'dessert' }) }),
+      ],
+    });
+    expect(y.drankByType).toEqual([
+      { type: 'red', count: 3 }, { type: 'white', count: 2 },
+      { type: 'other', count: 1 }, { type: 'sparkling', count: 1 }, { type: 'unknown', count: 1 },
+    ]);
+  });
+
+  test('twelve months, January first, in the month the member was in', () => {
+    const newYearsEve = opened({ consumedAt: new Date('2026-12-31T23:30:00Z') });
+    const utc = summary({ opened: [...drankN(2), newYearsEve, opened({ consumedReason: 'gifted' })] });
+    expect(utc.drankByMonth).toEqual([0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1]);
+    // Read in a zone ahead of UTC that instant is already January: the caller's
+    // month reader decides, and a bottle with no date is in no month.
+    const shifted = summary({
+      opened: [newYearsEve, opened({ consumedAt: undefined })],
+      monthOf: (d) => new Date(new Date(d).getTime() + 3600000).getUTCMonth() + 1,
+    });
+    expect(shifted.drankByMonth).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  test('an empty year has twelve zeros and no types', () => {
+    const y = summary();
+    expect(y.drankByMonth).toEqual(new Array(12).fill(0));
+    expect(y.drankByType).toEqual([]);
+  });
 });
 
 describe('summariseYear: the best bottle', () => {

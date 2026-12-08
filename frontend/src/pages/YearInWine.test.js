@@ -108,6 +108,41 @@ test('the first visit plays the run-through; Skip opens the full page, and the n
   expect(screen.queryByText('yearInWine.story.skip')).toBeNull();
 });
 
+test('the full page shows every card as a poster with its drawing, and the picture has the glass and the months', async () => {
+  window.localStorage.setItem('yearInWine.seen.2025', '1');
+  renderPage();
+  await screen.findByText('yearInWine.watchAgain');
+  const cards = document.querySelector('.yiw-cards');
+  expect(cards.querySelectorAll('.yiw-poster')).toHaveLength(10);
+  expect(cards.querySelector('.yiw-card-opened .yiw-wall').querySelectorAll('.yiw-bottle')).toHaveLength(9);
+  expect(cards.querySelector('.yiw-card-colours .yiw-glass')).not.toBeNull();
+  expect(within(cards).getByText(/^yearInWine\.months\.peak:/).textContent).toContain('"count":3');
+  expect(cards.querySelectorAll('.yiw-card-favourites .yiw-topbars li')).toHaveLength(2);
+  expect(cards.querySelector('.yiw-card-best .yiw-stars-fill').style.getPropertyValue('--w')).toBe('90%');
+  // Four of five in their window: four fifths of the ring, less the line's round ends.
+  expect(Number(cards.querySelector('.yiw-card-window .yiw-ring-value').style.getPropertyValue('--dash'))).toBeCloseTo(239.3, 1);
+  // A drawing is decoration beside the same figure in words.
+  expect(cards.querySelector('.yiw-wall')).toHaveAttribute('aria-hidden', 'true');
+  expect(cards.querySelector('.yiw-months')).toHaveAttribute('aria-hidden', 'true');
+
+  const picture = document.querySelector('.yiw-share-card');
+  expect(picture.querySelector('.yiw-glass')).not.toBeNull();
+  expect(picture.querySelector('.yiw-months.is-compact')).not.toBeNull();
+  expect(picture.querySelector('.yiw-stars')).not.toBeNull();
+});
+
+test('the glass in the picture carries its colours itself: the copy that becomes the image has no stylesheet', async () => {
+  window.localStorage.setItem('yearInWine.seen.2025', '1');
+  renderPage();
+  await screen.findByText('yearInWine.watchAgain');
+  const shapes = document.querySelectorAll('.yiw-share-card .yiw-glass > path, .yiw-share-card .yiw-glass rect');
+  expect(shapes.length).toBeGreaterThanOrEqual(5);
+  for (const shape of shapes) {
+    expect(shape.getAttribute('fill')).toBeTruthy();
+    expect(shape.getAttribute('class')).toBeNull();
+  }
+});
+
 test('a reader who asked for less motion gets the full page at once', async () => {
   vi.stubGlobal('matchMedia', vi.fn((query) => ({ matches: query.includes('prefers-reduced-motion: reduce'), media: query })));
   renderPage();
@@ -176,7 +211,11 @@ test('the picture carries no name and no drink-window years', async () => {
   auth.user.username = 'cellarowner';
   renderPage();
   await screen.findByText('yearInWine.watchAgain');
-  const text = document.querySelector('.yiw-share-card').textContent;
+  // Each piece of text by itself: side by side, two figures would read as one.
+  const walker = document.createTreeWalker(document.querySelector('.yiw-share-card'), NodeFilter.SHOW_TEXT);
+  const pieces = [];
+  while (walker.nextNode()) pieces.push(walker.currentNode.nodeValue);
+  const text = pieces.join(' ');
   expect(text).not.toContain('cellarowner');
   // Its only years: the year itself.
   expect(text.match(/(?<!\d)(19|20)\d\d(?!\d)/g)).toEqual(['2025']);

@@ -24,9 +24,9 @@ function reducedMotion() {
 /**
  * Your year in wine: the member's calendar year from their own bottles
  * (GET /api/stats/year-in-wine, the server's services/yearInWine). The first
- * visit to a year plays the run-through; a later one, or a reader who asked
- * for less motion, opens on the full page. What it cost starts covered on
- * every visit.
+ * visit to a year plays the run-through, one poster at a time; a later one,
+ * or a reader who asked for less motion, opens on the full page with every
+ * poster at once. What it cost starts covered on every visit.
  */
 export default function YearInWine() {
   const { t } = useTranslation();
@@ -125,7 +125,7 @@ export default function YearInWine() {
 
   if (mode === 'story') {
     return (
-      <div className="yiw-page">
+      <div className="yiw-page is-story">
         {header}
         <YearStory y={y} cards={cards} names={names} money={money} onReveal={reveal} onDecline={decline} onDone={storyDone} />
       </div>
@@ -137,7 +137,7 @@ export default function YearInWine() {
       {header}
       <div className="yiw-cards">
         {cards.map((id) => (
-          <section key={id} className={`yiw-card yiw-card-${id}`}>
+          <section key={id} className={`yiw-card yiw-poster yiw-card-${id}`}>
             <YearCard id={id} y={y} names={names} links money={money} onReveal={reveal} onDecline={decline} />
           </section>
         ))}

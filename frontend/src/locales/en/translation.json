@@ -6745,6 +6745,9 @@
       "gifted_other": "{{count}} bottles given away",
       "sold_one": "{{count}} bottle sold",
       "sold_other": "{{count}} bottles sold",
+      "other_one": "{{count}} bottle left another way",
+      "other_other": "{{count}} bottles left another way",
+      "each": "One bottle here stands for {{n}}",
       "added_one": "{{count}} bottle added",
       "added_other": "{{count}} bottles added",
       "grew_one": "Your cellar grew by {{count}} bottle",
@@ -6752,6 +6755,14 @@
       "shrank_one": "Your cellar is {{count}} bottle lighter",
       "shrank_other": "Your cellar is {{count}} bottles lighter",
       "same": "As many bottles came in as went out"
+    },
+    "colours": {
+      "title": "Your year in colour"
+    },
+    "months": {
+      "title": "Month by month",
+      "peak_one": "Your biggest month was {{month}}: {{count}} bottle",
+      "peak_other": "Your biggest month was {{month}}: {{count}} bottles"
     },
     "favourites": {
       "title": "What you drank most",
@@ -6763,6 +6774,9 @@
     },
     "best": {
       "title": "Your best bottle"
+    },
+    "patience": {
+      "title": "Worth the wait"
     },
     "oldest": {
       "title": "The oldest vintage you opened",
@@ -6820,8 +6834,6 @@
       "download": "Download image",
       "working": "Making the picture…",
       "failed": "The picture could not be made. Please try again.",
-      "drank_one": "{{count}} bottle drunk",
-      "drank_other": "{{count}} bottles drunk",
       "added_one": "{{count}} added",
       "added_other": "{{count}} added",
       "best": "Best bottle"

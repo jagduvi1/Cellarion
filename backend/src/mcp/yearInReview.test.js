@@ -18,7 +18,12 @@ const YEAR = {
   year: 2026, complete: false, level: 'full', joinedThisYear: false, currency: 'SEK', ratingScale: '5',
   opened: { total: 6, drank: 5, gifted: 1, sold: 0, other: 0 },
   added: { total: 9, stillInCellar: 7, net: 3 },
-  favourites: { grape: { name: 'Nebbiolo', count: 3 }, region: null, country: null, countries: 1 },
+  drankByMonth: [0, 1, 0, 0, 0, 2, 0, 0, 1, 0, 1, 0],
+  drankByType: [{ type: 'red', count: 4 }, { type: 'white', count: 1 }],
+  favourites: {
+    grape: { name: 'Nebbiolo', count: 3 }, region: null, country: null, countries: 1,
+    topGrapes: [{ name: 'Nebbiolo', count: 3 }, { name: 'Riesling', count: 1 }], topRegions: [], topCountries: [{ name: 'Italy', count: 4, code: 'IT' }],
+  },
   best: { bottle, rating: 5, ratingScale: '5', note: 'Silky' },
   oldest: { bottle, vintage: 2016, age: 10 },
   longestHeld: { bottle, days: 400 },
@@ -48,6 +53,15 @@ test('leaves the money out unless it is asked for', async () => {
   expect(JSON.stringify(body.data)).not.toMatch(/1200|"price"/);
   expect(body.data.best_bottle).toMatchObject({ bottle_id: 'b1', rating: 5, note: 'Silky' });
   expect(body.data.drinking_window).toEqual({ with_window: 4, in_window: 3, at_peak: 1, too_young: 1, past: 0 });
+});
+
+test('carries the counts behind the graphics of the page: per month, per type, the top lists', async () => {
+  const body = parse(await tool.handler({ year: 2026 }, CTX));
+  expect(body.data.drunk_by_month).toEqual(YEAR.drankByMonth);
+  expect(body.data.drunk_by_type).toEqual(YEAR.drankByType);
+  expect(body.data.favourites.top_grapes).toEqual(YEAR.favourites.topGrapes);
+  expect(body.data.favourites.top_regions).toEqual([]);
+  expect(body.data.favourites.top_countries).toEqual(YEAR.favourites.topCountries);
 });
 
 test('include_cost adds the money, each figure with how many bottles had a price', async () => {

@@ -1,8 +1,13 @@
 /* ── Your year in wine (pages/YearInWine + components/yearInWine) ─────────── */
 
 .yiw-page {
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
+}
+
+/* The run-through is one portrait poster: the page is as wide as it is. */
+.yiw-page.is-story {
+  max-width: 460px;
 }
 
 .yiw-header {
@@ -38,20 +43,166 @@
   color: var(--color-danger);
 }
 
+/* ── The poster ──
+   Every card is a poster with its own colours, the same in light and dark:
+   --yiw-ink is its text, --yiw-accent its highlight, --yiw-soft the track
+   behind a bar. The drawings (components/yearInWine/YearGraphics) take their
+   colours from these. */
+
+.yiw-poster {
+  --yiw-bg: #7A1E2D;
+  --yiw-bg2: #4A1019;
+  --yiw-ink: #FFF7EF;
+  --yiw-accent: #F2C46D;
+  --yiw-soft: rgba(255, 255, 255, 0.16);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.75rem 1.5rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, var(--yiw-bg) 0%, var(--yiw-bg2) 100%);
+  color: var(--yiw-ink);
+  box-shadow: var(--shadow-card);
+}
+
+.yiw-card-opened {
+  --yiw-bg: #F6EBDD;
+  --yiw-bg2: #EBD9C3;
+  --yiw-ink: #3A141D;
+  --yiw-accent: #7A1E2D;
+  --yiw-soft: rgba(58, 20, 29, 0.14);
+}
+
+.yiw-card-colours {
+  --yiw-bg: #4A1D45;
+  --yiw-bg2: #2B1029;
+  --yiw-ink: #FFF3FA;
+  --yiw-accent: #F2A7C3;
+}
+
+.yiw-card-months {
+  --yiw-bg: #1D2747;
+  --yiw-bg2: #111830;
+  --yiw-ink: #EEF2FF;
+}
+
+.yiw-card-favourites {
+  --yiw-bg: #1F4D3A;
+  --yiw-bg2: #12301F;
+  --yiw-ink: #F2FAF0;
+  --yiw-accent: #BFE3A8;
+}
+
+.yiw-card-best {
+  --yiw-bg: #F2C46D;
+  --yiw-bg2: #E0A93F;
+  --yiw-ink: #3A2206;
+  --yiw-accent: #7A1E2D;
+  --yiw-soft: rgba(58, 34, 6, 0.16);
+}
+
+.yiw-card-patience {
+  --yiw-bg: #5A463B;
+  --yiw-bg2: #33261F;
+  --yiw-ink: #FBF3EA;
+  --yiw-accent: #E8B98A;
+}
+
+.yiw-card-window {
+  --yiw-bg: #17525A;
+  --yiw-bg2: #0C3035;
+  --yiw-ink: #EFFCFB;
+  --yiw-accent: #8FE3D9;
+}
+
+.yiw-card-money {
+  --yiw-bg: #1B1517;
+  --yiw-bg2: #0B0809;
+  --yiw-ink: #F7EFE6;
+}
+
+/* Rings in one corner, a soft disc in the other: behind the text. */
+.yiw-poster::before,
+.yiw-poster::after,
+.yiw-share-card::before,
+.yiw-share-card::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.yiw-poster::before,
+.yiw-share-card::before {
+  width: 320px;
+  height: 320px;
+  top: -130px;
+  right: -120px;
+  background: repeating-radial-gradient(circle, transparent 0, transparent 22px, var(--yiw-accent) 23px, var(--yiw-accent) 24px, transparent 25px, transparent 28px);
+  opacity: 0.22;
+}
+
+.yiw-poster::after,
+.yiw-share-card::after {
+  width: 220px;
+  height: 220px;
+  bottom: -110px;
+  left: -90px;
+  background: var(--yiw-accent);
+  opacity: 0.1;
+}
+
+.yiw-poster h2,
+.yiw-poster a {
+  color: inherit;
+}
+
+.yiw-poster a {
+  text-decoration-color: var(--yiw-accent);
+  text-underline-offset: 3px;
+}
+
+.yiw-poster .btn-primary {
+  background: var(--yiw-accent);
+  color: var(--yiw-bg2);
+}
+
+.yiw-poster .btn-primary:hover:not(:disabled) {
+  background: var(--yiw-accent);
+  filter: brightness(1.08);
+}
+
+.yiw-poster .btn-secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+
+.yiw-poster .btn-secondary:hover:not(:disabled) {
+  background: var(--yiw-soft);
+  border-color: currentColor;
+}
+
 /* ── The cards' own text ── */
 
 .yiw-kicker {
   font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
   margin: 0;
-  opacity: 0.85;
+  color: var(--yiw-accent);
 }
 
 /* Big figures are Inter: Playfair is for page titles and section headings. */
 .yiw-year {
-  font: 600 4rem/1 var(--font-body); /* type-scale: exception: the year is the card's one headline figure */
-  margin: 0.5rem 0;
+  font: 600 clamp(4.5rem, 24vw, 7.5rem)/0.95 var(--font-body); /* type-scale: exception: the year is the poster's one headline figure */
+  letter-spacing: -0.04em;
+  margin: 0.4rem 0 0.75rem;
 }
 
 .yiw-heading {
@@ -59,23 +210,47 @@
   margin: 0 0 1rem;
 }
 
+.yiw-heading-large {
+  font: var(--text-h1);
+}
+
 .yiw-lead {
   font: var(--text-body);
-  margin: 0.75rem 0 0;
+  margin: 0.9rem 0 0;
+}
+
+.yiw-label {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0 0 0.4rem;
+  color: var(--yiw-accent);
 }
 
 .yiw-big {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0.5rem 0 1rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  margin: 0 0 1rem;
 }
 
 .yiw-big-number {
-  font: 600 3rem/1.05 var(--font-body); /* type-scale: exception: one headline figure per card */
+  font: 600 clamp(3.5rem, 16vw, 5rem)/1 var(--font-body); /* type-scale: exception: one headline figure per poster */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  color: var(--yiw-accent);
 }
 
-.yiw-big-label,
+.yiw-big.is-small .yiw-big-number {
+  font: 600 2.75rem/1.05 var(--font-body); /* type-scale: exception: a headline figure that shares its poster */
+  font-variant-numeric: tabular-nums;
+}
+
+.yiw-big-label {
+  font: var(--text-title);
+}
+
 .yiw-sub,
 .yiw-priced,
 .yiw-wine-meta {
@@ -85,71 +260,109 @@
 
 .yiw-sub {
   display: block;
-  margin-top: 0.2rem;
-}
-
-.yiw-priced {
-  display: inline-block;
+  margin: 0.3rem 0 0;
 }
 
 .yiw-list {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0.75rem 0 0;
   font: var(--text-body);
 }
 
+.yiw-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .yiw-list li + li {
-  margin-top: 0.3rem;
+  margin-top: 0.25rem;
+}
+
+/* The colour key of the bottle wall: one line, wrapping. */
+.yiw-list-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font: var(--text-meta);
+}
+
+.yiw-list-key li + li {
+  margin-top: 0;
+}
+
+.yiw-swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+  background: currentColor;
 }
 
 .yiw-wine {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  margin: 0 0 0.75rem;
+  gap: 0.1rem;
+  margin: 0;
 }
 
 .yiw-wine-name {
   font: var(--text-title);
 }
 
-.yiw-wine-name a {
-  color: inherit;
-}
-
 .yiw-note {
   font: var(--text-body);
   font-style: italic;
-  margin: 0.5rem 0 0;
+  margin: 0.75rem 0 0;
   padding-left: 0.75rem;
-  border-left: 3px solid currentColor;
-  opacity: 0.9;
+  border-left: 3px solid var(--yiw-accent);
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.yiw-favourites,
-.yiw-money {
-  display: grid;
-  gap: 0.75rem;
+.yiw-stat + .yiw-stat {
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--yiw-soft);
+}
+
+.yiw-stat-line {
+  font: var(--text-title);
+  margin: 0 0 0.35rem;
+}
+
+.yiw-stat .yiw-big {
+  margin-bottom: 0.35rem;
+}
+
+.yiw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin: 0;
 }
 
-.yiw-favourites dt,
+.yiw-chips div {
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--yiw-soft);
+}
+
+.yiw-chips dt,
 .yiw-money dt {
   font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   opacity: 0.8;
 }
 
-.yiw-favourites dd {
+.yiw-chips dd {
   font: var(--text-title);
-  margin: 0.1rem 0 0;
-}
-
-.yiw-money dd {
-  font: var(--text-title);
-  margin: 0.1rem 0 0;
+  margin: 0.05rem 0 0;
 }
 
 .yiw-choice {
@@ -157,6 +370,387 @@
   gap: 0.6rem;
   flex-wrap: wrap;
   margin-top: 1.25rem;
+}
+
+/* ── The drawings (components/yearInWine/YearGraphics) ── */
+
+/* Bottle wall: how a bottle left the cellar is its colour, shared with the key under the wall. */
+.yiw-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 4px;
+  margin: 0 0 0.75rem;
+}
+
+.yiw-bottle {
+  width: 11px;
+  height: 29px;
+  fill: currentColor;
+  color: var(--yiw-accent);
+}
+
+.yiw-wall.is-few .yiw-bottle {
+  width: 16px;
+  height: 43px;
+}
+
+.yiw-bottle.is-gifted,
+.yiw-swatch.is-gifted {
+  color: #3F78A8;
+}
+
+.yiw-bottle.is-sold,
+.yiw-swatch.is-sold {
+  color: #B07A3A;
+}
+
+.yiw-bottle.is-other {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  color: var(--yiw-ink);
+  opacity: 0.55;
+}
+
+.yiw-swatch.is-other {
+  background: none;
+  border: 1.5px solid currentColor;
+  opacity: 0.55;
+}
+
+/* Glass and its key, side by side. */
+.yiw-split {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+/* Its shapes carry their own colours (YearGraphics TypeGlass): the size is all there is to set. */
+.yiw-glass {
+  flex: none;
+  width: min(170px, 44%);
+  height: auto;
+  aspect-ratio: 3 / 4;
+}
+
+.yiw-legend {
+  list-style: none;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  font: var(--text-body);
+}
+
+.yiw-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.yiw-legend-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.yiw-legend-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Twelve bars. */
+.yiw-months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  height: 200px;
+  max-width: 440px;
+}
+
+.yiw-months li {
+  display: grid;
+  grid-template-rows: 1.25rem minmax(0, 1fr) 1.25rem;
+  justify-items: center;
+  min-width: 0;
+}
+
+.yiw-month-count {
+  font: var(--text-label);
+  color: var(--yiw-accent);
+}
+
+.yiw-month-bar {
+  align-self: end;
+  width: 100%;
+  height: var(--h);
+  min-height: 3px;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--yiw-ink);
+  opacity: 0.38;
+  transform-origin: bottom;
+}
+
+.yiw-months .is-peak .yiw-month-bar {
+  background: var(--yiw-accent);
+  opacity: 1;
+}
+
+.yiw-month-name {
+  align-self: end;
+  font: var(--text-caption);
+  opacity: 0.8;
+}
+
+.yiw-months.is-compact {
+  gap: 4px;
+  height: 66px;
+  max-width: none;
+}
+
+.yiw-months.is-compact li {
+  grid-template-rows: minmax(0, 1fr) 1rem;
+}
+
+/* A short ranking. */
+.yiw-topbars {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+  max-width: 460px;
+}
+
+.yiw-topbars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.2rem 0.75rem;
+}
+
+.yiw-topbar-name {
+  font: var(--text-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yiw-topbars li:first-child .yiw-topbar-name {
+  font: var(--text-title);
+}
+
+.yiw-topbar-count {
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.yiw-topbar-track,
+.yiw-money-track {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--yiw-soft);
+  overflow: hidden;
+}
+
+.yiw-topbar-track {
+  grid-column: 1 / -1;
+}
+
+.yiw-topbar-fill,
+.yiw-money-fill {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--yiw-accent);
+  transform-origin: left;
+}
+
+/* Five stars, filled from the left up to the rating. */
+.yiw-stars {
+  position: relative;
+  align-self: flex-start;
+  display: inline-block;
+  line-height: 0;
+  margin: 0 0 0.75rem;
+}
+
+.yiw-stars svg {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+
+.yiw-stars-base,
+.yiw-stars-row {
+  display: flex;
+  gap: 0.2rem;
+  width: max-content;
+}
+
+.yiw-stars-base svg {
+  fill: var(--yiw-soft);
+}
+
+.yiw-stars-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w);
+  height: 100%;
+  overflow: hidden;
+}
+
+.yiw-stars-row svg {
+  fill: var(--yiw-accent);
+}
+
+/* A ring filled to a share. YearGraphics Ring gives the length of the arc
+   (--dash) for a line this thick with round ends: the arc starts half a
+   thickness in, where its round end reaches back to the top. */
+.yiw-ring {
+  position: relative;
+  width: 190px;
+  height: 190px;
+  margin: 0 0 0.75rem;
+}
+
+.yiw-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.yiw-ring circle {
+  fill: none;
+  stroke-width: 12;
+}
+
+.yiw-ring-track {
+  stroke: var(--yiw-soft);
+}
+
+.yiw-ring-value {
+  stroke: var(--yiw-accent);
+  stroke-linecap: round;
+  stroke-dasharray: calc(var(--dash) * 1px) 400px;
+  stroke-dashoffset: -6px;
+}
+
+.yiw-ring-middle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.yiw-ring-number {
+  font: 600 2.75rem/1 var(--font-body); /* type-scale: exception: the figure in the middle of the ring */
+  font-variant-numeric: tabular-nums;
+}
+
+/* From one year to another. */
+.yiw-track {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 360px;
+  margin: 0 0 0.3rem;
+}
+
+.yiw-track-end {
+  font: 600 1.5rem/1.1 var(--font-body); /* type-scale: exception: the two years of the line, as figures */
+  font-variant-numeric: tabular-nums;
+}
+
+.yiw-track-end:last-child {
+  color: var(--yiw-accent);
+}
+
+.yiw-track-line {
+  flex: 1;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--yiw-ink) 0, var(--yiw-ink) 6px, transparent 6px, transparent 12px);
+  opacity: 0.6;
+  transform-origin: left;
+}
+
+/* What it cost: bars with nothing behind them while it is covered. */
+.yiw-veil {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+}
+
+.yiw-veil span {
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--yiw-soft) 0%, var(--yiw-accent) 50%, var(--yiw-soft) 100%);
+  background-size: 200% 100%;
+  opacity: 0.4;
+}
+
+.yiw-veil span:nth-child(1) { width: 72%; }
+.yiw-veil span:nth-child(2) { width: 54%; }
+.yiw-veil span:nth-child(3) { width: 36%; }
+
+.yiw-money {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.yiw-money dd {
+  margin: 0.1rem 0 0;
+}
+
+.yiw-money-amount {
+  font: 600 1.75rem/1.1 var(--font-body); /* type-scale: exception: a money figure, in Inter and larger than the title role */
+  font-variant-numeric: tabular-nums;
+  color: var(--yiw-accent);
+}
+
+.yiw-money-track {
+  margin-top: 0.35rem;
+}
+
+/* Confetti on the closing card: behind the text, scattered over its top. */
+.yiw-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.yiw-confetti span {
+  position: absolute;
+  left: var(--x);
+  top: calc(5% + var(--i) * 3%);
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--yiw-accent);
+  transform: rotate(calc(var(--i) * 37deg));
+  opacity: 0.9;
+}
+
+.yiw-confetti .is-c1 {
+  background: var(--yiw-ink);
+  opacity: 0.6;
+}
+
+.yiw-confetti .is-c2 {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #E8A0B0;
 }
 
 /* ── The run-through ── */
@@ -167,49 +761,9 @@
   gap: 0.75rem;
 }
 
-.yiw-progress {
-  display: flex;
-  gap: 4px;
-}
-
-.yiw-progress-segment {
-  flex: 1;
-  height: 4px;
-  border-radius: var(--radius-full);
-  background: var(--color-border);
-  overflow: hidden;
-}
-
-.yiw-progress-fill {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: var(--color-primary);
-}
-
-.yiw-progress-fill.is-done,
-.yiw-progress-fill.is-waiting {
-  width: 100%;
-}
-
-.yiw-progress-fill.is-running {
-  animation: yiw-fill linear forwards;
-}
-
-@keyframes yiw-fill {
-  from { width: 0; }
-  to { width: 100%; }
-}
-
 .yiw-stage {
-  min-height: 420px;
-  padding: 2rem 1.75rem;
-  border-radius: var(--radius-lg);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  min-height: min(72vh, 575px);
+  padding: 2.75rem 1.75rem 2rem;
   cursor: pointer;
   user-select: none;
 }
@@ -219,35 +773,33 @@
   outline-offset: 3px;
 }
 
-/* Headings on the primary colour take its text colour: white on burgundy in
-   light, dark on gold in dark, not the page's heading colour. */
-.yiw-stage h2,
-.yiw-card-intro h2,
-.yiw-stage .yiw-wine-name a,
-.yiw-card-intro a {
-  color: inherit;
+.yiw-progress {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  gap: 4px;
 }
 
-/* On the burgundy stage: a light button and an outlined one. */
-.yiw-stage .btn-primary {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-color: transparent;
+.yiw-progress-segment {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--yiw-soft);
+  overflow: hidden;
 }
 
-.yiw-stage .btn-secondary {
-  background: transparent;
-  color: inherit;
-  border: 1px solid currentColor;
+.yiw-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--yiw-ink);
 }
 
-.yiw-card-body {
-  animation: yiw-in 0.35s ease-out;
-}
-
-@keyframes yiw-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+.yiw-progress-fill.is-done,
+.yiw-progress-fill.is-waiting {
+  width: 100%;
 }
 
 .yiw-story-controls {
@@ -263,32 +815,123 @@
   margin-right: auto;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .yiw-card-body,
+/* Motion is the run-through's alone, and only for a reader who did not ask
+   for less of it: the full page and the picture stand still. A drawing comes
+   in from nothing to the size its figures give it. */
+@media (prefers-reduced-motion: no-preference) {
   .yiw-progress-fill.is-running {
-    animation: none;
+    animation: yiw-fill linear forwards;
+  }
+
+  /* Opacity only: a transform here would move the confetti's frame. */
+  .yiw-card-body {
+    animation: yiw-in 0.35s ease-out;
+  }
+
+  .yiw-stage .yiw-bottle {
+    animation: yiw-pop 0.3s ease-out both;
+    animation-delay: calc(var(--i) * 14ms);
+  }
+
+  .yiw-stage .yiw-glass-wine {
+    animation: yiw-rise 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .yiw-stage .yiw-month-bar {
+    animation: yiw-grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i) * 45ms);
+  }
+
+  .yiw-stage .yiw-topbar-fill,
+  .yiw-stage .yiw-money-fill,
+  .yiw-stage .yiw-track-line {
+    animation: yiw-stretch 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .yiw-stage .yiw-topbar-fill {
+    animation-delay: calc(var(--i) * 90ms);
+  }
+
+  .yiw-stage .yiw-stars-fill {
+    animation: yiw-wipe 0.9s ease-out 0.15s both;
+  }
+
+  .yiw-stage .yiw-ring-value {
+    animation: yiw-sweep 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .yiw-stage .yiw-confetti span {
+    animation: yiw-fall 1.2s cubic-bezier(0.3, 0.6, 0.4, 1) both;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+
+  .yiw-veil span {
+    animation: yiw-shimmer 2.4s linear infinite;
   }
 }
 
-/* ── The full page ── */
+@keyframes yiw-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+@keyframes yiw-in {
+  from { opacity: 0; }
+}
+
+@keyframes yiw-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.6); }
+}
+
+@keyframes yiw-rise {
+  from { transform: translateY(70px); }
+}
+
+@keyframes yiw-grow {
+  from { transform: scaleY(0); }
+}
+
+@keyframes yiw-stretch {
+  from { transform: scaleX(0); }
+}
+
+@keyframes yiw-wipe {
+  from { width: 0; }
+}
+
+@keyframes yiw-sweep {
+  from { stroke-dasharray: 0 400px; }
+}
+
+@keyframes yiw-fall {
+  from { opacity: 0; transform: translateY(-260px) rotate(0deg); }
+}
+
+@keyframes yiw-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* ── The full page: every poster at once ── */
 
 .yiw-cards {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
 }
 
 .yiw-card {
-  padding: 1.25rem 1.25rem 1.4rem;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card);
+  flex: 1 1 300px;
+  min-width: 0;
+  min-height: 340px;
 }
 
-.yiw-card-intro {
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
-  border-color: transparent;
+/* The first and the last poster run the whole width. On the page only: in
+   the run-through they are as tall as every other poster. */
+.yiw-cards > .yiw-card-intro,
+.yiw-cards > .yiw-card-outro {
+  flex-basis: 100%;
+  min-height: 220px;
 }
 
 .yiw-page-actions {
@@ -365,44 +1008,74 @@
 
 /* The picture: a fixed size and fixed colours, the same in light and dark. */
 .yiw-share-card {
+  --yiw-ink: #FFF7EF;
+  --yiw-accent: #F2C46D;
+  --yiw-soft: rgba(255, 255, 255, 0.16);
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   width: 360px;
   height: 450px;
-  padding: 28px 26px 22px;
+  padding: 24px 24px 18px;
   border-radius: var(--radius-lg);
   background: linear-gradient(160deg, #7A1E2D 0%, #4A1019 100%);
-  color: #FFFFFF;
+  color: var(--yiw-ink);
   display: flex;
   flex-direction: column;
+  gap: 12px;
   font-family: var(--font-body);
   overflow: hidden;
+}
+
+.yiw-share-card p,
+.yiw-share-card dl {
+  margin: 0;
 }
 
 .yiw-share-kicker {
   font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin: 0;
-  opacity: 0.85;
+  letter-spacing: 0.14em;
+  color: var(--yiw-accent);
 }
 
 .yiw-share-year {
-  font: 600 3.5rem/1 var(--font-body); /* type-scale: exception: a fixed-size picture, the year as its headline */
-  margin: 0.35rem 0 0.6rem;
+  font: 600 3rem/1 var(--font-body); /* type-scale: exception: a fixed-size picture, the year as its headline */
+  letter-spacing: -0.03em;
+}
+
+.yiw-share-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.yiw-share-card .yiw-glass {
+  width: 80px;
+  height: 107px;
 }
 
 .yiw-share-counts {
   display: flex;
-  gap: 1rem;
+  flex-direction: column;
+  min-width: 0;
   font: var(--text-ui);
-  margin: 0 0 1rem;
+}
+
+.yiw-share-number {
+  font: 600 3.25rem/1 var(--font-body); /* type-scale: exception: a fixed-size picture, its one headline figure */
+  letter-spacing: -0.03em;
+  color: var(--yiw-accent);
+}
+
+.yiw-share-added {
+  opacity: 0.8;
 }
 
 .yiw-share-facts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem 1rem;
-  margin: 0 0 0.9rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 10px;
 }
 
 .yiw-share-facts dt,
@@ -411,7 +1084,6 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   opacity: 0.75;
-  margin: 0;
 }
 
 .yiw-share-facts dd {
@@ -419,26 +1091,76 @@
   margin: 0.1rem 0 0;
 }
 
-.yiw-share-best {
-  margin-bottom: 0.9rem;
-}
-
-.yiw-share-wine {
-  font: var(--text-title);
-  margin: 0.1rem 0 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.yiw-share-facts dd,
+.yiw-share-wine,
+.yiw-share-cost dt {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.yiw-share-rating {
-  font: var(--text-ui);
-  margin: 0.1rem 0 0;
+.yiw-share-best {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
 }
 
-.yiw-share-footer {
+/* The words and the stars on one line, the wine under them. */
+.yiw-share-wine {
+  grid-column: 1 / -1;
+  font: var(--text-title);
+}
+
+.yiw-share-card .yiw-stars {
+  margin: 0;
+}
+
+.yiw-share-card .yiw-stars svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* What it cost, a line each: the words left, the amount right. */
+.yiw-share-cost {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.yiw-share-cost div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.yiw-share-cost dt {
+  flex: 1;
+  min-width: 0;
+  font: var(--text-meta);
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+.yiw-share-cost dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--yiw-accent);
+}
+
+/* With the cost on it the picture is fuller: the drawings give way. */
+.yiw-share-card.has-cost .yiw-glass {
+  width: 72px;
+  height: 96px;
+}
+
+.yiw-share-card.has-cost .yiw-months {
+  height: 52px;
+}
+
+.yiw-share-card .yiw-share-footer {
   font: var(--text-caption);
-  margin: auto 0 0;
+  margin-top: auto;
   opacity: 0.75;
 }

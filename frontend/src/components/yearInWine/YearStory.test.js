@@ -34,10 +34,10 @@ test('the cards move on by themselves, wait on the covered cost, and end after t
   const y = fullYear();
   render(<Harness y={y} onDone={onDone} />);
   expect(screen.getByText('2025')).toBeInTheDocument();
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 1, total: 9 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 1, total: 10 }));
 
-  // intro → opened → favourites → best → oldest → longest → window → money
-  for (let i = 0; i < 7; i++) step();
+  // intro → opened → colours → months → favourites → best → patience → window → money
+  for (let i = 0; i < 8; i++) step();
   expect(screen.getByText('yearInWine.money.dare')).toBeInTheDocument();
 
   // What it cost is not shown until asked for: the run-through waits.
@@ -69,11 +69,11 @@ test('→ and a tap move on, ← goes back, Escape and Skip end it once', () => 
   render(<Harness y={fullYear()} onDone={onDone} />);
   const stage = screen.getByText('2025').closest('.yiw-stage');
   fireEvent.keyDown(stage, { key: 'ArrowRight' });
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 9 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 10 }));
   fireEvent.click(stage);
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 9 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 10 }));
   fireEvent.keyDown(stage, { key: 'ArrowLeft' });
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 9 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 10 }));
   fireEvent.keyDown(stage, { key: 'Escape' });
   fireEvent.click(screen.getByText('yearInWine.story.skip'));
   expect(onDone).toHaveBeenCalledTimes(1);
@@ -85,7 +85,7 @@ test('the keys work with the focus on a button under the card too', () => {
   const nextButton = screen.getByText('yearInWine.story.next');
   fireEvent.click(nextButton);
   fireEvent.keyDown(nextButton, { key: 'ArrowRight' });
-  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 9 }));
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 10 }));
   fireEvent.keyDown(nextButton, { key: 'Escape' });
   expect(onDone).toHaveBeenCalledTimes(1);
 });
@@ -101,6 +101,24 @@ test('a tap on the cost card\'s own buttons answers the button, not the tap', ()
 
 test('the run-through never links away: a wine is its name only', () => {
   render(<Harness y={fullYear()} onDone={vi.fn()} />);
-  for (let i = 0; i < 3; i++) step();
+  for (let i = 0; i < 5; i++) step();
   expect(screen.getByText('Barolo Cannubi').closest('a')).toBeNull();
+});
+
+test('each poster has the colours of its card, and its drawing', () => {
+  render(<Harness y={fullYear()} onDone={vi.fn()} />);
+  const stage = () => document.querySelector('.yiw-stage');
+  expect(stage()).toHaveClass('yiw-poster', 'yiw-card-intro');
+  step();
+  // One drawn bottle per bottle that left: 7 drunk, 1 given away, 1 sold.
+  expect(stage()).toHaveClass('yiw-card-opened');
+  expect(stage().querySelectorAll('.yiw-bottle')).toHaveLength(9);
+  expect(stage().querySelectorAll('.yiw-bottle.is-gifted')).toHaveLength(1);
+  step();
+  expect(stage()).toHaveClass('yiw-card-colours');
+  expect(stage().querySelectorAll('.yiw-glass-wine rect')).toHaveLength(2);
+  step();
+  expect(stage()).toHaveClass('yiw-card-months');
+  expect(stage().querySelectorAll('.yiw-months li')).toHaveLength(12);
+  expect(stage().querySelectorAll('.yiw-months li.is-peak')).toHaveLength(1);
 });

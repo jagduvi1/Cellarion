@@ -19,12 +19,17 @@ function toolShape(y, includeCost) {
     level: y.level,
     joined_this_year: y.joinedThisYear,
     opened: y.opened,
+    drunk_by_month: y.drankByMonth,
+    drunk_by_type: y.drankByType,
     added: { total: y.added.total, still_in_cellar: y.added.stillInCellar, net: y.added.net },
     favourites: y.favourites && {
       grape: y.favourites.grape,
       region: y.favourites.region,
       country: y.favourites.country,
       countries: y.favourites.countries,
+      top_grapes: y.favourites.topGrapes,
+      top_regions: y.favourites.topRegions,
+      top_countries: y.favourites.topCountries,
     },
     best_bottle: y.best && { ...bottleOut(y.best.bottle), rating: y.best.rating, rating_scale: y.best.ratingScale, note: y.best.note },
     oldest_vintage: y.oldest && { ...bottleOut(y.oldest.bottle), age_when_drunk: y.oldest.age },
@@ -60,7 +65,8 @@ registerTool({
   title: 'Your year in wine',
   description:
     'The user\'s calendar year in wine, from their own bottles: bottles opened (drank / gifted / sold), bottles ' +
-    'added and how the cellar grew, the favourite grape, region and country of what was drunk, the best bottle ' +
+    'added and how the cellar grew, the favourite grape, region and country of what was drunk (with the top five ' +
+    'of each), the bottles drunk per month (drunk_by_month: January first) and per wine type, the best bottle ' +
     '(highest rating given when drinking, with the user\'s note), the oldest vintage opened, the longest-held ' +
     'bottle, and how many were drunk inside their drinking window (counts only). Call for "how was my year in ' +
     'wine", "what did I drink this year", "my wine year in review". level = full (5+ bottles drunk), short (a ' +

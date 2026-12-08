@@ -72,6 +72,14 @@ function zonedYearStart(year, timeZone) {
   return new Date(wall - zoneOffsetMs(first, timeZone));
 }
 
+const utcMonth = (date) => new Date(date).getUTCMonth() + 1;
+
+/** `(date) => month (1-12)` in a time zone, with one formatter for every call. */
+function monthReader(timeZone) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, month: 'numeric' });
+  return (date) => Number(format.format(new Date(date)));
+}
+
 /**
  * The year a member means when they name none: this year from 1 December,
  * the year before until then (in January the year just ended is the story).
@@ -118,15 +126,27 @@ function tally(map, name, extra = {}) {
   map.set(name, entry);
 }
 
+// How many names a "top" list carries: enough for a bar chart on a card.
+const TOP_N = 5;
+
+// The most counted names, most first, ties by name (as topOf).
+function topList(counts, n = TOP_N) {
+  return [...counts]
+    .map(([name, entry]) => ({ name, ...entry }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, n);
+}
+
 /**
  * The year from bottles already loaded — pure, so it is tested without a
  * database. `opened` = bottles that left the cellar in the year (populated),
  * `purchased` = bottles with a purchase date in the year, `added` = counts.
  * `paidPrice(bottle)` is what was paid for it in the display currency (null
  * without a price or a rate), `phaseOf(bottle)` reads its drinking window for
- * the year.
+ * the year, `monthOf(date)` is the month (1-12) an instant falls in for the
+ * member (UTC when not given).
  */
-function summariseYear({ year, complete, opened, purchased, added, joinedThisYear, ratingScale, currency, paidPrice, phaseOf }) {
+function summariseYear({ year, complete, opened, purchased, added, joinedThisYear, ratingScale, currency, paidPrice, phaseOf, monthOf = utcMonth }) {
   const byReason = { drank: 0, gifted: 0, sold: 0, other: 0 };
   for (const b of opened) {
     const reason = byReason[b.consumedReason] !== undefined ? b.consumedReason : 'other';
@@ -149,7 +169,20 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
     region: topOf(regions),
     country: topOf(countries),
     countries: countries.size,
+    topGrapes: topList(grapes),
+    topRegions: topList(regions),
+    topCountries: topList(countries),
   };
+
+  // What was drunk by wine type and by month: counts for the page's graphics.
+  const types = new Map();
+  const byMonth = new Array(12).fill(0);
+  for (const b of drank) {
+    tally(types, statType(b.wineDefinition));
+    const month = b.consumedAt ? monthOf(b.consumedAt) : null;
+    if (month >= 1 && month <= 12) byMonth[month - 1]++;
+  }
+  const byType = topList(types, types.size).map(({ name, count }) => ({ type: name, count }));
 
   // The best bottle: the highest rating given when drinking; a tie goes to
   // the one with a note, then the later one.
@@ -240,6 +273,8 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
     currency,
     ratingScale,
     opened: { total: opened.length, ...byReason },
+    drankByMonth: byMonth,
+    drankByType: byType,
     added: { total: added.total, stillInCellar: added.stillInCellar, net: added.total - opened.length },
     favourites,
     best: best ? {
@@ -327,6 +362,7 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
       currency,
       paidPrice,
       phaseOf: (b) => classifyMaturity(b, profileMap, y),
+      monthOf: monthReader(tz),
     }),
   };
 }
