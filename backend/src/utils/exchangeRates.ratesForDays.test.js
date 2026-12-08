@@ -43,6 +43,8 @@ test('a day before the first snapshot uses the oldest one', async () => {
 test('the rates are read once for each snapshot picked', async () => {
   await getRatesForDays(['2026-03-02', '2026-03-03', null, '2026-03-02']);
   expect(ExchangeRateSnapshot.find).toHaveBeenCalledTimes(2);
+  // The stored days come from the date index alone: no _id, no rates.
+  expect(ExchangeRateSnapshot.find.mock.calls[0][1]).toEqual({ _id: 0, date: 1 });
   expect(ExchangeRateSnapshot.find.mock.calls[1][0]).toEqual({ date: { $in: ['2026-03-01'] } });
 });
 
