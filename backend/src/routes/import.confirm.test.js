@@ -321,6 +321,34 @@ describe('item.drinkFrom / item.drinkTo', () => {
   });
 });
 
+// ── Purchase date ────────────────────────────────────────────────────────────
+
+describe('item.purchaseDate', () => {
+  const nextYear = new Date().getUTCFullYear() + 1;
+
+  test('a date from 1900 to next year lands on the bottle (both paths)', async () => {
+    const { body } = await confirm([
+      { wineDefinition: WINE_ID, vintage: '2018', purchaseDate: '2021-06-15' },
+      { requestWine: true, wineName: 'Mystery', producer: 'Someone', vintage: '2019', purchaseDate: `${nextYear}-02-01` },
+    ]);
+    expect(body.created).toBe(2);
+    expect(Bottle.__instances[0].purchaseDate).toBe('2021-06-15');
+    expect(Bottle.__instances[1].purchaseDate).toBe(`${nextYear}-02-01`);
+  });
+
+  test('a year out of range, a day that does not exist or a bare number is dropped; the row still imports', async () => {
+    const { body } = await confirm([
+      { wineDefinition: WINE_ID, vintage: '2018', purchaseDate: '20244-03-01' },
+      { wineDefinition: WINE_ID, vintage: '2018', purchaseDate: '1899-12-31' },
+      { wineDefinition: WINE_ID, vintage: '2018', purchaseDate: '2026-02-31' },
+      { requestWine: true, wineName: 'Mystery', producer: 'Someone', vintage: '2019', purchaseDate: 45000 },
+    ]);
+    expect(body.created).toBe(4);
+    expect(body.errors).toEqual([]);
+    for (const bottle of Bottle.__instances) expect(bottle.purchaseDate).toBeUndefined();
+  });
+});
+
 // ── Wishlist destination (item.addToWishlist) ────────────────────────────────
 
 describe('item.addToWishlist', () => {

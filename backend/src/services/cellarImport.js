@@ -57,7 +57,7 @@ const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
 const { normalizeBarcode } = require('../utils/barcode');
 const { learnBarcodesSoon } = require('./barcodeRegistry');
 const { stripHtml } = require('../utils/sanitize');
-const { parseAndValidateVintage, parseDrinkYear } = require('../utils/validation');
+const { parseAndValidateVintage, parseDrinkYear, importablePurchaseDate } = require('../utils/validation');
 const { photoVintage } = require('../utils/imageVintage');
 const { ensurePendingVintageProfile } = require('../utils/vintageProfile');
 const { CONSUMED_STATUSES, ORDERED_STATUS } = require('../config/constants');
@@ -523,7 +523,7 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     currency: currencyOrFallback(item.currency, currencyOrFallback(defaultCurrency, 'USD')),
     priceSetAt,
     bottleSize: normalizeBottleSize(item.bottleSize) || DEFAULT_SIZE,
-    purchaseDate: item.purchaseDate || undefined,
+    purchaseDate: importablePurchaseDate(item.purchaseDate),
     purchaseLocation: stripHtml(item.purchaseLocation),
     purchaseUrl: item.purchaseUrl || undefined,
     barcode: normalizeBarcode(item.barcode) || undefined,

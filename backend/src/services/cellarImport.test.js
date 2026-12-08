@@ -260,6 +260,14 @@ describe('buildBottle drink window + occasion', () => {
     expect(bottle.occasion).toBe('For my 50th');
   });
 
+  test('keeps a purchase date from 1900 to next year and drops any other', () => {
+    expect(build({ vintage: '2018', purchaseDate: '2021-06-15T00:00:00.000Z' }).purchaseDate)
+      .toEqual(new Date('2021-06-15T00:00:00.000Z'));
+    for (const purchaseDate of ['+020244-03-01T00:00:00.000Z', '1850-01-01', '2026-02-31']) {
+      expect([purchaseDate, build({ vintage: '2018', purchaseDate }).purchaseDate]).toEqual([purchaseDate, undefined]);
+    }
+  });
+
   test('an occasion longer than a bottle keeps is cut to 500 characters, so the bottle still validates', () => {
     const bottle = build({ vintage: '2018', occasion: 'A'.repeat(620) });
     expect(bottle.occasion).toHaveLength(500);

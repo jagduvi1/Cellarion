@@ -27,7 +27,7 @@ const {
   AI_CONCURRENCY,
 } = require('../config/constants');
 const { stripHtml, sanitizeGrapeNames } = require('../utils/sanitize');
-const { parseAndValidateVintage, parseDrinkYear } = require('../utils/validation');
+const { parseAndValidateVintage, parseDrinkYear, importablePurchaseDate } = require('../utils/validation');
 const { ensurePendingVintageProfile } = require('../utils/vintageProfile');
 const { extractAiExplanation } = require('../utils/jsonExtract');
 const { sanitizeRackConfigs, VALID_ANCHORS, DEFAULT_ANCHOR } = require('../utils/rackImport');
@@ -1201,7 +1201,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
             currency: currencyOrFallback(item.currency, defaultCurrency),
             priceSetAt,
             bottleSize: normalizeBottleSize(item.bottleSize) || DEFAULT_SIZE,
-            purchaseDate: item.purchaseDate || undefined,
+            purchaseDate: importablePurchaseDate(item.purchaseDate),
             purchaseLocation: stripHtml(item.purchaseLocation),
             location: stripHtml(item.location),
             notes: stripHtml(item.notes) || importNotes || undefined,
@@ -1300,7 +1300,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
           currency: currencyOrFallback(item.currency, defaultCurrency),
           priceSetAt,
           bottleSize: normalizeBottleSize(item.bottleSize) || DEFAULT_SIZE,
-          purchaseDate: item.purchaseDate || undefined,
+          purchaseDate: importablePurchaseDate(item.purchaseDate),
           purchaseLocation: stripHtml(item.purchaseLocation),
           location: stripHtml(item.location),
           notes: stripHtml(item.notes) || importNotes || undefined,

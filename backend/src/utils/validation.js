@@ -177,7 +177,18 @@ function parsePurchaseDate(raw, { now = new Date() } = {}) {
   return { ok: true };
 }
 
+/**
+ * The purchase date a row from a file keeps: the value when parsePurchaseDate
+ * takes it, otherwise none. A bad date in a file never fails its row, as a bad
+ * drink year does not. Callers: routes/import.js POST /confirm and
+ * services/cellarImport (a Cellarion export read back in). Returns the value
+ * or undefined.
+ */
+function importablePurchaseDate(raw, { now = new Date() } = {}) {
+  return raw && parsePurchaseDate(raw, { now }).ok ? raw : undefined;
+}
+
 module.exports = {
   isValidId, coerceStringQuery, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, parsePurchaseDate,
-  DRINK_YEAR_MIN, DRINK_YEAR_MAX,
+  importablePurchaseDate, DRINK_YEAR_MIN, DRINK_YEAR_MAX,
 };
