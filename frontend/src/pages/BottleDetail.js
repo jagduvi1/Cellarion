@@ -35,6 +35,7 @@ import TastingProfileCard from '../components/bottle/TastingProfileCard';
 import WineReviewsCard from '../components/bottle/WineReviewsCard';
 import CollapsibleBlock from '../components/CollapsibleBlock';
 import { useCollapsedBlocks } from '../utils/collapsedBlocks';
+import { useContributionReviewed } from '../utils/contributionReview';
 import DialogBox from '../components/DialogBox';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
@@ -66,6 +67,9 @@ function BottleDetail() {
   const wineHeaderOn = useFeature('wineHeader');
   const [photosOpen, setPhotosOpen] = useState(false);
   const [photoAddOpen, setPhotoAddOpen] = useState(false);
+  // Whether "Add a photo" says a curator reviews the photo or that it is
+  // public at once, as the edit form's upload and the vintage page's do.
+  const contributionReviewed = useContributionReviewed();
   const defaultChanged = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -1003,6 +1007,9 @@ function BottleDetail() {
               onUploadComplete={(img) => { if (img?.originalUrl) setPendingImage(img.originalUrl.startsWith('http') ? img.originalUrl : `${API_URL}${img.originalUrl}`); }}
               onProcessingComplete={(url) => setPendingImage(url)}
             />
+            <p className="image-public-notice">{contributionReviewed
+              ? t('bottleDetail.imageNotice', 'Images are reviewed by an admin before being added to the shared wine registry, where they will be visible to all Cellarion users.')
+              : t('bottleDetail.imageNoticeUnreviewed', 'Photos are added to the wine registry as soon as you upload them, where everyone on this server can see them.')}</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-primary" onClick={() => setPhotoAddOpen(false)}>{t('common.done', 'Done')}</button>
             </div>
