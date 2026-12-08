@@ -1,0 +1,25 @@
+/* The way in from the Statistics page (YearInWineEntry). */
+
+.yiw-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.9rem 0 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.yiw-banner-text {
+  font: var(--text-title);
+  margin: 0;
+}
+
+.yiw-banner .btn {
+  white-space: nowrap;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: transparent;
+}

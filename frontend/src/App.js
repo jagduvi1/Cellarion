@@ -50,6 +50,7 @@ const Statistics      = lazy(() => import('./pages/Statistics'));
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard'));
 const Bottles         = lazy(() => import('./pages/Bottles'));
 const StatsCard       = lazy(() => import('./pages/StatsCard'));
+const YearInWine      = lazy(() => import('./pages/YearInWine'));
 const AdminWines      = lazy(() => import('./pages/AdminWines'));
 const AdminRequests   = lazy(() => import('./pages/AdminRequests'));
 const AdminTaxonomy   = lazy(() => import('./pages/AdminTaxonomy'));
@@ -459,6 +460,22 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <Layout><StatsCard /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/year-in-wine"
+          element={
+            <ProtectedRoute>
+              <Layout><YearInWine /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/year-in-wine/:year"
+          element={
+            <ProtectedRoute>
+              <Layout><YearInWine /></Layout>
             </ProtectedRoute>
           }
         />
