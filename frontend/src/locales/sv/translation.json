@@ -3387,7 +3387,7 @@
       "decliningLate": "Avtagande / Sen",
       "pastPrime": "{{count}} på nedgång",
       "atPeak": "{{count}} vid topp",
-      "estValue": "Uppskattat samlingsvärde",
+      "estValue": "Vad du har betalat",
       "avgPerBottle": "snitt {{price}} / flaska",
       "totalConsumed": "Totalt uttagna",
       "bottlesDrunk": "Druckna flaskor",
@@ -6451,6 +6451,11 @@
         "description": "Rita en hel hyllvägg som ett enda ställ. Väggen är ett rutnät, och varje modul i den rymmer det din gör: ett X av fyra trianglar, en diagonal, ett rutnät med enskilda platser, hyllplan, ett öppet fack eller ett stängt skåp. En modul kan vara flera rutor bred eller hög.",
         "name": "En vägg byggd av moduler",
         "where": "På en källares sida Ställ: välj Nytt ställ och typen Vägg."
+      },
+      "wineHeader": {
+        "name": "Ett gemensamt sidhuvud för årgångens och flaskans sida",
+        "description": "Vinet först: namn och årgång, vem som har gjort det och var, och ett litet foto som du kan trycka på för att se alla. Årgångens sida och en flaskas sida visar det på samma sätt, så smakprofilen hamnar närmare toppen på en mobil.",
+        "where": "Överst på en årgångs sida och en flaskas sida. Lägg till foto finns i ⋮-menyn."
       }
     }
   },
@@ -6689,5 +6694,10 @@
   "grapeColor": {
     "red": "Röd",
     "white": "Vit"
+  },
+  "wineHeader": {
+    "openPhotos": "Visa fotona",
+    "photos": "Foton",
+    "betaNote": "Vinet först, likadant på årgångens sida och en flaskas sida."
   }
 }
