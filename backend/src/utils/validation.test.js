@@ -167,6 +167,22 @@ describe('parseSlotPosition', () => {
   });
 });
 
+describe('importablePurchaseDate', () => {
+  const { importablePurchaseDate } = require('./validation');
+  const NOW = new Date('2026-12-08T12:00:00Z');
+  const keep = (raw) => importablePurchaseDate(raw, { now: NOW });
+
+  it('keeps a date the rule takes, as it came', () => {
+    for (const raw of ['2026-11-20', '2026-11-20T10:00:00Z', '2027-12-31']) expect(keep(raw)).toBe(raw);
+  });
+
+  it('gives undefined for no date and for one the rule refuses', () => {
+    for (const raw of [undefined, null, '', '20244-03-01', '1899-12-31', '2028-01-01', '2026-02-31', 45000, {}]) {
+      expect([raw, keep(raw)]).toEqual([raw, undefined]);
+    }
+  });
+});
+
 describe('parsePurchaseDate', () => {
   const { parsePurchaseDate } = require('./validation');
   const NOW = new Date('2026-12-08T12:00:00Z');
