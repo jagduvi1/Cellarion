@@ -37,6 +37,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.wineHeader.description', 'The wine first: its name and vintage, who made it and where, and a small photo you can tap to see them all. The vintage page and a bottle\'s page show it the same way, so the tasting profile is closer to the top on a phone.'),
         where: t('earlyAccess.features.wineHeader.where', 'At the top of a vintage\'s page and a bottle\'s page. Add a photo is in the ⋮ menu.'),
       };
+    case 'yearInWine':
+      return {
+        name: t('earlyAccess.features.yearInWine.name', 'Your year in wine'),
+        description: t('earlyAccess.features.yearInWine.description', 'Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.'),
+        where: t('earlyAccess.features.yearInWine.where', 'At the top of the Statistics page.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

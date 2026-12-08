@@ -96,7 +96,7 @@ describe('registration invariants', () => {
   test('every personal-data Phase-1 tool is read-scoped and readOnly-annotated', () => {
     const expected = [
       'list_cellars', 'get_cellar', 'search_bottles', 'get_bottle', 'list_history',
-      'list_racks', 'get_rack', 'cellar_stats',
+      'list_racks', 'get_rack', 'cellar_stats', 'year_in_review',
       'list_wishlist', 'list_journal',
     ];
     for (const name of expected) {

@@ -6697,6 +6697,11 @@
         "name": "One top for the vintage and bottle pages",
         "description": "The wine first: its name and vintage, who made it and where, and a small photo you can tap to see them all. The vintage page and a bottle's page show it the same way, so the tasting profile is closer to the top on a phone.",
         "where": "At the top of a vintage's page and a bottle's page. Add a photo is in the ⋮ menu."
+      },
+      "yearInWine": {
+        "name": "Your year in wine",
+        "description": "Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.",
+        "where": "At the top of the Statistics page."
       }
     }
   },
@@ -6704,6 +6709,123 @@
     "openPhotos": "Show the photos",
     "photos": "Photos",
     "betaNote": "The wine first, the same on the vintage page and a bottle's page."
+  },
+  "yearInWine": {
+    "title": "Your year in wine",
+    "pageTitle": "Your year in wine {{year}}",
+    "betaNote": "Your year from your own bottles, in early access.",
+    "loading": "Gathering your year…",
+    "soFar": "The year is not over yet: this is your year so far.",
+    "empty": "Nothing was logged in {{year}}: no bottle came in and none went out.",
+    "emptyCta": "Go to your cellars",
+    "watchAgain": "Play the run-through again",
+    "entry": "Your year in wine →",
+    "banner": {
+      "ready": "Your {{year}} in wine is ready",
+      "soFar": "Your {{year}} in wine so far",
+      "cta": "See it"
+    },
+    "story": {
+      "label": "Your year in wine, card by card",
+      "progress": "Card {{n}} of {{total}}",
+      "skip": "Skip",
+      "back": "Back",
+      "next": "Next"
+    },
+    "intro": {
+      "lead": "Your year, from the bottles you logged.",
+      "soFar": "Your year so far, from the bottles you logged.",
+      "firstYear": "Your first year with Cellarion, from the bottles you logged."
+    },
+    "opened": {
+      "title": "What you opened",
+      "drank_one": "bottle drunk",
+      "drank_other": "bottles drunk",
+      "gifted_one": "{{count}} bottle given away",
+      "gifted_other": "{{count}} bottles given away",
+      "sold_one": "{{count}} bottle sold",
+      "sold_other": "{{count}} bottles sold",
+      "added_one": "{{count}} bottle added",
+      "added_other": "{{count}} bottles added",
+      "grew_one": "Your cellar grew by {{count}} bottle",
+      "grew_other": "Your cellar grew by {{count}} bottles",
+      "shrank_one": "Your cellar is {{count}} bottle lighter",
+      "shrank_other": "Your cellar is {{count}} bottles lighter",
+      "same": "As many bottles came in as went out"
+    },
+    "favourites": {
+      "title": "What you drank most",
+      "grape": "Grape",
+      "region": "Region",
+      "country": "Country",
+      "countries_one": "From {{count}} country",
+      "countries_other": "From {{count}} countries"
+    },
+    "best": {
+      "title": "Your best bottle"
+    },
+    "oldest": {
+      "title": "The oldest vintage you opened",
+      "age_one": "{{count}} year old",
+      "age_other": "{{count}} years old"
+    },
+    "longest": {
+      "title": "The one you waited longest for",
+      "years_one": "year of waiting",
+      "years_other": "years of waiting",
+      "months_one": "month of waiting",
+      "months_other": "months of waiting",
+      "days_one": "day of waiting",
+      "days_other": "days of waiting"
+    },
+    "window": {
+      "title": "Opened at the right time",
+      "share_one": "of the bottle with a drink window was opened inside it",
+      "share_other": "of the {{count}} bottles with a drink window were opened inside it",
+      "atPeak_one": "{{count}} at its peak",
+      "atPeak_other": "{{count}} at their peak",
+      "tooYoung_one": "{{count}} opened before its window",
+      "tooYoung_other": "{{count}} opened before their window",
+      "past_one": "{{count}} opened after its window",
+      "past_other": "{{count}} opened after their window"
+    },
+    "money": {
+      "title": "What it cost",
+      "dare": "Do you want to know?",
+      "show": "Show me",
+      "decline": "I'd rather not know",
+      "declined": "Fair enough. It stays covered.",
+      "changedMind": "Show me after all",
+      "spent": "Bought this year",
+      "drank": "Paid for what you drank",
+      "gifted": "Given away",
+      "perBottle": "{{amount}} a bottle",
+      "perGlass": "{{amount}} a glass",
+      "priciest": "The dearest bottle you drank: {{name}}, {{price}}.",
+      "basedOn": "(from the {{priced}} of {{of}} bottles with a price)"
+    },
+    "outro": {
+      "cheers": "Here's to {{year}}",
+      "rest": "The rest of {{year}} is still to come",
+      "lead": "All of it from the bottles you logged."
+    },
+    "share": {
+      "title": "Share your year",
+      "private": "The picture is made on this device. Nothing leaves it unless you share it.",
+      "withoutCost": "Without what it cost",
+      "withCost": "With what it cost",
+      "costCovered": "To add what it cost, open the cost card above first.",
+      "preview": "The picture to share",
+      "share": "Share",
+      "download": "Download image",
+      "working": "Making the picture…",
+      "failed": "The picture could not be made. Please try again.",
+      "drank_one": "{{count}} bottle drunk",
+      "drank_other": "{{count}} bottles drunk",
+      "added_one": "{{count}} added",
+      "added_other": "{{count}} added",
+      "best": "Best bottle"
+    }
   },
   "cellarLights": {
     "showInCellar": "Show in cellar",

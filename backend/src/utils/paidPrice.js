@@ -10,8 +10,9 @@ const { priceDayOf } = require('./priceDay');
  *
  * The one rule behind every "what you paid" total: Statistics
  * (services/statsService computeOverview: REST /api/stats, MCP cellar_stats)
- * and the value report's cost basis (services/insightsService
- * computeValueReport: MCP value_report). The cellar overview
+ * the value report's cost basis (services/insightsService
+ * computeValueReport: MCP value_report) and the year in wine
+ * (services/yearInWine: REST /api/stats/year-in-wine, MCP year_in_review). The cellar overview
  * (services/cellarStatistics) applies the same rule inside its aggregation.
  *
  * Returns (bottle) => amount in targetCurrency, or null (no price, or no rate).

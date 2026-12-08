@@ -27,6 +27,7 @@ import CellarBreakdownViz from '../components/charts/CellarBreakdownViz';
 import CellarMaturityTable from '../components/charts/CellarMaturityTable';
 import BottleSizeChart from '../components/charts/BottleSizeChart';
 import ValueOverTimeChart from '../components/ValueOverTimeChart';
+import YearInWineEntry from '../components/yearInWine/YearInWineEntry';
 import './Statistics.css';
 
 // Lazy-loaded: pulls in react-simple-maps + a 108 KB world-atlas topojson, and
@@ -189,6 +190,7 @@ function Statistics() {
             card. */}
         <p className="stats-hint">{t('statistics.clickHint')}</p>
         <p className="stats-hint"><Link to="/dashboard">{t('statistics.dashboardLink', 'Build your own tables and charts in the Dashboard →')}</Link></p>
+        <YearInWineEntry />
       </div>
 
       {/* ── Primary KPIs ── */}

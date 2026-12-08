@@ -1,0 +1,444 @@
+/* ── Your year in wine (pages/YearInWine + components/yearInWine) ─────────── */
+
+.yiw-page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.yiw-header {
+  margin-bottom: 1.5rem;
+}
+
+.yiw-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.yiw-title {
+  margin: 0;
+}
+
+.yiw-lead-text {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  margin: 0.35rem 0 0;
+}
+
+.yiw-status {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  text-align: center;
+  padding: 3rem 0;
+}
+
+.yiw-error {
+  font: var(--text-meta);
+  color: var(--color-danger);
+}
+
+/* ── The cards' own text ── */
+
+.yiw-kicker {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0;
+  opacity: 0.85;
+}
+
+/* Big figures are Inter: Playfair is for page titles and section headings. */
+.yiw-year {
+  font: 600 4rem/1 var(--font-body); /* type-scale: exception: the year is the card's one headline figure */
+  margin: 0.5rem 0;
+}
+
+.yiw-heading {
+  font: var(--text-h2);
+  margin: 0 0 1rem;
+}
+
+.yiw-lead {
+  font: var(--text-body);
+  margin: 0.75rem 0 0;
+}
+
+.yiw-big {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.yiw-big-number {
+  font: 600 3rem/1.05 var(--font-body); /* type-scale: exception: one headline figure per card */
+}
+
+.yiw-big-label,
+.yiw-sub,
+.yiw-priced,
+.yiw-wine-meta {
+  font: var(--text-meta);
+  opacity: 0.85;
+}
+
+.yiw-sub {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.yiw-priced {
+  display: inline-block;
+}
+
+.yiw-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font: var(--text-body);
+}
+
+.yiw-list li + li {
+  margin-top: 0.3rem;
+}
+
+.yiw-wine {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.yiw-wine-name {
+  font: var(--text-title);
+}
+
+.yiw-wine-name a {
+  color: inherit;
+}
+
+.yiw-note {
+  font: var(--text-body);
+  font-style: italic;
+  margin: 0.5rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid currentColor;
+  opacity: 0.9;
+}
+
+.yiw-favourites,
+.yiw-money {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.yiw-favourites dt,
+.yiw-money dt {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+}
+
+.yiw-favourites dd {
+  font: var(--text-title);
+  margin: 0.1rem 0 0;
+}
+
+.yiw-money dd {
+  font: var(--text-title);
+  margin: 0.1rem 0 0;
+}
+
+.yiw-choice {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+}
+
+/* ── The run-through ── */
+
+.yiw-story {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.yiw-progress {
+  display: flex;
+  gap: 4px;
+}
+
+.yiw-progress-segment {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.yiw-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--color-primary);
+}
+
+.yiw-progress-fill.is-done,
+.yiw-progress-fill.is-waiting {
+  width: 100%;
+}
+
+.yiw-progress-fill.is-running {
+  animation: yiw-fill linear forwards;
+}
+
+@keyframes yiw-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+.yiw-stage {
+  min-height: 420px;
+  padding: 2rem 1.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.yiw-stage:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Headings on the primary colour take its text colour: white on burgundy in
+   light, dark on gold in dark, not the page's heading colour. */
+.yiw-stage h2,
+.yiw-card-intro h2,
+.yiw-stage .yiw-wine-name a,
+.yiw-card-intro a {
+  color: inherit;
+}
+
+/* On the burgundy stage: a light button and an outlined one. */
+.yiw-stage .btn-primary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: transparent;
+}
+
+.yiw-stage .btn-secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+
+.yiw-card-body {
+  animation: yiw-in 0.35s ease-out;
+}
+
+@keyframes yiw-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.yiw-story-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.yiw-story-count {
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+  margin-right: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yiw-card-body,
+  .yiw-progress-fill.is-running {
+    animation: none;
+  }
+}
+
+/* ── The full page ── */
+
+.yiw-cards {
+  display: grid;
+  gap: 1rem;
+}
+
+.yiw-card {
+  padding: 1.25rem 1.25rem 1.4rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+.yiw-card-intro {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  border-color: transparent;
+}
+
+.yiw-page-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 0;
+}
+
+.yiw-years {
+  display: flex;
+  justify-content: space-between;
+  margin: 2rem 0 1rem;
+  font: var(--text-ui);
+}
+
+/* ── Share ── */
+
+.yiw-share {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.yiw-share-title {
+  font: var(--text-h2);
+  margin: 0 0 0.35rem;
+}
+
+.yiw-share-note {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  margin: 0 0 0.75rem;
+}
+
+.yiw-share-options {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font: var(--text-ui);
+}
+
+.yiw-share-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.yiw-share-options .yiw-share-note {
+  margin: 0;
+}
+
+.yiw-share-preview {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.yiw-share-actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.yiw-share-error {
+  font: var(--text-meta);
+  color: var(--color-danger);
+  text-align: center;
+}
+
+/* The picture: a fixed size and fixed colours, the same in light and dark. */
+.yiw-share-card {
+  box-sizing: border-box;
+  width: 360px;
+  height: 450px;
+  padding: 28px 26px 22px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, #7A1E2D 0%, #4A1019 100%);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+  overflow: hidden;
+}
+
+.yiw-share-kicker {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0;
+  opacity: 0.85;
+}
+
+.yiw-share-year {
+  font: 600 3.5rem/1 var(--font-body); /* type-scale: exception: a fixed-size picture, the year as its headline */
+  margin: 0.35rem 0 0.6rem;
+}
+
+.yiw-share-counts {
+  display: flex;
+  gap: 1rem;
+  font: var(--text-ui);
+  margin: 0 0 1rem;
+}
+
+.yiw-share-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1rem;
+  margin: 0 0 0.9rem;
+}
+
+.yiw-share-facts dt,
+.yiw-share-label {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  margin: 0;
+}
+
+.yiw-share-facts dd {
+  font: var(--text-ui);
+  margin: 0.1rem 0 0;
+}
+
+.yiw-share-best {
+  margin-bottom: 0.9rem;
+}
+
+.yiw-share-wine {
+  font: var(--text-title);
+  margin: 0.1rem 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.yiw-share-rating {
+  font: var(--text-ui);
+  margin: 0.1rem 0 0;
+}
+
+.yiw-share-footer {
+  font: var(--text-caption);
+  margin: auto 0 0;
+  opacity: 0.75;
+}
