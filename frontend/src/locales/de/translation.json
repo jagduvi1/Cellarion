@@ -3098,7 +3098,7 @@
       "decliningLate": "Nachlassend/Späte Reife",
       "pastPrime": "{{count}} rückläufig",
       "atPeak": "{{count}} auf dem Höhepunkt",
-      "estValue": "Geschätzter Sammlungswert",
+      "estValue": "Was du bezahlt hast",
       "avgPerBottle": "Ø {{price}} / Flasche",
       "totalConsumed": "Insgesamt konsumiert",
       "bottlesDrunk": "Flaschen getrunken",
@@ -6040,6 +6040,11 @@
         "description": "Zeichne eine ganze Regalwand als ein einziges Regal. Die Wand ist ein Raster aus Feldern, und jedes Modul darin fasst, was deines fasst: ein X aus vier Dreiecken, eine Diagonale, ein Raster aus Einzelplätzen, Fachböden, ein offenes Fach oder einen geschlossenen Schrank. Ein Modul kann mehrere Felder breit oder hoch sein.",
         "name": "Eine Wand aus Modulen",
         "where": "Auf der Seite Regale eines Kellers: Neues Regal wählen und den Typ Wand."
+      },
+      "wineHeader": {
+        "name": "Ein gemeinsamer Kopfbereich für Jahrgangs- und Flaschenseite",
+        "description": "Der Wein zuerst: sein Name und Jahrgang, wer ihn gemacht hat und wo, und ein kleines Foto, das du antippen kannst, um alle zu sehen. Die Seite eines Jahrgangs und die einer Flasche zeigen ihn auf die gleiche Weise, sodass das Verkostungsprofil auf dem Handy weiter oben steht.",
+        "where": "Oben auf der Seite eines Jahrgangs und einer Flasche. Foto hinzufügen steht im ⋮-Menü."
       }
     }
   },
@@ -6278,5 +6283,10 @@
   "grapeColor": {
     "red": "Rot",
     "white": "Weiß"
+  },
+  "wineHeader": {
+    "openPhotos": "Fotos anzeigen",
+    "photos": "Fotos",
+    "betaNote": "Der Wein zuerst, gleich auf der Seite eines Jahrgangs und einer Flasche."
   }
 }

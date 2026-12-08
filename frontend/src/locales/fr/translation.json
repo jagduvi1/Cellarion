@@ -3219,7 +3219,7 @@
       "decliningLate": "En déclin / fin d'apogée",
       "pastPrime": "{{count}} en déclin",
       "atPeak": "{{count}} à l'apogée",
-      "estValue": "Valeur estimée de la collection",
+      "estValue": "Ce que vous avez payé",
       "avgPerBottle": "moy. {{price}} / bouteille",
       "totalConsumed": "Total consommé",
       "bottlesDrunk": "Bouteilles bues",
@@ -6282,6 +6282,11 @@
         "description": "Dessinez tout un mur de rangement comme un seul casier. Le mur est une grille de cases, et chaque module contient ce que contient le vôtre : un X de quatre triangles, une diagonale, une grille d'emplacements individuels, des tablettes, un compartiment ouvert ou un placard fermé. Un module peut faire plusieurs cases de large ou de haut.",
         "name": "Un mur construit avec des modules",
         "where": "Sur la page Casiers d'une cave : choisissez Nouveau casier et le type Mur."
+      },
+      "wineHeader": {
+        "name": "Un même haut de page pour le millésime et la bouteille",
+        "description": "Le vin d'abord : son nom et son millésime, qui l'a produit et où, et une petite photo à toucher pour les voir toutes. La page d'un millésime et celle d'une bouteille le présentent de la même façon, si bien que le profil de dégustation est plus haut sur un téléphone.",
+        "where": "En haut de la page d'un millésime et de celle d'une bouteille. Ajouter une photo se trouve dans le menu ⋮."
       }
     }
   },
@@ -6538,5 +6543,10 @@
   "grapeColor": {
     "red": "Rouge",
     "white": "Blanc"
+  },
+  "wineHeader": {
+    "openPhotos": "Afficher les photos",
+    "photos": "Photos",
+    "betaNote": "Le vin d'abord, de la même façon sur la page d'un millésime et sur celle d'une bouteille."
   }
 }
