@@ -6458,6 +6458,11 @@
         "name": "Ett gemensamt sidhuvud för årgångens och flaskans sida",
         "description": "Vinet först: namn och årgång, vem som har gjort det och var, och ett litet foto som du kan trycka på för att se alla. Årgångens sida och en flaskas sida visar det på samma sätt, så smakprofilen hamnar närmare toppen på en mobil.",
         "where": "Överst på en årgångs sida och en flaskas sida. Lägg till foto finns i ⋮-menyn."
+      },
+      "yearInWine": {
+        "description": "Ditt år utifrån dina egna flaskor: vad du öppnade och lade till, druvan, regionen och landet du drack mest, din bästa flaska och den du väntade längst på. En kort genomgång som du kan hoppa över, och en bild att dela, med eller utan vad det kostade.",
+        "name": "Ditt år med vin",
+        "where": "Överst på sidan Statistik."
       }
     }
   },
@@ -6701,5 +6706,122 @@
     "openPhotos": "Visa fotona",
     "photos": "Foton",
     "betaNote": "Vinet först, likadant på årgångens sida och en flaskas sida."
+  },
+  "yearInWine": {
+    "banner": {
+      "cta": "Visa",
+      "ready": "Ditt år med vin {{year}} är klart",
+      "soFar": "Ditt år med vin {{year}} hittills"
+    },
+    "best": {
+      "title": "Din bästa flaska"
+    },
+    "betaNote": "Ditt år utifrån dina egna flaskor, i tidig åtkomst.",
+    "empty": "Inget registrerades {{year}}: ingen flaska kom in och ingen gick ut.",
+    "emptyCta": "Gå till dina källare",
+    "entry": "Ditt år med vin →",
+    "favourites": {
+      "countries_one": "Från {{count}} land",
+      "countries_other": "Från {{count}} länder",
+      "country": "Land",
+      "grape": "Druva",
+      "region": "Region",
+      "title": "Det här drack du mest"
+    },
+    "intro": {
+      "firstYear": "Ditt första år med Cellarion, utifrån flaskorna du har registrerat.",
+      "lead": "Ditt år, utifrån flaskorna du har registrerat.",
+      "soFar": "Ditt år hittills, utifrån flaskorna du har registrerat."
+    },
+    "loading": "Samlar ihop ditt år…",
+    "longest": {
+      "days_one": "dags väntan",
+      "days_other": "dagars väntan",
+      "months_one": "månads väntan",
+      "months_other": "månaders väntan",
+      "title": "Den du väntade längst på",
+      "years_one": "års väntan",
+      "years_other": "års väntan"
+    },
+    "money": {
+      "basedOn": "(utifrån de {{priced}} av {{of}} flaskor som har ett pris)",
+      "changedMind": "Visa mig ändå",
+      "dare": "Vill du veta?",
+      "decline": "Jag vill helst inte veta",
+      "declined": "Helt i sin ordning. Det förblir dolt.",
+      "drank": "Betalt för det du drack",
+      "gifted": "Bortgivet",
+      "perBottle": "{{amount}} per flaska",
+      "perGlass": "{{amount}} per glas",
+      "priciest": "Den dyraste flaskan du drack: {{name}}, {{price}}.",
+      "show": "Visa mig",
+      "spent": "Köpt i år",
+      "title": "Vad det kostade"
+    },
+    "oldest": {
+      "age_one": "{{count}} år gammal",
+      "age_other": "{{count}} år gammal",
+      "title": "Den äldsta årgången du öppnade"
+    },
+    "opened": {
+      "added_one": "{{count}} flaska lades till",
+      "added_other": "{{count}} flaskor lades till",
+      "drank_one": "drucken flaska",
+      "drank_other": "druckna flaskor",
+      "gifted_one": "{{count}} flaska gavs bort",
+      "gifted_other": "{{count}} flaskor gavs bort",
+      "grew_one": "Din källare växte med {{count}} flaska",
+      "grew_other": "Din källare växte med {{count}} flaskor",
+      "same": "Lika många flaskor kom in som gick ut",
+      "shrank_one": "Din källare är {{count}} flaska lättare",
+      "shrank_other": "Din källare är {{count}} flaskor lättare",
+      "sold_one": "{{count}} flaska såldes",
+      "sold_other": "{{count}} flaskor såldes",
+      "title": "Det här öppnade du"
+    },
+    "outro": {
+      "cheers": "Skål för {{year}}",
+      "lead": "Allt utifrån flaskorna du har registrerat.",
+      "rest": "Resten av {{year}} återstår"
+    },
+    "pageTitle": "Ditt år med vin {{year}}",
+    "share": {
+      "added_one": "{{count}} tillagd",
+      "added_other": "{{count}} tillagda",
+      "best": "Bästa flaskan",
+      "costCovered": "Öppna kostnadskortet ovan först för att ta med vad det kostade.",
+      "download": "Ladda ner bild",
+      "drank_one": "{{count}} drucken flaska",
+      "drank_other": "{{count}} druckna flaskor",
+      "failed": "Bilden kunde inte skapas. Försök igen.",
+      "preview": "Bilden att dela",
+      "private": "Bilden skapas på den här enheten. Inget lämnar den om du inte delar den.",
+      "share": "Dela",
+      "title": "Dela ditt år",
+      "withCost": "Med vad det kostade",
+      "withoutCost": "Utan vad det kostade",
+      "working": "Skapar bilden…"
+    },
+    "soFar": "Året är inte slut än: det här är ditt år hittills.",
+    "story": {
+      "back": "Tillbaka",
+      "label": "Ditt år med vin, kort för kort",
+      "next": "Nästa",
+      "progress": "Kort {{n}} av {{total}}",
+      "skip": "Hoppa över"
+    },
+    "title": "Ditt år med vin",
+    "watchAgain": "Spela upp genomgången igen",
+    "window": {
+      "atPeak_one": "{{count}} på sin topp",
+      "atPeak_other": "{{count}} på sin topp",
+      "past_one": "{{count}} öppnades efter sitt drickfönster",
+      "past_other": "{{count}} öppnades efter sitt drickfönster",
+      "share_one": "av flaskan med drickfönster öppnades inom det",
+      "share_other": "av de {{count}} flaskorna med drickfönster öppnades inom det",
+      "title": "Öppnat i rätt tid",
+      "tooYoung_one": "{{count}} öppnades före sitt drickfönster",
+      "tooYoung_other": "{{count}} öppnades före sitt drickfönster"
+    }
   }
 }

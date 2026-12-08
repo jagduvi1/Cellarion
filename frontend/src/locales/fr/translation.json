@@ -6289,6 +6289,11 @@
         "name": "Un même haut de page pour le millésime et la bouteille",
         "description": "Le vin d'abord : son nom et son millésime, qui l'a produit et où, et une petite photo à toucher pour les voir toutes. La page d'un millésime et celle d'une bouteille le présentent de la même façon, si bien que le profil de dégustation est plus haut sur un téléphone.",
         "where": "En haut de la page d'un millésime et de celle d'une bouteille. Ajouter une photo se trouve dans le menu ⋮."
+      },
+      "yearInWine": {
+        "description": "Votre année à partir de vos propres bouteilles : ce que vous avez ouvert et ajouté, le cépage, la région et le pays que vous avez le plus bus, votre meilleure bouteille et celle que vous avez attendue le plus longtemps. Un court déroulé que vous pouvez passer, et une image à partager, avec ou sans ce que cela a coûté.",
+        "name": "Votre année en vin",
+        "where": "En haut de la page Statistiques."
       }
     }
   },
@@ -6550,5 +6555,139 @@
     "openPhotos": "Afficher les photos",
     "photos": "Photos",
     "betaNote": "Le vin d'abord, de la même façon sur la page d'un millésime et sur celle d'une bouteille."
+  },
+  "yearInWine": {
+    "banner": {
+      "cta": "Voir",
+      "ready": "Votre année en vin {{year}} est prête",
+      "soFar": "Votre année en vin {{year}} jusqu'à présent"
+    },
+    "best": {
+      "title": "Votre meilleure bouteille"
+    },
+    "betaNote": "Votre année à partir de vos propres bouteilles, en accès anticipé.",
+    "empty": "Rien n'a été enregistré en {{year}} : aucune bouteille n'est entrée ni sortie.",
+    "emptyCta": "Aller à vos caves",
+    "entry": "Votre année en vin →",
+    "favourites": {
+      "countries_one": "De {{count}} pays",
+      "countries_other": "De {{count}} pays",
+      "countries_many": "De {{count}} pays",
+      "country": "Pays",
+      "grape": "Cépage",
+      "region": "Région",
+      "title": "Ce que vous avez le plus bu"
+    },
+    "intro": {
+      "firstYear": "Votre première année avec Cellarion, d'après les bouteilles que vous avez enregistrées.",
+      "lead": "Votre année, d'après les bouteilles que vous avez enregistrées.",
+      "soFar": "Votre année jusqu'à présent, d'après les bouteilles que vous avez enregistrées."
+    },
+    "loading": "Préparation de votre année…",
+    "longest": {
+      "days_one": "jour d'attente",
+      "days_other": "jours d'attente",
+      "days_many": "jours d'attente",
+      "months_one": "mois d'attente",
+      "months_other": "mois d'attente",
+      "months_many": "mois d'attente",
+      "title": "Celle que vous avez attendue le plus longtemps",
+      "years_one": "an d'attente",
+      "years_other": "ans d'attente",
+      "years_many": "ans d'attente"
+    },
+    "money": {
+      "basedOn": "(d'après les {{priced}} bouteilles sur {{of}} qui ont un prix)",
+      "changedMind": "Finalement, montrez-moi",
+      "dare": "Voulez-vous le savoir ?",
+      "decline": "Je préfère ne pas savoir",
+      "declined": "C'est entendu. Cela reste caché.",
+      "drank": "Payé pour ce que vous avez bu",
+      "gifted": "Offert",
+      "perBottle": "{{amount}} la bouteille",
+      "perGlass": "{{amount}} le verre",
+      "priciest": "La bouteille la plus chère que vous avez bue : {{name}}, {{price}}.",
+      "show": "Montrez-moi",
+      "spent": "Acheté cette année",
+      "title": "Ce que cela a coûté"
+    },
+    "oldest": {
+      "age_one": "{{count}} an",
+      "age_other": "{{count}} ans",
+      "age_many": "{{count}} ans",
+      "title": "Le plus vieux millésime que vous avez ouvert"
+    },
+    "opened": {
+      "added_one": "{{count}} bouteille ajoutée",
+      "added_other": "{{count}} bouteilles ajoutées",
+      "added_many": "{{count}} bouteilles ajoutées",
+      "drank_one": "bouteille bue",
+      "drank_other": "bouteilles bues",
+      "drank_many": "bouteilles bues",
+      "gifted_one": "{{count}} bouteille offerte",
+      "gifted_other": "{{count}} bouteilles offertes",
+      "gifted_many": "{{count}} bouteilles offertes",
+      "grew_one": "Votre cave compte {{count}} bouteille de plus",
+      "grew_other": "Votre cave compte {{count}} bouteilles de plus",
+      "grew_many": "Votre cave compte {{count}} bouteilles de plus",
+      "same": "Autant de bouteilles sont entrées que sorties",
+      "shrank_one": "Votre cave compte {{count}} bouteille de moins",
+      "shrank_other": "Votre cave compte {{count}} bouteilles de moins",
+      "shrank_many": "Votre cave compte {{count}} bouteilles de moins",
+      "sold_one": "{{count}} bouteille vendue",
+      "sold_other": "{{count}} bouteilles vendues",
+      "sold_many": "{{count}} bouteilles vendues",
+      "title": "Ce que vous avez ouvert"
+    },
+    "outro": {
+      "cheers": "À {{year}} !",
+      "lead": "Tout cela d'après les bouteilles que vous avez enregistrées.",
+      "rest": "Le reste de {{year}} est encore à venir"
+    },
+    "pageTitle": "Votre année en vin {{year}}",
+    "share": {
+      "added_one": "{{count}} ajoutée",
+      "added_other": "{{count}} ajoutées",
+      "added_many": "{{count}} ajoutées",
+      "best": "Meilleure bouteille",
+      "costCovered": "Pour ajouter ce que cela a coûté, ouvrez d'abord la carte des coûts ci-dessus.",
+      "download": "Télécharger l'image",
+      "drank_one": "{{count}} bouteille bue",
+      "drank_other": "{{count}} bouteilles bues",
+      "drank_many": "{{count}} bouteilles bues",
+      "failed": "L'image n'a pas pu être créée. Veuillez réessayer.",
+      "preview": "L'image à partager",
+      "private": "L'image est créée sur cet appareil. Rien n'en sort à moins que vous ne la partagiez.",
+      "share": "Partager",
+      "title": "Partager votre année",
+      "withCost": "Avec ce que cela a coûté",
+      "withoutCost": "Sans ce que cela a coûté",
+      "working": "Création de l'image…"
+    },
+    "soFar": "L'année n'est pas encore finie : voici votre année jusqu'à présent.",
+    "story": {
+      "back": "Retour",
+      "label": "Votre année en vin, carte par carte",
+      "next": "Suivant",
+      "progress": "Carte {{n}} sur {{total}}",
+      "skip": "Passer"
+    },
+    "title": "Votre année en vin",
+    "watchAgain": "Revoir le déroulé",
+    "window": {
+      "atPeak_one": "{{count}} à son apogée",
+      "atPeak_other": "{{count}} à leur apogée",
+      "atPeak_many": "{{count}} à leur apogée",
+      "past_one": "{{count}} ouverte après sa fenêtre",
+      "past_other": "{{count}} ouvertes après leur fenêtre",
+      "past_many": "{{count}} ouvertes après leur fenêtre",
+      "share_one": "de la bouteille ayant une fenêtre de consommation a été ouverte dans cette fenêtre",
+      "share_other": "des {{count}} bouteilles ayant une fenêtre de consommation ont été ouvertes dans cette fenêtre",
+      "share_many": "des {{count}} bouteilles ayant une fenêtre de consommation ont été ouvertes dans cette fenêtre",
+      "title": "Au bon moment",
+      "tooYoung_one": "{{count}} ouverte avant sa fenêtre",
+      "tooYoung_other": "{{count}} ouvertes avant leur fenêtre",
+      "tooYoung_many": "{{count}} ouvertes avant leur fenêtre"
+    }
   }
 }

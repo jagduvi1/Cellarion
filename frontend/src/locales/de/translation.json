@@ -6047,6 +6047,11 @@
         "name": "Ein gemeinsamer Kopfbereich für Jahrgangs- und Flaschenseite",
         "description": "Der Wein zuerst: sein Name und Jahrgang, wer ihn gemacht hat und wo, und ein kleines Foto, das du antippen kannst, um alle zu sehen. Die Seite eines Jahrgangs und die einer Flasche zeigen ihn auf die gleiche Weise, sodass das Verkostungsprofil auf dem Handy weiter oben steht.",
         "where": "Oben auf der Seite eines Jahrgangs und einer Flasche. Foto hinzufügen steht im ⋮-Menü."
+      },
+      "yearInWine": {
+        "description": "Dein Jahr aus deinen eigenen Flaschen: was du geöffnet und hinzugefügt hast, die Traube, die Region und das Land, die du am meisten getrunken hast, deine beste Flasche und die, auf die du am längsten gewartet hast. Ein kurzer Durchlauf, den du überspringen kannst, und ein Bild zum Teilen, mit oder ohne die Kosten.",
+        "name": "Dein Jahr mit Wein",
+        "where": "Oben auf der Seite Statistiken."
       }
     }
   },
@@ -6290,5 +6295,122 @@
     "openPhotos": "Fotos anzeigen",
     "photos": "Fotos",
     "betaNote": "Der Wein zuerst, gleich auf der Seite eines Jahrgangs und einer Flasche."
+  },
+  "yearInWine": {
+    "banner": {
+      "cta": "Ansehen",
+      "ready": "Dein Jahr mit Wein {{year}} ist fertig",
+      "soFar": "Dein Jahr mit Wein {{year}} bis jetzt"
+    },
+    "best": {
+      "title": "Deine beste Flasche"
+    },
+    "betaNote": "Dein Jahr aus deinen eigenen Flaschen, im frühen Zugang.",
+    "empty": "{{year}} wurde nichts erfasst: Keine Flasche kam hinzu und keine ging weg.",
+    "emptyCta": "Zu deinen Kellern",
+    "entry": "Dein Jahr mit Wein →",
+    "favourites": {
+      "countries_one": "Aus {{count}} Land",
+      "countries_other": "Aus {{count}} Ländern",
+      "country": "Land",
+      "grape": "Traube",
+      "region": "Region",
+      "title": "Was du am meisten getrunken hast"
+    },
+    "intro": {
+      "firstYear": "Dein erstes Jahr mit Cellarion, aus den Flaschen, die du erfasst hast.",
+      "lead": "Dein Jahr, aus den Flaschen, die du erfasst hast.",
+      "soFar": "Dein Jahr bis jetzt, aus den Flaschen, die du erfasst hast."
+    },
+    "loading": "Dein Jahr wird zusammengestellt…",
+    "longest": {
+      "days_one": "Tag Wartezeit",
+      "days_other": "Tage Wartezeit",
+      "months_one": "Monat Wartezeit",
+      "months_other": "Monate Wartezeit",
+      "title": "Die, auf die du am längsten gewartet hast",
+      "years_one": "Jahr Wartezeit",
+      "years_other": "Jahre Wartezeit"
+    },
+    "money": {
+      "basedOn": "(aus den {{priced}} von {{of}} Flaschen mit Preis)",
+      "changedMind": "Doch zeigen",
+      "dare": "Willst du es wissen?",
+      "decline": "Lieber nicht",
+      "declined": "Verstanden. Es bleibt verdeckt.",
+      "drank": "Bezahlt für das, was du getrunken hast",
+      "gifted": "Verschenkt",
+      "perBottle": "{{amount}} pro Flasche",
+      "perGlass": "{{amount}} pro Glas",
+      "priciest": "Die teuerste Flasche, die du getrunken hast: {{name}}, {{price}}.",
+      "show": "Zeig es mir",
+      "spent": "Dieses Jahr gekauft",
+      "title": "Was es gekostet hat"
+    },
+    "oldest": {
+      "age_one": "{{count}} Jahr alt",
+      "age_other": "{{count}} Jahre alt",
+      "title": "Der älteste Jahrgang, den du geöffnet hast"
+    },
+    "opened": {
+      "added_one": "{{count}} Flasche hinzugefügt",
+      "added_other": "{{count}} Flaschen hinzugefügt",
+      "drank_one": "Flasche getrunken",
+      "drank_other": "Flaschen getrunken",
+      "gifted_one": "{{count}} Flasche verschenkt",
+      "gifted_other": "{{count}} Flaschen verschenkt",
+      "grew_one": "Dein Keller ist um {{count}} Flasche gewachsen",
+      "grew_other": "Dein Keller ist um {{count}} Flaschen gewachsen",
+      "same": "Es kamen so viele Flaschen hinzu, wie weggingen",
+      "shrank_one": "Dein Keller ist um {{count}} Flasche leichter",
+      "shrank_other": "Dein Keller ist um {{count}} Flaschen leichter",
+      "sold_one": "{{count}} Flasche verkauft",
+      "sold_other": "{{count}} Flaschen verkauft",
+      "title": "Was du geöffnet hast"
+    },
+    "outro": {
+      "cheers": "Auf {{year}}!",
+      "lead": "Alles aus den Flaschen, die du erfasst hast.",
+      "rest": "Der Rest von {{year}} kommt noch"
+    },
+    "pageTitle": "Dein Jahr mit Wein {{year}}",
+    "share": {
+      "added_one": "{{count}} hinzugefügt",
+      "added_other": "{{count}} hinzugefügt",
+      "best": "Beste Flasche",
+      "costCovered": "Um die Kosten hinzuzufügen, öffne zuerst die Kostenkarte oben.",
+      "download": "Bild herunterladen",
+      "drank_one": "{{count}} Flasche getrunken",
+      "drank_other": "{{count}} Flaschen getrunken",
+      "failed": "Das Bild konnte nicht erstellt werden. Bitte versuche es erneut.",
+      "preview": "Das Bild zum Teilen",
+      "private": "Das Bild entsteht auf diesem Gerät. Nichts verlässt es, außer du teilst es.",
+      "share": "Teilen",
+      "title": "Teile dein Jahr",
+      "withCost": "Mit den Kosten",
+      "withoutCost": "Ohne die Kosten",
+      "working": "Bild wird erstellt…"
+    },
+    "soFar": "Das Jahr ist noch nicht vorbei: Das ist dein Jahr bis jetzt.",
+    "story": {
+      "back": "Zurück",
+      "label": "Dein Jahr mit Wein, Karte für Karte",
+      "next": "Weiter",
+      "progress": "Karte {{n}} von {{total}}",
+      "skip": "Überspringen"
+    },
+    "title": "Dein Jahr mit Wein",
+    "watchAgain": "Den Durchlauf noch einmal abspielen",
+    "window": {
+      "atPeak_one": "{{count}} auf ihrem Höhepunkt",
+      "atPeak_other": "{{count}} auf ihrem Höhepunkt",
+      "past_one": "{{count}} nach ihrem Trinkfenster geöffnet",
+      "past_other": "{{count}} nach ihrem Trinkfenster geöffnet",
+      "share_one": "der Flasche mit Trinkfenster wurde darin geöffnet",
+      "share_other": "der {{count}} Flaschen mit Trinkfenster wurden darin geöffnet",
+      "title": "Zur richtigen Zeit geöffnet",
+      "tooYoung_one": "{{count}} vor ihrem Trinkfenster geöffnet",
+      "tooYoung_other": "{{count}} vor ihrem Trinkfenster geöffnet"
+    }
   }
 }
