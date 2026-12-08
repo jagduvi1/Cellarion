@@ -87,6 +87,18 @@ const FEATURES = Object.freeze([
     defaultState: 'beta',
     since: '2026-12-07',
   }),
+  // Your year in wine: a member's calendar year from their own bottles, as a
+  // short run-through of cards and two share images (pages/YearInWine,
+  // services/yearInWine, GET /api/stats/year-in-wine). The summary and its
+  // API answer for everyone; the flag only decides who sees the page and the
+  // Statistics banner that leads to it. Off until a super admin moves it to
+  // beta, which is when the early-access members are told.
+  Object.freeze({
+    key: 'yearInWine',
+    title: 'Your year in wine',
+    defaultState: 'off',
+    since: '2026-12-08',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

@@ -22,7 +22,7 @@ const DAY_MS = 86400000;
 const PRESERVATION_METHODS = Object.keys(PRESERVATION_FRESHNESS_DAYS);
 const DEFAULT_POUR_ML = 125;
 
-/** Bottle volume in ml from the canonical '<ml>ml' size code (750 fallback). */
+/** Bottle volume in ml from the canonical '<ml>ml' size code (750 fallback). Twin of frontend utils/openBottle bottleSizeMl. */
 function bottleSizeMl(bottle) {
   const m = /^(\d+)ml$/.exec(bottle?.bottleSize || '');
   return m ? parseInt(m[1], 10) : 750;

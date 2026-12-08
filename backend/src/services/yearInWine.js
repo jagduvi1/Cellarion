@@ -6,8 +6,9 @@
  * the MCP year_in_review tool (mcp/tools/yearInReview.js).
  *
  * The scope is the Statistics page's: bottles the member owns, in cellars
- * they own that are not deleted. Amounts are converted to the member's
- * display currency at today's rates, as on Statistics. A bottle's drinking
+ * they own that are not deleted. Amounts are what was paid, in the member's
+ * display currency at the rate of each bottle's price day (utils/paidPrice),
+ * as on Statistics. A bottle's drinking
  * window is read for the year it was drunk, never shown as years: the cards
  * count bottles, the window data stays protected.
  */
@@ -15,7 +16,9 @@ const User = require('../models/User');
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS, WINE_POPULATE_LIST } = require('../config/constants');
-const { getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
+const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
+const { paidPriceConverter } = require('../utils/paidPrice');
+const { logger } = require('./audit');
 const { toNormalized, fromNormalized } = require('../utils/ratingUtils');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
 const { bottleSizeMl, DEFAULT_POUR_ML } = require('../utils/openBottleUtils');
@@ -119,10 +122,11 @@ function tally(map, name, extra = {}) {
  * The year from bottles already loaded — pure, so it is tested without a
  * database. `opened` = bottles that left the cellar in the year (populated),
  * `purchased` = bottles with a purchase date in the year, `added` = counts.
- * `toTarget(amount, currency)` converts to the display currency (null when it
- * cannot), `phaseOf(bottle)` reads its drinking window for the year.
+ * `paidPrice(bottle)` is what was paid for it in the display currency (null
+ * without a price or a rate), `phaseOf(bottle)` reads its drinking window for
+ * the year.
  */
-function summariseYear({ year, complete, opened, purchased, added, joinedThisYear, ratingScale, currency, toTarget, phaseOf }) {
+function summariseYear({ year, complete, opened, purchased, added, joinedThisYear, ratingScale, currency, paidPrice, phaseOf }) {
   const byReason = { drank: 0, gifted: 0, sold: 0, other: 0 };
   for (const b of opened) {
     const reason = byReason[b.consumedReason] !== undefined ? b.consumedReason : 'other';
@@ -193,7 +197,7 @@ function summariseYear({ year, complete, opened, purchased, added, joinedThisYea
   }
 
   // Money. Each figure says how many of its bottles had a price.
-  const priceOf = (b) => (b.price > 0 ? toTarget(b.price, b.currency || 'USD') : null);
+  const priceOf = (b) => (b.price > 0 ? paidPrice(b) : null);
   const sumOf = (bottles) => {
     let amount = 0;
     let priced = 0;
@@ -274,7 +278,7 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
   const purchaseRange = { $gte: new Date(Date.UTC(y, 0, 1)), $lt: new Date(Date.UTC(y + 1, 0, 1)) };
 
   const user = await User.findById(userId).select('preferences createdAt').lean();
-  const currency = user?.preferences?.currency || 'USD';
+  const currency = String(user?.preferences?.currency || 'USD').toUpperCase();
   const ratingScale = user?.preferences?.ratingScale || '5';
   const joinedThisYear = !!user?.createdAt && new Date(user.createdAt) >= start && new Date(user.createdAt) < end;
 
@@ -285,7 +289,7 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
     Bottle.find({ ...scope, status: { $in: CONSUMED_STATUSES }, consumedAt: { $gte: start, $lt: end } })
       .populate(WINE_POPULATE_LIST)
       .lean(),
-    Bottle.find({ ...scope, purchaseDate: purchaseRange }).select('price currency').lean(),
+    Bottle.find({ ...scope, purchaseDate: purchaseRange }).select('price currency purchaseDate priceSetAt').lean(),
     // Added in the year: not an order still on its way, and not a drinking
     // history imported this year (drunk before the year began).
     Bottle.countDocuments({
@@ -297,11 +301,15 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
     Bottle.countDocuments({ ...scope, createdAt: { $gte: start, $lt: end }, status: { $nin: NOT_IN_CELLAR_STATUSES } }),
   ]);
 
-  let rates = null;
+  let todayRates = null;
   try {
-    rates = (await getOrCreateDailySnapshot())?.rates || null;
-  } catch (_) { /* no rates: amounts in another currency are left out */ }
-  const toTarget = (amount, from) => convertCurrency(amount, from, currency, rates);
+    todayRates = (await getOrCreateDailySnapshot())?.rates || null;
+  } catch (err) {
+    // Without rates an amount in another currency is left out of its total
+    // (the figure says how many bottles were priced).
+    logger.warn({ err, userId: String(userId) }, 'Year in wine: no exchange rates');
+  }
+  const paidPrice = await paidPriceConverter([...opened, ...purchased], currency, todayRates);
 
   const drank = opened.filter((b) => b.consumedReason === 'drank');
   const profileMap = await buildProfileMap(drank);
@@ -317,7 +325,7 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
       joinedThisYear,
       ratingScale,
       currency,
-      toTarget,
+      paidPrice,
       phaseOf: (b) => classifyMaturity(b, profileMap, y),
     }),
   };
