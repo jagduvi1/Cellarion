@@ -1,4 +1,4 @@
-const { intlCountryName } = require('./intlCountryName');
+const { intlCountryName, MAX_LANGUAGES, _cachedLanguagesForTests } = require('./intlCountryName');
 
 const icu = (lang, code) => new Intl.DisplayNames([lang], { type: 'region' }).of(code);
 
@@ -43,5 +43,15 @@ describe('intlCountryName', () => {
 
   test('a language ICU does not know gives null, not the machine language', () => {
     expect(intlCountryName({ name: 'France', code: 'FR' }, 'qq')).toBeNull();
+  });
+
+  test('however many languages are asked for, at most MAX_LANGUAGES formatters are kept', () => {
+    const tags = Array.from({ length: MAX_LANGUAGES * 3 }, (_, i) => `q${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + (i % 26))}`);
+    for (const lang of tags) {
+      intlCountryName({ name: 'France', code: 'FR' }, lang);
+      expect(_cachedLanguagesForTests()).toBeLessThanOrEqual(MAX_LANGUAGES);
+    }
+    // Starting over loses nothing: a known language still gets its name.
+    expect(intlCountryName({ name: 'France', code: 'FR' }, 'nb')).toBe(icu('nb', 'FR'));
   });
 });

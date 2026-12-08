@@ -142,6 +142,21 @@ describe('display-names', () => {
     expect((await get('?lang=nb')).body.byId).toEqual({});
   });
 
+  test('the cache keeps at most 32 languages: one more starts it over', async () => {
+    // 34 requests: the router's limiter allows 60 per window for the file.
+    await get('?lang=de');
+    const others = Array.from({ length: 31 }, (_, i) => `q${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + (i % 26))}`);
+    for (const lang of others) await get(`?lang=${lang}`);
+    let calls = mockRegionFind.mock.calls.length;
+    await get('?lang=de');
+    expect(mockRegionFind).toHaveBeenCalledTimes(calls); // 32 held: still cached
+
+    await get('?lang=qzz'); // the 33rd
+    calls = mockRegionFind.mock.calls.length;
+    expect((await get('?lang=de')).body.byName).toEqual({ 'Rhône Valley': 'Rhônetal', Germany: 'Deutschland' });
+    expect(mockRegionFind).toHaveBeenCalledTimes(calls + 1); // asked again
+  });
+
   test('answers are cached and publicly cacheable', async () => {
     const first = await get('?lang=de');
     expect(first.cacheControl).toContain('max-age=3600');

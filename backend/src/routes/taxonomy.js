@@ -50,9 +50,18 @@ router.use(limiter);
 const listCache = new Map(); // key -> { at, body }
 const LIST_CACHE_TTL_MS = 10 * 60 * 1000;
 
+// The display-name maps, one per language asked for, kept apart from the
+// list bodies: the language comes from the query string, so how many keys
+// there are is the caller's to choose. At the cap the map starts over, as
+// the stats overview cache does; the app ships a handful of languages, and
+// starting over here never drops the list aggregations.
+const displayNamesCache = new Map(); // lang -> { at, body }
+const DISPLAY_NAMES_MAX_LANGUAGES = 32;
+
+const fresh = (entry) => (entry && Date.now() - entry.at < LIST_CACHE_TTL_MS ? entry.body : null);
+
 function getCachedList(key) {
-  const entry = listCache.get(key);
-  return entry && Date.now() - entry.at < LIST_CACHE_TTL_MS ? entry.body : null;
+  return fresh(listCache.get(key));
 }
 
 /**
@@ -87,6 +96,7 @@ async function countWinesBy(field, { unwind = false } = {}) {
  */
 function clearTaxonomyListCache() {
   listCache.clear();
+  displayNamesCache.clear();
 }
 
 // Shared wine projection for public lists
@@ -138,8 +148,7 @@ router.get('/display-names', async (req, res) => {
       return res.json({ lang: lang || null, byId: {}, byName: {}, total: 0 });
     }
 
-    const cacheKey = `display-names:${lang}`;
-    const cached = getCachedList(cacheKey);
+    const cached = fresh(displayNamesCache.get(lang));
     res.set('Cache-Control', 'public, max-age=3600');
     if (cached) return res.json(cached);
 
@@ -178,7 +187,8 @@ router.get('/display-names', async (req, res) => {
     }
 
     const body = { lang, byId, byName, total: Object.keys(byId).length };
-    listCache.set(cacheKey, { at: Date.now(), body });
+    if (displayNamesCache.size >= DISPLAY_NAMES_MAX_LANGUAGES) displayNamesCache.clear();
+    displayNamesCache.set(lang, { at: Date.now(), body });
     res.json(body);
   } catch (err) {
     console.error('[taxonomy] display-names error:', err);
