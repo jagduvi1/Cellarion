@@ -7,8 +7,12 @@
  *
  * One gate, not a copy per suggestion kind: copies drift, and the shared
  * budget the tools promise holds only when every kind counts through here.
+ *
+ * A curator account (somm or admin) has no daily budget: the budget protects
+ * the people who read the review queues, and a curator is one of them.
  */
 const User = require('../models/User');
+const { isCurator } = require('../utils/curationRoles');
 
 // Daily suggestion budget per contribution tier (User.contribution.tier).
 // Proven contributors fast-track; new accounts cannot swamp the queues. The
@@ -32,14 +36,17 @@ const fail = (code, message) => ({ ok: false, code, message });
  * user already has in a queue (e.g. adding a field to one's own pending wine
  * correction) — nothing new enters the queue, so it
  * must not be refused as "one more suggestion today".
+ *
+ * The roles are read from the account, not from the caller's token, so every
+ * route and MCP tool that files a suggestion gets the same answer.
  */
 async function checkContributionGate(userId, { budget = true } = {}) {
-  const user = await User.findById(userId).select('contribution.tier discussionBan username');
+  const user = await User.findById(userId).select('contribution.tier discussionBan username roles');
   if (!user) return fail('not_found', 'User not found');
   if (user.isDiscussionBanned && user.isDiscussionBanned()) {
     return fail('banned', 'You are banned from posting content visible to other users');
   }
-  if (!budget) return { ok: true, user };
+  if (!budget || isCurator(user.roles)) return { ok: true, user };
 
   const daily = TIER_DAILY[user.contribution?.tier] || TIER_DAILY.newcomer;
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
