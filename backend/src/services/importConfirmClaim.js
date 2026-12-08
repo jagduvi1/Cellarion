@@ -21,11 +21,11 @@
  * added some of the bottles and only the member can tell which: they check the
  * cellar and import the rest from a new upload, which has a new key.
  */
-const mongoose = require('mongoose');
 const IdempotencyRecord = require('../models/IdempotencyRecord');
 const ImportSession = require('../models/ImportSession');
 const { errorBody } = require('../config/errorCodes');
 const { logger } = require('./audit');
+const { isValidId } = require('../utils/validation');
 // An import key has the shape of an Idempotency-Key header.
 const { KEY_PATTERN } = require('../middleware/idempotency');
 
@@ -47,34 +47,33 @@ const alreadySent = (existing) => (existing && existing.status === 200
  * nothing left claimed.
  */
 async function claimImportConfirm({ userId, cellarId, importKey, sessionId }) {
-  if (importKey != null && (typeof importKey !== 'string' || !KEY_PATTERN.test(importKey))) {
-    return refuse(400, { error: 'Invalid importKey' });
-  }
-  if (sessionId != null && !mongoose.Types.ObjectId.isValid(sessionId)) {
-    return refuse(400, { error: 'Invalid sessionId' });
-  }
+  // Only strings reach a query below, each behind $eq: a body value can be an object.
+  const key = typeof importKey === 'string' && KEY_PATTERN.test(importKey) ? importKey : null;
+  if (importKey != null && key === null) return refuse(400, { error: 'Invalid importKey' });
+  const draftId = isValidId(sessionId) ? sessionId : null;
+  if (sessionId != null && draftId === null) return refuse(400, { error: 'Invalid sessionId' });
 
   let recordId = null;
-  if (importKey) {
+  if (key) {
     try {
-      recordId = (await IdempotencyRecord.create({ user: userId, key: importKey, method: 'POST', path: CONFIRM_PATH }))._id;
+      recordId = (await IdempotencyRecord.create({ user: userId, key, method: 'POST', path: CONFIRM_PATH }))._id;
     } catch (err) {
       if (!err || err.code !== 11000) throw err;
-      return alreadySent(await IdempotencyRecord.findOne({ user: userId, key: importKey }).select('status').lean());
+      return alreadySent(await IdempotencyRecord.findOne({ user: userId, key: { $eq: key } }).select('status').lean());
     }
   }
 
   let claimedSession = null;
-  if (sessionId) {
+  if (draftId) {
     try {
       claimedSession = await ImportSession.findOneAndUpdate(
-        { _id: sessionId, user: userId, cellar: cellarId, status: 'draft' },
+        { _id: { $eq: draftId }, user: userId, cellar: { $eq: String(cellarId) }, status: 'draft' },
         { $set: { status: 'importing' } },
         { projection: { _id: 1 } },
       ).lean();
       // A draft already claimed: another tab, or a page that resumed it, sent it first.
       // A draft that is gone (replaced by a newer one, or expired) is no reason to refuse.
-      if (!claimedSession && await ImportSession.exists({ _id: sessionId, user: userId, status: 'importing' })) {
+      if (!claimedSession && await ImportSession.exists({ _id: { $eq: draftId }, user: userId, status: 'importing' })) {
         if (recordId) await IdempotencyRecord.deleteOne({ _id: recordId });
         return refuse(409, errorBody('import_already_started'));
       }

@@ -210,4 +210,12 @@ describeWithMongo('an import confirm adds its bottles once (real MongoDB)', () =
     expect(res.status).toBe(400);
     expect(await bottles()).toBe(0);
   });
+
+  test('a key or a draft sent as an object is refused before any query sees it', async () => {
+    for (const body of [{ importKey: { $ne: null } }, { sessionId: { $ne: null } }, { sessionId: ['x'] }]) {
+      const res = await confirm(body);
+      expect([body, res.status]).toEqual([body, 400]);
+    }
+    expect(await bottles()).toBe(0);
+  });
 });
