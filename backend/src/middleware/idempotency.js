@@ -165,4 +165,4 @@ async function idempotency(req, res, next) {
   return next();
 }
 
-module.exports = { idempotency, keepStatusOnly, releaseKey, STALE_MS };
+module.exports = { idempotency, keepStatusOnly, releaseKey, STALE_MS, KEY_PATTERN };

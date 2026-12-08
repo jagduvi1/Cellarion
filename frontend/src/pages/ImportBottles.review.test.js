@@ -17,6 +17,11 @@
  * - Why a row found no match is told in the member's language first. The
  *   AI's own explanation (or the server's message) is not translated, so it
  *   comes after, as a detail, instead of replacing the translated sentence.
+ * - A large import can outlast the wait for its answer while the server goes
+ *   on adding the bottles. Pressing Import again must send the same import key
+ *   and draft, which the server refuses to run twice (backend
+ *   services/importConfirmClaim); a new file must get a new key, or its own
+ *   import would be refused as already sent.
  */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
@@ -171,6 +176,58 @@ it('Import more starts the next file with an empty comment and occasion', async 
   chooseReceipt(container);
   expect((await screen.findByPlaceholderText('importBottles.wholeImport.commentPlaceholder')).value).toBe('');
   expect(screen.getByPlaceholderText('importBottles.wholeImport.occasionPlaceholder').value).toBe('');
+});
+
+it('Import pressed again after no answer sends the same import key and draft, and shows the refusal', async () => {
+  scanReceipt.mockResolvedValue(jsonRes(receiptOf([
+    { wineName: 'Chablis', producer: 'William Fèvre', vintage: '2022', quantity: 1 },
+  ])));
+  validateImport.mockImplementation((_af, { items }) => Promise.resolve(validated(items)));
+  createImportSession.mockResolvedValue(jsonRes({ sessionId: 's1' }));
+  updateImportSession.mockResolvedValue(jsonRes({}));
+  confirmImport
+    .mockRejectedValueOnce(new DOMException('Request timed out', 'TimeoutError'))
+    .mockResolvedValueOnce(jsonRes({ error: 'This import was already sent and may still be running.', code: 'import_already_started' }, false, 409));
+
+  const { container } = render(<ImportBottles />);
+  chooseReceipt(container);
+  fireEvent.click(await screen.findByText('importBottles.validate.matchButton:1'));
+  await waitFor(() => expect(screen.getByText('importBottles.review.saved')).toBeTruthy(), { timeout: 4000 });
+
+  fireEvent.click(screen.getByText('importBottles.review.importButton:1'));
+  await screen.findByText('importBottles.errors.importNetwork');
+  fireEvent.click(screen.getByText('importBottles.review.importButton:1'));
+  await screen.findByText('This import was already sent and may still be running.');
+
+  const [first, second] = confirmImport.mock.calls.map((call) => call[1]);
+  expect(first.importKey).toMatch(/^[0-9a-f]{32}$/);
+  expect(second.importKey).toBe(first.importKey);
+  expect(first.sessionId).toBe('s1');
+  expect(second.sessionId).toBe('s1');
+}, 15000);
+
+it('the next file gets a new import key', async () => {
+  scanReceipt.mockResolvedValue(jsonRes(receiptOf([
+    { wineName: 'Chablis', producer: 'William Fèvre', vintage: '2022', quantity: 1 },
+  ])));
+  validateImport.mockImplementation((_af, { items }) => Promise.resolve(validated(items)));
+  confirmImport.mockResolvedValue(jsonRes({ created: 1, total: 1, skipped: [], errors: [] }));
+
+  const { container } = render(<ImportBottles />);
+  chooseReceipt(container);
+  fireEvent.click(await screen.findByText('importBottles.validate.matchButton:1'));
+  fireEvent.click(await screen.findByText('importBottles.review.importButton:1'));
+  fireEvent.click(await screen.findByText('importBottles.done.importMore'));
+
+  chooseReceipt(container);
+  fireEvent.click(await screen.findByText('importBottles.validate.matchButton:1'));
+  fireEvent.click(await screen.findByText('importBottles.review.importButton:1'));
+  await screen.findByText('importBottles.done.importMore');
+
+  const [first, second] = confirmImport.mock.calls.map((call) => call[1]);
+  expect(first.importKey).toMatch(/^[0-9a-f]{32}$/);
+  expect(second.importKey).toMatch(/^[0-9a-f]{32}$/);
+  expect(second.importKey).not.toBe(first.importKey);
 });
 
 it('leaving the page mid-match sends no further batch', async () => {

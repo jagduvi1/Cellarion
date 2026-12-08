@@ -40,17 +40,20 @@ const importSessionSchema = new mongoose.Schema({
   rackConfigs: { type: mongoose.Schema.Types.Mixed, default: {} },
   // Currency applied to bottles whose CSV row has no Currency column.
   defaultCurrency: { type: String, default: 'USD', uppercase: true, trim: true },
-  // Every session is a draft: finishing an import deletes the session rather
-  // than marking it completed, so 'draft' is the only value that ever exists.
+  // 'draft' while it is reviewed; 'importing' once a confirm has claimed it
+  // (services/importConfirmClaim), which takes it off the resume list and
+  // refuses a second confirm. Finishing the import deletes it; a run that died
+  // part-way leaves it 'importing' until the TTL below removes it.
   status: {
     type: String,
-    enum: ['draft'],
+    enum: ['draft', 'importing'],
     default: 'draft',
     index: true
   }
 }, { timestamps: true });
 
-// Auto-purge abandoned draft sessions after 7 days
+// Auto-purge sessions untouched for 7 days: abandoned drafts, and one left
+// 'importing' by a run that died
 importSessionSchema.index({ updatedAt: 1 }, {
   expireAfterSeconds: 7 * 24 * 60 * 60
 });
