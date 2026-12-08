@@ -26,8 +26,8 @@ const connectDB = async () => {
     WineList.syncIndexes().catch(err =>
       console.warn('[db] WineList.syncIndexes failed:', err.message)
     );
-    // ImportSession: the TTL index has no partial filter (every session is a
-    // draft). A database can hold an index on the same key with a
+    // ImportSession: the TTL index has no partial filter (a session of any
+    // status expires). A database can hold an index on the same key with a
     // {status:'draft'} filter (different options); the sync replaces it.
     const ImportSession = require('../models/ImportSession');
     ImportSession.syncIndexes().catch(err =>

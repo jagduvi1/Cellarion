@@ -108,8 +108,8 @@ const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai', 'api'];
  *   that makes a big import burst workable: 500 rows from one CSV are one
  *   `createdVia:'import'` sweep, and a curator can leave them for a batch
  *   session while still clearing the trickle of 'ui' scans. (Grouping by
- *   import session was the alternative; ImportSession is deleted the moment an
- *   import finishes, so there would be nothing left to group by.)
+ *   import session was the alternative; an ImportSession drops its rows the
+ *   moment an import finishes, so there would be nothing left to group by.)
  * @param {'needs_check'|'needs_identity'} [opts.kind] one half of the queue:
  *   the wines taken from a member's own data that wait for a curator's check
  *   (models/WineDefinition.uncheckedIdentity), OLDEST first, because their
