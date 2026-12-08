@@ -24,7 +24,7 @@
 .wall-builder-grid .form-group > span,
 .wall-builder-fields .form-group > span,
 .wall-builder-label {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text-secondary);
 }
 .wall-builder input[type="number"] { width: 6rem; }
@@ -64,7 +64,7 @@
 
 /* How many bottles lie in a box of a wall in use. */
 .wall-builder-count rect { fill: #5A4A2E; }
-.wall-builder-count text { fill: #FFFFFF; font-size: 17px; font-weight: 600; }
+.wall-builder-count text { fill: #FFFFFF; font-size: 17px; /* type-scale: exception: SVG text, in drawing units that scale with the drawing */ font-weight: 600; }
 
 .wall-builder-panel {
   border: 1px solid var(--color-border);
@@ -76,7 +76,7 @@
   background: var(--color-surface);
 }
 .wall-builder-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
-.wall-builder-sub { color: var(--color-text-secondary); font-size: 0.9rem; }
+.wall-builder-sub { font: var(--text-meta); color: var(--color-text-secondary); }
 .wall-builder-used { margin: 0; }
 .wall-builder-section { display: flex; flex-direction: column; gap: 0.4rem; }
 .wall-builder-fields { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
