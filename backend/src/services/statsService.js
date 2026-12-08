@@ -204,6 +204,8 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     }
 
     if (maturityStatus === 'declining' || maturityStatus === 'late') {
+      // No rate for the bottle's currency means no price, not a price of 0.
+      const paid = paidIn(b);
       urgencyArr.push({
         // Bottle id lets API consumers (e.g. the Home Assistant card) act on the
         // item — consume via POST /api/bottles/:id/consume. Optional-chained so a
@@ -218,7 +220,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
         producer:      wd?.producer  || '',
         vintage:       b.vintage     || 'NV',
         type:          statType(wd),
-        price:         b.price ? Math.round((paidIn(b) ?? 0) * 100) / 100 : null,
+        price:         paid != null ? Math.round(paid * 100) / 100 : null,
         status:        maturityStatus,
       });
     }

@@ -27,6 +27,7 @@ jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
 
 const { computeOverview } = require('./statsService');
 const WineVintageProfile = require('../models/WineVintageProfile');
+const { convertCurrency } = require('../utils/exchangeRates');
 
 beforeAll(() => {
   jest.useFakeTimers();
@@ -109,6 +110,22 @@ describe('urgencyLadder bottle id (HA consume support)', () => {
     ]);
     expect(stats.urgencyLadder).toHaveLength(1);
     expect(stats.urgencyLadder[0].id).toBeUndefined();
+  });
+
+  test('a price carries over in the target currency', async () => {
+    const stats = await runOverview([
+      { cellar: 'c1', vintage: '2015', price: 42.5, drinkFrom: 2016, drinkTo: 2020, wineDefinition: { _id: 'wd1' } },
+    ]);
+    expect(stats.urgencyLadder[0].price).toBe(42.5);
+  });
+
+  test('a price with no rate to the target currency is null, not 0', async () => {
+    convertCurrency.mockImplementation(() => null);
+    const stats = await runOverview([
+      { cellar: 'c1', vintage: '2015', price: 300, currency: 'NOK', drinkFrom: 2016, drinkTo: 2020, wineDefinition: { _id: 'wd1' } },
+    ]);
+    convertCurrency.mockImplementation((amt) => amt);
+    expect(stats.urgencyLadder[0].price).toBeNull();
   });
 });
 
