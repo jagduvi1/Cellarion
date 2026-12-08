@@ -5,11 +5,11 @@
  * WHY THIS TEST EXISTS:
  * The statistics group bottles by the day their price converts at, made with
  * $dateToString from the purchase date. A purchase date is typed by a member,
- * and a year such as 20244 is a valid Date that $dateToString refuses: the
- * whole aggregation failed, and the cellar page lost its statistics for every
- * member of that cellar. The mocked route suite only pins the query's shape;
- * this one runs it. Such a bottle converts at today's rate, as utils/priceDay
- * gives it on the other pages.
+ * and a year such as 20244 is a valid Date that $dateToString refuses. Left
+ * unguarded, one such bottle fails the whole aggregation, and the cellar page
+ * loses its statistics for every member of that cellar. The mocked route
+ * suite only pins the query's shape; this one runs it. Such a bottle converts
+ * at today's rate, as utils/priceDay gives it on the other pages.
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_cellarstats`, dropped before and after. Skipped without it.
