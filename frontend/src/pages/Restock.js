@@ -244,7 +244,7 @@ export default function Restock() {
             <div key={alert._id} className="restock-alert-card">
               <div className="restock-alert-card__content">
                 <strong>{alert.wineName}</strong>
-                {alert.wineProducer && <span className="restock-alert-card__producer"> · {alert.wineProducer}</span>}
+                {alert.wineProducer && <span className="restock-alert-card__producer">{DOT}{alert.wineProducer}</span>}
                 {alert.vintage && alert.vintage !== 'NV' && <span className="restock-alert-card__vintage">{alert.wineProducer ? DOT : ' '}{formatVintage(alert.vintage, t)}</span>}
                 <p className="restock-alert-card__message">
                   {t('restock.alertMessage', 'No similar wines left in your cellar. Consider restocking.')}

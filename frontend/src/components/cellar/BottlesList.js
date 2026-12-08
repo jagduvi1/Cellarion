@@ -173,7 +173,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   const ratingScale = user?.preferences?.ratingScale || '5';
   const detailsOf = (list) => cardDetails(list, cardFields, { ratingScale, locale: i18n.language, cardShowsRegion: viewMode !== 'list' })
     .map(d => (d.field === 'purchased' ? t('cellarDetail.cardPurchased', { date: d.text, defaultValue: 'Bought {{date}}' }) : d.text))
-    .join(' · ');
+    .join(DOT);
 
   const toggleGroup = (key) => {
     setExpandedGroups(prev => {

@@ -5,6 +5,7 @@ import { identifyWineByText } from '../api/wines';
 import './WinePicker.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * Wine search picker for journal pairings.
@@ -191,7 +192,7 @@ export default function WinePicker({ value, onChange, placeholder }) {
                   <span className="wine-picker__option-text">
                     <strong>{b.wine.name}</strong>
                     {b.vintage && <span className="wine-picker__vintage"> {formatVintage(b.vintage, t)}</span>}
-                    {b.wine.producer && <span className="wine-picker__producer"> · {b.wine.producer}</span>}
+                    {b.wine.producer && <span className="wine-picker__producer">{DOT}{b.wine.producer}</span>}
                   </span>
                 </button>
               ))}
@@ -208,8 +209,8 @@ export default function WinePicker({ value, onChange, placeholder }) {
                   <span className="wine-picker__option-text">
                     <strong>{b.wine.name}</strong>
                     {b.vintage && <span className="wine-picker__vintage"> {formatVintage(b.vintage, t)}</span>}
-                    {b.wine.producer && <span className="wine-picker__producer"> · {b.wine.producer}</span>}
-                    {b.consumedAt && <span className="wine-picker__producer"> · {formatDate(b.consumedAt)}</span>}
+                    {b.wine.producer && <span className="wine-picker__producer">{DOT}{b.wine.producer}</span>}
+                    {b.consumedAt && <span className="wine-picker__producer">{DOT}{formatDate(b.consumedAt)}</span>}
                   </span>
                 </button>
               ))}
@@ -225,7 +226,7 @@ export default function WinePicker({ value, onChange, placeholder }) {
                   <span className="wine-picker__option-icon">🍷</span>
                   <span className="wine-picker__option-text">
                     <strong>{w.name}</strong>
-                    {w.producer && <span className="wine-picker__producer"> · {w.producer}</span>}
+                    {w.producer && <span className="wine-picker__producer">{DOT}{w.producer}</span>}
                   </span>
                 </button>
               ))}
