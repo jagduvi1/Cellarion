@@ -385,6 +385,8 @@ a:hover {
 .page-header .header-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
   flex-shrink: 0;
 }
@@ -524,6 +526,11 @@ a:hover {
 
   .page-header:has(> .header-actions) {
     flex-direction: row;
+  }
+
+  /* Wrapped action rows align left once the header stacks on a phone. */
+  .page-header .header-actions {
+    justify-content: flex-start;
   }
 
   .page-header .header-actions .btn {
