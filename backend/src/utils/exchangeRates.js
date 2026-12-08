@@ -98,7 +98,9 @@ async function getSnapshotsForDates(dates) {
 async function getRatesForDays(days) {
   const wanted = [...new Set((days || []).filter(Boolean))];
   if (wanted.length === 0) return new Map();
-  const stored = (await ExchangeRateSnapshot.find({}, { date: 1 }).sort({ date: 1 }).lean())
+  // Only the date, without _id: MongoDB answers from the date index alone and
+  // reads no snapshot document (the cellar page asks on every visit).
+  const stored = (await ExchangeRateSnapshot.find({}, { _id: 0, date: 1 }).sort({ date: 1 }).lean())
     .map(s => s.date);
   if (stored.length === 0) return new Map();
 
