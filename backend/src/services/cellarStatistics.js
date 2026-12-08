@@ -7,7 +7,7 @@ const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
-const { getSnapshotsForDates, getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
+const { getRatesForDays, getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
 const { toNormalized, ratingBand } = require('../utils/ratingUtils');
 
 /**
@@ -88,8 +88,10 @@ async function computeCellarStatistics(cellarId, targetCurrency) {
           rating: '$rating',
           ratingScale: '$ratingScale',
           currency: '$currency',
-          // UTC day, as toISOString() gave it; null without a date.
-          priceDay: { $dateToString: { format: '%Y-%m-%d', date: '$priceSetAt' } },
+          // The day the price converts at (utils/priceDay): the purchase
+          // date, else the day the price was set. UTC, as toISOString()
+          // gives it; null without either.
+          priceDay: { $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$purchaseDate', '$priceSetAt'] } } },
         },
         count: { $sum: 1 },
         priceCount: { $sum: { $cond: [priced, 1, 0] } },
@@ -110,17 +112,19 @@ async function computeCellarStatistics(cellarId, targetCurrency) {
       .lean()
     : []).map(w => [String(w._id), w]));
 
-  // Batch-load historical rate snapshots for all priceSetAt dates (one DB query)
+  // The rates for every price day that needs converting (utils/exchangeRates
+  // getRatesForDays: the day's snapshot, else the nearest earlier one).
   let snapshotMap = new Map();
   let todaySnapshot = null;
   if (targetCurrency) {
     const priceDates = [...new Set(
-      groups.filter(g => g.priceCount > 0 && g._id.priceDay).map(g => g._id.priceDay)
+      groups.filter(g => g.priceCount > 0 && g._id.priceDay && (g._id.currency || 'USD') !== targetCurrency)
+        .map(g => g._id.priceDay)
     )];
     if (priceDates.length > 0) {
-      snapshotMap = await getSnapshotsForDates(priceDates);
+      snapshotMap = await getRatesForDays(priceDates);
     }
-    // Fetch today's snapshot as fallback for bottles without priceSetAt
+    // Fetch today's snapshot as fallback for bottles without a price day
     todaySnapshot = await getOrCreateDailySnapshot();
   }
 
@@ -163,8 +167,8 @@ async function computeCellarStatistics(cellarId, targetCurrency) {
       priceCount += g.priceCount;
 
       // Currency-converted total: bottles already in the target currency are
-      // used as-is; others are converted using the historical rate from the
-      // day the price was entered, falling back to today's rates.
+      // used as-is; others are converted at the rate of their price day
+      // (purchase date, else the day the price was set), else today's.
       if (targetCurrency) {
         if (currency === targetCurrency) {
           convertedSum += g.priceSum;

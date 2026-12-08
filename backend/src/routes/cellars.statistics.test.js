@@ -25,7 +25,7 @@ jest.mock('../services/notifications', () => ({ createNotification: jest.fn() })
 jest.mock('../services/cellarTransfer', () => ({ transferCellarOwnership: jest.fn() }));
 jest.mock('../services/mailgun', () => ({ sendCellarInviteEmail: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({
-  getSnapshotsForDates: jest.fn(),
+  getRatesForDays: jest.fn(),
   getOrCreateDailySnapshot: jest.fn(),
   convertCurrency: jest.requireActual('../utils/exchangeRates').convertCurrency,
 }));
@@ -53,7 +53,7 @@ const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
 const WineVintageProfile = require('../models/WineVintageProfile');
-const { getSnapshotsForDates, getOrCreateDailySnapshot } = require('../utils/exchangeRates');
+const { getRatesForDays, getOrCreateDailySnapshot } = require('../utils/exchangeRates');
 const cellarsRouter = require('./cellars');
 
 const USER_ID = '64b000000000000000000001';
@@ -105,7 +105,7 @@ beforeEach(() => {
     return chain;
   });
   getOrCreateDailySnapshot.mockResolvedValue({ rates: { USD: 1, EUR: 0.5, SEK: 10 } });
-  getSnapshotsForDates.mockResolvedValue(new Map([['2026-01-15', { USD: 1, EUR: 0.8, SEK: 11 }]]));
+  getRatesForDays.mockResolvedValue(new Map([['2026-01-15', { USD: 1, EUR: 0.8, SEK: 11 }]]));
 });
 
 function setGroups(groups) {
@@ -125,6 +125,8 @@ test('one grouping query over this cellar\'s active bottles, by what the figures
   expect(String(cellar)).toBe(CELLAR_ID);
   expect(rest).toEqual({ status: { $nin: ['drank', 'gifted', 'sold', 'other', 'ordered'] } });
   expect(Object.keys(pipeline[1].$group._id)).toEqual(['wine', 'vintage', 'rating', 'ratingScale', 'currency', 'priceDay']);
+  // A price converts at its purchase date, else the day it was set.
+  expect(pipeline[1].$group._id.priceDay).toEqual({ $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$purchaseDate', '$priceSetAt'] } } });
   expect(pipeline[2]).toEqual({ $sort: { first: 1 } });
   expect(body.statistics).toMatchObject({ totalBottles: 0, uniqueWines: 0, totalValue: 0, oldestVintage: null, newestVintage: null });
 });
@@ -156,13 +158,22 @@ test('prices: totals and averages over priced bottles; each group converts at it
     group({ wine: WHITE, vintage: '2016' }, 1, { priceCount: 1, priceSum: 10 }), // no currency: USD
   ]);
   const { body: { statistics: s } } = await request(`/api/cellars/${CELLAR_ID}/statistics?currency=SEK`);
-  expect(getSnapshotsForDates).toHaveBeenCalledWith(['2026-01-15']);
+  expect(getRatesForDays).toHaveBeenCalledWith(['2026-01-15']);
   expect(s.totalValue).toBe(350);
   expect(s.averagePrice).toBe(70); // 350 over 5 priced bottles
   // SEK as is (300) + 40 EUR at 2026-01-15 (40 / 0.8 * 11 = 550) + 10 USD today (10 / 1 * 10 = 100)
   expect(s.convertedTotal).toBe(950);
   expect(s.convertedAverage).toBe(190);
   expect(s.convertedCurrency).toBe('SEK');
+});
+
+test('a price already in the target currency asks for no rate', async () => {
+  setGroups([
+    group({ wine: RED, vintage: '2015', currency: 'SEK', priceDay: '2025-05-01' }, 1, { priceCount: 1, priceSum: 200 }),
+  ]);
+  const { body: { statistics: s } } = await request(`/api/cellars/${CELLAR_ID}/statistics?currency=SEK`);
+  expect(getRatesForDays).not.toHaveBeenCalled();
+  expect(s.convertedTotal).toBe(200);
 });
 
 test('a currency with no rate is left out of the converted figures, as before', async () => {

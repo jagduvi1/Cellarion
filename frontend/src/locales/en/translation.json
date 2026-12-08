@@ -3575,7 +3575,7 @@
       "decliningLate": "Declining / Late",
       "pastPrime": "{{count}} declining",
       "atPeak": "{{count}} at peak",
-      "estValue": "Est. Collection Value",
+      "estValue": "What you paid",
       "avgPerBottle": "avg {{price}} / bottle",
       "totalConsumed": "Total Consumed",
       "bottlesDrunk": "Bottles Drunk",

@@ -1,4 +1,5 @@
-const { getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
+const { getOrCreateDailySnapshot, getRatesForDays, convertCurrency } = require('../utils/exchangeRates');
+const { priceDayOf } = require('../utils/priceDay');
 const { toNormalized, bottleRating, RATING_BANDS, emptyBands, ratingBand } = require('../utils/ratingUtils');
 const { classifyMaturity, classifyPersonalWindow, buildProfileMap, resolveWindowForBottle } = require('../utils/maturityUtils');
 
@@ -58,9 +59,23 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     todayRates = snap?.rates || null;
   } catch (_) {}
 
-  const toTarget = (amount, fromCurrency) => {
+  // A price converts at the rate of its day (utils/priceDay: the purchase
+  // date, else the day the price was set), else today's: the same rule as
+  // the cellar overview, so both pages give the same total.
+  let ratesByDay = new Map();
+  const priceDays = [...activeBottles, ...consumedBottles]
+    .filter(b => b.price && (b.currency || 'USD') !== targetCurrency)
+    .map(priceDayOf)
+    .filter(Boolean);
+  if (priceDays.length > 0) {
+    try { ratesByDay = await getRatesForDays(priceDays); } catch (_) {}
+  }
+
+  const toTarget = (amount, fromCurrency, bottle) => {
     if (!amount || !fromCurrency) return null;
-    return convertCurrency(amount, fromCurrency, targetCurrency, todayRates);
+    const day = priceDayOf(bottle);
+    const rates = (day && ratesByDay.get(day)) || todayRates;
+    return convertCurrency(amount, fromCurrency, targetCurrency, rates);
   };
 
   const now = new Date();
@@ -100,7 +115,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     if (wd?._id) uniqueWineIds.add(wd._id.toString());
 
     if (b.price) {
-      const v = toTarget(b.price, b.currency || 'USD');
+      const v = toTarget(b.price, b.currency || 'USD', b);
       if (v != null) { totalValue += v; priceCount++; }
     }
 
@@ -217,7 +232,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
         producer:      wd?.producer  || '',
         vintage:       b.vintage     || 'NV',
         type:          statType(wd),
-        price:         b.price ? Math.round((toTarget(b.price, b.currency || 'USD') ?? 0) * 100) / 100 : null,
+        price:         b.price ? Math.round((toTarget(b.price, b.currency || 'USD', b) ?? 0) * 100) / 100 : null,
         status:        maturityStatus,
       });
     }
@@ -233,13 +248,13 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     cellarMap[cid].count++;
     cellarMap[cid].maturity[maturityKey]++;
     if (b.price) {
-      const v = toTarget(b.price, b.currency || 'USD');
+      const v = toTarget(b.price, b.currency || 'USD', b);
       if (v != null) cellarMap[cid].value += v;
     }
     if (wd?._id) cellarMap[cid].wines.add(wd._id.toString());
 
     if (b.price && wd) {
-      const v = toTarget(b.price, b.currency || 'USD');
+      const v = toTarget(b.price, b.currency || 'USD', b);
       // id + cellarId: same reason as the urgency ladder's — together they
       // address the bottle's page (/cellars/:cellarId/bottles/:id), where the
       // owner sees its rack slot and label photo. Optional-chained so a missing
@@ -321,7 +336,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
 
     if (reason === 'drank' && b.consumedRating && b.price) {
       const type     = statType(b.wineDefinition);
-      const priceCvt = toTarget(b.price, b.currency || 'USD');
+      const priceCvt = toTarget(b.price, b.currency || 'USD', b);
       if (priceCvt && priceCvt > 0) {
         const normCR = toNormalized(b.consumedRating, b.consumedRatingScale || '5');
         if (!jpdByType[type]) jpdByType[type] = { ratingSum: 0, ratingCount: 0, priceSum: 0, priceCount: 0 };
