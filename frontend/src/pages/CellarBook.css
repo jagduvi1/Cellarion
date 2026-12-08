@@ -1,7 +1,7 @@
 /* ── Cellar Book — screen ─────────────────────────────────────────── */
 /* The layout's content area gives the padding, as on the other cellar tabs. */
 .cellar-book {
-  max-width: 860px;
+  max-width: var(--page-width-wide);
   margin: 0 auto;
   color: var(--color-text);
 }
@@ -131,6 +131,9 @@
 /* On screen the 6 nowrap columns exceed a phone's width; scroll the table
    inside its own container so the page body never scrolls sideways. */
 .cb-table-wrap {
+  /* The page is as wide as the other cellar tabs, so the header and tabs
+     line up; the table keeps a reading width, left-aligned like the map. */
+  max-width: var(--page-width-default);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -200,6 +203,7 @@
   }
 
   .cb-table-wrap {
+    max-width: none;
     overflow-x: visible;
   }
 
