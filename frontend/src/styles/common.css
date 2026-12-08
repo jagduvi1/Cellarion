@@ -380,13 +380,15 @@
   text-decoration: none;
   font-weight: 600;
   border-radius: 0 0 var(--radius-sm, 6px) var(--radius-sm, 6px);
-  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.08));
   z-index: 1000;
   transition: transform 0.18s;
 }
 
+/* The shadow comes only with focus: hidden above the top edge, the link's
+   shadow still reached down onto every page. */
 .skip-link:focus {
   transform: translate(-50%, 0);
+  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.08));
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }

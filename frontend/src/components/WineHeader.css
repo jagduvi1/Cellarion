@@ -1,0 +1,153 @@
+/* The shared top of the vintage page and the bottle page (WineHeader.js,
+   early access). The photo box has a fixed size, so the text starts at the
+   same place with a photo, a square label shot and the drawn bottle. Its
+   height is that of the text beside it with a one-line name (120 px on
+   desktop, about 130 on a phone, where the last line wraps), so the photo
+   never makes the top taller. */
+
+.wine-header {
+  margin-bottom: 1rem;
+}
+
+.wine-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wine-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.wine-header-actions .bd-header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.wine-header-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.wine-header-photo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.wine-header-photo--button {
+  cursor: zoom-in;
+  border-radius: var(--radius-sm);
+}
+
+.wine-header-photo--button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Cut-out photos have no background, so the rounding only shows on a photo
+   kept with its own (a label shot). */
+.wine-header-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.wine-header-photo .bottle-placeholder {
+  height: 100%;
+}
+
+.wine-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.wine-header-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.wine-header-title-row h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wine-header-origin {
+  margin: 0.3rem 0 0;
+  font: var(--text-body);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.wine-header-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.wine-header-pills:empty {
+  display: none;
+}
+
+.wine-header-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  margin: 0.5rem 0 0;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.wine-header-skeleton {
+  height: var(--font-size-600);
+  width: 60%;
+  min-width: 8rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+  animation: wine-header-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes wine-header-pulse {
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 0.8; }
+}
+
+@media (max-width: 768px) {
+  .wine-header-main {
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .wine-header-photo {
+    width: 48px;
+    height: 128px;
+  }
+
+  .wine-header-skeleton {
+    height: var(--font-size-500);
+  }
+}
+
+@media print {
+  .wine-header-top { display: none; }
+}

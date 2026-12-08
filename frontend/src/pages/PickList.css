@@ -56,8 +56,8 @@
 }
 
 .pick-lists-index-count {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.9rem;
   white-space: nowrap;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .pick-list-group-title {
-  font-size: 1rem;
+  font: var(--text-title);
   margin: 0 0 0.35rem;
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--color-border);
@@ -215,14 +215,14 @@
 }
 
 .pick-list-state {
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
 
 .pick-list-icon-btn {
   border: none;
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   min-width: 2.75rem;
   min-height: 2.75rem;

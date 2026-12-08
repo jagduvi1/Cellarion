@@ -77,6 +77,16 @@ const FEATURES = Object.freeze([
     defaultState: 'off',
     since: '2026-11-30',
   }),
+  // One shared top for the vintage page and the bottle page
+  // (components/WineHeader): the name and vintage, the origin, the two pills
+  // and a small photo that opens the gallery. The pages load and save the
+  // same with it on or off; the flag only decides which top is drawn.
+  Object.freeze({
+    key: 'wineHeader',
+    title: 'One top for the vintage and bottle pages',
+    defaultState: 'beta',
+    since: '2026-12-07',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

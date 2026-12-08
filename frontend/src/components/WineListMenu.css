@@ -1,3 +1,6 @@
+/* The guest wine list sets its own font (serif or sans, chosen in the
+   editor) on .wlm. Its sizes come from the type scale's steps, not the
+   text roles, since a role would bring the app's font with it. */
 .wlm {
   background: var(--wlm-bg);
   color: var(--wlm-text);
@@ -30,7 +33,7 @@
 
 .wlm-restaurant {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: var(--font-size-600);
   color: var(--wlm-heading);
   letter-spacing: 0.02em;
 }
@@ -38,7 +41,7 @@
 .wlm-tagline {
   margin: 0.25rem 0 0;
   font-style: italic;
-  font-size: 0.95rem;
+  font-size: var(--font-size-300);
   color: var(--wlm-subheading);
 }
 
@@ -52,7 +55,7 @@
 }
 
 .wlm-section-title {
-  font-size: 1.05rem;
+  font-size: var(--font-size-400);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--wlm-accent);
@@ -95,7 +98,7 @@
 }
 
 .wlm-wine-details {
-  font-size: 0.82rem;
+  font-size: var(--font-size-200);
   font-style: italic;
   color: var(--wlm-subheading);
   margin-top: 0.1rem;
@@ -104,7 +107,7 @@
 .wlm-footer {
   margin-top: 2.5rem;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: var(--font-size-100);
   font-style: italic;
   color: var(--wlm-subheading);
 }
@@ -115,7 +118,7 @@
   }
 
   .wlm-restaurant {
-    font-size: 1.45rem;
+    font-size: var(--font-size-500);
   }
 
   .wlm-wine-row {
@@ -146,13 +149,13 @@
 }
 
 .wlm-sub-title-1 {
-  font-size: 0.95rem;
+  font-size: var(--font-size-300);
   letter-spacing: 0.04em;
   padding-left: 0.25rem;
 }
 
 .wlm-sub-title-2 {
-  font-size: 0.85rem;
+  font-size: var(--font-size-200);
   font-style: italic;
   font-weight: 600;
   padding-left: 0.75rem;
@@ -170,7 +173,7 @@
   border: 1px solid var(--wlm-accent);
   border-radius: 999px;
   color: var(--wlm-accent);
-  font-size: 0.68rem;
+  font-size: var(--font-size-100);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
