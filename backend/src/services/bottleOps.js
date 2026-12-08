@@ -16,7 +16,7 @@ const { CONSUMED_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { resolveRating } = require('../utils/ratingUtils');
 const resolveRatingUtil = resolveRating;
 const { stripHtml, isSafeUrl } = require('../utils/sanitize');
-const { parseAndValidateVintage, parseDrinkYear, isRealDay } = require('../utils/validation');
+const { parseAndValidateVintage, parseDrinkYear, parsePurchaseDate } = require('../utils/validation');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
 const { normalizeCurrency, parseCurrency } = require('../config/currencies');
 const { normalizeBarcode } = require('../utils/barcode');
@@ -437,8 +437,7 @@ function validateBottleCommitFields(fields = {}) {
   if (!currencyCheck.ok) return { error: { status: 400, message: currencyCheck.error } };
   // Price and purchase day, refused here before a wine is minted for them
   // rather than by the save: a number of 0 or more, as the Bottle model casts
-  // it; a date in text, whose day exists when it starts with one ("2026-02-31"
-  // would be saved as 3 March, a bare number as a day in 1970).
+  // it; a purchase date as utils/validation parsePurchaseDate takes it.
   const filled = (value) => value !== undefined && value !== null && value !== '';
   if (filled(fields.price)) {
     const amount = typeof fields.price === 'number' || typeof fields.price === 'string' ? Number(fields.price) : NaN;
@@ -446,17 +445,8 @@ function validateBottleCommitFields(fields = {}) {
       return { error: { status: 400, message: 'Price must be a number of 0 or more' } };
     }
   }
-  if (filled(fields.purchaseDate)) {
-    const { purchaseDate } = fields;
-    const dayPart = typeof purchaseDate === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(purchaseDate) : null;
-    const valid = purchaseDate instanceof Date
-      ? !Number.isNaN(purchaseDate.getTime())
-      : typeof purchaseDate === 'string' && !Number.isNaN(new Date(purchaseDate).getTime())
-        && (!dayPart || isRealDay(dayPart[0]));
-    if (!valid) {
-      return { error: { status: 400, message: 'purchaseDate is not a valid date' } };
-    }
-  }
+  const purchaseDay = parsePurchaseDate(fields.purchaseDate);
+  if (!purchaseDay.ok) return { error: { status: 400, message: purchaseDay.error } };
   const {
     vintage, purchaseLocation, purchaseUrl, location,
     notes, occasion, rating, ratingScale, drinkFrom, drinkTo, peakFrom, peakUntil,
@@ -547,6 +537,8 @@ async function addBottle(cellarDoc, wineDoc, fields = {}, req, { via = null } = 
   if (order.error) return order;
   const parsedCurrency = parseCurrency(currency);
   if (!parsedCurrency.ok) return { error: { status: 400, message: parsedCurrency.error } };
+  const purchaseDay = parsePurchaseDate(purchaseDate);
+  if (!purchaseDay.ok) return { error: { status: 400, message: purchaseDay.error } };
 
   const from = parseDrinkYear(drinkFrom, 'drinkFrom');
   if (!from.ok) return { error: { status: 400, message: from.error } };
@@ -871,6 +863,16 @@ async function updateBottleFields(bottle, fields, req, { restoringPrev = false }
       if (!p.ok) return { error: { status: 400, message: p.error } };
       fields.expectedArrival = p.value;
     }
+  }
+
+  // Purchase date: a CHANGED date must be one parsePurchaseDate takes. An
+  // unchanged one is never re-checked (the web form sends the whole form),
+  // so a bottle holding a date the rule would refuse stays editable, and an
+  // undo puts back whatever was there.
+  if (fields.purchaseDate !== undefined && !restoringPrev
+      && normForCompare(fields.purchaseDate) !== normForCompare(bottle.purchaseDate)) {
+    const p = parsePurchaseDate(fields.purchaseDate);
+    if (!p.ok) return { error: { status: 400, message: p.error } };
   }
 
   if (fields.rating === null || fields.rating === '') {

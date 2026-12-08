@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { bulkUpdateBottles } from '../api/bottles';
 import { CURRENCIES } from '../config/currencies';
+import { purchaseDateInputProps } from '../utils/purchaseDate';
 import Modal from './Modal';
 import BulkOutcome from './BulkOutcome';
 
@@ -64,7 +65,8 @@ export default function BulkPurchaseModal({ bottleIds, onClose, onDone }) {
       <form onSubmit={submit} className="bulk-form">
         <label className="form-group">
           <span>{t('addBottle.purchaseDate')}</span>
-          <input type="date" value={form.purchaseDate} onChange={set('purchaseDate')} disabled={submitting} />
+          <input type="date" value={form.purchaseDate} onChange={set('purchaseDate')} disabled={submitting}
+            {...purchaseDateInputProps()} />
         </label>
         <label className="form-group">
           <span>{t('addBottle.purchaseLocation')}</span>

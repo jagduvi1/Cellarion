@@ -136,12 +136,48 @@ function parseSlotPosition(raw) {
 /**
  * True when a YYYY-MM-DD string names a day that exists: "2026-02-30" has the
  * right shape and is no date (a Date would roll it over to 2 March). Used by
- * the MCP add and update tools and the bottle add's pre-mint check
- * (services/bottleOps validateBottleCommitFields).
+ * the MCP add and update tools and by parsePurchaseDate below.
  */
 function isRealDay(day) {
   const d = new Date(`${day}T00:00:00.000Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
 }
 
-module.exports = { isValidId, coerceStringQuery, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, DRINK_YEAR_MIN, DRINK_YEAR_MAX };
+// A purchase date's years: from the oldest vintage the app takes to the end
+// of next year (a bottle ordered for delivery). Twin of frontend
+// utils/purchaseDate, which gives the date fields the same min and max.
+const PURCHASE_YEAR_MIN = MIN_VINTAGE_YEAR;
+const purchaseYearMax = (now = new Date()) => now.getUTCFullYear() + 1;
+
+/**
+ * Whether a purchase date can be saved: empty (no date), a Date, or a date in
+ * text whose YYYY-MM-DD day exists when it starts with one ("2026-02-31"
+ * would be saved as 3 March), in the years PURCHASE_YEAR_MIN to next year. A
+ * typed "20244" year is refused here; MongoDB cannot even format it. A bare
+ * number is refused too: it would be read as milliseconds since 1970.
+ * Callers: services/bottleOps (validateBottleCommitFields, addBottle,
+ * updateBottleFields: REST add/update/bulk, the token add, MCP add/update).
+ * Returns { ok: true } or { ok: false, error }.
+ */
+function parsePurchaseDate(raw, { now = new Date() } = {}) {
+  if (raw === undefined || raw === null || raw === '') return { ok: true };
+  let date = null;
+  if (raw instanceof Date) {
+    date = raw;
+  } else if (typeof raw === 'string') {
+    const dayPart = /^\d{4}-\d{2}-\d{2}/.exec(raw);
+    if (!dayPart || isRealDay(dayPart[0])) date = new Date(raw);
+  }
+  if (!date || Number.isNaN(date.getTime())) return { ok: false, error: 'purchaseDate is not a valid date' };
+  const year = date.getUTCFullYear();
+  const max = purchaseYearMax(now);
+  if (year < PURCHASE_YEAR_MIN || year > max) {
+    return { ok: false, error: `purchaseDate ${year} is out of range (${PURCHASE_YEAR_MIN}–${max})` };
+  }
+  return { ok: true };
+}
+
+module.exports = {
+  isValidId, coerceStringQuery, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, parsePurchaseDate,
+  DRINK_YEAR_MIN, DRINK_YEAR_MAX,
+};
