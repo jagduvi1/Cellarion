@@ -372,6 +372,7 @@ a:hover {
 /* ── Page header ── */
 .page-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 1.5rem;
@@ -388,7 +389,10 @@ a:hover {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
-  flex-shrink: 0;
+  /* Grow beside the title, but allowed to shrink below max-content so the buttons
+     wrap instead of overflowing (flex-shrink: 0 kept them clipped). */
+  flex: 1;
+  min-width: 0;
 }
 
 /* A header with its own actions keeps them beside the title, on a phone
