@@ -125,8 +125,17 @@ test('one grouping query over this cellar\'s active bottles, by what the figures
   expect(String(cellar)).toBe(CELLAR_ID);
   expect(rest).toEqual({ status: { $nin: ['drank', 'gifted', 'sold', 'other', 'ordered'] } });
   expect(Object.keys(pipeline[1].$group._id)).toEqual(['wine', 'vintage', 'rating', 'ratingScale', 'currency', 'priceDay']);
-  // A price converts at its purchase date, else the day it was set.
-  expect(pipeline[1].$group._id.priceDay).toEqual({ $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$purchaseDate', '$priceSetAt'] } } });
+  // A price converts at its purchase date, else the day it was set, when
+  // $dateToString can format it (services/cellarStatistics.mongo.test.js
+  // runs this on a real MongoDB).
+  const priceDate = { $ifNull: ['$purchaseDate', '$priceSetAt'] };
+  expect(pipeline[1].$group._id.priceDay).toEqual({
+    $cond: [
+      { $and: [{ $gte: [priceDate, new Date('0000-01-01T00:00:00.000Z')] }, { $lte: [priceDate, new Date('9999-12-31T23:59:59.999Z')] }] },
+      { $dateToString: { format: '%Y-%m-%d', date: priceDate } },
+      null,
+    ],
+  });
   expect(pipeline[2]).toEqual({ $sort: { first: 1 } });
   expect(body.statistics).toMatchObject({ totalBottles: 0, uniqueWines: 0, totalValue: 0, oldestVintage: null, newestVintage: null });
 });

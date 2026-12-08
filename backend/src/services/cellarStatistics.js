@@ -9,6 +9,7 @@ const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
 const { getRatesForDays, getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
 const { toNormalized, ratingBand } = require('../utils/ratingUtils');
+const { PRICE_DAY_MIN, PRICE_DAY_MAX } = require('../utils/priceDay');
 
 /**
  * How many of a cellar's active bottles are at each maturity stage, with the
@@ -78,6 +79,18 @@ async function computeCellarStatistics(cellarId, targetCurrency) {
   // one cent the other way. Groups come in the order of their first bottle,
   // so the maps list their keys in a stable order.
   const priced = { $ne: [{ $ifNull: ['$price', 0] }, 0] };
+  // The day the price converts at (utils/priceDay): the purchase date, else
+  // the day the price was set. UTC, as toISOString() gives it; null without
+  // either, or for a date $dateToString cannot format — one such bottle
+  // would otherwise fail the whole query.
+  const priceDate = { $ifNull: ['$purchaseDate', '$priceSetAt'] };
+  const priceDay = {
+    $cond: [
+      { $and: [{ $gte: [priceDate, PRICE_DAY_MIN] }, { $lte: [priceDate, PRICE_DAY_MAX] }] },
+      { $dateToString: { format: '%Y-%m-%d', date: priceDate } },
+      null,
+    ],
+  };
   const groups = await Bottle.aggregate([
     { $match: { cellar: cellarId, status: { $nin: NOT_IN_CELLAR_STATUSES } } },
     {
@@ -88,10 +101,7 @@ async function computeCellarStatistics(cellarId, targetCurrency) {
           rating: '$rating',
           ratingScale: '$ratingScale',
           currency: '$currency',
-          // The day the price converts at (utils/priceDay): the purchase
-          // date, else the day the price was set. UTC, as toISOString()
-          // gives it; null without either.
-          priceDay: { $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$purchaseDate', '$priceSetAt'] } } },
+          priceDay,
         },
         count: { $sum: 1 },
         priceCount: { $sum: { $cond: [priced, 1, 0] } },
