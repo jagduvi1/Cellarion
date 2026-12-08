@@ -15,4 +15,12 @@ describe('priceDayOf', () => {
     expect(priceDayOf(null)).toBeNull();
     expect(priceDayOf({ purchaseDate: 'not a date' })).toBeNull();
   });
+
+  test('a year outside 0000–9999 gives no day, like the statistics grouping', () => {
+    const year = (y) => { const d = new Date(0); d.setUTCFullYear(y, 2, 1); return d; };
+    expect(priceDayOf({ purchaseDate: year(20244), priceSetAt: new Date('2026-01-15T10:00:00Z') })).toBeNull();
+    expect(priceDayOf({ purchaseDate: year(-1) })).toBeNull();
+    expect(priceDayOf({ purchaseDate: year(9999) })).toBe('9999-03-01');
+    expect(priceDayOf({ purchaseDate: year(0) })).toBe('0000-03-01');
+  });
 });
