@@ -10,6 +10,7 @@ import { BOTTLE_SIZES, bottleSizeLabel, normalizeBottleSize } from '../../config
 import RatingInput from '../RatingInput';
 import { isOnOrder, toMonthInput } from '../../utils/onOrder';
 import { parseVintageInput, vintageInputProps } from '../../utils/vintage';
+import { purchaseDateInputProps } from '../../utils/purchaseDate';
 import { useContributionReviewed } from '../../utils/contributionReview';
 
 const ImageUpload = lazy(() => import('../ImageUpload'));
@@ -213,7 +214,8 @@ function EditForm({ bottle, onSaved, onCancel, onImageUploaded, lotSiblingIds = 
 
         <div className="form-group">
           <label>{t('addBottle.purchaseDate')}</label>
-          <input type="date" value={form.purchaseDate} onChange={set('purchaseDate')} />
+          <input type="date" value={form.purchaseDate} onChange={set('purchaseDate')}
+            {...purchaseDateInputProps(toInputDate(bottle.purchaseDate))} />
         </div>
 
         {isOnOrder(bottle) && (

@@ -232,6 +232,18 @@ describe('addBottle (real execution)', () => {
     }
   });
 
+  test('a purchase date outside 1900 to next year is refused before the mint and on the add', async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    for (const purchaseDate of ['20244-03-01', '1899-06-01', `${nextYear + 1}-01-01`]) {
+      expect(validateBottleCommitFields({ purchaseDate }).error.message).toMatch(/^purchaseDate \d+ is out of range/);
+      const res = await addBottle(CELLAR, WINE, { purchaseDate }, REQ);
+      expect(res.error.status).toBe(400);
+      expect(res.error.message).toMatch(/^purchaseDate \d+ is out of range/);
+    }
+    // An order for delivery next year is a date the app takes.
+    expect((await addBottle(CELLAR, WINE, { purchaseDate: `${nextYear}-03-01` }, REQ)).error).toBeUndefined();
+  });
+
   test('a scanned barcode is stored in its canonical form; a bad one never refuses the add', async () => {
     expect((await addBottle(CELLAR, WINE, { barcode: '036000291452' }, REQ)).bottle.barcode).toBe('0036000291452'); // UPC-A → EAN-13
     const misread = await addBottle(CELLAR, WINE, { barcode: '4006381333932' }, REQ); // wrong check digit
@@ -462,6 +474,37 @@ describe('updateBottleFields (real execution)', () => {
     const res = await updateBottleFields(b, { purchaseDate: '2026-05-01' }, REQ);
     expect(res.changes).toEqual({});
     expect(b.save).not.toHaveBeenCalled();
+  });
+
+  test('purchaseDate: a CHANGE to a date outside 1900 to next year is refused', async () => {
+    const b = liveBottle({ purchaseDate: new Date('2024-03-01T00:00:00Z') });
+    for (const purchaseDate of ['20244-03-01', '1899-06-01', '2026-02-31']) {
+      const res = await updateBottleFields(b, { purchaseDate }, REQ);
+      expect([purchaseDate, res.error && res.error.status]).toEqual([purchaseDate, 400]);
+    }
+    expect(b.purchaseDate).toEqual(new Date('2024-03-01T00:00:00Z'));
+    expect(b.save).not.toHaveBeenCalled();
+  });
+
+  test('purchaseDate: a stored date outside the years never blocks saving the rest of the form', async () => {
+    // The edit form sends every field back, the old date included.
+    const old = liveBottle({ purchaseDate: new Date('1850-05-01T00:00:00Z') });
+    let res = await updateBottleFields(old, { purchaseDate: '1850-05-01', notes: 'kept' }, REQ);
+    expect(res.error).toBeUndefined();
+    expect(old.notes).toBe('kept');
+    // A five-digit year comes back from the form as the same cut-off text.
+    const typo = liveBottle({ purchaseDate: new Date('+020244-03-01T00:00:00Z') });
+    res = await updateBottleFields(typo, { purchaseDate: '+020244-03', notes: 'kept' }, REQ);
+    expect(res.error).toBeUndefined();
+    expect(typo.notes).toBe('kept');
+  });
+
+  test('purchaseDate: an undo (restoringPrev) puts back a previous date the rule would refuse', async () => {
+    const b = liveBottle({ purchaseDate: new Date('2024-03-01T00:00:00Z') });
+    const res = await updateBottleFields(b, { purchaseDate: '1850-05-01' }, REQ, { restoringPrev: true });
+    expect(res.error).toBeUndefined();
+    expect(new Date(b.purchaseDate).toISOString().slice(0, 10)).toBe('1850-05-01');
+    expect(res.changes).toHaveProperty('purchaseDate');
   });
 
   test('a full-form re-send with no real edits does NOT move priceSetAt (the FX-anchor drift fix)', async () => {

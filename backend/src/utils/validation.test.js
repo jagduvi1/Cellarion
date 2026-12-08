@@ -166,3 +166,37 @@ describe('parseSlotPosition', () => {
     }
   });
 });
+
+describe('parsePurchaseDate', () => {
+  const { parsePurchaseDate } = require('./validation');
+  const NOW = new Date('2026-12-08T12:00:00Z');
+  const parse = (raw) => parsePurchaseDate(raw, { now: NOW });
+
+  it('takes no date at all', () => {
+    for (const raw of [undefined, null, '']) expect(parse(raw)).toEqual({ ok: true });
+  });
+
+  it('takes a real day, with or without a time, and a Date', () => {
+    for (const raw of ['2026-11-20', '2026-11-20T10:00:00Z', '1900-01-01', '2027-12-31', new Date('2024-03-01')]) {
+      expect([raw, parse(raw)]).toEqual([raw, { ok: true }]);
+    }
+  });
+
+  it('refuses a year before 1900 or after next year', () => {
+    expect(parse('1899-12-31')).toEqual({ ok: false, error: 'purchaseDate 1899 is out of range (1900–2027)' });
+    expect(parse('2028-01-01')).toEqual({ ok: false, error: 'purchaseDate 2028 is out of range (1900–2027)' });
+    expect(parse(new Date('2203-01-01')).ok).toBe(false);
+  });
+
+  it('refuses a five-digit year, which MongoDB cannot even format', () => {
+    for (const raw of ['20244-03-01', '+020244-03-01']) {
+      expect([raw, parse(raw)]).toEqual([raw, { ok: false, error: 'purchaseDate 20244 is out of range (1900–2027)' }]);
+    }
+  });
+
+  it('refuses a day that does not exist, a bare number and other shapes', () => {
+    for (const raw of ['2026-02-31', '2026-02-31T10:00:00Z', 'yesterday', 20261120, {}, [], new Date('nope')]) {
+      expect([raw, parse(raw)]).toEqual([raw, { ok: false, error: 'purchaseDate is not a valid date' }]);
+    }
+  });
+});

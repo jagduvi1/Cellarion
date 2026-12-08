@@ -24,11 +24,11 @@ import LabelCameraModal from '../components/addBottle/LabelCameraModal';
 import ScanLabelButtons from '../components/ScanLabelButtons';
 import AddBottleDialogs from '../components/addBottle/AddBottleDialogs';
 import { backLabel } from '../utils/backLabel';
-import { useBackToClose } from '../utils/useBackToClose';
+import { useBackToClose, afterPopupEntryGone, isOnPopupEntry } from '../utils/useBackToClose';
 import { bottleNoticeName } from '../components/BottleUndoNotice';
 import { handOverBack } from '../hooks/useHandedOverState';
-import { afterPopupEntryGone, isOnPopupEntry } from '../utils/useBackToClose';
 import { parseVintageInput } from '../utils/vintage';
+import { purchaseDateInputProps } from '../utils/purchaseDate';
 
 // How this device last started adding a bottle: 'camera' (the label photo, the
 // default) or 'search' (typing the name). Per device on purpose — the same
@@ -1628,7 +1628,7 @@ function AddBottle() {
                   <div className="form-group">
                     <label>{t('addBottle.purchaseDate')}</label>
                     <input
-                      type="date"
+                      type="date" {...purchaseDateInputProps()}
                       value={bottleData.purchaseDate}
                       onChange={(e) => setBottleData({ ...bottleData, purchaseDate: e.target.value })}
                     />
