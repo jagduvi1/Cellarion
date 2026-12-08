@@ -1,4 +1,4 @@
-.stats-card {
+.share-card {
   position: relative;
   width: 400px;
   padding: 2rem 1.75rem;
@@ -10,14 +10,14 @@
 }
 
 /* Decorative background circles */
-.stats-card__bg-circle {
+.share-card__bg-circle {
   position: absolute;
   border-radius: 50%;
   opacity: 0.06;
   pointer-events: none;
 }
 
-.stats-card__bg-circle--1 {
+.share-card__bg-circle--1 {
   width: 300px;
   height: 300px;
   background: #7B9E88;
@@ -25,7 +25,7 @@
   right: -80px;
 }
 
-.stats-card__bg-circle--2 {
+.share-card__bg-circle--2 {
   width: 200px;
   height: 200px;
   background: #D4A373;
@@ -34,7 +34,7 @@
 }
 
 /* Header */
-.stats-card__header {
+.share-card__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -43,7 +43,7 @@
   z-index: 1;
 }
 
-.stats-card__brand {
+.share-card__brand {
   font: var(--text-ui);
   display: flex;
   align-items: center;
@@ -53,20 +53,20 @@
   letter-spacing: 0.03em;
 }
 
-.stats-card__user {
+.share-card__user {
   font: var(--text-meta);
   color: rgba(255,255,255,0.5);
 }
 
 /* Hero */
-.stats-card__hero {
+.share-card__hero {
   text-align: center;
   margin-bottom: 1.75rem;
   position: relative;
   z-index: 1;
 }
 
-.stats-card__hero-number {
+.share-card__hero-number {
   display: block;
   font-size: 4rem; /* type-scale: exception: display number */
   font-weight: 600;
@@ -78,7 +78,7 @@
   background-clip: text;
 }
 
-.stats-card__hero-label {
+.share-card__hero-label {
   font: var(--text-label);
   display: block;
   color: rgba(255,255,255,0.5);
@@ -88,7 +88,7 @@
 }
 
 /* Metrics grid */
-.stats-card__grid {
+.share-card__grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
@@ -97,20 +97,20 @@
   z-index: 1;
 }
 
-.stats-card__stat {
+.share-card__stat {
   text-align: center;
   padding: 0.6rem;
   background: rgba(255,255,255,0.06);
   border-radius: 10px;
 }
 
-.stats-card__stat-value {
+.share-card__stat-value {
   font: var(--text-h2);
   font-family: var(--font-body);
   display: block;
 }
 
-.stats-card__stat-label {
+.share-card__stat-label {
   font: var(--text-label);
   display: block;
   color: rgba(255,255,255,0.45);
@@ -120,7 +120,7 @@
 }
 
 /* Value */
-.stats-card__value {
+.share-card__value {
   text-align: center;
   margin-bottom: 1.5rem;
   padding: 0.75rem;
@@ -131,14 +131,14 @@
   z-index: 1;
 }
 
-.stats-card__value-amount {
+.share-card__value-amount {
   font: var(--text-h2);
   font-family: var(--font-body);
   display: block;
   color: #D4A373;
 }
 
-.stats-card__value-label {
+.share-card__value-label {
   font: var(--text-label);
   display: block;
   color: rgba(212, 163, 115, 0.6);
@@ -148,7 +148,7 @@
 }
 
 /* Wine type bars */
-.stats-card__types {
+.share-card__types {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -157,35 +157,35 @@
   z-index: 1;
 }
 
-.stats-card__type-row {
+.share-card__type-row {
   font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.stats-card__type-dot {
+.share-card__type-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
-.stats-card__type-dot--red { background: #8B2252; }
-.stats-card__type-dot--white { background: #D4A373; }
-.stats-card__type-dot--rosé { background: #E8A0BF; }
-.stats-card__type-dot--sparkling { background: #FFD700; }
-.stats-card__type-dot--dessert { background: #C68E17; }
-.stats-card__type-dot--fortified { background: #6B3A2A; }
+.share-card__type-dot--red { background: #8B2252; }
+.share-card__type-dot--white { background: #D4A373; }
+.share-card__type-dot--rosé { background: #E8A0BF; }
+.share-card__type-dot--sparkling { background: #FFD700; }
+.share-card__type-dot--dessert { background: #C68E17; }
+.share-card__type-dot--fortified { background: #6B3A2A; }
 
-.stats-card__type-name {
+.share-card__type-name {
   width: 65px;
   flex-shrink: 0;
   color: rgba(255,255,255,0.7);
   text-transform: capitalize;
 }
 
-.stats-card__type-bar-bg {
+.share-card__type-bar-bg {
   flex: 1;
   height: 6px;
   background: rgba(255,255,255,0.08);
@@ -193,20 +193,20 @@
   overflow: hidden;
 }
 
-.stats-card__type-bar {
+.share-card__type-bar {
   height: 100%;
   border-radius: 3px;
   transition: width 0.3s ease;
 }
 
-.stats-card__type-bar--red { background: #8B2252; }
-.stats-card__type-bar--white { background: #D4A373; }
-.stats-card__type-bar--rosé { background: #E8A0BF; }
-.stats-card__type-bar--sparkling { background: #FFD700; }
-.stats-card__type-bar--dessert { background: #C68E17; }
-.stats-card__type-bar--fortified { background: #6B3A2A; }
+.share-card__type-bar--red { background: #8B2252; }
+.share-card__type-bar--white { background: #D4A373; }
+.share-card__type-bar--rosé { background: #E8A0BF; }
+.share-card__type-bar--sparkling { background: #FFD700; }
+.share-card__type-bar--dessert { background: #C68E17; }
+.share-card__type-bar--fortified { background: #6B3A2A; }
 
-.stats-card__type-count {
+.share-card__type-count {
   font: var(--text-badge);
   width: 28px;
   text-align: right;
@@ -214,7 +214,7 @@
 }
 
 /* Highlights */
-.stats-card__highlights {
+.share-card__highlights {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
@@ -223,14 +223,14 @@
   z-index: 1;
 }
 
-.stats-card__highlight {
+.share-card__highlight {
   padding: 0.5rem 0.6rem;
   background: rgba(255,255,255,0.04);
   border-radius: 8px;
   border-left: 2px solid #7B9E88;
 }
 
-.stats-card__highlight-label {
+.share-card__highlight-label {
   font: var(--text-label);
   display: block;
   color: rgba(255,255,255,0.35);
@@ -238,7 +238,7 @@
   letter-spacing: 0.06em;
 }
 
-.stats-card__highlight-value {
+.share-card__highlight-value {
   font: var(--text-ui);
   display: block;
   font-weight: 600;
@@ -250,7 +250,7 @@
 }
 
 /* Footer */
-.stats-card__footer {
+.share-card__footer {
   font: var(--text-caption);
   text-align: center;
   color: rgba(255,255,255,0.25);
@@ -261,12 +261,12 @@
 
 /* Responsive: on very narrow screens, allow the card to shrink */
 @media (max-width: 440px) {
-  .stats-card {
+  .share-card {
     width: 100%;
     padding: 1.5rem 1.25rem;
   }
 
-  .stats-card__hero-number {
+  .share-card__hero-number {
     font-size: 3rem; /* type-scale: exception: display number */
   }
 }
