@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 // The shared top of the vintage and bottle pages (early access, flag
@@ -33,6 +33,8 @@ vi.mock('../utils/collapsedBlocks', () => ({
 let flagOn = true;
 vi.mock('../utils/featureFlags', () => ({ useFeature: (key) => key === 'wineHeader' && flagOn }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
+let reviewed = true;
+vi.mock('../utils/contributionReview', () => ({ useContributionReviewed: () => reviewed }));
 
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
@@ -62,7 +64,7 @@ const renderPage = () => render(
   </MemoryRouter>,
 );
 
-afterEach(() => { flagOn = true; });
+afterEach(() => { flagOn = true; reviewed = true; });
 
 test('the wine first: name and vintage, producer · region · country, the two pills, the slot and the vintage link', async () => {
   setup();
@@ -94,6 +96,26 @@ test('a photo opens the gallery in a window; "Add a photo" is in the ⋮ menu', 
   fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
   fireEvent.click(screen.getAllByRole('menuitem', { name: /bottleDetail\.contributePhotoAction/ })[0]);
   expect(await screen.findByTestId('upload')).toHaveTextContent('b1:w1');
+});
+
+test('"Add a photo" says who will see the photo, as the other uploads do', async () => {
+  const openAddPhoto = async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
+    fireEvent.click(screen.getAllByRole('menuitem', { name: /bottleDetail\.contributePhotoAction/ })[0]);
+    return within(await screen.findByRole('dialog'));
+  };
+  setup();
+  expect((await openAddPhoto()).getByText('bottleDetail.imageNotice')).toBeInTheDocument();
+  cleanup();
+
+  // On a server whose admin turned review off, the photo is public at once.
+  reviewed = false;
+  setup();
+  const dialog = await openAddPhoto();
+  expect(dialog.getByText('bottleDetail.imageNoticeUnreviewed')).toBeInTheDocument();
+  expect(dialog.queryByText('bottleDetail.imageNotice')).toBeNull();
 });
 
 test('a wine whose producer is not confirmed yet says so in the origin line', async () => {
