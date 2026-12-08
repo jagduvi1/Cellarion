@@ -427,7 +427,10 @@
 }
 
 .wle-stats-summary .stat-card h2 {
+  /* A large number: the h2 size, in Inter with tabular figures. */
   font: var(--text-h2);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   margin: 0 0 0.25rem;
   color: var(--color-primary);
 }

@@ -338,7 +338,9 @@
 /* Beside the card's buttons, as in the compact bottle card: the ui step
    keeps most names on one line. */
 .history-bottle-info h3 {
-  /* Keeps the heading font of the global h3, one step smaller. */
+  /* A wine name in a card: Inter, like the bottle card, one step
+     smaller than the global h3. */
+  font-family: var(--font-body);
   margin: 0 0 0.15rem 0;
   font-size: var(--font-size-300);
   color: var(--color-text);

@@ -186,8 +186,9 @@ a.cvb-summary-item:hover {
   min-width: 0;
 }
 
+/* A wine name in a list: Inter, like the bottle card. */
 .cvb-wine-name {
-  font-family: var(--font-heading);
+  font-family: var(--font-body);
   font-size: var(--font-size-400);
   font-weight: 600;
   overflow-wrap: anywhere;

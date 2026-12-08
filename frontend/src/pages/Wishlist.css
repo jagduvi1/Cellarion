@@ -189,6 +189,7 @@
 
 .wishlist-item-name {
   margin: 0;
+  font-family: var(--font-body);  /* a wine name in a card */
   font-size: 0.95rem;
   color: var(--color-text);
   white-space: nowrap;
