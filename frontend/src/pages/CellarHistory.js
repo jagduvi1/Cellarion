@@ -617,7 +617,8 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
   return (
     <div className={`history-bottle-card ${bottle.consumedReason || bottle.status}`}>
       {/* Stretched link: keeps the whole card an openable anchor while the
-          wishlist button lives beside it (no <button> nested inside an <a>). */}
+          buttons at its foot stay real, separate controls (no <button>
+          nested inside an <a>). */}
       <Link
         to={`/cellars/${linkCellarId}/bottles/${bottle._id}`}
         state={{ fromHistory: true }}
@@ -630,10 +631,10 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
         <div className="history-bottle-info">
           <h3>{wine?.name || t('common.unknownWine')}</h3>
           <p className="history-producer">{wine?.producer}</p>
-          <div className="history-meta">
+          <div className="history-meta dot-list">
             <span>{t('history.vintageLabel')} {formatVintage(bottle.vintage, t)}</span>
-            {consumedDate && <span>· {consumedDate}</span>}
-            {bottle.price && <span>· {t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
+            {consumedDate && <span>{consumedDate}</span>}
+            {bottle.price && <span>{t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
           </div>
           {cellarBadge && (
             <span className="history-cellar-badge">
@@ -646,14 +647,31 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
             </span>
           )}
         </div>
-        <div className="history-bottle-main-right">
-          {/* The vintage page stays reachable after the last bottle is drunk:
-              from here, not only from the cellar
-              list's group, which is gone by then. */}
+        <svg className="history-bottle-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+
+      {/* Consumption details */}
+      <div className="history-bottle-details">
+        {bottle.consumedRating && (
+          <div className="history-rating">
+            <RatingDisplay value={bottle.consumedRating} scale={bottle.consumedRatingScale || '5'} preferredScale={user?.preferences?.ratingScale} />
+            <span className="rating-label">{t('history.atConsumption')}</span>
+          </div>
+        )}
+        {bottle.consumedNote && (
+          <p className="history-note">"{bottle.consumedNote}"</p>
+        )}
+      </div>
+
+      {/* The card's actions, above the stretched link: on one row at the
+          card's foot on a phone, beside the name on a wider screen. The
+          vintage page stays reachable after the last bottle is drunk. */}
+      {(wine?._id || onAddAgain) && (
+        <div className="history-card-actions">
           {wine?._id && (
             <Link
               to={`/cellars/${linkCellarId}/vintages/${wine._id}/${encodeURIComponent(bottle.vintage || 'NV')}`}
-              className="history-vintage-link"
+              className="history-card-btn"
               onClick={(e) => e.stopPropagation()}
             >
               {t('history.vintagePage', 'Vintage page')}
@@ -665,7 +683,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
           {onAddAgain && (
             <button
               type="button"
-              className="history-card-btn"
+              className="history-card-btn history-add-again-btn"
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddAgain(bottle); }}
               title={t('bottleDetail.addAgainHint', 'Bought it again? Add new bottles of this wine and vintage to the cellar.')}
               aria-label={t('bottleDetail.addAgain', 'Add again')}
@@ -690,23 +708,10 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
               <span className="history-add-wishlist-label">{wishLabel}</span>
             </button>
           )}
-          <svg className="history-bottle-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
-      </div>
-
-      {/* Consumption details */}
-      <div className="history-bottle-details">
-        {bottle.consumedRating && (
-          <div className="history-rating">
-            <RatingDisplay value={bottle.consumedRating} scale={bottle.consumedRatingScale || '5'} preferredScale={user?.preferences?.ratingScale} />
-            <span className="rating-label">{t('history.atConsumption')}</span>
-          </div>
-        )}
-        {bottle.consumedNote && (
-          <p className="history-note">"{bottle.consumedNote}"</p>
-        )}
-      </div>
-
+      )}
+      {/* Move back, for two days after the bottle was taken out: a row of
+          its own, so the actions above keep to one line on a phone. */}
       {canRestore && (
         <div className="history-restore-row">
           <button type="button" className="history-card-btn" onClick={handleRestore} disabled={restoreBusy}>
