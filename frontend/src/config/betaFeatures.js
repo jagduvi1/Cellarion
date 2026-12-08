@@ -31,6 +31,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.cellarLights.description', 'LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.'),
         where: t('earlyAccess.features.cellarLights.where', 'In Settings, under AI & connections: Light controllers. Then on a cellar\'s Racks page, in a rack\'s tools (⋮): Set up lights. A bottle\'s page has Show in cellar in its ⋮ menu, and the Racks page and a cellar\'s bottle list have a Show on lights switch.'),
       };
+    case 'wineHeader':
+      return {
+        name: t('earlyAccess.features.wineHeader.name', 'One top for the vintage and bottle pages'),
+        description: t('earlyAccess.features.wineHeader.description', 'The wine first: its name and vintage, who made it and where, and a small photo you can tap to see them all. The vintage page and a bottle\'s page show it the same way, so the tasting profile is closer to the top on a phone.'),
+        where: t('earlyAccess.features.wineHeader.where', 'At the top of a vintage\'s page and a bottle\'s page. Add a photo is in the ⋮ menu.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }
