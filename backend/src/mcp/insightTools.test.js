@@ -35,6 +35,7 @@ jest.mock('../services/statsService', () => ({ computeOverview: jest.fn(), build
 jest.mock('../services/valuation', () => ({ resolveReplacementForBottles: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({
   getOrCreateDailySnapshot: jest.fn(async () => ({ rates: {} })),
+  getRatesForDays: jest.fn(async () => new Map()),
   convertCurrency: jest.fn((amount) => amount), // 1:1 world — currency math is unit-tested elsewhere
 }));
 jest.mock('../services/bottleOps', () => ({
@@ -110,6 +111,7 @@ beforeEach(() => {
   WishlistItem.find.mockReturnValue(chain([]));
   const fx = require('../utils/exchangeRates');
   fx.getOrCreateDailySnapshot.mockResolvedValue({ rates: {} });
+  fx.getRatesForDays.mockResolvedValue(new Map());
   fx.convertCurrency.mockImplementation((amount) => amount);
 });
 
@@ -254,6 +256,26 @@ describe('value_report', () => {
     expect(data.value_at_risk.total).toBe(80);
     expect(data.value_at_risk.bottles).toHaveLength(1);
     expect(data.value_at_risk.bottles[0].status).toBe('declining');
+  });
+
+  test("what was paid converts at the rate of its purchase day, a market estimate at today's", async () => {
+    const fx = require('../utils/exchangeRates');
+    fx.convertCurrency.mockImplementation(jest.requireActual('../utils/exchangeRates').convertCurrency);
+    fx.getOrCreateDailySnapshot.mockResolvedValue({ rates: { USD: 1, EUR: 0.5, SEK: 10 } }); // today: 20 SEK a euro
+    fx.getRatesForDays.mockResolvedValue(new Map([['2025-03-04', { USD: 1, EUR: 0.5, SEK: 5 }]])); // then: 10
+    const bought = new Date('2025-03-04T00:00:00Z');
+    const kept = mkBottle({ price: 100, currency: 'SEK', purchaseDate: bought });
+    const drunk = mkBottle({ status: 'drank', price: 50, currency: 'SEK', purchaseDate: bought, consumedAt: new Date() });
+    wirePortfolio({ active: [kept], consumed: [drunk] });
+    valuation.resolveReplacementForBottles.mockResolvedValue(new Map([
+      [String(kept._id), { amount: 300, currency: 'SEK', source: 'secondary' }],
+    ]));
+    const { data } = parse(await tool('value_report').handler({}, ctxFor(oid('d'))));
+    expect(fx.getRatesForDays).toHaveBeenCalledTimes(1);
+    expect(data.cost_basis.total).toBe(10); // 100 SEK at the purchase day's 10 a euro
+    expect(data.consumed_this_year.cost).toBe(5); // 50 SEK, the same day
+    expect(data.replacement.total).toBe(15); // 300 SEK at today's 20 a euro
+    expect(data.unrealized_gain).toBe(5);
   });
 
   test('trend condenses the year of snapshots to first/latest sums', async () => {
