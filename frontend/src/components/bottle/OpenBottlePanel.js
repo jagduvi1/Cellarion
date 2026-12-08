@@ -8,6 +8,8 @@ import {
 import './OpenBottlePanel.css';
 import { formatDate } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
+import { Wine } from 'lucide-react';
+import Icon from '../Icon';
 
 /**
  * Status card for an opened (Coravin'd / preserved) bottle: remaining volume
@@ -64,7 +66,7 @@ export default function OpenBottlePanel({ bottle, canEdit, onBottleChange, onFin
     <div className={`open-bottle-panel open-bottle-panel--${status}`}>
       <div className="obp-header">
         <span className="obp-title">
-          🍷 {t('openBottle.openSince', 'Open since {{date}}', { date: dateFmt(bottle.openedAt) })}
+          <Icon icon={Wine} size="sm" /> {t('openBottle.openSince', 'Open since {{date}}', { date: dateFmt(bottle.openedAt) })}
           {DOT}
           {t(`openBottle.method.${bottle.preservationMethod}`, bottle.preservationMethod || '')}
         </span>

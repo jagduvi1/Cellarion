@@ -4,6 +4,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { setLightScene } from '../../api/lights';
 import { useCellarLights, rackLightsReady, lightReasonSentence } from '../racks/rackLights';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
+import { Lightbulb } from 'lucide-react';
+import Icon from '../Icon';
 import './ShowInCellar.css';
 
 /**
@@ -87,13 +89,6 @@ export function useShowInCellar(cellarId, bottleId, rackInfo) {
   return { ready, busy, notice, show, turnOff, dismiss };
 }
 
-const BulbIcon = ({ size }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M9 18h6" /><path d="M10 22h4" />
-    <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" />
-  </svg>
-);
-
 /**
  * The button, where the bottle page offers it: `variant` "menu" (an item of
  * the ⋮ menu, in the header and on the phone's action bar; `onPick` closes
@@ -108,21 +103,21 @@ export default function ShowInCellarButton({ state, variant = 'header', onPick }
   if (variant === 'menu') {
     return (
       <button type="button" className="bd-overflow-item" role="menuitem" disabled={state.busy} onClick={() => { if (onPick) onPick(); state.show(); }}>
-        <span aria-hidden="true">💡</span> {label}
+        <Icon icon={Lightbulb} /> {label}
       </button>
     );
   }
   if (variant === 'mobile') {
     return (
       <button type="button" className="bd-mobile-action-btn bd-mobile-action-light" onClick={state.show} disabled={state.busy}>
-        <BulbIcon size={18} />
+        <Icon icon={Lightbulb} size="lg" />
         {label}
       </button>
     );
   }
   return (
     <button type="button" className="btn btn-secondary btn-small" onClick={state.show} disabled={state.busy} title={label}>
-      <BulbIcon size={14} />
+      <Icon icon={Lightbulb} size="sm" />
       <span className="bd-btn-label">{label}</span>
     </button>
   );
