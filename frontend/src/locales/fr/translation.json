@@ -167,7 +167,9 @@
       "password_confirmation_required": "Saisissez le mot de passe de votre compte pour confirmer.",
       "password_incorrect": "Ce mot de passe n'est pas correct. Vérifiez-le et réessayez.",
       "rack_not_found": "Ce casier n'existe plus.",
-      "password_signup_disabled": "L'inscription par mot de passe est désactivée sur ce serveur."
+      "password_signup_disabled": "L'inscription par mot de passe est désactivée sur ce serveur.",
+      "import_already_started": "Cette importation a déjà été envoyée et est peut-être encore en cours. Ouvrez la cave dans quelques minutes pour voir quelles bouteilles ont déjà été ajoutées avant d'importer à nouveau le fichier.",
+      "import_already_done": "Cette importation a déjà été ajoutée à la cave. Ouvrez la cave pour voir les bouteilles."
     }
   },
   "auth": {
@@ -5108,7 +5110,7 @@
       "validationFailed": "Échec de la validation (HTTP {{status}})",
       "validationNetwork": "Erreur réseau pendant la validation",
       "importFailed": "Échec de l'importation",
-      "importNetwork": "Erreur réseau pendant l'importation",
+      "importNetwork": "Cellarion n'a pas répondu. L'importation est peut-être encore en cours : ouvrez la cave dans quelques minutes pour voir quelles bouteilles ont déjà été ajoutées avant d'importer à nouveau.",
       "tooManyRows": "Impossible d'importer {{count}} lignes en une seule fois — la limite est de {{max}}. Ignorez des lignes pendant la vérification, ou divisez le fichier et importez le reste en une seconde fois.",
       "ctErrorPage": "Ce fichier est une page d'erreur CellarTracker, pas une exportation — connectez-vous à CellarTracker et refaites l'exportation.",
       "ctAvailability": "Il s'agit de la table Availability de CellarTracker — des statistiques de fenêtres de dégustation, pas une exportation de cave. Exportez plutôt la table List ou Inventory.",
