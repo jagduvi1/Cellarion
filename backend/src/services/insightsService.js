@@ -228,6 +228,7 @@ async function computeGaps(userId, currencyOverride) {
 async function computeValueReport(userId, currencyOverride) {
   const { resolveReplacementForBottles } = require('./valuation');
   const { getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
+  const { paidPriceConverter } = require('../utils/paidPrice');
   const CellarValueSnapshot = require('../models/CellarValueSnapshot');
 
   const { cellars, activeBottles, consumedBottles, targetCurrency } =
@@ -238,7 +239,11 @@ async function computeValueReport(userId, currencyOverride) {
 
   let rates = null;
   try { rates = (await getOrCreateDailySnapshot())?.rates || null; } catch (_) { /* cross-currency values drop out */ }
+  // Market estimates are values today, so today's rate.
   const toTarget = (amount, from) => (amount && from ? convertCurrency(amount, from, targetCurrency, rates) : null);
+  // What was paid converts at the rate of its day (utils/paidPrice), so the
+  // cost basis is the same figure as "What you paid" on Statistics.
+  const paidIn = await paidPriceConverter([...activeBottles, ...consumedBottles], targetCurrency, rates);
 
   const replacement = await resolveReplacementForBottles(activeBottles);
 
@@ -247,7 +252,7 @@ async function computeValueReport(userId, currencyOverride) {
   const bySource = { secondary: 0, currentRelease: 0, paid: 0 };
   const rows = []; // per-bottle for ranking
   for (const b of activeBottles) {
-    const cost = toTarget(b.price, b.currency || 'USD');
+    const cost = paidIn(b);
     if (cost != null) { costTotal += cost; costCount++; }
     const rep = replacement.get(String(b._id));
     const est = rep ? toTarget(rep.amount, rep.currency) : null;
@@ -300,7 +305,7 @@ async function computeValueReport(userId, currencyOverride) {
   for (const b of consumedBottles) {
     if (!b.consumedAt || new Date(b.consumedAt) < yearStart) continue;
     consumedCount++;
-    const v = toTarget(b.price, b.currency || 'USD');
+    const v = paidIn(b);
     if (v != null) consumedCost += v;
   }
 
