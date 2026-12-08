@@ -6380,8 +6380,6 @@
       "best": "Beste Flasche",
       "costCovered": "Um die Kosten hinzuzufügen, öffne zuerst die Kostenkarte oben.",
       "download": "Bild herunterladen",
-      "drank_one": "{{count}} Flasche getrunken",
-      "drank_other": "{{count}} Flaschen getrunken",
       "failed": "Das Bild konnte nicht erstellt werden. Bitte versuche es erneut.",
       "preview": "Das Bild zum Teilen",
       "private": "Das Bild entsteht auf diesem Gerät. Nichts verlässt es, außer du teilst es.",
