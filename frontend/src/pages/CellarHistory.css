@@ -258,17 +258,21 @@
   min-width: 0;
 }
 
-.history-bottle-main-right {
-  margin-left: auto;
+/* The card's actions: the vintage page, Add again and the wishlist. On a
+   phone they share one row at the card's foot; from 769px they sit beside
+   the name (see the media query at the end). */
+.history-card-actions {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  /* Stretch: the vintage link, text only, is as tall as the buttons with
+     an icon, so the outlines on the row line up. */
+  align-items: stretch;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
 }
 
-/* Add-to-wishlist button — lifted above the stretched-link overlay so it
-   captures its own clicks. "Add again" and "Move back to cellar" share its
-   look (.history-card-btn). */
+/* The card's buttons and the vintage link share one look, lifted above the
+   stretched-link overlay so they capture their own clicks. */
 .history-add-wishlist-btn,
 .history-card-btn {
   font: var(--text-caption);
@@ -286,6 +290,7 @@
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .history-add-wishlist-btn:hover:not(:disabled),
@@ -442,33 +447,49 @@
     display: none;
   }
   .history-add-wishlist-btn,
-  .history-bottle-main-right .history-card-btn {
+  .history-add-again-btn {
     padding: 0.4rem;
   }
 }
 
-/* The vintage page link beside the wishlist button: above the stretched
-   card link, like the button. */
-.history-vintage-link {
-  font: var(--text-caption);
-  position: relative;
-  z-index: 2;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-
-.history-vintage-link:hover,
-.history-vintage-link:focus-visible {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-@media (max-width: 600px) {
-  .history-vintage-link {
-    padding: 0.3rem 0.5rem;
+/* From 769px the actions sit beside the name, before the chevron, where the
+   card has room for them: the card becomes a grid and the main row's parts
+   take its first row. The details and Move back span the full width under
+   it. Columns without an image or actions take no width. */
+@media (min-width: 769px) {
+  .history-bottle-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+  .history-bottle-main {
+    display: contents;
+  }
+  .history-bottle-image {
+    grid-row: 1;
+    grid-column: 1;
+    margin-right: 0.75rem;
+  }
+  .history-bottle-info {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .history-card-actions {
+    grid-row: 1;
+    grid-column: 3;
+    flex-wrap: nowrap;
+    margin: 0 0 0 0.75rem;
+  }
+  .history-bottle-chevron {
+    grid-row: 1;
+    grid-column: 4;
+    margin-left: 0.5rem;
+  }
+  .history-bottle-details,
+  .history-restore-row {
+    grid-column: 1 / -1;
+  }
+  .history-bottle-details {
+    margin-top: 0.5rem;
   }
 }

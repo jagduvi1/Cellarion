@@ -331,14 +331,14 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
             <Link to={`/cellars/${cellarId}/bottles/${first._id}`}>{name}</Link>
           </h3>
           {producer && <p className="on-order-producer">{producer}</p>}
-          <div className="on-order-meta">
+          <div className="on-order-meta dot-list">
             <span>{formatVintage(first.vintage || 'NV', t)}</span>
-            {first.bottleSize && first.bottleSize !== '750ml' && <span>· {first.bottleSize}</span>}
-            <span className="on-order-qty">· {t('onOrder.qty', { count })}</span>
+            {first.bottleSize && first.bottleSize !== '750ml' && <span>{first.bottleSize}</span>}
+            <span className="on-order-qty">{t('onOrder.qty', { count })}</span>
             {first.price != null && first.price !== '' && (
-              <span>· {t('onOrder.pricePerBottle', { price: `${first.price} ${first.currency || ''}`.trim() })}</span>
+              <span>{t('onOrder.pricePerBottle', { price: `${first.price} ${first.currency || ''}`.trim() })}</span>
             )}
-            {first.purchaseLocation && <span>· {first.purchaseLocation}</span>}
+            {first.purchaseLocation && <span>{first.purchaseLocation}</span>}
           </div>
           <p className={`on-order-expected${late ? ' is-late' : ''}`}>
             {month
