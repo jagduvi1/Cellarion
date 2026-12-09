@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { getMaturityStatus, getPersonalWindowStatus, maturityBadgeText, personalWindowBadgeText } from '../../utils/drinkStatus';
+import { getMaturityStatus, getPersonalWindowStatus } from '../../utils/drinkStatus';
 import { servingAdvice, servingText } from '../../utils/serving';
 import { temperatureUnitOf } from '../../utils/temperature';
 import { isReserved, reservationSummary } from '../../utils/reservation';
@@ -21,8 +21,6 @@ import MaturityTimeline from './MaturityTimeline';
 import { Bookmark } from 'lucide-react';
 import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
-import BetaBadge from '../BetaBadge';
-import { useFeature } from '../../utils/featureFlags';
 import PriceHistoryTimeline from './PriceHistoryTimeline';
 import PriceTrackingToggle from './PriceTrackingToggle';
 import { markNotWine } from '../../api/wines';
@@ -47,7 +45,6 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
   // treat it as still awaiting review rather than showing wrong years.
   const maturityReviewed = vintageProfile?.status === 'reviewed' && (!isNv || vintageProfile.relative);
   const [showSommNotes, setShowSommNotes] = useState(false);
-  const timelineOn = useFeature('maturityTimeline');
   const wine = bottle.wineDefinition;
   // The sommelier's section shows for every known vintage (NV too) of a wine.
   const sommShown = !!bottle.vintage && bottle.vintage !== 'Unknown' && wine?.nonWine !== true;
@@ -84,11 +81,6 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
     pending: t('bottleDetail.notWinePending', 'A curator is already looking at this one.'),
     error: t('bottleDetail.notWineError', 'That did not work. Please try again later.'),
   };
-  // The way to a window of one's own, for whoever may edit the bottle and has
-  // none yet: under the sommelier's window, which it starts from. In early
-  // access it opens the sliding editor in place; otherwise the edit form, at
-  // its drink-window years.
-  const editOwnWindow = () => onEdit?.({ focus: 'drinkWindow' });
   // A window made under the sommelier's, or removed from its own section,
   // shows in the other place: the keyboard follows it there.
   const [ownWindowMoved, setOwnWindowMoved] = useState(false);
@@ -99,19 +91,14 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
     focusAction: ownWindowMoved,
     onSaved: (win) => { setOwnWindowMoved(true); onBottleChange?.(win); },
   };
-  // Not on a drink that is not wine; under the sommelier's section only once
-  // its profile has loaded, since the editor starts from those years.
-  const ownWindowOffer = canEdit && !personalWindow && wine?.nonWine !== true && (!sommShown || !!vintageProfile) ? (
-    timelineOn ? (
-      <PersonalWindowTimeline {...ownTimelineProps} inline />
-    ) : (
-      <div className="bd-own-window-offer">
-        <button type="button" className="bd-somm-notes-btn dwe-link" onClick={editOwnWindow}>
-          {t('bottleDetail.windowSetOwnDrink', 'Set your own drink window')}
-        </button>
-      </div>
-    )
-  ) : null;
+  // The way to a window of one's own, for whoever may edit the bottle and has
+  // none yet: the sliding editor in place, under the sommelier's window, which
+  // it starts from. Not on a drink that is not wine; under the sommelier's
+  // section only once its profile has loaded, since the editor starts from
+  // those years.
+  const ownWindowOffer = canEdit && !personalWindow && wine?.nonWine !== true && (!sommShown || !!vintageProfile)
+    ? <PersonalWindowTimeline {...ownTimelineProps} inline />
+    : null;
   const record = (
     <WineRecordSection
       wine={wine}
@@ -284,51 +271,15 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
           )}
         </div>
       )}
-      {/* Personal drink window — the user's own drinkFrom/drinkTo. Takes
-          precedence over the sommelier profile status below, so the profile
-          badge is suppressed while this is set. In early access it is a
-          timeline too, whose years an editor slides on the bar; saving
-          writes the same four fields as the edit form and patches the page's
-          bottle with what the server stored. Without a window of one's own
-          the offer of one sits in the sommelier's section below, and here
-          only when that section is not shown. */}
-      {timelineOn ? (
-        (personalWindow || (!sommShown && wine?.nonWine !== true)) && <PersonalWindowTimeline {...ownTimelineProps} />
-      ) : personalWindow ? (
-        <div className="bd-section">
-          <span className="bd-section-label">{t('bottleDetail.personalWindow')}</span>
-          <div className="bd-personal-window">
-            <span className={`maturity-badge maturity-badge--${personalWindow.status}`}>
-              {personalWindowBadgeText(personalWindow, t)}
-            </span>
-            <span className="bd-window-source" title={t('bottleDetail.yourWindowTooltip')}>
-              {t('bottleDetail.yourWindow')}
-            </span>
-            <span className="bd-personal-window-years">
-              {personalWindow.from && personalWindow.to
-                ? `${personalWindow.from}–${personalWindow.to}`
-                : personalWindow.from
-                  ? t('bottleDetail.windowFromYear', { year: personalWindow.from })
-                  : t('bottleDetail.windowUntilYear', { year: personalWindow.to })}
-            </span>
-            {canEdit && (
-              <button
-                type="button"
-                className="bd-somm-notes-btn dwe-link"
-                onClick={editOwnWindow}
-                aria-label={t('bottleDetail.windowChangeLabel', 'Change your drink window')}
-              >
-                {t('bottleDetail.windowChange', 'Change')}
-              </button>
-            )}
-          </div>
-        </div>
-      ) : !sommShown && ownWindowOffer && (
-        <div className="bd-section">
-          <span className="bd-section-label">{t('bottleDetail.personalWindow')}</span>
-          {ownWindowOffer}
-        </div>
-      )}
+      {/* Personal drink window — the user's own drinkFrom/drinkTo, as a
+          timeline whose years an editor slides on the bar. Takes precedence
+          over the sommelier profile status below, so the profile's marker
+          carries no status while this is set. Saving writes the same four
+          fields as the edit form and patches the page's bottle with what the
+          server stored. Without a window of one's own the offer of one sits
+          in the sommelier's section below, and here only when that section
+          is not shown. */}
+      {(personalWindow || (!sommShown && wine?.nonWine !== true)) && <PersonalWindowTimeline {...ownTimelineProps} />}
 
       {/* The serving temperature does not depend on the vintage: when the
           maturity section below is hidden (no vintage, or Unknown), the line
@@ -356,30 +307,15 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
             </div>
           ) : (
             <div className="bd-maturity-reviewed">
-              {/* Profile status hidden while a personal window is set — the
-                  personal window (above) takes precedence. In early access
-                  the status rides on the timeline's marker instead of a
-                  badge of its own. */}
-              {timelineOn ? (
-                <>
-                  <BetaBadge feature="maturityTimeline" note={t('bottleDetail.maturityTimelineBeta', 'The drink window as a timeline is in early access.')} />
-                  <MaturityTimeline
-                    profile={vintageProfile}
-                    anchorYear={anchorYear}
-                    status={personalWindow ? null : maturityStatus}
-                    details={<MaturityPhaseTable profile={vintageProfile} anchorYear={anchorYear} />}
-                  />
-                </>
-              ) : (
-                <>
-                  {maturityStatus && !personalWindow && (
-                    <span className={`maturity-badge maturity-badge--${maturityStatus.status}`}>
-                      {maturityBadgeText(maturityStatus, t)}
-                    </span>
-                  )}
-                  <MaturityPhaseTable profile={vintageProfile} anchorYear={anchorYear} />
-                </>
-              )}
+              {/* The status rides on the timeline's marker, and is left off
+                  while a personal window is set: the personal window (above)
+                  takes precedence. */}
+              <MaturityTimeline
+                profile={vintageProfile}
+                anchorYear={anchorYear}
+                status={personalWindow ? null : maturityStatus}
+                details={<MaturityPhaseTable profile={vintageProfile} anchorYear={anchorYear} />}
+              />
               {vintageProfile.sommNotes && (
                 <div className="bd-somm-notes-toggle">
                   <button

@@ -1,7 +1,6 @@
-/* Drink window as one timeline (early-access flag maturityTimeline). Each
-   phase takes its status badge's colour, so the marker's label matches the
-   segment it sits in; the legend and the phase table's dots in the folded
-   details follow. (Peak is green here, not the dots' usual primary: in the
+/* Drink window as one timeline. Each phase takes its status badge's colour,
+   so the marker's label matches the segment it sits in; the legend and the
+   phase table's dots in the folded details follow. (Peak is green here, not the dots' usual primary: in the
    dark theme primary and accent are too close to tell early from peak on a
    bar.) */
 .mt-timeline {

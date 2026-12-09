@@ -20,13 +20,6 @@ vi.mock('react-i18next', async () => {
 
 vi.mock('../components/SEOHead', () => ({ default: () => null }));
 
-let pickListsOn = false;
-let pickListsState = 'everyone';
-vi.mock('../utils/featureFlags', () => ({
-  useFeature: (key) => key === 'pickLists' && pickListsOn,
-  useFeatureFlags: () => [{ key: 'pickLists', state: pickListsState }],
-}));
-
 // The server's real help content (backend/src/data/helpContent.js): the
 // "Go to" pages come from there.
 const serverHelp = createRequire(import.meta.url)('../../../backend/src/data/helpContent.js');
@@ -40,8 +33,6 @@ const at = (path) => render(<MemoryRouter initialEntries={[path]}><Help /></Memo
 const nextFrame = () => act(async () => { await new Promise((r) => requestAnimationFrame(r)); });
 
 beforeEach(() => {
-  pickListsOn = false;
-  pickListsState = 'everyone';
   getHelpContent.mockResolvedValue(serverHelp);
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -83,13 +74,6 @@ describe('the help text', () => {
       const bundle = (await import(`../locales/${lng}/translation.json`)).default;
       expect(JSON.stringify(bundle.help?.sections || {}), lng).not.toMatch(/premium/i);
     }
-  });
-
-  test('has the words for pick lists in early access: the title and where to turn it on', () => {
-    expect(sections.pickLists.earlyTitle).toMatch(/early access/i);
-    expect(sections.pickLists.title).not.toMatch(/early access/i);
-    expect(sections.pickLists.earlyNote).toMatch(/early-access preview/);
-    expect(sections.pickLists.earlyNote).toMatch(/Settings → Early access/);
   });
 
   test('names the Room view shortcuts the page really has', () => {
@@ -158,27 +142,6 @@ describe('the page', () => {
     expect(await screen.findByRole('link', { name: /Go to/ })).toHaveAttribute('href', '/settings#early-access');
   });
 
-  // The flag changes without a deploy (SuperAdmin → Feature flags).
-  test('pick lists follow their flag: early access in beta, ordinary for everyone, gone when off', () => {
-    pickListsState = 'beta';
-    const { unmount: u1 } = at('/help#pickLists');
-    expect(screen.queryByRole('heading', { level: 2, name: sections.pickLists.title })).toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: sections.pickLists.earlyTitle })).toBeInTheDocument();
-    expect(screen.getByText(sections.pickLists.earlyNote)).toBeInTheDocument();
-    u1();
-
-    pickListsState = 'everyone';
-    const { unmount: u2 } = at('/help#pickLists');
-    expect(header('pickLists')).toBeInTheDocument();
-    expect(screen.queryByText(sections.pickLists.earlyNote)).not.toBeInTheDocument();
-    expect(screen.getByText(sections.pickLists.d1)).toBeInTheDocument();
-    u2();
-
-    pickListsState = 'off';
-    at('/help');
-    expect(screen.queryByRole('heading', { level: 2, name: /Pick lists/ })).not.toBeInTheDocument();
-  });
-
   test('"Go to" navigates inside the app instead of loading the page again', async () => {
     at('/help#offline');
     const link = await screen.findByRole('link', { name: /Go to/ });
@@ -190,12 +153,11 @@ describe('the page', () => {
     expect(click.defaultPrevented).toBe(true);
   });
 
-  test('pick lists link to their page only for members who have them', () => {
-    const { unmount } = at('/help#pickLists');
-    expect(screen.queryByRole('link', { name: /Go to Pick lists/ })).not.toBeInTheDocument();
-    unmount();
-    pickListsOn = true;
+  test('pick lists are an ordinary section that links to their page', async () => {
     at('/help#pickLists');
-    expect(screen.getByRole('link', { name: /Go to Pick lists/ })).toHaveAttribute('href', '/pick-lists');
+    expect(header('pickLists')).toBeInTheDocument();
+    expect(screen.getByText(sections.pickLists.d1)).toBeInTheDocument();
+    expect(Object.values(sections.pickLists).join(' ')).not.toMatch(/early access/i);
+    expect(await screen.findByRole('link', { name: /Go to Pick lists/ })).toHaveAttribute('href', '/pick-lists');
   });
 });

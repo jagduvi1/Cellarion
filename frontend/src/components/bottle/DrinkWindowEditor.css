@@ -1,5 +1,5 @@
-/* Sliding one's own drink window on the timeline's bar (early-access flag
-   maturityTimeline). The window's two ends are handles above the bar, the
+/* Sliding one's own drink window on the timeline's bar. The window's two
+   ends are handles above the bar, the
    peak's two below it, so a peak starting the year the window starts never
    hides a handle. The bar itself is the timeline's (.mt-track, .mt-seg). */
 

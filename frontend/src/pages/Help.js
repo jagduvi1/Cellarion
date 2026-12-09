@@ -4,7 +4,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { getHelpContent } from '../api/help';
 import SEOHead from '../components/SEOHead';
 import SITE_URL from '../config/siteUrl';
-import { useFeature, useFeatureFlags } from '../utils/featureFlags';
 import scrollBelowNavbar from '../utils/scrollBelowNavbar';
 import { SECTION_KEYS, sectionKeyFor } from '../utils/helpSections';
 import './Help.css';
@@ -24,13 +23,6 @@ function Help() {
   const [search, setSearch] = useState('');
   const [openSection, setOpenSection] = useState(linked);
   const [routes, setRoutes] = useState({});
-  // Pick lists follow their flag, which changes without a deploy (SuperAdmin
-  // → Feature flags): in beta the section says it is early access and how to
-  // turn that on; out for everyone it is an ordinary section; switched off
-  // it is not shown. Its page is offered to the members who see it in the
-  // menu.
-  const pickListsOn = useFeature('pickLists');
-  const pickListsState = useFeatureFlags().find(f => f.key === 'pickLists')?.state || 'off';
 
   // Fetch route mappings from backend (for "Go to" links)
   useEffect(() => {
@@ -54,19 +46,15 @@ function Help() {
     setSearch('');
     setOpenSection(linked);
     requestAnimationFrame(() => scrollBelowNavbar(document.getElementById(linked)));
-    // A link to pick lists: again once the flags arrive (its section exists
-    // only then). Other links are left as the reader has them.
-  }, [linked, hash, linked === 'pickLists' ? pickListsState : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linked, hash]);
 
-  const sections = useMemo(() => SECTION_KEYS.filter(key => key !== 'pickLists' || pickListsState !== 'off').map(key => {
+  const sections = useMemo(() => SECTION_KEYS.map(key => {
     const prefix = `help.sections.${key}`;
     const name = t(`${prefix}.title`);
-    const early = key === 'pickLists' && pickListsState === 'beta';
-    const title = early ? t(`${prefix}.earlyTitle`) : name;
     const summary = t(`${prefix}.summary`);
 
     // Collect detail bullets (d1, d2, d3, ...)
-    const details = early ? [t(`${prefix}.earlyNote`)] : [];
+    const details = [];
     for (let i = 1; i <= 10; i++) {
       const val = t(`${prefix}.d${i}`, { defaultValue: '' });
       if (val) details.push(val);
@@ -74,11 +62,10 @@ function Help() {
     }
 
     // "Go to …" takes its page from the server's help content (/api/help,
-    // backend/src/data/helpContent.js); pick lists' only for members who have
-    // them (the server gives them none).
-    const route = routes[key] || (key === 'pickLists' && pickListsOn ? '/pick-lists' : null);
-    return { key, name, title, summary, details, route };
-  }), [t, routes, pickListsOn, pickListsState]);
+    // backend/src/data/helpContent.js).
+    const route = routes[key] || null;
+    return { key, name, title: name, summary, details, route };
+  }), [t, routes]);
 
   const filtered = search.trim()
     ? sections.filter(s => {

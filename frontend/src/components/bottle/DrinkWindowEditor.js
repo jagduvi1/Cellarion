@@ -5,7 +5,6 @@ import { updateBottle } from '../../api/bottles';
 import { getPersonalWindowPhases } from '../../utils/maturityUtils';
 import { validateDrinkWindowFields } from '../../utils/drinkStatus';
 import { timelineModel } from './MaturityTimeline';
-import BetaBadge from '../BetaBadge';
 import './DrinkWindowEditor.css';
 
 // The four boundaries in their order on the bar.
@@ -208,7 +207,6 @@ function DrinkWindowEditor({ bottleId, initial, axis, labels, year, canRemove = 
 
   return (
     <div className="dwe" onKeyDown={onEditorKeyDown}>
-      <BetaBadge feature="maturityTimeline" note={t('bottleDetail.windowAdjustBeta', 'Sliding your own drink window is in early access.')} />
       {intro && <p className="dwe-hint">{intro}</p>}
       <p id={hintId} className="dwe-hint">{t('bottleDetail.windowAdjustHint', 'Drag a handle, or use the arrow keys, one year at a time.')}</p>
       <div className="dwe-axis-wrap">

@@ -227,10 +227,9 @@ const sections = [
   {
     id: 'pick-lists',
     title: 'Pick lists',
-    route: null,
-    summary: 'The bottles you are about to fetch, with the cellar, rack and slot of each. An early-access preview, not yet shown to everyone.',
+    route: '/pick-lists',
+    summary: 'The bottles you are about to fetch, with the cellar, rack and slot of each.',
     details: [
-      'Not in your menu yet? Pick lists may still be in early access: turn on Settings → Early access → "Show me new features before everyone else" to try them.',
       'Add bottles: in your cellar, tap Select, tick the bottles and choose "Pick list". Or tap ⋮ → "Add to pick list" on a bottle\'s page or a wine and vintage page.',
       'Choose a list, or "New pick list…" to start one and give it a name, for example Saturday dinner.',
       'Your lists are under Pick lists in the menu. Each one shows where every bottle sits, in the order you walk past them.',

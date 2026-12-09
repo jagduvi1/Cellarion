@@ -7,18 +7,6 @@
  */
 export function betaFeatureText(t, key) {
   switch (key) {
-    case 'pickLists':
-      return {
-        name: t('earlyAccess.features.pickLists.name', 'Pick lists'),
-        description: t('earlyAccess.features.pickLists.description', 'Make a list of the bottles you are about to fetch — for a dinner, a tasting, or what to drink next — and see the cellar, rack and slot of each, in the order you walk past them. Tick bottles off as you pick them, print the list, and mark the picked ones as drunk in one go.'),
-        where: t('earlyAccess.features.pickLists.where', 'In your cellar, tap Select, pick bottles and choose Pick list, or use ⋮ → Add to pick list on a bottle\'s page. Your lists are under Pick lists in the menu.'),
-      };
-    case 'maturityTimeline':
-      return {
-        name: t('earlyAccess.features.maturityTimeline.name', 'Drink window as a timeline'),
-        description: t('earlyAccess.features.maturityTimeline.description', 'See a wine\'s drink window as one bar — early, peak and late — with a marker on this year, so you can tell at a glance how far the wine has come. The exact years stay listed below it.'),
-        where: t('earlyAccess.features.maturityTimeline.where', 'On a bottle\'s page and a vintage\'s page, under Aging & Maturity.'),
-      };
     case 'wallRack':
       return {
         name: t('earlyAccess.features.wallRack.name', 'A wall built from boxes'),

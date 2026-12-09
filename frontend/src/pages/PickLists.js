@@ -3,14 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getPickLists, createPickList } from '../api/pickLists';
-import BetaBadge from '../components/BetaBadge';
 import './PickList.css';
 
 /**
- * Pick lists (early access, flag pickLists): the member's named lists of
- * bottles to fetch — "Saturday dinner", "Drink next". Bottles are added from
- * the cellar's Select mode, a vintage page or a bottle's ⋮ menu; each list
- * shows where every bottle sits.
+ * Pick lists: the member's named lists of bottles to fetch — "Saturday
+ * dinner", "Drink next". Bottles are added from the cellar's Select mode, a
+ * vintage page or a bottle's ⋮ menu; each list shows where every bottle sits.
  */
 export default function PickLists() {
   const { t } = useTranslation();
@@ -63,7 +61,6 @@ export default function PickLists() {
           </p>
         </div>
       </div>
-      <BetaBadge feature="pickLists" note={t('pickLists.betaNote', 'Pick lists are in early access.')} />
 
       {error && <p className="error-message" role="alert">{error}</p>}
 

@@ -7,7 +7,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import BottleCard from '../BottleCard';
 import { readBottleViewMode, storeBottleViewMode } from '../../utils/bottleViewMode';
 import JournalPrompt, { journalPromptOptedOut } from '../JournalPrompt';
-import { useFeature } from '../../utils/featureFlags';
 import { bottleNoticeName } from '../BottleUndoNotice';
 import { CARD_FIELDS, cardDetails, readCardFields, storeCardFields } from '../../utils/cardDetails';
 import { summarizeSelection } from '../../utils/bulkSelection';
@@ -35,9 +34,8 @@ const BULK_ACTIONS = [
   { key: 'consume',  icon: '🍷', label: 'bulk.consumeAction' },
   { key: 'reserve',  icon: '🔖', label: 'bulk.reserveAction' },
   { key: 'window',   icon: '⏳', label: 'bulk.windowAction' },
-  // Early access (flag pickLists): the bottles go on a pick list that shows
-  // where each one sits. Shown only to members with the feature on.
-  { key: 'pick',     icon: '📍', label: 'bulk.pickAction', feature: 'pickLists' },
+  // The bottles go on a pick list that shows where each one sits.
+  { key: 'pick',     icon: '📍', label: 'bulk.pickAction' },
   // A wine list takes bottles only from cellars its maker owns (routes/wineLists).
   { key: 'list',     icon: '📋', label: 'bulk.listAction', ownerOnly: true },
   { key: 'delete',   icon: '🗑️', label: 'bulk.deleteAction', danger: true },
@@ -88,7 +86,6 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   // stack still expands from the ⊕ in select mode. An entry still waiting on
   // a wine request has no registry wine: a tap opens the bottle (one) or
   // expands the stack.
-  const pickListsOn = useFeature('pickLists');
   const vintageHref = (rep, inCellar) => (rep?.wineDefinition?._id
     ? `/cellars/${inCellar}/vintages/${rep.wineDefinition._id}/${encodeURIComponent(rep.vintage || 'NV')}`
     : null);
@@ -296,7 +293,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             </button>
           </div>
           <div className="bulk-bar-actions">
-            {BULK_ACTIONS.filter(a => (!a.feature || (a.feature === 'pickLists' && pickListsOn)) && (!a.ownerOnly || canAddToList)).map(a => (
+            {BULK_ACTIONS.filter(a => !a.ownerOnly || canAddToList).map(a => (
               <button
                 key={a.key}
                 type="button"

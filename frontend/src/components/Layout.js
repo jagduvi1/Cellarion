@@ -32,7 +32,6 @@ const LOGO_DARK_PNG   = '/cellarion-logo-dark.png';
 
 function Layout({ children }) {
   const { t } = useTranslation();
-  const pickListsOn = useFeature('pickLists');
   const yearInWineOn = useFeature('yearInWine');
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -136,15 +135,12 @@ function Layout({ children }) {
                 >
                   {t('nav.wishlist')}
                 </Link>
-                {/* Early access (flag pickLists). */}
-                {pickListsOn && (
-                  <Link
-                    to="/pick-lists"
-                    className={`nav-link ${isActive('/pick-lists') ? 'active' : ''}`}
-                  >
-                    {t('nav.pickLists', 'Pick lists')}
-                  </Link>
-                )}
+                <Link
+                  to="/pick-lists"
+                  className={`nav-link ${isActive('/pick-lists') ? 'active' : ''}`}
+                >
+                  {t('nav.pickLists', 'Pick lists')}
+                </Link>
                 <Link
                   to="/recommendations"
                   className={`nav-link ${isActive('/recommendations') ? 'active' : ''}`}
@@ -324,7 +320,7 @@ function Layout({ children }) {
               <Link to="/settings" className={`mobile-menu-link ${isActive('/settings') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.settings')}</Link>
               <Link to="/community/discussions" className={`mobile-menu-link ${isActive('/community') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.community')}</Link>
               <Link to="/wishlist" className={`mobile-menu-link ${isActive('/wishlist') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.wishlist')}</Link>
-              {pickListsOn && <Link to="/pick-lists" className={`mobile-menu-link ${isActive('/pick-lists') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.pickLists', 'Pick lists')}</Link>}
+              <Link to="/pick-lists" className={`mobile-menu-link ${isActive('/pick-lists') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.pickLists', 'Pick lists')}</Link>
               <Link to="/recommendations" className={`mobile-menu-link ${isActive('/recommendations') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.recommendations')}</Link>
               <Link to="/journal" className={`mobile-menu-link ${isActive('/journal') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.journal')}</Link>
               <Link to="/restock" className={`mobile-menu-link ${isActive('/restock') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.restock')}</Link>

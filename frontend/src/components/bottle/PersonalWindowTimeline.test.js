@@ -15,7 +15,6 @@ vi.mock('react-i18next', () => {
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: () => {} }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch, user: { id: 'u1' } }) }));
 vi.mock('../../api/bottles', () => ({ updateBottle: vi.fn() }));
-vi.mock('../BetaBadge', () => ({ default: ({ feature }) => <div data-testid="beta-badge">{feature}</div> }));
 
 const { updateBottle } = await import('../../api/bottles');
 const { default: PersonalWindowTimeline, startingWindow, editorAxis, editorStart, personalPhaseLabels } = await import('./PersonalWindowTimeline');
@@ -192,7 +191,6 @@ describe('PersonalWindowTimeline', () => {
     expect([yearOf('Drink from'), yearOf('Peak from'), yearOf('Peak until'), yearOf('Drink until')]).toEqual([2024, 2027, 2030, 2035]);
     expect(slider('Peak until')).toHaveAttribute('aria-valuemin', '2027');
     expect(slider('Peak until')).toHaveAttribute('aria-valuemax', '2035');
-    expect(screen.getByTestId('beta-badge')).toHaveTextContent('maturityTimeline');
   });
 
   test('the keyboard moves a handle a year, five with Page keys, to its limits with Home/End, never past a neighbour', () => {

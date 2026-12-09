@@ -31,7 +31,7 @@ import PriceHistoryTimeline from '../components/bottle/PriceHistoryTimeline';
 import PriceTrackingToggle from '../components/bottle/PriceTrackingToggle';
 import { fetchRates } from '../utils/currency';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
-import { getMaturityStatus, maturityBadgeText, getPersonalWindowStatus, personalWindowBadgeText } from '../utils/drinkStatus';
+import { getMaturityStatus, getPersonalWindowStatus, personalWindowBadgeText } from '../utils/drinkStatus';
 import { bottleAnchorYear, getMaturityPhases, getPersonalWindowPhases } from '../utils/maturityUtils';
 import { totalsByCurrency } from '../utils/onOrder';
 import { isReserved, reservationSummary } from '../utils/reservation';
@@ -94,7 +94,7 @@ function CellarVintage() {
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
-  const [modal, setModal] = useState(null); // 'drink' | 'pickList' | 'edit' | 'editWindow' | 'add' | 'report' | 'reportWine' | 'recommend' | 'barcode'
+  const [modal, setModal] = useState(null); // 'drink' | 'pickList' | 'edit' | 'add' | 'report' | 'reportWine' | 'recommend' | 'barcode'
   const [priceHistory, setPriceHistory] = useState(null);
   const [rates, setRates] = useState(null);
   const [galleryEmpty, setGalleryEmpty] = useState(false);
@@ -115,8 +115,8 @@ function CellarVintage() {
   const [drunkNotice, setDrunkNotice] = useState(null);
   useEffect(() => { setDrunkNotice(null); }, [id, wineId, vintageParam]);
   useEffect(() => { if (notice) setDrunkNotice(null); }, [notice]);
-  // Early access (flag maturityTimeline): the vintage's own window slid on
-  // the timeline's bar, in place. It belongs to this vintage's bottles.
+  // The vintage's own window slid on the timeline's bar, in place. It
+  // belongs to this vintage's bottles.
   const [windowEdit, setWindowEdit] = useState(null);
   useEffect(() => { setWindowEdit(null); }, [id, wineId, vintageParam]);
   // Closing the editor hands the keyboard back to the window's action.
@@ -205,15 +205,13 @@ function CellarVintage() {
   const wine = data?.wine || null;
   const cellar = data?.cellar || null;
   const canEdit = !!cellar && ['owner', 'editor'].includes(cellar.userRole);
-  // Early access (flag pickLists): put bottles of this wine and year on a
-  // pick list from here, not only from each bottle's own page. Same rule as
-  // the bottle page: an owner or editor, bottles still in the cellar.
-  const pickListsOn = useFeature('pickLists');
-  const timelineOn = useFeature('maturityTimeline');
   // Early access: the shared top of the vintage and bottle pages.
   const wineHeaderOn = useFeature('wineHeader');
+  // Bottles of this wine and year go on a pick list from here, not only from
+  // each bottle's own page. Same rule as the bottle page: an owner or editor,
+  // bottles still in the cellar.
   const pickable = bottles.filter((b) => b.status === 'active');
-  const canPickList = pickListsOn && canEdit && pickable.length > 0;
+  const canPickList = canEdit && pickable.length > 0;
   const canSuggest = !!wine && !user?.isDemo && wine.draft !== true;
   const canAdd = canEdit && !!wine && !user?.isDemo && (bottles.length > 0 || !!data?.historyBottleId);
   const first = bottles[0] || null;
@@ -418,14 +416,12 @@ function CellarVintage() {
   const canEditVintage = canEdit && bottles.length > 0;
   const hasActions = canDrink || canEditVintage || canAdd || hasMore;
 
-  // The way to the vintage's own window, for whoever may edit it: Edit
-  // vintage opened at its drink-window years, or in early access the sliding
+  // The way to the vintage's own window, for whoever may edit it: the sliding
   // editor in place — from the window the bottles share, else from the
   // sommelier's reviewed years, else from this year.
   const thisYear = new Date().getFullYear();
   const ownLabels = personalPhaseLabels(t);
   const openWindowEditor = () => {
-    if (!timelineOn) { setModal('editWindow'); return; }
     const sommPhases = profileReviewed && !nvUnanchored ? getMaturityPhases(profile, ownLabels, anchorYear) : [];
     setWindowEdit(editorStart({ personalWindow: ownWindow, sommPhases, vintageYear: parseInt(vintage, 10), labels: ownLabels, year: thisYear }));
   };
@@ -693,21 +689,15 @@ function CellarVintage() {
                       </div>
                     ) : (
                       <div className="bd-maturity-reviewed">
-                        {timelineOn && !nvUnanchored ? (
-                          <>
-                            <BetaBadge feature="maturityTimeline" note={t('bottleDetail.maturityTimelineBeta', 'The drink window as a timeline is in early access.')} />
-                            <MaturityTimeline
-                              profile={profile}
-                              anchorYear={anchorYear}
-                              status={maturityStatus}
-                              details={<MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
-                            />
-                          </>
-                        ) : (
-                          <>
-                            {maturityStatus && <span className={`maturity-badge maturity-badge--${maturityStatus.status}`}>{maturityBadgeText(maturityStatus, t)}</span>}
-                            {!nvUnanchored && <MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
-                          </>
+                        {/* An NV window with no purchase year to count from
+                            has no years to draw, and no status. */}
+                        {!nvUnanchored && (
+                          <MaturityTimeline
+                            profile={profile}
+                            anchorYear={anchorYear}
+                            status={maturityStatus}
+                            details={<MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
+                          />
                         )}
                         {profile.sommNotes && <p className="bd-maturity-notes">{profile.sommNotes}</p>}
                       </div>
@@ -743,7 +733,7 @@ function CellarVintage() {
                         {t('cellarVintageBeta.notSet', 'Not set yet.')}
                         {windowLink(t('bottleDetail.windowSetOwn', 'Set your own window'), { afterSentence: true })}
                       </span>
-                    ) : timelineOn && ownWindow ? (
+                    ) : ownWindow ? (
                       // The bottle page's own-window timeline, its status on the marker.
                       <>
                         <MaturityTimeline
@@ -932,11 +922,10 @@ function CellarVintage() {
         {modal === 'pickList' && (
           <AddToPickListModal choices={pickable} onClose={() => setModal(null)} onDone={() => setModal(null)} />
         )}
-        {(modal === 'edit' || modal === 'editWindow') && (
+        {modal === 'edit' && (
           <EditVintageModal
             bottles={bottles}
             title={title}
-            focus={modal === 'editWindow' ? 'drinkWindow' : null}
             onClose={() => setModal(null)}
             onDone={() => { setModal(null); setNotice(t('cellarVintageBeta.savedNote', 'Saved for the vintage.')); load(); }}
           />

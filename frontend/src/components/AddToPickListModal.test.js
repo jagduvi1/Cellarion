@@ -1,7 +1,7 @@
 /**
- * "Add to a pick list" (early access, flag pickLists): the bottles go on an
- * existing list, or a new one created right here; the done screen counts what
- * was added and skipped and links to the list.
+ * "Add to a pick list": the bottles go on an existing list, or a new one
+ * created right here; the done screen counts what was added and skipped and
+ * links to the list.
  */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 

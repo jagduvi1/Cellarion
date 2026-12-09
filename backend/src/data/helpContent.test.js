@@ -81,13 +81,11 @@ describe('helpContent', () => {
     expect(hits).toEqual([]);
   });
 
-  test('pick lists say where early access is, whatever state their flag is in, and offer no page link', () => {
+  test('pick lists are for everyone: no word of early access, and a link to their page', () => {
     const pick = sections.find(s => s.id === 'pick-lists');
     expect(pick).toBeDefined();
-    expect(userText(pick).join(' ')).toMatch(/early access/i);
-    // The Help page links to /pick-lists only for members who have it; a
-    // route here would override that.
-    expect(pick.route).toBeNull();
+    expect(userText(pick).join(' ')).not.toMatch(/early access/i);
+    expect(pick.route).toBe('/pick-lists');
   });
 });
 
