@@ -6710,7 +6710,8 @@
   "yearInWine": {
     "banner": {
       "cta": "Visa",
-      "ready": "Ditt år med vin {{year}} är klart"
+      "ready": "Ditt år med vin {{year}} är klart",
+      "opens": "Ditt år med vin {{year}} öppnar 1 januari"
     },
     "best": {
       "title": "Din bästa flaska"
@@ -6775,7 +6776,10 @@
       "shrank_other": "Din källare är {{count}} flaskor lättare",
       "sold_one": "{{count}} flaska såldes",
       "sold_other": "{{count}} flaskor såldes",
-      "title": "Det här öppnade du"
+      "title": "Det här öppnade du",
+      "each": "En flaska här står för {{n}}",
+      "other_one": "{{count}} flaska lämnade källaren på annat sätt",
+      "other_other": "{{count}} flaskor lämnade källaren på annat sätt"
     },
     "outro": {
       "cheers": "Skål för {{year}}",
@@ -6802,7 +6806,9 @@
       "label": "Ditt år med vin, kort för kort",
       "next": "Nästa",
       "progress": "Kort {{n}} av {{total}}",
-      "skip": "Hoppa över"
+      "skip": "Hoppa över",
+      "pause": "Pausa",
+      "play": "Fortsätt"
     },
     "title": "Ditt år med vin",
     "watchAgain": "Spela upp genomgången igen",
@@ -6816,6 +6822,64 @@
       "title": "Öppnat i rätt tid",
       "tooYoung_one": "{{count}} öppnades före sitt drickfönster",
       "tooYoung_other": "{{count}} öppnades före sitt drickfönster"
+    },
+    "bubbles": {
+      "lead_one": "bubblor, från din {{count}} flaska mousserande vin",
+      "lead_other": "bubblor, från dina {{count}} flaskor mousserande vin",
+      "note": "Ungefär en miljon stiger i varje glas.",
+      "title": "Bubblor"
+    },
+    "colours": {
+      "title": "Ditt år i färg"
+    },
+    "length": {
+      "lead_one": "din {{count}} flaska, lagd efter varandra",
+      "lead_other": "dina {{count}} flaskor, lagda efter varandra",
+      "than": {
+        "bicycle": "Längre än en cykel",
+        "blueWhale": "Längre än en blåval",
+        "bowlingLane": "Längre än en bowlingbana",
+        "bus": "Längre än en stadsbuss",
+        "car": "Längre än en bil",
+        "footballPitch": "Längre än en fotbollsplan",
+        "jumboJet": "Längre än en jumbojet",
+        "pool": "Längre än en olympisk bassäng"
+      },
+      "title": "På rad"
+    },
+    "months": {
+      "peak_one": "Din största månad var {{month}}: {{count}} flaska",
+      "peak_other": "Din största månad var {{month}}: {{count}} flaskor",
+      "title": "Månad för månad"
+    },
+    "patience": {
+      "title": "Värt att vänta på"
+    },
+    "timeTravel": {
+      "back": "Räknat bakåt från {{year}} blir det år {{to}}.",
+      "backBc": "Räknat bakåt från {{year}} blir det år {{to}} f.Kr.",
+      "bc": "{{year}} f.Kr.",
+      "lead": "Åldern på alla flaskor du drack, sammanlagt.",
+      "title": "Tidsresa",
+      "years_one": "år",
+      "years_other": "år"
+    },
+    "weight": {
+      "lead_one": "den {{count}} flaska du lade till, full",
+      "lead_other": "de {{count}} flaskor du lade till, fulla",
+      "than": {
+        "bear": "Tyngre än en brunbjörn",
+        "car": "Tyngre än en liten bil",
+        "dog": "Tyngre än en labrador",
+        "horse": "Tyngre än en häst",
+        "panda": "Tyngre än en jättepanda",
+        "piano": "Tyngre än ett piano",
+        "watermelon": "Tyngre än en vattenmelon"
+      },
+      "title": "Tunga lyft"
+    },
+    "world": {
+      "title": "Jorden runt"
     }
   }
 }
