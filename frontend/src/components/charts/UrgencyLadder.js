@@ -62,7 +62,7 @@ function UrgencyLadder({ bottles, currency }) {
                   ? t('statistics.days.ago', { count: Math.abs(b.daysRemaining || 0) })
                   : fmtDays(b.daysRemaining, t)}
               </span>
-              {b.price && (
+              {b.price > 0 && (
                 <span className="urgency-price">{fmtCurrency(b.price, currency)}</span>
               )}
             </div>
