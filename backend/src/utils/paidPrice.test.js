@@ -1,6 +1,7 @@
 /**
  * What was paid converts at the rate of its price day: the purchase date,
- * else the day the price was set, else today's rate.
+ * else the day the price was set, else today's rate. A day whose rates lack
+ * the currency converts at today's too.
  */
 jest.mock('./exchangeRates', () => ({
   getRatesForDays: jest.fn(),
@@ -8,7 +9,7 @@ jest.mock('./exchangeRates', () => ({
 }));
 
 const { getRatesForDays } = require('./exchangeRates');
-const { paidPriceConverter } = require('./paidPrice');
+const { paidPriceConverter, convertPaidPrice } = require('./paidPrice');
 
 const TODAY = { USD: 1, SEK: 10, NOK: 11 };
 
@@ -52,4 +53,30 @@ test('a bottle without a price gives null', async () => {
   const paidIn = await paidPriceConverter([{ currency: 'SEK' }], 'NOK', TODAY);
   expect(paidIn({ currency: 'SEK' })).toBeNull();
   expect(getRatesForDays).not.toHaveBeenCalled();
+});
+
+test("a day whose rates lack the currency converts at today's rate", async () => {
+  // An ECB day carries about 30 currencies; this one has no NOK.
+  getRatesForDays.mockResolvedValue(new Map([['1998-06-01', { USD: 1, SEK: 8 }]]));
+  const bottle = { price: 100, currency: 'SEK', purchaseDate: new Date('1998-06-01T00:00:00Z') };
+  const paidIn = await paidPriceConverter([bottle], 'NOK', TODAY);
+  expect(paidIn(bottle)).toBe(110);
+});
+
+describe('convertPaidPrice', () => {
+  const DAY = { USD: 1, SEK: 8 };
+
+  test("converts at the day's rates when they hold both currencies", () => {
+    expect(convertPaidPrice(80, 'SEK', 'USD', DAY, TODAY)).toBe(10);
+  });
+
+  test("converts at today's rates when the day lacks one, or there is no day", () => {
+    expect(convertPaidPrice(100, 'SEK', 'NOK', DAY, TODAY)).toBe(110);
+    expect(convertPaidPrice(100, 'SEK', 'NOK', null, TODAY)).toBe(110);
+  });
+
+  test('null when neither rate set converts it', () => {
+    expect(convertPaidPrice(100, 'SEK', 'JPY', DAY, TODAY)).toBeNull();
+    expect(convertPaidPrice(100, 'SEK', 'NOK', DAY, null)).toBeNull();
+  });
 });

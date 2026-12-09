@@ -51,11 +51,39 @@ async function getOrCreateDailySnapshot() {
   if (!rates) { lastFailedFetchAt = Date.now(); return null; }
 
   // Upsert handles concurrent requests on the same day
-  return ExchangeRateSnapshot.findOneAndUpdate(
+  const snapshot = await ExchangeRateSnapshot.findOneAndUpdate(
     { date: today },
     { $setOnInsert: { date: today, rates, fetchedAt: new Date() } },
     { upsert: true, new: true, lean: true }
   );
+  forgetStoredRateDays();
+  return snapshot;
+}
+
+// The stored days, ascending, for getRatesForDays. A snapshot is only ever
+// added, never changed or removed, so the list is kept in memory: dropped
+// when this process stores a day, and re-read after STORED_DAYS_TTL_MS in
+// case a script stored one.
+const STORED_DAYS_TTL_MS = 10 * 60 * 1000;
+let storedDays = null; // { dates, loadedAt }
+
+async function loadStoredDays() {
+  if (storedDays && Date.now() - storedDays.loadedAt < STORED_DAYS_TTL_MS) return storedDays.dates;
+  // Only the date, without _id: MongoDB answers from the date index alone and
+  // reads no snapshot document.
+  const dates = (await ExchangeRateSnapshot.find({}, { _id: 0, date: 1 }).sort({ date: 1 }).lean())
+    .map(s => s.date);
+  storedDays = { dates, loadedAt: Date.now() };
+  return dates;
+}
+
+/**
+ * Drops the in-memory list of stored days, so the next getRatesForDays reads
+ * it again. Called after a snapshot is stored: getOrCreateDailySnapshot and
+ * services/exchangeRateBackfill.
+ */
+function forgetStoredRateDays() {
+  storedDays = null;
 }
 
 /**
@@ -91,17 +119,17 @@ async function getSnapshotsForDates(dates) {
  * The rates to convert at for each of the given days ('YYYY-MM-DD'): the
  * day's own snapshot, else the newest one before it, else the oldest one
  * stored (for days before the first snapshot). Snapshots are only taken on
- * days the app needs a rate, so an exact match alone would send most days to
- * today's rate. Returns Map<day, rates>; empty when no snapshot is stored.
- * Two queries: every stored date, then the rates of the dates picked.
+ * days the app needs a rate, and the ECB history
+ * (services/exchangeRateBackfill) has business days only, so an exact match
+ * alone would send many days to today's rate. Returns Map<day, rates>; empty
+ * when no snapshot is stored. The cellar page asks on every visit: the stored
+ * dates come from memory (loadStoredDays), then one query reads the rates of
+ * the dates picked.
  */
 async function getRatesForDays(days) {
   const wanted = [...new Set((days || []).filter(Boolean))];
   if (wanted.length === 0) return new Map();
-  // Only the date, without _id: MongoDB answers from the date index alone and
-  // reads no snapshot document (the cellar page asks on every visit).
-  const stored = (await ExchangeRateSnapshot.find({}, { _id: 0, date: 1 }).sort({ date: 1 }).lean())
-    .map(s => s.date);
+  const stored = await loadStoredDays();
   if (stored.length === 0) return new Map();
 
   // Newest stored date on or before `day`, else the oldest stored date.
@@ -150,4 +178,7 @@ function convertCurrency(amount, from, to, rates) {
   return (amount / fromRate) * toRate;
 }
 
-module.exports = { getOrCreateDailySnapshot, getSnapshotForDate, getRecentSnapshot, getSnapshotsForDates, getRatesForDays, convertCurrency };
+module.exports = {
+  getOrCreateDailySnapshot, getSnapshotForDate, getRecentSnapshot, getSnapshotsForDates, getRatesForDays,
+  forgetStoredRateDays, convertCurrency,
+};
