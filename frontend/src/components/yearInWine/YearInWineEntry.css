@@ -8,8 +8,26 @@
   margin: 0.9rem 0 0;
   padding: 0.9rem 1.1rem;
   border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
+  /* The colours of the page's first poster (pages/YearInWine.css), the same in light and dark. */
+  background: linear-gradient(120deg, #7A1E2D 0%, #4A1019 100%);
+  color: #FFF7EF;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.yiw-banner::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 220px;
+  height: 220px;
+  top: -90px;
+  right: 60px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0, transparent 16px, #F2C46D 17px, #F2C46D 18px, transparent 19px, transparent 22px);
+  opacity: 0.22;
+  pointer-events: none;
 }
 
 .yiw-banner-text {
@@ -19,7 +37,7 @@
 
 .yiw-banner .btn {
   white-space: nowrap;
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: #F2C46D;
+  color: #3A141D;
   border-color: transparent;
 }

@@ -200,7 +200,8 @@ router.get('/value-history', async (req, res) => {
 
 // GET /api/stats/year-in-wine?year=2026&tz=Europe/Stockholm — the member's
 // year in wine (services/yearInWine; the MCP twin is year_in_review). No year:
-// this year from 1 December, else the year before. tz is the browser's zone.
+// the last year that is over. The running year is a 400: it opens on
+// 1 January. tz is the browser's zone.
 router.get('/year-in-wine', asyncHandler(async (req, res) => {
   const rawYear = coerceStringQuery(req.query.year);
   const year = rawYear === '' ? undefined : (/^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN);

@@ -6,10 +6,10 @@ import { getYearInWine } from '../api/stats';
 import { useFeature, useFeatureFlagsReady } from '../utils/featureFlags';
 import { friendlyError, responseError } from '../utils/friendlyError';
 import { readStored, writeStored } from '../utils/safeStorage';
-import { cardsFor, defaultYear, seenKey } from '../utils/yearInWine';
+import { cardsFor, latestYear, seenKey } from '../utils/yearInWine';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import BetaBadge from '../components/BetaBadge';
-import YearCard from '../components/yearInWine/YearCard';
+import YearCard, { loadWorldMap } from '../components/yearInWine/YearCard';
 import YearStory from '../components/yearInWine/YearStory';
 import YearSharePanel from '../components/yearInWine/YearSharePanel';
 import './YearInWine.css';
@@ -24,9 +24,13 @@ function reducedMotion() {
 /**
  * Your year in wine: the member's calendar year from their own bottles
  * (GET /api/stats/year-in-wine, the server's services/yearInWine). The first
- * visit to a year plays the run-through; a later one, or a reader who asked
- * for less motion, opens on the full page. What it cost starts covered on
- * every visit.
+ * visit to a year plays the run-through, one poster at a time; a later one,
+ * or a reader who asked for less motion, opens on the full page with every
+ * poster at once. What it cost starts covered on every visit.
+ *
+ * A year opens when it is over, on 1 January by the reader's own clock. Until
+ * then the running year is locked: its address leads to the last full year,
+ * and the server refuses it too.
  */
 export default function YearInWine() {
   const { t } = useTranslation();
@@ -35,10 +39,10 @@ export default function YearInWine() {
   const on = useFeature('yearInWine');
   const flagsReady = useFeatureFlagsReady();
   const names = useTaxonomyNames();
-  const thisYear = new Date().getFullYear();
+  const latest = latestYear();
   const asked = yearParam != null && /^\d{4}$/.test(yearParam) ? Number(yearParam) : null;
-  const badParam = yearParam != null && (asked == null || asked < MIN_YEAR || asked > thisYear);
-  const year = asked != null && !badParam ? asked : defaultYear();
+  const badParam = yearParam != null && (asked == null || asked < MIN_YEAR || asked > latest);
+  const year = asked != null && !badParam ? asked : latest;
 
   const [state, setState] = useState({ loading: true, error: null, y: null });
   const [mode, setMode] = useState('full');
@@ -61,6 +65,7 @@ export default function YearInWine() {
         const data = await res.json();
         if (controller.signal.aborted) return;
         const y = data.yearInWine;
+        if (cardsFor(y).includes('world')) loadWorldMap();
         const played = readStored(seenKey(y.year)) === '1';
         setMode(cardsFor(y).length > 0 && !played && !reducedMotion() ? 'story' : 'full');
         setState({ loading: false, error: null, y });
@@ -80,8 +85,8 @@ export default function YearInWine() {
   const reveal = useCallback(() => setMoney('shown'), []);
   const decline = useCallback(() => setMoney('declined'), []);
 
-  if (badParam) return <Navigate to="/year-in-wine" replace />;
   if (flagsReady && !on) return <Navigate to="/statistics" replace />;
+  if (badParam) return <Navigate to="/year-in-wine" replace />;
 
   const header = (
     <header className="yiw-header">
@@ -89,7 +94,6 @@ export default function YearInWine() {
         <h1 className="yiw-title">{t('yearInWine.pageTitle', { year })}</h1>
         <BetaBadge feature="yearInWine" note={t('yearInWine.betaNote')} />
       </div>
-      {y && !y.complete && <p className="yiw-lead-text">{t('yearInWine.soFar')}</p>}
     </header>
   );
 
@@ -98,7 +102,7 @@ export default function YearInWine() {
       {year > MIN_YEAR
         ? <Link to={`/year-in-wine/${year - 1}`} aria-label={t('yearInWine.pageTitle', { year: year - 1 })}>← {year - 1}</Link>
         : <span />}
-      {year < thisYear && (
+      {year < latest && (
         <Link to={`/year-in-wine/${year + 1}`} aria-label={t('yearInWine.pageTitle', { year: year + 1 })}>{year + 1} →</Link>
       )}
     </nav>
@@ -125,7 +129,7 @@ export default function YearInWine() {
 
   if (mode === 'story') {
     return (
-      <div className="yiw-page">
+      <div className="yiw-page is-story">
         {header}
         <YearStory y={y} cards={cards} names={names} money={money} onReveal={reveal} onDecline={decline} onDone={storyDone} />
       </div>
@@ -137,7 +141,7 @@ export default function YearInWine() {
       {header}
       <div className="yiw-cards">
         {cards.map((id) => (
-          <section key={id} className={`yiw-card yiw-card-${id}`}>
+          <section key={id} className={`yiw-card yiw-poster yiw-card-${id}`}>
             <YearCard id={id} y={y} names={names} links money={money} onReveal={reveal} onDecline={decline} />
           </section>
         ))}

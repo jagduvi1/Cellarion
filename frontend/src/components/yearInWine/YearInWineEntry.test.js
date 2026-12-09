@@ -2,8 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { testT } from './__fixtures__/yearInWine';
 
-// The way in from Statistics: a banner while the year is fresh (December and
-// January), a quiet link the rest of the year, nothing with the feature off.
+// The way in from Statistics. A year opens when it is over: December says
+// when, January leads to it, the rest of the year has a quiet link. Nothing
+// with the feature off.
 
 vi.mock('react-i18next', async () => {
   const { testT: t } = await import('./__fixtures__/yearInWine');
@@ -24,9 +25,23 @@ beforeEach(() => {
 });
 afterEach(() => { __setFeatureFlagsForTest([]); });
 
-test('in December: this year so far', () => {
-  renderAt(at(2026, 12, 8));
-  expect(screen.getByText(testT('yearInWine.banner.soFar', { year: 2026 }))).toBeInTheDocument();
+test('in December the running year is announced, not opened: no way in before 1 January', () => {
+  __setFeatureFlagsForTest([{ key: 'yearInWine', state: 'everyone' }]);
+  const { container } = renderAt(at(2026, 12, 31));
+  expect(screen.getByText(testT('yearInWine.banner.opens', { year: 2026 }))).toBeInTheDocument();
+  expect(container.querySelector('a')).toBeNull();
+});
+
+test('early access opens nothing early: the running year is locked for its members too', () => {
+  const { container } = renderAt(at(2026, 12, 8));
+  expect(screen.getByText(testT('yearInWine.banner.opens', { year: 2026 }))).toBeInTheDocument();
+  expect(container.querySelector('a')).toBeNull();
+});
+
+test('on 1 January the year that just ended is ready, for everyone', () => {
+  __setFeatureFlagsForTest([{ key: 'yearInWine', state: 'everyone' }]);
+  renderAt(at(2027, 1, 1));
+  expect(screen.getByText(testT('yearInWine.banner.ready', { year: 2026 }))).toBeInTheDocument();
   expect(screen.getByText('yearInWine.banner.cta').closest('a')).toHaveAttribute('href', '/year-in-wine/2026');
 });
 
