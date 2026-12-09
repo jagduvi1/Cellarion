@@ -27,6 +27,16 @@ export function teaserYear(now = new Date()) {
 }
 
 /**
+ * The year the app invites to on its first opening after New Year
+ * (components/yearInWine/YearInWineInvite): the one that just ended, January
+ * to March. After that the year is old news, and the Statistics page still
+ * leads to it. Else null.
+ */
+export function inviteYear(now = new Date()) {
+  return now.getMonth() <= 2 ? now.getFullYear() - 1 : null;
+}
+
+/**
  * The cards a year has, in the order they are shown. A short year (fewer than
  * five bottles drunk) tells only what came in and what went out; a card with
  * nothing to say is left out.
@@ -211,3 +221,7 @@ export function inWindowPercent(window) {
 // Whether the run-through was already watched for a year on this device:
 // a later visit opens on the full page (utils/safeStorage key).
 export const seenKey = (year) => `yearInWine.seen.${year}`;
+
+// Whether this device was already invited to a year ('1'), or the year had
+// nothing to tell ('0'): the app asks once (utils/safeStorage key).
+export const invitedKey = (year) => `yearInWine.invited.${year}`;

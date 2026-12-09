@@ -6724,6 +6724,11 @@
       "opens": "Your {{year}} in wine opens on 1 January",
       "cta": "See it"
     },
+    "invite": {
+      "lead": "About a minute through your year: what you opened, what you drank most, and a few things you did not expect.",
+      "where": "You can find it later at the top of the Statistics page.",
+      "later": "Not now"
+    },
     "story": {
       "label": "Your year in wine, card by card",
       "progress": "Card {{n}} of {{total}}",

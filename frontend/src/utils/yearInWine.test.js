@@ -1,5 +1,5 @@
 import {
-  latestYear, bannerYear, teaserYear, cardsFor, waitUnit, inWindowPercent, monthPeak, wallPlan, glassLayers, glassHalfWidth,
+  latestYear, bannerYear, teaserYear, inviteYear, invitedKey, cardsFor, waitUnit, inWindowPercent, monthPeak, wallPlan, glassLayers, glassHalfWidth,
   lengthOf, weightOf, bubblesOf, timeTravel, mapCountries, GLASS,
 } from './yearInWine';
 
@@ -17,6 +17,14 @@ describe('a year opens when it is over', () => {
     expect(bannerYear(local(2027, 1, 31))).toBe(2026);
     expect(bannerYear(local(2027, 2, 1))).toBeNull();
     expect(bannerYear(local(2026, 12, 31))).toBeNull();
+  });
+
+  test('the app invites to the year that just ended from 1 January to 31 March', () => {
+    expect(inviteYear(local(2027, 1, 1))).toBe(2026);
+    expect(inviteYear(local(2027, 3, 31))).toBe(2026);
+    expect(inviteYear(local(2027, 4, 1))).toBeNull();
+    expect(inviteYear(local(2026, 12, 31))).toBeNull();
+    expect(invitedKey(2026)).toBe('yearInWine.invited.2026');
   });
 
   test('December announces the running year', () => {

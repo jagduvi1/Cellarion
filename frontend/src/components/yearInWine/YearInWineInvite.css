@@ -1,0 +1,75 @@
+/* The invitation to Your year in wine (YearInWineInvite), shown from Layout. */
+
+/* The colours of the page's first poster (pages/YearInWine.css), the same in light and dark. */
+.yiw-invite-poster {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 0 1rem;
+  padding: 1.5rem 1.25rem 1.6rem;
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, #7A1E2D 0%, #4A1019 100%);
+  color: #FFF7EF;
+}
+
+.yiw-invite-poster::before,
+.yiw-invite-poster::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.yiw-invite-poster::before {
+  width: 260px;
+  height: 260px;
+  top: -110px;
+  right: -90px;
+  background: repeating-radial-gradient(circle, transparent 0, transparent 20px, #F2C46D 21px, #F2C46D 22px, transparent 23px, transparent 28px);
+  opacity: 0.22;
+}
+
+.yiw-invite-poster::after {
+  width: 150px;
+  height: 150px;
+  bottom: -85px;
+  left: -60px;
+  background: #F2C46D;
+  opacity: 0.14;
+}
+
+.yiw-invite-kicker {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 0;
+  color: #F2C46D;
+}
+
+/* Big figures are Inter: Playfair is for page titles and section headings. */
+.yiw-invite-year {
+  font: 600 clamp(3.5rem, 18vw, 5rem)/0.95 var(--font-body); /* type-scale: exception: the year is the poster's one headline figure */
+  letter-spacing: -0.04em;
+  margin: 0.35rem 0 0;
+}
+
+.yiw-invite-lead {
+  margin: 0;
+}
+
+.yiw-invite-where {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  margin: 0.4rem 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .yiw-invite-year {
+    animation: yiw-invite-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+@keyframes yiw-invite-rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
