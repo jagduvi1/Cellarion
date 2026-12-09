@@ -3237,7 +3237,7 @@
     },
     "footnote": {
       "activeOnly": "Bouteilles actives uniquement",
-      "pricesConverted": "Prix convertis en {{currency}} aux taux de change du jour",
+      "pricesConverted": "Ce que vous avez payé est converti en {{currency}} au taux de change du jour de l'achat",
       "maturityData": "Données de maturité issues des profils de sommelier",
       "ownedOnly": "Seules les caves dont vous êtes propriétaire sont incluses"
     },

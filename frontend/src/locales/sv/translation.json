@@ -3403,7 +3403,7 @@
     },
     "footnote": {
       "activeOnly": "Endast aktiva flaskor",
-      "pricesConverted": "Priser omräknade med dagens växelkurser till {{currency}}",
+      "pricesConverted": "Det du betalade räknas om till {{currency}} med växelkursen den dag du köpte flaskan",
       "maturityData": "Mognadsdata från sommelierprofiler",
       "ownedOnly": "Endast dina egna källare inkluderas"
     },
