@@ -3114,7 +3114,7 @@
     },
     "footnote": {
       "activeOnly": "Nur aktive Flaschen",
-      "pricesConverted": "Preise wurden mit den heutigen Wechselkursen in {{currency}} umgerechnet",
+      "pricesConverted": "Was du bezahlt hast, wird zum Wechselkurs des Kauftags in {{currency}} umgerechnet",
       "maturityData": "Reifedaten aus Sommelier-Profilen",
       "ownedOnly": "Nur deine eigenen Keller sind enthalten"
     },
