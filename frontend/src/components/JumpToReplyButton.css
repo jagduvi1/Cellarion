@@ -2,6 +2,8 @@
    tucked further from the edges on desktop, and above the bottom-nav
    bar on mobile so it doesn't sit on top of the tab strip. */
 .jump-to-reply-btn {
+  font: var(--text-ui);
+  font-weight: 600;
   position: fixed;
   right: 1.25rem;
   bottom: 1.25rem;
@@ -14,8 +16,6 @@
   color: var(--color-text-inverse);
   border: none;
   border-radius: 999px;
-  font-size: 0.95rem;
-  font-weight: 600;
   cursor: pointer;
   box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.16));
   transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
@@ -51,7 +51,6 @@
     right: 1rem;
     bottom: calc(var(--bottom-nav-height, 64px) + 1rem + env(safe-area-inset-bottom, 0px));
     padding: 0.65rem 1rem;
-    font-size: 0.9rem;
   }
 }
 

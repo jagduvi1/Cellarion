@@ -21,20 +21,19 @@
 }
 
 .journal-form__person-tag {
+  font: var(--text-caption);
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   padding: 0.25rem 0.5rem;
   background: var(--color-primary-light, rgba(123, 158, 136, 0.12));
   border-radius: 999px;
-  font-size: 0.8rem;
   color: var(--color-text);
 }
 
 .journal-form__person-linked {
+  font: var(--text-badge);
   color: var(--color-primary);
-  font-weight: 600;
-  font-size: 0.7rem;
 }
 
 .journal-form__person-remove {
@@ -42,7 +41,7 @@
   border: none;
   cursor: pointer;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.9rem; /* type-scale: exception: the × glyph of the remove button */
   line-height: 1;
   padding: 0 0.1rem;
 }
@@ -78,13 +77,13 @@
 }
 
 .journal-form__friend-suggestions button {
+  font: var(--text-ui);
   display: block;
   width: 100%;
   padding: 0.5rem 0.75rem;
   background: none;
   border: none;
   text-align: left;
-  font-size: 0.875rem;
   color: var(--color-text);
   cursor: pointer;
 }
@@ -94,8 +93,8 @@
 }
 
 .journal-form__friend-username {
+  font: var(--text-caption);
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
 }
 
 /* Pairings */
@@ -117,8 +116,7 @@
 }
 
 .journal-form__pairing-num {
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
   color: var(--color-text-secondary);
 }
 
@@ -127,7 +125,7 @@
   border: none;
   cursor: pointer;
   color: var(--color-text-secondary);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: the × glyph of the remove button */
   padding: 0 0.2rem;
 }
 
@@ -148,7 +146,7 @@
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text-secondary);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: the mood emoji */
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -173,12 +171,12 @@
 }
 
 .journal-form__vis-btn {
+  font: var(--text-ui);
   padding: 0.4rem 1rem;
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 0.85rem;
   transition: background 0.15s, color 0.15s;
 }
 

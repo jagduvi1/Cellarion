@@ -6,6 +6,7 @@
 /* Toggle: quiet ghost button. The dashed border read as "incomplete" —
    solid border + neutral colour matches the surrounding action row. */
 .reaction-picker__toggle {
+  font: var(--text-ui);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -15,7 +16,6 @@
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   cursor: pointer;
-  font-size: 0.85rem;
   line-height: 1;
   transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
@@ -32,8 +32,8 @@
 }
 
 .reaction-picker__plus {
+  font: var(--text-ui);
   font-weight: 600;
-  font-size: 0.85rem;
 }
 
 .reaction-picker__panel {
@@ -72,12 +72,12 @@
 }
 
 .reaction-picker__emoji {
-  font-size: 1.35rem;
+  font-size: 1.35rem; /* type-scale: exception: emoji in the picker grid */
   line-height: 1;
 }
 
 .reaction-picker__label {
-  font-size: 0.62rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   text-align: center;
   line-height: 1.1;
@@ -89,6 +89,7 @@
    a row don't compete with the body text. "is-mine" gets the brand tint
    so the user's own reactions remain easy to spot. */
 .reaction-chip {
+  font: var(--text-caption);
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -96,7 +97,6 @@
   background: transparent;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  font-size: 0.78rem;
   line-height: 1;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -128,13 +128,12 @@
 }
 
 .reaction-chip__emoji {
-  font-size: 0.95rem;
+  font-size: 0.95rem; /* type-scale: exception: emoji in a reaction chip */
   line-height: 1;
 }
 
 .reaction-chip__count {
-  font-weight: 600;
-  font-size: 0.78rem;
+  font: var(--text-badge);
   font-variant-numeric: tabular-nums;
 }
 

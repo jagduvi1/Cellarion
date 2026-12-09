@@ -14,9 +14,6 @@
 
 .discussions__header h1 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 /* ── Search bar ── */
@@ -66,12 +63,11 @@
    active. No solid burgundy fill — that read as a button-bar which is
    too loud for a calm filter row. */
 .discussions__cat-btn {
+  font: var(--text-ui);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   padding: 0.2rem 0.65rem;
-  font-size: 0.78rem;
-  font-weight: 500;
   color: var(--color-text-muted);
   cursor: pointer;
   transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
@@ -91,15 +87,15 @@
   width: auto;
   max-width: 160px;
   padding: 0.35rem 0.55rem;
-  font-size: 0.82rem;
+  font-size: var(--font-size-300);
 }
 
 /* ── Content ── */
 .discussions__loading {
+  font: var(--text-meta);
   color: var(--color-text-muted);
   text-align: center;
   padding: 2rem 0;
-  font-size: 0.9rem;
 }
 
 .discussions__empty {
@@ -112,14 +108,12 @@
 
 .discussions__empty h3 {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
 }
 
 .discussions__empty p {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   margin: 0;
-  font-size: 0.9rem;
 }
 
 .discussions__list {
@@ -173,15 +167,15 @@
   width: auto;
   max-width: 200px;
   padding: 0.35rem 0.55rem;
-  font-size: 0.82rem;
+  font-size: var(--font-size-300);
 }
 
 /* States the English-first expectation under the section picker, so nobody
    learns it only when a moderator moves their thread. */
 .discussions__language-hint {
+  font: var(--text-caption);
   display: block;
   margin-top: 0.35rem;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
   line-height: 1.4;
 }

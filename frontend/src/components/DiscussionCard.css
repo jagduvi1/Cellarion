@@ -36,22 +36,22 @@
 }
 
 .discussion-card__side {
+  font: var(--text-caption);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.5rem;
   white-space: nowrap;
-  font-size: 0.8rem;
   color: var(--color-text-secondary);
 }
 
 .discussion-card__header {
+  font: var(--text-caption);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
   flex-wrap: wrap;
-  font-size: 0.78rem;
   color: var(--color-text-muted);
 }
 
@@ -59,18 +59,17 @@
    they're modifiers, not identities. */
 .discussion-card__pinned,
 .discussion-card__locked {
+  font: var(--text-badge);
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  font-size: 0.72rem;
-  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--color-text-muted);
 }
 
 .discussion-card__locked::before {
   content: "🔒";
-  font-size: 0.72rem;
+  font-size: 0.72rem; /* type-scale: exception: the lock emoji, sized to the badge text */
 }
 
 /* Unread indicator — small burgundy dot in the meta row when the thread
@@ -87,18 +86,15 @@
 
 .discussion-card__title {
   margin: 0 0 0.4rem;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.4;
   color: var(--color-text);
 }
 
 /* Wine reference chip on the list row — quiet, mostly text, single-line. */
 .discussion-card__wine-tag {
+  font: var(--text-caption);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.78rem;
   margin-bottom: 0.5rem;
   color: var(--color-text-secondary);
   white-space: nowrap;
@@ -123,8 +119,8 @@
 .discussion-card__wine-dot.fortified { background: #4A7B4A; }
 
 .discussion-card__body {
+  font: var(--text-meta);
   margin: 0 0 0.5rem;
-  font-size: 0.875rem;
   color: var(--color-text-secondary);
   line-height: 1.55;
   display: -webkit-box;
@@ -134,9 +130,9 @@
 }
 
 .discussion-card__op {
+  font: var(--text-caption);
   display: flex;
   align-items: center;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -174,6 +170,7 @@
 }
 
 .discussion-card__avatar {
+  font: var(--text-badge);
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -185,8 +182,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
-  font-size: 0.72rem;
   flex-shrink: 0;
 }
 
@@ -204,8 +199,8 @@
 }
 
 .discussion-card__last-poster-name {
+  font: var(--text-caption);
   font-weight: 500;
-  font-size: 0.8rem;
   color: var(--color-text);
   max-width: 9rem;
   overflow: hidden;
@@ -213,16 +208,16 @@
 }
 
 .discussion-card__time {
+  font: var(--text-caption);
   color: var(--color-text-muted);
-  font-size: 0.72rem;
 }
 
 .discussion-card__replies {
+  font: var(--text-caption);
   display: flex;
   align-items: center;
   gap: 0.3rem;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
 }
 
 .discussion-card__reply-count {
@@ -235,8 +230,7 @@
    a personality, just an annotation. */
 .badge--mod,
 .badge--admin {
-  font-size: 0.62rem;
-  font-weight: 600;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 0.05rem 0.35rem;

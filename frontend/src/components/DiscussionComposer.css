@@ -21,13 +21,13 @@
 }
 
 .discussion-composer__btn {
+  font: var(--text-ui);
   background: transparent;
   border: 1px solid transparent;
   color: var(--color-text-muted);
   padding: 0.3rem 0.5rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 0.9rem;
   min-width: 1.8rem;
   line-height: 1;
   transition: background var(--transition-fast), color var(--transition-fast);
@@ -58,9 +58,9 @@
 /* TipTap renders a contenteditable inside; remove the default outline on focus
    inside the wrapper since the wrapper itself can show focus state. */
 .discussion-composer__content .ProseMirror {
+  font: var(--text-body);
   outline: none;
   min-height: inherit;
-  font-size: 0.95rem;
   line-height: 1.5;
 }
 
@@ -94,8 +94,8 @@
 }
 
 .discussion-composer__counter {
+  font: var(--text-caption);
   text-align: right;
-  font-size: 0.78rem;
   color: var(--color-text-muted);
   padding: 0.3rem 0.6rem;
   border-top: 1px solid var(--color-border-light, var(--color-border));
@@ -106,8 +106,8 @@
    capped line length, generous line-height, distinct blockquote/link styling
    so wine-talk threads read like long-form prose, not like chat messages. */
 .discussion-body {
+  font: var(--text-body);
   max-width: 68ch;
-  font-size: 1.0625rem;
   line-height: 1.7;
   color: var(--color-text);
 }
@@ -151,7 +151,6 @@
    width cap there so the existing card edges define line length. */
 .reply-card .discussion-body {
   max-width: none;
-  font-size: 1rem;
   line-height: 1.65;
 }
 
@@ -169,7 +168,6 @@
     min-width: 2.5rem;
     min-height: 2.5rem;
     padding: 0.4rem 0.6rem;
-    font-size: 1rem;
   }
 
   .discussion-composer__content {
@@ -178,7 +176,6 @@
 
   /* Reading-mode body: keep typography but trim padding margins on phones */
   .discussion-body {
-    font-size: 1rem;
     line-height: 1.65;
   }
 }
