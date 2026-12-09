@@ -1,15 +1,17 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
-const fs = require('fs');
 const multer = require('multer');
 // The write routes are demo-blocked like their MCP twins —
 // an anonymous demo session must not publish a public, branded wine list or
 // consume disk with logos and duplicates. Reads stay open for the demo tour.
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
+const liveWindowLimiter = require('../middleware/liveWindowLimiter');
+const asyncHandler = require('../utils/asyncHandler');
+const rateLimitsConfig = require('../config/rateLimits');
 const WineList = require('../models/WineList');
 const Cellar = require('../models/Cellar');
-const { logAudit } = require('../services/audit');
+const { logAudit, logger } = require('../services/audit');
 const { isValidId } = require('../utils/validation');
 const { generateWineListPdf } = require('../services/wineListPdf');
 const { stripImageMetadata } = require('../services/imageSanitizer');
@@ -45,6 +47,22 @@ const logoUpload = multer({
     cb(allowed.includes(file.mimetype) ? null : new Error('Only JPEG, PNG, and WebP images are allowed'), allowed.includes(file.mimetype));
   },
   limits: { fileSize: 5 * 1024 * 1024 }
+});
+
+// Per-member cap on the two routes that write a logo file (an upload, or the
+// copy a duplicated list gets). Its own counter, on the window and max of the
+// photo upload budget, so one admin setting bounds what a member can put on
+// disk in a sitting.
+const logoFileLimiter = liveWindowLimiter({
+  windowMs: () => rateLimitsConfig.get().imageUploadBurst.windowMs,
+  max:      () => rateLimitsConfig.get().imageUploadBurst.max,
+  keyGenerator: (req) => String(req.user?.id || ''),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'wine-list-logo', userId: req.user?.id });
+    res.status(429).json({ error: 'Too many logo uploads or list copies. Please wait and try again later.' });
+  }
 });
 
 // --- Helpers ---
@@ -344,7 +362,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/wine-lists/:id/duplicate — copy a list (e.g. Spring → Summer menu)
-router.post('/:id/duplicate', requireAuth, requireNonDemo, async (req, res) => {
+router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, async (req, res) => {
   try {
     if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
     const source = await WineList.findOne({ _id: req.params.id, user: req.user.id }).lean();
@@ -363,7 +381,13 @@ router.post('/:id/duplicate', requireAuth, requireNonDemo, async (req, res) => {
       name: `${source.name} (copy)`.slice(0, 200),
       isPublished: false,
     });
-    await copy.save();
+    try {
+      await copy.save();
+    } catch (err) {
+      // No list points at the copied file: it goes with the failed save.
+      deleteLogoFile(rest.branding?.logoUrl);
+      throw err;
+    }
 
     logAudit(req, 'winelist.duplicate', { type: 'winelist', id: copy._id, cellarId: copy.cellar }, { sourceId: source._id });
     res.status(201).json(copy);
@@ -457,41 +481,54 @@ function handleLogoUpload(req, res, next) {
   });
 }
 
-// POST /api/wine-lists/:id/logo — upload restaurant logo
-router.post('/:id/logo', requireAuth, requireNonDemo, handleLogoUpload, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
-    if (!req.file) return res.status(400).json({ error: 'No logo file provided' });
-
-    // Re-encode in place to strip EXIF/GPS metadata — logos shot on a phone
-    // embed location, and the file ends up in shared/public PDFs.
-    try {
-      await stripImageMetadata(req.file.path);
-    } catch (err) {
-      console.error('Logo sanitization failed:', err.message);
-      try { fs.unlinkSync(req.file.path); } catch { /* already gone */ }
-      return res.status(400).json({ error: 'Logo could not be processed — the file may be corrupt or too large' });
-    }
-
-    const previousLogoUrl = wineList.branding?.logoUrl;
-    wineList.branding = wineList.branding || {};
-    wineList.branding.logoUrl = `wine-list-logos/${req.file.filename}`;
-    await wineList.save();
-
-    // Remove the previous logo (after a successful save) so replaced uploads
-    // don't pile up on disk
-    if (previousLogoUrl && previousLogoUrl !== wineList.branding.logoUrl) {
-      deleteLogoFile(previousLogoUrl);
-    }
-
-    res.json({ logoUrl: wineList.branding.logoUrl });
-  } catch (error) {
-    console.error('Upload logo error:', error);
-    res.status(500).json({ error: 'Failed to upload logo' });
-  }
+// The caller's own list, loaded BEFORE the upload is stored: a request for a
+// list that is not theirs is answered without a file ever reaching the disk.
+const loadOwnWineList = asyncHandler(async (req, res, next) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
+  if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+  req.wineList = wineList;
+  next();
 });
+
+// POST /api/wine-lists/:id/logo — upload restaurant logo
+//
+// A stored file that no list comes to point at is removed on every way out:
+// nothing else ever finds a logo except through a list's branding.logoUrl.
+router.post('/:id/logo', requireAuth, requireNonDemo, logoFileLimiter, loadOwnWineList, handleLogoUpload, asyncHandler(async (req, res) => {
+  const { wineList } = req;
+  if (!req.file) return res.status(400).json({ error: 'No logo file provided' });
+  const uploadedLogoUrl = `wine-list-logos/${req.file.filename}`;
+
+  // Re-encode in place to strip EXIF/GPS metadata — logos shot on a phone
+  // embed location, and the file ends up in shared/public PDFs.
+  try {
+    await stripImageMetadata(req.file.path);
+  } catch (err) {
+    logger.warn({ err, wineListId: String(wineList._id) }, 'Logo sanitization failed');
+    deleteLogoFile(uploadedLogoUrl);
+    return res.status(400).json({ error: 'Logo could not be processed — the file may be corrupt or too large' });
+  }
+
+  const previousLogoUrl = wineList.branding?.logoUrl;
+  wineList.branding = wineList.branding || {};
+  wineList.branding.logoUrl = uploadedLogoUrl;
+  try {
+    await wineList.save();
+  } catch (err) {
+    deleteLogoFile(uploadedLogoUrl);
+    throw err;
+  }
+
+  // Remove the previous logo (after a successful save) so replaced uploads
+  // don't pile up on disk
+  if (previousLogoUrl && previousLogoUrl !== uploadedLogoUrl) {
+    deleteLogoFile(previousLogoUrl);
+  }
+
+  logAudit(req, 'winelist.logo', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
+  res.json({ logoUrl: uploadedLogoUrl });
+}));
 
 // GET /api/wine-lists/:id/stats — stock count + profit margin per entry
 router.get('/:id/stats', requireAuth, async (req, res) => {
