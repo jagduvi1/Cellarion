@@ -6880,6 +6880,11 @@
     },
     "world": {
       "title": "Jorden runt"
+    },
+    "invite": {
+      "lead": "Ungefär en minut genom ditt år: vad du öppnade, vad du drack mest och några saker du inte väntade dig.",
+      "where": "Du hittar det senare högst upp på sidan Statistik.",
+      "later": "Inte nu"
     }
   }
 }

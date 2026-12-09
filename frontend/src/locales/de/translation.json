@@ -6469,6 +6469,11 @@
     },
     "world": {
       "title": "Rund um die Welt"
+    },
+    "invite": {
+      "lead": "Etwa eine Minute durch dein Jahr: was du geöffnet hast, was du am meisten getrunken hast und ein paar Dinge, mit denen du nicht gerechnet hast.",
+      "where": "Du findest es später oben auf der Seite Statistiken.",
+      "later": "Nicht jetzt"
     }
   }
 }

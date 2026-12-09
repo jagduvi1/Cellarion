@@ -6751,6 +6751,11 @@
     },
     "world": {
       "title": "Autour du monde"
+    },
+    "invite": {
+      "lead": "Environ une minute pour parcourir votre année : ce que vous avez ouvert, ce que vous avez le plus bu, et quelques surprises.",
+      "where": "Vous la retrouverez plus tard en haut de la page Statistiques.",
+      "later": "Pas maintenant"
     }
   }
 }
