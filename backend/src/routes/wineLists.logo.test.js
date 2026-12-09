@@ -166,6 +166,28 @@ describe('POST /api/wine-lists/:id/logo', () => {
     expect(storedFiles()).toEqual([]);
   });
 
+  test('a list the editor saved while the logo uploaded answers "changed meanwhile", and the file is removed again', async () => {
+    const changed = Object.assign(new Error('No matching document found'), { name: 'VersionError' });
+    WineList.findOne.mockResolvedValue(ownList({ save: jest.fn().mockRejectedValue(changed) }));
+
+    const { status, body } = await post(`/api/wine-lists/${LIST}/logo`);
+
+    expect(status).toBe(409);
+    expect(body.error).toMatch(/modified by another request/);
+    expect(storedFiles()).toEqual([]);
+  });
+
+  test('a list that is no longer valid answers 400, and the file is removed again', async () => {
+    const invalid = Object.assign(new Error('Validation failed'), { name: 'ValidationError' });
+    WineList.findOne.mockResolvedValue(ownList({ save: jest.fn().mockRejectedValue(invalid) }));
+
+    const { status, body } = await post(`/api/wine-lists/${LIST}/logo`);
+
+    expect(status).toBe(400);
+    expect(body.error).toBe('Invalid wine list data');
+    expect(storedFiles()).toEqual([]);
+  });
+
   test('a request without a file changes nothing', async () => {
     const list = ownList({ branding: { logoUrl: 'wine-list-logos/old.png' } });
     WineList.findOne.mockResolvedValue(list);
@@ -243,6 +265,16 @@ describe('POST /api/wine-lists/:id/duplicate', () => {
     const { status } = await post(`/api/wine-lists/${LIST}/duplicate`, { file: null });
 
     expect(status).toBe(500);
+    expect(storedFiles()).toEqual(['source.png']);
+  });
+
+  test('a copy of a list that is no longer valid answers 400 and leaves no copied logo behind', async () => {
+    mockSaveCopy.mockRejectedValue(Object.assign(new Error('Validation failed'), { name: 'ValidationError' }));
+
+    const { status, body } = await post(`/api/wine-lists/${LIST}/duplicate`, { file: null });
+
+    expect(status).toBe(400);
+    expect(body.error).toBe('Invalid wine list data');
     expect(storedFiles()).toEqual(['source.png']);
   });
 });

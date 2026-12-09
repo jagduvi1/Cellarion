@@ -90,6 +90,8 @@ describe('userDataRegistry', () => {
             'detail.invitedEmail': '',
             // The API token the row was made with: it would link the anonymised rows.
             'actor.tokenId': '',
+            // A rate-limit row repeats the member's own id in its detail.
+            'detail.userId': '',
           }),
         })
       );
