@@ -144,6 +144,22 @@ exports[`select mode > a stack ticked: both its bottles count, and the actions a
         aria-hidden="true"
         class="bulk-action-icon"
       >
+        📍
+      </span>
+      <span
+        class="bulk-action-label"
+      >
+        bulk.pickAction
+      </span>
+    </button>
+    <button
+      class="bulk-action-btn"
+      type="button"
+    >
+      <span
+        aria-hidden="true"
+        class="bulk-action-icon"
+      >
         📋
       </span>
       <span
@@ -370,6 +386,23 @@ exports[`select mode > nothing ticked: the bar counts none and its actions wait 
         aria-hidden="true"
         class="bulk-action-icon"
       >
+        📍
+      </span>
+      <span
+        class="bulk-action-label"
+      >
+        bulk.pickAction
+      </span>
+    </button>
+    <button
+      class="bulk-action-btn"
+      disabled=""
+      type="button"
+    >
+      <span
+        aria-hidden="true"
+        class="bulk-action-icon"
+      >
         📋
       </span>
       <span
@@ -442,202 +475,6 @@ exports[`select mode > nothing ticked: the bar counts none and its actions wait 
       type="button"
     >
       tick-b4
-    </button>
-  </div>
-</div>
-`;
-
-exports[`select mode > with early access on, the bar offers the action still in early access 1`] = `
-<div
-  aria-label="cellarDetail.bulkBarAria"
-  class="bulk-bar"
-  role="region"
->
-  <div
-    class="bulk-bar-head"
-  >
-    <span
-      aria-live="polite"
-      class="bulk-bar-count"
-    >
-      cellarDetail.selectedCount:{"count":0}
-    </span>
-    <button
-      class="bulk-bar-link"
-      type="button"
-    >
-      cellarDetail.selectAllLoaded:{"count":4}
-    </button>
-    <button
-      aria-label="common.cancel"
-      class="bulk-bar-close"
-      title="common.cancel"
-      type="button"
-    >
-      <svg
-        aria-hidden="true"
-        fill="none"
-        height="18"
-        stroke="currentColor"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="2"
-        viewBox="0 0 24 24"
-        width="18"
-      >
-        <line
-          x1="18"
-          x2="6"
-          y1="6"
-          y2="18"
-        />
-        <line
-          x1="6"
-          x2="18"
-          y1="6"
-          y2="18"
-        />
-      </svg>
-    </button>
-  </div>
-  <div
-    class="bulk-bar-actions"
-  >
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        📦
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.moveAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        🧾
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.purchaseAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        🍷
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.consumeAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        🔖
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.reserveAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        ⏳
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.windowAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        📍
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.pickAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        📋
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.listAction
-      </span>
-    </button>
-    <button
-      class="bulk-action-btn bulk-action-btn--danger"
-      disabled=""
-      type="button"
-    >
-      <span
-        aria-hidden="true"
-        class="bulk-action-icon"
-      >
-        🗑️
-      </span>
-      <span
-        class="bulk-action-label"
-      >
-        bulk.deleteAction
-      </span>
     </button>
   </div>
 </div>

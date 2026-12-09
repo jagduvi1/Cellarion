@@ -29,8 +29,8 @@ vi.mock('../components/DrinkOneModal', () => ({
   default: ({ bottles, onDone }) => <button type="button" onClick={() => onDone(bottles[0], 'gifted')}>drink-stub:{bottles.length}</button>,
 }));
 vi.mock('../components/EditVintageModal', () => ({
-  default: ({ bottles, focus, onDone }) => (
-    <button type="button" onClick={onDone}>edit-stub:{bottles.map((b) => b._id).join(',')}{focus ? `|focus:${focus}` : ''}</button>
+  default: ({ bottles, onDone }) => (
+    <button type="button" onClick={onDone}>edit-stub:{bottles.map((b) => b._id).join(',')}</button>
   ),
 }));
 vi.mock('../components/AddMoreBottlesModal', () => ({
@@ -158,8 +158,11 @@ test('the wine, then the vintage, then the bottles — with the description, and
 
 test('what the bottles share shows once; what differs says so; each row shows what differs between bottles', async () => {
   renderPage();
-  // The window is shared, the notes are not.
-  expect(await screen.findByText('2025–2045')).toBeInTheDocument();
+  // The window is shared (one timeline, no "differs"), the notes are not.
+  await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+  const windowBlock = screen.getByText('cellarVintage.yourWindow').closest('.cvb-block');
+  expect(within(windowBlock).getByTestId('maturity-timeline')).toBeInTheDocument();
+  expect(windowBlock).not.toHaveTextContent('cellarVintageBeta.windowDiffers');
   expect(screen.getByText('cellarVintageBeta.notesDiffer')).toBeInTheDocument();
 
   const rows = [...document.querySelectorAll('.cvb-bottle-list > li')];
@@ -255,39 +258,23 @@ test('"Suggest a fix to the wine" opens the record\'s suggest mode', async () =>
   await waitFor(() => expect(screen.getByTestId('wine-record')).toHaveTextContent('1'));
 });
 
-// Beta feedback 2026-10-14: the bottle page is one level deeper, so the
-// vintage page offers "Add to pick list" too, with the bottles to choose from.
-test('early access: "Add to pick list" in the ⋮ menu offers the bottles of this vintage', async () => {
-  __setFeatureFlagsForTest([{ key: 'pickLists', state: 'beta' }]);
-  try {
-    renderPage();
-    await screen.findByText('cellarVintageBeta.wineTitle');
-    fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: /pickLists.addAction/ }));
-    expect(await screen.findByTestId('pick-list')).toHaveTextContent('b1,b2,b3');
-  } finally {
-    __setFeatureFlagsForTest([]);
-  }
-});
-
-test('no "Add to pick list" without the flag, or for a viewer of a shared cellar', async () => {
-  const { unmount } = renderPage();
+// The bottle page is one level deeper, so the vintage page offers "Add to
+// pick list" too, with the bottles to choose from.
+test('"Add to pick list" in the ⋮ menu offers the bottles of this vintage', async () => {
+  renderPage();
   await screen.findByText('cellarVintageBeta.wineTitle');
   fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
-  expect(screen.queryByRole('menuitem', { name: /pickLists.addAction/ })).toBeNull();
-  unmount();
+  fireEvent.click(screen.getByRole('menuitem', { name: /pickLists.addAction/ }));
+  expect(await screen.findByTestId('pick-list')).toHaveTextContent('b1,b2,b3');
+});
 
-  __setFeatureFlagsForTest([{ key: 'pickLists', state: 'beta' }]);
-  try {
-    page.cellar.userRole = 'viewer';
-    renderPage();
-    await screen.findByText('cellarVintageBeta.wineTitle');
-    const more = screen.queryAllByLabelText('cellarDetail.moreActions');
-    if (more.length) fireEvent.click(more[0]);
-    expect(screen.queryByRole('menuitem', { name: /pickLists.addAction/ })).toBeNull();
-  } finally {
-    __setFeatureFlagsForTest([]);
-  }
+test('no "Add to pick list" for a viewer of a shared cellar', async () => {
+  page.cellar.userRole = 'viewer';
+  renderPage();
+  await screen.findByText('cellarVintageBeta.wineTitle');
+  const more = screen.queryAllByLabelText('cellarDetail.moreActions');
+  if (more.length) fireEvent.click(more[0]);
+  expect(screen.queryByRole('menuitem', { name: /pickLists.addAction/ })).toBeNull();
 });
 
 test('the page says what it is: the vintage, with how many bottles and where', async () => {
@@ -585,9 +572,8 @@ describe('folding blocks', () => {
 });
 
 // "Your drink window" has a way in of its own, for whoever may edit the
-// vintage: classic opens Edit vintage at its window years; early access
-// slides the window on the timeline's bar in place and saves it on every
-// bottle of the vintage here through the bulk route.
+// vintage: the window slides on the timeline's bar in place and is saved on
+// every bottle of the vintage here through the bulk route.
 describe('the vintage\'s own drink window', () => {
   const windowBlock = () => screen.getByText('cellarVintage.yourWindow').closest('.cvb-block');
   const noWindow = { drinkFrom: null, drinkTo: null };
@@ -605,63 +591,31 @@ describe('the vintage\'s own drink window', () => {
     });
   };
 
-  describe('classic', () => {
-    test('"Not set yet. Set your own window" opens Edit vintage at its window', async () => {
-      page.bottles = page.bottles.map((b) => ({ ...b, ...noWindow }));
-      renderPage();
-      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-      // A space after the sentence, not a middle dot (". ·").
-      expect(windowBlock()).toHaveTextContent('cellarVintageBeta.notSet bottleDetail.windowSetOwn');
-      expect(windowBlock()).not.toHaveTextContent('·');
-      fireEvent.click(within(windowBlock()).getByRole('button', { name: 'bottleDetail.windowSetOwn' }));
-      expect(await screen.findByText('edit-stub:b1,b2,b3|focus:drinkWindow')).toBeInTheDocument();
-    });
+  test('the links follow a sentence with a space, not a middle dot', async () => {
+    page.bottles = page.bottles.map((b) => ({ ...b, ...noWindow }));
+    const { unmount } = renderPage();
+    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+    expect(windowBlock()).toHaveTextContent('cellarVintageBeta.notSet bottleDetail.windowSetOwn');
+    expect(windowBlock()).not.toHaveTextContent('·');
+    unmount();
 
-    test('a shared window gets "Change"; differing windows "Set one window for all" — both open it at the window', async () => {
-      const { unmount } = renderPage();
-      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-      expect(within(windowBlock()).getByText('2025–2045')).toBeInTheDocument();
-      // After the years the link keeps its middle dot.
-      expect(windowBlock()).toHaveTextContent('2025–2045 · bottleDetail.windowChange');
-      fireEvent.click(within(windowBlock()).getByRole('button', { name: 'bottleDetail.windowChangeLabel' }));
-      expect(await screen.findByText('edit-stub:b1,b2,b3|focus:drinkWindow')).toBeInTheDocument();
-      unmount();
-
-      page.bottles[1] = { ...page.bottles[1], drinkFrom: 2027 };
-      renderPage();
-      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-      expect(windowBlock()).toHaveTextContent('cellarVintageBeta.windowDiffers cellarVintageBeta.windowSetForAll');
-      expect(windowBlock()).not.toHaveTextContent('·');
-      fireEvent.click(within(windowBlock()).getByRole('button', { name: 'cellarVintageBeta.windowSetForAll' }));
-      expect(await screen.findByText('edit-stub:b1,b2,b3|focus:drinkWindow')).toBeInTheDocument();
-    });
-
-    test('Edit vintage itself still opens at the top of the dialog', async () => {
-      renderPage();
-      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-      fireEvent.click(screen.getAllByText('cellarVintageBeta.editVintage')[0]);
-      expect(await screen.findByText('edit-stub:b1,b2,b3')).toBeInTheDocument();
-    });
-
-    test('a viewer of a shared cellar reads the window but gets no link', async () => {
-      page.cellar.userRole = 'viewer';
-      const { unmount } = renderPage();
-      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-      expect(within(windowBlock()).getByText('2025–2045')).toBeInTheDocument();
-      expect(within(windowBlock()).queryByRole('button')).toBeNull();
-      unmount();
-      page.bottles = page.bottles.map((b) => ({ ...b, ...noWindow }));
-      renderPage();
-      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-      expect(windowBlock()).toHaveTextContent('cellarVintageBeta.notSet');
-      expect(within(windowBlock()).queryByRole('button')).toBeNull();
-    });
+    page.bottles = page.bottles.map((b, i) => (i === 1 ? { ...b, drinkFrom: 2027 } : { ...b, drinkFrom: 2025 }));
+    renderPage();
+    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+    expect(windowBlock()).toHaveTextContent('cellarVintageBeta.windowDiffers cellarVintageBeta.windowSetForAll');
+    expect(windowBlock()).not.toHaveTextContent('·');
   });
 
-  describe('early access', () => {
-    beforeEach(() => { __setFeatureFlagsForTest([{ key: 'maturityTimeline', state: 'beta' }]); });
-    afterEach(() => { __setFeatureFlagsForTest([]); });
+  test('a viewer of a shared cellar with no window set gets no link', async () => {
+    page.cellar.userRole = 'viewer';
+    page.bottles = page.bottles.map((b) => ({ ...b, ...noWindow }));
+    renderPage();
+    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+    expect(windowBlock()).toHaveTextContent('cellarVintageBeta.notSet');
+    expect(within(windowBlock()).queryByRole('button')).toBeNull();
+  });
 
+  describe('on the timeline', () => {
     test('a shared window is a timeline with its own status; Adjust saves the four years on every bottle, then the page reloads', async () => {
       bulkAnswers(ok({ done: 3, doneIds: ['b1', 'b2', 'b3'], skipped: [] }), { drinkFrom: 2026 });
       renderPage();

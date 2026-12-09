@@ -13,11 +13,11 @@ import { DOT } from '../utils/dot';
 const NEW_LIST = '__new__';
 
 /**
- * "Add to a pick list" (early access, flag pickLists): the selected bottles —
- * from Select mode, or the one bottle on its own page — go on one of the
- * user's pick lists, or a list created right here. Bottles already on it, or
- * no longer in the cellar, come back as skipped. The done screen links to the
- * list, where each bottle shows its cellar, rack and slot.
+ * "Add to a pick list": the selected bottles — from Select mode, or the one
+ * bottle on its own page — go on one of the user's pick lists, or a list
+ * created right here. Bottles already on it, or no longer in the cellar, come
+ * back as skipped. The done screen links to the list, where each bottle shows
+ * its cellar, rack and slot.
  *
  * `choices` instead of `bottleIds` (the vintage page): the bottles of one
  * wine and year to choose from, each named by its rack slot like "Drink a

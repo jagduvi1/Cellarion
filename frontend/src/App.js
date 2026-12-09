@@ -296,8 +296,8 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        {/* Pick lists (early access, flag pickLists). The list page sits outside
-            Layout, like Cellar Book, so Print gives a clean sheet. */}
+        {/* Pick lists. The list page sits outside Layout, like Cellar Book,
+            so Print gives a clean sheet. */}
         <Route
           path="/pick-lists"
           element={

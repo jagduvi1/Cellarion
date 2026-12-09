@@ -1,6 +1,6 @@
-/* Pick lists (pages/PickLists + pages/PickList; early access, flag pickLists).
-   The list page is rendered outside the app Layout, like Cellar Book, so
-   Print gives a clean sheet to take down to the cellar. */
+/* Pick lists (pages/PickLists + pages/PickList). The list page is rendered
+   outside the app Layout, like Cellar Book, so Print gives a clean sheet to
+   take down to the cellar. */
 
 .pick-lists-page,
 .pick-list-page {

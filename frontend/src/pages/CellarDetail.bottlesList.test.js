@@ -18,9 +18,8 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { language: 'en-GB' } }) };
 });
-// Early access: off, as for most members, unless a test turns it on.
-let earlyAccess = false;
-vi.mock('../utils/featureFlags', () => ({ useFeature: () => earlyAccess }));
+// Early access: off, as for most members.
+vi.mock('../utils/featureFlags', () => ({ useFeature: () => false }));
 // A card is a component of its own. Here it shows what the list handed it
 // (every prop by name, a plain value by its value), and two buttons that call
 // the handlers a test needs: tick the card, and unfold a stack.
@@ -72,7 +71,6 @@ const memoryStorage = () => {
 let api;
 let cellar; // CELLAR, or a test's copy with another role
 beforeEach(() => {
-  earlyAccess = false;
   cellar = CELLAR;
   api = vi.fn(async (url) => {
     // Five bottles in the cellar, four loaded: there is more to load.
@@ -164,13 +162,6 @@ describe('select mode', () => {
 
     expect(list.bulkBar()).toMatchSnapshot('bar');
     expect(list.cards()).toMatchSnapshot('cards');
-  });
-
-  test('with early access on, the bar offers the action still in early access', async () => {
-    earlyAccess = true;
-    const list = await enterSelectMode();
-
-    expect(list.bulkBar()).toMatchSnapshot();
   });
 
   test('an editor of a shared cellar selects too, without adding to a wine list', async () => {

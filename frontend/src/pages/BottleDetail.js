@@ -64,7 +64,6 @@ function BottleDetail() {
   const { t, i18n } = useTranslation();
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
-  const pickListsOn = useFeature('pickLists');
   // Early access: the shared top of the vintage and bottle pages.
   const wineHeaderOn = useFeature('wineHeader');
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -126,10 +125,6 @@ function BottleDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
-  // Where the edit form opens: at its top from the Edit buttons, at the
-  // drink-window years from the window's own link in the details.
-  const [editFocus, setEditFocus] = useState(null);
-  useEffect(() => { if (!editing) setEditFocus(null); }, [editing]);
   const [consumeOpen, setConsumeOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [changeWineOpen, setChangeWineOpen] = useState(false);
@@ -419,9 +414,9 @@ function BottleDetail() {
           <Icon icon={Plus} /> {t('bottleDetail.addMore.action', 'Add more bottles')}
         </button>
       )}
-      {/* Early access (flag pickLists): put this bottle on a pick list, which
-          shows where each bottle sits so they can be fetched in one go. */}
-      {pickListsOn && canEdit && bottle?.status === 'active' && (
+      {/* Put this bottle on a pick list, which shows where each bottle sits
+          so they can be fetched in one go. */}
+      {canEdit && bottle?.status === 'active' && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setPickOpen(true); setBdMoreOpen(false); }}>
           <Icon icon={ListPlus} /> {t('pickLists.addAction', 'Add to pick list')}
         </button>
@@ -818,7 +813,6 @@ function BottleDetail() {
         <EditForm
           bottle={bottle}
           lotSiblingIds={lotSiblingIds}
-          focus={editFocus}
           onSaved={handleBottleUpdated}
           onCancel={() => setEditing(false)}
           onImageUploaded={(url) => setPendingImage(url)}
@@ -836,7 +830,7 @@ function BottleDetail() {
           userCurrency={user?.preferences?.currency || 'USD'}
           canEdit={canEdit}
           hasImage={!!(defaultImage || pendingImage || bottle.wineDefinition?.image)}
-          onEdit={(opts) => { setEditFocus(opts?.focus === 'drinkWindow' ? 'drinkWindow' : null); setEditing(true); }}
+          onEdit={() => setEditing(true)}
           suggestFixSignal={suggestFixSignal}
           recordFold={blockProps('vintage.record', t('wineRecord.title', 'Wine record'))}
           onRemove={() => setConsumeOpen(true)}

@@ -1,5 +1,5 @@
 /**
- * Pick list page (early access, flag pickLists; forum request 2026-10-13).
+ * Pick list page.
  * Pinned: bottles grouped by cellar → rack in the server's walking order with
  * their slot; ticks are batched into one request per direction (the write
  * limiter counts requests); "Mark picked as drunk" hands the picked bottles

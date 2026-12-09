@@ -33,27 +33,6 @@ const STATES = Object.freeze(['off', 'beta', 'everyone']);
 // frontend (earlyAccess.features.<key>.name). `since` is the day the flag
 // entered the code — the "in beta since" date until a super admin moves it.
 const FEATURES = Object.freeze([
-  // Pick lists: named lists of bottles to fetch, each shown with its cellar,
-  // rack and slot (/api/pick-lists, model PickList). The lists and the API
-  // work for everyone; the flag only decides who sees the screens (the "Pick
-  // list" action in Select mode, the bottle page's menu item, the nav entry
-  // and the pages).
-  Object.freeze({
-    key: 'pickLists',
-    title: 'Pick lists',
-    defaultState: 'beta',
-    since: '2026-10-13',
-  }),
-  // The drink window drawn as one timeline — the phases as a bar with a
-  // marker on this year — in place of the status badge above the phase
-  // table, on the bottle page and the vintage page. The window data is the
-  // same for everyone; the flag only decides how it is drawn.
-  Object.freeze({
-    key: 'maturityTimeline',
-    title: 'Drink window as a timeline',
-    defaultState: 'beta',
-    since: '2026-10-30',
-  }),
   // The wall rack type in the new-rack form: one rack built from boxes
   // (models/Rack type 'wall', utils/wallGeometry). The type, its storage and
   // its drawing are there for everyone; the flag only decides who is offered

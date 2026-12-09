@@ -7,7 +7,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { getPickList, renamePickList, removeFromPickList, setPicked, deletePickList } from '../api/pickLists';
 import { buildRackUrl } from '../utils/rackNavigation';
 import { bottleSizeLabel } from '../config/bottleSizes';
-import BetaBadge from '../components/BetaBadge';
 import './PickList.css';
 import { formatVintage } from '../utils/vintage';
 import { wallWords } from '../utils/slotLabel';
@@ -20,10 +19,10 @@ const BulkConsumeModal = lazy(() => import('../components/BulkConsumeModal'));
 const TICK_FLUSH_MS = 700;
 
 /**
- * One pick list (early access, flag pickLists): the bottles to fetch, grouped
- * by cellar and rack in walking order, each with its slot, a tick box, and a
- * way out to the rack. Rendered outside the app Layout, like Cellar Book, so
- * Print gives a clean sheet to take down to the cellar.
+ * One pick list: the bottles to fetch, grouped by cellar and rack in walking
+ * order, each with its slot, a tick box, and a way out to the rack. Rendered
+ * outside the app Layout, like Cellar Book, so Print gives a clean sheet to
+ * take down to the cellar.
  */
 export default function PickList() {
   const { t } = useTranslation();
@@ -228,7 +227,6 @@ export default function PickList() {
       </p>
 
       <div className="no-print">
-        <BetaBadge feature="pickLists" note={t('pickLists.betaNote', 'Pick lists are in early access.')} />
       </div>
 
       <div className="pick-list-actions no-print">

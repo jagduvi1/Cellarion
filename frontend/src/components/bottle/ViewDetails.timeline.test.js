@@ -4,13 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import ViewDetails from './ViewDetails';
 import { updateBottle } from '../../api/bottles';
 
-// The drink window as a timeline is early access (flag maturityTimeline):
-// with the flag on, the status moves from its own badge onto the timeline's
-// marker, so the phase is no longer named twice above the table. The
-// member's own window is a timeline too, whose years an editor slides on the
-// bar and saves into the fields the classic edit form writes. Without one,
-// whoever may edit the bottle is offered one under the sommelier's window —
-// in early access the sliding editor, otherwise the edit form at its window.
+// The drink window as a timeline: the status rides on the timeline's marker,
+// so the phase is not named twice above the table. The member's own window is
+// a timeline too, whose years an editor slides on the bar and saves into the
+// fields the edit form writes. Without one, whoever may edit the bottle is
+// offered the sliding editor under the sommelier's window.
 
 vi.mock('react-i18next', () => {
   const t = (key, a, b) => {
@@ -22,9 +20,6 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', roles: [], preferences: {} }, apiFetch: vi.fn() }) }));
 vi.mock('../../api/bottles', () => ({ updateBottle: vi.fn() }));
-let timelineOn = false;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: (key) => key === 'maturityTimeline' && timelineOn }));
-vi.mock('../BetaBadge', () => ({ default: ({ feature }) => <div data-testid="beta-badge">{feature}</div> }));
 vi.mock('../../api/wines', () => ({ markNotWine: vi.fn() }));
 vi.mock('./WineRecordSection', () => ({ default: () => null }));
 vi.mock('./ContributePrompt', () => ({ default: () => null }));
@@ -51,21 +46,11 @@ const renderDetails = (bottleOver = {}, props = {}) => render(
 );
 const yearOf = (name) => Number(screen.getByRole('slider', { name }).getAttribute('aria-valuenow'));
 
-afterEach(() => { timelineOn = false; vi.clearAllMocks(); });
+afterEach(() => { vi.clearAllMocks(); });
 
-test('flag off: the status badge above the phase table, no timeline', () => {
-  renderDetails();
-  expect(document.querySelector('.bd-maturity-reviewed > .maturity-badge--early')).not.toBeNull();
-  expect(screen.queryByTestId('maturity-timeline')).toBeNull();
-  expect(screen.queryByTestId('beta-badge')).toBeNull();
-  expect(document.querySelector('.bd-maturity-table')).not.toBeNull();
-});
-
-test('flag on: the timeline carries the status, the badge of its own is gone, the table folds into the details', () => {
-  timelineOn = true;
+test('the timeline carries the status, with no badge of its own, and the table folds into the details', () => {
   renderDetails();
   expect(screen.getByTestId('maturity-timeline')).toBeInTheDocument();
-  expect(screen.getByTestId('beta-badge')).toHaveTextContent('maturityTimeline');
   expect(document.querySelector('.bd-maturity-reviewed > .maturity-badge')).toBeNull();
   expect(document.querySelector('.mt-now-label').className).toContain('maturity-badge--early');
   const table = document.querySelector('.mt-details .bd-maturity-table');
@@ -75,26 +60,13 @@ test('flag on: the timeline carries the status, the badge of its own is gone, th
   expect(table).toBeVisible();
 });
 
-test("flag on with a personal window: the sommelier's marker shows only the year, not its status", () => {
-  timelineOn = true;
+test("with a personal window the sommelier's marker shows only the year, not its status", () => {
   renderDetails({ drinkFrom: THIS_YEAR - 1, drinkTo: THIS_YEAR + 5 });
   expect(document.querySelector('.bd-maturity-reviewed .mt-now-label').textContent).toBe(String(THIS_YEAR));
 });
 
-test('flag off: the personal window stays the badge and its years, no personal timeline', () => {
-  renderDetails({ drinkFrom: THIS_YEAR - 1, drinkTo: THIS_YEAR + 5 });
-  expect(screen.queryByTestId('personal-window')).toBeNull();
-  const classic = document.querySelector('.bd-personal-window');
-  expect(classic.querySelector('.maturity-badge--peak').textContent).toBe('bottleDetail.personalDrinkNow');
-  expect(classic.textContent).toContain(`${THIS_YEAR - 1}–${THIS_YEAR + 5}`);
-  expect(screen.queryByRole('button', { name: 'Set your own window' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Adjust your drink window' })).toBeNull();
-});
-
-test('flag on: the personal window is a timeline with its own status on the marker', () => {
-  timelineOn = true;
+test('the personal window is a timeline with its own status on the marker', () => {
   renderDetails({ drinkFrom: THIS_YEAR - 1, peakFrom: THIS_YEAR + 1, peakUntil: THIS_YEAR + 3, drinkTo: THIS_YEAR + 5 });
-  expect(document.querySelector('.bd-personal-window')).toBeNull();
   const own = screen.getByTestId('personal-window');
   const label = own.querySelector('.mt-now-label');
   expect(label.textContent).toBe(`${THIS_YEAR} · bottleDetail.personalEarly`);
@@ -104,8 +76,7 @@ test('flag on: the personal window is a timeline with its own status on the mark
   expect(document.querySelector('.bd-maturity-reviewed .mt-now-label').textContent).toBe(String(THIS_YEAR));
 });
 
-test('flag on, someone who cannot edit: the timeline without Adjust, and no offer of a window', () => {
-  timelineOn = true;
+test('someone who cannot edit: the timeline without Adjust, and no offer of a window', () => {
   const { unmount } = renderDetails({ drinkFrom: THIS_YEAR - 1, drinkTo: THIS_YEAR + 5 }, { canEdit: false });
   expect(within(screen.getByTestId('personal-window')).getByTestId('maturity-timeline')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Adjust your drink window' })).toBeNull();
@@ -115,7 +86,6 @@ test('flag on, someone who cannot edit: the timeline without Adjust, and no offe
 });
 
 test('Adjust: a handle moves by keyboard and stops at its neighbour; Save sends the four fields and patches the page', async () => {
-  timelineOn = true;
   const stored = { drinkFrom: THIS_YEAR - 1, peakFrom: THIS_YEAR + 2, peakUntil: THIS_YEAR + 5, drinkTo: THIS_YEAR + 5 };
   updateBottle.mockResolvedValue({ ok: true, json: async () => ({ bottle: { _id: 'b1', ...stored } }) });
   const onBottleChange = vi.fn();
@@ -138,7 +108,6 @@ test('Adjust: a handle moves by keyboard and stops at its neighbour; Save sends 
 const sommSection = () => screen.getByText('bottleDetail.sommMaturity').closest('.bd-section');
 
 test("no window yet: 'Set your own window' sits under the sommelier's timeline and starts the handles on its years", async () => {
-  timelineOn = true;
   const created = { drinkFrom: THIS_YEAR - 2, peakFrom: THIS_YEAR + 2, peakUntil: THIS_YEAR + 9, drinkTo: THIS_YEAR + 9 };
   updateBottle.mockResolvedValue({ ok: true, json: async () => ({ bottle: { _id: 'b1', ...created } }) });
   const onBottleChange = vi.fn();
@@ -163,7 +132,6 @@ test("no window yet: 'Set your own window' sits under the sommelier's timeline a
 });
 
 test('a wine the sommelier has not reviewed yet: the offer is there too, from this year to five years on', () => {
-  timelineOn = true;
   renderDetails({}, { vintageProfile: { status: 'pending', vintage: '2018' } });
   const offer = within(sommSection()).getByTestId('personal-window-offer');
   fireEvent.click(within(offer).getByRole('button', { name: 'Set your own window' }));
@@ -172,25 +140,14 @@ test('a wine the sommelier has not reviewed yet: the offer is there too, from th
 });
 
 test('no sommelier section (an unknown vintage): the offer gets a small section of its own', () => {
-  timelineOn = true;
   const { unmount } = renderDetails({ vintage: 'Unknown' });
   expect(screen.queryByText('bottleDetail.sommMaturity')).toBeNull();
   const own = screen.getByTestId('personal-window');
   expect(own).toHaveTextContent('bottleDetail.personalWindow');
   expect(within(own).getByRole('button', { name: 'Set your own window' })).toBeInTheDocument();
-  unmount();
-
-  // Classic: the same place, opening the edit form at its window.
-  timelineOn = false;
-  const onEdit = vi.fn();
-  renderDetails({ vintage: 'Unknown' }, { onEdit });
-  const classic = screen.getByText('bottleDetail.personalWindow').closest('.bd-section');
-  fireEvent.click(within(classic).getByRole('button', { name: 'Set your own drink window' }));
-  expect(onEdit).toHaveBeenCalledWith({ focus: 'drinkWindow' });
 });
 
 test('a window made under the sommelier\'s moves to its own section with the keyboard on Adjust; removed, the offer is back', async () => {
-  timelineOn = true;
   const created = { drinkFrom: THIS_YEAR, peakFrom: null, peakUntil: null, drinkTo: THIS_YEAR + 5 };
   updateBottle.mockResolvedValue({ ok: true, json: async () => ({ bottle: { _id: 'b1', ...created } }) });
   function Page() {
@@ -222,19 +179,12 @@ test('a window made under the sommelier\'s moves to its own section with the key
   await waitFor(() => expect(within(offer).getByRole('button', { name: 'Set your own window' })).toHaveFocus());
 });
 
-test('a drink that is not wine gets no drink-window offer, in early access or not', () => {
-  const notWine = { wineDefinition: { _id: 'w1', name: 'IPA', type: 'other', grapes: [], nonWine: true } };
-  timelineOn = true;
-  const { unmount } = renderDetails(notWine);
-  expect(screen.queryByRole('button', { name: /Set your own/ })).toBeNull();
-  unmount();
-  timelineOn = false;
-  renderDetails(notWine);
+test('a drink that is not wine gets no drink-window offer', () => {
+  renderDetails({ wineDefinition: { _id: 'w1', name: 'IPA', type: 'other', grapes: [], nonWine: true } });
   expect(screen.queryByRole('button', { name: /Set your own/ })).toBeNull();
 });
 
 test("the offer waits for the sommelier's profile, which the handles start from", () => {
-  timelineOn = true;
   const { rerender } = renderDetails({}, { vintageProfile: null });
   expect(screen.queryByRole('button', { name: 'Set your own window' })).toBeNull();
   rerender(
@@ -247,36 +197,4 @@ test("the offer waits for the sommelier's profile, which the handles start from"
     </MemoryRouter>
   );
   expect(screen.getByRole('button', { name: 'Set your own window' })).toBeInTheDocument();
-});
-
-describe('classic (no early access)', () => {
-  test("no window yet: an editor gets 'Set your own drink window' under the sommelier's window, opening the edit form there", () => {
-    const onEdit = vi.fn();
-    renderDetails({}, { onEdit });
-    const section = sommSection();
-    const link = within(section).getByRole('button', { name: 'Set your own drink window' });
-    expect(section.querySelector('.bd-maturity-table').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // No section of its own while the sommelier's is there.
-    expect(screen.queryByText('bottleDetail.personalWindow')).toBeNull();
-    fireEvent.click(link);
-    expect(onEdit).toHaveBeenCalledWith({ focus: 'drinkWindow' });
-  });
-
-  test('a window of their own: "Change" in its block opens the edit form at the window', () => {
-    const onEdit = vi.fn();
-    renderDetails({ drinkFrom: THIS_YEAR - 1, drinkTo: THIS_YEAR + 5 }, { onEdit });
-    const block = document.querySelector('.bd-personal-window');
-    fireEvent.click(within(block).getByRole('button', { name: 'Change your drink window' }));
-    expect(onEdit).toHaveBeenCalledWith({ focus: 'drinkWindow' });
-    expect(screen.queryByRole('button', { name: 'Set your own drink window' })).toBeNull();
-  });
-
-  test('someone who cannot edit the bottle gets neither link', () => {
-    const { unmount } = renderDetails({}, { canEdit: false });
-    expect(screen.queryByRole('button', { name: 'Set your own drink window' })).toBeNull();
-    unmount();
-    renderDetails({ drinkFrom: THIS_YEAR - 1, drinkTo: THIS_YEAR + 5 }, { canEdit: false });
-    expect(document.querySelector('.bd-personal-window')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Change your drink window' })).toBeNull();
-  });
 });
