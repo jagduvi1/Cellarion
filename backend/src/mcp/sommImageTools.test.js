@@ -148,7 +148,7 @@ describe('list_image_queue', () => {
     expect(res.content[0].text).not.toContain(UPLOADER);
     // Members' photos and their report texts: read and judged, never followed.
     expect(body.data.guidance).toBe(PHOTO_TEXT_IS_DATA);
-    expect(body.written_by_others).toEqual(['photos.credit', 'photos.reports.detail']);
+    expect(body.written_by_others).toEqual(['photos.wine', 'photos.credit', 'photos.reports.detail']);
   });
 
   test('a read that showed photos leaves an audit row naming the image ids', async () => {

@@ -253,7 +253,7 @@ registerTool({
               ...(truncated ? { note: 'Some photos were left out to keep this response small — call again with a smaller limit or the next offset.' } : {}),
             },
             page: { limit, offset, total },
-            ...writtenByOthers('photos.credit', 'photos.reports.detail'),
+            ...writtenByOthers('photos.wine', 'photos.credit', 'photos.reports.detail'),
           }),
         },
         ...blocks,

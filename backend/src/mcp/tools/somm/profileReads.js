@@ -217,7 +217,10 @@ registerTool({
         ? { amendments: p.amendments.map((a) => ({ at: a.at, fields: (a.fields || []).map(proposalFieldName), reason: a.reason, evidence_url: a.evidenceUrl || null })) }
         : {}),
       ...(p.status !== 'pending' ? { decided_at: p.decidedAt, reject_reason: p.rejectReason || null, applied_note: p.appliedNote || null } : {}),
-    })), writtenByOthers('proposed_fields', 'reason', 'evidence_url', 'amendments.reason', 'amendments.evidence_url'));
+    })), writtenByOthers(
+      'wine', 'proposed_fields', 'merge_target.wine', 'evidence_url', 'reason',
+      'amendments.reason', 'amendments.evidence_url', 'reject_reason', 'applied_note'
+    ));
   },
 });
 

@@ -272,6 +272,8 @@ describe('get_photo', () => {
     expect(body.data).toMatchObject({ image_id: oid('9'), kind: 'bottle', mine: true, state: 'rejected', wine_id: oid('f'), bytes: 3, max_edge: 1024 });
     // Also on the user's own photo: a label is somebody else's text.
     expect(body.data.guidance).toBe(PHOTO_TEXT_IS_DATA);
+    // The credit on it is the user's own.
+    expect(body.written_by_others).toBeUndefined();
   });
 
   test("another member's photo is visible only once published, and only its published render", async () => {
@@ -280,6 +282,9 @@ describe('get_photo', () => {
     expect(renderImage).toHaveBeenCalledWith('/api/uploads/processed/p.png');
     expect(parse(res).summary).toMatch(/gallery photo.*credit: Anna/);
     expect(parse(res).data.mine).toBe(false);
+    // The uploader wrote the credit line.
+    expect(parse(res).data.credit).toBe('Anna');
+    expect(parse(res).written_by_others).toEqual(['credit']);
 
     BottleImage.findById.mockReturnValue(chain(image({ uploadedBy: OTHER, status: 'processed' })));
     expect(parse(await tool('get_photo').handler({ image_id: oid('9') }, CTX)).error.code).toBe('not_found');
@@ -307,6 +312,7 @@ describe('get_photo', () => {
     expect(renderImage).toHaveBeenCalledWith('/api/uploads/processed/w.png');
     expect(parse(res).summary).toMatch(/registry picture of X — Barolo \(credit: Estate\)/);
     expect(parse(res).data).toMatchObject({ wine_id: oid('f'), kind: 'registry', credit: 'Estate' });
+    expect(parse(res).written_by_others).toEqual(['credit']);
     expect(res.content[1].type).toBe('image');
 
     renderImage.mockResolvedValue(null);
@@ -314,6 +320,7 @@ describe('get_photo', () => {
     const ext = await tool('get_photo').handler({ wine_id: oid('f') }, CTX);
     expect(ext.content).toHaveLength(1);
     expect(parse(ext).data).toMatchObject({ url: 'https://cdn.example/w.jpg' });
+    expect(parse(ext).written_by_others).toEqual(['credit']);
 
     WineDefinition.findById.mockReturnValue(chain({ _id: oid('f'), name: 'Barolo', image: null }));
     expect(parse(await tool('get_photo').handler({ wine_id: oid('f') }, CTX)).data.image).toBeNull();

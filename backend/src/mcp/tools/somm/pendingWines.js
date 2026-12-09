@@ -132,8 +132,14 @@ registerTool({
       (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : ''),
       data,
       // A pending wine is named by whoever added it: a member, their file, a
-      // program or an AI, or the text a scan read off their label.
-      { page: { limit, offset, total }, ...writtenByOthers('name', 'producer', 'appellation', 'front_back_disagreements') }
+      // program or an AI, or the text a scan read off their label. The same
+      // add can create the region, country and grapes it names
+      // (services/findOrCreateWine), and a deferral's reason is another
+      // curator's.
+      {
+        page: { limit, offset, total },
+        ...writtenByOthers('name', 'producer', 'appellation', 'region', 'country', 'grapes', 'front_back_disagreements', 'deferred.reason'),
+      }
     );
   },
 });
@@ -384,6 +390,7 @@ registerTool({
                   // does not read a marketing shot as a label transcription.
                   : 'No label scan is available for this wine — what you are looking at is its PUBLIC gallery, the same photos the wine page shows to anyone. Read them for what they can settle and no more: a gallery shot may not show the label at all. If the record looks wrong, propose the correction (propose_wine_correction) or ask the owners (ask_bottle_owner).'),
             },
+            ...writtenByOthers('images.credit', 'front_back_disagreements'),
           }),
         },
         ...blocks,

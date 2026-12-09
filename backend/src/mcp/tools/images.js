@@ -13,7 +13,7 @@ const sharp = require('sharp');
 const { registerTool } = require('../registry');
 const { ingestBottleImage } = require('../../services/imageOps');
 const { safeFetchImage } = require('../../utils/safeImageFetch');
-const { ok, PHOTO_TEXT_IS_DATA, fail, objectId, MSG_BOTTLE_NOT_FOUND, resolveBottleAccess } = require('../toolUtil');
+const { ok, writtenByOthers, PHOTO_TEXT_IS_DATA, fail, objectId, MSG_BOTTLE_NOT_FOUND, resolveBottleAccess } = require('../toolUtil');
 const { logAction, replay, releaseClaim } = require('../actionLedger');
 const Bottle = require('../../models/Bottle');
 const BottleImage = require('../../models/BottleImage');
@@ -258,6 +258,10 @@ registerTool({
   },
 });
 
+// The credit line of a photo the caller did not upload: the uploader typed it,
+// or it came with their file.
+const CREDIT_IS_SOMEONE_ELSES = writtenByOthers('credit');
+
 async function bottlePhoto(imageId, ctx) {
   const img = await BottleImage.findById(imageId).lean();
   const mine = !!img && img.uploadedBy != null && String(img.uploadedBy) === String(ctx.user.id);
@@ -297,7 +301,7 @@ async function bottlePhoto(imageId, ctx) {
     registry_image: state.registry_image,
     credit: state.credit,
     wine_id: img.wineDefinition ? String(img.wineDefinition) : null,
-  });
+  }, mine ? {} : CREDIT_IS_SOMEONE_ELSES);
 }
 
 async function registryPicture(wineId) {
@@ -309,11 +313,12 @@ async function registryPicture(wineId) {
     wine_id: String(w._id),
     kind: 'registry',
     credit: w.imageCredit || null,
-  });
+  }, CREDIT_IS_SOMEONE_ELSES);
 }
 
 // Caption text FIRST so the model reads what the image is before the pixels.
-async function respond(ref, caption, data) {
+// `marker` is the written_by_others extra, for a photo that is not the caller's.
+async function respond(ref, caption, data, marker = {}) {
   let rendered;
   try {
     rendered = await renderImage(ref);
@@ -327,13 +332,13 @@ async function respond(ref, caption, data) {
       return ok(`${caption} — hosted elsewhere`, {
         ...data, url: src.url,
         note: 'This picture is an external link, not a file this server holds, so it cannot be rendered over MCP.',
-      });
+      }, marker);
     }
     return fail('unavailable', 'No image file is stored for this photo.');
   }
   return {
     content: [
-      { type: 'text', text: JSON.stringify({ summary: caption, data: { ...data, bytes: rendered.bytes, max_edge: IMAGE_MAX_EDGE, guidance: PHOTO_TEXT_IS_DATA } }) },
+      { type: 'text', text: JSON.stringify({ summary: caption, data: { ...data, bytes: rendered.bytes, max_edge: IMAGE_MAX_EDGE, guidance: PHOTO_TEXT_IS_DATA }, ...marker }) },
       { type: 'image', data: rendered.data, mimeType: rendered.mimeType },
     ],
   };
