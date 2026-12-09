@@ -6559,7 +6559,8 @@
   "yearInWine": {
     "banner": {
       "cta": "Voir",
-      "ready": "Votre année en vin {{year}} est prête"
+      "ready": "Votre année en vin {{year}} est prête",
+      "opens": "Votre année en vin {{year}} ouvre le 1er janvier"
     },
     "best": {
       "title": "Votre meilleure bouteille"
@@ -6635,7 +6636,11 @@
       "sold_one": "{{count}} bouteille vendue",
       "sold_other": "{{count}} bouteilles vendues",
       "sold_many": "{{count}} bouteilles vendues",
-      "title": "Ce que vous avez ouvert"
+      "title": "Ce que vous avez ouvert",
+      "each": "Une bouteille ici en représente {{n}}",
+      "other_one": "{{count}} bouteille sortie autrement",
+      "other_other": "{{count}} bouteilles sorties autrement",
+      "other_many": "{{count}} bouteilles sorties autrement"
     },
     "outro": {
       "cheers": "À {{year}} !",
@@ -6663,7 +6668,9 @@
       "label": "Votre année en vin, carte par carte",
       "next": "Suivant",
       "progress": "Carte {{n}} sur {{total}}",
-      "skip": "Passer"
+      "skip": "Passer",
+      "pause": "Pause",
+      "play": "Reprendre"
     },
     "title": "Votre année en vin",
     "watchAgain": "Revoir le déroulé",
@@ -6681,6 +6688,69 @@
       "tooYoung_one": "{{count}} ouverte avant sa fenêtre",
       "tooYoung_other": "{{count}} ouvertes avant leur fenêtre",
       "tooYoung_many": "{{count}} ouvertes avant leur fenêtre"
+    },
+    "bubbles": {
+      "lead_one": "de bulles, dans votre {{count}} bouteille de vin effervescent",
+      "lead_other": "de bulles, dans vos {{count}} bouteilles de vin effervescent",
+      "lead_many": "de bulles, dans vos {{count}} bouteilles de vin effervescent",
+      "note": "Il en monte environ un million dans chaque verre.",
+      "title": "Bulles"
+    },
+    "colours": {
+      "title": "Votre année en couleurs"
+    },
+    "length": {
+      "lead_one": "votre {{count}} bouteille, mise bout à bout",
+      "lead_other": "vos {{count}} bouteilles, mises bout à bout",
+      "lead_many": "vos {{count}} bouteilles, mises bout à bout",
+      "than": {
+        "bicycle": "Plus long qu'un vélo",
+        "blueWhale": "Plus long qu'une baleine bleue",
+        "bowlingLane": "Plus long qu'une piste de bowling",
+        "bus": "Plus long qu'un bus de ville",
+        "car": "Plus long qu'une voiture",
+        "footballPitch": "Plus long qu'un terrain de football",
+        "jumboJet": "Plus long qu'un jumbo-jet",
+        "pool": "Plus long qu'un bassin olympique"
+      },
+      "title": "Bout à bout"
+    },
+    "months": {
+      "peak_one": "Votre plus gros mois a été {{month}} : {{count}} bouteille",
+      "peak_other": "Votre plus gros mois a été {{month}} : {{count}} bouteilles",
+      "peak_many": "Votre plus gros mois a été {{month}} : {{count}} bouteilles",
+      "title": "Mois par mois"
+    },
+    "patience": {
+      "title": "L'attente en valait la peine"
+    },
+    "timeTravel": {
+      "back": "En remontant depuis {{year}}, cela mène à l'année {{to}}.",
+      "backBc": "En remontant depuis {{year}}, cela mène à l'an {{to}} av. J.-C.",
+      "bc": "{{year}} av. J.-C.",
+      "lead": "L'âge de toutes les bouteilles que vous avez bues, additionné.",
+      "title": "Voyage dans le temps",
+      "years_one": "an",
+      "years_other": "ans",
+      "years_many": "ans"
+    },
+    "weight": {
+      "lead_one": "la {{count}} bouteille que vous avez ajoutée, pleine",
+      "lead_other": "les {{count}} bouteilles que vous avez ajoutées, pleines",
+      "lead_many": "les {{count}} bouteilles que vous avez ajoutées, pleines",
+      "than": {
+        "bear": "Plus lourd qu'un ours brun",
+        "car": "Plus lourd qu'une petite voiture",
+        "dog": "Plus lourd qu'un labrador",
+        "horse": "Plus lourd qu'un cheval",
+        "panda": "Plus lourd qu'un panda géant",
+        "piano": "Plus lourd qu'un piano droit",
+        "watermelon": "Plus lourd qu'une pastèque"
+      },
+      "title": "Ça pèse lourd"
+    },
+    "world": {
+      "title": "Autour du monde"
     }
   }
 }

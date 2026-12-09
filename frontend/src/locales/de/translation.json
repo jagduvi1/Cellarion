@@ -6299,7 +6299,8 @@
   "yearInWine": {
     "banner": {
       "cta": "Ansehen",
-      "ready": "Dein Jahr mit Wein {{year}} ist fertig"
+      "ready": "Dein Jahr mit Wein {{year}} ist fertig",
+      "opens": "Dein Jahr mit Wein {{year}} öffnet am 1. Januar"
     },
     "best": {
       "title": "Deine beste Flasche"
@@ -6364,7 +6365,10 @@
       "shrank_other": "Dein Keller ist um {{count}} Flaschen leichter",
       "sold_one": "{{count}} Flasche verkauft",
       "sold_other": "{{count}} Flaschen verkauft",
-      "title": "Was du geöffnet hast"
+      "title": "Was du geöffnet hast",
+      "each": "Eine Flasche hier steht für {{n}}",
+      "other_one": "{{count}} Flasche hat den Keller auf anderem Weg verlassen",
+      "other_other": "{{count}} Flaschen haben den Keller auf anderem Weg verlassen"
     },
     "outro": {
       "cheers": "Auf {{year}}!",
@@ -6391,7 +6395,9 @@
       "label": "Dein Jahr mit Wein, Karte für Karte",
       "next": "Weiter",
       "progress": "Karte {{n}} von {{total}}",
-      "skip": "Überspringen"
+      "skip": "Überspringen",
+      "pause": "Pause",
+      "play": "Fortsetzen"
     },
     "title": "Dein Jahr mit Wein",
     "watchAgain": "Den Durchlauf noch einmal abspielen",
@@ -6405,6 +6411,64 @@
       "title": "Zur richtigen Zeit geöffnet",
       "tooYoung_one": "{{count}} vor ihrem Trinkfenster geöffnet",
       "tooYoung_other": "{{count}} vor ihrem Trinkfenster geöffnet"
+    },
+    "bubbles": {
+      "lead_one": "Bläschen, aus deiner {{count}} Flasche Schaumwein",
+      "lead_other": "Bläschen, aus deinen {{count}} Flaschen Schaumwein",
+      "note": "In jedem Glas steigen etwa eine Million auf.",
+      "title": "Bläschen"
+    },
+    "colours": {
+      "title": "Dein Jahr in Farbe"
+    },
+    "length": {
+      "lead_one": "deine {{count}} Flasche, aneinandergelegt",
+      "lead_other": "deine {{count}} Flaschen, aneinandergelegt",
+      "than": {
+        "bicycle": "Länger als ein Fahrrad",
+        "blueWhale": "Länger als ein Blauwal",
+        "bowlingLane": "Länger als eine Bowlingbahn",
+        "bus": "Länger als ein Stadtbus",
+        "car": "Länger als ein Auto",
+        "footballPitch": "Länger als ein Fußballfeld",
+        "jumboJet": "Länger als ein Jumbojet",
+        "pool": "Länger als ein olympisches Schwimmbecken"
+      },
+      "title": "Flasche an Flasche"
+    },
+    "months": {
+      "peak_one": "Dein stärkster Monat war {{month}}: {{count}} Flasche",
+      "peak_other": "Dein stärkster Monat war {{month}}: {{count}} Flaschen",
+      "title": "Monat für Monat"
+    },
+    "patience": {
+      "title": "Das Warten hat sich gelohnt"
+    },
+    "timeTravel": {
+      "back": "Von {{year}} zurückgerechnet ist das das Jahr {{to}}.",
+      "backBc": "Von {{year}} zurückgerechnet ist das das Jahr {{to}} v. Chr.",
+      "bc": "{{year}} v. Chr.",
+      "lead": "Das Alter aller Flaschen, die du getrunken hast, zusammengezählt.",
+      "title": "Zeitreise",
+      "years_one": "Jahr",
+      "years_other": "Jahre"
+    },
+    "weight": {
+      "lead_one": "die {{count}} Flasche, die du hinzugefügt hast, voll",
+      "lead_other": "die {{count}} Flaschen, die du hinzugefügt hast, voll",
+      "than": {
+        "bear": "Schwerer als ein Braunbär",
+        "car": "Schwerer als ein Kleinwagen",
+        "dog": "Schwerer als ein Labrador",
+        "horse": "Schwerer als ein Pferd",
+        "panda": "Schwerer als ein Riesenpanda",
+        "piano": "Schwerer als ein Klavier",
+        "watermelon": "Schwerer als eine Wassermelone"
+      },
+      "title": "Ganz schön schwer"
+    },
+    "world": {
+      "title": "Rund um die Welt"
     }
   }
 }
