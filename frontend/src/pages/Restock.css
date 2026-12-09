@@ -132,8 +132,11 @@
   margin-bottom: 0.5rem;
 }
 
-.restock-card__icon {
-  font-size: 0.9rem;
+.restock-card__dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
 }
 
 .restock-card__name {
@@ -184,9 +187,12 @@
   transition: width 0.4s ease;
 }
 
-.restock-card__bar--urgent { background: var(--color-danger, #c0504d); }
-.restock-card__bar--low { background: #D4A373; }
-.restock-card__bar--healthy { background: var(--color-success, #2D7A45); }
+.restock-card__bar--urgent,
+.restock-card__dot--urgent { background: var(--color-danger, #c0504d); }
+.restock-card__bar--low,
+.restock-card__dot--low { background: #D4A373; }
+.restock-card__bar--healthy,
+.restock-card__dot--healthy { background: var(--color-success, #2D7A45); }
 
 .restock-card__details {
   display: flex;

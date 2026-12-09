@@ -90,8 +90,6 @@ function computeRestock(stats) {
   return categories.sort((a, b) => a.monthsRemaining - b.monthsRemaining);
 }
 
-const STATUS_ICONS = { urgent: '🔴', low: '🟡', healthy: '🟢' };
-
 export default function Restock() {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
@@ -326,7 +324,7 @@ function RestockCard({ item, t, onDismiss }) {
   return (
     <div className={`restock-card restock-card--${item.status}`}>
       <div className="restock-card__header">
-        <span className="restock-card__icon">{STATUS_ICONS[item.status]}</span>
+        <span className={`restock-card__dot restock-card__dot--${item.status}`} aria-hidden="true" />
         <span className="restock-card__name">{item.name}</span>
         <span className="restock-card__stock">
           {t('restock.inStock', { count: item.stock })}
