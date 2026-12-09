@@ -3587,7 +3587,7 @@
     },
     "footnote": {
       "activeOnly": "Active bottles only",
-      "pricesConverted": "Prices converted using today's exchange rates to {{currency}}",
+      "pricesConverted": "What you paid is converted to {{currency}} at the exchange rate of the day you bought it",
       "maturityData": "Maturity data from sommelier profiles",
       "ownedOnly": "Only your owned cellars are included"
     },
