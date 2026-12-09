@@ -24,6 +24,8 @@ import '../components/BottleUndoNotice.css';
 import { formatVintage } from '../utils/vintage';
 import { sweetnessChipLabel } from '../utils/sweetnessCategory';
 import { formatDate, formatPrice } from '../utils/appLocale';
+import Icon from '../components/Icon';
+import { Check, ChevronRight, Coins, Gift, Heart, ListFilter, Package, Plus, RotateCcw, Wine, X } from 'lucide-react';
 
 const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal'));
 
@@ -32,10 +34,10 @@ const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal
 const PAGE_SIZE = 50;
 
 const REASON_CONFIG = {
-  drank:  { icon: '🍷', className: 'drank' },
-  gifted: { icon: '🎁', className: 'gifted' },
-  sold:   { icon: '💰', className: 'sold' },
-  other:  { icon: '📦', className: 'other' },
+  drank:  { icon: Wine, className: 'drank' },
+  gifted: { icon: Gift, className: 'gifted' },
+  sold:   { icon: Coins, className: 'sold' },
+  other:  { icon: Package, className: 'other' },
 };
 
 // Which section a bottle is listed in (the server counts them the same way).
@@ -355,8 +357,9 @@ function CellarHistory() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setError(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -369,7 +372,7 @@ function CellarHistory() {
             onClick={() => setNotice(null)}
             aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -395,7 +398,7 @@ function CellarHistory() {
             const count = countOf(key);
             return (
               <div key={key} className={`history-summary-pill ${cfg.className} ${count === 0 ? 'empty' : ''}`}>
-                <span>{cfg.icon}</span>
+                <Icon icon={cfg.icon} />
                 <span className="pill-count">{count}</span>
                 <span>{t(REASON_LABEL_KEYS[key])}</span>
               </div>
@@ -417,9 +420,7 @@ function CellarHistory() {
           onClick={() => setShowFilterModal(true)}
           aria-label={t('cellarDetail.toggleFilters')}
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M2 4h16M5 10h10M8 16h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
+          <Icon icon={ListFilter} size={20} />
           {activeChips.length > 0 && (
             <span className="filter-badge">{activeChips.length}</span>
           )}
@@ -485,7 +486,7 @@ function CellarHistory() {
           return (
             <section key={key} className={`history-section ${cfg.className}`}>
               <div className="history-section-header">
-                <span className="history-section-icon">{cfg.icon}</span>
+                <Icon icon={cfg.icon} size="lg" />
                 <h2>{t(REASON_LABEL_KEYS[key])} <span className="section-count">({countOf(key)})</span></h2>
               </div>
               {items.length > 0 && (
@@ -647,7 +648,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
             </span>
           )}
         </div>
-        <svg className="history-bottle-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        <Icon icon={ChevronRight} className="history-bottle-chevron" />
       </div>
 
       {/* Consumption details */}
@@ -688,7 +689,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
               title={t('bottleDetail.addAgainHint', 'Bought it again? Add new bottles of this wine and vintage to the cellar.')}
               aria-label={t('bottleDetail.addAgain', 'Add again')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <Icon icon={Plus} />
               <span className="history-card-btn-label">{t('bottleDetail.addAgain', 'Add again')}</span>
             </button>
           )}
@@ -701,9 +702,9 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
               title={wishState === 'added' ? t('history.onWishlist') : t('history.addToWishlist')}
             >
               {wishState === 'added' ? (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                <Icon icon={Check} />
               ) : (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <Icon icon={Heart} />
               )}
               <span className="history-add-wishlist-label">{wishLabel}</span>
             </button>
@@ -715,9 +716,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
       {canRestore && (
         <div className="history-restore-row">
           <button type="button" className="history-card-btn" onClick={handleRestore} disabled={restoreBusy}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/>
-            </svg>
+            <Icon icon={RotateCcw} />
             {restoreBusy ? t('bottleDetail.restoring', 'Moving back…') : t('bottleDetail.restore', 'Move back to cellar')}
           </button>
           <span className="history-restore-hint">{t('bottleDetail.restoreHint', 'Removed by mistake? Put it back as active (within 2 days).')}</span>

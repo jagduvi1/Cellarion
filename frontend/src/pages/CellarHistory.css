@@ -185,8 +185,6 @@
   color: inherit;
 }
 
-.history-section-icon { font-size: 1.2rem; } /* type-scale: exception: icon glyph */
-
 .section-count {
   font-weight: 400;
   opacity: 0.7;
