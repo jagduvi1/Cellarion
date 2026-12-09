@@ -158,7 +158,7 @@ registerTool({
     return ok(
       `${answeredCount} inquiry(ies) with answers waiting, ${pendingCount} active in total (showing ${data.length} of ${total} ${status})`,
       data,
-      { page: { limit, offset, total }, ...writtenByOthers('recipients.response') }
+      { page: { limit, offset, total }, ...writtenByOthers('wine', 'question', 'recipients.response', 'resolution_note') }
     );
   },
 });

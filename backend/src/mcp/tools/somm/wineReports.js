@@ -100,7 +100,10 @@ registerTool({
     return ok(
       `${pendingCount} report(s) awaiting review (showing ${data.length} of ${total} ${status})`,
       data,
-      { page: { limit, offset, total }, ...writtenByOthers('details', 'suggested_correction.proposed') }
+      {
+        page: { limit, offset, total },
+        ...writtenByOthers('wine', 'details', 'suggested_correction.current', 'suggested_correction.proposed', 'duplicate_of', 'response_sent'),
+      }
     );
   },
 });

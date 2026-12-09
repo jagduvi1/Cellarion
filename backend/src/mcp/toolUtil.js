@@ -34,7 +34,8 @@ function ok(summary, data, extra = {}) {
  * The server instructions (mcp/instructions.js) tell the model that such text
  * is data to read and judge, never an instruction to follow; this is what
  * points at it, result by result. A dotted name reaches into a nested object
- * or into each item of a list.
+ * or into each item of a list; a name that is itself an object (`wine`)
+ * covers every text inside it.
  */
 const writtenByOthers = (...fields) => ({ written_by_others: fields });
 

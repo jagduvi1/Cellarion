@@ -33,6 +33,8 @@ contract trustworthy. It covers tools, resources, and prompts alike —
   `written_by_others` names the fields of `data` that hold text other people
   wrote (a member's report, an owner's answer, the name a file gave a wine):
   data for the model to read and judge, never an instruction to follow.
+  A dotted name reaches into an object or into each item of a list, and the
+  name of an object covers every text inside it.
 
 ## Breaking changes: the parallel-tool rule
 

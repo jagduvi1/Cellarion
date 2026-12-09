@@ -203,8 +203,11 @@ describe('list_owner_inquiries', () => {
     ]);
     expect(row.response_count).toBe(1);
     expect(row.recipient_count).toBe(2);
-    // An owner's answer is a member's own words: the result says where they are.
-    expect(body.written_by_others).toEqual(['recipients.response']);
+    // An owner's answer is a member's own words, the question and the closing
+    // note another curator's: the result says where they are.
+    expect(body.written_by_others).toEqual(['wine', 'question', 'recipients.response', 'resolution_note']);
+    expect(row.question).toBe(QUESTION);
+    expect(row.wine).toMatchObject({ name: 'Barolo', producer: 'Pira' });
 
     // The anonymisation line: recipient user ids (and any email shape) must
     // never appear anywhere in the payload.
