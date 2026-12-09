@@ -344,9 +344,12 @@ services:
           memory: 256M
     expose:
       - "3000"
+    # Its own network with its database, and the proxy's: analytics is the one
+    # container here that faces the internet without the app in front, so it
+    # is kept off the network where MongoDB, Meilisearch and the backend talk.
     networks:
       - web
-      - default
+      - analytics
     labels:
       traefik.enable: "true"
       traefik.docker.network: "web"
@@ -382,6 +385,8 @@ services:
       - POSTGRES_PASSWORD=${UMAMI_DB_PASSWORD}
     volumes:
       - umami-db-data:/var/lib/postgresql/data
+    networks:
+      - analytics
     deploy:
       resources:
         limits:
@@ -401,3 +406,5 @@ volumes:
 networks:
   web:
     external: true
+  # Umami and its database only (see the umami service).
+  analytics:
