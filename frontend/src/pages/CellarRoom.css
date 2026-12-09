@@ -6,6 +6,15 @@
   max-width: none;
 }
 
+/* The 3D view uses the full width, but the header and tabs line up with the
+   other cellar pages. */
+.cellar-room-page > .cellar-page-header,
+.cellar-room-page > .cellar-nav {
+  width: 100%;
+  max-width: var(--page-width-wide);
+  margin-inline: auto;
+}
+
 .cellar-room-header {
   display: flex;
   align-items: center;
