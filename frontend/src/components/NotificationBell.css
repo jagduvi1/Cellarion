@@ -26,11 +26,6 @@
   color: var(--color-text);
 }
 
-.notif-icon {
-  width: 20px;
-  height: 20px;
-}
-
 .notif-badge {
   position: absolute;
   top: 2px;
