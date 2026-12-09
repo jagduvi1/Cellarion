@@ -20,6 +20,8 @@ import { fetchRates } from '../utils/currency';
 import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import ShareButton from '../components/ShareButton';
+import Icon from '../components/Icon';
+import { ArrowRightLeft, ChevronLeft, EllipsisVertical, ImagePlus, ListPlus, LogOut, Plus, RefreshCw, RotateCcw, ScanBarcode, SquarePen, Truck, Undo2, Wine, X } from 'lucide-react';
 import HeroImage from '../components/bottle/HeroImage';
 import WineHeader from '../components/WineHeader';
 import BetaBadge from '../components/BetaBadge';
@@ -414,20 +416,20 @@ function BottleDetail() {
           that hides the Add Bottle form in the demo). */}
       {canEdit && wine && !user?.isDemo && !onOrderNow && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setAddMoreOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">➕</span> {t('bottleDetail.addMore.action', 'Add more bottles')}
+          <Icon icon={Plus} /> {t('bottleDetail.addMore.action', 'Add more bottles')}
         </button>
       )}
       {/* Early access (flag pickLists): put this bottle on a pick list, which
           shows where each bottle sits so they can be fetched in one go. */}
       {pickListsOn && canEdit && bottle?.status === 'active' && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setPickOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">📍</span> {t('pickLists.addAction', 'Add to pick list')}
+          <Icon icon={ListPlus} /> {t('pickLists.addAction', 'Add to pick list')}
         </button>
       )}
       {/* With the shared top, "Add a photo" is here, with or without one. */}
       {wineHeaderOn && canEdit && wine && !user?.isDemo && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setPhotoAddOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">🖼️</span> {t('bottleDetail.contributePhotoAction', 'Add a photo')}
+          <Icon icon={ImagePlus} /> {t('bottleDetail.contributePhotoAction', 'Add a photo')}
         </button>
       )}
       {/* The retail barcode, for a bottle already in the cellar, not only at
@@ -435,24 +437,24 @@ function BottleDetail() {
           barcode lookup; the server refuses too). */}
       {canEdit && !user?.isDemo && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setBarcodeOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">📷</span> {bottle?.barcode ? t('barcodeScan.titleChange', 'Change barcode') : t('barcodeScan.title', 'Add barcode')}
+          <Icon icon={ScanBarcode} /> {bottle?.barcode ? t('barcodeScan.titleChange', 'Change barcode') : t('barcodeScan.title', 'Add barcode')}
         </button>
       )}
       {canMove && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setMoveOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">📦</span> {t('moveBottle.action')}
+          <Icon icon={ArrowRightLeft} /> {t('moveBottle.action')}
         </button>
       )}
       {/* Saved under the wrong wine (the estate's white instead of its red,
           a near-twin from the search): move it, keeping all its own data. */}
       {canEdit && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setChangeWineOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">🔁</span> {t('changeWine.action')}
+          <Icon icon={RefreshCw} /> {t('changeWine.action')}
         </button>
       )}
       {canEdit && (
         <button className="bd-overflow-item bd-overflow-item--danger" role="menuitem" onClick={() => { setMistakeOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">↩️</span> {onOrderNow ? t('onOrder.cancelOrder') : t('bottleDetail.mistakeLink', 'Added by mistake?')}
+          <Icon icon={Undo2} /> {onOrderNow ? t('onOrder.cancelOrder') : t('bottleDetail.mistakeLink', 'Added by mistake?')}
         </button>
       )}
     </>
@@ -521,7 +523,7 @@ function BottleDetail() {
       {canEdit && (
         <>
           <button className="btn btn-secondary btn-small" onClick={() => setEditing(true)}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <Icon icon={SquarePen} size="sm" />
             <span className="bd-btn-label">{t('bottleDetail.editDetails')}</span>
           </button>
           {/* A bottle on order cannot be opened or drunk yet; its one
@@ -530,11 +532,11 @@ function BottleDetail() {
             <>
               {!bottle?.openedAt && (
                 <button className="btn btn-secondary btn-small" onClick={() => setOpenPickerOpen(true)}>
-                  🍷 <span className="bd-btn-label">{t('openBottle.openBtn', 'Open bottle…')}</span>
+                  <Icon icon={Wine} size="sm" /><span className="bd-btn-label">{t('openBottle.openBtn', 'Open bottle…')}</span>
                 </button>
               )}
               <button className="btn btn-consume btn-small" onClick={() => setConsumeOpen(true)}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2h8l4 10H4L8 2z"/><path d="M12 12v6"/><path d="M8 22h8"/></svg>
+                <Icon icon={LogOut} size="sm" />
                 <span className="bd-btn-label">{t('bottleDetail.removeBottle')}</span>
               </button>
             </>
@@ -553,7 +555,7 @@ function BottleDetail() {
             aria-haspopup="menu"
             aria-expanded={bdMoreOpen}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            <Icon icon={EllipsisVertical} size="sm" />
           </button>
           {bdMoreOpen && (
             <>
@@ -620,8 +622,9 @@ function BottleDetail() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setError(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -640,7 +643,7 @@ function BottleDetail() {
             onClick={() => setLotMsg(null)}
             aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -655,8 +658,9 @@ function BottleDetail() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setAddMoreMsg(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -665,7 +669,7 @@ function BottleDetail() {
         <div className="bd-header-top">
           {/* Back to the vintage page keeps the cellar list it was opened from. */}
           <Link to={backTo} state={cellarList && backTo === fromVintage ? { ...RETURNING, cellarList } : RETURNING} className="back-link">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            <Icon icon={ChevronLeft} />
             {backLabelText(backLabel)}
           </Link>
           {headerActions}
@@ -694,7 +698,7 @@ function BottleDetail() {
       {onOrderNow && (
         <div className={`bd-on-order card${arrivalLate ? ' is-late' : ''}`} role="status">
           <div className="bd-on-order-text">
-            <strong>🚚 {t('onOrder.badge')}</strong>
+            <strong><Icon icon={Truck} size="sm" /> {t('onOrder.badge')}</strong>
             <span className="bd-on-order-when">
               {arrivalMonth
                 ? (arrivalLate ? t('onOrder.expectedLate', { month: arrivalMonth }) : t('onOrder.expected', { month: arrivalMonth }))
@@ -792,9 +796,7 @@ function BottleDetail() {
       {canRestore && (
         <div className="bd-restore-row">
           <button type="button" className="bd-restore-btn" onClick={handleRestore} disabled={restoreBusy}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/>
-            </svg>
+            <Icon icon={RotateCcw} />
             {restoreBusy ? t('bottleDetail.restoring', 'Moving back…') : t('bottleDetail.restore', 'Move back to cellar')}
           </button>
           <span className="bd-restore-hint">{t('bottleDetail.restoreHint', 'Removed by mistake? Put it back as active (within 2 days).')}</span>
@@ -804,7 +806,7 @@ function BottleDetail() {
       {canAddAgain && (
         <div className="bd-restore-row">
           <button type="button" className="bd-restore-btn" onClick={() => setAddMoreOpen(true)}>
-            <span aria-hidden="true">➕</span>
+            <Icon icon={Plus} />
             {t('bottleDetail.addAgain', 'Add again')}
           </button>
           <span className="bd-restore-hint">{t('bottleDetail.addAgainHint', 'Bought it again? Add new bottles of this wine and vintage to the cellar.')}</span>
@@ -892,7 +894,7 @@ function BottleDetail() {
         <div className="bd-mobile-actions">
           {!canEdit && <ShowInCellarButton state={showInCellar} variant="mobile" />}
           {canEdit && <button className="bd-mobile-action-btn bd-mobile-action-edit" onClick={() => setEditing(true)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <Icon icon={SquarePen} size="lg" />
             {t('bottleDetail.editDetailsShort')}
           </button>}
           {/* Same visibility rule as the desktop header button — the mobile
@@ -903,12 +905,12 @@ function BottleDetail() {
             <>
               {!bottle?.openedAt && (
                 <button className="bd-mobile-action-btn bd-mobile-action-open" onClick={() => setOpenPickerOpen(true)}>
-                  <span aria-hidden="true">🍷</span>
+                  <Icon icon={Wine} size="lg" />
                   {t('openBottle.openBtnShort', 'Open')}
                 </button>
               )}
               <button className="bd-mobile-action-btn bd-mobile-action-consume" onClick={() => setConsumeOpen(true)}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2h8l4 10H4L8 2z"/><path d="M12 12v6"/><path d="M8 22h8"/></svg>
+                <Icon icon={LogOut} size="lg" />
                 {t('bottleDetail.removeBottleShort')}
               </button>
             </>
@@ -919,7 +921,7 @@ function BottleDetail() {
           {(canMove || canEdit) && (
             <div className="bd-overflow-wrap bd-overflow-wrap--mobile">
               <button className="bd-mobile-action-btn bd-mobile-action-more" onClick={() => setBdMoreOpen(o => !o)} aria-label={t('cellarDetail.moreActions')} aria-haspopup="menu" aria-expanded={bdMoreOpen}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                <Icon icon={EllipsisVertical} size="lg" />
               </button>
               {bdMoreOpen && (
                 <>

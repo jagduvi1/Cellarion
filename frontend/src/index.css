@@ -417,6 +417,14 @@ a:hover {
   min-width: 0;
 }
 
+/* ── Icons (components/Icon.js) ── */
+/* An inline icon sits on the text's x-height, not its baseline; in a flex
+   row it keeps its size. */
+.icon {
+  flex: none;
+  vertical-align: -0.125em;
+}
+
 /* ── Back link ── */
 .back-link {
   color: var(--color-primary);

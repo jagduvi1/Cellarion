@@ -18,6 +18,8 @@ import CollapsibleBlock from '../CollapsibleBlock';
 import DraftWineBanner from './DraftWineBanner';
 import MaturityPhaseTable from './MaturityPhaseTable';
 import MaturityTimeline from './MaturityTimeline';
+import { Bookmark } from 'lucide-react';
+import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
 import BetaBadge from '../BetaBadge';
 import { useFeature } from '../../utils/featureFlags';
@@ -456,7 +458,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
         <div className="bd-section">
           <span className="bd-section-label">{t('bottleDetail.reservationLabel')}</span>
           <div className="bd-reservation">
-            <span className="reserved-badge"><span aria-hidden="true">🔖</span> {reservationSummary(bottle, t)}</span>
+            <span className="reserved-badge"><Icon icon={Bookmark} size="sm" /> {reservationSummary(bottle, t)}</span>
             <span className="bd-reservation-hint">{t('bottleDetail.reservationHint')}</span>
           </div>
         </div>
