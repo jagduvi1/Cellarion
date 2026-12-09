@@ -77,7 +77,8 @@ test('a visitor sees the serving temperature and the air trait, a member in the 
   const { unmount } = renderPage();
   await screen.findByText('wineDetail.whenToDrink');
   expect(document.querySelector('.bd-ai-serving').textContent)
-    .toBe('serving.label:serving.temperature|{"range":"8–10 °C"} · serving.needsAir.none');
+    // A no-break space before the dot: a wrapped line never starts with it.
+    .toBe('serving.label:serving.temperature|{"range":"8–10 °C"}\u00a0· serving.needsAir.none');
   unmount();
 
   auth = { apiFetch: fetchWine, user: { id: 'u1', preferences: { temperatureUnit: 'F' } } };

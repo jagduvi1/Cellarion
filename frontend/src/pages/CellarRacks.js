@@ -44,6 +44,7 @@ import { EmptySlotContent, DisabledSlotContent, FilledSlotContent } from '../com
 import { groupRacks, groupNames } from '../utils/rackGroups';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import { canEditCellar } from '../utils/cellarRole';
+import { DOT } from '../utils/dot';
 import ActionNotice from '../components/ActionNotice';
 import './CellarRacks.css';
 
@@ -1007,8 +1008,8 @@ function CellarRacks() {
               : (placeFromBottle && placeTotal === 1
                 ? t('racks.placeQueue.placedExisting', 'The bottle is in its slot.')
                 : t('racks.placeQueue.allPlaced', { count: placeTotal }))}
-            {placeQueue.length > 0 && <> · {t('racks.placeQueue.tapHint')}</>}
-            {placeNotice?.text && <> · {placeNotice.text}</>}
+            {placeQueue.length > 0 && <>{DOT}{t('racks.placeQueue.tapHint')}</>}
+            {placeNotice?.text && <>{DOT}{placeNotice.text}</>}
           </span>
           <span className="place-queue-bar__actions">
             {placeQueue.length > 0 && canEdit && (
@@ -1028,7 +1029,7 @@ function CellarRacks() {
         <div className="alert alert-info place-queue-bar" role="status">
           <span>
             {t('racks.moveMode.hint', 'Tap the slot to move {{name}} to', { name: bottleNoticeName(moving.bottle) || t('common.unknown') })}
-            {racks.length > 1 && <> · {t('racks.moveMode.otherRackHint', 'for another rack, open its tab first')}</>}
+            {racks.length > 1 && <>{DOT}{t('racks.moveMode.otherRackHint', 'for another rack, open its tab first')}</>}
           </span>
           <span className="place-queue-bar__actions">
             <button type="button" className="btn btn-small" onClick={() => setMoving(null)}>

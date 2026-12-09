@@ -9,6 +9,7 @@ import { isReserved, reservationSummary } from '../utils/reservation';
 import BottlePlaceholder from './BottlePlaceholder';
 import './BottleCard.css';
 import { formatVintage } from '../utils/vintage';
+import { DOT } from '../utils/dot';
 import { wallWords } from '../utils/slotLabel';
 
 const MATURITY_LABELS = {
@@ -188,7 +189,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   const occasion = (bottle.occasion || '').trim();
   const firstNoteLine = (bottle.notes || '').split('\n')[0].trim();
   const notePreview = showNotes && !isGroup && viewMode !== 'card'
-    ? [occasion, firstNoteLine].filter(Boolean).join(' · ')
+    ? [occasion, firstNoteLine].filter(Boolean).join(DOT)
     : '';
   // Desktop hover bonus (a tooltip): full text on title.
   const noteTitle = notePreview

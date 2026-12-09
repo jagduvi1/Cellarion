@@ -17,11 +17,12 @@ function ServingLine({ serving, user, t }) {
     <div className="bd-ai-pairings bd-ai-serving">
       <span className="bd-ai-pairings__label">{t('serving.label', { defaultValue: 'Serving' })}:</span>
       {t('serving.temperature', { range, defaultValue: 'Serve at {{range}}' })}
-      {serving.needsAir ? ` · ${t(`serving.needsAir.${serving.needsAir}`)}` : ''}
+      {serving.needsAir ? `${DOT}${t(`serving.needsAir.${serving.needsAir}`)}` : ''}
     </div>
   );
 }
 import { fromNormalized } from '../utils/ratingUtils';
+import { DOT } from '../utils/dot';
 import Layout from '../components/Layout';
 import SEOHead from '../components/SEOHead';
 import SITE_URL from '../config/siteUrl';
