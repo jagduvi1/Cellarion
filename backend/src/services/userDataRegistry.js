@@ -104,7 +104,9 @@ const REGISTRY = [
           $set: { 'actor.userId': null, 'actor.ipAddress': null },
           // actor.tokenId too: it equals the resource id of the token's own
           // token.created row, which would tie the anonymised rows together.
-          $unset: { 'detail.email': '', 'detail.username': '', 'detail.sharedWith': '', 'detail.invitedEmail': '', userAgent: '', 'actor.tokenId': '' },
+          // detail.userId for the same reason: a rate-limit row repeats the
+          // actor's own id there (system.rate_limit_exceeded).
+          $unset: { 'detail.email': '', 'detail.username': '', 'detail.sharedWith': '', 'detail.invitedEmail': '', 'detail.userId': '', userAgent: '', 'actor.tokenId': '' },
         }
       ),
       // (b) The departing user as the SUBJECT of ANOTHER actor's event — a

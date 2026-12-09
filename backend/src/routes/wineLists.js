@@ -67,6 +67,21 @@ const logoFileLimiter = liveWindowLimiter({
 
 // --- Helpers ---
 
+// A save that found the list changed since it was loaded, or no longer valid.
+// Answers it and returns true; false leaves the error to the caller.
+const MSG_CHANGED_MEANWHILE = 'Wine list was modified by another request. Please refresh and try again.';
+function answeredSaveRefusal(err, res) {
+  if (err.name === 'VersionError') {
+    res.status(409).json({ error: MSG_CHANGED_MEANWHILE });
+    return true;
+  }
+  if (err.name === 'ValidationError') {
+    res.status(400).json({ error: 'Invalid wine list data' });
+    return true;
+  }
+  return false;
+}
+
 /** Verify user owns the cellar. Wine lists are owner-only (the cellar-detail
  *  link is gated the same way) — shared members cannot manage them. */
 async function requireCellarOwner(userId, cellarId) {
@@ -223,7 +238,7 @@ router.put('/:id', requireAuth, requireNonDemo, async (req, res) => {
     res.json(wineList);
   } catch (error) {
     if (error.name === 'VersionError') {
-      return res.status(409).json({ error: 'Wine list was modified by another request. Please refresh and try again.' });
+      return res.status(409).json({ error: MSG_CHANGED_MEANWHILE });
     }
     if (error.name === 'ValidationError' || error.name === 'CastError') {
       return res.status(400).json({ error: 'Invalid wine list data' });
@@ -327,7 +342,7 @@ router.post('/:id/add-bottles', requireAuth, async (req, res) => {
         await wineList.save();
       } catch (err) {
         if (err.name === 'VersionError') {
-          return res.status(409).json({ error: 'Wine list was modified by another request. Please refresh and try again.' });
+          return res.status(409).json({ error: MSG_CHANGED_MEANWHILE });
         }
         if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
         throw err;
@@ -362,40 +377,36 @@ router.delete('/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/wine-lists/:id/duplicate — copy a list (e.g. Spring → Summer menu)
-router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const source = await WineList.findOne({ _id: req.params.id, user: req.user.id }).lean();
-    if (!source) return res.status(404).json({ error: 'Wine list not found' });
+router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const source = await WineList.findOne({ _id: req.params.id, user: req.user.id }).lean();
+  if (!source) return res.status(404).json({ error: 'Wine list not found' });
 
-    const { _id, shareToken, shareTokenCreatedAt, createdAt, updatedAt, __v, ...rest } = source;
+  const { _id, shareToken, shareTokenCreatedAt, createdAt, updatedAt, __v, ...rest } = source;
 
-    // The copy gets its own logo FILE, not just the same URL — otherwise
-    // deleting or re-uploading on either list unlinks the other's logo
-    if (rest.branding?.logoUrl) {
-      rest.branding = { ...rest.branding, logoUrl: copyLogoFile(rest.branding.logoUrl) };
-    }
-
-    const copy = new WineList({
-      ...rest,
-      name: `${source.name} (copy)`.slice(0, 200),
-      isPublished: false,
-    });
-    try {
-      await copy.save();
-    } catch (err) {
-      // No list points at the copied file: it goes with the failed save.
-      deleteLogoFile(rest.branding?.logoUrl);
-      throw err;
-    }
-
-    logAudit(req, 'winelist.duplicate', { type: 'winelist', id: copy._id, cellarId: copy.cellar }, { sourceId: source._id });
-    res.status(201).json(copy);
-  } catch (error) {
-    console.error('Duplicate wine list error:', error);
-    res.status(500).json({ error: 'Failed to duplicate wine list' });
+  // The copy gets its own logo FILE, not just the same URL — otherwise
+  // deleting or re-uploading on either list unlinks the other's logo
+  if (rest.branding?.logoUrl) {
+    rest.branding = { ...rest.branding, logoUrl: copyLogoFile(rest.branding.logoUrl) };
   }
-});
+
+  const copy = new WineList({
+    ...rest,
+    name: `${source.name} (copy)`.slice(0, 200),
+    isPublished: false,
+  });
+  try {
+    await copy.save();
+  } catch (err) {
+    // No list points at the copied file: it goes with the failed save.
+    deleteLogoFile(rest.branding?.logoUrl);
+    if (answeredSaveRefusal(err, res)) return;
+    throw err;
+  }
+
+  logAudit(req, 'winelist.duplicate', { type: 'winelist', id: copy._id, cellarId: copy.cellar }, { sourceId: source._id });
+  res.status(201).json(copy);
+}));
 
 // POST /api/wine-lists/:id/publish — generate token and publish
 router.post('/:id/publish', requireAuth, requireNonDemo, async (req, res) => {
@@ -517,6 +528,9 @@ router.post('/:id/logo', requireAuth, requireNonDemo, logoFileLimiter, loadOwnWi
     await wineList.save();
   } catch (err) {
     deleteLogoFile(uploadedLogoUrl);
+    // The editor saves on its own while a logo uploads, so a list changed
+    // meanwhile is an ordinary outcome here.
+    if (answeredSaveRefusal(err, res)) return;
     throw err;
   }
 
