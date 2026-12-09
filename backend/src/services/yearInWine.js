@@ -36,9 +36,13 @@ const DAY_MS = 86400000;
 
 // ── Calendar ──────────────────────────────────────────────────────────────────
 
-/** Whether `tz` is an IANA time zone this server knows. */
+/**
+ * Whether `tz` is an IANA time zone this server knows. A name, never a bare
+ * offset ("+23:59"): the year opens by a place's clock, and no place is more
+ * than 14 hours ahead of UTC.
+ */
 function isTimeZone(tz) {
-  if (typeof tz !== 'string' || !tz || tz.length > 64) return false;
+  if (typeof tz !== 'string' || !/^[A-Za-z]/.test(tz) || tz.length > 64) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
     return true;
@@ -78,6 +82,62 @@ const utcMonth = (date) => new Date(date).getUTCMonth() + 1;
 function monthReader(timeZone) {
   const format = new Intl.DateTimeFormat('en-US', { timeZone, month: 'numeric' });
   return (date) => Number(format.format(new Date(date)));
+}
+
+// A day typed as a date is stored as that calendar day at noon UTC
+// (services/bottleOps parseConsumedAt) or, from an import file, at midnight
+// UTC. Such a value names a DAY, not an instant: its year and month are the
+// UTC ones in every zone, as for a purchase date. Any other value is the
+// instant something happened, read on the member's own clock.
+const HALF_DAY_MS = DAY_MS / 2;
+const isCalendarDay = (date) => new Date(date).getTime() % HALF_DAY_MS === 0;
+
+/**
+ * How one year is read from stored dates for a member in a time zone.
+ * `window` is the database range wide enough for both kinds of date (a
+ * calendar day and an instant), `has(date)` says whether a date falls in the
+ * year, `before(date)` whether it falls before it, `monthOf(date)` gives its
+ * month (1-12). `start` and `end` are the year's first and last instant on
+ * the member's clock.
+ */
+function yearReader(year, timeZone) {
+  const start = zonedYearStart(year, timeZone);
+  const end = zonedYearStart(year + 1, timeZone);
+  const dayStart = Date.UTC(year, 0, 1);
+  const dayEnd = Date.UTC(year + 1, 0, 1);
+  const zonedMonth = monthReader(timeZone);
+  const ms = (date) => new Date(date).getTime();
+  return {
+    start,
+    end,
+    window: { $gte: new Date(Math.min(start.getTime(), dayStart)), $lt: new Date(Math.max(end.getTime(), dayEnd)) },
+    has: (date) => {
+      const t = ms(date);
+      return isCalendarDay(t) ? t >= dayStart && t < dayEnd : t >= start.getTime() && t < end.getTime();
+    },
+    before: (date) => {
+      const t = ms(date);
+      return t < (isCalendarDay(t) ? dayStart : start.getTime());
+    },
+    monthOf: (date) => (isCalendarDay(date) ? utcMonth(date) : zonedMonth(date)),
+  };
+}
+
+/**
+ * What came in during the year, counted from bottles created around it.
+ * `total` leaves out an order still on its way and a drinking history logged
+ * this year for bottles drunk before the year began; `stillInCellar` counts
+ * the ones that have not left the cellar since.
+ */
+function countAdded(rows, reader) {
+  let total = 0;
+  let stillInCellar = 0;
+  for (const b of rows) {
+    if (b.status === ORDERED_STATUS || !reader.has(b.createdAt)) continue;
+    if (!b.consumedAt || !reader.before(b.consumedAt)) total++;
+    if (!NOT_IN_CELLAR_STATUSES.includes(b.status)) stillInCellar++;
+  }
+  return { total, stillInCellar };
 }
 
 /**
@@ -144,8 +204,8 @@ function topList(counts, n = TOP_N) {
  * `purchased` = bottles with a purchase date in the year, `added` = counts.
  * `paidPrice(bottle)` is what was paid for it in the display currency (null
  * without a price or a rate), `phaseOf(bottle)` reads its drinking window for
- * the year, `monthOf(date)` is the month (1-12) an instant falls in for the
- * member (UTC when not given).
+ * the year, `monthOf(date)` is the month (1-12) a stored date falls in for
+ * the member (yearReader's; the UTC month when not given).
  */
 function summariseYear({ year, opened, purchased, added, joinedThisYear, ratingScale, currency, paidPrice, phaseOf, monthOf = utcMonth }) {
   const byReason = { drank: 0, gifted: 0, sold: 0, other: 0 };
@@ -320,8 +380,7 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
     return { ok: false, code: 'invalid', message: `year must be a whole year from ${MIN_YEAR} to ${latest}` };
   }
 
-  const start = zonedYearStart(y, tz);
-  const end = zonedYearStart(y + 1, tz);
+  const reader = yearReader(y, tz);
   // A purchase date is a calendar date stored at midnight UTC: its year is
   // the UTC year, whatever the member's zone.
   const purchaseRange = { $gte: new Date(Date.UTC(y, 0, 1)), $lt: new Date(Date.UTC(y + 1, 0, 1)) };
@@ -329,26 +388,24 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
   const user = await User.findById(userId).select('preferences createdAt').lean();
   const currency = String(user?.preferences?.currency || 'USD').toUpperCase();
   const ratingScale = user?.preferences?.ratingScale || '5';
-  const joinedThisYear = !!user?.createdAt && new Date(user.createdAt) >= start && new Date(user.createdAt) < end;
+  const joinedThisYear = !!user?.createdAt && new Date(user.createdAt) >= reader.start && new Date(user.createdAt) < reader.end;
 
   const cellars = await Cellar.find({ user: userId, deletedAt: null }).select('_id').lean();
   const scope = { user: userId, cellar: { $in: cellars.map((c) => c._id) } };
 
-  const [opened, purchased, addedTotal, addedStill] = cellars.length === 0 ? [[], [], 0, 0] : await Promise.all([
-    Bottle.find({ ...scope, status: { $in: CONSUMED_STATUSES }, consumedAt: { $gte: start, $lt: end } })
+  // Both reads take the wide range and the reader then keeps the year's own
+  // rows: the database cannot tell a calendar day from an instant.
+  const [aroundOpened, purchased, aroundAdded] = cellars.length === 0 ? [[], [], []] : await Promise.all([
+    Bottle.find({ ...scope, status: { $in: CONSUMED_STATUSES }, consumedAt: reader.window })
       .populate(WINE_POPULATE_LIST)
       .lean(),
     Bottle.find({ ...scope, purchaseDate: purchaseRange }).select('price currency purchaseDate priceSetAt').lean(),
-    // Added in the year: not an order still on its way, and not a drinking
-    // history imported this year (drunk before the year began).
-    Bottle.countDocuments({
-      ...scope,
-      createdAt: { $gte: start, $lt: end },
-      status: { $ne: ORDERED_STATUS },
-      $or: [{ consumedAt: null }, { consumedAt: { $gte: start } }],
-    }),
-    Bottle.countDocuments({ ...scope, createdAt: { $gte: start, $lt: end }, status: { $nin: NOT_IN_CELLAR_STATUSES } }),
+    Bottle.find({ ...scope, createdAt: reader.window, status: { $ne: ORDERED_STATUS } })
+      .select('createdAt consumedAt status')
+      .lean(),
   ]);
+  const opened = aroundOpened.filter((b) => reader.has(b.consumedAt));
+  const added = countAdded(aroundAdded, reader);
 
   let todayRates = null;
   try {
@@ -369,13 +426,13 @@ async function computeYearInWine({ userId, year, timeZone, now = new Date() }) {
       year: y,
       opened,
       purchased,
-      added: { total: addedTotal, stillInCellar: addedStill },
+      added,
       joinedThisYear,
       ratingScale,
       currency,
       paidPrice,
       phaseOf: (b) => classifyMaturity(b, profileMap, y),
-      monthOf: monthReader(tz),
+      monthOf: reader.monthOf,
     }),
   };
 }
@@ -385,6 +442,8 @@ module.exports = {
   summariseYear,
   latestYear,
   zonedYearStart,
+  yearReader,
+  countAdded,
   isTimeZone,
   FULL_MIN_DRANK,
   MIN_YEAR,
