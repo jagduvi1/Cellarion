@@ -28,14 +28,21 @@
  *
  * Safety: every list is copied to the `winelists_premigration_backup`
  * collection (once, $setOnInsert) before being modified, so any decision
- * above can be revisited.
+ * above can be revisited. The copies are a safety net for the weeks after the
+ * run, not an archive: MongoDB removes each one 30 days after it was written
+ * (services/wineListBackups), and an account deleted before that takes its
+ * copies with it.
  *
  * Idempotent: entries that already have a `wine` field are left untouched.
+ * Running it again on an install migrated earlier changes no list; it only
+ * puts the 30-day expiry on the copies that install still holds (a copy
+ * older than that goes at once).
  * Run inside the backend container AFTER deploying the new code:
  *   docker exec cellarion-backend node src/scripts/migrate-wine-list-entries.js
  */
 
 const mongoose = require('mongoose');
+const { backupCollection, ensureBackupExpiry } = require('../services/wineListBackups');
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/winecellar';
 
@@ -114,7 +121,8 @@ async function migrate() {
   // `layout.showGlassPrice`, so reads must bypass schema filtering.
   const wineLists = mongoose.connection.collection('winelists');
   const bottles = mongoose.connection.collection('bottles');
-  const backups = mongoose.connection.collection('winelists_premigration_backup');
+  const backups = backupCollection();
+  await ensureBackupExpiry(backups);
 
   const lists = await wineLists.find({}).toArray();
   console.log(`[migrate-wine-list-entries] ${lists.length} wine lists`);

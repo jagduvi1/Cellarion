@@ -23,6 +23,7 @@ const RegistryDataValue = require('../../models/RegistryDataValue');
 const WineDefinition = require('../../models/WineDefinition');
 const RegistryReadDay = require('../../models/RegistryReadDay');
 const { deleteLogoFilesFor } = require('../wineListLogos');
+const { deleteBackupsOfUser } = require('../wineListBackups');
 const { unlinkImageFiles } = require('../imageProcessor');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 const { personalDataViewerOwners } = require('../personalData');
@@ -276,9 +277,11 @@ module.exports = [
   {
     model: WineList, category: 'personal-data', userFields: ['user'],
     // Uploaded restaurant logos are user content too — unlink them from disk
-    // before the docs (and with them the only references) are deleted.
+    // before the docs (and with them the only references) are deleted. The
+    // copies the entry migration kept of this member's lists go as well.
     purge: async (ctx) => {
       await deleteLogoFilesFor(WineList, { user: ctx.userId });
+      await deleteBackupsOfUser(ctx.userId);
       return WineList.deleteMany({ user: ctx.userId });
     },
     exportFragment: async (ctx) => ({

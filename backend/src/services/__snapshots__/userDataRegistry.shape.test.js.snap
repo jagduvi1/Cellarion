@@ -56,7 +56,7 @@ exports[`the user-data registry lists its entries in this order, with these fiel
   "ChatUsage [personal-data] userId | purge, export",
   "PushSubscription [personal-data] user | purge, no export, note",
   "CellarValueSnapshot [personal-data] user | purge, export",
-  "PriceTrackingSkip [personal-data] skippedBy | purge, export",
+  "PriceTrackingSkip [creator-ref] skippedBy | purge, export, note",
   "PriceTrackingRequest [shared-content] requesters.user | purge, postPurge, export",
   "PendingShare [personal-data] invitedBy, email | purge, export",
   "WineVintagePrice [creator-ref] setBy | purge, no export, note",

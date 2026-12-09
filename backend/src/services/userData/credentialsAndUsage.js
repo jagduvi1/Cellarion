@@ -312,8 +312,13 @@ module.exports = [
 
   // ── Price tracking ──────────────────────────────────────────────────────
   {
-    model: PriceTrackingSkip, category: 'personal-data', userFields: ['skippedBy'],
-    purge: (ctx) => PriceTrackingSkip.deleteMany({ skippedBy: ctx.userId }),
+    model: PriceTrackingSkip, category: 'creator-ref', userFields: ['skippedBy'],
+    // A decline is registry curation state: the row is what keeps the pair
+    // out of the price queue and refuses a new request for it. Deleting it on
+    // erasure would put every pair the curator declined back in play, so only
+    // the person is anonymised, like AppellationReviewSkip.
+    purge: (ctx) => PriceTrackingSkip.updateMany({ skippedBy: ctx.userId }, { $set: { skippedBy: ctx.deletedUserId } }),
+    note: 'shared curation state; required skippedBy reassigned to [deleted] on erasure; the declines the curator made are exported',
     exportFragment: async (ctx) => ({
       priceTracking: { skips: markTrunc(ctx, 'priceTrackingSkips', await PriceTrackingSkip.find({ skippedBy: ctx.userId }).select('wineDefinition vintage reason skippedAt').limit(EXPORT_MAX).lean())
         .map(s => ({ wineDefinition: s.wineDefinition, vintage: s.vintage, reason: s.reason, skippedAt: s.skippedAt })) },
