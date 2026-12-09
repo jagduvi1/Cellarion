@@ -634,7 +634,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
           <div className="history-meta dot-list">
             <span>{t('history.vintageLabel')} {formatVintage(bottle.vintage, t)}</span>
             {consumedDate && <span>{consumedDate}</span>}
-            {bottle.price && <span>{t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
+            {bottle.price > 0 && <span>{t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
           </div>
           {cellarBadge && (
             <span className="history-cellar-badge">

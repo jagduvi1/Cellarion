@@ -337,3 +337,18 @@ test('a demo visitor gets no "Add again" (adding bottles is not open to the demo
   await waitFor(() => expect(screen.getByText('Wine b1')).toBeInTheDocument());
   expect(screen.queryByRole('button', { name: 'bottleDetail.addAgain' })).toBeNull();
 });
+
+test('a price of 0 shows no "paid" line, and no stray 0, on a history card', async () => {
+  answer = (q) => (q.get('reason') ? page([], { remaining: 0 }) : page([
+    { ...bottle('b1', 'drank', 9), price: 0, currency: 'EUR' },
+    { ...bottle('b2', 'drank', 8), price: 45, currency: 'EUR' },
+  ]));
+  renderPage();
+  await waitFor(() => expect(screen.getByText('Wine b1')).toBeInTheDocument());
+  const meta = (name) => screen.getByText(name).closest('.history-bottle-info').querySelector('.history-meta');
+  expect(meta('Wine b1')).not.toHaveTextContent('history.paidLabel');
+  // The line holds its parts only: no bare text beside them.
+  const bareText = [...meta('Wine b1').childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent);
+  expect(bareText).toEqual([]);
+  expect(meta('Wine b2')).toHaveTextContent('history.paidLabel');
+});
