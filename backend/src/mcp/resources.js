@@ -6,7 +6,7 @@
 const pkg = require('../../package.json');
 const { isHostedCellarion } = require('../config/hostedInstance');
 const { registerResource } = require('./registry');
-const { accessibleCellars, countBottlesByCellar } = require('./toolUtil');
+const { accessibleCellars, countBottlesByCellar, writtenByOthers } = require('./toolUtil');
 const { getCellarRole } = require('../utils/cellarAccess');
 const { buildBottleDetail } = require('./tools/bottles');
 const { buildStats } = require('./tools/stats');
@@ -126,6 +126,9 @@ registerResource({
         message: n.message,
         created_at: n.createdAt,
       })),
+      // The same text list_notifications marks, on the surface a client may
+      // read without calling a tool.
+      ...writtenByOthers('title', 'message'),
       ...(unread > items.length ? { warnings: [`Showing the newest ${items.length} of ${unread} unread — list_notifications pages through the rest.`] } : {}),
     });
   },

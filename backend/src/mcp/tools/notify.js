@@ -5,7 +5,7 @@
 const { z } = require('zod');
 const Notification = require('../../models/Notification');
 const { registerTool } = require('../registry');
-const { ok, fail, objectId, MSG_CELLAR_NOT_FOUND, resolveCellarAccess } = require('../toolUtil');
+const { ok, writtenByOthers, fail, objectId, MSG_CELLAR_NOT_FOUND, resolveCellarAccess } = require('../toolUtil');
 const { isValidId } = require('../../utils/validation');
 // Marking read changes what a token poll of /api/notifications answers from
 // memory, so this bumps the version exactly as the REST routes do.
@@ -47,7 +47,8 @@ registerTool({
     return ok(
       `${items.length} of ${total} notification(s)${args.unread_only !== false ? ' (unread)' : ''} — ${unread} unread in total`,
       items.map(serialize),
-      { page: { limit, offset, total } }
+      // A notification quotes people: the note on a recommendation, a reply.
+      { page: { limit, offset, total }, ...writtenByOthers('title', 'message') }
     );
   },
 });

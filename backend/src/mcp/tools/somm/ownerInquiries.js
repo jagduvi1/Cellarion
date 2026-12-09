@@ -6,7 +6,7 @@ const { z } = require('zod');
 const mongoose = require('mongoose');
 const WineOwnerInquiry = require('../../../models/WineOwnerInquiry');
 const { registerTool } = require('../../registry');
-const { ok, fail, objectId, pageParams, SOMM_ROLES, requireSomm } = require('../../toolUtil');
+const { ok, writtenByOthers, fail, objectId, pageParams, SOMM_ROLES, requireSomm } = require('../../toolUtil');
 const { logAction } = require('../../actionLedger');
 const {
   QUESTION_MIN,
@@ -158,7 +158,7 @@ registerTool({
     return ok(
       `${answeredCount} inquiry(ies) with answers waiting, ${pendingCount} active in total (showing ${data.length} of ${total} ${status})`,
       data,
-      { page: { limit, offset, total } }
+      { page: { limit, offset, total }, ...writtenByOthers('recipients.response') }
     );
   },
 });

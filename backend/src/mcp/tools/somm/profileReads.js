@@ -9,7 +9,7 @@ const WineDefinition = require('../../../models/WineDefinition');
 const Bottle = require('../../../models/Bottle');
 const WineCorrectionProposal = require('../../../models/WineCorrectionProposal');
 const { registerTool } = require('../../registry');
-const { ok, fail, SOMM_ROLES, requireSomm, proposalFieldName, proposalFieldsOut } = require('../../toolUtil');
+const { ok, writtenByOthers, fail, SOMM_ROLES, requireSomm, proposalFieldName, proposalFieldsOut } = require('../../toolUtil');
 const { logAudit } = require('../../../services/audit');
 const { isValidId } = require('../../../utils/validation');
 const { stripHtml } = require('../../../utils/sanitize');
@@ -217,7 +217,7 @@ registerTool({
         ? { amendments: p.amendments.map((a) => ({ at: a.at, fields: (a.fields || []).map(proposalFieldName), reason: a.reason, evidence_url: a.evidenceUrl || null })) }
         : {}),
       ...(p.status !== 'pending' ? { decided_at: p.decidedAt, reject_reason: p.rejectReason || null, applied_note: p.appliedNote || null } : {}),
-    })));
+    })), writtenByOthers('proposed_fields', 'reason', 'evidence_url', 'amendments.reason', 'amendments.evidence_url'));
   },
 });
 

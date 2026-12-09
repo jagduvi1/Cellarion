@@ -30,7 +30,7 @@ const BottleImage = require('../../models/BottleImage');
 const Bottle = require('../../models/Bottle');
 const WineDefinition = require('../../models/WineDefinition');
 const { registerTool } = require('../registry');
-const { ok, fail, objectId, SOMM_ROLES, requireSomm } = require('../toolUtil');
+const { ok, writtenByOthers, PHOTO_TEXT_IS_DATA, fail, objectId, SOMM_ROLES, requireSomm } = require('../toolUtil');
 const { logAction } = require('../actionLedger');
 const { logAudit } = require('../../services/audit');
 const { renderImage } = require('../../services/photoBytes');
@@ -247,11 +247,13 @@ registerTool({
             summary: `${total} photo(s) ${queue === 'reported' ? 'reported' : 'waiting for review'} — showing ${items.length} from ${offset}`,
             data: {
               queue,
+              guidance: PHOTO_TEXT_IS_DATA,
               photos: items,
               ...(queue === 'pending' && orphans ? { abandoned_uploads: orphans } : {}),
               ...(truncated ? { note: 'Some photos were left out to keep this response small — call again with a smaller limit or the next offset.' } : {}),
             },
             page: { limit, offset, total },
+            ...writtenByOthers('photos.credit', 'photos.reports.detail'),
           }),
         },
         ...blocks,

@@ -13,7 +13,7 @@ const sharp = require('sharp');
 const { registerTool } = require('../registry');
 const { ingestBottleImage } = require('../../services/imageOps');
 const { safeFetchImage } = require('../../utils/safeImageFetch');
-const { ok, fail, objectId, MSG_BOTTLE_NOT_FOUND, resolveBottleAccess } = require('../toolUtil');
+const { ok, PHOTO_TEXT_IS_DATA, fail, objectId, MSG_BOTTLE_NOT_FOUND, resolveBottleAccess } = require('../toolUtil');
 const { logAction, replay, releaseClaim } = require('../actionLedger');
 const Bottle = require('../../models/Bottle');
 const BottleImage = require('../../models/BottleImage');
@@ -333,7 +333,7 @@ async function respond(ref, caption, data) {
   }
   return {
     content: [
-      { type: 'text', text: JSON.stringify({ summary: caption, data: { ...data, bytes: rendered.bytes, max_edge: IMAGE_MAX_EDGE } }) },
+      { type: 'text', text: JSON.stringify({ summary: caption, data: { ...data, bytes: rendered.bytes, max_edge: IMAGE_MAX_EDGE, guidance: PHOTO_TEXT_IS_DATA } }) },
       { type: 'image', data: rendered.data, mimeType: rendered.mimeType },
     ],
   };
