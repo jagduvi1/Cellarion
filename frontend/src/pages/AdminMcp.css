@@ -14,8 +14,6 @@
 }
 
 .admin-mcp-header h1 {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.8rem;
   margin: 0;
 }
 
@@ -25,12 +23,12 @@
 }
 
 .admin-mcp-range-btn {
+  font: var(--text-ui);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
   border-radius: 6px;
   padding: 0.3rem 0.7rem;
-  font-size: 0.85rem;
   cursor: pointer;
 }
 
@@ -41,12 +39,12 @@
 }
 
 .admin-mcp-error {
+  font: var(--text-meta);
   background: var(--color-danger-bg, #fdecea);
   color: var(--color-danger, #b3261e);
   border-radius: 8px;
   padding: 0.6rem 0.9rem;
   margin-bottom: 1rem;
-  font-size: 0.9rem;
 }
 
 .admin-mcp-loading {
@@ -90,12 +88,12 @@
 }
 
 .admin-mcp-switch-name {
+  font: var(--text-body);
   font-weight: 600;
-  font-size: 0.95rem;
 }
 
 .admin-mcp-switch-desc {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   line-height: 1.45;
 }
@@ -116,27 +114,27 @@
 }
 
 .admin-mcp-card-value {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font: var(--text-h2);
+  font-family: var(--font-body);
   line-height: 1.2;
 }
 
 .admin-mcp-card-label {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text);
   margin-top: 0.15rem;
 }
 
 .admin-mcp-card-sub {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   margin-top: 0.1rem;
 }
 
 /* Sits under the cards and explains what the user counts can and cannot see. */
 .admin-mcp-note {
+  font: var(--text-caption);
   margin: -0.75rem 0 1.5rem;
-  font-size: 0.8rem;
   line-height: 1.5;
   color: var(--color-text-secondary);
   max-width: 70ch;
@@ -165,18 +163,17 @@
 
 .admin-mcp-panel h3 {
   margin: 0 0 0.6rem;
-  font-size: 1rem;
 }
 
 .admin-mcp-empty {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
 }
 
 .admin-mcp-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.87rem;
 }
 
 .admin-mcp-table th {
@@ -195,16 +192,16 @@
 }
 
 .admin-mcp-tool-name {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.82rem;
+  font: var(--text-ui);
+  font-family: var(--font-mono);
 }
 
 /* Error-code breakdown under the error count. Secondary to the number it
    explains, and on its own line so the cell stays narrow. */
 .admin-mcp-error-codes {
+  font: var(--text-caption);
+  font-family: var(--font-mono);
   display: block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.72rem;
   color: var(--color-text-muted, #6b7280);
   margin-top: 2px;
 }

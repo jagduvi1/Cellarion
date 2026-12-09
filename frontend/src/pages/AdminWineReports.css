@@ -6,7 +6,6 @@
 
 .admin-wine-reports h1 {
   margin: 0 0 20px;
-  font-size: 1.6rem;
 }
 
 .awr-filters {
@@ -25,11 +24,11 @@
 }
 
 .awr-tabs button {
+  font: var(--text-ui);
   background: none;
   border: none;
   padding: 7px 14px;
   cursor: pointer;
-  font-size: 0.875rem;
   color: var(--color-text-secondary);
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
@@ -43,7 +42,7 @@
 }
 
 .awr-count {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -71,10 +70,10 @@
 
 .awr-msg,
 .awr-placeholder {
+  font: var(--text-meta);
   padding: 24px;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
 }
 
 .awr-item {
@@ -101,7 +100,7 @@
 }
 
 .awr-item-wine {
-  font-size: 0.875rem;
+  font: var(--text-ui);
   font-weight: 600;
   margin-bottom: 4px;
   overflow: hidden;
@@ -110,14 +109,14 @@
 }
 
 .awr-item-meta {
+  font: var(--text-caption);
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
 .awr-badge {
-  font-size: 0.68rem;
+  font: var(--text-badge);
   padding: 2px 7px;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -133,13 +132,13 @@
 .awr-badge.status-dismissed { background: var(--color-surface-hover); color: var(--color-text-muted); }
 
 .awr-pagination {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 12px;
   border-top: 1px solid var(--color-border);
-  font-size: 0.85rem;
 }
 
 .awr-pagination button {
@@ -171,8 +170,9 @@
 }
 
 .awr-detail-header h2 {
+  font: var(--text-title);
+  font-family: var(--font-heading);
   margin: 0;
-  font-size: 1.1rem;
 }
 
 .awr-detail-badges {
@@ -182,9 +182,9 @@
 }
 
 .awr-detail-meta {
+  font: var(--text-caption);
   display: flex;
   gap: 16px;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
   margin-bottom: 16px;
 }
@@ -201,8 +201,8 @@
 .awr-duplicate-ref h4,
 .awr-resolved-info h4,
 .awr-actions h4 {
+  font: var(--text-label);
   margin: 0 0 6px;
-  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
@@ -212,8 +212,8 @@
 .awr-user-details p,
 .awr-duplicate-ref p,
 .awr-resolved-info p {
+  font: var(--text-meta);
   margin: 0;
-  font-size: 0.9rem;
   line-height: 1.6;
   white-space: pre-wrap;
   /* pre-wrap wraps at spaces but cannot break a single long token. One
@@ -228,11 +228,11 @@
 }
 
 .awr-actions textarea {
+  font: var(--text-body);
   width: 100%;
   padding: 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
   font-family: inherit;
   resize: vertical;
   box-sizing: border-box;
@@ -246,33 +246,33 @@
 }
 
 .awr-actions .optional {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   font-weight: 400;
   text-transform: none;
 }
 
 .awr-response-hint {
+  font: var(--text-caption);
   margin: 0 0 8px;
-  font-size: 0.8rem;
   line-height: 1.5;
   color: var(--color-text-muted);
 }
 
 .awr-error {
+  font: var(--text-meta);
   color: var(--color-danger);
-  font-size: 0.85rem;
   margin: 8px 0 0;
 }
 
 .awr-success {
+  font: var(--text-meta);
   color: var(--color-success);
-  font-size: 0.85rem;
   margin: 8px 0 0;
 }
 
 .awr-resolved-by {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 6px;
 }

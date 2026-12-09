@@ -14,8 +14,6 @@
 }
 
 .admin-bridge-header h1 {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.8rem;
   margin: 0;
 }
 
@@ -25,12 +23,12 @@
 }
 
 .admin-bridge-range-btn {
+  font: var(--text-ui);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
   border-radius: 6px;
   padding: 0.3rem 0.7rem;
-  font-size: 0.85rem;
   cursor: pointer;
 }
 
@@ -41,12 +39,12 @@
 }
 
 .admin-bridge-error {
+  font: var(--text-meta);
   background: var(--color-danger-bg, #fdecea);
   color: var(--color-danger, #b3261e);
   border-radius: 8px;
   padding: 0.6rem 0.9rem;
   margin-bottom: 1rem;
-  font-size: 0.9rem;
 }
 
 .admin-bridge-loading {
@@ -90,12 +88,12 @@
 }
 
 .admin-bridge-switch-name {
+  font: var(--text-body);
   font-weight: 600;
-  font-size: 0.95rem;
 }
 
 .admin-bridge-switch-desc {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   line-height: 1.45;
 }
@@ -116,27 +114,27 @@
 }
 
 .admin-bridge-card-value {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font: var(--text-h2);
+  font-family: var(--font-body);
   line-height: 1.2;
 }
 
 .admin-bridge-card-label {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text);
   margin-top: 0.15rem;
 }
 
 .admin-bridge-card-sub {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   margin-top: 0.1rem;
 }
 
 /* Sits under the cards and explains what the user counts can and cannot see. */
 .admin-bridge-note {
+  font: var(--text-caption);
   margin: -0.75rem 0 1.5rem;
-  font-size: 0.8rem;
   line-height: 1.5;
   color: var(--color-text-secondary);
   max-width: 70ch;
@@ -165,18 +163,17 @@
 
 .admin-bridge-panel h3 {
   margin: 0 0 0.6rem;
-  font-size: 1rem;
 }
 
 .admin-bridge-empty {
+  font: var(--text-meta);
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
 }
 
 .admin-bridge-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.87rem;
 }
 
 .admin-bridge-table th {
@@ -195,16 +192,16 @@
 }
 
 .admin-bridge-tool-name {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.82rem;
+  font: var(--text-ui);
+  font-family: var(--font-mono);
 }
 
 /* Error-code breakdown under the error count. Secondary to the number it
    explains, and on its own line so the cell stays narrow. */
 .admin-bridge-error-codes {
+  font: var(--text-caption);
+  font-family: var(--font-mono);
   display: block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.72rem;
   color: var(--color-text-muted, #6b7280);
   margin-top: 2px;
 }
@@ -226,8 +223,8 @@
 
 /* Secondary line under a cell's main value: prefix, host, email, caps. */
 .admin-bridge-sub {
+  font: var(--text-caption);
   display: block;
-  font-size: 0.75rem;
   color: var(--color-text-secondary);
   line-height: 1.4;
 }
@@ -238,8 +235,8 @@
 
 /* Status pills: what a key is right now. */
 .admin-bridge-pill {
+  font: var(--text-badge);
   display: inline-block;
-  font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 0.1rem 0.5rem;
@@ -274,7 +271,7 @@
 }
 
 .admin-bridge-kind {
-  font-size: 0.72rem;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--color-text-secondary);
@@ -285,11 +282,11 @@
 }
 
 .admin-bridge-toggle {
+  font: var(--text-ui);
   background: none;
   border: none;
   color: var(--color-primary);
   cursor: pointer;
-  font-size: 0.85rem;
   padding: 0;
   text-decoration: underline;
 }
@@ -308,7 +305,7 @@
 }
 
 .admin-bridge-counter {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   text-align: right;
 }

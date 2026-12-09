@@ -6,7 +6,6 @@
 
 .admin-support h1 {
   margin: 0 0 20px;
-  font-size: 1.6rem;
 }
 
 .admin-support-filters {
@@ -25,11 +24,11 @@
 }
 
 .admin-support-tabs button {
+  font: var(--text-ui);
   background: none;
   border: none;
   padding: 7px 14px;
   cursor: pointer;
-  font-size: 0.875rem;
   color: var(--color-text-secondary);
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
@@ -43,7 +42,7 @@
 }
 
 .admin-support-count {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -73,10 +72,10 @@
 .admin-support-loading,
 .admin-support-empty,
 .admin-support-placeholder {
+  font: var(--text-meta);
   padding: 24px;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
 }
 
 .admin-support-item {
@@ -103,7 +102,7 @@
 }
 
 .admin-support-item-subject {
-  font-size: 0.875rem;
+  font: var(--text-ui);
   font-weight: 600;
   margin-bottom: 4px;
   overflow: hidden;
@@ -112,15 +111,15 @@
 }
 
 .admin-support-item-meta {
+  font: var(--text-caption);
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
 /* Badges */
 .admin-support-badge {
-  font-size: 0.68rem;
+  font: var(--text-badge);
   padding: 2px 7px;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -134,8 +133,8 @@
 
 /* Category filter + the "Feature: x ✕" chip from SuperAdmin → Feature flags */
 .admin-support-category {
+  font: var(--text-meta);
   font: inherit;
-  font-size: 0.85rem;
   padding: 5px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -143,8 +142,8 @@
   color: var(--color-text);
 }
 .admin-support-feature-chip {
+  font: var(--text-badge);
   font: inherit;
-  font-size: 0.8rem;
   padding: 4px 10px;
   border: 1px solid var(--color-info-border);
   border-radius: var(--radius-full);
@@ -159,13 +158,13 @@
 
 /* Pagination */
 .admin-support-pagination {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 12px;
   border-top: 1px solid var(--color-border);
-  font-size: 0.85rem;
 }
 
 .admin-support-pagination button {
@@ -209,8 +208,9 @@
 }
 
 .admin-support-detail-header h2 {
+  font: var(--text-title);
+  font-family: var(--font-heading);
   margin: 0;
-  font-size: 1.1rem;
   flex: 1 1 220px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -224,10 +224,10 @@
 }
 
 .admin-support-detail-meta {
+  font: var(--text-caption);
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
   margin-bottom: 16px;
   min-width: 0;
@@ -242,8 +242,8 @@
 .admin-support-message h4,
 .admin-support-existing-response h4,
 .admin-support-respond h4 {
+  font: var(--text-label);
   margin: 0 0 6px;
-  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
@@ -251,8 +251,8 @@
 
 .admin-support-message p,
 .admin-support-existing-response p {
+  font: var(--text-body);
   margin: 0;
-  font-size: 0.9rem;
   line-height: 1.6;
   white-space: pre-wrap;
   /* pre-wrap wraps at spaces but cannot break a single long token. One
@@ -269,6 +269,7 @@
 }
 
 .admin-support-respond textarea {
+  font: var(--text-body);
   width: 100%;
   padding: 10px;
   border: 1px solid var(--color-border);
@@ -277,7 +278,6 @@
      stayed light-on-dark in dark mode. */
   background: var(--color-input-bg, var(--color-surface));
   color: var(--color-text);
-  font-size: 0.9rem;
   font-family: inherit;
   resize: vertical;
   box-sizing: border-box;
@@ -292,29 +292,29 @@
 }
 
 .admin-support-respond-controls select {
+  font: var(--text-body);
   padding: 6px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-input-bg, var(--color-surface));
   color: var(--color-text);
-  font-size: 0.875rem;
 }
 
 .admin-support-error {
+  font: var(--text-meta);
   color: var(--color-danger);
-  font-size: 0.85rem;
   margin: 8px 0 0;
 }
 
 .admin-support-success {
+  font: var(--text-meta);
   color: var(--color-success);
-  font-size: 0.85rem;
   margin: 8px 0 0;
 }
 
 .admin-support-reply-date {
+  font: var(--text-caption);
   display: block;
-  font-size: 0.75rem;
   color: var(--color-text-muted);
   margin-top: 6px;
 }

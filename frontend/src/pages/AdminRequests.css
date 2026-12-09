@@ -19,6 +19,7 @@
 }
 
 .filter-btn {
+  font: var(--text-ui);
   padding: 0.5rem 1rem;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -26,7 +27,6 @@
   border-radius: 20px;
   cursor: pointer;
   text-transform: capitalize;
-  font-size: 0.85rem;
   transition: all 0.2s;
 }
 
@@ -43,7 +43,7 @@
 }
 
 .requests-total {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin-bottom: 0.75rem;
 }
@@ -62,7 +62,7 @@
 }
 
 .requests-pagination-page {
-  font-size: 0.85rem;
+  font: var(--text-ui);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -90,13 +90,13 @@
 }
 
 .request-item-producer {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   margin-bottom: 0.35rem;
 }
 
 .request-item-meta {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   display: flex;
   justify-content: space-between;
@@ -184,11 +184,11 @@
 }
 
 .similarity {
+  font: var(--text-caption);
   background: var(--color-warning-border);
   color: var(--color-accent);
   padding: 0.2rem 0.5rem;
   border-radius: 12px;
-  font-size: 0.75rem;
   margin-left: auto;
 }
 
@@ -205,11 +205,11 @@
 }
 
 .link-search-spinner {
+  font: var(--text-caption);
   position: absolute;
   right: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.8rem;
   color: var(--color-text-muted);
   pointer-events: none;
 }
@@ -251,32 +251,32 @@
 }
 
 .link-result-producer {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .link-selected-id {
+  font: var(--text-caption);
   margin-top: 0.5rem;
-  font-size: 0.8rem;
   color: var(--color-primary);
 }
 
 .link-selected-id code {
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--color-text-muted);
 }
 
 .grape-suggestion-note {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin-bottom: 1rem;
 }
 
 .request-type-badge {
-  font-size: 0.68rem;
+  font: var(--text-badge);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -306,7 +306,7 @@
 }
 
 .ai-lookup-error {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-danger, #c0392b);
 }
 
@@ -336,8 +336,8 @@
 }
 
 .admin-notes-hint {
+  font: var(--text-meta);
   font-weight: normal;
-  font-size: 0.85em;
   color: var(--color-text-secondary, #888);
 }
 
@@ -359,8 +359,8 @@
 }
 
 .request-photos figcaption {
+  font: var(--text-caption);
   margin-top: 0.25rem;
-  font-size: 0.8rem;
   text-align: center;
   color: var(--color-text-muted);
 }
