@@ -25,6 +25,7 @@ const registryBridge = require('./registryBridge');
 const { runReceiptRetentionSweep } = require('./receiptArchive');
 const { runDeprecationReminders } = require('./apiDeprecationNotices');
 const { runInactiveAccounts } = require('./inactiveAccounts');
+const { backfillExchangeRates } = require('./exchangeRateBackfill');
 
 /**
  * Start all scheduled cron jobs.
@@ -375,7 +376,20 @@ function startScheduler() {
     }
   });
 
-  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
+  // ECB exchange-rate history: daily at 03:19 UTC until it has run once (a
+  // SiteConfig marker), a single read after that. Adds the rates of the days
+  // before the first daily rate fetch; a failed fetch waits for the next day
+  // (services/exchangeRateBackfill).
+  cron.schedule('19 3 * * *', async () => {
+    try {
+      const r = await backfillExchangeRates();
+      if (r.added !== undefined) console.log('[scheduler] ECB exchange-rate history:', JSON.stringify(r));
+    } catch (err) {
+      console.error('[scheduler] ECB exchange-rate history failed:', err);
+    }
+  });
+
+  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
 }
 
 /**

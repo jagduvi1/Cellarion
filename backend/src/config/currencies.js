@@ -8,7 +8,11 @@
  *
  * Exchange rates come from open.er-api.com (USD base) and cover all of these;
  * per-currency price caps fall back to USD in utils/priceValidation.js, so any
- * code here works end-to-end without further wiring.
+ * code here works end-to-end without further wiring. The days before an
+ * install's first daily fetch hold the ECB reference rates instead
+ * (services/exchangeRateBackfill, about 30 currencies, all of these among
+ * them); a price in a currency such a day lacks converts at today's rate
+ * (utils/paidPrice convertPaidPrice).
  */
 const SUPPORTED_CURRENCIES = [
   'USD', 'EUR', 'GBP',

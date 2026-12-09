@@ -6,7 +6,8 @@ const { priceDayOf } = require('./priceDay');
  * `targetCurrency` at the rate of its price day (utils/priceDay: the
  * purchase date, else the day the price was set), else at `todayRates`.
  * The day rates for all `bottles` are loaded once. A failed lookup falls
- * back to today's rate, as a day without a snapshot does.
+ * back to today's rate, as a day without a snapshot does, and so does a day
+ * whose rates lack the currency (convertPaidPrice).
  *
  * The one rule behind every "what you paid" total: Statistics
  * (services/statsService computeOverview: REST /api/stats, MCP cellar_stats)
@@ -29,9 +30,21 @@ async function paidPriceConverter(bottles, targetCurrency, todayRates) {
   return (bottle) => {
     if (!bottle || !bottle.price) return null;
     const day = priceDayOf(bottle);
-    const rates = (day && ratesByDay.get(day)) || todayRates;
-    return convertCurrency(bottle.price, bottle.currency || 'USD', targetCurrency, rates);
+    return convertPaidPrice(bottle.price, bottle.currency || 'USD', targetCurrency,
+      day ? ratesByDay.get(day) : null, todayRates);
   };
 }
 
-module.exports = { paidPriceConverter };
+/**
+ * One amount at its price day's rates, else at today's. A day's snapshot can
+ * lack a currency (an ECB day carries about 30, the daily fetch about 160),
+ * and a price must not drop out of a total for that. Used by
+ * paidPriceConverter and services/cellarStatistics (the cellar overview).
+ * Returns the amount in `to`, or null when neither rate set converts it.
+ */
+function convertPaidPrice(amount, from, to, dayRates, todayRates) {
+  const atDay = dayRates ? convertCurrency(amount, from, to, dayRates) : null;
+  return atDay !== null ? atDay : convertCurrency(amount, from, to, todayRates);
+}
+
+module.exports = { paidPriceConverter, convertPaidPrice };

@@ -7,9 +7,10 @@ const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
-const { getRatesForDays, getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
+const { getRatesForDays, getOrCreateDailySnapshot } = require('../utils/exchangeRates');
 const { toNormalized, ratingBand } = require('../utils/ratingUtils');
 const { PRICE_DAY_MIN, PRICE_DAY_MAX } = require('../utils/priceDay');
+const { convertPaidPrice } = require('../utils/paidPrice');
 
 /**
  * How many of a cellar's active bottles are at each maturity stage, with the
@@ -178,16 +179,16 @@ async function computeCellarStatistics(cellarId, targetCurrency) {
 
       // Currency-converted total: bottles already in the target currency are
       // used as-is; others are converted at the rate of their price day
-      // (purchase date, else the day the price was set), else today's.
+      // (purchase date, else the day the price was set), else today's: also
+      // when the day's rates lack one of the two currencies (convertPaidPrice).
       if (targetCurrency) {
         if (currency === targetCurrency) {
           convertedSum += g.priceSum;
           convertedCount += g.priceCount;
         } else {
           const dateKey = g._id.priceDay || null;
-          const rates = (dateKey && snapshotMap.get(dateKey))
-            || (todaySnapshot ? todaySnapshot.rates : null);
-          const converted = convertCurrency(g.priceSum, currency, targetCurrency, rates);
+          const converted = convertPaidPrice(g.priceSum, currency, targetCurrency,
+            dateKey ? snapshotMap.get(dateKey) : null, todaySnapshot ? todaySnapshot.rates : null);
           if (converted !== null) {
             convertedSum += converted;
             convertedCount += g.priceCount;
