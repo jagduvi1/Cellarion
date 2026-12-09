@@ -3,7 +3,7 @@
  * the calendar in the member's time zone, and the year a member may ask for.
  */
 const {
-  summariseYear, latestYear, zonedYearStart, isTimeZone, computeYearInWine, FULL_MIN_DRANK,
+  summariseYear, latestYear, zonedYearStart, yearReader, countAdded, isTimeZone, computeYearInWine, FULL_MIN_DRANK,
 } = require('./yearInWine');
 const { toNormalized } = require('../utils/ratingUtils');
 
@@ -273,6 +273,100 @@ describe('the calendar', () => {
   test('only a time zone this server knows is used', () => {
     expect(isTimeZone('Europe/Stockholm')).toBe(true);
     for (const tz of ['Mars/Olympus', '', null, 42, 'A'.repeat(65)]) expect(isTimeZone(tz)).toBe(false);
+  });
+
+  test('a time zone is a place by name, never a bare offset', () => {
+    for (const tz of ['UTC', 'Etc/GMT-14', 'Pacific/Kiritimati', 'America/Argentina/Buenos_Aires']) expect(isTimeZone(tz)).toBe(true);
+    // An offset would open the year up to a day early: no place is that far ahead.
+    for (const tz of ['+23:59', '+14:00', '-05:00', '+01']) expect(isTimeZone(tz)).toBe(false);
+  });
+});
+
+describe('the year read from stored dates', () => {
+  // What the app stores for a day picked in a date field, and an import for a day in a file.
+  const noon = (day) => new Date(`${day}T12:00:00.000Z`);
+  const midnight = (day) => new Date(`${day}T00:00:00.000Z`);
+
+  test('a bottle logged on New Year\'s Eve far east of Greenwich counts in the year it was drunk', () => {
+    // Noon UTC on 31 December is already 1 January in Auckland.
+    const eve = noon('2026-12-31');
+    expect(yearReader(2026, 'Pacific/Auckland').has(eve)).toBe(true);
+    expect(yearReader(2027, 'Pacific/Auckland').has(eve)).toBe(false);
+    expect(yearReader(2026, 'Pacific/Auckland').monthOf(eve)).toBe(12);
+  });
+
+  test('an imported day on the 1st counts in its own month and year west of Greenwich', () => {
+    // Midnight UTC on 1 January is still 31 December in New York.
+    const newYear = midnight('2026-01-01');
+    expect(yearReader(2026, 'America/New_York').has(newYear)).toBe(true);
+    expect(yearReader(2025, 'America/New_York').has(newYear)).toBe(false);
+    expect(yearReader(2026, 'America/New_York').monthOf(newYear)).toBe(1);
+    expect(yearReader(2026, 'America/New_York').monthOf(midnight('2026-03-01'))).toBe(3);
+  });
+
+  test('a day is the same day in every zone', () => {
+    for (const tz of ['Pacific/Kiritimati', 'Europe/Stockholm', 'UTC', 'America/Los_Angeles', 'Etc/GMT+12']) {
+      const reader = yearReader(2026, tz);
+      for (const day of [noon('2026-01-01'), midnight('2026-01-01'), noon('2026-12-31'), midnight('2026-12-31')]) expect(reader.has(day)).toBe(true);
+      for (const day of [noon('2025-12-31'), midnight('2025-12-31'), noon('2027-01-01'), midnight('2027-01-01')]) expect(reader.has(day)).toBe(false);
+    }
+  });
+
+  test('a moment (a bottle logged "now") is read on the member\'s own clock', () => {
+    // 23:30 UTC on 31 December: the new year in Stockholm, the old one in New York.
+    const late = new Date('2026-12-31T23:30:00.123Z');
+    expect(yearReader(2026, 'Europe/Stockholm').has(late)).toBe(false);
+    expect(yearReader(2027, 'Europe/Stockholm').has(late)).toBe(true);
+    expect(yearReader(2027, 'Europe/Stockholm').monthOf(late)).toBe(1);
+    expect(yearReader(2026, 'America/New_York').has(late)).toBe(true);
+    expect(yearReader(2026, 'America/New_York').monthOf(late)).toBe(12);
+  });
+
+  test('the database range is wide enough for a day and for a moment', () => {
+    const iso = ({ $gte, $lt }) => [$gte.toISOString(), $lt.toISOString()];
+    // Ahead of UTC: the year starts before UTC midnight, the last days end at it.
+    expect(iso(yearReader(2026, 'Pacific/Kiritimati').window)).toEqual(['2025-12-31T10:00:00.000Z', '2027-01-01T00:00:00.000Z']);
+    // Behind UTC: the first days start at UTC midnight, the year ends after it.
+    expect(iso(yearReader(2026, 'America/New_York').window)).toEqual(['2026-01-01T00:00:00.000Z', '2027-01-01T05:00:00.000Z']);
+    expect(iso(yearReader(2026, 'UTC').window)).toEqual(['2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z']);
+  });
+
+  test('"before the year" follows the same rule', () => {
+    const reader = yearReader(2026, 'America/New_York');
+    expect(reader.before(noon('2025-12-31'))).toBe(true);
+    // The first day of the year, though the year has not begun in New York at midnight UTC.
+    expect(reader.before(midnight('2026-01-01'))).toBe(false);
+    expect(reader.before(new Date('2026-01-01T04:59:59.500Z'))).toBe(true);
+    expect(reader.before(new Date('2026-01-01T05:00:00.500Z'))).toBe(false);
+  });
+});
+
+describe('what came in during the year', () => {
+  const reader = yearReader(2026, 'America/New_York');
+  const row = (over = {}) => ({ status: 'active', createdAt: new Date('2026-06-10T18:22:31.412Z'), consumedAt: null, ...over });
+
+  test('a bottle added in the year counts, and counts as still there until it leaves', () => {
+    expect(countAdded([row(), row({ status: 'drank', consumedAt: new Date('2026-08-01T12:00:00.000Z') })], reader))
+      .toEqual({ total: 2, stillInCellar: 1 });
+  });
+
+  test('an order still on its way has not come in', () => {
+    expect(countAdded([row({ status: 'ordered' })], reader)).toEqual({ total: 0, stillInCellar: 0 });
+  });
+
+  test('a drinking history logged this year for a bottle drunk before it is not counted', () => {
+    expect(countAdded([row({ status: 'drank', consumedAt: new Date('2025-11-02T12:00:00.000Z') })], reader))
+      .toEqual({ total: 0, stillInCellar: 0 });
+  });
+
+  test('a bottle added in another year is left out, and an imported adding day keeps its year', () => {
+    expect(countAdded([
+      row({ createdAt: new Date('2025-12-30T09:00:00.250Z') }),
+      row({ createdAt: new Date('2027-01-02T09:00:00.250Z') }),
+      // Midnight UTC on 1 January, from an import file: 31 December in New York, 1 January in the file.
+      row({ createdAt: new Date('2026-01-01T00:00:00.000Z') }),
+      row({ createdAt: new Date('2027-01-01T00:00:00.000Z') }),
+    ], reader)).toEqual({ total: 1, stillInCellar: 1 });
   });
 });
 

@@ -8,7 +8,7 @@ process.env.JWT_SECRET = 'test-secret';
 
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ find: jest.fn(), countDocuments: jest.fn() }));
+jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 jest.mock('../models/CellarValueSnapshot', () => ({}));
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
 jest.mock('../services/statsService', () => ({ computeOverview: jest.fn(), buildEmptyStats: jest.fn() }));
@@ -55,7 +55,6 @@ beforeEach(() => {
   Cellar.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'c1' }] }) });
   const chain = { populate: () => chain, select: () => chain, lean: async () => [] };
   Bottle.find.mockReturnValue(chain);
-  Bottle.countDocuments.mockResolvedValue(0);
 });
 
 test('a year that is not a year is a 400 before anything is read', async () => {
@@ -72,9 +71,11 @@ test('the year asked for is the one read, in the member\'s currency', async () =
   const res = await get('/api/stats/year-in-wine?year=2025&tz=Europe/Stockholm');
   expect(res.status).toBe(200);
   expect(res.body.yearInWine).toMatchObject({ year: 2025, level: 'none', currency: 'SEK' });
-  // The opened bottles are those that left the cellar in 2025, Stockholm time.
+  // The read covers 2025 on a Stockholm clock (from 23:00 UTC on 31 December)
+  // and 2025 as calendar days (to midnight UTC): the service keeps the year's
+  // own bottles from it (services/yearInWine yearReader).
   expect(Bottle.find.mock.calls[0][0].consumedAt).toEqual({
-    $gte: new Date('2024-12-31T23:00:00.000Z'), $lt: new Date('2025-12-31T23:00:00.000Z'),
+    $gte: new Date('2024-12-31T23:00:00.000Z'), $lt: new Date('2026-01-01T00:00:00.000Z'),
   });
 });
 
