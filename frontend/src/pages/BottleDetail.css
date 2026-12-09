@@ -1420,8 +1420,9 @@
 
 .bd-ai-profile__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.35rem 0.6rem;
   margin-bottom: 0.75rem;
 }
 
@@ -1440,6 +1441,7 @@
   background: var(--color-primary-light);
   color: var(--color-primary);
   cursor: help;
+  white-space: nowrap;
 }
 
 /* Curator-verified provenance — the trustworthy state reads green */
