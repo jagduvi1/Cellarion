@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import AdminWines from './AdminWines';
 
-// The admin wine library header holds a dozen action buttons. Regression guard for
-// https://github.com/jagduvi1/Cellarion/pull/2300 : the buttons must wrap
-// instead of being clipped, and the actions box must be allowed to shrink
-// (flex-shrink: 0 crushed the title and kept the last buttons off-screen).
-// jsdom has no layout engine, so this pins the structure (class on the actions
-// box) and the CSS rules that make wrapping effective.
+// The admin wine library header holds a dozen action buttons. It opts into the
+// page-scoped wrap modifiers: the buttons must wrap instead of being clipped,
+// and the actions box must be allowed to shrink (flex-shrink: 0 crushed the
+// title and kept the last buttons off-screen). jsdom has no layout engine, so
+// this pins the structure (modifier classes) and the CSS rules that make
+// wrapping effective; the shared .page-header rules must stay un-wrapped for
+// the other pages that use them.
 
 vi.mock('react-i18next', () => {
   const t = (key, fallback) => (typeof fallback === 'string' ? fallback : key);
@@ -44,18 +45,24 @@ const rule = (selector) => {
   return m ? m[1] : '';
 };
 
-test('the header action row uses the wrappable header-actions box', () => {
+test('the admin wine library header opts into the wrap modifiers', () => {
   const { container } = render(<AdminWines />);
-  const actions = container.querySelector('.page-header .header-actions');
-  expect(actions).not.toBeNull();
+  const header = container.querySelector('.page-header');
+  expect(header.classList.contains('page-header--wrap')).toBe(true);
+  const actions = header.querySelector('.header-actions');
+  expect(actions.classList.contains('header-actions--wrap')).toBe(true);
   // Every admin action lives inside it — a button added outside would not wrap.
   expect(actions.querySelectorAll('.btn').length).toBeGreaterThanOrEqual(10);
 });
 
-test('the CSS lets the header and its actions wrap instead of clipping', () => {
-  expect(rule('.page-header')).toMatch(/flex-wrap:\s*wrap/);
-  const actions = rule('.page-header .header-actions');
+test('the wrap rules live on the modifiers, the shared header rules stay as they were', () => {
+  expect(rule('.page-header--wrap')).toMatch(/flex-wrap:\s*wrap/);
+  const actions = rule('.page-header .header-actions--wrap');
   expect(actions).toMatch(/flex-wrap:\s*wrap/);
   expect(actions).toMatch(/min-width:\s*0/);
-  expect(actions).not.toMatch(/flex-shrink:\s*0/);
+  // Shared rules untouched: no wrap on the plain header/actions used by other pages.
+  expect(rule('.page-header')).not.toMatch(/flex-wrap/);
+  const shared = rule('.page-header .header-actions');
+  expect(shared).not.toMatch(/flex-wrap/);
+  expect(shared).toMatch(/flex-shrink:\s*0/);
 });
