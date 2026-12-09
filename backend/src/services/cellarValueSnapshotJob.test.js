@@ -12,13 +12,19 @@
  *  - with no rates from that week either, the run is skipped — a missing
  *    weekly point beats one that sums SEK as if it were dollars;
  *  - an amount whose currency is not in the rates map is left out and
- *    counted, never added as if it were USD.
+ *    counted, never added as if it were USD;
+ *  - a bottle with no market estimate counts at what was paid for it, in both
+ *    figures alike;
+ *  - the run first makes sure the rate history is stored
+ *    (services/exchangeRateBackfill), and goes on when that fails.
  */
 jest.mock('../models/User', () => ({}));
 jest.mock('../models/Cellar', () => ({ distinct: jest.fn(), find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 jest.mock('../models/CellarValueSnapshot', () => ({ bulkWrite: jest.fn() }));
 jest.mock('./valuation', () => ({ resolveReplacementForBottles: jest.fn() }));
+jest.mock('./exchangeRateBackfill', () => ({ backfillExchangeRates: jest.fn() }));
+jest.mock('./audit', () => ({ logger: { warn: jest.fn() } }));
 jest.mock('../utils/exchangeRates', () => ({
   ...jest.requireActual('../utils/exchangeRates'),
   getOrCreateDailySnapshot: jest.fn(),
@@ -30,6 +36,8 @@ const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const CellarValueSnapshot = require('../models/CellarValueSnapshot');
 const { resolveReplacementForBottles } = require('./valuation');
+const { backfillExchangeRates } = require('./exchangeRateBackfill');
+const { logger } = require('./audit');
 const { getOrCreateDailySnapshot, getRecentSnapshot, getRatesForDays } = require('../utils/exchangeRates');
 const { runCellarValueSnapshots } = require('./cellarValueSnapshotJob');
 
@@ -50,6 +58,7 @@ function setup({ bottles = [], replacements = new Map(), rates = RATES, recent =
   Bottle.find.mockReturnValue(chain(bottles));
   resolveReplacementForBottles.mockResolvedValue(replacements);
   CellarValueSnapshot.bulkWrite.mockResolvedValue({});
+  backfillExchangeRates.mockResolvedValue({ skipped: 'done' });
 }
 
 const storedSet = () => CellarValueSnapshot.bulkWrite.mock.calls[0][0][0].updateOne.update.$set;
@@ -193,6 +202,23 @@ describe('runCellarValueSnapshots — every currency, what was paid at its price
     expect(set.replacementValue).toBe(60);
   });
 
+  test('a bottle with no market estimate is valued at what was paid for it: no gain or loss from the exchange rate alone', async () => {
+    setup({
+      rates: RUN,
+      bottles: [{ _id: 'b1', cellar: CELLAR, price: 400, currency: 'SEK', purchaseDate: new Date('2019-06-14T00:00:00Z') }],
+      replacements: new Map([['b1', { amount: 400, currency: 'SEK', source: 'paid' }]]),
+      dayRates: new Map([['2019-06-14', BOUGHT]]),
+    });
+
+    await runCellarValueSnapshots();
+
+    const set = storedSet();
+    expect(set.estimatedIn).toEqual(set.paidIn);
+    expect(set.estimatedIn.USD).toBe(50); // 400 / 8, not 400 / 10
+    expect(set.estimatedIn.NOK).toBe(450);
+    expect(set.replacementValue).toBe(set.totalValue);
+  });
+
   test('a currency neither rate set has is left out of that currency only', async () => {
     setup({
       rates: RUN,
@@ -221,5 +247,29 @@ describe('runCellarValueSnapshots — every currency, what was paid at its price
 
     expect(storedSet().paidIn.USD).toBe(40); // 400 / 10
     expect(CellarValueSnapshot.bulkWrite).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runCellarValueSnapshots — the rate history', () => {
+  const BOTTLE = { _id: 'b1', cellar: CELLAR, price: 100, currency: 'SEK' };
+
+  test('the run makes sure the rate history is stored before it reads a bottle', async () => {
+    setup({ bottles: [BOTTLE] });
+
+    await runCellarValueSnapshots();
+
+    expect(backfillExchangeRates).toHaveBeenCalledTimes(1);
+    expect(backfillExchangeRates.mock.invocationCallOrder[0]).toBeLessThan(Bottle.find.mock.invocationCallOrder[0]);
+  });
+
+  test('a history that cannot be checked is logged and the week\'s point is still stored', async () => {
+    setup({ bottles: [BOTTLE] });
+    backfillExchangeRates.mockRejectedValue(new Error('db down'));
+
+    await runCellarValueSnapshots();
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(CellarValueSnapshot.bulkWrite).toHaveBeenCalledTimes(1);
+    expect(storedSet().totalValue).toBe(9.52);
   });
 });

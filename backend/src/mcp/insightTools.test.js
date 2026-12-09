@@ -293,23 +293,45 @@ describe('value_report', () => {
     });
   });
 
-  test('trend reads a snapshot\'s figures in the member\'s currency as stored; an older one converts from USD', async () => {
-    wirePortfolio({ active: [mkBottle({ price: 10, currency: 'EUR' })], consumed: [] });
+  test('trend runs between snapshots stored in the member\'s currency, never from a USD-only one to one of those', async () => {
     const fx = require('../utils/exchangeRates');
     fx.convertCurrency.mockImplementation((amount) => amount * 0.9); // USD → EUR today
-    CellarValueSnapshot.find.mockReturnValue(chain([
-      { date: '2026-01-03', totalValue: 100, replacementValue: 120 },
-      {
-        date: '2026-07-01', totalValue: 200, replacementValue: 260,
-        paidIn: { USD: 200, EUR: 170 }, estimatedIn: { USD: 260, EUR: 240 },
-      },
-    ]));
-    const res = await tool('value_report').handler({}, ctxFor(oid('c')));
-    const { data } = parse(res);
-    expect(data.trend).toMatchObject({
-      cost_basis_from: 90, replacement_from: 108, // USD only: converted at today's rate
-      cost_basis_to: 170, replacement_to: 240,    // EUR as stored, at the purchase days' rates
+    const usdOnly = { date: '2026-01-03', totalValue: 100, replacementValue: 120 };
+    const stored = (date, paid, est) => ({
+      date, totalValue: 200, replacementValue: 260,
+      paidIn: { USD: 200, EUR: paid }, estimatedIn: { USD: 260, EUR: est },
     });
+
+    // One of each kind: the same bottles counted two ways are not a trend.
+    wirePortfolio({ active: [mkBottle({ price: 10, currency: 'EUR' })], consumed: [] });
+    CellarValueSnapshot.find.mockReturnValue(chain([usdOnly, stored('2026-07-01', 170, 240)]));
+    expect(parse(await tool('value_report').handler({}, ctxFor(oid('c')))).data.trend).toBeNull();
+
+    // EUR as stored, at the purchase days' rates, from the oldest such date.
+    wirePortfolio({ active: [mkBottle({ price: 10, currency: 'EUR' })], consumed: [] });
+    CellarValueSnapshot.find.mockReturnValue(chain([usdOnly, stored('2026-07-01', 170, 240), stored('2026-07-08', 180, 250)]));
+    expect(parse(await tool('value_report').handler({}, ctxFor(oid('5')))).data.trend).toEqual({
+      from_date: '2026-07-01', to_date: '2026-07-08',
+      cost_basis_from: 170, cost_basis_to: 180, replacement_from: 240, replacement_to: 250,
+    });
+  });
+
+  test('a bottle with no market estimate counts at what was paid for it, so the report shows no gain from the exchange rate alone', async () => {
+    const fx = require('../utils/exchangeRates');
+    const bottle = mkBottle({ price: 100, currency: 'SEK', purchaseDate: new Date('2020-05-01T00:00:00Z') });
+    wirePortfolio({ active: [bottle], consumed: [] });
+    fx.getRatesForDays.mockResolvedValue(new Map([['2020-05-01', { USD: 1, EUR: 1, SEK: 10 }]]));
+    fx.convertCurrency.mockImplementation((amount, from, to, rates) => (amount / rates[from]) * rates[to]);
+    fx.getOrCreateDailySnapshot.mockResolvedValue({ rates: { USD: 1, EUR: 1, SEK: 20 } });
+    valuation.resolveReplacementForBottles.mockResolvedValue(new Map([
+      [String(bottle._id), { amount: 100, currency: 'SEK', source: 'paid' }],
+    ]));
+
+    const { data } = parse(await tool('value_report').handler({}, ctxFor(oid('6'))));
+
+    expect(data.cost_basis.total).toBe(10); // 100 SEK at the purchase day's 10 a euro
+    expect(data.replacement.total).toBe(10); // the same amount, not 5 at today's 20
+    expect(data.unrealized_gain).toBe(0);
   });
 });
 

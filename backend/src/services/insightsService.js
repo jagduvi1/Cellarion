@@ -229,6 +229,7 @@ async function computeValueReport(userId, currencyOverride) {
   const { resolveReplacementForBottles } = require('./valuation');
   const { getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
   const { paidPriceConverter } = require('../utils/paidPrice');
+  const { storedIn, sameKindSpan } = require('../utils/valueSnapshotSpan');
   const CellarValueSnapshot = require('../models/CellarValueSnapshot');
 
   const { cellars, activeBottles, consumedBottles, targetCurrency } =
@@ -255,7 +256,10 @@ async function computeValueReport(userId, currencyOverride) {
     const cost = paidIn(b);
     if (cost != null) { costTotal += cost; costCount++; }
     const rep = replacement.get(String(b._id));
-    const est = rep ? toTarget(rep.amount, rep.currency) : null;
+    // A bottle with no market estimate is valued at what was paid for it: the
+    // same figure as its cost, never that amount again at today's rate.
+    let est = null;
+    if (rep) est = rep.source === 'paid' ? cost : toTarget(rep.amount, rep.currency);
     if (est != null) { estTotal += est; estCount++; bySource[rep.source]++; }
     rows.push({ b, cost, est, source: rep?.source || null });
   }
@@ -312,7 +316,10 @@ async function computeValueReport(userId, currencyOverride) {
   // Trend from the weekly value snapshots over the last year. A snapshot holds
   // both figures in every supported currency (services/cellarValueSnapshotJob:
   // what was paid at its price day's rates, like the cost basis above); one
-  // stored before that holds USD only, converted at today's rate.
+  // stored before that holds USD only, converted at today's rate. The two
+  // kinds differ with no bottle changing, so the trend runs between dates of
+  // the newest date's kind (sameKindSpan, as the chart's change does in
+  // routes/stats).
   let trend = null;
   const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
   const snaps = await CellarValueSnapshot.find({ user: userId, date: { $gte: since } })
@@ -324,7 +331,8 @@ async function computeValueReport(userId, currencyOverride) {
     };
     const byDate = new Map();
     for (const s of snaps) {
-      const cur = byDate.get(s.date) || { cost: 0, est: 0 };
+      const cur = byDate.get(s.date) || { cost: 0, est: 0, inCurrency: true };
+      cur.inCurrency = cur.inCurrency && storedIn(s, targetCurrency);
       const cost = inTarget(s.paidIn, s.totalValue);
       const est = s.replacementValue ? inTarget(s.estimatedIn, s.replacementValue) : cost;
       // A figure that cannot be converted leaves the whole day without a value.
@@ -333,17 +341,20 @@ async function computeValueReport(userId, currencyOverride) {
       byDate.set(s.date, cur);
     }
     const dates = [...byDate.keys()].sort();
-    const first = byDate.get(dates[0]);
-    const last = byDate.get(dates[dates.length - 1]);
-    const r2 = (v) => (v == null ? null : round2(v));
-    trend = {
-      from_date: dates[0],
-      to_date: dates[dates.length - 1],
-      cost_basis_from: r2(first.cost),
-      cost_basis_to: r2(last.cost),
-      replacement_from: r2(first.est),
-      replacement_to: r2(last.est),
-    };
+    const { from, to } = sameKindSpan(dates.map((d) => byDate.get(d).inCurrency));
+    if (from !== to) {
+      const first = byDate.get(dates[from]);
+      const last = byDate.get(dates[to]);
+      const r2 = (v) => (v == null ? null : round2(v));
+      trend = {
+        from_date: dates[from],
+        to_date: dates[to],
+        cost_basis_from: r2(first.cost),
+        cost_basis_to: r2(last.cost),
+        replacement_from: r2(first.est),
+        replacement_to: r2(last.est),
+      };
+    }
   }
 
   // Per-cellar rollup on the resolved values (est where known, else cost).
