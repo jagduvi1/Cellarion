@@ -28,7 +28,7 @@
   margin: 0.25rem 0 0;
   font: var(--text-meta);
   color: var(--color-text-secondary);
-  min-height: 1.2em;             /* RESERVE the line even when empty → no gap, no load-time jump */
+  min-height: 1.4em;             /* RESERVE one --text-meta line (line-height 1.4) even when empty → no load-time jump */
 }
 
 .cellar-page-header-actions {
@@ -41,7 +41,7 @@
 /* Self-contained loading skeleton so the component works on pages that don't
    import CellarDetail.css. */
 .cph-skeleton-h1 {
-  height: var(--font-size-600);
+  height: calc(var(--font-size-600) * 1.25);   /* the h1's line box (--text-h1 line-height), not its font size */
   width: 40%;
   min-width: 8rem;
   border-radius: var(--radius-sm);
@@ -50,7 +50,7 @@
 }
 
 @media (max-width: 768px) {
-  .cph-skeleton-h1 { height: var(--font-size-500); }
+  .cph-skeleton-h1 { height: calc(var(--font-size-500) * 1.25); }
 }
 
 @keyframes cph-skeleton-pulse {
