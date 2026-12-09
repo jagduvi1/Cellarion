@@ -368,7 +368,10 @@
 .stat-card h2 {
   margin: 0;
   color: var(--color-primary);
+  /* A large number: the h1 size, in Inter with tabular figures. */
   font: var(--text-h1);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-card p {

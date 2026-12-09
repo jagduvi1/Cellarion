@@ -128,7 +128,8 @@
 }
 
 .tier-card-amount {
-  font-family: var(--font-heading);
+  font-family: var(--font-body);  /* a large number */
+  font-variant-numeric: tabular-nums;
   font-size: 1.75rem;
   font-weight: 700;
   color: var(--color-text);

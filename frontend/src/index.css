@@ -100,7 +100,17 @@
      family together, so they cannot drift apart. Use as
      `font: var(--text-meta);`. The shorthand resets font-variant-numeric,
      so a `font-variant-numeric: tabular-nums;` goes after the `font:` line.
-     Three weights only: 400, 500 and 600. */
+     Three weights only: 400, 500 and 600.
+
+     Font family follows what the text is, not the element it sits in:
+     - Playfair (--font-heading, via --text-h1 and --text-h2): page titles
+       and section headings, including the wine name when it is the
+       page's h1.
+     - Inter (--font-body): everything else, including a wine name in a
+       card or a list and every large number. An h2 or h3 used for either
+       sets `font-family: var(--font-body)`; a number also takes
+       `font-variant-numeric: tabular-nums`. Playfair is drawn for large
+       sizes and its thin strokes fade at card sizes. */
   --text-caption: 400 var(--font-size-100)/1.4 var(--font-body);
   --text-badge: 600 var(--font-size-100)/1.2 var(--font-body);
   --text-label: 600 var(--font-size-100)/1.4 var(--font-body);  /* with .section-label: uppercase, 0.06em */

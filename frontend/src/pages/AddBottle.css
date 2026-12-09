@@ -361,9 +361,11 @@
   min-width: 0;
 }
 
-/* Keeps the heading font of the global h3, one step smaller. */
+/* A wine name in a list: Inter, like the bottle card, one step smaller
+   than the global h3. */
 .wine-info h3 {
   margin: 0 0 0.25rem 0;
+  font-family: var(--font-body);
   font-size: var(--font-size-300);
   color: var(--color-text);
   white-space: nowrap;
