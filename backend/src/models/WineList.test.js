@@ -42,3 +42,30 @@ test('the cap is enforced across BOTH containers (a mode-flip can\'t double it)'
   expect(err).toBeTruthy();
   expect(err.name).toBe('ValidationError');
 });
+
+// What the public menu and PDF print beside every price, and the list of
+// types they are ordered by, are bounded too: the list is drawn without
+// sign-in on the shared process.
+describe('layout and grouping text is bounded', () => {
+  const list = (over = {}) => new WineList({
+    cellar: '5a'.repeat(12), user: '5b'.repeat(12), name: 'Menu', ...over,
+  });
+
+  test('ordinary values pass', () => {
+    const doc = list({ layout: { currency: 'sek', currencySymbol: 'kr' }, autoGrouping: { typeOrder: ['red', 'white', 'sparkling'] } });
+    expect(doc.validateSync()).toBeUndefined();
+    expect(doc.layout.currency).toBe('SEK');
+  });
+
+  test('a long currency code or symbol is refused', () => {
+    const err = list({ layout: { currency: 'X'.repeat(11), currencySymbol: '€'.repeat(6) } }).validateSync();
+    expect(Object.keys(err.errors).sort()).toEqual(['layout.currency', 'layout.currencySymbol']);
+  });
+
+  test('a long type name or a long type order is refused', () => {
+    const longName = list({ autoGrouping: { typeOrder: ['x'.repeat(31)] } }).validateSync();
+    expect(Object.keys(longName.errors)).toEqual(['autoGrouping.typeOrder.0']);
+    const tooMany = list({ autoGrouping: { typeOrder: Array.from({ length: 21 }, (_, i) => `type${i}`) } }).validateSync();
+    expect(Object.keys(tooMany.errors)).toEqual(['autoGrouping.typeOrder']);
+  });
+});

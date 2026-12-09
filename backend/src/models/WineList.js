@@ -140,9 +140,15 @@ const wineListSchema = new mongoose.Schema({
     // Skip a nested heading that would hold a single group (one dessert wine
     // → "Dessert" straight to the wine, not Dessert › France › Sauternes).
     collapseSingle: { type: Boolean, default: true },
+    // Bounded like the rest of what the public menu and PDF render: a list
+    // is drawn without sign-in, once per request, on the shared process.
     typeOrder: {
-      type: [String],
-      default: ['sparkling', 'white', 'rosé', 'red', 'dessert', 'fortified']
+      type: [{ type: String, trim: true, maxlength: [30, 'Type name too long'] }],
+      default: ['sparkling', 'white', 'rosé', 'red', 'dessert', 'fortified'],
+      validate: {
+        validator: (v) => !v || v.length <= 20,
+        message: 'At most 20 types in the order',
+      },
     },
     withinGroup: {
       type: String,
@@ -231,16 +237,19 @@ const wineListSchema = new mongoose.Schema({
     // PDF: every top-level section (a wine type, in auto mode) starts on a
     // fresh page.
     newPageEachSection: { type: Boolean, default: false },
+    // The symbol is printed beside every price of the public menu and PDF.
     currency: {
       type: String,
       default: 'USD',
       uppercase: true,
-      trim: true
+      trim: true,
+      maxlength: [10, 'Currency code too long']
     },
     currencySymbol: {
       type: String,
       default: '$',
-      trim: true
+      trim: true,
+      maxlength: [5, 'Currency symbol too long']
     },
     pageSize: {
       type: String,
