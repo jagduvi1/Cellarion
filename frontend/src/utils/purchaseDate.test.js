@@ -1,4 +1,4 @@
-import { PURCHASE_DATE_MIN, purchaseDateMax, purchaseDateInputProps } from './purchaseDate';
+import { PURCHASE_DATE_MIN, purchaseDateMax, purchaseDateInputProps, purchaseDateInRange } from './purchaseDate';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
 
@@ -27,5 +27,20 @@ describe('purchase date range', () => {
     for (const stored of ['+020244-03', 'yesterday', null, undefined, 20240301]) {
       expect(purchaseDateInputProps(stored, NOW)).toEqual({ min: '1900-01-01', max: '2027-12-31' });
     }
+  });
+});
+
+describe('a purchase date the server takes on a new bottle', () => {
+  test('is from 1900 to the end of next year, by its UTC year', () => {
+    for (const day of ['1900-01-01T00:00:00.000Z', '2024-03-01T00:00:00.000Z', '2027-12-31T00:00:00.000Z', '2026-05-01']) {
+      expect([day, purchaseDateInRange(day, NOW)]).toEqual([day, true]);
+    }
+    for (const day of ['1899-12-31T00:00:00.000Z', '1850-05-01T00:00:00.000Z', '2028-01-01T00:00:00.000Z', '+020244-03-01T00:00:00.000Z']) {
+      expect([day, purchaseDateInRange(day, NOW)]).toEqual([day, false]);
+    }
+  });
+
+  test('something that is not a date is not in range', () => {
+    for (const value of ['yesterday', '', undefined, {}]) expect(purchaseDateInRange(value, NOW)).toBe(false);
   });
 });

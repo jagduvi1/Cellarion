@@ -9,6 +9,19 @@ export function purchaseDateMax(now = new Date()) {
 }
 
 /**
+ * Whether the server takes this purchase date on a NEW bottle: its UTC year
+ * from 1900 to next year (parsePurchaseDate's range). A bottle saved earlier
+ * may hold a date outside it; a copy of that bottle leaves the date behind
+ * (utils/bottleCopy), or every copy would be refused.
+ */
+export function purchaseDateInRange(value, now = new Date()) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const year = date.getUTCFullYear();
+  return year >= Number(PURCHASE_DATE_MIN.slice(0, 4)) && year <= now.getUTCFullYear() + 1;
+}
+
+/**
  * min and max for a purchase-date <input type="date">. `stored` is the
  * YYYY-MM-DD the bottle already holds, if any: the range widens to keep it,
  * so an old date outside the years never blocks saving the rest of the form.

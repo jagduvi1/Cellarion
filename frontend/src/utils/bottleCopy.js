@@ -1,5 +1,6 @@
 // "More of this bottle": the copies "Add more bottles" (bottle page) and an
 // order's "Change quantity" (On order page) create — one rule for both.
+import { purchaseDateInRange } from './purchaseDate';
 
 /** How many copies one action adds (one POST /api/bottles each, under the write limiter). */
 export const MAX_COPIES = 24;
@@ -13,7 +14,9 @@ export const MAX_COPIES = 24;
  *   otherwise defaults a blank copy to USD (bottleOps).
  * - copyDetails carries provenance: price, purchase info — and, unless
  *   copyNotes is false, the notes and occasion (an order's new bottles copy
- *   the purchase, not one bottle's own remarks).
+ *   the purchase, not one bottle's own remarks). A purchase date the server
+ *   would refuse on a new bottle (utils/purchaseDate) stays behind: the
+ *   copies are added without it.
  * - Never copied: rating and the personal drink window (judgements about that
  *   specific bottle, not the purchase), rack position (new bottles arrive
  *   unplaced) and the migration helpers (dateAdded / addToHistory).
@@ -28,7 +31,7 @@ export function bottleCopyPayload(bottle, { copyDetails = true, copyNotes = copy
   if (bottle.currency) payload.currency = bottle.currency;
   if (copyDetails) {
     if (bottle.price != null && bottle.price !== '') payload.price = bottle.price;
-    if (bottle.purchaseDate) payload.purchaseDate = bottle.purchaseDate;
+    if (bottle.purchaseDate && purchaseDateInRange(bottle.purchaseDate)) payload.purchaseDate = bottle.purchaseDate;
     if (bottle.purchaseLocation) payload.purchaseLocation = bottle.purchaseLocation;
     if (bottle.purchaseUrl) payload.purchaseUrl = bottle.purchaseUrl;
     if (copyNotes && bottle.notes) payload.notes = bottle.notes;
