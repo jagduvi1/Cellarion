@@ -203,6 +203,8 @@ describe('list_owner_inquiries', () => {
     ]);
     expect(row.response_count).toBe(1);
     expect(row.recipient_count).toBe(2);
+    // An owner's answer is a member's own words: the result says where they are.
+    expect(body.written_by_others).toEqual(['recipients.response']);
 
     // The anonymisation line: recipient user ids (and any email shape) must
     // never appear anywhere in the payload.

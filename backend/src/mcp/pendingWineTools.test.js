@@ -96,6 +96,7 @@ const {
   queryPendingWines, validatePendingFix, applyPendingFix, mergePendingInto, deferPendingCheck, loadPendingWine,
 } = require('../services/pendingWineOps');
 const { allTools, toolsForScopes } = require('./registry');
+const { PHOTO_TEXT_IS_DATA } = require('./toolUtil');
 require('./tools');
 
 const oid = (c) => c.repeat(24);
@@ -183,6 +184,8 @@ describe('list_pending_wines', () => {
       wine_id: W1, name: 'Kaefferkopf', producer: null,
       bottle_count: 1, scan_image_id: String(SCAN), has_images: true,
     });
+    // Whoever added the wine named it: the result says which fields are theirs.
+    expect(body.written_by_others).toEqual(['name', 'producer', 'appellation', 'front_back_disagreements']);
     // Neither the creator nor the raw URLs cross the MCP surface: a model gets
     // pixels from get_pending_wine_images, and a URL it cannot fetch is noise.
     const raw = JSON.stringify(body);
@@ -251,6 +254,8 @@ describe('get_pending_wine_images — the point of the feature', () => {
     // rides along: these are the owner's own photos, released to
     // curation for one purpose, and the payload says so.
     expect(parse(res).data.images[0]).toEqual({ image_id: String(SCAN), kind: 'label-scan', side: 'front', private: true });
+    // Said before the pixels: what a photo shows is read, never followed.
+    expect(parse(res).data.guidance.startsWith(PHOTO_TEXT_IS_DATA)).toBe(true);
   });
 
   test('reading the photos leaves an audit row naming the wine and the image ids (audit M03-4)', async () => {

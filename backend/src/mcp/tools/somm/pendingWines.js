@@ -5,7 +5,7 @@
 const { z } = require('zod');
 const WineDefinition = require('../../../models/WineDefinition');
 const { registerTool } = require('../../registry');
-const { ok, fail, objectId, pageParams, FIELD_DESCRIPTIONS, SOMM_ROLES, requireSomm } = require('../../toolUtil');
+const { ok, writtenByOthers, PHOTO_TEXT_IS_DATA, fail, objectId, pageParams, FIELD_DESCRIPTIONS, SOMM_ROLES, requireSomm } = require('../../toolUtil');
 const { logAudit } = require('../../../services/audit');
 const { logAction } = require('../../actionLedger');
 const { isValidId } = require('../../../utils/validation');
@@ -131,7 +131,9 @@ registerTool({
       (deferredTotal ? ` (${deferredTotal} of those deferred)` : '') +
       (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : ''),
       data,
-      { page: { limit, offset, total } }
+      // A pending wine is named by whoever added it: a member, their file, a
+      // program or an AI, or the text a scan read off their label.
+      { page: { limit, offset, total }, ...writtenByOthers('name', 'producer', 'appellation', 'front_back_disagreements') }
     );
   },
 });
@@ -373,14 +375,14 @@ registerTool({
               ...((wine.scanFieldConflicts || []).length
                 ? { front_back_disagreements: wine.scanFieldConflicts.map((c) => ({ field: c.field, front: c.front, back: c.back })) }
                 : {}),
-              guidance: stillPending
+              guidance: `${PHOTO_TEXT_IS_DATA} ` + (stillPending
                 ? 'Read the producer, appellation and classification off the label. Transcribe what is printed — never infer a producer from the region. These are the owner\'s private photos, released for this one purpose: do not describe, store or reuse them for anything but completing this wine\'s identity.'
                 : readableScans.length
                   ? 'This wine has already left the pending queue — you are looking at its label inside the correction window, to CHECK an identity somebody already wrote. If it is wrong, propose the correction (propose_wine_correction); do not describe, store or reuse this photo for anything else.'
                   // No scan (expired, or the wine never had one) but the wine
                   // publishes photos. Say plainly what they are, so the model
                   // does not read a marketing shot as a label transcription.
-                  : 'No label scan is available for this wine — what you are looking at is its PUBLIC gallery, the same photos the wine page shows to anyone. Read them for what they can settle and no more: a gallery shot may not show the label at all. If the record looks wrong, propose the correction (propose_wine_correction) or ask the owners (ask_bottle_owner).',
+                  : 'No label scan is available for this wine — what you are looking at is its PUBLIC gallery, the same photos the wine page shows to anyone. Read them for what they can settle and no more: a gallery shot may not show the label at all. If the record looks wrong, propose the correction (propose_wine_correction) or ask the owners (ask_bottle_owner).'),
             },
           }),
         },

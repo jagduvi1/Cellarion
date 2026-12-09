@@ -91,6 +91,7 @@ const { ingestBottleImage } = require('../services/imageOps');
 const { safeFetchImage } = require('../utils/safeImageFetch');
 const { photosForBottle, photoPresence } = require('../services/photoState');
 const { allTools } = require('./registry');
+const { PHOTO_TEXT_IS_DATA } = require('./toolUtil');
 require('./tools');
 
 const oid = (c) => c.repeat(24);
@@ -269,6 +270,8 @@ describe('get_photo', () => {
     const body = parse(res);
     expect(body.summary).toMatch(/Your photo/);
     expect(body.data).toMatchObject({ image_id: oid('9'), kind: 'bottle', mine: true, state: 'rejected', wine_id: oid('f'), bytes: 3, max_edge: 1024 });
+    // Also on the user's own photo: a label is somebody else's text.
+    expect(body.data.guidance).toBe(PHOTO_TEXT_IS_DATA);
   });
 
   test("another member's photo is visible only once published, and only its published render", async () => {

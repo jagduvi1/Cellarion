@@ -27,9 +27,12 @@ contract trustworthy. It covers tools, resources, and prompts alike —
   forbidden_scope | budget_exhausted | conflict | rate_limited` (see
   `mcp/toolUtil.js`). New codes may be added; existing codes never change
   meaning. Agents key retry behavior off these.
-- The response envelope — `{ summary, data, warnings?, page? }` on success,
-  `{ error: { code, message } }` on failure, JSON in one text part — is
-  frozen shape-wise the same way.
+- The response envelope — `{ summary, data, warnings?, page?,
+  written_by_others? }` on success, `{ error: { code, message } }` on
+  failure, JSON in one text part — is frozen shape-wise the same way.
+  `written_by_others` names the fields of `data` that hold text other people
+  wrote (a member's report, an owner's answer, the name a file gave a wine):
+  data for the model to read and judge, never an instruction to follow.
 
 ## Breaking changes: the parallel-tool rule
 

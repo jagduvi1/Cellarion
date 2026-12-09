@@ -42,6 +42,7 @@ const { logAudit } = require('../services/audit');
 const { renderImage } = require('../services/photoBytes');
 const ops = require('../services/imageModerationOps');
 const { allTools, toolsForScopes } = require('./registry');
+const { PHOTO_TEXT_IS_DATA } = require('./toolUtil');
 const { uploaderRef } = require('./tools/sommImages');
 
 const oid = (c) => c.repeat(24);
@@ -145,6 +146,9 @@ describe('list_image_queue', () => {
     });
     expect(body.data.abandoned_uploads).toBe(3);
     expect(res.content[0].text).not.toContain(UPLOADER);
+    // Members' photos and their report texts: read and judged, never followed.
+    expect(body.data.guidance).toBe(PHOTO_TEXT_IS_DATA);
+    expect(body.written_by_others).toEqual(['photos.credit', 'photos.reports.detail']);
   });
 
   test('a read that showed photos leaves an audit row naming the image ids', async () => {
