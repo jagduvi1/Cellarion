@@ -1,17 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pause, Play } from 'lucide-react';
+import Icon from '../Icon';
 import YearCard from './YearCard';
 import { CARD_MS } from '../../utils/yearInWine';
-
-// Pause and Play as the two signs every player draws: narrow enough to keep
-// the four buttons on one row on a phone, in any language.
-const SIGN = { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'currentColor', 'aria-hidden': true };
-const PauseSign = () => (
-  <svg {...SIGN}><rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" /></svg>
-);
-const PlaySign = () => (
-  <svg {...SIGN}><path d="M4 2.6v10.8a.6.6 0 0 0 .92.5l8.4-5.4a.6.6 0 0 0 0-1L4.92 2.1A.6.6 0 0 0 4 2.6z" /></svg>
-);
 
 /**
  * The run-through of a year (pages/YearInWine): one poster at a time, on by
@@ -124,7 +116,8 @@ export default function YearStory({ y, cards, names, money, onReveal, onDecline,
           aria-label={paused ? t('yearInWine.story.play') : t('yearInWine.story.pause')}
           title={paused ? t('yearInWine.story.play') : t('yearInWine.story.pause')}
         >
-          {paused ? <PlaySign /> : <PauseSign />}
+          {/* A sign, not a word: narrow enough to keep the four buttons on one row on a phone, in any language. */}
+          <Icon icon={paused ? Play : Pause} size="sm" />
         </button>
         <button type="button" className="btn btn-small btn-secondary" onClick={next}>{t('yearInWine.story.next')}</button>
         <button type="button" className="btn btn-small btn-secondary" onClick={finish}>{t('yearInWine.story.skip')}</button>

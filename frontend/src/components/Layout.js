@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,6 +17,11 @@ import { useOfflineNow, isOfflineCapablePage } from '../utils/useOfflineNow';
 import { useFeature } from '../utils/featureFlags';
 import './Layout.css';
 
+// The invitation to Your year in wine asks once, on the first opening after
+// New Year. Its code is fetched only where the feature is on, and an
+// invitation that cannot be fetched is skipped: it never takes the app down.
+const YearInWineInvite = lazy(() => import('./yearInWine/YearInWineInvite').catch(() => ({ default: () => null })));
+
 const LOGO_LIGHT_WEBP = '/cellarion-logo-light.webp';
 const LOGO_DARK_WEBP  = '/cellarion-logo-dark.webp';
 const LOGO_LIGHT_PNG  = '/cellarion-logo-light.png';
@@ -25,6 +30,7 @@ const LOGO_DARK_PNG   = '/cellarion-logo-dark.png';
 function Layout({ children }) {
   const { t } = useTranslation();
   const pickListsOn = useFeature('pickLists');
+  const yearInWineOn = useFeature('yearInWine');
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -397,6 +403,8 @@ function Layout({ children }) {
       <OfflineBanner />
       {/* The installed app asks once whether to keep the cellar offline */}
       <OfflinePrompt />
+      {/* The first opening after New Year: an invitation to the year that just ended */}
+      {user && yearInWineOn && <Suspense fallback={null}><YearInWineInvite /></Suspense>}
 
       <main id="main-content" className="main-content" tabIndex={-1}>
         {/* Offline: a page that needs the network gets a calm notice instead of
