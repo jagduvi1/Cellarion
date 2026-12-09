@@ -1,9 +1,12 @@
 /**
  * The weekly cellar value snapshot stores every cellar's cost basis and
- * replacement value in USD (models/CellarValueSnapshot); the Stats chart
- * converts them back into the member's currency. So every amount must really
- * be USD when it is stored:
- *  - a foreign amount is converted with today's rates (rounded to cents);
+ * replacement value in every supported currency (paidIn, estimatedIn) and in
+ * USD (totalValue, replacementValue, for snapshots read the old way;
+ * models/CellarValueSnapshot). Every amount must really be in the currency it
+ * is stored under:
+ *  - what was paid converts at the rate of its price day (the purchase date,
+ *    else the day the price was set), else at the run's rates; the estimate at
+ *    the run's rates (rounded to cents);
  *  - when today's rates cannot be had, the newest stored rates of the last 7
  *    days stand in, so one failed fetch does not cost every member the week;
  *  - with no rates from that week either, the run is skipped — a missing
@@ -20,13 +23,14 @@ jest.mock('../utils/exchangeRates', () => ({
   ...jest.requireActual('../utils/exchangeRates'),
   getOrCreateDailySnapshot: jest.fn(),
   getRecentSnapshot: jest.fn(),
+  getRatesForDays: jest.fn(),
 }));
 
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const CellarValueSnapshot = require('../models/CellarValueSnapshot');
 const { resolveReplacementForBottles } = require('./valuation');
-const { getOrCreateDailySnapshot, getRecentSnapshot } = require('../utils/exchangeRates');
+const { getOrCreateDailySnapshot, getRecentSnapshot, getRatesForDays } = require('../utils/exchangeRates');
 const { runCellarValueSnapshots } = require('./cellarValueSnapshotJob');
 
 const USER = 'u'.repeat(24);
@@ -37,8 +41,9 @@ const chain = (docs) => ({
   select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(docs) }),
 });
 
-function setup({ bottles = [], replacements = new Map(), rates = RATES, recent = null } = {}) {
+function setup({ bottles = [], replacements = new Map(), rates = RATES, recent = null, dayRates = new Map() } = {}) {
   getOrCreateDailySnapshot.mockResolvedValue(rates ? { date: '2026-10-25', rates } : null);
+  getRatesForDays.mockResolvedValue(dayRates);
   getRecentSnapshot.mockResolvedValue(recent);
   Cellar.distinct.mockResolvedValue([USER]);
   Cellar.find.mockReturnValue(chain([{ _id: CELLAR }]));
@@ -156,5 +161,65 @@ describe('runCellarValueSnapshots — currencies', () => {
     expect(set.bottleCount).toBe(2);
     const summary = logSpy.mock.calls.map((c) => c.join(' ')).join('\n');
     expect(summary).toMatch(/2 amount\(s\) skipped/);
+  });
+});
+
+describe('runCellarValueSnapshots — every currency, what was paid at its price day', () => {
+  // The day the bottle was bought had other rates than the run.
+  const BOUGHT = { USD: 1, SEK: 8, EUR: 0.8, NOK: 9 };
+  const RUN = { USD: 1, SEK: 10, EUR: 0.9, NOK: 10 };
+
+  test("what was paid is stored in every currency at the purchase day's rates; the estimate at the run's", async () => {
+    setup({
+      rates: RUN,
+      bottles: [{ _id: 'b1', cellar: CELLAR, price: 400, currency: 'SEK', purchaseDate: new Date('2019-06-14T00:00:00Z') }],
+      replacements: new Map([['b1', { amount: 600, currency: 'SEK', source: 'secondary' }]]),
+      dayRates: new Map([['2019-06-14', BOUGHT]]),
+    });
+
+    await runCellarValueSnapshots();
+
+    expect(getRatesForDays).toHaveBeenCalledWith(['2019-06-14']);
+    const set = storedSet();
+    expect(set.paidIn.SEK).toBe(400);
+    expect(set.paidIn.USD).toBe(50); // 400 / 8
+    expect(set.paidIn.EUR).toBe(40); // 400 / 8 * 0.8
+    expect(set.paidIn.NOK).toBe(450); // 400 / 8 * 9
+    expect(set.estimatedIn.SEK).toBe(600);
+    expect(set.estimatedIn.USD).toBe(60); // 600 / 10
+    expect(set.estimatedIn.NOK).toBe(600); // 600 / 10 * 10
+    // The USD figures are the same numbers, for snapshots read the old way.
+    expect(set.totalValue).toBe(50);
+    expect(set.replacementValue).toBe(60);
+  });
+
+  test('a currency neither rate set has is left out of that currency only', async () => {
+    setup({
+      rates: RUN,
+      bottles: [{ _id: 'b1', cellar: CELLAR, price: 400, currency: 'SEK', purchaseDate: new Date('2019-06-14T00:00:00Z') }],
+      dayRates: new Map([['2019-06-14', BOUGHT]]),
+    });
+
+    await runCellarValueSnapshots();
+
+    const set = storedSet();
+    expect(set.paidIn.JPY).toBe(0);
+    expect(set.paidIn.USD).toBe(50);
+    expect(Object.keys(set.paidIn).sort()).toEqual(
+      ['AUD', 'CAD', 'CHF', 'DKK', 'EUR', 'GBP', 'HKD', 'JPY', 'NOK', 'NZD', 'SEK', 'SGD', 'USD', 'ZAR'],
+    );
+  });
+
+  test("when the price-day rates cannot be read, what was paid converts at the run's rates", async () => {
+    setup({
+      rates: RUN,
+      bottles: [{ _id: 'b1', cellar: CELLAR, price: 400, currency: 'SEK', purchaseDate: new Date('2019-06-14T00:00:00Z') }],
+    });
+    getRatesForDays.mockRejectedValue(new Error('db away'));
+
+    await runCellarValueSnapshots();
+
+    expect(storedSet().paidIn.USD).toBe(40); // 400 / 10
+    expect(CellarValueSnapshot.bulkWrite).toHaveBeenCalledTimes(1);
   });
 });

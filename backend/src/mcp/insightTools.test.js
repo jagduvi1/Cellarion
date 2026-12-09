@@ -292,6 +292,25 @@ describe('value_report', () => {
       cost_basis_from: 150, cost_basis_to: 200, replacement_from: 180, replacement_to: 260,
     });
   });
+
+  test('trend reads a snapshot\'s figures in the member\'s currency as stored; an older one converts from USD', async () => {
+    wirePortfolio({ active: [mkBottle({ price: 10, currency: 'EUR' })], consumed: [] });
+    const fx = require('../utils/exchangeRates');
+    fx.convertCurrency.mockImplementation((amount) => amount * 0.9); // USD → EUR today
+    CellarValueSnapshot.find.mockReturnValue(chain([
+      { date: '2026-01-03', totalValue: 100, replacementValue: 120 },
+      {
+        date: '2026-07-01', totalValue: 200, replacementValue: 260,
+        paidIn: { USD: 200, EUR: 170 }, estimatedIn: { USD: 260, EUR: 240 },
+      },
+    ]));
+    const res = await tool('value_report').handler({}, ctxFor(oid('c')));
+    const { data } = parse(res);
+    expect(data.trend).toMatchObject({
+      cost_basis_from: 90, replacement_from: 108, // USD only: converted at today's rate
+      cost_basis_to: 170, replacement_to: 240,    // EUR as stored, at the purchase days' rates
+    });
+  });
 });
 
 describe('case_journey', () => {
