@@ -203,7 +203,8 @@
 /* The shared field rule (.form-group input:not(…), styles/common.css) is
    more specific than the rule above, so its 0.7rem padding and 44 px height
    won and left the number almost no room: "1.0" showed as "1.(". This rule
-   matches its specificity. The font stays 16 px so iOS does not zoom in;
+   is one step more specific (0,4,1 against 0,3,1), so it wins. The font
+   stays 16 px so iOS does not zoom in;
    each label sits above its field so the three fit on one row of the panel,
    and the row wraps (long translated labels) instead of squeezing them. */
 .room-rack-size-controls {
