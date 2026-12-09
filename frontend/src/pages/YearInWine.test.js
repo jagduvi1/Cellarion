@@ -184,6 +184,21 @@ test('a year with nothing in it says so, with no cards and no picture', async ()
   expect(screen.queryByText('yearInWine.share.title')).toBeNull();
 });
 
+test('looking at a year answers its New Year invitation, even when the run-through is left half-way', async () => {
+  renderPage();
+  await screen.findByText('yearInWine.story.skip');
+  expect(window.localStorage.getItem('yearInWine.invited.2025')).toBe('1');
+  // The run-through was not finished: the year is not marked as watched.
+  expect(window.localStorage.getItem('yearInWine.seen.2025')).toBeNull();
+});
+
+test('a year with nothing in it leaves the invitation alone', async () => {
+  answer = { ...fullYear(), level: 'none', opened: { total: 0, drank: 0, gifted: 0, sold: 0, other: 0 }, money: null };
+  renderPage();
+  await screen.findByText(testT('yearInWine.empty', { year: 2025 }));
+  expect(window.localStorage.getItem('yearInWine.invited.2025')).toBeNull();
+});
+
 test('a failed read is said in words, not a blank page', async () => {
   api.mockResolvedValueOnce({ ok: false, status: 500, headers: { get: () => null }, json: async () => ({ error: 'boom' }) });
   renderPage();

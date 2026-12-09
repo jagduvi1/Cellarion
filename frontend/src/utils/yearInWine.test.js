@@ -207,6 +207,10 @@ describe('waitUnit and inWindowPercent', () => {
     expect(waitUnit(729)).toEqual({ unit: 'months', count: 23 });
     expect(waitUnit(61)).toEqual({ unit: 'months', count: 2 });
     expect(waitUnit(45)).toEqual({ unit: 'days', count: 45 });
+    // At the edges the unit follows the count it shows: never "1 year" or "1 month".
+    expect(waitUnit(730)).toEqual({ unit: 'months', count: 23 });
+    expect(waitUnit(731)).toEqual({ unit: 'years', count: 2 });
+    expect(waitUnit(60)).toEqual({ unit: 'days', count: 60 });
   });
 
   test('the in-window share is a whole percent of the bottles that had a window', () => {

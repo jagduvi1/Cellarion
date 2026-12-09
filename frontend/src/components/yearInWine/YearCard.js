@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { formatRating } from '../../utils/ratingUtils';
@@ -20,8 +20,22 @@ import {
 // with the map there. A drawing that could not be fetched leaves its place
 // empty: the words under it name the same countries.
 const mapPlace = <div className="yiw-world" aria-hidden="true" />;
-export const loadWorldMap = () => import('./YearWorldMap').catch(() => ({ default: () => mapPlace }));
+const NO_MAP = { default: () => mapPlace };
+// One fetch for the whole visit, shared by the page's early call and the card.
+// A failed fetch can also answer with nothing instead of an error (index.js
+// reloads the app once for a missing code file and cancels the error), and a
+// second try later in the run-through would reload the page mid-way.
+let worldMap = null;
+export const loadWorldMap = () => {
+  if (!worldMap) worldMap = import('./YearWorldMap').then((mod) => mod || NO_MAP, () => NO_MAP);
+  return worldMap;
+};
 const YearWorldMap = lazy(loadWorldMap);
+
+// In the run-through a tap moves on, so a finger tapping through the cards
+// can land on the cost card's buttons the moment it arrives. An answer counts
+// once the card has been there this long.
+export const MONEY_ANSWER_AFTER_MS = 600;
 
 // One card of the year (pages/YearInWine): the same card in the run-through
 // and on the full page, each with its own drawing (YearGraphics). `links`
@@ -42,8 +56,21 @@ function Wine({ bottle, links }) {
   );
 }
 
+// A figure that counts up does so for the eye. A screen reader gets the final
+// figure, once: the card sits in a live region, which would read every step.
+function Counted({ shown, final, counting }) {
+  if (!counting) return final;
+  return (
+    <>
+      <span aria-hidden="true">{shown}</span>
+      <span className="yiw-sr">{final}</span>
+    </>
+  );
+}
+
 function Count({ value, animate }) {
-  return fmt(useCountUp(value, animate));
+  const counted = useCountUp(value, animate);
+  return <Counted shown={fmt(counted)} final={fmt(value)} counting={animate} />;
 }
 
 // A length or a weight with its unit, as the reader's language writes it. A
@@ -51,7 +78,8 @@ function Count({ value, animate }) {
 function Measure({ value, unit, animate }) {
   const small = value < 10;
   const counted = useCountUp(Math.round(value), animate && !small);
-  return formatNumber(small ? value : counted, { style: 'unit', unit, maximumFractionDigits: small ? 1 : 0 });
+  const write = (n) => formatNumber(n, { style: 'unit', unit, maximumFractionDigits: small ? 1 : 0 });
+  return <Counted shown={write(small ? value : counted)} final={write(small ? value : Math.round(value))} counting={animate && !small} />;
 }
 
 function Big({ children, label, small = false }) {
@@ -92,10 +120,18 @@ function MoneyRow({ label, figure, max, currency, children }) {
 
 /**
  * The money card starts covered on every visit: "Show me" or "I'd rather not
- * know". `money` is 'covered', 'shown' or 'declined'.
+ * know". `money` is 'covered', 'shown' or 'declined'. `guarded` (the
+ * run-through) makes its buttons answer only after MONEY_ANSWER_AFTER_MS.
  */
-function MoneyCard({ y, money, onReveal, onDecline }) {
+function MoneyCard({ y, money, onReveal, onDecline, guarded = false }) {
   const { t } = useTranslation();
+  const armed = useRef(!guarded);
+  useEffect(() => {
+    if (armed.current) return undefined;
+    const timer = setTimeout(() => { armed.current = true; }, MONEY_ANSWER_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const answer = (act) => () => { if (armed.current) act(); };
   if (money !== 'shown') {
     return (
       <>
@@ -106,15 +142,15 @@ function MoneyCard({ y, money, onReveal, onDecline }) {
           <>
             <p className="yiw-lead">{t('yearInWine.money.dare')}</p>
             <div className="yiw-choice">
-              <button type="button" className="btn btn-primary" onClick={onReveal}>{t('yearInWine.money.show')}</button>
-              <button type="button" className="btn btn-secondary" onClick={onDecline}>{t('yearInWine.money.decline')}</button>
+              <button type="button" className="btn btn-primary" onClick={answer(onReveal)}>{t('yearInWine.money.show')}</button>
+              <button type="button" className="btn btn-secondary" onClick={answer(onDecline)}>{t('yearInWine.money.decline')}</button>
             </div>
           </>
         ) : (
           <>
             <p className="yiw-lead">{t('yearInWine.money.declined')}</p>
             <div className="yiw-choice">
-              <button type="button" className="btn btn-small btn-secondary" onClick={onReveal}>{t('yearInWine.money.changedMind')}</button>
+              <button type="button" className="btn btn-small btn-secondary" onClick={answer(onReveal)}>{t('yearInWine.money.changedMind')}</button>
             </div>
           </>
         )}
@@ -351,7 +387,7 @@ export default function YearCard({ id, y, names, links = false, animate = false,
       );
     }
     case 'money':
-      return <MoneyCard y={y} money={money} onReveal={onReveal} onDecline={onDecline} />;
+      return <MoneyCard y={y} money={money} onReveal={onReveal} onDecline={onDecline} guarded={animate} />;
     case 'outro':
       return (
         <>

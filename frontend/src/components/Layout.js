@@ -20,7 +20,10 @@ import './Layout.css';
 // The invitation to Your year in wine asks once, on the first opening after
 // New Year. Its code is fetched only where the feature is on, and an
 // invitation that cannot be fetched is skipped: it never takes the app down.
-const YearInWineInvite = lazy(() => import('./yearInWine/YearInWineInvite').catch(() => ({ default: () => null })));
+// A failed fetch answers with an error or, when index.js cancels it to reload
+// the app once, with nothing.
+const NO_INVITE = { default: () => null };
+const YearInWineInvite = lazy(() => import('./yearInWine/YearInWineInvite').then((mod) => mod || NO_INVITE, () => NO_INVITE));
 
 const LOGO_LIGHT_WEBP = '/cellarion-logo-light.webp';
 const LOGO_DARK_WEBP  = '/cellarion-logo-dark.webp';

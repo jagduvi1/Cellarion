@@ -75,6 +75,13 @@ export default function YearStory({ y, cards, names, money, onReveal, onDecline,
     next();
   };
 
+  // The cost card's buttons leave the card once it is answered, and the focus
+  // would be lost with them: it goes back to the stage, so the keys keep working.
+  const answered = (act) => () => {
+    act();
+    stageRef.current?.focus({ preventScroll: true });
+  };
+
   const fillState = (i) => {
     if (i < index) return ' is-done';
     if (i > index) return '';
@@ -102,8 +109,12 @@ export default function YearStory({ y, cards, names, money, onReveal, onDecline,
             </span>
           ))}
         </div>
-        <div className="yiw-card-body" aria-live="polite" key={id}>
-          <YearCard id={id} y={y} names={names} animate money={money} onReveal={onReveal} onDecline={onDecline} />
+        {/* The region stays while its card changes: a screen reader reads each
+            card as it arrives. A region that arrived with its card would say nothing. */}
+        <div aria-live="polite">
+          <div className="yiw-card-body" key={id}>
+            <YearCard id={id} y={y} names={names} animate money={money} onReveal={answered(onReveal)} onDecline={answered(onDecline)} />
+          </div>
         </div>
       </div>
       <div className="yiw-story-controls">

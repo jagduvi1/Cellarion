@@ -6,7 +6,7 @@ import { getYearInWine } from '../api/stats';
 import { useFeature, useFeatureFlagsReady } from '../utils/featureFlags';
 import { friendlyError, responseError } from '../utils/friendlyError';
 import { readStored, writeStored } from '../utils/safeStorage';
-import { cardsFor, latestYear, seenKey } from '../utils/yearInWine';
+import { cardsFor, invitedKey, latestYear, seenKey } from '../utils/yearInWine';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import BetaBadge from '../components/BetaBadge';
 import YearCard, { loadWorldMap } from '../components/yearInWine/YearCard';
@@ -66,6 +66,9 @@ export default function YearInWine() {
         if (controller.signal.aborted) return;
         const y = data.yearInWine;
         if (cardsFor(y).includes('world')) loadWorldMap();
+        // Looking at a year is the answer to its invitation: the New Year
+        // dialog (YearInWineInvite) is not shown for it afterwards.
+        if (cardsFor(y).length > 0) writeStored(invitedKey(y.year), '1');
         const played = readStored(seenKey(y.year)) === '1';
         setMode(cardsFor(y).length > 0 && !played && !reducedMotion() ? 'story' : 'full');
         setState({ loading: false, error: null, y });

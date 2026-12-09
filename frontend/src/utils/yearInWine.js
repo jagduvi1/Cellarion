@@ -207,8 +207,12 @@ export function glassLayers(byType) {
 
 /** A wait in days as the largest whole unit that reads well: years from two, months from two, else days. */
 export function waitUnit(days) {
-  if (days >= 730) return { unit: 'years', count: Math.floor(days / 365.25) };
-  if (days >= 60) return { unit: 'months', count: Math.floor(days / 30.44) };
+  // The unit follows the count it will show, so "from two" holds at the edges
+  // (730 days are 23 whole months, not yet two years of 365.25 days).
+  const years = Math.floor(days / 365.25);
+  if (years >= 2) return { unit: 'years', count: years };
+  const months = Math.floor(days / 30.44);
+  if (months >= 2) return { unit: 'months', count: months };
   return { unit: 'days', count: days };
 }
 

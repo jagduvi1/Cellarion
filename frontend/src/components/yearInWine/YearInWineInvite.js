@@ -13,12 +13,17 @@ import './YearInWineInvite.css';
 // about the year after this long.
 const SETTLE_MS = 1500;
 
+// A field the member may be typing in. The dialog takes the focus when it
+// opens, and a key meant for the field would answer it.
+const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+
 /**
  * The invitation to Your year in wine. The first time a member opens the app
  * after New Year, on whatever page, a dialog says the year is ready and leads
  * to its run-through (pages/YearInWine). Once per device and year
  * (utils/yearInWine invitedKey); never for a year with nothing in it, never
- * over another dialog, and not where the run-through was already watched.
+ * over another dialog or while the member is typing, and not where the year
+ * was already looked at.
  * Layout gives it its place; the Statistics page keeps its own banner
  * (YearInWineEntry).
  */
@@ -33,6 +38,8 @@ export default function YearInWineInvite() {
   const [open, setOpen] = useState(false);
   // Shown once per opening of the app even where storage is blocked.
   const shown = useRef(false);
+  // Where the focus was when the dialog took it.
+  const returnTo = useRef(null);
 
   // After the privacy-policy acknowledgement, never on top of it.
   const allowed = on && !!user && !user.isDemo && !offlineSession && !user.requiresPolicyReconsent;
@@ -65,18 +72,27 @@ export default function YearInWineInvite() {
 
   useEffect(() => {
     if (ready == null || shown.current) return;
-    // Already looking at it, or watched it since the question was asked.
-    if (location.pathname.startsWith('/year-in-wine') || readStored(seenKey(ready)) === '1') return;
-    // Never over another dialog: the next page the member opens tries again.
+    // Already looking at it, or looked at it since the question was asked
+    // (the year's page marks it invited, as another tab's dialog does).
+    if (location.pathname.startsWith('/year-in-wine')) return;
+    if (readStored(invitedKey(ready)) != null || readStored(seenKey(ready)) === '1') return;
+    // Never over another dialog, never while typing: the next page the member opens tries again.
     if (document.querySelector('[role="dialog"]')) return;
+    if (document.activeElement?.matches?.(TYPING)) return;
     shown.current = true;
+    returnTo.current = document.activeElement;
     writeStored(invitedKey(ready), '1');
     setOpen(true);
   }, [ready, location.pathname]);
 
   if (!open || !allowed) return null;
 
-  const later = () => setOpen(false);
+  const later = () => {
+    setOpen(false);
+    // Back to where the member was.
+    const from = returnTo.current;
+    if (from?.isConnected && typeof from.focus === 'function') from.focus();
+  };
   const see = () => {
     setOpen(false);
     navigate(`/year-in-wine/${ready}`);
