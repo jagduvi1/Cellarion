@@ -1,14 +1,21 @@
 /**
  * Cellar value snapshot job — runs weekly via the scheduler.
  *
- * Computes each user's cellar value (in USD) and stores a snapshot
- * for the time-series "Collection Value Over Time" chart.
+ * Stores each cellar's value for the "Collection Value Over Time" chart
+ * (REST GET /api/stats/value-history) and the value report's trend (MCP
+ * value_report), in every supported currency: what was paid at the rate of
+ * each bottle's price day (utils/paidPrice, the rule of Statistics and the
+ * cellar overview), the estimated value at the run's rates (market estimates
+ * are values of that week). The USD figures are kept for older readers.
  */
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const CellarValueSnapshot = require('../models/CellarValueSnapshot');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
-const { getOrCreateDailySnapshot, getRecentSnapshot, convertCurrency } = require('../utils/exchangeRates');
+const { getOrCreateDailySnapshot, getRecentSnapshot, getRatesForDays } = require('../utils/exchangeRates');
+const { convertPaidPrice } = require('../utils/paidPrice');
+const { priceDayOf } = require('../utils/priceDay');
+const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { resolveReplacementForBottles } = require('./valuation');
 
 // How old stored rates may be to stand in for today's.
@@ -58,41 +65,61 @@ async function runCellarValueSnapshots() {
         user: userId,
         cellar: { $in: cellarIds },
         status: { $nin: NOT_IN_CELLAR_STATUSES }
-      }).select('cellar price currency wineDefinition vintage').lean();
+      }).select('cellar price currency wineDefinition vintage purchaseDate priceSetAt').lean();
 
       // Replacement estimate per bottle (secondary ?? currentRelease ?? paid).
       const replMap = await resolveReplacementForBottles(bottles);
 
-      // Add an amount in USD with the run's rates. An amount whose currency is
-      // not in the rates map has no USD value: it is left out and counted,
-      // never added as if it were USD.
-      const addUsd = (entry, field, amount, currency) => {
-        const usd = convertCurrency(amount, currency || 'USD', 'USD', rates);
-        if (usd == null) skippedAmounts++;
-        else entry[field] += usd;
+      // The rates of every price day, loaded once. Without them a price
+      // converts at the run's rates, as a day without a snapshot does.
+      const priceDays = bottles.filter(b => b.price > 0).map(priceDayOf).filter(Boolean);
+      let ratesByDay = new Map();
+      if (priceDays.length > 0) {
+        try {
+          ratesByDay = await getRatesForDays(priceDays);
+        } catch (err) {
+          console.warn(`[cellarValueSnapshot] Price-day rates unavailable for user ${userId}, using the run's rates:`, err.message);
+        }
+      }
+
+      // Add one amount to a cellar in every supported currency. An amount
+      // with no rate into a currency is left out of that currency, never
+      // added as if it were already in it; a missing USD figure is counted.
+      const addIn = (sums, amount, currency, dayRates) => {
+        for (const code of SUPPORTED_CURRENCIES) {
+          const value = convertPaidPrice(amount, currency || 'USD', code, dayRates, rates);
+          if (value != null) sums[code] += value;
+          else if (code === 'USD') skippedAmounts++;
+        }
       };
+      const zeros = () => Object.fromEntries(SUPPORTED_CURRENCIES.map(code => [code, 0]));
+      const emptyEntry = () => ({ paidIn: zeros(), estimatedIn: zeros(), bottleCount: 0 });
 
       // Group by cellar
       const byCellar = {};
-      for (const cid of cellarIds) {
-        byCellar[cid.toString()] = { totalValue: 0, replacementValue: 0, bottleCount: 0 };
-      }
+      for (const cid of cellarIds) byCellar[cid.toString()] = emptyEntry();
 
       for (const b of bottles) {
         const cid = b.cellar.toString();
-        if (!byCellar[cid]) byCellar[cid] = { totalValue: 0, replacementValue: 0, bottleCount: 0 };
+        if (!byCellar[cid]) byCellar[cid] = emptyEntry();
 
         byCellar[cid].bottleCount++;
 
-        if (b.price > 0) addUsd(byCellar[cid], 'totalValue', b.price, b.currency);
+        if (b.price > 0) {
+          const day = priceDayOf(b);
+          addIn(byCellar[cid].paidIn, b.price, b.currency, day ? ratesByDay.get(day) : null);
+        }
 
         const repl = replMap.get(b._id.toString());
-        if (repl) addUsd(byCellar[cid], 'replacementValue', repl.amount, repl.currency);
+        if (repl) addIn(byCellar[cid].estimatedIn, repl.amount, repl.currency, null);
       }
+
+      const cents = (n) => Math.round((n || 0) * 100) / 100;
+      const centsIn = (sums) => Object.fromEntries(Object.entries(sums).map(([code, n]) => [code, cents(n)]));
 
       // Upsert snapshots
       const ops = cellarIds.map(cid => {
-        const key = cid.toString();
+        const entry = byCellar[cid.toString()];
         return {
           updateOne: {
             filter: { cellar: cid, date: today },
@@ -101,9 +128,11 @@ async function runCellarValueSnapshots() {
                 user: userId,
                 cellar: cid,
                 date: today,
-                totalValue: Math.round((byCellar[key]?.totalValue || 0) * 100) / 100,
-                replacementValue: Math.round((byCellar[key]?.replacementValue || 0) * 100) / 100,
-                bottleCount: byCellar[key]?.bottleCount || 0
+                totalValue: cents(entry.paidIn.USD),
+                replacementValue: cents(entry.estimatedIn.USD),
+                paidIn: centsIn(entry.paidIn),
+                estimatedIn: centsIn(entry.estimatedIn),
+                bottleCount: entry.bottleCount
               }
             },
             upsert: true

@@ -25,6 +25,19 @@ const cellarValueSnapshotSchema = new mongoose.Schema({
   replacementValue: {
     type: Number
   },
+  // The same two figures in every supported currency (config/currencies),
+  // so the chart shows any member's currency without converting again:
+  // paidIn at the rate of each bottle's price day (utils/paidPrice),
+  // estimatedIn at the run's rates. A snapshot without them (stored before
+  // they existed) is converted from the USD figures above.
+  paidIn: {
+    type: Map,
+    of: Number
+  },
+  estimatedIn: {
+    type: Map,
+    of: Number
+  },
   bottleCount: {
     type: Number,
     required: true

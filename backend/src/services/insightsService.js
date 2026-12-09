@@ -309,30 +309,40 @@ async function computeValueReport(userId, currencyOverride) {
     if (v != null) consumedCost += v;
   }
 
-  // Trend from the weekly value snapshots (stored in USD) over the last year.
+  // Trend from the weekly value snapshots over the last year. A snapshot holds
+  // both figures in every supported currency (services/cellarValueSnapshotJob:
+  // what was paid at its price day's rates, like the cost basis above); one
+  // stored before that holds USD only, converted at today's rate.
   let trend = null;
   const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
   const snaps = await CellarValueSnapshot.find({ user: userId, date: { $gte: since } })
-    .select('date totalValue replacementValue').sort({ date: 1 }).lean();
+    .select('date totalValue replacementValue paidIn estimatedIn').sort({ date: 1 }).lean();
   if (snaps.length >= 2) {
+    const inTarget = (byCurrency, usd) => {
+      if (byCurrency && byCurrency[targetCurrency] != null) return byCurrency[targetCurrency];
+      return usd ? convertCurrency(usd, 'USD', targetCurrency, rates) : 0;
+    };
     const byDate = new Map();
     for (const s of snaps) {
       const cur = byDate.get(s.date) || { cost: 0, est: 0 };
-      cur.cost += s.totalValue || 0;
-      cur.est += s.replacementValue || s.totalValue || 0;
+      const cost = inTarget(s.paidIn, s.totalValue);
+      const est = s.replacementValue ? inTarget(s.estimatedIn, s.replacementValue) : cost;
+      // A figure that cannot be converted leaves the whole day without a value.
+      cur.cost = cur.cost == null || cost == null ? null : cur.cost + cost;
+      cur.est = cur.est == null || est == null ? null : cur.est + est;
       byDate.set(s.date, cur);
     }
     const dates = [...byDate.keys()].sort();
     const first = byDate.get(dates[0]);
     const last = byDate.get(dates[dates.length - 1]);
-    const conv = (v) => { const c = convertCurrency(v, 'USD', targetCurrency, rates); return c != null ? round2(c) : null; };
+    const r2 = (v) => (v == null ? null : round2(v));
     trend = {
       from_date: dates[0],
       to_date: dates[dates.length - 1],
-      cost_basis_from: conv(first.cost),
-      cost_basis_to: conv(last.cost),
-      replacement_from: conv(first.est),
-      replacement_to: conv(last.est),
+      cost_basis_from: r2(first.cost),
+      cost_basis_to: r2(last.cost),
+      replacement_from: r2(first.est),
+      replacement_to: r2(last.est),
     };
   }
 

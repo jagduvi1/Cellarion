@@ -144,16 +144,21 @@ router.get('/value-history', async (req, res) => {
         const c = convertCurrency(usd, 'USD', targetCurrency, rates);
         return c != null ? c : usd;
       };
+      // The figure stored in the member's currency
+      // (services/cellarValueSnapshotJob), else the USD figure converted at
+      // the day's rates.
+      const inTarget = (byCurrency, usd) =>
+        (byCurrency && byCurrency[targetCurrency] != null ? byCurrency[targetCurrency] : conv(usd));
 
       let totalValue = 0;
       let replacementValue = 0;
       let hasReplacement = false; // pre-Phase-1 snapshots have no replacementValue
       const cellarEntries = dateSnapshots.map(s => {
-        const value = conv(s.totalValue);
+        const value = inTarget(s.paidIn, s.totalValue);
         totalValue += value;
         if (s.replacementValue != null) {
           hasReplacement = true;
-          replacementValue += conv(s.replacementValue);
+          replacementValue += inTarget(s.estimatedIn, s.replacementValue);
         }
         return {
           cellarId: s.cellar.toString(),
