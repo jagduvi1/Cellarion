@@ -35,6 +35,7 @@ function Where() {
 const openApp = (at = '/cellars') => render(
   <MemoryRouter initialEntries={[at]}>
     <YearInWineInvite />
+    <input aria-label="a field of the page" />
     <Link to="/statistics">another page</Link>
     <Where />
   </MemoryRouter>,
@@ -212,6 +213,43 @@ test('where storage is blocked it still shows once per opening, not again after 
   openApp();
   await settle();
   fireEvent.click(screen.getByText('yearInWine.invite.later'));
+  fireEvent.click(screen.getByText('another page'));
+  await settle();
+  expect(invitation()).toBeNull();
+});
+
+test('it never opens while the member is typing: the next page tries again', async () => {
+  openApp();
+  const field = screen.getByLabelText('a field of the page');
+  field.focus();
+  await settle();
+  // The dialog takes the focus when it opens: a key meant for the field would have answered it.
+  expect(invitation()).toBeNull();
+  expect(window.localStorage.getItem('yearInWine.invited.2026')).toBeNull();
+
+  field.blur();
+  fireEvent.click(screen.getByText('another page'));
+  expect(invitation()).not.toBeNull();
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+test('"Not now" gives the focus back to where the member was', async () => {
+  openApp();
+  const link = screen.getByText('another page');
+  link.focus();
+  await settle();
+  expect(invitation()).not.toBeNull();
+  expect(document.activeElement).not.toBe(link);
+  fireEvent.click(screen.getByText('yearInWine.invite.later'));
+  expect(document.activeElement).toBe(link);
+});
+
+test('a year looked at on its own page is not invited to afterwards', async () => {
+  openApp('/year-in-wine/2026');
+  await settle();
+  expect(api).toHaveBeenCalledTimes(1);
+  // The year's page marks the year when it shows it (pages/YearInWine).
+  window.localStorage.setItem('yearInWine.invited.2026', '1');
   fireEvent.click(screen.getByText('another page'));
   await settle();
   expect(invitation()).toBeNull();

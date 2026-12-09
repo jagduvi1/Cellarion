@@ -10,6 +10,7 @@ vi.mock('react-i18next', async () => {
 });
 
 const { default: YearStory } = await import('./YearStory');
+const { MONEY_ANSWER_AFTER_MS, loadWorldMap } = await import('./YearCard');
 
 function Harness({ y, onDone }) {
   const [money, setMoney] = useState('covered');
@@ -25,6 +26,8 @@ function Harness({ y, onDone }) {
 
 const count = () => screen.getByText(/^yearInWine\.story\.progress:/).textContent;
 const step = () => act(() => { vi.advanceTimersByTime(CARD_MS); });
+// The cost card has been on the screen long enough to be read as a question.
+const readTheCard = () => act(() => { vi.advanceTimersByTime(MONEY_ANSWER_AFTER_MS); });
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -59,6 +62,7 @@ test('turning the cost down moves on as well', () => {
   // intro → opened → weight → money
   step(); step(); step();
   expect(screen.getByText('yearInWine.money.dare')).toBeInTheDocument();
+  readTheCard();
   fireEvent.click(screen.getByText('yearInWine.money.decline'));
   expect(screen.getByText('yearInWine.money.declined')).toBeInTheDocument();
   step();
@@ -94,6 +98,7 @@ test('the keys work with the focus on a button under the card too', () => {
 test('a tap on the cost card\'s own buttons answers the button, not the tap', () => {
   render(<Harness y={fullYear({ level: 'short' })} onDone={vi.fn()} />);
   step(); step(); step();
+  readTheCard();
   fireEvent.click(screen.getByText('yearInWine.money.show'));
   // Still on the money card, now open.
   expect(screen.getByText('yearInWine.money.spent')).toBeInTheDocument();
@@ -189,4 +194,55 @@ test('a card moved to by hand gets a whole turn, whatever was left of the one be
   expect(count()).toBe(testT('yearInWine.story.progress', { n: 2, total: 14 }));
   act(() => { vi.advanceTimersByTime(200); });
   expect(count()).toBe(testT('yearInWine.story.progress', { n: 3, total: 14 }));
+});
+
+test('a tap that lands on a button of the cost card the moment the card arrives answers nothing', () => {
+  render(<Harness y={fullYear({ level: 'short' })} onDone={vi.fn()} />);
+  step(); step(); step();
+  // Tapping through the cards, the next tap falls where "Show me" has just appeared.
+  fireEvent.click(screen.getByText('yearInWine.money.show'));
+  expect(screen.queryByText('yearInWine.money.spent')).toBeNull();
+  fireEvent.click(screen.getByText('yearInWine.money.decline'));
+  expect(screen.queryByText('yearInWine.money.declined')).toBeNull();
+  expect(screen.getByText('yearInWine.money.dare')).toBeInTheDocument();
+
+  readTheCard();
+  fireEvent.click(screen.getByText('yearInWine.money.show'));
+  expect(screen.getByText('yearInWine.money.spent')).toBeInTheDocument();
+});
+
+test('after the cost is answered the focus is back on the card, so the keys keep working', () => {
+  render(<Harness y={fullYear({ level: 'short' })} onDone={vi.fn()} />);
+  step(); step(); step();
+  readTheCard();
+  const show = screen.getByText('yearInWine.money.show');
+  show.focus();
+  fireEvent.click(show);
+  // The button is gone with the answer; the focus did not go with it.
+  expect(document.activeElement).toBe(document.querySelector('.yiw-stage'));
+  fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
+  expect(count()).toBe(testT('yearInWine.story.progress', { n: 5, total: 5 }));
+});
+
+test('the region a screen reader listens to stays while its cards change', () => {
+  render(<Harness y={fullYear()} onDone={vi.fn()} />);
+  const region = document.querySelector('.yiw-stage [aria-live="polite"]');
+  expect(region).not.toBeNull();
+  const firstCard = region.firstElementChild;
+  step();
+  expect(document.querySelector('.yiw-stage [aria-live="polite"]')).toBe(region);
+  expect(region.firstElementChild).not.toBe(firstCard);
+});
+
+test('a figure that counts up does so for the eye: a screen reader gets the final figure', () => {
+  render(<Harness y={fullYear()} onDone={vi.fn()} />);
+  step();
+  // The opened card: 7 bottles drunk.
+  const figure = document.querySelector('.yiw-stage .yiw-big-number');
+  expect(figure.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  expect(figure.querySelector('.yiw-sr')).toHaveTextContent(/^7$/);
+});
+
+test('the map is fetched once for a visit, however often it is asked for', () => {
+  expect(loadWorldMap()).toBe(loadWorldMap());
 });

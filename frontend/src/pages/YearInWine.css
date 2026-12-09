@@ -272,6 +272,16 @@
   color: var(--yiw-accent);
 }
 
+/* The final figure for a screen reader while the visible one counts up (YearCard Counted). */
+.yiw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .yiw-big.is-small .yiw-big-number {
   font: 600 2.75rem/1.05 var(--font-body); /* type-scale: exception: a headline figure that shares its poster */
   font-variant-numeric: tabular-nums;
