@@ -5,7 +5,9 @@
  * (services/cellarValueSnapshotJob): the chart shows the member's currency
  * as stored, so what was paid stays at its purchase day's rate and a
  * currency swing alone never moves the line. A snapshot stored before those
- * figures existed holds USD only and converts at its own day's rates.
+ * figures existed holds USD only and converts at its own day's rates. The two
+ * kinds differ with no bottle changing, so the change beside the title is
+ * measured between points of the newest point's kind.
  *
  * Real router + real requireAuth (HS256 test tokens); models mocked.
  */
@@ -59,10 +61,12 @@ function setup(snapshots) {
   User.findById.mockReturnValue({ select: () => ({ lean: async () => ({ preferences: { currency: 'NOK' } }) }) });
   Cellar.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: CELLAR, name: 'Home' }] }) });
   CellarValueSnapshot.find.mockReturnValue({ sort: () => ({ lean: async () => snapshots }) });
-  // The day's rates: 1 USD = 11 NOK on the newer week, 10 NOK on the older.
+  // The day's rates: 1 USD = 11 NOK on the newer weeks, 10 NOK on the older.
   getSnapshotsForDates.mockResolvedValue(new Map([
+    ['2026-10-25', { USD: 1, NOK: 10 }],
     ['2026-11-01', { USD: 1, NOK: 10 }],
     ['2026-12-06', { USD: 1, NOK: 11 }],
+    ['2026-12-13', { USD: 1, NOK: 11 }],
   ]));
   getOrCreateDailySnapshot.mockResolvedValue({ rates: { USD: 1, NOK: 12 } });
 }
@@ -102,4 +106,42 @@ test('an older snapshot with USD only converts at the rates of its own day', asy
   expect(older.replacementValue).toBe(600);
   expect(newer.totalValue).toBe(450);
   expect(body.valueHistory.latestTotal).toBe(450);
+});
+
+describe('the change beside the title', () => {
+  const usdOnly = (date, totalValue) => ({ cellar: CELLAR, date, bottleCount: 3, totalValue, replacementValue: totalValue });
+  const inEveryCurrency = (date, nok) => ({
+    cellar: CELLAR, date, bottleCount: 3, totalValue: 50, replacementValue: 50,
+    paidIn: { USD: 50, NOK: nok }, estimatedIn: { USD: 50, NOK: nok },
+  });
+
+  test('the first point stored in the member\'s currency shows no change against the older kind: the same bottles, two ways of counting', async () => {
+    setup([usdOnly('2026-11-01', 50), inEveryCurrency('2026-12-06', 450)]);
+
+    const { body } = await getValueHistory();
+
+    // 500 NOK then 450 NOK on the line, and not a 10 % loss.
+    expect(body.valueHistory.snapshots.map((p) => p.totalValue)).toEqual([500, 450]);
+    expect(body.valueHistory.changePercent).toBe(0);
+    expect(body.valueHistory.changeAbsolute).toBe(0);
+  });
+
+  test('from the second such point on, the change runs between the points stored in the member\'s currency', async () => {
+    setup([usdOnly('2026-11-01', 50), inEveryCurrency('2026-12-06', 450), inEveryCurrency('2026-12-13', 495)]);
+
+    const { body } = await getValueHistory();
+
+    expect(body.valueHistory.latestTotal).toBe(495);
+    expect(body.valueHistory.changeAbsolute).toBe(45);
+    expect(body.valueHistory.changePercent).toBe(10);
+  });
+
+  test('a chart of the older kind only keeps its change from the first point', async () => {
+    setup([usdOnly('2026-10-25', 40), usdOnly('2026-11-01', 50)]);
+
+    const { body } = await getValueHistory();
+
+    expect(body.valueHistory.changeAbsolute).toBe(100); // 400 → 500 NOK
+    expect(body.valueHistory.changePercent).toBe(25);
+  });
 });

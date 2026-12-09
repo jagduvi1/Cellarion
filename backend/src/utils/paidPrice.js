@@ -14,7 +14,9 @@ const { priceDayOf } = require('./priceDay');
  * the value report's cost basis (services/insightsService
  * computeValueReport: MCP value_report) and the year in wine
  * (services/yearInWine: REST /api/stats/year-in-wine, MCP year_in_review). The cellar overview
- * (services/cellarStatistics) applies the same rule inside its aggregation.
+ * (services/cellarStatistics) applies the same rule inside its aggregation,
+ * and the weekly value snapshots (services/cellarValueSnapshotJob: the value
+ * chart and the value report's trend) through convertPaidPrice.
  *
  * Returns (bottle) => amount in targetCurrency, or null (no price, or no rate).
  */
@@ -39,7 +41,8 @@ async function paidPriceConverter(bottles, targetCurrency, todayRates) {
  * One amount at its price day's rates, else at today's. A day's snapshot can
  * lack a currency (an ECB day carries about 30, the daily fetch about 160),
  * and a price must not drop out of a total for that. Used by
- * paidPriceConverter and services/cellarStatistics (the cellar overview).
+ * paidPriceConverter, services/cellarStatistics (the cellar overview) and
+ * services/cellarValueSnapshotJob (the weekly value snapshots).
  * Returns the amount in `to`, or null when neither rate set converts it.
  */
 function convertPaidPrice(amount, from, to, dayRates, todayRates) {

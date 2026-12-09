@@ -6,7 +6,9 @@
  * value_report), in every supported currency: what was paid at the rate of
  * each bottle's price day (utils/paidPrice, the rule of Statistics and the
  * cellar overview), the estimated value at the run's rates (market estimates
- * are values of that week). The USD figures are kept for older readers.
+ * are values of that week; a bottle without one counts at what was paid,
+ * converted as the paid figure is). The USD figures are kept for older
+ * readers.
  */
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
@@ -17,12 +19,25 @@ const { convertPaidPrice } = require('../utils/paidPrice');
 const { priceDayOf } = require('../utils/priceDay');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { resolveReplacementForBottles } = require('./valuation');
+const { backfillExchangeRates } = require('./exchangeRateBackfill');
+const { logger } = require('./audit');
 
 // How old stored rates may be to stand in for today's.
 const FALLBACK_RATES_MAX_AGE_DAYS = 7;
 
 async function runCellarValueSnapshots() {
   const today = new Date().toISOString().slice(0, 10);
+
+  // What was paid converts at the rates of old days, and a point is stored
+  // once: a run before the rate history is there (the first run after an
+  // update, ahead of the nightly job) would store this week's point by the
+  // first stored day's rate and the next one by the right ones. A single read
+  // once the history is in; a failed fetch does not stop the run.
+  try {
+    await backfillExchangeRates();
+  } catch (err) {
+    logger.warn({ err }, 'Exchange-rate history could not be checked before the value snapshots');
+  }
 
   let rates = null;
   try {
@@ -105,13 +120,16 @@ async function runCellarValueSnapshots() {
 
         byCellar[cid].bottleCount++;
 
-        if (b.price > 0) {
-          const day = priceDayOf(b);
-          addIn(byCellar[cid].paidIn, b.price, b.currency, day ? ratesByDay.get(day) : null);
-        }
+        const priceDay = b.price > 0 ? priceDayOf(b) : null;
+        const priceDayRates = priceDay ? ratesByDay.get(priceDay) : null;
+        if (b.price > 0) addIn(byCellar[cid].paidIn, b.price, b.currency, priceDayRates);
 
+        // A market estimate is worth what it is on the day of the run. A
+        // bottle without one is valued at what was paid for it: that amount
+        // converts like the paid figure, so the two stay equal and no gain
+        // or loss appears from the exchange rate alone.
         const repl = replMap.get(b._id.toString());
-        if (repl) addIn(byCellar[cid].estimatedIn, repl.amount, repl.currency, null);
+        if (repl) addIn(byCellar[cid].estimatedIn, repl.amount, repl.currency, repl.source === 'paid' ? priceDayRates : null);
       }
 
       const cents = (n) => Math.round((n || 0) * 100) / 100;

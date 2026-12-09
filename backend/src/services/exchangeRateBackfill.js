@@ -15,7 +15,9 @@ const { logger } = require('./audit');
 const ECB_HISTORY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml';
 const DONE_KEY = 'exchangeRateBackfill';
 const FETCH_TIMEOUT_MS = 2 * 60 * 1000;
-const MAX_BYTES = 64 * 1024 * 1024;
+// Twice the file's size: a longer answer is not the history, and a garbled
+// one costs the parser more than its length.
+const MAX_BYTES = 16 * 1024 * 1024;
 const WRITE_BATCH = 500;
 // The file lists the newest day first, so one cut short loses the oldest:
 // the full history reaches back to the euro's first year.
