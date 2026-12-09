@@ -30,6 +30,8 @@ import './CellarDetail.css';
 import { slotPlace } from '../utils/wallLayout';
 import { formatPrice } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from '../components/Icon';
+import { ArchiveRestore, BookOpen, Box, ChevronRight, ClipboardList, EllipsisVertical, FileInput, FileOutput, Grid3x3, HistoryIcon, ListFilter, Palette, Plus, ScrollText, Share2, SquarePen, Trash2, Truck, X } from 'lucide-react';
 
 // The overview cards round to whole units: 3 006 NOK, not 3 005,89 NOK.
 const WHOLE_UNITS = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
@@ -609,8 +611,9 @@ function CellarDetail() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setError(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -659,7 +662,7 @@ function CellarDetail() {
                 aria-haspopup="menu"
                 aria-expanded={moreOpen}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                <Icon icon={EllipsisVertical} size="lg" />
               </button>
               {moreOpen && (
                 <>
@@ -672,21 +675,21 @@ function CellarDetail() {
                         className="more-menu-item"
                         onClick={() => { setShowEditModal(true); setMoreOpen(false); }}
                       >
-                        <span aria-hidden="true">✏️</span> {t('cellarDetail.editCellar')}
+                        <Icon icon={SquarePen} /> {t('cellarDetail.editCellar')}
                       </button>
                     )}
                     <button
                       className="more-menu-item"
                       onClick={() => setShowColorPicker(true) || setMoreOpen(false)}
                     >
-                      <span aria-hidden="true">🎨</span> {t('cellarDetail.setColor')}
+                      <Icon icon={Palette} /> {t('cellarDetail.setColor')}
                     </button>
                     {cellar.userRole === 'owner' && (
                       <button
                         className="more-menu-item"
                         onClick={() => { setShowShareModal(true); setMoreOpen(false); }}
                       >
-                        <span aria-hidden="true">🔗</span> {t('cellarDetail.share')}
+                        <Icon icon={Share2} /> {t('cellarDetail.share')}
                       </button>
                     )}
                     {cellar.userRole === 'owner' && (
@@ -695,7 +698,7 @@ function CellarDetail() {
                         className="more-menu-item"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span aria-hidden="true">📋</span> {t('cellarDetail.wineLists')}
+                        <Icon icon={ClipboardList} /> {t('cellarDetail.wineLists')}
                       </Link>
                     )}
                     {(canEdit || cellar.userRole === 'owner') && <div className="more-menu-divider" />}
@@ -705,7 +708,7 @@ function CellarDetail() {
                         className="more-menu-item"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span aria-hidden="true">📥</span> {t('cellarDetail.importBottles')}
+                        <Icon icon={FileInput} /> {t('cellarDetail.importBottles')}
                       </Link>
                     )}
                     {cellar.userRole === 'owner' && (
@@ -714,7 +717,7 @@ function CellarDetail() {
                         className="more-menu-item"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span aria-hidden="true">📤</span> {t('cellarDetail.export')}
+                        <Icon icon={FileOutput} /> {t('cellarDetail.export')}
                       </Link>
                     )}
                     {cellar.userRole === 'owner' && (
@@ -723,7 +726,7 @@ function CellarDetail() {
                         className="more-menu-item"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span aria-hidden="true">🧾</span> {t('cellarDetail.auditLog')}
+                        <Icon icon={ScrollText} /> {t('cellarDetail.auditLog')}
                       </Link>
                     )}
                     {canEdit && (
@@ -731,7 +734,7 @@ function CellarDetail() {
                         className="more-menu-item"
                         onClick={() => { setShowTrash(true); setMoreOpen(false); }}
                       >
-                        <span aria-hidden="true">♻️</span> {t('trash.menuItem')}
+                        <Icon icon={ArchiveRestore} /> {t('trash.menuItem')}
                       </button>
                     )}
                     {cellar.userRole === 'owner' && (
@@ -741,7 +744,7 @@ function CellarDetail() {
                           className="more-menu-item more-menu-item--danger"
                           onClick={() => { setShowDeleteModal(true); setMoreOpen(false); }}
                         >
-                          <span aria-hidden="true">🗑️</span> {t('cellarDetail.deleteCellar')}
+                          <Icon icon={Trash2} /> {t('cellarDetail.deleteCellar')}
                         </button>
                       </>
                     )}
@@ -801,46 +804,46 @@ function CellarDetail() {
           {/* Quick links */}
           <div className="overview-links">
             <Link to={`/cellars/${id}/racks`} className="overview-link-card">
-              <span className="overview-link-icon" aria-hidden="true">🗄️</span>
+              <span className="overview-link-icon"><Icon icon={Grid3x3} size={20} /></span>
               <div>
                 <strong>{t('cellarDetail.racks')}</strong>
                 <span>{t('cellarDetail.viewRackLayout')}</span>
               </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <Icon icon={ChevronRight} />
             </Link>
             <Link to={`/cellars/${id}/room`} className="overview-link-card">
-              <span className="overview-link-icon" aria-hidden="true">🏠</span>
+              <span className="overview-link-icon"><Icon icon={Box} size={20} /></span>
               <div>
                 <strong>{t('cellarDetail.roomView', 'Room View')}</strong>
                 <span>{t('cellarDetail.roomViewDesc', '3D cellar layout')}</span>
               </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <Icon icon={ChevronRight} />
             </Link>
             {cellar.userRole === 'owner' && (
               <Link to={`/cellars/${id}/wine-lists`} className="overview-link-card">
-                <span className="overview-link-icon" aria-hidden="true">📋</span>
+                <span className="overview-link-icon"><Icon icon={ClipboardList} size={20} /></span>
                 <div>
                   <strong>{t('cellarDetail.wineLists')}</strong>
                   <span>{t('cellarDetail.wineListsDesc')}</span>
                 </div>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                <Icon icon={ChevronRight} />
               </Link>
             )}
             <Link to={`/cellars/${id}/history`} className="overview-link-card">
-              <span className="overview-link-icon" aria-hidden="true">📖</span>
+              <span className="overview-link-icon"><Icon icon={HistoryIcon} size={20} /></span>
               <div>
                 <strong>{t('cellarDetail.history')}</strong>
                 <span>{t('cellarDetail.consumedBottles')}</span>
               </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <Icon icon={ChevronRight} />
             </Link>
             <Link to={`/cellars/${id}/book`} className="overview-link-card">
-              <span className="overview-link-icon" aria-hidden="true">📕</span>
+              <span className="overview-link-icon"><Icon icon={BookOpen} size={20} /></span>
               <div>
                 <strong>{t('cellarBook.linkBtn', 'Cellar Book')}</strong>
                 <span>{t('cellarBook.linkDesc', 'Printable rack maps & lists')}</span>
               </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <Icon icon={ChevronRight} />
             </Link>
           </div>
         </div>
@@ -919,9 +922,7 @@ function CellarDetail() {
                     aria-label={t('cellarDetail.toggleFilters')}
                     title={t('cellarDetail.toggleFilters')}
                   >
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                      <path d="M2 4h16M5 10h10M8 16h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                    </svg>
+                    <Icon icon={ListFilter} size={20} />
                     {activeChips.length > 0 && (
                       <span className="filter-badge">{activeChips.length}</span>
                     )}
@@ -981,7 +982,7 @@ function CellarDetail() {
                     kept out of the list below, one tap away. */}
                 {!dataIsMulti && onOrder?.count > 0 && (
                   <Link to={`/cellars/${id}/on-order`} className="on-order-link-bar">
-                    <span aria-hidden="true">🚚</span>
+                    <Icon icon={Truck} />
                     <span className="on-order-link-text">
                       {t('onOrder.linkCount', { count: onOrder.count })}
                       {onOrder.nextExpected && (
@@ -991,7 +992,7 @@ function CellarDetail() {
                         </span>
                       )}
                     </span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    <Icon icon={ChevronRight} />
                   </Link>
                 )}
 
@@ -1085,7 +1086,7 @@ function CellarDetail() {
           className="fab"
           aria-label={t('cellarDetail.addBottle')}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <Icon icon={Plus} size={24} />
         </Link>
       )}
 

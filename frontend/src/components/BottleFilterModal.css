@@ -36,11 +36,6 @@
   color: var(--color-primary);
 }
 
-.bfm-section-icon {
-  font-size: 1rem; /* type-scale: exception: icon glyph */
-  line-height: 1;
-}
-
 .bfm-section-label {
   flex: 1;
 }
