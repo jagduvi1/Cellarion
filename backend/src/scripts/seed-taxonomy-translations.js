@@ -1,5 +1,9 @@
 /**
- * Seed display-name translations for countries and regions.
+ * Seed display-name translations for countries.
+ *
+ * Region names are not seeded any more. They live in one file per language,
+ * src/locales/<lang>/regions.json, which translators edit in Weblate and the
+ * display-names endpoint reads directly (utils/nameFiles).
  *
  * Dry-run by default; pass --apply to write. Idempotent — re-running changes
  * nothing once the values are in.
@@ -10,14 +14,11 @@
  * WHERE THESE VALUES COME FROM. The country names are the display forms of
  * aliases utils/normalize already carries and annotates by language — we have
  * been ACCEPTING "Allemagne", "Frankrike" and "Österreich" on import for
- * months and storing the English. This only gives them back. The region names
- * are the standard exonyms for the same places.
+ * months and storing the English. This only gives them back.
  *
- * WHAT IS DELIBERATELY ABSENT: every entry whose name does not change with the
- * language. Champagne, Alsace, Rioja, Douro, Mosel, Nahe, Barossa Valley,
- * Coonawarra and most of the New World read identically in all four, and a
- * translation equal to the canonical name is dead weight the endpoint would
- * filter out anyway. Appellations and grapes are not here at all — see
+ * WHAT IS DELIBERATELY ABSENT: every name that does not change with the
+ * language. Uruguay reads identically in all four, and a translation equal to
+ * the canonical name is dead weight the endpoint would filter out anyway. Appellations and grapes are not here at all — see
  * utils/localizedName for why.
  *
  * These are authored, not community-reviewed. They are ordinary DB rows, not
@@ -27,7 +28,6 @@
 
 const mongoose = require('mongoose');
 const Country = require('../models/Country');
-const Region = require('../models/Region');
 const { sanitizeTranslations } = require('../utils/localizedName');
 
 // canonical English name -> { fr, de, sv }
@@ -59,30 +59,6 @@ const COUNTRIES = {
   Mexico: { fr: 'Mexique', de: 'Mexiko', sv: 'Mexiko' },
   Brazil: { fr: 'Brésil', de: 'Brasilien', sv: 'Brasilien' },
   Uruguay: {},
-};
-
-// Region names only where the exonym genuinely differs.
-const REGIONS = {
-  Burgundy: { fr: 'Bourgogne', de: 'Burgund', sv: 'Bourgogne' },
-  Tuscany: { fr: 'Toscane', de: 'Toskana', sv: 'Toscana' },
-  'Rhône Valley': { fr: 'Vallée du Rhône', de: 'Rhônetal', sv: 'Rhônedalen' },
-  Piedmont: { fr: 'Piémont', de: 'Piemont', sv: 'Piemonte' },
-  'Loire Valley': { fr: 'Vallée de la Loire', de: 'Loiretal', sv: 'Loiredalen' },
-  California: { fr: 'Californie', de: 'Kalifornien', sv: 'Kalifornien' },
-  Veneto: { fr: 'Vénétie', de: 'Venetien' },
-  Sicily: { fr: 'Sicile', de: 'Sizilien', sv: 'Sicilien' },
-  Puglia: { fr: 'Pouilles', de: 'Apulien', sv: 'Apulien' },
-  Lombardy: { fr: 'Lombardie', de: 'Lombardei', sv: 'Lombardiet' },
-  Campania: { fr: 'Campanie', de: 'Kampanien' },
-  'Southwest France': { fr: 'Sud-Ouest', de: 'Südwestfrankreich', sv: 'Sydvästra Frankrike' },
-  'South Australia': { fr: 'Australie-Méridionale', de: 'Südaustralien', sv: 'Södra Australien' },
-  Sardinia: { fr: 'Sardaigne', de: 'Sardinien', sv: 'Sardinien' },
-  Umbria: { fr: 'Ombrie', de: 'Umbrien' },
-  Catalonia: { fr: 'Catalogne', de: 'Katalonien', sv: 'Katalonien' },
-  'Basque Country': { fr: 'Pays basque', de: 'Baskenland', sv: 'Baskien' },
-  Andalusia: { fr: 'Andalousie', de: 'Andalusien', sv: 'Andalusien' },
-  'Northern Rhône': { fr: 'Rhône septentrional', de: 'Nördliche Rhône' },
-  'Southern Rhône': { fr: 'Rhône méridional', de: 'Südliche Rhône' },
 };
 
 async function seed(Model, table, label, apply) {
@@ -119,10 +95,8 @@ async function main() {
   console.log(apply ? '=== APPLYING ===' : '=== DRY RUN (pass --apply to write) ===');
 
   const c = await seed(Country, COUNTRIES, 'country', apply);
-  const r = await seed(Region, REGIONS, 'region', apply);
 
   console.log(`\ncountries: ${c.changed} to change, ${c.already} already current, ${c.missing} not in taxonomy`);
-  console.log(`regions:   ${r.changed} to change, ${r.already} already current, ${r.missing} not in taxonomy`);
   if (!apply) console.log('\nNothing was written.');
 
   await mongoose.disconnect();
@@ -135,4 +109,4 @@ if (require.main === module) {
   main().catch((err) => { console.error('FAILED:', err.message); process.exit(1); });
 }
 
-module.exports = { COUNTRIES, REGIONS };
+module.exports = { COUNTRIES };

@@ -7,14 +7,11 @@
  * translations — and the rest is left to the admin endpoint, which lets a
  * native speaker fix any of it without a release.
  */
-const { COUNTRIES, REGIONS } = require('./seed-taxonomy-translations');
+const { COUNTRIES } = require('./seed-taxonomy-translations');
 const { sanitizeTranslations, localizedName } = require('../utils/localizedName');
 
 const SHIPPED = ['fr', 'de', 'sv', 'et'];
-const entries = [
-  ...Object.entries(COUNTRIES).map(([name, t]) => ['country', name, t]),
-  ...Object.entries(REGIONS).map(([name, t]) => ['region', name, t]),
-];
+const entries = Object.entries(COUNTRIES).map(([name, t]) => ['country', name, t]);
 
 describe('the seed tables', () => {
   test('every entry passes the same validation the admin endpoint applies', () => {
@@ -37,18 +34,13 @@ describe('the seed tables', () => {
     expect([...langs].filter((l) => !SHIPPED.includes(l))).toEqual([]);
   });
 
-  test('Rhône Valley and Germany carry their French names', () => {
-    // A region's French name.
-    expect(REGIONS['Rhône Valley'].fr).toBe('Vallée du Rhône');
-    // And a country's.
+  test('Germany carries its French name', () => {
     expect(COUNTRIES.Germany.fr).toBe('Allemagne');
   });
 
-  test('the tables feed localizedName as-is', () => {
+  test('the table feeds localizedName as-is', () => {
     // The seed and the reader agree on shape — a plain object, which is what
     // a .lean() document also gives.
-    expect(localizedName({ name: 'Rhône Valley', translations: REGIONS['Rhône Valley'] }, 'fr'))
-      .toBe('Vallée du Rhône');
     expect(localizedName({ name: 'Germany', translations: COUNTRIES.Germany }, 'sv'))
       .toBe('Tyskland');
   });
@@ -58,12 +50,5 @@ describe('the seed tables', () => {
     // that it was considered rather than forgotten.
     expect(COUNTRIES.Uruguay).toEqual({});
     expect(sanitizeTranslations(COUNTRIES.Uruguay).translations).toEqual({});
-  });
-
-  test('no duplicate canonical names between the two tables', () => {
-    // A name in both would be seeded twice against different models — harmless
-    // today, confusing the moment one of them is edited.
-    const overlap = Object.keys(COUNTRIES).filter((n) => n in REGIONS);
-    expect(overlap).toEqual([]);
   });
 });

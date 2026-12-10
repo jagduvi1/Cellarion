@@ -92,7 +92,10 @@ describe('display-names', () => {
     await get('?lang=sv');
     // The dotted filter is what keeps the payload small — without it every
     // region in the registry would be read to find the handful translated.
-    expect(mockRegionFind).toHaveBeenCalledWith({ 'translations.sv': { $exists: true, $ne: '' } });
+    // Regions are also read by name when regions.json has a name for them.
+    const [regionFilter] = mockRegionFind.mock.calls[0];
+    expect(regionFilter.$or[0]).toEqual({ 'translations.sv': { $exists: true, $ne: '' } });
+    expect(regionFilter.$or[1].name.$in).toContain('Burgundy');
     // Countries with an ISO code are read as well, for the names from ICU.
     expect(mockCountryFind).toHaveBeenCalledWith({
       $or: [{ 'translations.sv': { $exists: true, $ne: '' } }, { code: { $exists: true, $ne: '' } }],
@@ -112,7 +115,7 @@ describe('display-names', () => {
 
   test('a blank or missing translation is skipped rather than blanking the name', async () => {
     mockRegionFind.mockReturnValue(chain([
-      { _id: RHONE, name: 'Rhône Valley', translations: { fr: '   ' } },
+      { _id: RHONE, name: 'Mosel', translations: { fr: '   ' } },
       { _id: GERMANY, name: 'Alsace', translations: {} },
     ]));
     mockCountryFind.mockReturnValue(chain([]));
@@ -155,6 +158,19 @@ describe('display-names', () => {
     calls = mockRegionFind.mock.calls.length;
     expect((await get('?lang=de')).body.byName).toEqual({ 'Rhône Valley': 'Rhônetal', Germany: 'Deutschland' });
     expect(mockRegionFind).toHaveBeenCalledTimes(calls + 1); // asked again
+  });
+
+  test('a region with no stored name takes the one in regions.json', async () => {
+    mockRegionFind.mockReturnValue(chain([
+      { _id: RHONE, name: 'Burgundy' },
+      { _id: SPAIN, name: 'Tuscany', translations: { fr: 'La Toscane' } },
+    ]));
+    mockCountryFind.mockReturnValue(chain([]));
+    expect((await get('?lang=fr')).body.byName).toEqual({
+      Burgundy: 'Bourgogne',
+      // a stored name goes first
+      Tuscany: 'La Toscane',
+    });
   });
 
   test('answers are cached and publicly cacheable', async () => {
