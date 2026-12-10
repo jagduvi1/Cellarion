@@ -1,0 +1,36 @@
+{
+  "notifications": {
+    "drinkWindow": {
+      "peak": {
+        "title": "Auf dem Höhepunkt",
+        "message": "{{wine}} ist jetzt auf dem Höhepunkt seines Trinkfensters – Zeit zum Genießen!"
+      },
+      "ending": {
+        "title": "Höhepunkt endet bald",
+        "message": "{{wine}} ist bald über den Höhepunkt hinaus – nicht verpassen!"
+      },
+      "past": {
+        "title": "Trinkfenster überschritten",
+        "message": "{{wine}} hat das Trinkfenster überschritten – wenn überhaupt, dann bald trinken."
+      },
+      "peakGroup": {
+        "title_one": "{{count}} Wein auf dem Höhepunkt",
+        "title_other": "{{count}} Weine auf dem Höhepunkt",
+        "message_one": "{{wine}} und {{count}} weiterer Wein in deinem Keller sind jetzt auf dem Höhepunkt ihres Trinkfensters – Zeit zum Genießen!",
+        "message_other": "{{wine}} und {{count}} weitere Weine in deinem Keller sind jetzt auf dem Höhepunkt ihres Trinkfensters – Zeit zum Genießen!"
+      },
+      "endingGroup": {
+        "title_one": "{{count}} Wein, dessen Höhepunkt bald endet",
+        "title_other": "{{count}} Weine, deren Höhepunkt bald endet",
+        "message_one": "{{wine}} und {{count}} weiterer Wein in deinem Keller sind bald über den Höhepunkt hinaus – nicht verpassen!",
+        "message_other": "{{wine}} und {{count}} weitere Weine in deinem Keller sind bald über den Höhepunkt hinaus – nicht verpassen!"
+      },
+      "pastGroup": {
+        "title_one": "{{count}} Wein mit überschrittenem Trinkfenster",
+        "title_other": "{{count}} Weine mit überschrittenem Trinkfenster",
+        "message_one": "{{wine}} und {{count}} weiterer Wein in deinem Keller haben das Trinkfenster überschritten – wenn überhaupt, dann bald trinken.",
+        "message_other": "{{wine}} und {{count}} weitere Weine in deinem Keller haben das Trinkfenster überschritten – wenn überhaupt, dann bald trinken."
+      }
+    }
+  }
+}

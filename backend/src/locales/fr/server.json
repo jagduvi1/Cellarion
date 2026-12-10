@@ -1,0 +1,42 @@
+{
+  "notifications": {
+    "drinkWindow": {
+      "peak": {
+        "title": "À son apogée",
+        "message": "{{wine}} a atteint l'apogée de sa fenêtre de consommation — c'est le moment d'en profiter !"
+      },
+      "ending": {
+        "title": "Bientôt la fin de l'apogée",
+        "message": "{{wine}} arrive bientôt à la fin de son apogée — à ne pas manquer !"
+      },
+      "past": {
+        "title": "Fenêtre de consommation dépassée",
+        "message": "{{wine}} a dépassé sa fenêtre de consommation — à boire rapidement, s'il est encore temps."
+      },
+      "peakGroup": {
+        "title_one": "{{count}} vin à son apogée",
+        "title_many": "{{count}} vins à leur apogée",
+        "title_other": "{{count}} vins à leur apogée",
+        "message_one": "{{wine}} et {{count}} autre vin de ta cave sont à leur apogée — c'est le moment d'en profiter !",
+        "message_many": "{{wine}} et {{count}} autres vins de ta cave sont à leur apogée — c'est le moment d'en profiter !",
+        "message_other": "{{wine}} et {{count}} autres vins de ta cave sont à leur apogée — c'est le moment d'en profiter !"
+      },
+      "endingGroup": {
+        "title_one": "{{count}} vin bientôt en fin d'apogée",
+        "title_many": "{{count}} vins bientôt en fin d'apogée",
+        "title_other": "{{count}} vins bientôt en fin d'apogée",
+        "message_one": "{{wine}} et {{count}} autre vin de ta cave arrivent bientôt à la fin de leur apogée — à ne pas manquer !",
+        "message_many": "{{wine}} et {{count}} autres vins de ta cave arrivent bientôt à la fin de leur apogée — à ne pas manquer !",
+        "message_other": "{{wine}} et {{count}} autres vins de ta cave arrivent bientôt à la fin de leur apogée — à ne pas manquer !"
+      },
+      "pastGroup": {
+        "title_one": "{{count}} vin au-delà de sa fenêtre de consommation",
+        "title_many": "{{count}} vins au-delà de leur fenêtre de consommation",
+        "title_other": "{{count}} vins au-delà de leur fenêtre de consommation",
+        "message_one": "{{wine}} et {{count}} autre vin de ta cave ont dépassé leur fenêtre de consommation — à boire rapidement, s'il est encore temps.",
+        "message_many": "{{wine}} et {{count}} autres vins de ta cave ont dépassé leur fenêtre de consommation — à boire rapidement, s'il est encore temps.",
+        "message_other": "{{wine}} et {{count}} autres vins de ta cave ont dépassé leur fenêtre de consommation — à boire rapidement, s'il est encore temps."
+      }
+    }
+  }
+}

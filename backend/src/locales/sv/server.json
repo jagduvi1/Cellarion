@@ -1,0 +1,36 @@
+{
+  "notifications": {
+    "drinkWindow": {
+      "peak": {
+        "title": "På topp",
+        "message": "{{wine}} har nått toppen av sitt drickfönster – dags att njuta av det!"
+      },
+      "ending": {
+        "title": "Snart förbi toppen",
+        "message": "{{wine}} är snart förbi toppen – missa det inte!"
+      },
+      "past": {
+        "title": "Förbi sitt drickfönster",
+        "message": "{{wine}} har passerat sitt drickfönster – drick det snart, om du ska dricka det alls."
+      },
+      "peakGroup": {
+        "title_one": "{{count}} vin på topp",
+        "title_other": "{{count}} viner på topp",
+        "message_one": "{{wine}} och {{count}} vin till i din källare har nått toppen av sina drickfönster – dags att njuta av dem!",
+        "message_other": "{{wine}} och {{count}} viner till i din källare har nått toppen av sina drickfönster – dags att njuta av dem!"
+      },
+      "endingGroup": {
+        "title_one": "{{count}} vin snart förbi toppen",
+        "title_other": "{{count}} viner snart förbi toppen",
+        "message_one": "{{wine}} och {{count}} vin till i din källare är snart förbi toppen – missa dem inte!",
+        "message_other": "{{wine}} och {{count}} viner till i din källare är snart förbi toppen – missa dem inte!"
+      },
+      "pastGroup": {
+        "title_one": "{{count}} vin förbi sitt drickfönster",
+        "title_other": "{{count}} viner förbi sina drickfönster",
+        "message_one": "{{wine}} och {{count}} vin till i din källare har passerat sina drickfönster – drick dem snart, om du ska dricka dem alls.",
+        "message_other": "{{wine}} och {{count}} viner till i din källare har passerat sina drickfönster – drick dem snart, om du ska dricka dem alls."
+      }
+    }
+  }
+}
