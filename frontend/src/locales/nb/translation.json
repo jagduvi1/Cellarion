@@ -173,7 +173,9 @@
       "lights_probe_led_invalid": "Velg en LED fra 0 til {{max}}.",
       "lights_probe_place_not_mapped": "Plass {{place}} er ikke i en rad der LED-ene er merket ennå.",
       "lights_scene_invalid": "Lysene kan ikke vise det. Last inn siden på nytt og prøv igjen.",
-      "password_signup_disabled": "Registrering med passord er slått av på denne serveren."
+      "password_signup_disabled": "Registrering med passord er slått av på denne serveren.",
+      "import_already_started": "Denne importen er allerede sendt og kan fortsatt være i gang. Åpne kjelleren om noen minutter og se hvilke flasker som har kommet inn, før du importerer filen på nytt.",
+      "import_already_done": "Denne importen er allerede lagt til i kjelleren. Åpne kjelleren for å se flaskene."
     }
   },
   "auth": {
@@ -4727,6 +4729,16 @@
         "name": "Kjellerlys",
         "description": "LED-lister bak flaskene, styrt av en liten kontroller på wifien din. Sett opp hvilke LED-er som sitter bak hvilken plass i en reol. Så kan lysene vise hvor en flaske står, eller fargelegge reolene slik siden «Reoler» gjør.",
         "where": "Under Innstillinger → «KI og tilkoblinger» → «Lyskontrollere». Deretter på siden «Reoler» i en kjeller, i verktøyene for en reol (⋮): «Sett opp lys». Flaskesiden har «Vis i kjelleren» i ⋮-menyen, og siden «Reoler» og flaskelisten i en kjeller har bryteren «Vis på lysene»."
+      },
+      "wineHeader": {
+        "name": "Felles toppfelt på årgangs- og flaskesiden",
+        "description": "Vinen først: navn og årgang, hvem som har laget den og hvor, pluss et lite bilde du kan trykke på for å se alle bildene. Årgangssiden og flaskesiden viser den likt, så smaksprofilen kommer høyere opp på mobilen.",
+        "where": "Øverst på årgangssiden og flaskesiden. «Legg til et bilde» ligger i ⋮-menyen."
+      },
+      "yearInWine": {
+        "name": "Vinåret ditt",
+        "description": "Året ditt sett gjennom flaskene dine: hva du åpnet og la til, druen, regionen og landet som gikk igjen oftest, den beste flasken og den du ventet lengst på. En kort gjennomgang du kan hoppe over, og et bilde du kan dele, med eller uten prisene.",
+        "where": "Øverst på siden «Statistikk»."
       }
     }
   },
@@ -5909,5 +5921,190 @@
   "grapeColor": {
     "red": "Rød",
     "white": "Hvit"
+  },
+  "wineHeader": {
+    "openPhotos": "Vis bildene",
+    "photos": "Bilder",
+    "betaNote": "Vinen først, likt på årgangssiden og flaskesiden."
+  },
+  "yearInWine": {
+    "title": "Vinåret ditt",
+    "pageTitle": "Vinåret ditt {{year}}",
+    "betaNote": "Året ditt sett gjennom flaskene dine, i tidlig tilgang.",
+    "loading": "Samler året ditt …",
+    "empty": "Ingenting ble registrert i {{year}}: ingen flasker kom inn, og ingen gikk ut.",
+    "emptyCta": "Gå til kjellerne mine",
+    "watchAgain": "Se gjennomgangen igjen",
+    "entry": "Vinåret ditt →",
+    "banner": {
+      "ready": "Vinåret ditt {{year}} er klart",
+      "opens": "Vinåret ditt {{year}} kommer 1. januar",
+      "cta": "Se det"
+    },
+    "invite": {
+      "lead": "Året ditt på omtrent ett minutt: hva du åpnet, hva du drakk mest av og noen ting du ikke hadde ventet.",
+      "where": "Du finner det senere øverst på siden «Statistikk».",
+      "later": "Ikke nå"
+    },
+    "story": {
+      "label": "Vinåret ditt, kort for kort",
+      "progress": "Kort {{n}} av {{total}}",
+      "skip": "Hopp over",
+      "back": "Tilbake",
+      "next": "Neste",
+      "pause": "Pause",
+      "play": "Spill av"
+    },
+    "intro": {
+      "lead": "Året ditt, sett gjennom flaskene du registrerte.",
+      "firstYear": "Det første året ditt med Cellarion, sett gjennom flaskene du registrerte."
+    },
+    "opened": {
+      "title": "Dette åpnet du",
+      "drank_one": "flaske drukket",
+      "drank_other": "flasker drukket",
+      "gifted_one": "{{count}} flaske gitt bort",
+      "gifted_other": "{{count}} flasker gitt bort",
+      "sold_one": "{{count}} flaske solgt",
+      "sold_other": "{{count}} flasker solgt",
+      "other_one": "{{count}} flaske tatt ut på annen måte",
+      "other_other": "{{count}} flasker tatt ut på annen måte",
+      "each": "Én flaske her tilsvarer {{n}}",
+      "added_one": "{{count}} flaske lagt til",
+      "added_other": "{{count}} flasker lagt til",
+      "grew_one": "Kjelleren din vokste med {{count}} flaske",
+      "grew_other": "Kjelleren din vokste med {{count}} flasker",
+      "shrank_one": "Kjelleren din er {{count}} flaske lettere",
+      "shrank_other": "Kjelleren din er {{count}} flasker lettere",
+      "same": "Like mange flasker kom inn som gikk ut"
+    },
+    "length": {
+      "title": "Ende mot ende",
+      "lead_one": "flasken din, målt fra ende til ende",
+      "lead_other": "de {{count}} flaskene dine, lagt ende mot ende",
+      "than": {
+        "bicycle": "Lengre enn en sykkel",
+        "car": "Lengre enn en bil",
+        "bus": "Lengre enn en bybuss",
+        "bowlingLane": "Lengre enn en bowlingbane",
+        "blueWhale": "Lengre enn en blåhval",
+        "pool": "Lengre enn et olympisk basseng",
+        "jumboJet": "Lengre enn en jumbojet",
+        "footballPitch": "Lengre enn en fotballbane"
+      }
+    },
+    "colours": {
+      "title": "Året ditt i farger"
+    },
+    "bubbles": {
+      "title": "Bobler",
+      "lead_one": "bobler fra den ene musserende flasken din",
+      "lead_other": "bobler fra de {{count}} musserende flaskene dine",
+      "note": "Hvert glass gir omtrent én million bobler."
+    },
+    "world": {
+      "title": "Jorden rundt"
+    },
+    "timeTravel": {
+      "title": "Tidsreise",
+      "years_one": "år",
+      "years_other": "år",
+      "lead": "Alderen på alle flaskene du drakk, lagt sammen.",
+      "back": "Regnet bakover fra {{year}} blir det året {{to}}.",
+      "backBc": "Regnet bakover fra {{year}} blir det {{to}} f.Kr.",
+      "bc": "{{year}} f.Kr."
+    },
+    "weight": {
+      "title": "Tunge løft",
+      "lead_one": "den ene flasken du la til, med vinen i",
+      "lead_other": "de {{count}} flaskene du la til, med vinen i",
+      "than": {
+        "watermelon": "Tyngre enn en vannmelon",
+        "dog": "Tyngre enn en labrador",
+        "panda": "Tyngre enn en kjempepanda",
+        "piano": "Tyngre enn et piano",
+        "bear": "Tyngre enn en brunbjørn",
+        "horse": "Tyngre enn en hest",
+        "car": "Tyngre enn en liten bil"
+      }
+    },
+    "months": {
+      "title": "Måned for måned",
+      "peak_one": "Mest drakk du i {{month}}: én flaske",
+      "peak_other": "Mest drakk du i {{month}}: {{count}} flasker"
+    },
+    "favourites": {
+      "title": "Dette drakk du mest av",
+      "grape": "Drue",
+      "region": "Region",
+      "country": "Land",
+      "countries_one": "Fra ett land",
+      "countries_other": "Fra {{count}} land"
+    },
+    "best": {
+      "title": "Den beste flasken din"
+    },
+    "patience": {
+      "title": "Verdt å vente på"
+    },
+    "oldest": {
+      "title": "Den eldste årgangen du åpnet",
+      "age_one": "{{count}} år gammel",
+      "age_other": "{{count}} år gammel"
+    },
+    "longest": {
+      "title": "Den du ventet lengst på",
+      "years_one": "år med venting",
+      "years_other": "år med venting",
+      "months_one": "måned med venting",
+      "months_other": "måneder med venting",
+      "days_one": "dag med venting",
+      "days_other": "dager med venting"
+    },
+    "window": {
+      "title": "Åpnet til rett tid",
+      "share_one": "av den ene flasken med drikkevindu ble åpnet innenfor vinduet",
+      "share_other": "av de {{count}} flaskene med drikkevindu ble åpnet innenfor vinduet",
+      "atPeak_one": "{{count}} på topp",
+      "atPeak_other": "{{count}} på topp",
+      "tooYoung_one": "{{count}} åpnet før drikkevinduet",
+      "tooYoung_other": "{{count}} åpnet før drikkevinduet",
+      "past_one": "{{count}} åpnet etter drikkevinduet",
+      "past_other": "{{count}} åpnet etter drikkevinduet"
+    },
+    "money": {
+      "title": "Hva det kostet",
+      "dare": "Vil du vite det?",
+      "show": "Vis meg",
+      "decline": "Jeg vil helst ikke vite det",
+      "declined": "Helt greit. Beløpene forblir skjult.",
+      "changedMind": "Vis meg likevel",
+      "spent": "Kjøpt i løpet av året",
+      "drank": "Betalt for det du drakk",
+      "gifted": "Gitt bort",
+      "perBottle": "{{amount}} per flaske",
+      "perGlass": "{{amount}} per glass",
+      "priciest": "Den dyreste flasken du drakk: {{name}}, {{price}}.",
+      "basedOn": "(ut fra de {{priced}} av {{of}} flaskene som har pris)"
+    },
+    "outro": {
+      "cheers": "Skål for {{year}}",
+      "lead": "Alt sammen hentet fra flaskene du registrerte."
+    },
+    "share": {
+      "title": "Del året ditt",
+      "private": "Bildet lages på denne enheten. Ingenting sendes videre med mindre du deler det.",
+      "withoutCost": "Uten priser",
+      "withCost": "Med priser",
+      "costCovered": "Vil du ta med prisene, åpner du kortet «Hva det kostet» over først.",
+      "preview": "Bildet du kan dele",
+      "share": "Del",
+      "download": "Last ned bildet",
+      "working": "Lager bildet …",
+      "failed": "Kunne ikke lage bildet. Prøv igjen.",
+      "added_one": "{{count}} lagt til",
+      "added_other": "{{count}} lagt til",
+      "best": "Beste flaske"
+    }
   }
 }
