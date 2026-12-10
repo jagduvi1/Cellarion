@@ -2,8 +2,13 @@
 # Both the SHA-pinned GitHub Actions and the @sha256 digest-pinned base images
 # are frozen on purpose — Dependabot is what turns "frozen" into "frozen but
 # maintained", opening a PR when a new version/digest is published so a pin can
-# never silently rot into an unpatched base. Weekly + grouped to stay low-noise
-# for a solo maintainer; npm is intentionally left out (handled manually).
+# never silently rot into an unpatched base. Grouped to stay low-noise for a
+# solo maintainer; npm is intentionally left out (handled manually). The
+# container images are asked about daily (Dependabot's "daily" is every
+# weekday): a runtime's security release reaches the project as a new digest
+# under the same tag, and that is the only notice of it. What Dependabot
+# cannot see — a pull request left unmerged, an image that moved to another
+# repository — is caught by .github/workflows/base-image-watch.yml.
 version: 2
 updates:
   # CI workflow actions — Dependabot understands `@<sha> # vX.Y.Z` pins and
@@ -25,14 +30,14 @@ updates:
       - /frontend
       - /rembg
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       docker-images:
         patterns: ["*"]
     ignore:
       # Node majors are chosen by LTS status, not by "newest". Dependabot offers
       # the Current line the moment it exists (it proposed 26 in #751, three
-      # months before 26 becomes LTS on 2026-10-28), and re-proposes it weekly.
+      # months before 26 becomes LTS on 2026-10-28), and re-proposes it on every run.
       # Digest bumps WITHIN the pinned major still come through — this only
       # suppresses the major hop, which we take deliberately when a line goes
       # Active LTS. Bump/remove this when moving to the next LTS.
@@ -56,7 +61,7 @@ updates:
   - package-ecosystem: docker-compose
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       compose-images:
         patterns: ["*"]

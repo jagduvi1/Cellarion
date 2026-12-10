@@ -1,0 +1,80 @@
+name: Base image watch
+
+# Asks the registries, once a day, whether the container images this repo pins
+# are still current (scripts/check-base-images.mjs): a pinned digest left
+# behind its tag, a tag nothing is published under any more, a tag that is
+# gone. Dependabot bumps the pins (.github/dependabot.yml) but stays silent in
+# exactly those cases: when its pull request is not merged, and when an image
+# moves to another repository or its release line ends, so that there is
+# nothing to offer.
+#
+# While there is a finding, one issue labelled `base-images` is open and holds
+# the current list; it is closed when a run finds nothing. A registry that
+# could not be read fails the run and touches no issue.
+#
+# The images docker-compose.yml names are the ones a self-hosted install
+# runs. An install that pins its own versions elsewhere is not seen from here.
+
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Look every pinned image up in its registry
+        id: check
+        run: |
+          set -uo pipefail
+          node scripts/check-base-images.mjs --report findings.md
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 1 is a finding, reported below; anything else above 0 is a failed run.
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+
+      - name: Keep one issue with the current findings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          set -euo pipefail
+          gh label create base-images --color FF6633 \
+            --description "A pinned container image is behind, or its source stopped publishing" 2>/dev/null || true
+          open=$(gh issue list --label base-images --state open --json number --jq '.[0].number // empty')
+
+          if [ "$CODE" = "0" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Every pinned image is current again."
+            fi
+            echo "Nothing to report."
+            exit 0
+          fi
+
+          {
+            echo "The daily check of the pinned container images found:"
+            echo
+            cat findings.md
+            echo
+            echo "**Behind**: merge the open Dependabot pull request for it, or bump the \`@sha256\` by hand (\`docker buildx imagetools inspect <image>:<tag>\` prints the digest)."
+            echo "**Nothing new published**: look at the image's own page. If it moved, change the name in the file above; if its release line ended, move to a supported one."
+            echo
+            echo "This issue is rewritten by every run and closed when a run finds nothing (\`.github/workflows/base-image-watch.yml\`)."
+          } > body.md
+
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --body-file body.md
+          else
+            gh issue create --title "A pinned container image needs attention" --label base-images --body-file body.md
+          fi
