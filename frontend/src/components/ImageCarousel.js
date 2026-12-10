@@ -4,6 +4,8 @@ import AuthImage from './AuthImage';
 import { API_URL } from '../api/apiConstants';
 import { useTranslation } from 'react-i18next';
 import { formatVintage } from '../utils/vintage';
+import Icon from './Icon';
+import { ChevronLeft, ChevronRight, Flag, Star, Trash2 } from 'lucide-react';
 
 // The owner's own photo carries its review state as a small pill, so a photo
 // still waiting is never taken for a rejected one. Other people's photos only
@@ -89,9 +91,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
                 aria-label={t('imageCarousel.delete', 'Delete this photo')}
                 title={t('imageCarousel.delete', 'Delete this photo')}
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                </svg>
+                <Icon icon={Trash2} size={15} />
               </button>
             );
           }
@@ -104,9 +104,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
               aria-label={t('imageCarousel.report', 'Report this photo')}
               title={t('imageCarousel.report', 'Report this photo')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" />
-              </svg>
+              <Icon icon={Flag} size={15} />
             </button>
           );
         })()}
@@ -117,9 +115,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
             onClick={() => onSetDefault(isDefault ? null : currentImage._id)}
             aria-label={isDefault ? 'Remove as default' : 'Set as default image'}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill={isDefault ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
+            <Icon icon={Star} fill={isDefault ? 'currentColor' : 'none'} />
           </button>
         )}
       </div>
@@ -127,10 +123,10 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
       {images.length > 1 && (
         <>
           <button className="carousel-btn carousel-prev" onClick={goToPrev} type="button" aria-label={t('imageCarousel.previous', 'Previous image')}>
-            ‹
+            <Icon icon={ChevronLeft} size={20} />
           </button>
           <button className="carousel-btn carousel-next" onClick={goToNext} type="button" aria-label={t('imageCarousel.next', 'Next image')}>
-            ›
+            <Icon icon={ChevronRight} size={20} />
           </button>
           <div className="carousel-dots">
             {images.map((img, i) => (

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { openCamera, isSuperseded } from '../utils/camera';
 import useTapToFocus from '../hooks/useTapToFocus';
 import CameraFocusRing from './CameraFocusRing';
+import Icon from './Icon';
+import { Camera, Upload, X } from 'lucide-react';
 import './ImageUpload.css'; // reuse camera + button styles
 
 /**
@@ -150,7 +152,7 @@ function PhotoCapture({ onCapture, onRemove, processedUrl, processing }) {
                   <p className="overlay-hint">{t('camera.placeBottle')}</p>
                 </div>
                 <div className="camera-controls">
-                  <button type="button" className="camera-btn camera-btn-close" onClick={stopCamera} aria-label={t('camera.closeCamera')}>✕</button>
+                  <button type="button" className="camera-btn camera-btn-close" onClick={stopCamera} aria-label={t('camera.closeCamera')}><Icon icon={X} size={20} /></button>
                   <button type="button" className="camera-btn camera-btn-capture" onClick={capturePhoto} aria-label={t('camera.takePhoto')}>
                     <span className="capture-ring" aria-hidden="true"></span>
                   </button>
@@ -181,7 +183,7 @@ function PhotoCapture({ onCapture, onRemove, processedUrl, processing }) {
       ) : (
         <div className="upload-buttons">
           <button type="button" className="btn btn-upload" onClick={startCamera} disabled={cameraOpen}>
-            <span className="upload-icon" aria-hidden="true">📷</span>
+            <Icon icon={Camera} size="lg" />
             {t('camera.takePhotoButton')}
           </button>
           <input
@@ -192,7 +194,7 @@ function PhotoCapture({ onCapture, onRemove, processedUrl, processing }) {
             style={{ display: 'none' }}
           />
           <button type="button" className="btn btn-upload btn-upload-secondary" onClick={() => fileInputRef.current?.click()}>
-            <span className="upload-icon" aria-hidden="true">📁</span>
+            <Icon icon={Upload} size="lg" />
             {t('photoCapture.chooseFile')}
           </button>
         </div>

@@ -84,8 +84,6 @@
   border: none;
   background: rgba(0,0,0,0.4);
   color: white;
-  font-size: 1.2rem; /* type-scale: exception: icon glyph */
-  line-height: 1;
   cursor: pointer;
   display: flex;
   align-items: center;

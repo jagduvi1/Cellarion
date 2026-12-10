@@ -359,7 +359,6 @@
   border-radius: 50%;
   background: rgba(255,255,255,0.2);
   color: white;
-  font-size: 1.3rem; /* type-scale: exception: icon glyph */
   backdrop-filter: blur(4px);
 }
 

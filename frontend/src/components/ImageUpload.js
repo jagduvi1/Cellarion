@@ -7,6 +7,8 @@ import { useAuth } from '../contexts/AuthContext';
 import AuthImage from './AuthImage';
 import { API_URL } from '../api/apiConstants';
 import './ImageUpload.css';
+import Icon from './Icon';
+import { Camera, Upload, X } from 'lucide-react';
 
 function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onProcessingComplete }) {
   const { t } = useTranslation();
@@ -275,7 +277,7 @@ function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onP
                   <p className="overlay-hint">{t('camera.placeBottle')}</p>
                 </div>
                 <div className="camera-controls">
-                  <button type="button" className="camera-btn camera-btn-close" onClick={stopCamera} aria-label={t('camera.closeCamera')}>✕</button>
+                  <button type="button" className="camera-btn camera-btn-close" onClick={stopCamera} aria-label={t('camera.closeCamera')}><Icon icon={X} size={20} /></button>
                   <button type="button" className="camera-btn camera-btn-capture" onClick={capturePhoto} aria-label={t('camera.takePhoto')}>
                     <span className="capture-ring" aria-hidden="true"></span>
                   </button>
@@ -291,7 +293,7 @@ function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onP
       {/* Upload buttons */}
       <div className="upload-buttons">
         <button type="button" className="btn btn-upload" onClick={startCamera} disabled={uploading || cameraOpen}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <Icon icon={Camera} size="lg" />
           {t('camera.takePhotoButton')}
         </button>
 
@@ -304,7 +306,7 @@ function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onP
           style={{ display: 'none' }}
         />
         <button type="button" className="btn btn-upload btn-upload-secondary" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <Icon icon={Upload} size="lg" />
           {t('imageUpload.upload')}
         </button>
       </div>
@@ -360,7 +362,7 @@ function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onP
                 {img.status === 'processed' && <span className="preview-badge-ok">{t('imageUpload.ready')}</span>}
                 {img.status === 'processing' && <span className="preview-badge-processing">{t('imageUpload.processing')}</span>}
                 {img.status === 'failed' && <span className="preview-badge-failed">{t('imageUpload.failed')}</span>}
-                <button type="button" className="btn-remove" onClick={() => removeImage(img.id)} aria-label={t('imageUpload.removeThisImage')}>✕ {t('imageUpload.remove')}</button>
+                <button type="button" className="btn-remove" onClick={() => removeImage(img.id)} aria-label={t('imageUpload.removeThisImage')}><Icon icon={X} size="sm" /> {t('imageUpload.remove')}</button>
               </div>
             </div>
           ))}
