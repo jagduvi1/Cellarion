@@ -63,8 +63,8 @@ describeWithMongo('your year in wine (real MongoDB)', () => {
     await WineDefinition.collection.insertOne({ _id: wine, name: 'Barolo', producer: 'Vietti', type: 'red', grapes: [] });
     // Raw inserts: the stored dates are the point, and timestamps must not be rewritten.
     await User.collection.insertMany([
-      { _id: auckland.user, email: 'auckland@example.test', preferences: { currency: 'USD' }, createdAt: CREATED },
-      { _id: newYork.user, email: 'newyork@example.test', preferences: { currency: 'USD' }, createdAt: CREATED },
+      { _id: auckland.user, username: 'auckland', email: 'auckland@example.test', preferences: { currency: 'USD' }, createdAt: CREATED },
+      { _id: newYork.user, username: 'newyork', email: 'newyork@example.test', preferences: { currency: 'USD' }, createdAt: CREATED },
     ]);
     await Cellar.collection.insertMany([
       { _id: auckland.cellar, user: auckland.user, name: 'Auckland', deletedAt: null },
