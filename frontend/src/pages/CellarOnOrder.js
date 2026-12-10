@@ -369,6 +369,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
             <label className="on-order-field">
               <span>{t('onOrder.howMany')}</span>
               <input
+                className="input"
                 type="number"
                 min={1}
                 max={count}
@@ -380,7 +381,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
           )}
           <label className="on-order-field">
             <span>{t('onOrder.arrivedOn')}</span>
-            <input type="date" value={date} max={todayInput()} onChange={(e) => setDate(e.target.value)} />
+            <input className="input" type="date" value={date} max={todayInput()} onChange={(e) => setDate(e.target.value)} />
           </label>
           <div className="on-order-arrive-actions">
             <button type="button" className="btn btn-primary btn-small" onClick={confirmArrived} disabled={busy}>
@@ -398,6 +399,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
           <label className="on-order-field">
             <span>{t('onOrder.qtyLabel', 'Bottles on this order')}</span>
             <input
+              className="input"
               type="number"
               inputMode="numeric"
               min={1}
@@ -431,6 +433,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
           <label className="on-order-field">
             <span>{t('addBottle.expectedArrival')}</span>
             <input
+              className="input"
               type="month"
               placeholder="YYYY-MM"
               pattern="\d{4}-\d{2}"
