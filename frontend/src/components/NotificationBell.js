@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Bell } from 'lucide-react';
 import { useNotifications } from '../contexts/NotificationContext';
 import timeAgo from '../utils/timeAgo';
 import internalPath from '../utils/internalPath';
+import Icon from './Icon';
 import './NotificationBell.css';
 
 // A curator's question to the member, and the curator's reply to their answer
@@ -49,10 +51,7 @@ export default function NotificationBell() {
         aria-label={t('notificationBell.title')}
         aria-expanded={open}
       >
-        <svg className="notif-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        <Icon icon={Bell} size={20} />
         {unreadCount > 0 && (
           <span className="notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
         )}
