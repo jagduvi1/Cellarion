@@ -11,7 +11,8 @@ const { z } = require('zod');
 const Bottle = require('../../models/Bottle');
 const Cellar = require('../../models/Cellar');
 const Rack = require('../../models/Rack');
-const { WINE_POPULATE, WINE_POPULATE_LIST, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../../config/constants');
+const { WINE_POPULATE, WINE_POPULATE_LIST, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS, HISTORY_SORTS } = require('../../config/constants');
+const { DEFAULT_HISTORY_SORT, loadHistoryOrder, loadBottlesInOrder } = require('../../services/cellarHistory');
 const { registerTool } = require('../registry');
 const { slotLocation, slotPlace } = require('../../utils/rackGeometry');
 const {
@@ -437,12 +438,17 @@ registerTool({
   description:
     'The consumption log of the cellars the user owns: consumed / gifted / sold bottles, newest first, with dates, ' +
     'reasons, ratings and notes. Pass cellar_id for one specific cellar (including shared ones — that shows every ' +
-    'member\'s consumption there). Call for "what did I drink…", tasting recaps, or to find a bottle_id to restore.',
+    'member\'s consumption there). sort picks another order, the same ones as the History page. ' +
+    'Call for "what did I drink…", tasting recaps, or to find a bottle_id to restore.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
     cellar_id: objectId.optional(),
     year: z.number().int().min(1900).max(2100).optional().describe('Calendar year the bottle was consumed'),
+    sort: z.enum(HISTORY_SORTS).default(DEFAULT_HISTORY_SORT).describe(
+      'Order: -consumedAt newest gone first (default), consumedAt oldest first, name / producer / vintage / price ' +
+      '(a leading "-" is descending), -quantity the wines with the most identical bottles first, counted per ' +
+      'reason (drunk, gifted, sold, other; quantity: fewest first), maturity by drink window today, drink-soon first'),
     limit: z.number().int().min(1).max(50).default(20),
     offset: z.number().int().min(0).default(0),
   },
@@ -466,11 +472,21 @@ registerTool({
       // filter there; only non-UTC self-hosts see a boundary-hour difference.
       filter.consumedAt = { $gte: new Date(Date.UTC(args.year, 0, 1)), $lt: new Date(Date.UTC(args.year + 1, 0, 1)) };
     }
-    const [total, docs] = await Promise.all([
-      Bottle.countDocuments(filter),
-      Bottle.find(filter).populate(WINE_POPULATE_LIST)
-        .sort({ consumedAt: -1 }).skip(offset).limit(limit).lean(),
-    ]);
+    let total;
+    let docs;
+    if (args.sort && args.sort !== DEFAULT_HISTORY_SORT) {
+      // Another order is the History page's (services/cellarHistory): the
+      // whole log in that order, then the page in full.
+      const ordered = await loadHistoryOrder(filter, args.sort);
+      total = ordered.length;
+      docs = await loadBottlesInOrder(ordered.slice(offset, offset + limit).map((b) => b._id), WINE_POPULATE_LIST);
+    } else {
+      [total, docs] = await Promise.all([
+        Bottle.countDocuments(filter),
+        Bottle.find(filter).populate(WINE_POPULATE_LIST)
+          .sort({ consumedAt: -1 }).skip(offset).limit(limit).lean(),
+      ]);
+    }
     const items = docs.map((b) => ({
       ...bottleSummary(b),
       consumed_at: b.consumedAt,

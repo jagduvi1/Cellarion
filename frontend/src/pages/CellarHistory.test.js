@@ -131,6 +131,71 @@ test('a "Load more" answer that arrives after the search changed is dropped; the
   expect(cardNames(section('history.reasonDrank'))).toEqual(['Wine s1']);
 });
 
+// The cellar page's sort select, on the History page too (on a phone as on
+// the web): the cellar's orders, with newest and oldest by the day a bottle
+// left. Another order continues a section after its last bottles, last first,
+// with how many it shows for when they have all left the history meanwhile.
+test('the cellar page\'s orders: a new order asks again from the top, and a section continues after its last bottles', async () => {
+  answer = (q) => {
+    if (q.get('sort') !== 'name') return page([bottle('b1', 'drank', 9), bottle('b2', 'drank', 8)]);
+    if (!q.get('reason')) return page([bottle('b2', 'drank', 8), bottle('b1', 'drank', 9)]);
+    return page([bottle('b3', 'drank', 2)], { remaining: 0 });
+  };
+  renderPage();
+  await waitFor(() => expect(screen.getByText('Wine b1')).toBeInTheDocument());
+
+  const select = screen.getByLabelText('cellarDetail.sortBottlesAria');
+  expect(select).toHaveValue('-consumedAt');
+  expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual([
+    '-consumedAt', 'consumedAt', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage',
+    'price', '-price', '-quantity', 'quantity', 'maturity',
+  ]);
+  expect(within(select).getAllByRole('option')[0]).toHaveTextContent('cellarDetail.sortNewest');
+  // The default order is not sent: the request is the one it always was.
+  expect(historyCalls()[0].get('sort')).toBeNull();
+
+  fireEvent.change(select, { target: { value: 'name' } });
+  await waitFor(() => expect(cardNames(section('history.reasonDrank'))).toEqual(['Wine b2', 'Wine b1']));
+  expect(historyCalls()[1].get('sort')).toBe('name');
+  expect(historyCalls()[1].get('reason')).toBeNull();
+
+  fireEvent.click(within(section('history.reasonDrank')).getByRole('button', { name: 'cellarDetail.loadMore' }));
+  await waitFor(() => expect(screen.getByText('Wine b3')).toBeInTheDocument());
+  const more = historyCalls()[2];
+  expect(more.get('sort')).toBe('name');
+  expect(more.get('reason')).toBe('drank');
+  expect(more.get('before')).toBeNull();
+  expect(more.get('after')).toBe('b1,b2');
+  expect(more.get('skip')).toBe('2');
+  expect(cardNames(section('history.reasonDrank'))).toEqual(['Wine b2', 'Wine b1', 'Wine b3']);
+});
+
+test('Back from a bottle finds the same order; an order the page does not offer is newest first', async () => {
+  const m = new Map();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k), clear: () => m.clear(),
+  });
+  try {
+    sessionStorage.setItem('cellarion.historyView.c1', JSON.stringify({ filters: {}, sort: '-price', scope: ['c1'] }));
+    answer = () => page([bottle('b1', 'drank', 9)]);
+    const { unmount } = renderPage();
+    await waitFor(() => expect(historyCalls().length).toBeGreaterThan(0));
+    expect(historyCalls()[0].get('sort')).toBe('-price');
+    expect(screen.getByLabelText('cellarDetail.sortBottlesAria')).toHaveValue('-price');
+    unmount();
+
+    api.mockClear();
+    sessionStorage.setItem('cellarion.historyView.c1', JSON.stringify({ filters: {}, sort: 'rating', scope: ['c1'] }));
+    renderPage();
+    await waitFor(() => expect(historyCalls().length).toBeGreaterThan(0));
+    expect(historyCalls()[0].get('sort')).toBeNull();
+    expect(screen.getByLabelText('cellarDetail.sortBottlesAria')).toHaveValue('-consumedAt');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 // The vintage page must stay reachable
 // once the last bottle is drunk — from the history card, since the cellar
 // list's group is gone by then.

@@ -24,7 +24,7 @@ const {
 } = require('../utils/maturityUtils');
 const { parseExtraBottleFilters, applyExtraBottleFilters } = require('../utils/bottleListFilters');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, WINE_POPULATE_LIST } = require('../config/constants');
-const { loadBottlesInOrder, countReasons, historyOrder, sliceHistory, pageHistory } = require('./cellarHistory');
+const { loadBottlesInOrder, countReasons, historyOrder, sortHistory, sliceHistory, pageHistory } = require('./cellarHistory');
 const { QUANTITY_SORT, byWineName, sortBottlesByProducer } = require('./cellarGroupedPage');
 const { PRODUCER_SORT } = require('../utils/producerOrder');
 
@@ -162,8 +162,10 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
 
   // ── Sort ──
   if (statusFilter === 'consumed') {
-    // History is a chronological view — newest-consumed first, always.
-    bottles.sort(historyOrder);
+    // A history page in the order it asked for (newest gone first unless
+    // ?sort names another); the whole history, without ?limit, newest first.
+    if (history) await sortHistory(bottles, history.sort);
+    else bottles.sort(historyOrder);
   } else if (sortField === 'name') {
     bottles.sort((a, b) => sortDir * byWineName(a, b));
   } else if (sortField === PRODUCER_SORT) {
