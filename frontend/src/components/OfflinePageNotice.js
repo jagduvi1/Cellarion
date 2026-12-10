@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import Icon from './Icon';
+import { WifiOff } from 'lucide-react';
 
 /**
  * Shown instead of a page that needs the network while the device is offline
@@ -12,7 +14,7 @@ export default function OfflinePageNotice({ modeOn }) {
   const { t } = useTranslation();
   return (
     <div className="card" role="status" style={{ maxWidth: 560, margin: '2.5rem auto', padding: '1.75rem', textAlign: 'center' }}>
-      <div aria-hidden="true" style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>📴</div>
+      <div style={{ marginBottom: '0.5rem' }}><Icon icon={WifiOff} size={32} /></div>
       <h2 style={{ margin: '0 0 0.5rem' }}>{t('offline.page.title', "You're offline")}</h2>
       <p style={{ margin: '0 0 0.5rem' }}>
         {t('offline.page.needsConnection', 'This page needs an internet connection. It will load by itself as soon as you are back online.')}

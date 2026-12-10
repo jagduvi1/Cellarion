@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { MATURITY_PHASES } from './chartHelpers';
+import Icon from '../Icon';
 
 /**
  * `onSegmentClick(segmentKey)` makes each legend row + bar segment a
@@ -46,7 +47,7 @@ function MaturityViz({ maturity, maturityCoverage, total, onSegmentClick }) {
           const content = (
             <>
               <span className="drink-legend-dot" style={{ background: seg.color }} />
-              <span className="drink-legend-icon">{seg.icon}</span>
+              <span className="drink-legend-icon"><Icon icon={seg.icon} size={12} /></span>
               <span className="drink-legend-label">{t(`statistics.maturityPhases.${seg.key}`)}</span>
               <span className="drink-legend-count"
                 style={{ color: count > 0 && seg.key !== 'noProfile' ? seg.color : undefined }}>

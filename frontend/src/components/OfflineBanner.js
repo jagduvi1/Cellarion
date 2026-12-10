@@ -8,6 +8,8 @@ import OfflineAttentionModal from './OfflineAttentionModal';
 import './AnnouncementBanner.css';
 import { formatDateTime } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from './Icon';
+import { RefreshCw, WifiOff } from 'lucide-react';
 
 function formatSavedAt(iso) {
   const d = new Date(iso);
@@ -66,7 +68,7 @@ export default function OfflineBanner() {
   return (
     <>
       <div className={`announcement-banner ${queue.attention ? 'warning' : 'info'} offline-banner`} role="status">
-        <span aria-hidden="true">{offline ? '📴' : '🔄'}</span>
+        <Icon icon={offline ? WifiOff : RefreshCw} />
         <span>
           {copyText}
           {copyText && (queue.pending > 0 || queue.attention > 0) ? DOT : ''}

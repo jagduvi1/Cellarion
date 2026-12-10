@@ -1,5 +1,6 @@
 import { fromNormalized, formatRating, formatDelta, SCALE_META } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
+import { Hourglass, Minus, Sun, Sunrise, Sunset, TriangleAlert } from 'lucide-react';
 
 // ── Color palette ─────────────────────────────────────────────────────────────
 export const TYPE_COLORS = {
@@ -42,12 +43,12 @@ export const GRADE_COLORS = { A: '#2D7A45', B: '#D4C87A', C: '#D4A373', D: '#C05
 // payload; `filter` is the value the bottle list's ?maturity= filter takes
 // for it (utils/filterLabels.js MATURITY_FILTER_OPTIONS).
 export const MATURITY_PHASES = [
-  { key: 'declining', filter: 'declining', color: '#C94040', icon: '⚠' },
-  { key: 'late',      filter: 'late',      color: '#D4A070', icon: '⏱' },
-  { key: 'peak',      filter: 'peak',      color: '#7A1E2D', icon: '✓' },
-  { key: 'early',     filter: 'early',     color: '#7aade0', icon: '◷' },
-  { key: 'notReady',  filter: 'not-ready', color: '#5B8DB8', icon: '⏳' },
-  { key: 'noProfile', filter: 'none',      color: '#3a3a3a', icon: '—' },
+  { key: 'declining', filter: 'declining', color: '#C94040', icon: TriangleAlert },
+  { key: 'late',      filter: 'late',      color: '#D4A070', icon: Sunset },
+  { key: 'peak',      filter: 'peak',      color: '#7A1E2D', icon: Sun },
+  { key: 'early',     filter: 'early',     color: '#7aade0', icon: Sunrise },
+  { key: 'notReady',  filter: 'not-ready', color: '#5B8DB8', icon: Hourglass },
+  { key: 'noProfile', filter: 'none',      color: '#3a3a3a', icon: Minus },
 ];
 
 // The Regret Index's bands and their colours, shared by its card and the
