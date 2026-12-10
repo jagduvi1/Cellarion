@@ -634,6 +634,20 @@
   margin-top: 0.45rem;
 }
 
+/* In the grid, the badges and "Drink one" sit at the bottom of the card, so
+   they line up across a row whatever the length of the name above. The first
+   of them that shows takes the free space: the badges, or the button when the
+   card has no badges. The padding keeps the margin each had before as the
+   least room above it, so the tallest card in a row does not shrink. */
+.bottle-grid-info > .bottle-badges:not(:empty) {
+  margin-top: auto;
+  padding-top: 0.3rem;
+}
+.bottle-grid-info > .bottle-badges:empty + .bottle-group-actions {
+  margin-top: auto;
+  padding-top: 0.45rem;
+}
+
 .bottle-group-btn {
   font: var(--text-badge);
   line-height: 1;
