@@ -18,6 +18,8 @@ import {
 import './CellarDetail.css';
 import './CellarOnOrder.css';
 import { formatVintage } from '../utils/vintage';
+import Icon from '../components/Icon';
+import { X } from 'lucide-react';
 
 /**
  * Bottles bought for this cellar that have not arrived yet (status
@@ -109,8 +111,8 @@ function CellarOnOrder() {
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
-          <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)}>
-            ✕
+          <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)} aria-label={t('common.close', 'Close')}>
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -136,7 +138,7 @@ function CellarOnOrder() {
         <div className="alert alert-success on-order-arrived" role="status">
           <span>{t('onOrder.arrivedNote', { count: arrived.count })}</span>
           <Link to={`/cellars/${id}/racks`} className="on-order-arrived-link">{t('onOrder.placeInRack')}</Link>
-          <button type="button" className="on-order-arrived-close" aria-label={t('common.close', 'Close')} onClick={() => setArrived(null)}>✕</button>
+          <button type="button" className="on-order-arrived-close" aria-label={t('common.close', 'Close')} onClick={() => setArrived(null)}><Icon icon={X} size="sm" /></button>
         </div>
       )}
 

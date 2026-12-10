@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { isOnOrder, formatArrivalMonth } from '../utils/onOrder';
 import { formatDate } from '../utils/appLocale';
+import Icon from './Icon';
+import { ArrowRightLeft, Plus, Truck, Wine } from 'lucide-react';
 
 function fmtDate(d) {
   if (!d) return '';
@@ -33,7 +35,7 @@ export default function BottleJourney({ bottle }) {
   const placeOf = (h) => h.cellarName || (h.cellar ? '—' : t('history.journey.otherAccount'));
   const items = history.map((h, i) => ({
     key: `c${i}`,
-    icon: i === 0 ? '➕' : '📦',
+    icon: i === 0 ? Plus : ArrowRightLeft,
     text: i === 0
       ? t('history.journey.added', { cellar: placeOf(h) })
       : t('history.journey.moved', { cellar: placeOf(h) }),
@@ -43,21 +45,21 @@ export default function BottleJourney({ bottle }) {
   // Bought on order: the delivery is its own step, in date order with any
   // move made while the bottle was still on its way.
   if (bottle.arrivedAt) {
-    items.push({ key: 'arrived', icon: '🚚', text: t('history.journey.arrived'), date: bottle.arrivedAt });
+    items.push({ key: 'arrived', icon: Truck, text: t('history.journey.arrived'), date: bottle.arrivedAt });
     items.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
   }
   if (isOnOrder(bottle)) {
     const month = formatArrivalMonth(bottle.expectedArrival, i18n?.language);
     items.push({
       key: 'onorder',
-      icon: '🚚',
+      icon: Truck,
       text: month ? t('history.journey.onOrderExpected', { month }) : t('history.journey.onOrder'),
     });
   } else if (bottle.status && bottle.status !== 'active') {
     const reasonKey = CONSUMED_LABEL_KEYS[bottle.consumedReason] || CONSUMED_LABEL_KEYS[bottle.status];
     items.push({
       key: 'consumed',
-      icon: '🍷',
+      icon: Wine,
       text: reasonKey ? t(reasonKey) : bottle.status,
       date: bottle.consumedAt,
     });
@@ -69,7 +71,7 @@ export default function BottleJourney({ bottle }) {
       <ul className="bottle-journey-list">
         {items.map((it) => (
           <li key={it.key} className="bottle-journey-item">
-            <span className="bottle-journey-icon" aria-hidden="true">{it.icon}</span>
+            <span className="bottle-journey-icon"><Icon icon={it.icon} size={12} /></span>
             <span className="bottle-journey-text">{it.text}</span>
             {it.date && <span className="bottle-journey-date">{fmtDate(it.date)}</span>}
           </li>

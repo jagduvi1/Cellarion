@@ -47,6 +47,8 @@ import { formatVintage } from '../utils/vintage';
 import { useContributionReviewed } from '../utils/contributionReview';
 import { formatDay, formatPrice } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from '../components/Icon';
+import { BookOpen, Bookmark, EllipsisVertical, Flag, ImagePlus, ListPlus, LogOut, MapPin, Plus, ScanBarcode, Send, SquarePen, Wine, X } from 'lucide-react';
 
 const DrinkOneModal = lazy(() => import('../components/DrinkOneModal'));
 const AddToPickListModal = lazy(() => import('../components/AddToPickListModal'));
@@ -275,7 +277,7 @@ function CellarVintage() {
   const stockItems = [
     ...placements.map((r) => (
       <span key={`rack-${r.id}`} className="cvb-summary-item">
-        <span aria-hidden="true">📍</span> {r.walls.length
+        <Icon icon={MapPin} size="sm" /> {r.walls.length
           ? t('places.inRack', '{{rack}} · {{place}}', { rack: r.name, place: r.walls.map((w) => wallWords(w, t)).join('; ') })
           : r.positions.length
             ? t('cellarVintageBeta.rackSlots', { rack: r.name, slots: r.positions.join(', '), count: r.positions.length })
@@ -376,37 +378,37 @@ function CellarVintage() {
     <>
       {canPickList && (
         <button type="button" className="bd-overflow-item" role="menuitem" onClick={pick('pickList')}>
-          <span aria-hidden="true">📍</span> {t('pickLists.addAction', 'Add to pick list')}
+          <Icon icon={ListPlus} /> {t('pickLists.addAction', 'Add to pick list')}
         </button>
       )}
       {canPhoto && (
         <button type="button" className="bd-overflow-item" role="menuitem" onClick={() => { setMoreOpen(null); setPhotoOpen(true); }}>
-          <span aria-hidden="true">🖼️</span> {t('cellarVintageBeta.addPhoto', 'Add a photo of this vintage')}
+          <Icon icon={ImagePlus} /> {t('cellarVintageBeta.addPhoto', 'Add a photo of this vintage')}
         </button>
       )}
       {canBarcode && (
         <button type="button" className="bd-overflow-item" role="menuitem" onClick={pick('barcode')}>
-          <span aria-hidden="true">📷</span> {sharedBarcode(barcodeTargets) ? t('barcodeScan.titleChange', 'Change barcode') : t('barcodeScan.title', 'Add barcode')}
+          <Icon icon={ScanBarcode} /> {sharedBarcode(barcodeTargets) ? t('barcodeScan.titleChange', 'Change barcode') : t('barcodeScan.title', 'Add barcode')}
         </button>
       )}
       {canSuggest && (
         <button type="button" className="bd-overflow-item" role="menuitem" onClick={suggestFix}>
-          <span aria-hidden="true">✏️</span> {t('cellarVintageBeta.editWine', 'Suggest a fix to the wine')}
+          <Icon icon={SquarePen} /> {t('cellarVintageBeta.editWine', 'Suggest a fix to the wine')}
         </button>
       )}
       {canReport && (
         <button type="button" className="bd-overflow-item" role="menuitem" onClick={pick('reportWine')}>
-          <span aria-hidden="true">⚑</span> {t('cellarVintageBeta.reportWine', 'Report a problem with this wine')}
+          <Icon icon={Flag} /> {t('cellarVintageBeta.reportWine', 'Report a problem with this wine')}
         </button>
       )}
       {canReport && (
         <button type="button" className="bd-overflow-item" role="menuitem" onClick={pick('recommend')}>
-          <span aria-hidden="true">💌</span> {t('cellarVintageBeta.recommend', 'Recommend to a friend')}
+          <Icon icon={Send} /> {t('cellarVintageBeta.recommend', 'Recommend to a friend')}
         </button>
       )}
       {wine?.slug && (
         <Link to={`/wines/${wine.slug}`} className="bd-overflow-item" role="menuitem" onClick={() => setMoreOpen(null)}>
-          <span aria-hidden="true">📖</span> {t('cellarVintageBeta.openRegistry', 'Open in the shared registry')}
+          <Icon icon={BookOpen} /> {t('cellarVintageBeta.openRegistry', 'Open in the shared registry')}
         </Link>
       )}
     </>
@@ -460,7 +462,7 @@ function CellarVintage() {
   // Drink, Edit vintage and ⋮ fit on one line; the header keeps its button.
   const barAddItem = canAdd && (
     <button type="button" className="bd-overflow-item" role="menuitem" onClick={openAdd}>
-      <span aria-hidden="true">➕</span> {t('cellarVintageBeta.add', 'Add bottle')}
+      <Icon icon={Plus} /> {t('cellarVintageBeta.add', 'Add bottle')}
     </button>
   );
   const moreMenu = (where) => (hasMore || (where === 'bar' && canAdd)) && (
@@ -473,7 +475,7 @@ function CellarVintage() {
         aria-haspopup="menu"
         aria-expanded={moreOpen === where}
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        <Icon icon={EllipsisVertical} size={where === 'bar' ? 'lg' : 'sm'} />
       </button>
       {moreOpen === where && (
         <>
@@ -490,7 +492,7 @@ function CellarVintage() {
     <div className="bd-header-actions">
       {canDrink && (
         <button type="button" className="btn btn-consume btn-small" onClick={() => setModal('drink')}>
-          <span aria-hidden="true">🍷</span> {t('cellarVintageBeta.drink', 'Drink a bottle')}
+          <Icon icon={LogOut} size="sm" /> {t('cellarVintageBeta.drink', 'Drink a bottle')}
         </button>
       )}
       {canEditVintage && (
@@ -500,7 +502,7 @@ function CellarVintage() {
       )}
       {canAdd && (
         <button type="button" className="btn btn-secondary btn-small" onClick={openAdd}>
-          <span aria-hidden="true">➕</span> {t('cellarVintageBeta.add', 'Add bottle')}
+          <Icon icon={Plus} size="sm" /> {t('cellarVintageBeta.add', 'Add bottle')}
         </button>
       )}
       {moreMenu('top')}
@@ -512,7 +514,7 @@ function CellarVintage() {
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
-          <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)}>✕</button>
+          <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)} aria-label={t('common.close', 'Close')}><Icon icon={X} size="sm" /></button>
         </div>
       )}
       {wineHeaderOn ? (
@@ -567,7 +569,7 @@ function CellarVintage() {
       {notice && (
         <div className="alert alert-success cellar-vintage-notice" role="status">
           <span>{notice}</span>
-          <button type="button" className="cellar-vintage-notice-close" aria-label={t('common.close', 'Close')} onClick={() => setNotice(null)}>✕</button>
+          <button type="button" className="cellar-vintage-notice-close" aria-label={t('common.close', 'Close')} onClick={() => setNotice(null)}><Icon icon={X} size="sm" /></button>
         </div>
       )}
       {drunkNotice && (
@@ -629,7 +631,7 @@ function CellarVintage() {
                         With none, it is the way in. */}
                     {canPhoto && !showsPhoto && (
                       <button type="button" className="btn btn-secondary btn-small cvb-add-photo" onClick={() => setPhotoOpen(true)}>
-                        <span aria-hidden="true">🖼️</span> {t('cellarVintageBeta.addPhotoShort', 'Add a photo')}
+                        <Icon icon={ImagePlus} size="sm" /> {t('cellarVintageBeta.addPhotoShort', 'Add a photo')}
                       </button>
                     )}
                   </div>
@@ -903,7 +905,7 @@ function CellarVintage() {
         <div className="bd-mobile-actions cvb-mobile-actions">
           {canDrink && (
             <button type="button" className="bd-mobile-action-btn bd-mobile-action-consume" onClick={() => setModal('drink')}>
-              <span aria-hidden="true">🍷</span> {t('cellarVintageBeta.drinkShort', 'Drink')}
+              <Icon icon={LogOut} size="lg" /> {t('cellarVintageBeta.drinkShort', 'Drink')}
             </button>
           )}
           {canEditVintage && (
@@ -1041,7 +1043,7 @@ function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
     <li>
       <Link to={`/cellars/${cellarId}/bottles/${bottle._id}`} state={cellarList ? { fromVintage: fromPath, cellarList } : { fromVintage: fromPath }} className="cvb-bottle">
         <span className="cvb-bottle-main">
-          <span className="cvb-bottle-slot"><span aria-hidden="true">📍</span> {slot}</span>
+          <span className="cvb-bottle-slot"><Icon icon={MapPin} size="sm" /> {slot}</span>
           {facts.length > 0 && <span className="cvb-bottle-facts">{facts.join(DOT)}</span>}
           {note && <span className="cvb-bottle-note">{note}</span>}
         </span>
@@ -1049,12 +1051,12 @@ function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
           <span className="cvb-bottle-badges">
             {open && (
               <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
-                🍷 {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(bottle), days: Math.max(0, daysLeft(bottle) ?? 0) })}
+                <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(bottle), days: Math.max(0, daysLeft(bottle) ?? 0) })}
               </span>
             )}
             {reserved && (
               <span className="reserved-badge" title={reservationSummary(bottle, t)}>
-                <span aria-hidden="true">🔖</span> {bottle.reservedUntil != null
+                <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                   ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                   : t('bottleCard.reserved')}
               </span>

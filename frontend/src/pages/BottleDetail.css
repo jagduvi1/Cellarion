@@ -82,11 +82,8 @@
   transition: background var(--transition-fast);
 }
 
-/* The icon in a fixed column, so the labels start at the same place:
-   a Lucide icon, or an emoji or text symbol such as ⚑, which differ in
-   width (the vintage page's menu still uses those). */
-.bd-overflow-item > .icon:first-child,
-.bd-overflow-item > span[aria-hidden="true"]:first-child {
+/* The icon in a fixed column, so the labels start at the same place. */
+.bd-overflow-item > .icon:first-child {
   flex: none;
   width: 1.25rem;
   text-align: center;
@@ -1506,7 +1503,7 @@
   gap: 0.5rem;
   font: var(--text-meta);
 }
-.bottle-journey-icon { font-size: 0.78rem; /* type-scale: exception: icon glyph */ opacity: 0.7; flex-shrink: 0; }
+.bottle-journey-icon { opacity: 0.7; flex-shrink: 0; }
 .bottle-journey-text { color: var(--color-text-secondary, #666); }
 .bottle-journey-date {
   margin-left: auto;
