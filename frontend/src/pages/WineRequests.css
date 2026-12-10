@@ -63,8 +63,7 @@
 }
 
 .request-type-badge {
-  font-size: 0.68rem;
-  font-weight: 600;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--color-text-muted);
@@ -76,7 +75,7 @@
 }
 
 .request-grapes {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0 0 0.5rem 0;
 }
@@ -84,8 +83,7 @@
 .status-badge {
   padding: 0.25rem 0.75rem;
   border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--text-badge);
   text-transform: uppercase;
 }
 
@@ -99,7 +97,7 @@
   padding: 1rem;
   background: var(--color-surface);
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   border: 1px solid var(--color-border);
 }
 
@@ -111,9 +109,8 @@
 }
 
 .label-optional {
-  font-weight: 400;
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85em;
 }
 
 .image-input-row {
@@ -134,7 +131,7 @@
 
 .image-or {
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font: var(--text-meta);
   flex-shrink: 0;
 }
 
@@ -167,7 +164,7 @@
   border: none;
   background: var(--color-danger-bg);
   color: var(--color-danger);
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   line-height: 1;
   cursor: pointer;
   display: flex;
@@ -186,7 +183,7 @@
   gap: 0.4rem;
   margin-top: 0.6rem;
   margin-bottom: 0;
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   line-height: 1.4;
 }
@@ -212,7 +209,7 @@
 /* More links and the back label */
 .field-hint {
   margin: 0 0 0.5rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 

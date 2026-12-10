@@ -30,13 +30,13 @@
 
 .curator-question-label {
   margin: 0 0 0.25rem;
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 .curator-question-more {
   margin: 1rem 0 0;
-  font-size: 0.9rem;
+  font: var(--text-ui);
 }
 
 /* ── The list ── */
@@ -46,12 +46,10 @@
 }
 
 .curator-questions-page h2 {
-  font-size: 1.15rem;
   margin: 1.5rem 0 0.75rem;
 }
 
 .curator-questions-page h3 {
-  font-size: 1rem;
   margin: 1.25rem 0 0.5rem;
   overflow-wrap: anywhere;
 }
@@ -78,5 +76,5 @@
 .curator-questions-open {
   display: inline-block;
   margin-top: 0.4rem;
-  font-size: 0.85rem;
+  font: var(--text-ui);
 }

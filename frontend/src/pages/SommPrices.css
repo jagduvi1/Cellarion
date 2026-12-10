@@ -2,16 +2,15 @@
    Only price-queue-specific overrides are defined here. */
 
 .sp-count {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0 0 1rem 0;
 }
 
 /* ── Last-price chip shown in the card header ── */
 .sp-last-price {
-  font-size: 0.82rem;
+  font: var(--text-ui);
   color: var(--color-text);
-  font-weight: 500;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -26,7 +25,7 @@
 
 .sp-bottle-count,
 .sp-requester-count {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.1);
   border: 1px solid var(--color-border);
@@ -43,7 +42,7 @@
 .sp-requester-note {
   margin: 0.5rem 0.9rem;
   padding: 0.5rem 0.75rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text);
   background: var(--color-surface-raised);
   border-left: 3px solid var(--color-primary, #9a1e2d);
@@ -61,7 +60,7 @@
   border-radius: var(--radius-sm);
   padding: 0.55rem 0.75rem;
   margin-bottom: 0.9rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
 
 .sp-previous-label {
@@ -84,7 +83,7 @@
 
 .sp-previous-converted {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font: var(--text-caption);
 }
 
 /* ── Inline form row ── */
@@ -106,14 +105,14 @@
 
 .sp-notes-field textarea {
   width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   resize: vertical;
   min-height: 2.5rem;
 }
 
 /* ── Skip button ── */
 .sp-skip-btn {
-  font-size: 0.8rem;
+  font: var(--text-ui);
   opacity: 0.7;
 }
 
@@ -132,14 +131,14 @@
 
 .sp-decline-box label {
   display: block;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   font-weight: 600;
   margin-bottom: 0.3rem;
 }
 
 .sp-decline-box textarea {
   width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   resize: vertical;
   min-height: 2.5rem;
 }

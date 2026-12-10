@@ -15,7 +15,6 @@
   "pages/ConnectAi.css": 6,
   "pages/ConnectAiAuthorize.css": 3,
   "pages/ConnectClaude.css": 3,
-  "pages/CuratorQuestion.css": 5,
   "pages/Developers.css": 1,
   "pages/Help.css": 7,
   "pages/LandingPage.css": 25,
@@ -25,10 +24,6 @@
   "pages/Recommendations.css": 7,
   "pages/Restock.css": 14,
   "pages/Settings.css": 29,
-  "pages/SommMaturity.css": 28,
-  "pages/SommPrices.css": 10,
   "pages/SupportPage.css": 11,
-  "pages/WineDrafts.css": 3,
-  "pages/WineRequests.css": 9,
   "pages/Wishlist.css": 14
 }
