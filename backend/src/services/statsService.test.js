@@ -121,10 +121,14 @@ describe('urgencyLadder bottle id (HA consume support)', () => {
 
   test('a price with no rate to the target currency is null, not 0', async () => {
     convertCurrency.mockImplementation(() => null);
-    const stats = await runOverview([
-      { cellar: 'c1', vintage: '2015', price: 300, currency: 'NOK', drinkFrom: 2016, drinkTo: 2020, wineDefinition: { _id: 'wd1' } },
-    ]);
-    convertCurrency.mockImplementation((amt) => amt);
+    let stats;
+    try {
+      stats = await runOverview([
+        { cellar: 'c1', vintage: '2015', price: 300, currency: 'NOK', drinkFrom: 2016, drinkTo: 2020, wineDefinition: { _id: 'wd1' } },
+      ]);
+    } finally {
+      convertCurrency.mockImplementation((amt) => amt);
+    }
     expect(stats.urgencyLadder[0].price).toBeNull();
   });
 });
