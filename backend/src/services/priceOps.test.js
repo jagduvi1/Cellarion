@@ -51,10 +51,11 @@ beforeEach(() => {
 });
 
 describe('isStalePrice', () => {
-  test('no snapshot is actionable; one within 90 days is not; one older is', () => {
+  test('no snapshot is actionable; one within a year is not; one older is', () => {
     expect(ops.isStalePrice(null, NOW)).toBe(true);
-    expect(ops.isStalePrice({ setAt: new Date(NOW - 89 * DAY) }, NOW)).toBe(false);
-    expect(ops.isStalePrice({ setAt: new Date(NOW - 91 * DAY) }, NOW)).toBe(true);
+    expect(ops.isStalePrice({ setAt: new Date(NOW - 100 * DAY) }, NOW)).toBe(false);
+    expect(ops.isStalePrice({ setAt: new Date(NOW - 364 * DAY) }, NOW)).toBe(false);
+    expect(ops.isStalePrice({ setAt: new Date(NOW - 366 * DAY) }, NOW)).toBe(true);
   });
 });
 
@@ -75,8 +76,8 @@ describe('actionablePriceRequests', () => {
 
   test('a fresh price removes the pair; a stale one keeps it with the latest snapshot attached; the queue sorts by requesters, then oldest first', async () => {
     WineVintagePrice.aggregate.mockResolvedValue([
-      { _id: { wineDefinition: 'w1', vintage: '2018' }, setAt: new Date(NOW - 10 * DAY), price: 40, currency: 'EUR', source: 'auction' },
-      { _id: { wineDefinition: 'w2', vintage: '2016' }, setAt: new Date(NOW - 100 * DAY), price: 55, currency: 'USD', source: null },
+      { _id: { wineDefinition: 'w1', vintage: '2018' }, setAt: new Date(NOW - 200 * DAY), price: 40, currency: 'EUR', source: 'auction' },
+      { _id: { wineDefinition: 'w2', vintage: '2016' }, setAt: new Date(NOW - 400 * DAY), price: 55, currency: 'USD', source: null },
     ]);
     const rows = await ops.actionablePriceRequests([
       req(1, '2018', 5),
@@ -85,8 +86,20 @@ describe('actionablePriceRequests', () => {
       req(4, '2017', 3, '2026-03-01'),
     ], { now: NOW });
     expect(rows.map((r) => r.request._id)).toEqual(['r4', 'r3', 'r2']);
-    expect(rows[2].latest).toEqual({ price: 55, currency: 'USD', setAt: new Date(NOW - 100 * DAY), source: null });
+    expect(rows[2].latest).toEqual({ price: 55, currency: 'USD', setAt: new Date(NOW - 400 * DAY), source: null });
     expect(rows[1].latest).toBeNull();
+  });
+
+  test('a wine with no price comes before a re-check, however many members asked for the re-check', async () => {
+    WineVintagePrice.aggregate.mockResolvedValue([
+      { _id: { wineDefinition: 'w2', vintage: '2016' }, setAt: new Date(NOW - 400 * DAY), price: 55, currency: 'USD', source: 'auction' },
+    ]);
+    const rows = await ops.actionablePriceRequests([
+      req(2, '2016', 6, '2026-01-01'),
+      req(3, '2019', 1, '2026-03-01'),
+      req(4, '2017', 2, '2026-02-01'),
+    ], { now: NOW });
+    expect(rows.map((r) => r.request._id)).toEqual(['r4', 'r3', 'r2']);
   });
 });
 

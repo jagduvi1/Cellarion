@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
  *
  * Multiple documents accumulate over time to form a price history.
  * The somm queue surfaces wine+vintage pairs whose latest snapshot is absent
- * or older than 3 months.
+ * or older than a year (services/priceOps PRICE_STALE_MS).
  */
 const wineVintagePriceSchema = new mongoose.Schema({
   wineDefinition: {

@@ -3081,7 +3081,7 @@
     },
     "prices": {
       "title": "Price Queue",
-      "subtitle": "Update market prices for vintages with no history or a price older than 3 months.",
+      "subtitle": "Update market prices for vintages with no history or a price older than a year.",
       "loadingQueue": "Loading queue…",
       "allUpToDate": "All prices are up to date. Great work!",
       "needsUpdate_one": "{{count}} wine needs a price update",
