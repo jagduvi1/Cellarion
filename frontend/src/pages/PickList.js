@@ -210,7 +210,7 @@ export default function PickList() {
 
       {renaming ? (
         <form className="pick-list-rename no-print" onSubmit={rename}>
-          <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} autoFocus aria-label={t('pickLists.nameLabel', 'Name')} />
+          <input className="input" type="text" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} autoFocus aria-label={t('pickLists.nameLabel', 'Name')} />
           <button type="submit" className="btn btn-primary btn-small" disabled={!newName.trim()}>{t('common.save', 'Save')}</button>
           <button type="button" className="btn btn-secondary btn-small" onClick={() => setRenaming(false)}>{t('common.cancel', 'Cancel')}</button>
         </form>

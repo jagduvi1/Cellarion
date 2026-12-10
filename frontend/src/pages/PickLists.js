@@ -87,6 +87,7 @@ export default function PickLists() {
         <label>
           <span>{t('pickLists.newName', 'Name of the new pick list')}</span>
           <input
+            className="input"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
