@@ -1935,7 +1935,6 @@
     "goToCellars": "Zu Kellern"
   },
   "room": {
-    "title": "3D-Raumansicht",
     "subtitle": "3D-Keller-Layout",
     "backToRacks": "Regale",
     "editMode": "Bearbeiten",

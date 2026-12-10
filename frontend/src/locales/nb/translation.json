@@ -2896,7 +2896,6 @@
     "goToCellars": "Gå til kjellerne"
   },
   "room": {
-    "title": "Romvisning",
     "subtitle": "Kjelleren i 3D",
     "backToRacks": "Reoler",
     "editMode": "Rediger",

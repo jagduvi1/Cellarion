@@ -741,7 +741,7 @@ export default function CellarRoom() {
         <CellarPageHeader
           backTo={`/cellars/${id}/racks`}
           backLabel={t('room.backToRacks', 'Racks')}
-          title={`${cellar?.name || '...'} — ${t('room.title', 'Room View')}`}
+          title={cellar?.name}
           loading={loading}
           subtitle={t('room.subtitle', '3D cellar layout')}
           actions={canEdit && (
@@ -770,7 +770,7 @@ export default function CellarRoom() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
               {backLabel(t('room.backToRacks', 'Racks'))}
             </Link>
-            <h1>{cellar?.name || '...'} — {t('room.title', 'Room View')}</h1>
+            <h1>{cellar?.name || '...'}</h1>
             <span className="room-mode-badge edit">{t('room.editMode', 'Edit')}</span>
           </div>
 
