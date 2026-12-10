@@ -1,11 +1,14 @@
 name: Weblate auto-merge
 
 # Translations arrive as pull requests from the Weblate bot's fork. Nothing in
-# them is code: only frontend/src/locales/<lang>/translation.json for languages
-# other than English, and the frontend test suite already polices everything
-# that can go wrong inside one — a key that no longer exists in `en`, an empty
-# string, a placeholder that drifted, a broken plural family
-# (frontend/src/locales/translation.test.js). So a translator's finished work
+# them is code: only the locale files of languages other than English —
+# frontend/src/locales/<lang>/translation.json (the app), and
+# backend/src/locales/<lang>/server.json (texts the server writes, such as
+# notifications) and regions.json (region names) — and the test suites
+# already police what can go wrong inside one: a key that no longer exists in
+# `en`, an empty string, a placeholder that drifted, a broken plural family
+# (frontend/src/locales/translation.test.js, backend/src/utils/serverI18n.test.js,
+# backend/src/locales/regionNames.test.js). So a translator's finished work
 # was waiting on a person only to click Merge, and in August the first
 # external contribution sat for four days. This removes the click — but only
 # for translators we already know. The tests cannot tell a translation from
@@ -16,7 +19,7 @@ name: Weblate auto-merge
 #   1. The PR is authored by the Weblate bot AND comes from its own fork — a
 #      human who names a branch "weblate" does not qualify.
 #   2. Every changed file is a non-English locale file. Anything else — code,
-#      en/translation.json, a workflow, the trusted list — leaves the PR for a
+#      an English file, a workflow, the trusted list — leaves the PR for a
 #      person.
 #   3. No file loses more than 500 lines. A translation batch adds and edits;
 #      a Weblate rebase gone wrong ("Reset and reapply", 2026-07-23) rewrites
@@ -104,7 +107,7 @@ jobs:
           echo "changed files (additions / deletions):"
           awk -F'\t' '{ printf "  %s  +%s -%s\n", $1, $2, $3 }' files.tsv
 
-          outside=$(awk -F'\t' '$1 !~ /^frontend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/translation\.json$/ || $1 ~ /\/locales\/en\//' files.tsv || true)
+          outside=$(awk -F'\t' '($1 !~ /^frontend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/translation\.json$/ && $1 !~ /^backend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/(server|regions)\.json$/) || $1 ~ /\/locales\/en\//' files.tsv || true)
           rewrite=$(awk -F'\t' '$3 > 500' files.tsv || true)
 
           if [ ! -s files.tsv ]; then
@@ -138,7 +141,6 @@ jobs:
           # since the fork point are not the translator's doing.
           merge_base=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE_SHA}...${HEAD_SHA}" --jq .merge_base_commit.sha)
           mkdir -p snap
-          raw frontend/src/locales/en/translation.json "$merge_base" > snap/en.json
           raw .github/weblate-trusted-translators.txt "$BASE_SHA" > snap/trusted.txt
           gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/commits" \
             --jq '.[] | "\(.commit.author.email)\t\(.commit.author.name)"' > snap/authors.tsv
@@ -146,6 +148,10 @@ jobs:
           cut -f1 files.tsv | while read -r path; do
             i=$((i+1))
             printf '%s\n' "$path" > "snap/$i.path"
+            # Each locale file is checked against the English file it translates:
+            # the same path with `en` as the language directory.
+            en_path=$(printf '%s\n' "$path" | sed -E 's#/locales/[^/]+/#/locales/en/#')
+            raw "$en_path" "$merge_base" > "snap/$i.en.json" 2>/dev/null || echo '{}' > "snap/$i.en.json"
             # A new language has no file at the merge base.
             raw "$path" "$merge_base" > "snap/$i.base.json" 2>/dev/null || echo '{}' > "snap/$i.base.json"
             raw "$path" "$HEAD_SHA" > "snap/$i.head.json"
@@ -168,12 +174,12 @@ jobs:
           const TAG = /<\/?[a-z][a-z0-9]*/gi;
           const tokens = (s, re) => (s.match(re) || []).map((t) => t.toLowerCase());
 
-          const en = flat(JSON.parse(read('en.json')));
           const files = fs.readdirSync('snap').filter((f) => f.endsWith('.path')).map((f) => f.slice(0, -5));
           let changed = 0;
           const flagged = [];
           for (const n of files) {
             const path = read(`${n}.path`).trim();
+            const en = flat(JSON.parse(read(`${n}.en.json`)));
             const base = flat(JSON.parse(read(`${n}.base.json`)));
             const head = flat(JSON.parse(read(`${n}.head.json`)));
             for (const [key, value] of Object.entries(head)) {
@@ -207,7 +213,7 @@ jobs:
             ok = 'no';
             reason = `${flagged.length} changed string(s) look out of place for a translation`;
             body = `These strings carry something their English original does not. Read them before merging:\n\n| File | Key | Why | Text |\n|---|---|---|---|\n` +
-              flagged.slice(0, 30).map((f) => `| ${f.path.split('/').slice(-2, -1)} | \`${f.key}\` | ${f.why.join('; ')} | ${md(f.value)} |`).join('\n') +
+              flagged.slice(0, 30).map((f) => `| ${f.path.split('/').slice(-2).join('/')} | \`${f.key}\` | ${f.why.join('; ')} | ${md(f.value)} |`).join('\n') +
               (flagged.length > 30 ? `\n\n…and ${flagged.length - 30} more.` : '');
           } else if (untrusted.size) {
             ok = 'no';
