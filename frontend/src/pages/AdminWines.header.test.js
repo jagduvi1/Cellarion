@@ -59,6 +59,9 @@ test('the wrap rules live on the modifiers, the shared header rules stay as they
   expect(rule('.page-header--wrap')).toMatch(/flex-wrap:\s*wrap/);
   const actions = rule('.page-header .header-actions--wrap');
   expect(actions).toMatch(/flex-wrap:\s*wrap/);
+  // flex-basis auto (not 0) so the box keeps its real width and moves to its own
+  // line below the title when the buttons don't fit — min-width: 0 lets it shrink.
+  expect(actions).toMatch(/flex:\s*1 1 auto/);
   expect(actions).toMatch(/min-width:\s*0/);
   // Shared rules untouched: no wrap on the plain header/actions used by other pages.
   expect(rule('.page-header')).not.toMatch(/flex-wrap/);

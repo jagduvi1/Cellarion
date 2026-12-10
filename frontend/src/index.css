@@ -389,9 +389,10 @@ a:hover {
   flex-shrink: 0;
 }
 
-/* Pages with many actions (the admin wine library) opt into wrapping: the header
-   drops its actions below the title when they don't fit, and the actions box is
-   allowed to shrink so its own flex-wrap engages instead of clipping buttons. */
+/* Pages with many actions (the admin wine library) opt in: when the actions box
+   does not fit beside the title, the header wraps and the box gets its own line
+   below the title (flex-basis auto keeps its real width, min-width: 0 lets it
+   shrink, and its own flex-wrap then wraps the buttons instead of clipping). */
 .page-header--wrap {
   flex-wrap: wrap;
 }
@@ -399,7 +400,7 @@ a:hover {
 .page-header .header-actions--wrap {
   flex-wrap: wrap;
   justify-content: flex-end;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -540,7 +541,7 @@ a:hover {
     flex-direction: row;
   }
 
-  /* Wrapped action rows align left once the header stacks on a phone. */
+  /* When the wrapped actions sit on their own line below the title, align them left. */
   .page-header .header-actions--wrap {
     justify-content: flex-start;
   }
