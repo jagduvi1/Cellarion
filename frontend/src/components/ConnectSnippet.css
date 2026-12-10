@@ -20,7 +20,8 @@
   padding: 0.85rem 1rem;
   padding-right: 5.5rem;
   margin: 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
+  font-family: var(--font-mono);
   line-height: 1.5;
   color: var(--color-text);
   white-space: pre;

@@ -2,10 +2,10 @@
    container, sections, snippet, footer) and adds only what that page lacks. */
 
 .connect-claude-eyebrow {
-  font-size: 0.8rem;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   margin-bottom: 0.4rem;
 }
 
@@ -64,7 +64,7 @@
   border-radius: 50%;
   background: var(--color-primary);
   color: var(--color-bg);
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -72,8 +72,6 @@
 
 .connect-claude-step h3,
 .connect-claude-faq h3 {
-  font-family: var(--font-heading);
-  font-size: 1.05rem;
   color: var(--color-text);
   margin-bottom: 0.35rem;
 }

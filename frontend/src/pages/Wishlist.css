@@ -26,7 +26,7 @@
   border: none;
   border-right: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font: var(--text-ui);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -62,7 +62,7 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.875rem;
+  font-size: var(--font-size-300);
   min-height: 40px;
 }
 
@@ -78,14 +78,14 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.85rem;
+  font-size: var(--font-size-300);
   min-height: 40px;
   cursor: pointer;
 }
 
 /* ── Count ── */
 .wishlist-count {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin-bottom: 0.5rem;
 }
@@ -113,7 +113,7 @@
 
 .wishlist-empty p {
   margin: 0;
-  font-size: 1rem;
+  font: var(--text-body);
 }
 
 /* ── List ── */
@@ -189,8 +189,8 @@
 
 .wishlist-item-name {
   margin: 0;
-  font-family: var(--font-body);  /* a wine name in a card */
-  font-size: 0.95rem;
+  font: var(--text-body);  /* a wine name in a card */
+  font-weight: 600;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -199,31 +199,30 @@
 
 .wishlist-item-producer {
   margin: 0 0 0.25rem;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 .wishlist-item-vintage {
-  font-size: 0.78rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   font-style: italic;
 }
 
 .wishlist-item-notes {
   margin: 0.35rem 0 0;
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-height: 1.4;
 }
 
 .wishlist-item-shop-link {
   display: inline-block;
   margin-top: 0.35rem;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   color: var(--color-primary);
   overflow-wrap: anywhere;
 }
@@ -231,9 +230,8 @@
 .wishlist-item-bought-date {
   display: inline-block;
   margin-top: 0.25rem;
-  font-size: 0.75rem;
+  font: var(--text-badge);
   color: var(--color-success);
-  font-weight: 600;
 }
 
 /* "Add to cellar" — under the item's details, so the actions column keeps
@@ -250,8 +248,7 @@
   flex-shrink: 0;
   padding: 0.1rem 0.45rem;
   border-radius: 10px;
-  font-size: 0.65rem;
-  font-weight: 700;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -295,7 +292,7 @@
 }
 
 .wishlist-page-info {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 

@@ -14,7 +14,7 @@
   padding: 0.6rem 1.25rem;
   border: none;
   background: none;
-  font-size: 0.95rem;
+  font: var(--text-ui);
   color: var(--color-text-secondary, #666);
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -91,7 +91,8 @@
 }
 
 .rec-card__name {
-  font-size: 1rem;
+  font: var(--text-body);
+  font-weight: 600;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -100,7 +101,7 @@
 
 .rec-card__producer,
 .rec-card__appellation {
-  font-size: 0.825rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary, #888);
 }
 
@@ -108,7 +109,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary, #888);
   margin-bottom: 0.5rem;
 }
@@ -128,11 +129,10 @@
 }
 
 .rec-card__note {
+  font: var(--text-meta);
   font-style: italic;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
   margin: 0.5rem 0;
-  line-height: 1.4;
 }
 
 .rec-card__actions {
@@ -142,9 +142,8 @@
 }
 
 .rec-card__badge {
-  font-size: 0.8rem;
+  font: var(--text-badge);
   color: var(--color-success, #2D7A45);
-  font-weight: 600;
 }
 
 .rec-card__status {
@@ -152,10 +151,9 @@
 }
 
 .rec-status {
-  font-size: 0.8rem;
+  font: var(--text-badge);
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-weight: 500;
 }
 
 .rec-status--pending {

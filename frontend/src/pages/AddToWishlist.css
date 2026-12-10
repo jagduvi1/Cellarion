@@ -12,7 +12,5 @@
 
 .add-wishlist-header h1 {
   margin: 0.25rem 0 0;
-  font-size: 1.5rem;
   color: var(--color-text);
-  font-family: var(--font-heading);
 }

@@ -51,7 +51,7 @@
   color: var(--color-text-muted);
   padding: 0.3rem 0.7rem;
   border-radius: 6px;
-  font-size: 0.78rem;
+  font: var(--text-ui);
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
 }
@@ -67,7 +67,7 @@
 }
 
 .cellar-chat__usage {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -92,7 +92,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font: var(--text-ui);
   cursor: pointer;
   transition: border-color var(--transition-fast);
 }
@@ -123,7 +123,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.75rem;
-  font-size: 0.82rem;
+  font: var(--text-ui);
   color: var(--color-text);
   cursor: pointer;
   transition: background var(--transition-fast);
@@ -166,10 +166,10 @@
 }
 
 .cellar-chat__starters-title {
-  font-size: 0.85rem;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 
 .cellar-chat__starters-categories {
@@ -190,7 +190,7 @@
   color: var(--color-text-secondary);
   padding: 0.4rem 0.9rem;
   border-radius: 20px;
-  font-size: 0.82rem;
+  font: var(--text-ui);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
@@ -215,7 +215,7 @@
   color: var(--color-text-muted);
   padding: 0.4rem 0.75rem;
   border-radius: 6px;
-  font-size: 0.8rem;
+  font: var(--text-meta);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s, color 0.15s;
@@ -227,7 +227,7 @@
 }
 
 .cellar-chat__tip {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-input-placeholder);
   line-height: 1.6;
   border-left: 2px solid var(--color-border);
@@ -242,13 +242,13 @@
 .cellar-chat__tip em {
   color: var(--color-text-muted);
   font-style: normal;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 /* ── Pointer to Cellarion in Claude (under the tips, and at the limit) ── */
 
 .cellar-chat__claude-hint {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.6;
   background: var(--color-surface-raised);
@@ -291,8 +291,8 @@
   max-width: 85%;
   padding: 0.7rem 1rem;
   border-radius: 12px;
+  font: var(--text-body);
   line-height: 1.6;
-  font-size: 0.92rem;
 }
 
 .cellar-chat__msg--user .cellar-chat__bubble {
@@ -362,8 +362,8 @@
   background: rgba(var(--color-primary-rgb), 0.08);
   padding: 0.1em 0.35em;
   border-radius: 4px;
-  font-size: 0.88em;
-  font-family: monospace;
+  font-family: var(--font-mono);
+  font-size: 0.875em; /* type-scale: exception: inline code, sized to the text around it */
 }
 
 .cellar-chat__msg--assistant .cellar-chat__bubble blockquote {
@@ -378,15 +378,14 @@
 .cellar-chat__msg--assistant .cellar-chat__bubble h3,
 .cellar-chat__msg--assistant .cellar-chat__bubble h4 {
   margin: 0.6em 0 0.3em;
-  font-weight: 600;
+  font: var(--text-title);
   color: var(--color-text);
-  line-height: 1.3;
 }
 
-.cellar-chat__msg--assistant .cellar-chat__bubble h1 { font-size: 1.1em; }
-.cellar-chat__msg--assistant .cellar-chat__bubble h2 { font-size: 1.05em; }
-.cellar-chat__msg--assistant .cellar-chat__bubble h3 { font-size: 1em; }
-.cellar-chat__msg--assistant .cellar-chat__bubble h4 { font-size: 0.95em; }
+.cellar-chat__msg--assistant .cellar-chat__bubble h3,
+.cellar-chat__msg--assistant .cellar-chat__bubble h4 {
+  font-size: var(--font-size-300);
+}
 
 .cellar-chat__msg--assistant .cellar-chat__bubble hr {
   border: none;
@@ -400,7 +399,7 @@
   display: flex;
   align-items: baseline;
   gap: 0.4rem;
-  font-size: 0.73rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   max-width: 85%;
   padding: 0 0.25rem;
@@ -410,9 +409,9 @@
 .cellar-chat__expanded-query-label {
   flex-shrink: 0;
   color: var(--color-input-placeholder);
-  font-size: 0.7rem;
+  font: var(--text-label);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
 .cellar-chat__expanded-query-text {
@@ -438,7 +437,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 0.5rem 0.75rem;
-  font-size: 0.78rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   min-width: 140px;
   max-width: 200px;
@@ -469,7 +468,7 @@ a.cellar-chat__wine-card:hover {
 
 .cellar-chat__wine-card-meta {
   color: var(--color-text-muted);
-  font-size: 0.73rem;
+  font: var(--text-caption);
 }
 
 .cellar-chat__wine-card-arrow {
@@ -477,7 +476,7 @@ a.cellar-chat__wine-card:hover {
   right: 0.5rem;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   color: var(--color-text-muted);
   font-weight: 600;
 }
@@ -500,7 +499,7 @@ a.cellar-chat__wine-card:hover {
   color: var(--color-text);
   border-radius: var(--radius-md);
   padding: 0.65rem 1rem;
-  font-size: 0.92rem;
+  font-size: var(--font-size-300);
   resize: none;
   line-height: 1.5;
   min-height: 44px;
@@ -524,8 +523,8 @@ a.cellar-chat__wine-card:hover {
   border: none;
   border-radius: var(--radius-md);
   padding: 0 1.1rem;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
+  font-weight: 600;
   cursor: pointer;
   align-self: flex-end;
   height: 44px;
@@ -543,7 +542,7 @@ a.cellar-chat__wine-card:hover {
 }
 
 .cellar-chat__error {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-danger);
   margin-top: 0.35rem;
   padding-left: 0.25rem;
