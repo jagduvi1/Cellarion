@@ -8,6 +8,7 @@ import { CONSUMED_LABEL_KEYS } from '../BottleJourney';
 import './LotHistory.css';
 import { formatVintage } from '../../utils/vintage';
 import { formatDate } from '../../utils/appLocale';
+import { DOT } from '../../utils/dot';
 
 const REASON_ICONS = { drank: '\u{1F377}', gifted: '\u{1F381}', sold: '\u{1F4B0}', other: '\u{1F4E6}' };
 
@@ -84,7 +85,7 @@ function LotCounts({ lot }) {
       <span>{t('lotHistory.remaining', '{{count}} in your cellar', { count: remaining })}</span>
       {consumed > 0 && (
         <>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">{DOT}</span>
           <span>{t('lotHistory.consumed', '{{count}} drunk', { count: consumed })}</span>
         </>
       )}

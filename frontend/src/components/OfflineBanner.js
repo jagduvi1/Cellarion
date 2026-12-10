@@ -7,6 +7,7 @@ import { getQueueStatus, subscribeQueueStatus } from '../utils/offlineQueue';
 import OfflineAttentionModal from './OfflineAttentionModal';
 import './AnnouncementBanner.css';
 import { formatDateTime } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 function formatSavedAt(iso) {
   const d = new Date(iso);
@@ -68,11 +69,11 @@ export default function OfflineBanner() {
         <span aria-hidden="true">{offline ? '📴' : '🔄'}</span>
         <span>
           {copyText}
-          {copyText && (queue.pending > 0 || queue.attention > 0) ? ' · ' : ''}
+          {copyText && (queue.pending > 0 || queue.attention > 0) ? DOT : ''}
           {queue.pending > 0 && (queue.syncing
             ? t('offline.syncing', { count: queue.pending })
             : t('offline.pending', { count: queue.pending }))}
-          {queue.pending > 0 && queue.attention > 0 ? ' · ' : ''}
+          {queue.pending > 0 && queue.attention > 0 ? DOT : ''}
           {queue.attention > 0 && t('offline.attention', { count: queue.attention })}
         </span>
         {queue.attention > 0 && (
