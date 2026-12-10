@@ -33,3 +33,17 @@ test('while the lights follow, a chip is a button for its zone, pressed while it
   fireEvent.click(drinkSoon);
   expect(toggle).toHaveBeenCalledWith('Drink soon');
 });
+
+test('a zone halo behind a bottle lying across follows its body and neck, not a disc', () => {
+  const fridge = {
+    _id: 'r2', name: 'Fridge', type: 'cabinet', rows: 2, cols: 5, slots: [],
+    typeConfig: { twoDeep: false, shelfSideways: ['front', ''] },
+    zones: [{ name: 'White', color: '#C9B037', positions: [1, 2] }],
+  };
+  const { container } = render(<RackRenderer rack={fridge} canEdit onSlotClick={() => {}} />);
+  const halos = [...container.querySelectorAll('[fill="#C9B037"][opacity="0.3"]')];
+  expect(halos.map((h) => h.tagName)).toEqual(['g', 'circle']);
+  const [body, neck] = halos[0].querySelectorAll('rect');
+  expect(Number(body.getAttribute('height'))).toBeLessThan(Number(body.getAttribute('width')));
+  expect(Number(neck.getAttribute('height'))).toBeLessThan(Number(body.getAttribute('height')));
+});
