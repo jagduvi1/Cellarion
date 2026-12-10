@@ -6,13 +6,12 @@
 
 .admin-mods__header h1 {
   margin: 0 0 0.4rem;
-  font-size: 1.6rem;
 }
 
 .admin-mods__intro {
+  font: var(--text-body);
   margin: 0 0 1.5rem;
   color: var(--color-text-secondary);
-  font-size: 0.95rem;
   line-height: 1.55;
 }
 
@@ -21,8 +20,8 @@
 }
 
 .admin-mods__section-title {
+  font: var(--text-title);
   margin: 0 0 0.75rem;
-  font-size: 1rem;
   font-weight: 600;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -31,8 +30,8 @@
 
 .admin-mods__loading,
 .admin-mods__empty {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.9rem;
   padding: 0.75rem 0;
 }
 
@@ -95,7 +94,7 @@
 }
 
 .admin-mods__email {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -108,7 +107,7 @@
 }
 
 .admin-mods__role-badge {
-  font-size: 0.68rem;
+  font: var(--text-badge);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -138,7 +137,7 @@
 }
 
 .admin-mods__self-label {
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   font-style: italic;
 }

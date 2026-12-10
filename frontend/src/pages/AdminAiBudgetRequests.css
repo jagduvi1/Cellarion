@@ -6,12 +6,11 @@
 
 .admin-ai-budget h1 {
   margin: 0 0 8px;
-  font-size: 1.6rem;
 }
 
 .aabr-intro {
+  font: var(--text-meta);
   margin: 0 0 20px;
-  font-size: 0.9rem;
   color: var(--color-text-secondary);
 }
 
@@ -24,11 +23,11 @@
 }
 
 .aabr-tabs button {
+  font: var(--text-ui);
   background: none;
   border: none;
   padding: 7px 14px;
   cursor: pointer;
-  font-size: 0.875rem;
   color: var(--color-text-secondary);
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
@@ -42,14 +41,14 @@
 }
 
 .aabr-count {
+  font: var(--text-meta);
   margin-left: auto;
-  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
 .aabr-msg,
 .aabr-error {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
@@ -79,18 +78,18 @@
 }
 
 .aabr-user {
-  font-size: 0.9rem;
+  font: var(--text-ui);
   font-weight: 600;
 }
 
 .aabr-date {
+  font: var(--text-caption);
   margin-left: auto;
-  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
 .aabr-badge {
-  font-size: 0.68rem;
+  font: var(--text-badge);
   padding: 2px 7px;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -101,13 +100,13 @@
 .aabr-badge.status-denied { background: var(--color-surface-hover); color: var(--color-text-muted); }
 
 .aabr-reason {
+  font: var(--text-body);
   margin: 4px 0;
-  font-size: 0.875rem;
 }
 
 .aabr-meta {
+  font: var(--text-caption);
   margin: 2px 0 6px;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
 
@@ -120,36 +119,36 @@
 }
 
 .aabr-decide label {
+  font: var(--text-label);
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 0.75rem;
   color: var(--color-text-secondary);
 }
 
 .aabr-decide input {
+  font: var(--text-body);
   width: 110px;
   padding: 5px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 0.875rem;
 }
 
 .aabr-decision {
+  font: var(--text-meta);
   margin: 6px 0 0;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 
 .aabr-pagination {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 14px;
-  font-size: 0.85rem;
 }
 
 .aabr-pagination button {

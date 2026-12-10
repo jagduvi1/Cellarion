@@ -15,8 +15,6 @@
 }
 
 .blog-editor-header h1 {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.6rem;
   margin: 0;
 }
 
@@ -34,10 +32,9 @@
 
 /* ── Title input ── */
 .blog-editor-title-input {
+  font: var(--text-h1);
   width: 100%;
   padding: 0.75rem;
-  font-family: 'Playfair Display', serif;
-  font-size: 1.6rem;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-surface);
@@ -64,6 +61,7 @@
 }
 
 .blog-editor-toolbar button {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -74,7 +72,6 @@
   background: transparent;
   color: var(--color-text);
   cursor: pointer;
-  font-size: 0.85rem;
   transition: background 0.15s;
 }
 
@@ -109,11 +106,11 @@
 }
 
 .blog-editor-source {
+  font: var(--text-meta);
+  font-family: var(--font-mono);
   width: 100%;
   min-height: 400px;
   padding: 1rem;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 0.88rem;
   line-height: 1.5;
   color: var(--color-text);
   background: var(--color-surface);
@@ -128,7 +125,7 @@
 .blog-editor-content .tiptap {
   padding: 1rem;
   min-height: 400px;
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: mirrors the article on the blog page */
   line-height: 1.7;
   color: var(--color-text);
   outline: none;
@@ -144,14 +141,14 @@
 }
 
 .blog-editor-content .tiptap h2 {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.5rem;
+  font-family: var(--font-heading);
+  font-size: 1.5rem; /* type-scale: exception: mirrors the article on the blog page */
   margin: 1.5rem 0 0.5rem;
 }
 
 .blog-editor-content .tiptap h3 {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.25rem;
+  font-family: var(--font-heading);
+  font-size: 1.25rem; /* type-scale: exception: mirrors the article on the blog page */
   margin: 1.25rem 0 0.5rem;
 }
 
@@ -198,22 +195,22 @@
 }
 
 .blog-editor-field label {
+  font: var(--text-ui);
   display: block;
   font-weight: 500;
-  font-size: 0.85rem;
   margin-bottom: 0.35rem;
   color: var(--color-text-secondary);
 }
 
 .blog-editor-field input,
 .blog-editor-field textarea {
+  font: var(--text-body);
   width: 100%;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--color-border);
   border-radius: 6px;
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.9rem;
   box-sizing: border-box;
 }
 
@@ -242,9 +239,9 @@
 }
 
 .blog-editor-seo summary {
+  font: var(--text-ui);
   cursor: pointer;
   font-weight: 500;
-  font-size: 0.9rem;
   color: var(--color-text-secondary);
 }
 
@@ -253,16 +250,16 @@
 }
 
 .blog-editor-charcount {
+  font: var(--text-caption);
   display: block;
   text-align: right;
-  font-size: 0.75rem;
   color: var(--color-text-secondary);
   margin-top: 0.2rem;
 }
 
 .blog-editor-hint {
+  font: var(--text-caption);
   display: block;
-  font-size: 0.75rem;
   color: var(--color-text-secondary);
   margin-top: 0.3rem;
   line-height: 1.4;

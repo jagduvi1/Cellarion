@@ -6,12 +6,11 @@
 
 .admin-moderation-reports h1 {
   margin: 0 0 8px;
-  font-size: 1.6rem;
 }
 
 .amr-intro {
+  font: var(--text-meta);
   margin: 0 0 20px;
-  font-size: 0.9rem;
   color: var(--color-text-secondary);
   max-width: 720px;
 }
@@ -32,11 +31,11 @@
 }
 
 .amr-tabs button {
+  font: var(--text-ui);
   background: none;
   border: none;
   padding: 7px 14px;
   cursor: pointer;
-  font-size: 0.875rem;
   color: var(--color-text-secondary);
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
@@ -50,7 +49,7 @@
 }
 
 .amr-count {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
@@ -78,10 +77,10 @@
 
 .amr-msg,
 .amr-placeholder {
+  font: var(--text-meta);
   padding: 24px;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
 }
 
 .amr-item {
@@ -108,7 +107,7 @@
 }
 
 .amr-item-preview {
-  font-size: 0.875rem;
+  font: var(--text-ui);
   font-weight: 600;
   margin-bottom: 4px;
   overflow: hidden;
@@ -117,14 +116,14 @@
 }
 
 .amr-item-meta {
+  font: var(--text-caption);
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
   color: var(--color-text-muted);
 }
 
 .amr-badge {
-  font-size: 0.68rem;
+  font: var(--text-badge);
   padding: 2px 7px;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -143,13 +142,13 @@
 .amr-badge.status-dismissed { background: var(--color-surface-hover); color: var(--color-text-muted); }
 
 .amr-pagination {
+  font: var(--text-ui);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 12px;
   border-top: 1px solid var(--color-border);
-  font-size: 0.85rem;
 }
 
 .amr-pagination button {
@@ -181,8 +180,9 @@
 }
 
 .amr-detail-header h2 {
+  font: var(--text-title);
+  font-family: var(--font-heading);
   margin: 0;
-  font-size: 1.1rem;
 }
 
 .amr-detail-badges {
@@ -192,9 +192,9 @@
 }
 
 .amr-detail-meta {
+  font: var(--text-caption);
   display: flex;
   gap: 16px;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
   margin-bottom: 16px;
   flex-wrap: wrap;
@@ -206,36 +206,36 @@
 
 .amr-section h4,
 .amr-actions h4 {
+  font: var(--text-label);
   margin: 0 0 6px;
-  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
 }
 
 .amr-content-preview {
+  font: var(--text-body);
   margin: 0 0 8px;
-  font-size: 0.9rem;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .amr-content-removed {
+  font: var(--text-meta);
   margin: 0 0 8px;
-  font-size: 0.9rem;
   font-style: italic;
   color: var(--color-text-muted);
 }
 
 .amr-content-author {
+  font: var(--text-meta);
   margin: 0 0 8px;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 
 .amr-thread-link {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-accent);
   text-decoration: none;
 }
@@ -257,11 +257,11 @@
 }
 
 .amr-ban-row {
+  font: var(--text-meta);
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 0.85rem;
 }
 
 .amr-ban-row label {
@@ -269,28 +269,28 @@
 }
 
 .amr-ban-row select {
+  font: var(--text-body);
   padding: 5px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.85rem;
 }
 
 .amr-resolved-info {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 8px 0 0;
 }
 
 .amr-error {
+  font: var(--text-meta);
   color: var(--color-danger);
-  font-size: 0.85rem;
   margin: 8px 0 0;
 }
 
 .amr-success {
+  font: var(--text-meta);
   color: var(--color-success);
-  font-size: 0.85rem;
   margin: 8px 0 0;
 }

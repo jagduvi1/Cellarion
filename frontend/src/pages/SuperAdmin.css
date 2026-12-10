@@ -27,10 +27,10 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 .sa-root {
+  font: var(--text-meta);
   background: var(--sa-bg);
   color: var(--sa-text);
   font-family: var(--sa-font);
-  font-size: 13px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -50,8 +50,9 @@
 }
 
 .sa-topbar-title {
-  font-size: 14px;
-  font-weight: bold;
+  font: var(--text-ui);
+  font-family: var(--sa-font);
+  font-weight: 600;
   color: var(--sa-accent);
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -59,9 +60,10 @@
 }
 
 .sa-topbar-title span {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   color: var(--sa-text-dim);
   font-weight: normal;
-  font-size: 11px;
   margin-left: 8px;
   letter-spacing: 0;
 }
@@ -76,7 +78,8 @@
 }
 
 .sa-topbar-meta {
-  font-size: 11px;
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   color: var(--sa-text-dim);
   display: flex;
   align-items: center;
@@ -84,11 +87,11 @@
 }
 
 .sa-btn {
+  font: var(--text-ui);
   background: var(--sa-surface2);
   border: 1px solid var(--sa-border);
   color: var(--sa-text);
   font-family: var(--sa-font);
-  font-size: 11px;
   padding: 4px 12px;
   cursor: pointer;
   border-radius: var(--sa-radius);
@@ -107,12 +110,12 @@
 }
 
 .sa-tab {
+  font: var(--text-caption);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--sa-text-dim);
   font-family: var(--sa-font);
-  font-size: 12px;
   padding: 10px 16px;
   cursor: pointer;
   letter-spacing: 1px;
@@ -145,7 +148,8 @@
 }
 
 .sa-metric-label {
-  font-size: 10px;
+  font: var(--text-label);
+  font-family: var(--sa-font);
   color: var(--sa-text-dim);
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -153,14 +157,15 @@
 }
 
 .sa-metric-value {
-  font-size: 28px;
-  font-weight: bold;
+  font: var(--text-h2);
+  font-family: var(--sa-font);
   color: var(--sa-accent);
   line-height: 1;
 }
 
 .sa-metric-sub {
-  font-size: 10px;
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   color: var(--sa-text-dim);
   margin-top: 4px;
 }
@@ -188,9 +193,10 @@
 }
 
 .sa-panel-header {
+  font: var(--text-label);
+  font-family: var(--sa-font);
   padding: 10px 14px;
   border-bottom: 1px solid var(--sa-border);
-  font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--sa-text-dim);
@@ -214,8 +220,8 @@
 }
 .sa-kv-row:last-child { border-bottom: none; }
 
-.sa-kv-key { color: var(--sa-text-dim); font-size: 11px; }
-.sa-kv-val { color: var(--sa-text); font-size: 12px; text-align: right; }
+.sa-kv-key { font: var(--text-label); font-family: var(--sa-font); color: var(--sa-text-dim); }
+.sa-kv-val { font: var(--text-caption); font-family: var(--sa-font); color: var(--sa-text); text-align: right; }
 .sa-kv-val.accent { color: var(--sa-accent); }
 .sa-kv-val.warn { color: var(--sa-warn); }
 .sa-kv-val.danger { color: var(--sa-danger); }
@@ -251,21 +257,23 @@
 .sa-service-dot.off { background: var(--sa-muted); }
 
 .sa-service-name {
-  font-size: 11px;
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   color: var(--sa-text-dim);
   letter-spacing: 1px;
   text-transform: uppercase;
   margin-bottom: 3px;
 }
-.sa-service-status { font-size: 12px; color: var(--sa-text); }
-.sa-service-latency { font-size: 10px; color: var(--sa-text-dim); margin-top: 2px; }
+.sa-service-status { font: var(--text-badge); font-family: var(--sa-font); color: var(--sa-text); }
+.sa-service-latency { font: var(--text-caption); font-family: var(--sa-font); color: var(--sa-text-dim); margin-top: 2px; }
 
 /* ── Progress bars ── */
 .sa-bar-wrap { margin: 4px 0; }
 .sa-bar-label {
+  font: var(--text-label);
+  font-family: var(--sa-font);
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
   color: var(--sa-text-dim);
   margin-bottom: 3px;
 }
@@ -288,15 +296,17 @@
 .sa-table-wrap { overflow-x: auto; }
 
 .sa-table {
+  font: var(--text-meta);
+  font-family: var(--sa-font);
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
 }
 
 .sa-table th {
+  font: var(--text-label);
+  font-family: var(--sa-font);
   text-align: left;
   padding: 6px 10px;
-  font-size: 10px;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--sa-text-dim);
@@ -314,17 +324,17 @@
 .sa-table tr:last-child td { border-bottom: none; }
 .sa-table tr:hover td { background: var(--sa-surface2); }
 
-.sa-table td.mono { font-family: var(--sa-font); color: var(--sa-text-dim); font-size: 10px; }
+.sa-table td.mono { font: var(--text-meta); font-family: var(--sa-font); color: var(--sa-text-dim); }
 
 /* ── Badges ── */
 .sa-badge {
+  font: var(--text-badge);
+  font-family: var(--sa-font);
   display: inline-block;
   padding: 1px 6px;
   border-radius: 2px;
-  font-size: 9px;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  font-weight: bold;
 }
 .sa-badge.admin { background: #3b1f1f; color: var(--sa-danger); }
 .sa-badge.somm  { background: #1f2b3b; color: var(--sa-accent2); }
@@ -347,11 +357,11 @@
   margin-bottom: 12px;
 }
 .sa-input {
+  font: var(--text-body);
   background: var(--sa-surface2);
   border: 1px solid var(--sa-border);
   color: var(--sa-text);
   font-family: var(--sa-font);
-  font-size: 12px;
   padding: 5px 10px;
   border-radius: var(--sa-radius);
   outline: none;
@@ -361,11 +371,12 @@
 
 /* ── Pagination ── */
 .sa-pagination {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   display: flex;
   align-items: center;
   gap: 10px;
   margin-top: 10px;
-  font-size: 11px;
   color: var(--sa-text-dim);
 }
 
@@ -396,18 +407,20 @@
 
 /* ── Empty state ── */
 .sa-empty {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   padding: 30px;
   text-align: center;
   color: var(--sa-text-dim);
-  font-size: 12px;
 }
 
 /* ── Loading ── */
 .sa-loading {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   padding: 40px;
   text-align: center;
   color: var(--sa-accent);
-  font-size: 12px;
   animation: sa-blink 1s step-end infinite;
 }
 @keyframes sa-blink {
@@ -416,23 +429,25 @@
 
 /* ── Error ── */
 .sa-error {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   padding: 16px;
   background: var(--color-danger-bg);
   border: 1px solid var(--sa-danger);
   border-radius: var(--sa-radius);
   color: var(--sa-danger);
-  font-size: 12px;
   margin-bottom: 12px;
 }
 
 /* ── Success ── */
 .sa-success {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   padding: 16px;
   background: var(--color-success-bg);
   border: 1px solid var(--sa-green);
   border-radius: var(--sa-radius);
   color: var(--sa-green);
-  font-size: 12px;
   margin-bottom: 12px;
 }
 
@@ -443,14 +458,14 @@
 
 /* ── Big stat tiles (TabImport results) ── */
 .sa-big-number {
-  font-size: 26px;
-  font-weight: bold;
+  font: var(--text-h2);
   font-family: var(--sa-font);
   color: var(--sa-text);
   line-height: 1.2;
 }
 .sa-big-label {
-  font-size: 10px;
+  font: var(--text-label);
+  font-family: var(--sa-font);
   color: var(--sa-text-dim);
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -459,12 +474,13 @@
 
 /* ── Logout bar ── */
 .sa-footer {
+  font: var(--text-caption);
+  font-family: var(--sa-font);
   background: var(--sa-surface);
   border-top: 1px solid var(--sa-border);
   padding: 8px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
   color: var(--sa-text-dim);
 }

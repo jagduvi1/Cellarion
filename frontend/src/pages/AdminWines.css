@@ -35,7 +35,7 @@
 }
 
 .wine-image-hint {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin: 0 0 0.5rem;
 }
@@ -51,13 +51,13 @@
 }
 
 .image-credit-hint {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   font-weight: 400;
 }
 
 .wines-meta {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin-bottom: 1rem;
 }
@@ -81,9 +81,9 @@
 }
 
 .wines-table {
+  font: var(--text-meta);
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
 }
 
 .wines-table th {
@@ -120,8 +120,8 @@
 }
 
 .grapes-cell {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   max-width: 200px;
 }
 
@@ -133,10 +133,10 @@
 
 /* Type badges */
 .type-badge {
+  font: var(--text-badge);
   display: inline-block;
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-md);
-  font-size: 0.75rem;
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -197,8 +197,8 @@
 }
 
 .merge-result-producer {
+  font: var(--text-meta);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
   flex: 1;
 }
 
@@ -249,8 +249,8 @@
 }
 
 .wine-image-current-label {
+  font: var(--text-meta);
   margin: 0;
-  font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
 
@@ -342,9 +342,9 @@
   flex-wrap: wrap;
   margin-top: 1rem;
 }
-.pagination-range { font-size: 0.85rem; color: var(--color-text-secondary, #777); }
+.pagination-range { font: var(--text-ui); color: var(--color-text-secondary, #777); }
 .pagination-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.pagination-page { font-size: 0.85rem; color: var(--color-text-secondary, #777); padding: 0 0.25rem; }
+.pagination-page { font: var(--text-ui); color: var(--color-text-secondary, #777); padding: 0 0.25rem; }
 .page-size select { padding: 2px 4px; }
 
 .toast-stack {
@@ -357,10 +357,10 @@
   z-index: 1200;
 }
 .toast {
+  font: var(--text-meta);
   padding: 0.6rem 0.9rem;
   border-radius: 6px;
   color: #fff;
-  font-size: 0.9rem;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
   animation: toast-in 0.18s ease;
   max-width: 340px;
