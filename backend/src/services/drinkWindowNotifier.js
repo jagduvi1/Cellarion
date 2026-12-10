@@ -456,6 +456,10 @@ async function processReservations(user) {
   return count;
 }
 
+// The one-order reminder. Its month follows the language this key comes out
+// in (localeFor), which is English where the key is not translated.
+const ARRIVAL_SINGLE = 'notifications.arrival.single.message';
+
 /**
  * Once the month a bottle on order was expected has passed, ask whether it
  * has arrived: ONE notification per cellar per run, however many bottles of
@@ -502,8 +506,8 @@ async function processArrivals(user) {
     const wine = first.vintage && first.vintage !== 'NV' ? `${wineName} ${first.vintage}` : wineName;
     const single = list.length === 1;
     const message = single
-      ? t('notifications.arrival.single.message', {
-        wine, month: formatArrivalMonth(first.expectedArrival, localeFor(user.preferences?.language)),
+      ? t(ARRIVAL_SINGLE, {
+        wine, month: formatArrivalMonth(first.expectedArrival, localeFor(user.preferences?.language, ARRIVAL_SINGLE)),
       })
       : t('notifications.arrival.several.message', { wine, count: list.length });
     await createNotification(

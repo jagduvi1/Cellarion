@@ -30,7 +30,9 @@ jest.mock('../utils/serverI18n', () => {
       },
     },
   };
-  const { tFor, localeFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  // A second test language that has not translated the order reminder.
+  const sv = { server: { notifications: { reservation: { title: 'Reserverad flaska (test)' } } } };
+  const { tFor, localeFor } = actual.createServerI18n({ en: actual.loadResources().en, nb, sv });
   return { ...actual, tFor, localeFor };
 });
 
@@ -131,6 +133,12 @@ describe('the bottle reminders', () => {
     await processArrivals(user('nb'));
     // The title is not translated in the test language: English, per key.
     expect(sent()).toEqual([{ title: 'Has your order arrived?', message: 'Rioja 2020 skulle komme i mars 2026 (test)' }]);
+  });
+
+  test('an order in a language without that sentence: English sentence, English month', async () => {
+    mockOrdered([ordered('2026-03')]);
+    await processArrivals(user('sv'));
+    expect(sent()[0].message).toBe('Rioja 2020 was expected in March 2026. Has it arrived? Mark it as arrived, or update the expected month.');
   });
 
   test('in English, the order reminder reads as before', async () => {
