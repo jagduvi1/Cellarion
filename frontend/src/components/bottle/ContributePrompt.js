@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import Icon from '../Icon';
 
 function ContributePrompt({ storageKey, icon, title, message, actionLabel, onAction, actionHref }) {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ function ContributePrompt({ storageKey, icon, title, message, actionLabel, onAct
     <div className="bd-contribute">
       <button className="bd-contribute__dismiss" onClick={dismiss} aria-label={t('wineDetail.contribution.dismiss', 'Dismiss')}>&times;</button>
       <div className="bd-contribute__body">
-        <span className="bd-contribute__icon">{icon}</span>
+        <span className="bd-contribute__icon"><Icon icon={icon} /></span>
         <div className="bd-contribute__text">
           <strong className="bd-contribute__title">{title}</strong>
           <p className="bd-contribute__msg">{message}</p>

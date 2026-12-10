@@ -18,7 +18,7 @@ import CollapsibleBlock from '../CollapsibleBlock';
 import DraftWineBanner from './DraftWineBanner';
 import MaturityPhaseTable from './MaturityPhaseTable';
 import MaturityTimeline from './MaturityTimeline';
-import { Bookmark } from 'lucide-react';
+import { Bookmark, ImagePlus } from 'lucide-react';
 import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
 import PriceHistoryTimeline from './PriceHistoryTimeline';
@@ -205,7 +205,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
       {!hasImage && canEdit && (
         <ContributePrompt
           storageKey={`cellarion_contrib_photo_${wine?._id}`}
-          icon="📷"
+          icon={ImagePlus}
           title={t('bottleDetail.contributePhotoTitle', 'Help the community')}
           message={reviewed
             ? t('bottleDetail.contributePhotoMsg', 'This wine has no photo yet. Adding one helps other collectors recognise it \u2014 it will be reviewed before going public.')

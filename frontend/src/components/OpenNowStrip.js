@@ -6,6 +6,8 @@ import { useBackHere } from '../utils/useBackHere';
 import './OpenNowStrip.css';
 import { formatDate } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from './Icon';
+import { Wine } from 'lucide-react';
 
 /**
  * "Open now" at the top of the cellar's bottle list: every bottle in view
@@ -24,7 +26,7 @@ export default function OpenNowStrip({ bottles }) {
   return (
     <section className="open-now" aria-labelledby="open-now-title">
       <h2 id="open-now-title" className="open-now-title">
-        <span aria-hidden="true">🍷</span> {t('openNow.title', 'Open now')}
+        <Icon icon={Wine} /> {t('openNow.title', 'Open now')}
       </h2>
       <ul className="open-now-list">
         {bottles.map((b) => {

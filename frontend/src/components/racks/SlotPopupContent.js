@@ -12,6 +12,8 @@ import { glassesLeft, daysLeft, freshnessStatus, remainingMl } from '../../utils
 import WineImage from '../WineImage';
 import { swatchType, wineTypeLabel } from '../../utils/wineColour';
 import { formatVintage } from '../../utils/vintage';
+import Icon from '../Icon';
+import { Wine } from 'lucide-react';
 
 // ---- Content for empty slot: pick a bottle to place ----
 /** Group unplaced bottles by wine + vintage so a case shows as one row ×N. */
@@ -301,7 +303,7 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, bottle
           {bottle?.notes && <p className="slot-detail-notes">{bottle.notes}</p>}
           {bottle?.openedAt && (
             <p className={`slot-open-info slot-open-info--${freshnessStatus(bottle) || 'ok'}`}>
-              🍷 {t('racks.openInfo', 'Open — ≈ {{glasses}} glasses left · drink within {{days}}d', {
+              <Icon icon={Wine} size="sm" /> {t('racks.openInfo', 'Open — ≈ {{glasses}} glasses left · drink within {{days}}d', {
                 glasses: glassesLeft(bottle),
                 days: Math.max(0, daysLeft(bottle) ?? 0),
               })}

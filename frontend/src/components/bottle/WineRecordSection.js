@@ -16,6 +16,8 @@ import { taxonomyName } from '../../utils/taxonomyName';
 import { WINE_COLOURS, isStyleType, recordedColour, wineTypeLabel, colourLabel } from '../../utils/wineColour';
 import './WineRecordSection.css';
 import { formatVintage } from '../../utils/vintage';
+import Icon from '../Icon';
+import { Grape } from 'lucide-react';
 
 /**
  * The full public record of a wine, blanks included. A visible gap is what
@@ -572,7 +574,7 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
       {showGrapesPrompt && (
         <ContributePrompt
           storageKey={`cellarion_contrib_grapes_${wine._id}`}
-          icon="🍇"
+          icon={Grape}
           title={t('bottleDetail.contributeGrapesTitle', 'Help the community')}
           message={t('bottleDetail.contributeGrapesMsg', 'Grape varieties aren\'t listed for this wine yet. Suggest them and our team will review.')}
           actionLabel={t('bottleDetail.contributeGrapesAction', 'Suggest grapes')}

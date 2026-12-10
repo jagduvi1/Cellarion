@@ -396,9 +396,9 @@
 }
 
 .bd-contribute__icon {
-  font-size: 1rem; /* type-scale: exception: icon glyph */
+  display: flex;
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .bd-contribute__title {
