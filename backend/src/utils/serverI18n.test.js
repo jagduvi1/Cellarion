@@ -11,11 +11,12 @@
 const fs = require('fs');
 const path = require('path');
 const { createServerI18n, loadResources, LOCALES_DIR, tFor } = require('./serverI18n');
+const { formatArrivalMonth } = require('./onOrder');
 
 const en = loadResources().en;
 // A test language with ONE key translated: the rest must come from English.
 const nb = { server: { notifications: { drinkWindow: { peak: { title: 'På topp (test)' } } } } };
-const { tFor: tTest, resolve } = createServerI18n({ en, nb });
+const { tFor: tTest, resolve, localeFor } = createServerI18n({ en, nb });
 
 describe('language of the recipient', () => {
   test('a translated key comes in that language', () => {
@@ -50,6 +51,26 @@ describe('language of the recipient', () => {
     [null, 'en'],
   ])('%p is written in %p', (language, code) => {
     expect(resolve(language)).toBe(code);
+  });
+});
+
+describe('the locale for dates in the text', () => {
+  const TRANSLATED = 'notifications.drinkWindow.peak.title';
+  const UNTRANSLATED = 'notifications.arrival.single.message';
+
+  test.each([
+    ['nb', TRANSLATED, 'nb'],
+    ['nb-NO', TRANSLATED, 'nb'],
+    ['en', TRANSLATED, 'en-GB'],
+    ['fi', TRANSLATED, 'en-GB'],
+  ])('%p, %p: %p, the language the text is written in', (language, key, locale) => {
+    expect(localeFor(language, key)).toBe(locale);
+  });
+
+  test('a key the language has not translated: English text, so an English month', () => {
+    expect(localeFor('nb', UNTRANSLATED)).toBe('en-GB');
+    expect(tTest('nb')(UNTRANSLATED, { wine: 'Rioja 2020', month: formatArrivalMonth('2026-03-01', localeFor('nb', UNTRANSLATED)) }))
+      .toMatch(/^Rioja 2020 was expected in March 2026\./);
   });
 });
 

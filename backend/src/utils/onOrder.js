@@ -64,9 +64,9 @@ function isArrivalDue(expectedArrival, now = new Date()) {
   return now.getTime() >= Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
 }
 
-/** "March 2027" — for the server-written (English) reminder text. */
-function formatArrivalMonth(expectedArrival) {
-  return new Date(expectedArrival).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** "March 2027" — for the server-written reminder text, in its locale (serverI18n localeFor). */
+function formatArrivalMonth(expectedArrival, locale = 'en-GB') {
+  return new Date(expectedArrival).toLocaleString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 module.exports = { parseExpectedArrival, isArrivalDue, formatArrivalMonth };

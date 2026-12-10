@@ -77,6 +77,18 @@ function createServerI18n(resources = loadResources()) {
     resolve,
     /** A t() for one recipient's preferences.language. */
     tFor: (language) => instance.getFixedT(resolve(language), 'server'),
+    // The locale for dates and numbers inside the text of one key: the
+    // language that text is written in. A key the language has not
+    // translated comes out in English (fallback per key), so its date is
+    // English too, and an English sentence never carries a Norwegian month.
+    // Pass the exact stored key (with _one/_other for a plural). English
+    // keeps en-GB, as the server wrote before ("March 2027").
+    localeFor: (language, key) => {
+      const code = resolve(language);
+      if (code === FALLBACK) return 'en-GB';
+      const own = instance.getResource(code, 'server', key);
+      return typeof own === 'string' && own !== '' ? code : 'en-GB';
+    },
   };
 }
 
@@ -84,6 +96,7 @@ const shared = createServerI18n();
 
 module.exports = {
   tFor: shared.tFor,
+  localeFor: shared.localeFor,
   createServerI18n,
   loadResources,
   LOCALES_DIR,

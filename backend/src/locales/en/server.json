@@ -31,6 +31,31 @@
         "message_one": "{{wine}} and {{count}} other wine in your cellar have passed their drinking window — drink them soon if at all.",
         "message_other": "{{wine}} and {{count}} other wines in your cellar have passed their drinking window — drink them soon if at all."
       }
+    },
+    "wineFallback": {
+      "unknown": "Unknown wine",
+      "someWine": "A wine"
+    },
+    "openBottle": {
+      "title": "Open bottle — drink it now",
+      "messageEndsToday": "{{wine}} is open and its freshness window ends today — finish it while it's still good.",
+      "messagePassed": "{{wine}} was opened and its freshness window has passed — drink it now if at all."
+    },
+    "reservation": {
+      "title": "Reserved bottle — the year has arrived",
+      "message": "{{wine}} was reserved until {{year}} — that year is here. Time to enjoy it (or update the reservation).",
+      "messageFor": "{{wine}} was reserved for {{who}} until {{year}} — that year is here. Time to enjoy it (or update the reservation)."
+    },
+    "arrival": {
+      "single": {
+        "title": "Has your order arrived?",
+        "message": "{{wine}} was expected in {{month}}. Has it arrived? Mark it as arrived, or update the expected month."
+      },
+      "several": {
+        "title": "Have your orders arrived?",
+        "message_one": "{{count}} bottle on order was expected by now, including {{wine}}. Has it arrived? Mark it as arrived, or update the expected month.",
+        "message_other": "{{count}} bottles on order were expected by now, including {{wine}}. Have they arrived? Mark them as arrived, or update the expected month."
+      }
     }
   }
 }
