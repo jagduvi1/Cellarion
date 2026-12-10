@@ -1,0 +1,36 @@
+{
+  "notifications": {
+    "drinkWindow": {
+      "peak": {
+        "title": "At peak maturity",
+        "message": "{{wine}} has entered its peak drinking window — time to enjoy it!"
+      },
+      "ending": {
+        "title": "Peak ending soon",
+        "message": "{{wine}} is nearing the end of its peak window — don't miss it!"
+      },
+      "past": {
+        "title": "Past its window",
+        "message": "{{wine}} has passed its drinking window — drink soon if at all."
+      },
+      "peakGroup": {
+        "title_one": "{{count}} wine at peak maturity",
+        "title_other": "{{count}} wines at peak maturity",
+        "message_one": "{{wine}} and {{count}} other wine in your cellar are in their peak drinking window — time to enjoy them!",
+        "message_other": "{{wine}} and {{count}} other wines in your cellar are in their peak drinking window — time to enjoy them!"
+      },
+      "endingGroup": {
+        "title_one": "{{count}} wine with its peak ending soon",
+        "title_other": "{{count}} wines with their peak ending soon",
+        "message_one": "{{wine}} and {{count}} other wine in your cellar are nearing the end of their peak window — don't miss them!",
+        "message_other": "{{wine}} and {{count}} other wines in your cellar are nearing the end of their peak window — don't miss them!"
+      },
+      "pastGroup": {
+        "title_one": "{{count}} wine past its window",
+        "title_other": "{{count}} wines past their window",
+        "message_one": "{{wine}} and {{count}} other wine in your cellar have passed their drinking window — drink them soon if at all.",
+        "message_other": "{{wine}} and {{count}} other wines in your cellar have passed their drinking window — drink them soon if at all."
+      }
+    }
+  }
+}

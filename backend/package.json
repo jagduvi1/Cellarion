@@ -28,6 +28,7 @@
     "express-rate-limit": "^7.1.5",
     "form-data": "^4.0.6",
     "helmet": "^7.1.0",
+    "i18next": "^27.2.10",
     "jsonwebtoken": "^9.0.2",
     "mailgun.js": "^12.7.0",
     "marked": "^18.1.0",
