@@ -511,6 +511,24 @@ describe('privilege parity & bounds', () => {
     expect(filter.consumedAt.$lt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 
+  test('list_history sort: the History page\'s order over the whole log, then the page in full, in that order', async () => {
+    Cellar.find.mockReturnValue(chain([{ _id: oid('c'), user: ME, members: [] }]));
+    const row = (c, name, day) => ({
+      _id: oid(c), cellar: oid('c'), status: 'drank', consumedReason: 'drank',
+      consumedAt: new Date(Date.UTC(2026, 0, day)), wineDefinition: { _id: oid('f'), name, producer: 'P' }, vintage: '2019',
+    });
+    const log = [row('1', 'Etna', 5), row('2', 'Barolo', 3), row('3', 'Chablis', 1)];
+    Bottle.find
+      .mockReturnValueOnce(chain(log))
+      .mockReturnValueOnce(chain([log[2], log[1]]));
+    const body = parse(await tool('list_history').handler({ sort: 'name', limit: 2, offset: 0 }, CTX));
+    // Barolo, Chablis: the second page of one would be Etna.
+    expect(Bottle.find.mock.calls[1][0]._id.$in.map(String)).toEqual([oid('2'), oid('3')]);
+    expect(body.data.map((b) => b.bottle_id)).toEqual([oid('2'), oid('3')]);
+    expect(body.page.total).toBe(3);
+    expect(Bottle.countDocuments).not.toHaveBeenCalled();
+  });
+
   test('search_bottles takes a type filter without a query through the search, newest first — no warning', async () => {
     Cellar.find.mockReturnValue(chain([oid('c')]));
     bottleSearch.searchBottles.mockResolvedValue({ ids: [], total: 0 });

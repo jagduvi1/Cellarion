@@ -247,7 +247,8 @@ router.get('/multi/bottles', async (req, res) => {
 });
 
 // GET /api/cellars/multi/history?cellars=id1,id2,...&search=&type=&...
-// Consumed/gifted/sold bottles across the selected cellars (newest first).
+// Consumed/gifted/sold bottles across the selected cellars, newest gone first
+// or, with ?limit, in the order ?sort names (services/cellarHistory).
 router.get('/multi/history', async (req, res) => {
   try {
     const requested = String(req.query.cellars || '')
@@ -343,10 +344,10 @@ router.get('/:id/history', async (req, res) => {
       : [];
     const hasSearchFilters = !!(search || type || country || region || grapes || vintage || appellation || sweetnessCategory);
 
-    // ?limit pages the history (see historyPaging), with the total and the
-    // per-reason counts the page's summary shows. A history imported from
-    // another app can hold thousands of bottles, all sent and rendered at once
-    // before. Without ?limit, the whole history (up to 10k) as before, for
+    // ?limit pages the history (see historyPaging), in the order ?sort names,
+    // with the total and the per-reason counts the page's summary shows: a
+    // history imported from another app can hold thousands of bottles.
+    // Without ?limit, the whole history (up to 10k), newest gone first, for
     // callers that expect it.
     const paging = historyPaging(req.query);
 

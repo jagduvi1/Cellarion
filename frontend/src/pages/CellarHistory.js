@@ -3,6 +3,8 @@ import { lazy } from '../utils/lazyWithReload';
 import { useParams, Link } from 'react-router-dom';
 import { useCameBack } from '../utils/useBackHere';
 import { validScope, keepKnownCellars } from '../utils/savedScope';
+import { readStored, writeStored } from '../utils/safeStorage';
+import { HISTORY_SORTS, DEFAULT_HISTORY_SORT } from '../utils/cellarSort';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import RatingDisplay from '../components/RatingDisplay';
@@ -29,8 +31,8 @@ import { Check, ChevronRight, Coins, Gift, Heart, ListFilter, Package, Plus, Rot
 
 const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal'));
 
-// Bottles per page. The first page is the newest bottles of every section; a
-// section's "Load more" continues after the last bottle it shows.
+// Bottles per page. The first page is the top of every section in the chosen
+// order; a section's "Load more" continues after the last bottle it shows.
 const PAGE_SIZE = 50;
 
 const REASON_CONFIG = {
@@ -45,13 +47,34 @@ const reasonOf = (bottle) => {
   const reason = bottle.consumedReason || bottle.status;
   return REASON_CONFIG[reason] ? reason : 'other';
 };
-// Where a section's next page starts: after this bottle (?before).
+// Where a section's next page starts, in the default order: after this
+// bottle (?before). In another order: after the last of its AFTER_IDS last
+// bottles still in the history (?after; the server reads as many).
 const cursorOf = (bottle) => `${bottle.consumedAt || ''}|${bottle._id}`;
+const AFTER_IDS = 10;
 
-// What the history view was showing — search, filters and scope — kept per
-// cellar for this tab, so Back from a bottle finds the same list instead of
-// starting over. Only Back/Forward (or a reload) restores it — a link to the
-// history opens it fresh.
+// The sort select's labels: the cellar page's, with newest and oldest meaning
+// the day a bottle left.
+const HISTORY_SORT_LABELS = {
+  '-consumedAt': 'cellarDetail.sortNewest',
+  consumedAt: 'cellarDetail.sortOldest',
+  name: 'cellarDetail.sortNameAZ',
+  '-name': 'cellarDetail.sortNameZA',
+  producer: 'cellarDetail.sortProducerAZ',
+  '-producer': 'cellarDetail.sortProducerZA',
+  vintage: 'cellarDetail.sortVintageOld',
+  '-vintage': 'cellarDetail.sortVintageNew',
+  price: 'cellarDetail.sortPriceLow',
+  '-price': 'cellarDetail.sortPriceHigh',
+  '-quantity': 'cellarDetail.sortQuantityMost',
+  quantity: 'cellarDetail.sortQuantityFewest',
+  maturity: 'cellarDetail.sortMaturity',
+};
+
+// What the history view was showing — search, filters, order and scope —
+// kept per cellar for this tab, so Back from a bottle finds the same list
+// instead of starting over. Only Back/Forward (or a reload) restores it — a
+// link to the history opens it fresh.
 const HISTORY_VIEW_PREFIX = 'cellarion.historyView.';
 const DEFAULT_HISTORY_FILTERS = {
   search: '',
@@ -60,11 +83,15 @@ const DEFAULT_HISTORY_FILTERS = {
 };
 const readSavedHistoryView = (cellarId) => {
   try {
-    const v = JSON.parse(sessionStorage.getItem(HISTORY_VIEW_PREFIX + cellarId) || 'null');
+    const v = JSON.parse(readStored(HISTORY_VIEW_PREFIX + cellarId, 'session') || 'null');
     if (!v || typeof v !== 'object') return null;
-    return { filters: { ...DEFAULT_HISTORY_FILTERS, ...(v.filters || {}) }, scope: validScope(v.scope, cellarId) };
+    return {
+      filters: { ...DEFAULT_HISTORY_FILTERS, ...(v.filters || {}) },
+      sort: HISTORY_SORTS.includes(v.sort) ? v.sort : DEFAULT_HISTORY_SORT,
+      scope: validScope(v.scope, cellarId),
+    };
   } catch {
-    return null;
+    return null; // a stored value that is not JSON
   }
 };
 
@@ -95,6 +122,7 @@ function CellarHistory() {
   const cameBack = useCameBack();
   const [savedView] = useState(() => (cameBack ? readSavedHistoryView(id) : null));
   const [filters, setFilters] = useState(() => savedView?.filters || DEFAULT_HISTORY_FILTERS);
+  const [sort, setSort] = useState(() => savedView?.sort || DEFAULT_HISTORY_SORT);
   const [facets, setFacets] = useState(null);
   const [baseFacets, setBaseFacets] = useState(null);
   const [facetMeta, setFacetMeta] = useState(null);
@@ -125,21 +153,22 @@ function CellarHistory() {
   }, [apiFetch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset the scope to just this cellar whenever the user navigates to a
-  // different cellar's history (the filters carry over) — unless coming back
-  // to it, when its own remembered view returns.
+  // different cellar's history (the filters and the order carry over) —
+  // unless coming back to it, when its own remembered view returns.
   const historyFirstRun = useRef(true);
   useEffect(() => {
     if (historyFirstRun.current) { historyFirstRun.current = false; return; }
     const view = cameBack ? readSavedHistoryView(id) : null;
     setScopeIds(view?.scope || [id]);
-    if (view) setFilters(view.filters);
+    if (view) {
+      setFilters(view.filters);
+      setSort(view.sort);
+    }
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(HISTORY_VIEW_PREFIX + id, JSON.stringify({ filters, scope: scopeIds }));
-    } catch { /* best-effort */ }
-  }, [id, filters, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    writeStored(HISTORY_VIEW_PREFIX + id, JSON.stringify({ filters, sort, scope: scopeIds }), 'session');
+  }, [id, filters, sort, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Monotonic fetch token — only the most-recent fetch commits its result, so an
   // out-of-order response from a superseded scope/filter can't overwrite newer data.
@@ -170,7 +199,7 @@ function CellarHistory() {
   // stale-scope response produced by the id→scope-reset.
   useEffect(() => {
     fetchHistory();
-  }, [id, filterKey, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, filterKey, sort, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const requestHistory = (query, params) => (query.multi
     ? getMultiCellarHistory(apiFetch, params.toString())
@@ -192,7 +221,8 @@ function CellarHistory() {
       const asked = [...filterParams.keys()].length > 0;
       const multi = !(scopeIds.length === 1 && scopeIds[0] === id);
       if (multi) filterParams.append('cellars', scopeIds.join(','));
-      const query = { multi, cellarId: id, filters: filterParams.toString() };
+      if (sort !== DEFAULT_HISTORY_SORT) filterParams.append('sort', sort);
+      const query = { multi, cellarId: id, sort, filters: filterParams.toString() };
       const params = new URLSearchParams(query.filters);
       params.append('limit', String(PAGE_SIZE));
       const res = await requestHistory(query, params);
@@ -238,8 +268,19 @@ function CellarHistory() {
       const params = new URLSearchParams(query.filters);
       params.append('limit', String(PAGE_SIZE));
       params.append('reason', reason);
-      const cursor = sections[reason]?.cursor;
-      if (cursor) params.append('before', cursor);
+      if (query.sort === DEFAULT_HISTORY_SORT) {
+        const cursor = sections[reason]?.cursor;
+        if (cursor) params.append('before', cursor);
+      } else {
+        // Another order continues after the last of the section's bottles
+        // still in the history (its last few, last first: one may have been
+        // moved back elsewhere meanwhile), else after as many as it shows.
+        const shown = bottles.filter(b => reasonOf(b) === reason);
+        if (shown.length > 0) {
+          params.append('after', shown.slice(-AFTER_IDS).reverse().map(b => b._id).join(','));
+          params.append('skip', String(shown.length));
+        }
+      }
       const res = await requestHistory(query, params);
       const data = await res.json();
       // Dropped if a new list was asked for meanwhile, or is already on screen.
@@ -425,6 +466,16 @@ function CellarHistory() {
             <span className="filter-badge">{activeChips.length}</span>
           )}
         </button>
+        <select
+          value={sort}
+          onChange={e => setSort(e.target.value)}
+          className="filter-select sort-select"
+          aria-label={t('cellarDetail.sortBottlesAria')}
+        >
+          {HISTORY_SORTS.map(value => (
+            <option key={value} value={value}>{t(HISTORY_SORT_LABELS[value])}</option>
+          ))}
+        </select>
         {allCellars.length > 1 && (
           <CellarScopePicker
             cellars={allCellars}

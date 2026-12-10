@@ -291,3 +291,48 @@ describe('the band filter from a statistics band link', () => {
     expect(ids(ignored.body.bottles)).toEqual(ids(all.body.bottles));
   });
 });
+
+// The History page's sort select: the cellar list's orders. Another order
+// reads what it sorts by (the wine's name here) for every bottle, and a
+// section's next page continues after the last of its bottles still in the
+// history (?after, last first), with how many it shows (?skip) for when none
+// of them is.
+describe('?sort: the history in another order', () => {
+  const NAMES = { 11: 'Amarone', 12: 'Barolo', 13: 'Chablis', 14: 'Gavi', 15: 'Dolcetto', 16: 'Etna', 17: 'Fiano' };
+  beforeEach(() => {
+    for (const r of ROWS) r.wineDefinition = { _id: `w${r._id}`, name: NAMES[Number(r._id.slice(-2))], producer: 'P' };
+  });
+
+  test('the first page is the top of the order; a section continues after its last bottle', async () => {
+    const first = await single('limit=2&sort=name');
+    expect(ids(first.body.bottles)).toEqual([id(11), id(12)]);
+    expect(first.body.total).toBe(6);
+    expect(first.body.remaining).toBe(4);
+    expect(finds[0].select).toMatch(/\bvintage\b/);
+
+    // Drank, by name: Amarone 11, Barolo 12, Dolcetto 15, Etna 16.
+    const next = await single(`limit=2&sort=name&reason=drank&after=${id(12)},${id(11)}&skip=2`);
+    expect(ids(next.body.bottles)).toEqual([id(15), id(16)]);
+    expect(next.body.remaining).toBe(0);
+    expect(next.body.facets).toBeUndefined();
+
+    // Barolo, the last one shown, was moved back to the cellar in another
+    // tab meanwhile: the page continues after Amarone, skipping nothing.
+    ROWS = ROWS.filter((r) => r._id !== id(12));
+    const moved = await single(`limit=2&sort=name&reason=drank&after=${id(12)},${id(11)}&skip=2`);
+    expect(ids(moved.body.bottles)).toEqual([id(15), id(16)]);
+  });
+
+  test('across cellars, and with a rating filter on whole bottles, in the same order', async () => {
+    const { body } = await multi('limit=3&sort=-name');
+    expect(ids(body.bottles)).toEqual([id(14), id(17), id(16)]);
+
+    const rated = await multi('limit=5&sort=-name&minRating=90');
+    expect(ids(rated.body.bottles)).toEqual([id(14), id(16), id(12)]);
+  });
+
+  test('without ?limit the order is newest gone first, as before', async () => {
+    const { body } = await request(`/api/cellars/${CELLAR_ID}/history?sort=name`);
+    expect(ids(body.bottles)).toEqual([id(16), id(12), id(13), id(15), id(11), id(17)]);
+  });
+});
