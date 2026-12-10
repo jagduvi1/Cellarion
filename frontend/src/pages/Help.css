@@ -13,7 +13,7 @@
 
 .help-subtitle {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 1.25rem;
 }
 
@@ -22,7 +22,7 @@
   padding: 10px 16px;
   border: 1px solid var(--color-border, #e0d6d0);
   border-radius: 8px;
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
   background: var(--color-surface, #fff);
   color: var(--color-text);
   outline: none;
@@ -78,13 +78,12 @@
 
 .help-section-header-text h2 {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--font-size-400);
 }
 
 .help-section-header-text p {
   margin: 2px 0 0;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted, #888);
   line-height: 1.4;
 }
@@ -117,7 +116,7 @@
 }
 
 .help-section-body li {
-  font-size: 0.88rem;
+  font: var(--text-body);
   line-height: 1.6;
   color: var(--color-text);
   margin-bottom: 6px;
@@ -126,7 +125,7 @@
 .help-section-link {
   display: inline-block;
   margin-top: 10px;
-  font-size: 0.82rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-primary, #7A1E2D);
   text-decoration: none;
@@ -154,5 +153,5 @@
   text-align: center;
   padding: 2rem;
   color: var(--color-text-muted, #888);
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }

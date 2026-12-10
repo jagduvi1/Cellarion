@@ -27,12 +27,12 @@
 
 /* Size variants */
 .cred-badge--sm {
-  font-size: 0.65rem;
+  font-size: var(--font-size-100);
   padding: 1px 6px;
 }
 
 .cred-badge--md {
-  font-size: 0.75rem;
+  font-size: var(--font-size-100);
   padding: 2px 8px;
 }
 
@@ -95,7 +95,7 @@
 
 /* Icon sizing */
 .cred-badge__icon {
-  font-size: 0.7em;
+  font-size: 0.7em; /* type-scale: exception: icon glyph */
   line-height: 1;
 }
 
@@ -113,9 +113,7 @@
   max-width: min(15rem, calc(100vw - 16px));
   white-space: normal;
   text-align: left;
-  font-size: 0.72rem;
-  font-weight: 400;
-  line-height: 1.4;
+  font: var(--text-caption);
   color: var(--color-text-secondary);
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);

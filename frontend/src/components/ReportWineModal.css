@@ -1,5 +1,5 @@
 .report-wine-subtitle {
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   margin: 0 0 14px;
 }
@@ -14,8 +14,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.875rem;
-  font-weight: 500;
+  font: var(--text-ui);
   color: var(--color-text-secondary);
 }
 
@@ -24,7 +23,7 @@
   padding: 8px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
   font-family: inherit;
   background: var(--color-input-bg);
   color: var(--color-text);
@@ -37,14 +36,14 @@
 }
 
 .char-count {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   text-align: right;
 }
 
 .report-wine-error {
   color: var(--color-danger);
-  font-size: 0.875rem;
+  font: var(--text-meta);
   margin: 0;
 }
 
@@ -69,7 +68,7 @@
 
 .report-wine-redirect p {
   margin: 0;
-  font-size: 0.85rem;
+  font: var(--text-meta);
   line-height: 1.45;
   color: var(--color-text-secondary);
 }

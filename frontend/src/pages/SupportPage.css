@@ -8,7 +8,7 @@
 .support-help-hint {
   margin: -0.75rem 0 1rem;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 .support-help-hint a {
@@ -27,7 +27,7 @@
   border: none;
   padding: 8px 16px;
   cursor: pointer;
-  font-size: 0.9rem;
+  font: var(--text-ui);
   color: var(--color-text-secondary);
   border-bottom: 2px solid transparent;
   margin-bottom: -2px;
@@ -46,7 +46,7 @@
   text-align: center;
   padding: 32px 0;
   color: var(--color-text-muted);
-  font-size: 0.95rem;
+  font: var(--text-body);
 }
 
 .support-error {
@@ -89,23 +89,23 @@
 }
 
 .support-subject {
-  font-size: 0.9rem;
+  font: var(--text-ui);
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .support-date {
-  font-size: 0.8rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
 
 .support-badge {
-  font-size: 0.7rem;
+  font: var(--text-badge);
   padding: 2px 7px;
   border-radius: 12px;
-  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -158,7 +158,7 @@
 .support-message h4,
 .support-response h4 {
   margin: 0 0 6px;
-  font-size: 0.8rem;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-text-muted);
@@ -167,7 +167,7 @@
 .support-message p,
 .support-response p {
   margin: 0;
-  font-size: 0.9rem;
+  font: var(--text-body);
   line-height: 1.6;
   white-space: pre-wrap;
   /* pre-wrap wraps at spaces but cannot break a single long token. One
@@ -185,13 +185,13 @@
 
 .support-response-date {
   display: block;
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 6px;
 }
 
 .support-awaiting {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   font-style: italic;
   margin: 0;
@@ -214,7 +214,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
 }
 
 .support-reply-actions {

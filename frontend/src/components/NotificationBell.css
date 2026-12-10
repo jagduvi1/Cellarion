@@ -32,8 +32,7 @@
   right: 2px;
   background: var(--color-danger);
   color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
+  font: var(--text-badge);
   min-width: 16px;
   height: 16px;
   border-radius: 8px;
@@ -66,7 +65,7 @@
   justify-content: space-between;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--color-border);
-  font-size: 0.875rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -76,7 +75,7 @@
   border: none;
   cursor: pointer;
   color: var(--color-primary);
-  font-size: 0.8rem;
+  font: var(--text-ui);
   padding: 0.2rem 0.4rem;
   border-radius: 3px;
   transition: background 0.15s;
@@ -95,7 +94,7 @@
   padding: 1.5rem 1rem;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font: var(--text-meta);
 }
 
 /* ── Individual item ── */
@@ -144,7 +143,7 @@
 }
 
 .notif-title {
-  font-size: 0.875rem;
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text);
   margin-bottom: 0.2rem;
@@ -156,7 +155,7 @@
 }
 
 .notif-msg {
-  font-size: 0.825rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.4;
   word-break: break-word;
@@ -168,7 +167,7 @@
 }
 
 .notif-time {
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 0.3rem;
 }
@@ -183,7 +182,7 @@
 
 .notif-footer-link {
   color: var(--color-primary);
-  font-size: 0.8rem;
+  font: var(--text-ui);
 }
 
 /* ── Mobile ── */
