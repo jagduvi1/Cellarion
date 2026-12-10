@@ -27,6 +27,18 @@ describe('language of the recipient', () => {
       .toBe('Barolo 2015 has entered its peak drinking window — time to enjoy it!');
   });
 
+  test('an empty string, as Weblate writes for a form nobody translated, is never the text', () => {
+    const fr = { server: { notifications: { drinkWindow: { peakGroup: {
+      title_one: '{{count}} vin à son apogée', title_many: '', title_other: '{{count}} vins à leur apogée',
+    }, peak: { title: '' } } } } };
+    const { tFor: tFr } = createServerI18n({ en, fr });
+    // An empty string takes the English.
+    expect(tFr('fr')('notifications.drinkWindow.peak.title')).toBe('At peak maturity');
+    // An empty plural form (French "many" covers 1 000 000) takes the language's own _other.
+    expect(tFr('fr')('notifications.drinkWindow.peakGroup.title', { count: 1000000 })).toBe('1000000 vins à leur apogée');
+    expect(tFr('fr')('notifications.drinkWindow.peakGroup.title', { count: 4 })).toBe('4 vins à leur apogée');
+  });
+
   test.each([
     ['nb-NO', 'nb'],
     ['nb_NO', 'nb'],

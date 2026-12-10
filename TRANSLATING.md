@@ -5,6 +5,7 @@ Cellarion's interface is community-translated. Thank you for helping!
 ## How it works
 
 - UI strings live in `frontend/src/locales/<language>/translation.json` (one file per language, [i18next](https://www.i18next.com/) format).
+- Two smaller sets live with the server, each its own Weblate component: **Server messages** (`backend/src/locales/<language>/server.json`, i18next format: texts the server writes for a member, such as notifications) and **Region names** (`backend/src/locales/<language>/regions.json`: the name of a wine region in your language, keyed by its English name; leave a name empty where your language uses the English one).
 - **English (`en`) is the source language** — it is maintained by the developers alongside the code. Every other language is a translation of it.
 - Translations are contributed through **Weblate**, a web-based translation tool — no programming or Git knowledge needed:
 
@@ -14,7 +15,7 @@ Cellarion's interface is community-translated. Thank you for helping!
 
   Weblate also offers **automatic suggestions** you correct rather than typing from scratch, and several are already available: Hosted Weblate enables Weblate Translation Memory, LibreTranslate and Apertium APy for every project. They appear in the *Automatic suggestions* panel under the translation box. Coverage varies by language pair, so a blank panel on one string doesn't mean the feature is off. AI engines (Anthropic, OpenAI, DeepL, Google) are *not* enabled — they bill the project owner's own API key per use, and this project is public.
 
-**Please do not open pull requests that edit `translation.json` files directly** (except for `en`, which is developer-maintained). Direct edits conflict with Weblate's two-way sync and will be closed with a friendly pointer here.
+**Please do not open pull requests that edit `translation.json`, `server.json` or `regions.json` files directly** (except for `en`, which is developer-maintained). Direct edits conflict with Weblate's two-way sync and will be closed with a friendly pointer here.
 
 ## Translation guidelines
 

@@ -53,6 +53,11 @@ function createServerI18n(resources = loadResources()) {
     // escaping would store "Château d&#39;Yquem".
     interpolation: { escapeValue: false },
     returnNull: false,
+    // Weblate can write "" for a string or a plural form nobody has
+    // translated yet (a French _many, say). An empty title is never right:
+    // "" reads as "not translated", so a plural form takes the language's own
+    // _other and anything else the English.
+    returnEmptyString: false,
   });
   const codes = Object.keys(resources);
 
