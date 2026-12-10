@@ -1986,7 +1986,6 @@
     "goToCellars": "Aller aux caves"
   },
   "room": {
-    "title": "Vue de la salle",
     "subtitle": "Agencement 3D de la cave",
     "backToRacks": "Casiers",
     "editMode": "Modifier",

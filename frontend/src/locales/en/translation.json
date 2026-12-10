@@ -1935,7 +1935,6 @@
     "goToCellars": "Go to Cellars"
   },
   "room": {
-    "title": "Room View",
     "subtitle": "3D cellar layout",
     "backToRacks": "Racks",
     "editMode": "Edit",
