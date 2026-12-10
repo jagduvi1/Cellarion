@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from './Modal';
+import Icon from './Icon';
+import { Bookmark, Calendar, ChevronDown, Droplet, Globe, Grape, Grid3x3, Hourglass, Map as MapIcon, MapPin, Star, Tag, Wine } from 'lucide-react';
 import { SCALE_META, toNormalized, fromNormalized } from '../utils/ratingUtils';
 import {
   MATURITY_FILTER_OPTIONS, NEEDS_ATTENTION, MATURITY_I18N_KEY, MATURITY_STATS_KEY, toMaturityArray,
@@ -113,15 +115,9 @@ function FilterSection({ label, icon, children, defaultExpanded = true }) {
         className="bfm-section-header"
         onClick={() => setExpanded(e => !e)}
       >
-        {icon && <span className="bfm-section-icon">{icon}</span>}
+        {icon && <Icon icon={icon} />}
         <span className="bfm-section-label">{label}</span>
-        <svg
-          className={`bfm-section-chevron${expanded ? ' bfm-section-chevron--open' : ''}`}
-          width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <Icon icon={ChevronDown} size="sm" className={`bfm-section-chevron${expanded ? ' bfm-section-chevron--open' : ''}`} />
       </button>
       {expanded && (
         <>
@@ -207,7 +203,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {allFacets?.type && Object.keys(allFacets.type).length > 0 && (() => {
           const counts = countsFor('type');
           return (
-            <FilterSection label={t('cellarDetail.wineType')} icon="🍷">
+            <FilterSection label={t('cellarDetail.wineType')} icon={Wine}>
               {Object.entries(allFacets.type)
                 .sort(([, a], [, b]) => b - a)
                 .map(([typeName]) => {
@@ -240,7 +236,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
           if (!held.some(v => SWEETNESS_CATEGORIES.includes(v)) && chosen.length === 0) return null;
           const counts = countsFor('sweetnessCategory');
           return (
-            <FilterSection label={t('cellarDetail.sweetnessLabel', 'Sweetness')} icon="🍯" defaultExpanded={chosen.length > 0}>
+            <FilterSection label={t('cellarDetail.sweetnessLabel', 'Sweetness')} icon={Droplet} defaultExpanded={chosen.length > 0}>
               {SWEETNESS_FILTER_VALUES.filter(v => held.includes(v) || chosen.includes(v)).map(value => {
                 const count = counts ? counts[value] || 0 : null;
                 const selected = chosen.includes(value);
@@ -263,7 +259,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {allFacets?.countryName && facetMeta?.countries && Object.keys(allFacets.countryName).length > 0 && (() => {
           const counts = countsFor('countryName');
           return (
-            <FilterSection label={t('cellarDetail.countryLabel')} icon="🌍">
+            <FilterSection label={t('cellarDetail.countryLabel')} icon={Globe}>
               {Object.entries(allFacets.countryName)
                 .sort(([, a], [, b]) => b - a)
                 .map(([name]) => {
@@ -289,7 +285,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {allFacets?.regionName && facetMeta?.regions && Object.keys(allFacets.regionName).length > 0 && (() => {
           const counts = countsFor('regionName');
           return (
-            <FilterSection label={t('cellarDetail.regionLabel')} icon="📍" defaultExpanded={false}>
+            <FilterSection label={t('cellarDetail.regionLabel')} icon={MapIcon} defaultExpanded={false}>
               {Object.entries(allFacets.regionName)
                 .sort(([, a], [, b]) => b - a)
                 .map(([name]) => {
@@ -319,7 +315,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
           if (entries.length === 0) return null;
           const counts = countsFor('appellation');
           return (
-            <FilterSection label={t('cellarDetail.appellationLabel', 'Appellation')} icon="🏷️" defaultExpanded={false}>
+            <FilterSection label={t('cellarDetail.appellationLabel', 'Appellation')} icon={Tag} defaultExpanded={false}>
               {entries
                 .sort(([, a], [, b]) => b - a)
                 .map(([name]) => {
@@ -344,7 +340,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {facetMeta?.grapes && Object.keys(facetMeta.grapes).length > 0 && (() => {
           const counts = countsFor('grapeIds');
           return (
-            <FilterSection label={t('cellarDetail.grapeLabel')} icon="🍇" defaultExpanded={false}>
+            <FilterSection label={t('cellarDetail.grapeLabel')} icon={Grape} defaultExpanded={false}>
               {Object.entries(facetMeta.grapes)
                 .sort(([a], [b]) => {
                   const ca = allFacets?.grapeIds?.[facetMeta.grapes[a]] || 0;
@@ -373,7 +369,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {allFacets?.vintage && Object.keys(allFacets.vintage).length > 0 && (() => {
           const counts = countsFor('vintage');
           return (
-            <FilterSection label={t('cellarDetail.vintageLabel')} icon="📅">
+            <FilterSection label={t('cellarDetail.vintageLabel')} icon={Calendar}>
               {Object.entries(allFacets.vintage)
                 .sort(([a], [b]) => b.localeCompare(a))
                 .map(([year]) => {
@@ -398,7 +394,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
             rack placement; the filter is applied server-side after search, so
             cascading counts in the other sections won't reflect it). */}
         {showUnplaced && (
-          <FilterSection label={t('cellarDetail.placementLabel', 'Placement')} icon="📍">
+          <FilterSection label={t('cellarDetail.placementLabel', 'Placement')} icon={MapPin}>
             <FilterPill
               label={t('cellarDetail.unplacedOnly', 'Unplaced only')}
               selected={!!filters.unplaced}
@@ -429,7 +425,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
             )),
           ];
           return (
-            <FilterSection label={t('cellarDetail.storedInLabel', 'Stored in')} icon="🗄️">
+            <FilterSection label={t('cellarDetail.storedInLabel', 'Stored in')} icon={Grid3x3}>
               {pills}
             </FilterSection>
           );
@@ -438,7 +434,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {/* Reservation — single toggle, applied server-side after search (same
             no-facet-count reasoning as Placement above). */}
         {showReserved && (
-          <FilterSection label={t('cellarDetail.reservationLabel', 'Reservation')} icon="🔖">
+          <FilterSection label={t('cellarDetail.reservationLabel', 'Reservation')} icon={Bookmark}>
             <FilterPill
               label={t('cellarDetail.reservedOnly', 'Reserved only')}
               selected={!!filters.reserved}
@@ -494,7 +490,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
             }),
           ];
           return (
-            <FilterSection label={t('cellarDetail.maturityLabel', 'Maturity')} icon="⏳">
+            <FilterSection label={t('cellarDetail.maturityLabel', 'Maturity')} icon={Hourglass}>
               {pills}
             </FilterSection>
           );
@@ -505,7 +501,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
         {showRatingMaturity && (
           <div className="bfm-section">
             <div className="bfm-section-header bfm-section-header--static">
-              <span className="bfm-section-icon">⭐</span>
+              <Icon icon={Star} />
               <span className="bfm-section-label">{t('cellarDetail.ratingLabel', 'Rating')}</span>
             </div>
             <RatingRangeInputs

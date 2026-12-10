@@ -545,8 +545,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem; /* type-scale: exception: icon glyph */
-  line-height: 1;
   color: var(--color-btn-primary-text);
 }
 .bottle-select-box--on {

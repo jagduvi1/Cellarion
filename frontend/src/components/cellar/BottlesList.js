@@ -5,6 +5,8 @@ import { useBackHere } from '../../utils/useBackHere';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import BottleCard from '../BottleCard';
+import Icon from '../Icon';
+import { ArrowRightLeft, Bookmark, ClipboardList, Hourglass, LayoutGrid, List, ListPlus, LogOut, MessageSquare, Receipt, Rows4, SlidersHorizontal, SquareCheckBig, Table, Trash2, X } from 'lucide-react';
 import { readBottleViewMode, storeBottleViewMode } from '../../utils/bottleViewMode';
 import JournalPrompt, { journalPromptOptedOut } from '../JournalPrompt';
 import { bottleNoticeName } from '../BottleUndoNotice';
@@ -29,16 +31,16 @@ const DrinkOneModal = lazy(() => import('../DrinkOneModal'));
 // bottles instead of failing the batch. Delete sits last, set apart: it moves
 // the bottles to "Recently deleted" for 30 days behind its own confirm step.
 const BULK_ACTIONS = [
-  { key: 'move',     icon: '📦', label: 'bulk.moveAction' },
-  { key: 'purchase', icon: '🧾', label: 'bulk.purchaseAction' },
-  { key: 'consume',  icon: '🍷', label: 'bulk.consumeAction' },
-  { key: 'reserve',  icon: '🔖', label: 'bulk.reserveAction' },
-  { key: 'window',   icon: '⏳', label: 'bulk.windowAction' },
+  { key: 'move',     icon: ArrowRightLeft, label: 'bulk.moveAction' },
+  { key: 'purchase', icon: Receipt, label: 'bulk.purchaseAction' },
+  { key: 'consume',  icon: LogOut, label: 'bulk.consumeAction' },
+  { key: 'reserve',  icon: Bookmark, label: 'bulk.reserveAction' },
+  { key: 'window',   icon: Hourglass, label: 'bulk.windowAction' },
   // The bottles go on a pick list that shows where each one sits.
-  { key: 'pick',     icon: '📍', label: 'bulk.pickAction' },
+  { key: 'pick',     icon: ListPlus, label: 'bulk.pickAction' },
   // A wine list takes bottles only from cellars its maker owns (routes/wineLists).
-  { key: 'list',     icon: '📋', label: 'bulk.listAction', ownerOnly: true },
-  { key: 'delete',   icon: '🗑️', label: 'bulk.deleteAction', danger: true },
+  { key: 'list',     icon: ClipboardList, label: 'bulk.listAction', ownerOnly: true },
+  { key: 'delete',   icon: Trash2, label: 'bulk.deleteAction', danger: true },
 ];
 
 // The bottles of one list entry: a group's, or the one bottle's.
@@ -191,7 +193,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             aria-pressed={selectMode}
             title={t('cellarDetail.selectBottlesTitle')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="7 12 11 16 17 8"/></svg>
+            <Icon icon={SquareCheckBig} />
             {t('cellarDetail.selectBottles')}
           </button>
         )}
@@ -205,7 +207,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             aria-label={t('cellarDetail.cardFields', 'Show on cards')}
             title={t('cellarDetail.cardFields', 'Show on cards')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/></svg>
+            <Icon icon={SlidersHorizontal} />
           </button>
           {fieldsOpen && (
             <>
@@ -230,7 +232,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             aria-pressed={showNotes}
             title={t('cellarDetail.showNotes', 'Show notes')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <Icon icon={MessageSquare} />
           </button>
         )}
         {viewMode === 'list' && (
@@ -241,7 +243,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             aria-pressed={density === 'compact'}
             title={t('cellarDetail.compactView', 'Compact view')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="14" x2="21" y2="14"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <Icon icon={Rows4} />
           </button>
         )}
         <button
@@ -250,7 +252,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
           aria-label={t('cellarDetail.listView', 'List view')}
           aria-pressed={viewMode === 'list'}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <Icon icon={List} />
         </button>
         <button
           className={`view-toggle-btn ${viewMode === 'card' ? 'active' : ''}`}
@@ -258,7 +260,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
           aria-label={t('cellarDetail.cardView', 'Card view')}
           aria-pressed={viewMode === 'card'}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          <Icon icon={LayoutGrid} />
         </button>
         {/* The analytics table lives on the Dashboard page (this page's
             search bar and filters would sit above a table they do not
@@ -270,7 +272,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
           aria-label={t('analytics.openTable', 'Open the analytics table')}
           title={t('analytics.openTable', 'Open the analytics table')}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          <Icon icon={Table} />
         </Link>
       </div>
 
@@ -289,7 +291,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
               {t('cellarDetail.selectAllLoaded', { count: allLoadedIds.length })}
             </button>
             <button type="button" className="bulk-bar-close" onClick={exitSelect} aria-label={t('common.cancel')} title={t('common.cancel')}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <Icon icon={X} size="lg" />
             </button>
           </div>
           <div className="bulk-bar-actions">
@@ -301,7 +303,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
                 onClick={() => setBulkAction(a.key)}
                 disabled={selectedIds.size === 0}
               >
-                <span className="bulk-action-icon" aria-hidden="true">{a.icon}</span>
+                <Icon icon={a.icon} size={20} />
                 <span className="bulk-action-label">{t(a.label)}</span>
               </button>
             ))}

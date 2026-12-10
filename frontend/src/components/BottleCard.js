@@ -7,6 +7,8 @@ import AuthImage from './AuthImage';
 import { glassesLeft, daysLeft, freshnessStatus } from '../utils/openBottle';
 import { isReserved, reservationSummary } from '../utils/reservation';
 import BottlePlaceholder from './BottlePlaceholder';
+import Icon from './Icon';
+import { Bookmark, Check, MapPin, Wine } from 'lucide-react';
 import './BottleCard.css';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
@@ -104,7 +106,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   };
   const selectBox = selectable ? (
     <span className={`bottle-select-box${selected ? ' bottle-select-box--on' : ''}`} aria-hidden="true">
-      {selected ? '✓' : ''}
+      {selected && <Icon icon={Check} size="sm" />}
     </span>
   ) : null;
   const selectClasses = selectable ? ` is-selectable${selected ? ' is-selected' : ''}` : '';
@@ -263,7 +265,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             )}
             {bottle.openedAt && bottle.status === 'active' && (
               <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
-                🍷 {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', {
+                <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', {
                   glasses: glassesLeft(bottle),
                   days: Math.max(0, daysLeft(bottle) ?? 0),
                 })}
@@ -271,7 +273,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             )}
             {reserved && (
               <span className="reserved-badge" title={reservationSummary(bottle, t)}>
-                <span aria-hidden="true">🔖</span> {bottle.reservedUntil != null
+                <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                   ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                   : t('bottleCard.reserved')}
               </span>
@@ -301,7 +303,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
                 className="rack-badge"
                 onClick={e => e.stopPropagation()}
               >
-                <span aria-hidden="true">📍</span>{rackBadgeText}
+                <Icon icon={MapPin} size={12} />{rackBadgeText}
               </Link>
             )}
           </div>
@@ -372,7 +374,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           )}
           {reserved && (
             <span className="reserved-badge" title={reservationSummary(bottle, t)}>
-              <span aria-hidden="true">🔖</span> {bottle.reservedUntil != null
+              <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                 ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                 : t('bottleCard.reserved')}
             </span>
@@ -402,7 +404,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               className="rack-badge"
               onClick={e => e.stopPropagation()}
             >
-              <span aria-hidden="true">📍</span>{rackBadgeText}
+              <Icon icon={MapPin} size={12} />{rackBadgeText}
             </Link>
           )}
         </div>

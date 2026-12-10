@@ -144,8 +144,8 @@
 }
 
 .overview-link-icon {
-  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   flex-shrink: 0;
+  color: var(--color-primary);
   width: 36px;
   height: 36px;
   display: flex;
@@ -1118,7 +1118,6 @@
   border-color: var(--color-border);
 }
 .bulk-action-btn:disabled { opacity: 0.45; cursor: default; }
-.bulk-action-icon { font-size: 1.25rem; /* type-scale: exception: icon glyph */ line-height: 1; }
 
 /* The bulk modals' forms live in styles/common.css: they also open outside
    this page (the pick list, the bottle page). */
@@ -1206,7 +1205,7 @@
   color: var(--color-text-secondary);
 }
 
-.on-order-link-bar svg {
+.on-order-link-bar > svg:last-child {
   margin-left: auto;
   flex-shrink: 0;
 }
