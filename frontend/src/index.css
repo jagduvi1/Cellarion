@@ -410,6 +410,21 @@ a:hover {
   flex-shrink: 0;
 }
 
+/* Pages with many actions (the admin wine library) opt in: when the actions box
+   does not fit beside the title, the header wraps and the box gets its own line
+   below the title (flex-basis auto keeps its real width, min-width: 0 lets it
+   shrink, and its own flex-wrap then wraps the buttons instead of clipping). */
+.page-header--wrap {
+  flex-wrap: wrap;
+}
+
+.page-header .header-actions--wrap {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* A header with its own actions keeps them beside the title, on a phone
    too; the title wraps before the buttons do. Both stay top-aligned, so the
    title sits at the same height whether or not a page has a button. */
@@ -553,6 +568,11 @@ a:hover {
 
   .page-header:has(> .header-actions) {
     flex-direction: row;
+  }
+
+  /* When the wrapped actions sit on their own line below the title, align them left. */
+  .page-header .header-actions--wrap {
+    justify-content: flex-start;
   }
 
   .page-header .header-actions .btn {
