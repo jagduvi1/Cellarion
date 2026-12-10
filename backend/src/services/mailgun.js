@@ -1225,6 +1225,71 @@ async function sendSmtpPassExpiryEmail(toEmail, { expires, daysLeft, server }) {
   });
 }
 
+/**
+ * Tell the site contact address that a support ticket needs an answer
+ * (services/supportTicketNotice): a new ticket, or a follow-up from its
+ * author. `subject` is given only for a ticket the install's own staff wrote;
+ * a member's ticket is named by its category and read in the app. The ticket's
+ * message text is never part of the email.
+ *
+ * notice: { kind: 'created' | 'replied', category, subject? }
+ */
+async function sendSupportTicketNoticeEmail(toEmail, notice) {
+  if (!EMAIL_VERIFICATION_ENABLED) return;
+
+  const queueUrl = `${siteBaseUrl()}/admin/support`;
+  const category = String(notice.category || 'other');
+  const replied = notice.kind === 'replied';
+  // One line: the ticket subject becomes part of a mail header.
+  const topic = String(notice.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+
+  let subject, summary;
+  if (topic) {
+    subject = replied ? `Cellarion support: reply on "${topic}"` : `Cellarion support: ${topic}`;
+    summary = replied
+      ? `The ticket "${topic}" (${category}) has a new reply from its author and is open again.`
+      : `A new support ticket: "${topic}" (${category}).`;
+  } else {
+    subject = replied ? `Cellarion support: reply on a ticket (${category})` : `Cellarion support: new ticket (${category})`;
+    summary = replied
+      ? `The author of a support ticket (${category}) replied, and the ticket is open again.`
+      : `A new support ticket arrived (${category}).`;
+  }
+  const where = 'What it says is in the ticket queue, not in this email.';
+  const footer = "Sent for each new support ticket and each reply from a ticket's author. Turn it off in SuperAdmin → Settings → Support ticket emails.";
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject,
+    text: [
+      summary,
+      '',
+      where,
+      '',
+      `Ticket queue: ${queueUrl}`,
+      '',
+      footer,
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#2a2a2a;">
+        <p><strong>${escapeHtml(summary)}</strong></p>
+        <p>${escapeHtml(where)}</p>
+        <p style="margin:2rem 0;">
+          <a href="${escapeHtml(queueUrl)}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Open the ticket queue
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${escapeHtml(footer)}</p>
+      </div>
+    `,
+  });
+}
+
 // "1 December 2028" — the deletion date as the notices print it (UTC, so the
 // date in the email is the date the job uses).
 const longDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -1296,4 +1361,4 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
+module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };

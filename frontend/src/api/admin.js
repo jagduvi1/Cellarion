@@ -571,6 +571,19 @@ export const adminSaveInactiveAccounts = (apiFetch, enabled) =>
     body: JSON.stringify({ enabled }),
   });
 
+// The email the contact address gets when a support ticket needs an answer
+// (backend services/supportTicketNotice). GET → { enabled, mailConfigured,
+// contactEmailSet }; PATCH { enabled } → { enabled }.
+export const adminGetTicketEmails = (apiFetch) =>
+  apiFetch('/api/admin/settings/ticket-emails');
+
+export const adminSaveTicketEmails = (apiFetch, enabled) =>
+  apiFetch('/api/admin/settings/ticket-emails', {
+    method: 'PATCH',
+    headers: J,
+    body: JSON.stringify({ enabled }),
+  });
+
 // ── Registry Bridge (keys, readers, admin revocation) ────────────────────────
 export const adminGetBridgeKeys = (apiFetch, days = 7) =>
   apiFetch(`/api/admin/bridge/keys?days=${days}`);

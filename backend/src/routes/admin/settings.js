@@ -420,6 +420,32 @@ router.patch('/new-member-emails', async (req, res) => {
   }
 });
 
+// GET /api/admin/settings/ticket-emails — the switch for the email the
+// contact address gets when a support ticket needs an answer
+// (services/supportTicketNotice), and the two things without which nothing
+// is sent: a configured mail server and a contact address.
+router.get('/ticket-emails', asyncHandler(async (req, res) => {
+  const { getSettings } = require('../../services/supportTicketNotice');
+  const { EMAIL_VERIFICATION_ENABLED } = require('../../services/mailgun');
+  const [settings, contact] = await Promise.all([
+    getSettings(),
+    SiteConfig.findOne({ key: 'contactEmail' }).lean(),
+  ]);
+  res.json({ ...settings, mailConfigured: EMAIL_VERIFICATION_ENABLED, contactEmailSet: !!contact?.value });
+}));
+
+// PATCH /api/admin/settings/ticket-emails — { enabled: true | false }
+router.patch('/ticket-emails', asyncHandler(async (req, res) => {
+  const { enabled } = req.body || {};
+  if (typeof enabled !== 'boolean') {
+    return res.status(400).json({ error: 'enabled must be true or false' });
+  }
+  const { setEnabled } = require('../../services/supportTicketNotice');
+  const settings = await setEnabled(enabled, req.user.id);
+  logAudit(req, 'admin.settings.ticket_emails.update', {}, { enabled });
+  res.json(settings);
+}));
+
 // GET /api/admin/settings/inactive-accounts — the switch for deleting unused
 // accounts (services/inactiveAccounts), the rule it applies, what it would do
 // today (so the admin sees the effect before turning it on), and what it did
