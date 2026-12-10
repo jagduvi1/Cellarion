@@ -6,7 +6,7 @@
 .wine-drafts-intro {
   margin: 0.25rem 0 0;
   color: var(--color-text-muted);
-  font-size: 0.95rem;
+  font: var(--text-meta);
 }
 
 .wine-drafts-recent ul {
@@ -53,13 +53,13 @@
 }
 
 .wine-draft-meta {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 .wine-draft-state {
   margin-top: 0.35rem;
-  font-size: 0.85rem;
+  font: var(--text-meta);
 }
 
 .wine-draft-state--done { color: var(--color-success); }
