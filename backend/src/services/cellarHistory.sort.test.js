@@ -121,6 +121,7 @@ describe('a section\'s next page in another order', () => {
     // An order the page does not offer, or a repeated parameter, is the default.
     expect(historyPaging({ limit: '2', sort: 'rating' }).sort).toBe('-consumedAt');
     expect(historyPaging({ limit: '2', sort: ['name', 'price'] }).sort).toBe('-consumedAt');
+    expect(historyPaging({ limit: '2', sort: ['name'] }).sort).toBe('-consumedAt');
     expect(historyPaging({ limit: '2', sort: 'name', after: 'not-an-id' }).after).toBeNull();
     expect(historyPaging({ limit: '2', sort: 'name' }).continuing).toBe(false);
   });

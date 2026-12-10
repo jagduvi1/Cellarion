@@ -10,6 +10,7 @@
 const mongoose = require('mongoose');
 const Bottle = require('../models/Bottle');
 const { parsePagination } = require('../utils/pagination');
+const { coerceStringQuery } = require('../utils/validation');
 const { WINE_POPULATE_LIST, HISTORY_SORTS } = require('../config/constants');
 const { byWineName } = require('./cellarGroupedPage');
 const { producerOrderKey, compareProducerOrder } = require('../utils/producerOrder');
@@ -57,7 +58,8 @@ function historyOrder(a, b) {
 // the cellar list's, with newest and oldest by the day a bottle left.
 const DEFAULT_HISTORY_SORT = '-consumedAt';
 function parseHistorySort(value) {
-  return HISTORY_SORTS.includes(value) ? value : DEFAULT_HISTORY_SORT;
+  const sort = coerceStringQuery(value);
+  return HISTORY_SORTS.includes(sort) ? sort : DEFAULT_HISTORY_SORT;
 }
 
 // Oldest gone first: historyOrder turned around, except that a bottle
