@@ -173,6 +173,13 @@ function exportBottleToItem(b) {
     region: b.region || '',
     appellation: b.appellation || '',
     type: b.type || '',
+    // A sparkling rosé stays one, and a classified growth keeps its tier, when
+    // the wine has to be auto-created on the destination.
+    colour: b.colour || undefined,
+    classification: b.classification || undefined,
+    // The Other category: a drink that is not wine is minted with the non-wine
+    // flag instead of as an untyped wine in the shared registry.
+    nonWine: String(b.category || '').trim().toLowerCase() === 'other',
     // Grape variety names — reconstructed on the destination via findOrCreateWine
     // → findOrCreateGrapes when the wine has to be auto-created.
     grapes: Array.isArray(b.grapes) ? b.grapes : undefined,
@@ -422,6 +429,7 @@ async function resolveWine(item, userId, cache, result, demoMode = false) {
       // reaches the mint and can't create pending rows either.
       { name, producer, country: item.country, region: item.region,
         appellation: item.appellation, type: item.type, colour: item.colour,
+        classification: item.classification,
         grapes: Array.isArray(item.grapes) ? item.grapes : [] },
       userId,
       // demo: match existing only; else match >= 0.95 or create. allowPending:
@@ -432,7 +440,11 @@ async function resolveWine(item, userId, cache, result, demoMode = false) {
       { confirmCreate: true, matchOnly: demoMode, createdVia: 'import', allowPending: !demoMode,
         // The same rule as the file import (routes/import.js /confirm): where
         // the server checks imported wines, a wine this mints waits for it.
-        ...(!demoMode && importPolicy.checksNewWines() ? { unchecked: true } : {}) }
+        ...(!demoMode && importPolicy.checksNewWines() ? { unchecked: true } : {}),
+        // A wine this call mints is born non-wine flagged, so the one index
+        // call the mint makes keeps it out of public search; a row that
+        // MATCHES an existing wine is left to a curator, as in Import bottles.
+        ...(item.nonWine === true ? { nonWine: true } : {}) }
     );
     if (wine) {
       if (created) {
@@ -441,6 +453,10 @@ async function resolveWine(item, userId, cache, result, demoMode = false) {
           result.pendingIdentityCount = (result.pendingIdentityCount || 0) + 1;
         } else if (wine.uncheckedIdentity) {
           result.uncheckedCount = (result.uncheckedCount || 0) + 1;
+        }
+        if (item.nonWine === true) {
+          logAudit({ user: { id: String(userId), roles: ['user'] } }, 'wine.nonWine', { type: 'wine', id: wine._id },
+            { via: 'import', value: true, name: wine.name, producer: wine.producer || null });
         }
         // confirmCreate skips the soft-zone prompt by design (imports must not
         // stall) — but a creation that sailed past a >=0.85 candidate is the
@@ -1100,6 +1116,7 @@ module.exports = {
   archivePathToUrl,
   resolveTargets,
   exportBottleToItem,
+  resolveWine,
   buildBottle,
   attachMaturity,
   attachImages,

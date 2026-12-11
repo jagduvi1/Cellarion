@@ -98,6 +98,9 @@ function mapBottlesForExport(bottles, racks, imagesByBottle = new Map(), reviews
       // The colour of a sparkling/dessert/fortified wine, when recorded — so a
       // sparkling rosé survives an export → import round-trip as one.
       ...(wine.colour ? { colour: wine.colour } : {}),
+      // The tier from the curated taxonomy ("Grand Cru Classé en 1855",
+      // "Riserva"), when the wine has one.
+      ...(wine.classification ? { classification: wine.classification } : {}),
       // Grape varieties (names only) so the importer can reconstruct them via
       // findOrCreateGrapes on a cross-instance migration — otherwise every
       // auto-created wine lands with an empty grape list.
@@ -315,7 +318,7 @@ async function buildCellarDataExport(userId, scope) {
         // Every wine field mapBottlesForExport emits has to be listed here: a
         // field emitted but not selected is silently missing from every export
         // (pinned by cellarExport.select.test.js).
-        select: 'name producer type colour nonWine appellation country region grapes',
+        select: 'name producer type colour nonWine appellation classification country region grapes',
       })
       .limit(EXPORT_MAX)
       .lean(),
@@ -517,6 +520,11 @@ reads JSON — Cellarion never locks your data in.
   ]
 }
 \`\`\`
+
+Every field, with its type and unit, is described in
+https://github.com/jagduvi1/Cellarion/blob/main/docs/export-format.md.
+Within \`cellarion-export@1\` fields are only added: none is removed, renamed
+or given a new meaning, so a program that reads this file keeps working.
 
 ## Importing
 
