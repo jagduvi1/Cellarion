@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import InactiveAccountsPanel from './InactiveAccountsPanel';
+import TicketEmailsPanel from './TicketEmailsPanel';
 import { adminGetRateLimits, adminSaveRateLimits, adminGetContactEmail, adminSaveContactEmail, adminGetNewMemberEmails, adminSaveNewMemberEmails } from '../../api/admin';
 import { formatDateTime } from '../../utils/appLocale';
 
@@ -716,6 +717,7 @@ export default function TabSettings() {
   return (
     <>
       <ContactEmailPanel apiFetch={apiFetch} />
+      <TicketEmailsPanel apiFetch={apiFetch} />
       <NewMemberEmailsPanel apiFetch={apiFetch} />
       <InactiveAccountsPanel apiFetch={apiFetch} />
       <PerIpLimitsPanel apiFetch={apiFetch} {...rateLimits} />
