@@ -97,6 +97,7 @@ export default function RackRenderer({
     if (!cells) {
       return layout.slots.map(s => ({
         position: s.position, cx: s.cx, cy: s.cy, r: s.isBack && backR ? backR : R,
+        ...(s.isSideways ? { isSideways: true } : {}),
       }));
     }
     return cells.flatMap(cell => cell.bottles.map(b => ({ position: b.position, cx: b.cx, cy: b.cy, r: cell.r })));
@@ -296,6 +297,18 @@ export default function RackRenderer({
           {zoneColorByPos.size > 0 && slotCenters.map(s => {
             const color = zoneColorByPos.get(s.position);
             if (!color) return null;
+            // A bottle lying across is drawn as a body and a neck (SlotCircle),
+            // so its halo follows both, 4 px out like the round one.
+            if (s.isSideways) {
+              return (
+                <g key={`zone-${s.position}`} fill={color} opacity={0.3} pointerEvents="none">
+                  <rect x={s.cx - s.r - 4} y={s.cy - s.r * 0.55 - 4}
+                    width={s.r * 1.55 + 8} height={s.r * 1.1 + 8} rx={s.r * 0.5 + 4} />
+                  <rect x={s.cx + s.r * 0.5} y={s.cy - s.r * 0.2 - 4}
+                    width={s.r * 0.5 + 4} height={s.r * 0.4 + 8} rx={s.r * 0.12 + 4} />
+                </g>
+              );
+            }
             return (
               <circle
                 key={`zone-${s.position}`}
