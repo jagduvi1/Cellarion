@@ -10,7 +10,8 @@ name: Base image watch
 #
 # While there is a finding, one issue labelled `base-images` is open and holds
 # the current list; it is closed when a run finds nothing. A registry that
-# could not be read fails the run and touches no issue.
+# could not be read fails the run. With nothing found it touches no issue;
+# with a finding the issue is still written, naming the images not read.
 #
 # The images docker-compose.yml names are the ones a self-hosted install
 # runs. An install that pins its own versions elsewhere is not seen from here.
@@ -43,8 +44,9 @@ jobs:
           code=0
           node scripts/check-base-images.mjs --report findings.md || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          # 1 is a finding, reported below; anything else above 0 is a failed run.
-          if [ "$code" -gt 1 ]; then exit "$code"; fi
+          # 1 is a finding and 3 a finding with an image not read: both are
+          # reported below (3 then fails the run). Anything else above 0 fails here.
+          case "$code" in 0|1|3) ;; *) exit "$code" ;; esac
 
       - name: Keep one issue with the current findings
         env:
@@ -64,6 +66,11 @@ jobs:
             exit 0
           fi
 
+          if [ ! -s findings.md ]; then
+            echo "::error::The check reported a finding but wrote no findings.md."
+            exit 1
+          fi
+
           {
             echo "The daily check of the pinned container images found:"
             echo
@@ -80,3 +87,9 @@ jobs:
           else
             gh issue create --title "A pinned container image needs attention" --label base-images --body-file body.md
           fi
+
+      - name: Fail when an image could not be read
+        if: steps.check.outputs.code == '3'
+        run: |
+          echo "::error::The issue was written, but at least one registry could not be read: see the check step's log."
+          exit 1

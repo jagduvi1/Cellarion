@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blankTestTitles, pragmas, cssCode, hashCommentCode, difference } from './check-comment-only.mjs';
 import { check, lowered, countLines, CAP } from './check-file-sizes.mjs';
-import { parseRef, isFloating, imageRefs, namesImages, judge, STALE_DAYS, FROZEN_DAYS } from './check-base-images.mjs';
+import { parseRef, isFloating, imageRefs, namesImages, judge, exitCode, reportText, EXIT, STALE_DAYS, FROZEN_DAYS } from './check-base-images.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let hasEsbuild = true;
@@ -157,4 +157,25 @@ test('base images: a pin left behind, a tag that stands still and a tag that is 
   // No digest to compare (a workflow's `mongo:7`): only the standing-still rule applies.
   assert.deepEqual(judge({ digest: null, tag: '7' }, waiting, waiting, now), []);
   assert.deepEqual(judge(pin, null, null, now), [{ kind: 'gone' }]);
+});
+
+test('base images: an image not read never passes for a clean run, with or without a finding', () => {
+  assert.equal(exitCode(0, 0), EXIT.OK);
+  assert.equal(exitCode(2, 0), EXIT.FINDING);
+  assert.equal(exitCode(0, 1), EXIT.UNREAD);
+  assert.equal(exitCode(2, 1), EXIT.FINDING_AND_UNREAD);
+  // A crash in Node exits 1: no exit the check chooses on purpose may share it, apart from a finding.
+  assert.notEqual(EXIT.BROKEN, EXIT.FINDING);
+  assert.notEqual(EXIT.FINDING_AND_UNREAD, EXIT.FINDING);
+});
+
+test('base images: the report names the images not read after the findings, and is empty with no finding', () => {
+  const finding = '- `node:24` (Dockerfile): the tag or the repository no longer exists.';
+  const unread = '- `mongo:7` (docker-compose.yml): registry answered 429.';
+  assert.equal(reportText([], []), '');
+  assert.equal(reportText([], [unread]), '');
+  assert.equal(reportText([finding], []), `${finding}\n`);
+  const both = reportText([finding], [unread]);
+  assert.ok(both.startsWith(`${finding}\n\nNot read this run`));
+  assert.ok(both.endsWith(`${unread}\n`));
 });
