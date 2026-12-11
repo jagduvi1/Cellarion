@@ -28,6 +28,7 @@ jest.mock('./wineDraftExpiryJob', () => ({ runWineDraftExpirySweep: jest.fn() })
 jest.mock('./uncheckedWineSweepJob', () => ({ runUncheckedWineSweep: jest.fn() }));
 jest.mock('./searchReconcileJob', () => ({ runSearchIndexReconcile: jest.fn() }));
 jest.mock('./securityAlertJob', () => ({ runSecurityAlertCheck: jest.fn() }));
+jest.mock('./securityWatch', () => ({ runSecurityWatch: jest.fn() }));
 jest.mock('./aiCapAlertJob', () => ({ runAiCapAlertCheck: jest.fn() }));
 jest.mock('./smtpPassExpiryJob', () => ({ runSmtpPassExpiryCheck: jest.fn() }));
 jest.mock('./climateOfflineJob', () => ({ runClimateOfflineCheck: jest.fn() }));

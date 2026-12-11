@@ -370,6 +370,10 @@ export const adminImportWines = (apiFetch, body) =>
 export const adminGetSecuritySummary = (apiFetch) =>
   apiFetch('/api/admin/security/summary');
 
+// What the security watch reported in the last 30 days, and whether it is emailed
+export const adminGetSecurityEvents = (apiFetch) =>
+  apiFetch('/api/admin/security/events');
+
 // ── Announcement banner (SuperAdmin) ──────────────────────────────────────────
 export const superadminGetAnnouncement = (apiFetch) =>
   apiFetch('/api/superadmin/announcement');
