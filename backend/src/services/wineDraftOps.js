@@ -48,8 +48,10 @@ const PUBLISH_BATCH_MAX = 24;
 const FIELD_MAX = 200;
 // What a creator may edit on their draft. The same names the curation queue's
 // fix takes (validatePendingFix), plus classification (display data a draft
-// commonly carries from a scan).
-const DRAFT_FIELDS = ['name', 'producer', 'appellation', 'regionName', 'countryName', 'grapeNames', 'type', 'colour', 'classification'];
+// commonly carries from a scan) and category: a draft is the creator's alone,
+// so they file a drink that is not wine under Other themselves, and back.
+const DRAFT_FIELDS = ['name', 'producer', 'appellation', 'regionName', 'countryName', 'grapeNames', 'type', 'colour', 'classification', 'category'];
+const DRAFT_CATEGORIES = ['wine', 'other'];
 
 const fail = (code, message) => ({ ok: false, code, message });
 const POPULATE = [
@@ -69,6 +71,8 @@ function draftSummary(w, extra = {}) {
     classification: w.classification || null,
     type: w.type || null,
     colour: w.colour || null,
+    // The Other category (WineDefinition.nonWine): a drink that is not wine.
+    nonWine: w.nonWine === true,
     country: name(w.country),
     region: name(w.region),
     grapes: Array.isArray(w.grapes) ? w.grapes.map((g) => name(g)).filter(Boolean) : [],
@@ -99,14 +103,22 @@ function matchSummary(w, score) {
  * curation queue's validator so the two never drift, with two draft-only
  * differences: the producer MAY be emptied (a draft can be producerless —
  * that queue exists to fill the field, this one does not), and
- * classification is editable.
+ * classification and category are editable. category "other" files the draft
+ * under Other (no type, no colour); "wine" takes it back, as does a type.
  */
 function validateDraftPatch(patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     return { ok: false, error: 'A patch object is required' };
   }
   // Curation-only knobs never apply to a draft.
-  const { identityUnavailable, crossFieldOverride, classification, ...rest } = patch; // eslint-disable-line no-unused-vars
+  const { identityUnavailable, crossFieldOverride, classification, category, ...rest } = patch; // eslint-disable-line no-unused-vars
+  if (category !== undefined) {
+    if (!DRAFT_CATEGORIES.includes(category)) return { ok: false, error: 'category must be "wine" or "other"' };
+    const stated = (v) => v !== undefined && v !== null && v !== '';
+    if (category === 'other' && (stated(rest.type) || stated(rest.colour))) {
+      return { ok: false, error: 'A drink in Other has no wine type or colour: send category "other" without them' };
+    }
+  }
   const producerCleared = typeof rest.producer === 'string' && rest.producer.trim() === '';
   if (producerCleared) delete rest.producer;
   let clean = {};
@@ -125,6 +137,7 @@ function validateDraftPatch(patch) {
     // A regulatory mark (DOCG, AOC …) is no tier: it clears the field instead.
     clean.classification = normalizeClassification(c) || '';
   }
+  if (category !== undefined) clean.category = category;
   if (Object.keys(clean).length === 0) {
     return { ok: false, error: `Nothing to change — send at least one of: ${DRAFT_FIELDS.join(', ')}` };
   }
@@ -191,6 +204,7 @@ async function updateDraft(wine, clean, userId) {
   const snap = (w) => ({
     name: w.name, producer: w.producer || '', appellation: w.appellation || null,
     classification: w.classification || null, type: w.type || null,
+    category: w.nonWine === true ? 'other' : 'wine',
   });
   const before = snap(wine);
 
@@ -206,6 +220,15 @@ async function updateDraft(wine, clean, userId) {
   if (colourErr) return fail('invalid_input', colourErr);
   if (clean.type) wine.type = clean.type;
   if (clean.colour !== undefined) stateColour(wine, clean.colour);
+  // The Other category: no type and no colour. Nothing is shared yet, so the
+  // creator moves their draft in and out of it freely; a type means wine.
+  if (clean.category === 'other') {
+    wine.nonWine = true;
+    wine.type = null;
+    stateColour(wine, null);
+  } else if (clean.category === 'wine' || clean.type) {
+    wine.nonWine = false;
+  }
   // The write rule, lenient for a member's draft (services/classificationOps).
   if (clean.classification !== undefined) await assignClassification(wine, { classification: clean.classification });
 

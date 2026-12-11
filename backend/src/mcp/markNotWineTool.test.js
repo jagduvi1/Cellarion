@@ -52,8 +52,16 @@ describe('mark_not_wine', () => {
     expect(logAction).toHaveBeenCalledTimes(1);
   });
 
+  test("the user's own private draft: the answer says it stays private and carries draft: true", async () => {
+    markNotWineByMember.mockResolvedValue({ ok: true, status: 'applied', category: 'other', draft: true });
+    const body = parse(await tool('mark_not_wine').handler({ wine_id: WINE }, CTX));
+    expect(body.data).toEqual({ wine_id: WINE, status: 'applied', category: 'other', draft: true });
+    expect(body.summary).toMatch(/private draft stays private/);
+    expect(body.summary).not.toMatch(/has left the shared wine registry/);
+  });
+
   test('refusals map the service codes: forbidden and banned → forbidden, limit → rate_limited, not_found → not_found', async () => {
-    for (const [code, expected] of [['forbidden', 'forbidden'], ['banned', 'forbidden'], ['limit', 'rate_limited'], ['not_found', 'not_found'], ['invalid', 'invalid_input']]) {
+    for (const [code, expected] of [['forbidden', 'forbidden'], ['banned', 'forbidden'], ['limit', 'rate_limited'], ['not_found', 'not_found'], ['conflict', 'conflict'], ['invalid', 'invalid_input']]) {
       markNotWineByMember.mockResolvedValue({ ok: false, code, message: `because ${code}` });
       const res = await tool('mark_not_wine').handler({ wine_id: WINE }, CTX);
       expect(res.isError).toBe(true);

@@ -8,6 +8,7 @@ import RatingDisplay from '../RatingDisplay';
 import RatingInput from '../RatingInput';
 import { CONSUMED_LABEL_KEYS } from '../BottleJourney';
 import { formatDate } from '../../utils/appLocale';
+import NotWineAction from './NotWineAction';
 
 const ReviewForm = lazy(() => import('../ReviewForm'));
 
@@ -19,8 +20,10 @@ const CONSUMED_REASON_ICONS = { drank: '\u{1F377}', gifted: '\u{1F381}', sold: '
  * rated or described, "Share as review" starts a review of the wine from that
  * rating and note, linked to this bottle; once one exists the same button
  * edits it. `onReviewSaved` tells the page, so its reviews list can reload.
+ * The editor also offers the move to Other (NotWineAction); `onMovedToOther`
+ * tells the page once the drink is there.
  */
-function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved }) {
+function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved, onMovedToOther }) {
   const { t } = useTranslation();
   const { user, apiFetch } = useAuth();
   const reason = bottle.consumedReason || bottle.status;
@@ -159,6 +162,9 @@ function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved }) {
               maxLength={1000}
             />
           </div>
+          {/* A drink already drunk can still be one that is not wine: the
+              same move as the edit form of a bottle in the cellar. */}
+          <NotWineAction wine={wine} draftMine={bottle.wineDraft?.mine === true} onMoved={onMovedToOther} />
           {error && <p className="bd-consumed__error">{error}</p>}
           <div className="bd-consumed__edit-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)} disabled={saving}>

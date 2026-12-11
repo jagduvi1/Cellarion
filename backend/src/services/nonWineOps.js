@@ -47,6 +47,20 @@ async function holdsBottleOf(userId, wineId) {
   return Boolean(await Bottle.exists({ wineDefinition: wineId, cellar: { $in: cellarIds } }));
 }
 
+/** The creator files their own private draft under Other: a draft edit. */
+async function moveOwnDraftToOther(wine, { userId, req, via }) {
+  if (String(wine.createdBy || '') !== String(userId)) return { ok: false, code: 'not_found', message: 'Wine not found' };
+  if (wine.nonWine === true) return { ok: true, status: 'already', category: 'other', draft: true };
+  // Required lazily: the draft service loads the taxonomy resolvers and the
+  // publish path, which only this branch needs.
+  const { updateDraft } = require('./wineDraftOps');
+  const r = await updateDraft(wine, { category: 'other' }, userId);
+  if (!r.ok) return { ok: false, code: r.code === 'conflict' ? 'conflict' : 'invalid', message: r.message };
+  // The same audit row as any other draft edit (routes/wineDrafts PATCH).
+  logAudit(req, 'wine.draft_edit', { type: 'wine', id: wine._id }, { diff: r.diff, via });
+  return { ok: true, status: 'applied', category: 'other', draft: true };
+}
+
 /**
  * A member moves a drink that is not wine to the Other category.
  *
@@ -56,14 +70,19 @@ async function holdsBottleOf(userId, wineId) {
  * for a curator. Only a member who holds a bottle of it in a cellar they can
  * edit (or who created the row) may ask.
  *
- * @returns {Promise<{ok: true, status: 'applied'|'already'|'filed'|'pending', category: 'other'|'wine', holders?: number}
- *                 | {ok: false, code: 'invalid'|'not_found'|'forbidden', message: string}>}
+ * A private draft is its creator's alone, outside the registry: the creator's
+ * move is an ordinary draft edit (services/wineDraftOps, category "other"),
+ * applied at once with no proposal and no budget, and the answer carries
+ * `draft: true`. Anyone else is told the draft does not exist, as everywhere.
+ *
+ * @returns {Promise<{ok: true, status: 'applied'|'already'|'filed'|'pending', category: 'other'|'wine', holders?: number, draft?: true}
+ *                 | {ok: false, code: 'invalid'|'not_found'|'forbidden'|'conflict', message: string}>}
  */
 async function markNotWineByMember({ wineId, userId, req = null, via = 'member' }) {
   if (!isValidId(String(wineId))) return { ok: false, code: 'invalid', message: 'Invalid wine id' };
   const wine = await WineDefinition.findById(wineId);
-  // A private draft is edited by its creator, not quarantined.
-  if (!wine || wine.draft === true) return { ok: false, code: 'not_found', message: 'Wine not found' };
+  if (!wine) return { ok: false, code: 'not_found', message: 'Wine not found' };
+  if (wine.draft === true) return moveOwnDraftToOther(wine, { userId, req, via });
   if (wine.nonWine === true) return { ok: true, status: 'already', category: 'other' };
 
   const holds = String(wine.createdBy || '') === String(userId) || await holdsBottleOf(userId, wine._id);

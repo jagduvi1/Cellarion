@@ -23,7 +23,6 @@ import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
 import PriceHistoryTimeline from './PriceHistoryTimeline';
 import PriceTrackingToggle from './PriceTrackingToggle';
-import { markNotWine } from '../../api/wines';
 import { formatVintage } from '../../utils/vintage';
 import { wallWords } from '../../utils/slotLabel';
 import { useContributionReviewed } from '../../utils/contributionReview';
@@ -59,28 +58,6 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
       {servingText(serving, t, temperatureUnitOf(user))}
     </p>
   ) : null;
-  // "Not a wine? Move it to Other": the member's own word moves a cider or a
-  // beer out of the shared wine registry (few holders) or asks a curator.
-  const [notWine, setNotWine] = useState({ busy: false, status: null, holders: 0, confirming: false });
-  const moveToOther = async () => {
-    setNotWine({ busy: true, status: null, holders: 0, confirming: false });
-    try {
-      const res = await markNotWine(apiFetch, wine._id);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setNotWine({ busy: false, status: 'error', holders: 0 }); return; }
-      setNotWine({ busy: false, status: data.status, holders: data.holders || 0 });
-      if ((data.status === 'applied' || data.status === 'already') && onWineChanged) onWineChanged();
-    } catch {
-      setNotWine({ busy: false, status: 'error', holders: 0 });
-    }
-  };
-  const notWineMessage = {
-    applied: t('bottleDetail.notWineApplied', 'Moved to Other. It stays in your cellar and is no longer in the shared wine registry.'),
-    already: t('bottleDetail.notWineApplied', 'Moved to Other. It stays in your cellar and is no longer in the shared wine registry.'),
-    filed: t('bottleDetail.notWineFiled', 'Several members hold this one, so a curator will look at it.'),
-    pending: t('bottleDetail.notWinePending', 'A curator is already looking at this one.'),
-    error: t('bottleDetail.notWineError', 'That did not work. Please try again later.'),
-  };
   // A window made under the sommelier's, or removed from its own section,
   // shows in the other place: the keyboard follows it there.
   const [ownWindowMoved, setOwnWindowMoved] = useState(false);
@@ -244,33 +221,6 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
           <div className="card bd-record-fold">{record}</div>
         </CollapsibleBlock>
       ) : record}
-      {/* The Other category: a drink that is not wine leaves the shared wine
-          registry on its holder's word, or a curator's when many hold it. */}
-      {canEdit && wine && wine.draft !== true && !user?.isDemo && (notWine.status || wine.nonWine !== true) && (
-        <div className="bd-not-wine">
-          {notWine.status ? (
-            // Outlives the reload that follows an applied move: the block stays
-            // for the message even though the row is now in Other.
-            <span className="bd-maturity-note">{notWineMessage[notWine.status] || notWineMessage.error}</span>
-          ) : notWine.confirming ? (
-            // A shared registry row leaves search, its vectors and its queued
-            // drink windows for everyone who holds it: ask once before doing it.
-            <span className="bd-not-wine-confirm">
-              <span className="bd-maturity-note">{t('bottleDetail.notWineConfirm', 'Move it to Other? It leaves the shared wine registry for everyone who holds it, and an admin would have to bring it back.')}</span>
-              <button type="button" className="bd-somm-notes-btn" disabled={notWine.busy} onClick={moveToOther}>
-                {t('bottleDetail.notWineConfirmAction', 'Yes, it is not wine')}
-              </button>
-              <button type="button" className="bd-somm-notes-btn" onClick={() => setNotWine((s) => ({ ...s, confirming: false }))}>
-                {t('common.cancel', 'Cancel')}
-              </button>
-            </span>
-          ) : (
-            <button type="button" className="bd-somm-notes-btn" onClick={() => setNotWine((s) => ({ ...s, confirming: true }))}>
-              {t('bottleDetail.notWineAction', 'Not a wine? Move it to Other')}
-            </button>
-          )}
-        </div>
-      )}
       {/* Personal drink window — the user's own drinkFrom/drinkTo, as a
           timeline whose years an editor slides on the bar. Takes precedence
           over the sommelier profile status below, so the profile's marker

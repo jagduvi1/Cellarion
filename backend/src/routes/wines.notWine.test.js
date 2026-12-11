@@ -73,11 +73,20 @@ test('a filed proposal and a pending one answer 200 too, with the status the pag
   expect((await res.json()).status).toBe('pending');
 });
 
-test('refusals map to 403 / 404 / 400', async () => {
+test("the creator's own private draft: the answer says draft", async () => {
+  markNotWineByMember.mockResolvedValue({ ok: true, status: 'applied', category: 'other', draft: true });
+  const res = await post(WINE);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ status: 'applied', category: 'other', draft: true });
+});
+
+test('refusals map to 403 / 404 / 409 / 400', async () => {
   markNotWineByMember.mockResolvedValue({ ok: false, code: 'forbidden', message: 'no bottle' });
   expect((await post(WINE)).status).toBe(403);
   markNotWineByMember.mockResolvedValue({ ok: false, code: 'not_found', message: 'gone' });
   expect((await post(WINE)).status).toBe(404);
+  markNotWineByMember.mockResolvedValue({ ok: false, code: 'conflict', message: 'The draft changed mid-write — retry.' });
+  expect((await post(WINE)).status).toBe(409);
   markNotWineByMember.mockResolvedValue({ ok: false, code: 'invalid', message: 'bad id' });
   expect((await post('nope')).status).toBe(400);
 });

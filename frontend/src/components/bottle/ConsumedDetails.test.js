@@ -102,3 +102,10 @@ test('no share button for a demo account (it cannot write reviews)', async () =>
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.queryByText('reviews.shareAsReview')).toBeNull();
 });
+
+test('a drink already drunk can still move to Other, from the editor of its rating and note', async () => {
+  render(<ConsumedDetails bottle={drunk({ consumedRating: null, consumedNote: null, wineDefinition: { _id: 'w9', name: 'Sidra Natural' } })} canEdit onUpdate={() => {}} />);
+  expect(screen.queryByText('bottleDetail.notWineAction')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('history.rateThisBottle'));
+  expect(screen.getByText('bottleDetail.notWineAction')).toBeInTheDocument();
+});

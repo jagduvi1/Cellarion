@@ -727,6 +727,9 @@ async function runPromotionFollowThrough(wine) {
     console.warn('Maturity re-seed after pending promotion failed (non-fatal):', err.message);
   }
   // The wine now has a public page worth announcing (it is a 404 while pending).
+  // A drink in Other has none (the same rule as services/wineCommit): a draft
+  // its creator filed there publishes through here too.
+  if (wine.nonWine === true) return;
   try {
     require('./indexNow').submitUrls(`/wines/${wine.slug || wine._id}`);
   } catch { /* non-fatal */ }

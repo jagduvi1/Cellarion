@@ -475,8 +475,12 @@
 .wine-type-pill.dessert  { background: var(--wine-dessert); color: #b07ad0; }
 .wine-type-pill.fortified{ background: var(--wine-fortified); color: var(--color-success); }
 .wine-type-pill.other    { background: var(--color-surface-hover); color: var(--color-text-secondary); }
-.bd-not-wine { margin-top: 0.75rem; }
+/* The move to Other in the edit form and a drunk bottle's editor
+   (components/bottle/NotWineAction): its own row above the form's buttons. */
+.bd-not-wine { margin: 0.75rem 0 1rem; }
+.bd-not-wine-note { margin: 0; font: var(--text-caption); color: var(--color-text-secondary); }
 .bd-not-wine-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.bd-not-wine-confirm .bd-not-wine-note { flex-basis: 100%; }
 
 /* ── Details card ── */
 .bd-details {

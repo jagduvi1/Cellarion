@@ -5,12 +5,15 @@ import { updateWineDraft } from '../api/wineDrafts';
 import { WINE_COLOURS, isStyleType, recordedColour, colourLabel } from '../utils/wineColour';
 
 const TYPES = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'];
+// The Other category in the Type select, as on the add form: a drink that is
+// not wine. Sent as category "other" (the server clears type and colour).
+const OTHER = 'other';
 
 /**
  * Edit a PRIVATE DRAFT wine in place — no correction queue, nothing is shared
  * yet. Sends only the fields that changed; the server resolves country,
  * region and grape names against the taxonomy and says which name it could
- * not place.
+ * not place. Type offers "Other (not wine)" like the add form, and back.
  *
  * Props:
  *   apiFetch   — from useAuth()
@@ -26,7 +29,8 @@ function DraftWineEditModal({ apiFetch, wine, onClose, onSaved }) {
     producer: wine?.producer || '',
     appellation: wine?.appellation || '',
     classification: wine?.classification || '',
-    type: wine?.type || 'red',
+    // Unknown stays unknown: never shown (and saved) as red.
+    type: wine?.nonWine === true ? OTHER : (wine?.type || ''),
     // The colour of a sparkling/dessert/fortified wine ('' = not stated).
     colour: recordedColour(wine) || '',
     countryName: nameOf(wine?.country),
@@ -48,11 +52,17 @@ function DraftWineEditModal({ apiFetch, wine, onClose, onSaved }) {
   const submit = async (e) => {
     e.preventDefault();
     const patch = {};
-    for (const k of ['name', 'producer', 'appellation', 'classification', 'type', 'countryName', 'regionName']) {
+    for (const k of ['name', 'producer', 'appellation', 'classification', 'countryName', 'regionName']) {
       if (form[k] !== initial[k]) patch[k] = form[k];
     }
-    // '' clears it (the server takes null or '' as "not stated").
-    if (form.colour !== initial.colour) patch.colour = form.colour || null;
+    // A wine type also takes a draft out of Other (the server's rule).
+    if (form.type !== initial.type) {
+      if (form.type === OTHER) patch.category = 'other';
+      else patch.type = form.type;
+    }
+    // '' clears it (the server takes null or '' as "not stated"). Other has
+    // no colour: the move clears it.
+    if (form.colour !== initial.colour && form.type !== OTHER) patch.colour = form.colour || null;
     if (form.grapeNames !== initial.grapeNames) {
       patch.grapeNames = form.grapeNames.split(',').map((s) => s.trim()).filter(Boolean);
     }
@@ -103,8 +113,13 @@ function DraftWineEditModal({ apiFetch, wine, onClose, onSaved }) {
           <div className="form-group">
             <label htmlFor="dw-type">{t('draftWine.fieldType', 'Type')}</label>
             <select id="dw-type" value={form.type} onChange={setType}>
+              {initial.type === '' && <option value="">{t('common.unknown', 'Unknown')}</option>}
               {TYPES.map((v) => <option key={v} value={v}>{t(`statistics.typeLabels.${v}`, v)}</option>)}
+              <option value={OTHER}>{t('addBottle.typeOther', 'Other (not wine)')}</option>
             </select>
+            {form.type === OTHER && (
+              <small className="form-hint">{t('addBottle.typeOtherHint', 'Cider, beer, spirits or anything else that is not wine. It stays in your cellar and never enters the shared wine registry.')}</small>
+            )}
           </div>
           {isStyleType(form.type) && (
             <div className="form-group">
