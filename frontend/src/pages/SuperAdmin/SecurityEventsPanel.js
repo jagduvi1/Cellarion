@@ -67,7 +67,8 @@ export default function SecurityEventsPanel({ apiFetch }) {
                 {events.map((e, i) => (
                   <tr key={`${e.at}-${i}`}>
                     <td className="mono" style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.at)}</td>
-                    <td>{e.text}</td>
+                    {/* A sentence, not a value: it wraps where the table's cells do not. */}
+                    <td style={{ whiteSpace: 'normal' }}>{e.text}</td>
                   </tr>
                 ))}
               </tbody>

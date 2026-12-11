@@ -16,7 +16,9 @@ test('lists what happened with its time, and how many there were', async () => {
   const apiFetch = vi.fn().mockReturnValueOnce(reply({ days: 30, events: EVENTS, emailed: EMAILED }));
   render(<SecurityEventsPanel apiFetch={apiFetch} />);
 
-  expect(await screen.findByText('The roles of "mia" changed from user to user, admin, by "anna".')).toBeInTheDocument();
+  const sentence = await screen.findByText('The roles of "mia" changed from user to user, admin, by "anna".');
+  // A long sentence wraps inside the panel; the table's other cells stay on one line.
+  expect(sentence).toHaveStyle({ whiteSpace: 'normal' });
   expect(screen.getByText('2026-03-02 08:15:30')).toBeInTheDocument();
   expect(screen.getByText('2 in the last 30 days')).toBeInTheDocument();
   expect(screen.queryByText(/Not emailed/)).not.toBeInTheDocument();
