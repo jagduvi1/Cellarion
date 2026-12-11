@@ -6,6 +6,7 @@ import ConfirmModal from './ConfirmModal';
 import Modal from './Modal';
 import LabelCropEditor from './LabelCropEditor';
 import { deleteImage, reportImage } from '../api/images';
+import { messageForResponse } from '../utils/friendlyError';
 
 // Why a photo might need to come down. Mirrors REPORT_REASONS on
 // routes/images.js — the server validates, this only labels.
@@ -137,7 +138,7 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
       const res = await deleteImage(apiFetch, img._id);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setActionError(body.error || t('imageActions.deleteFailed', 'Could not delete the photo.'));
+        setActionError(messageForResponse(res, body, t('imageActions.deleteFailed', 'Could not delete the photo.'), t));
         return;
       }
       setImages((prev) => prev.filter((i) => i._id !== img._id));
@@ -155,17 +156,16 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
       const body = await res.json().catch(() => ({}));
       setActionError(res.ok
         ? (body.message || t('imageActions.reportThanks', 'Thanks — an admin will review this photo.'))
-        : (body.error || t('imageActions.reportFailed', 'Could not report the photo.')));
+        : messageForResponse(res, body, t('imageActions.reportFailed', 'Could not report the photo.'), t));
     } catch {
       setActionError(t('imageActions.reportFailed', 'Could not report the photo.'));
     }
   };
 
   // The new crop replaces the photo's label here; cards pick it up on their
-  // next load.
-  const labelSaved = (label) => {
-    const id = labelImage._id;
-    setLabelImage(null);
+  // next load. The editor names its photo: only that photo's editor closes.
+  const labelSaved = (label, id) => {
+    setLabelImage((cur) => (cur && cur._id === id ? null : cur));
     setImages((prev) => prev.map((img) => (img._id === id ? { ...img, label } : img)));
     setActionError(t('labelCrop.saved'));
   };

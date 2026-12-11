@@ -24,12 +24,28 @@ export function moveBox(box, mode, dx, dy) {
     y = clamp(y + dy, 0, 1 - h);
     return { x, y, w, h };
   }
-  // A corner: n/s/e/w say which edges follow the pointer.
-  if (mode.includes('w')) { const nx = clamp(x + dx, 0, x + w - MIN); w += x - nx; x = nx; }
+  // A corner: n/s/e/w say which edges follow the pointer. The far edge stays
+  // put; the side is taken from it, never below MIN (x + w - nx can come out
+  // a hair under MIN in floating point, which the server refuses).
+  if (mode.includes('w')) { const nx = clamp(x + dx, 0, x + w - MIN); w = Math.max(MIN, x + w - nx); x = nx; }
   if (mode.includes('e')) w = clamp(w + dx, MIN, 1 - x);
-  if (mode.includes('n')) { const ny = clamp(y + dy, 0, y + h - MIN); h += y - ny; y = ny; }
+  if (mode.includes('n')) { const ny = clamp(y + dy, 0, y + h - MIN); h = Math.max(MIN, y + h - ny); y = ny; }
   if (mode.includes('s')) h = clamp(h + dy, MIN, 1 - y);
   return { x, y, w, h };
+}
+
+const r4 = (n) => Math.round(n * 10000) / 10000;
+
+/** The box as it is sent: four decimals, inside the photo, each side at least MIN. */
+export function tidyBox({ x, y, w, h }) {
+  const left = Math.floor(x * 10000) / 10000;
+  const top = Math.floor(y * 10000) / 10000;
+  return {
+    x: left,
+    y: top,
+    w: Math.max(MIN, Math.min(r4(w), r4(1 - left))),
+    h: Math.max(MIN, Math.min(r4(h), r4(1 - top))),
+  };
 }
 
 /**
@@ -50,19 +66,24 @@ function LabelCropEditor({ image, onClose, onSaved }) {
   const src = image.processedUrl || image.originalUrl;
   const fullSrc = src && !src.startsWith('http') ? `${API_URL}${src}` : src;
 
+  // One pointer drags: the first finger, or the main mouse button. A second
+  // finger or another button is ignored, so the frame never jumps between them.
   const onPointerDown = (mode) => (e) => {
+    if (!e.isPrimary || e.button !== 0 || drag.current) return;
     e.preventDefault();
     e.stopPropagation();
     const rect = frameRef.current.getBoundingClientRect();
-    drag.current = { mode, startX: e.clientX, startY: e.clientY, start: box, width: rect.width, height: rect.height };
+    drag.current = { mode, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, start: box, width: rect.width, height: rect.height };
     frameRef.current.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e) => {
     const d = drag.current;
-    if (!d || !d.width || !d.height) return;
+    if (!d || e.pointerId !== d.pointerId || !d.width || !d.height) return;
     setBox(moveBox(d.start, d.mode, (e.clientX - d.startX) / d.width, (e.clientY - d.startY) / d.height));
   };
-  const onPointerUp = () => { drag.current = null; };
+  const onPointerUp = (e) => {
+    if (drag.current && e.pointerId === drag.current.pointerId) drag.current = null;
+  };
 
   const onKeyDown = (e) => {
     const dir = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }[e.key];
@@ -82,7 +103,7 @@ function LabelCropEditor({ image, onClose, onSaved }) {
         setError(messageForResponse(res, data, t('labelCrop.failed'), t));
         return;
       }
-      onSaved(data.label);
+      onSaved(data.label, image._id);
     } catch {
       setError(t('labelCrop.failed'));
     } finally {
@@ -92,7 +113,8 @@ function LabelCropEditor({ image, onClose, onSaved }) {
 
   const pct = (n) => `${(n * 100).toFixed(2)}%`;
   return (
-    <Modal title={t('labelCrop.title')} onClose={onClose}>
+    // Not closable while a save runs: its answer belongs to this photo's editor.
+    <Modal title={t('labelCrop.title')} onClose={saving ? undefined : onClose} trapFocus>
       <p className="label-crop-lead">{t('labelCrop.lead')}</p>
       <div className="label-crop-stage">
         <div
@@ -101,6 +123,7 @@ function LabelCropEditor({ image, onClose, onSaved }) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onLostPointerCapture={onPointerUp}
         >
           <AuthImage src={fullSrc} alt={t('labelCrop.photoAlt')} className="label-crop-photo" />
           <div
@@ -109,7 +132,13 @@ function LabelCropEditor({ image, onClose, onSaved }) {
             role="slider"
             tabIndex={0}
             aria-label={t('labelCrop.frameLabel')}
-            aria-valuetext={t('labelCrop.frameValue', { top: Math.round(box.y * 100), height: Math.round(box.h * 100) })}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(box.y * 100)}
+            aria-valuetext={t('labelCrop.frameValue', {
+              left: Math.round(box.x * 100), top: Math.round(box.y * 100),
+              width: Math.round(box.w * 100), height: Math.round(box.h * 100),
+            })}
             onPointerDown={onPointerDown('move')}
             onKeyDown={onKeyDown}
           >
@@ -121,7 +150,7 @@ function LabelCropEditor({ image, onClose, onSaved }) {
       </div>
       {error && <p className="label-crop-error" role="alert">{error}</p>}
       <div className="label-crop-actions">
-        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => save({ box })}>
+        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => save({ box: tidyBox(box) })}>
           {t('labelCrop.save')}
         </button>
         <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => save({ box: null })}>

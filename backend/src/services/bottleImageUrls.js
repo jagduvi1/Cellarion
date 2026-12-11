@@ -11,6 +11,7 @@ const Bottle = require('../models/Bottle');
 const BottleImage = require('../models/BottleImage');
 const { photoVintage, vintageKey } = require('../utils/imageVintage');
 const { findVintageOfficials } = require('./vintageImages');
+const { logger } = require('./audit');
 
 /**
  * Attach the per-bottle image fields a card reads: the viewer's chosen
@@ -56,7 +57,7 @@ async function attachBottleImageUrls(bottles, userId) {
       }
     } catch (err) {
       // A photo nicety must never take the cellar list down.
-      console.error('Sibling photo lookup failed:', err.message);
+      logger.warn({ err }, 'Sibling photo lookup failed');
     }
   }
   const imageBottleIds = Object.keys(wineOfBottle).length ? Object.keys(wineOfBottle) : bottleIds.map(String);
@@ -129,7 +130,7 @@ async function attachBottleImageUrls(bottles, userId) {
     officials = await findVintageOfficials(wineIds, vintagesWanted);
   } catch (err) {
     // A photo nicety must never take the cellar list down.
-    console.error('Vintage photo lookup failed:', err.message);
+    logger.warn({ err }, 'Vintage photo lookup failed');
   }
 
   const defaultImageIds = bottles.filter(b => b.defaultImage).map(b => b.defaultImage);
@@ -183,7 +184,7 @@ async function attachImageLabels(bottles) {
       labelOf = new Map(rows.filter((r) => r.label && r.label.url).map((r) => [r.processedUrl, r.label.url]));
     } catch (err) {
       // A photo nicety must never take the cellar list down.
-      console.error('Label crop lookup failed:', err.message);
+      logger.warn({ err }, 'Label crop lookup failed');
     }
   }
   return bottles.map((b) => {

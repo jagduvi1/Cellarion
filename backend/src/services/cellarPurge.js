@@ -69,7 +69,7 @@ async function purgeCellarPermanently(cellarId) {
   let imagesDeleted = 0;
   if (bottleIds.length > 0) {
     const own = await BottleImage.find({ bottle: { $in: bottleIds }, ...OWN_PHOTO })
-      .select('originalUrl processedUrl').lean();
+      .select('originalUrl processedUrl label').lean();
     for (const img of own) await unlinkImageFiles(img);
     const [delResult] = await Promise.all([
       BottleImage.deleteMany({ bottle: { $in: bottleIds }, ...OWN_PHOTO }),

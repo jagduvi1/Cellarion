@@ -16,6 +16,8 @@ jest.mock('../models/BottleImage', () => ({
   countDocuments: jest.fn(),
   updateOne: jest.fn(),
 }));
+// The logger writes through fs, which is mocked below.
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() } }));
 jest.mock('fs', () => ({
   readFileSync: jest.fn(() => Buffer.from('raw-upload-bytes')),
   writeFileSync: jest.fn(),

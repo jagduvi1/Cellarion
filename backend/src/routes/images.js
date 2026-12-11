@@ -23,6 +23,7 @@ const { logAudit } = require('../services/audit');
 const { approvePhotoIfTrusted } = require('../services/trustedContributions');
 const { labelView } = require('../services/labelCrop');
 const { setPhotoLabel } = require('../services/labelCropOps');
+const asyncHandler = require('../utils/asyncHandler');
 
 /**
  * Safely remove an uploaded file, but only if it resides within the expected
@@ -337,7 +338,8 @@ router.get('/wine/:wineDefinitionId', requireAuth, async (req, res) => {
 
     const images = await query;
 
-    res.json({ images });
+    // The crop's place and address only: the finder's own fields stay inside.
+    res.json({ images: showAll ? images : images.map((img) => ({ ...img.toJSON(), label: labelView(img.label) })) });
   } catch (error) {
     console.error('Get wine images error:', error);
     res.status(500).json({ error: 'Failed to get images' });
@@ -670,17 +672,12 @@ router.delete('/:id', requireAuth, async (req, res) => {
 // photo), { box: null } for the whole photo, or { auto: true } to let the
 // finder look again. The uploader, or a curator fixing a reported crop. Same
 // body as the MCP set_photo_label tool (services/labelCropOps).
-router.put('/:id/label', requireAuth, requireNonDemo, labelCropLimiter, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const result = await setPhotoLabel({ req, via: 'web' }, req.params.id, req.body || {});
-    if (result.error) return res.status(result.error.status).json({ error: result.error.message });
-    res.json({ label: result.label });
-  } catch (error) {
-    console.error('Set label crop error:', error);
-    res.status(500).json({ error: 'Failed to change the label crop' });
-  }
-});
+router.put('/:id/label', requireAuth, requireNonDemo, labelCropLimiter, asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const result = await setPhotoLabel({ req, via: 'web' }, req.params.id, req.body || {});
+  if (result.error) return res.status(result.error.status).json(result.error.body);
+  res.json({ label: result.label });
+}));
 
 // POST /api/images/:id/report — raise it for an admin instead of deleting
 router.post('/:id/report', requireAuth, requireNonDemo, async (req, res) => {

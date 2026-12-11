@@ -55,7 +55,8 @@ function cleanBox(box) {
   const y = clamp(nums[1], 0, 1);
   const w = Math.min(nums[2], 1 - x);
   const h = Math.min(nums[3], 1 - y);
-  if (w < MIN_SIDE || h < MIN_SIDE) return null;
+  // A hair of floating point under the smallest side is the smallest side.
+  if (w < MIN_SIDE - 1e-9 || h < MIN_SIDE - 1e-9) return null;
   return { x: r4(x), y: r4(y), w: r4(w), h: r4(h) };
 }
 

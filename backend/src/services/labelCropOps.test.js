@@ -2,7 +2,7 @@
 // the audit row (services/labelCropOps; REST PUT /api/images/:id/label and
 // MCP set_photo_label both run it).
 jest.mock('../models/BottleImage', () => ({ findById: jest.fn() }));
-jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./labelCrop', () => ({
   ...jest.requireActual('./labelCrop'),
   detectLabel: jest.fn(),
@@ -10,7 +10,7 @@ jest.mock('./labelCrop', () => ({
 }));
 
 const BottleImage = require('../models/BottleImage');
-const { logAudit } = require('./audit');
+const { logAudit, logger } = require('./audit');
 const { detectLabel, setManualLabel } = require('./labelCrop');
 const { setPhotoLabel } = require('./labelCropOps');
 
@@ -45,11 +45,15 @@ test('box null shows the whole photo; auto lets the finder look again over a per
   expect(detectLabel).toHaveBeenCalledWith(IMG, { overManual: true });
 });
 
-test('a bad box or an empty body is a 400, and nothing is written', async () => {
+test('a bad box, an empty body or both a box and auto is a 400 with its code, and nothing is written', async () => {
   found(photo());
-  expect((await setPhotoLabel({ req: req() }, IMG, { box: { x: 0.1, y: 0.1, w: 0.01, h: 0.5 } })).error.status).toBe(400);
+  const bad = await setPhotoLabel({ req: req() }, IMG, { box: { x: 0.1, y: 0.1, w: 0.01, h: 0.5 } });
+  expect(bad.error).toMatchObject({ status: 400, body: { code: 'label_crop_box_invalid' } });
   found(photo());
-  expect((await setPhotoLabel({ req: req() }, IMG, {})).error.status).toBe(400);
+  expect((await setPhotoLabel({ req: req() }, IMG, {})).error.body.code).toBe('label_crop_body_invalid');
+  found(photo());
+  expect((await setPhotoLabel({ req: req() }, IMG, { box: BOX, auto: true })).error.body.code).toBe('label_crop_body_invalid');
+  expect(detectLabel).not.toHaveBeenCalled();
   expect(setManualLabel).not.toHaveBeenCalled();
   expect(logAudit).not.toHaveBeenCalled();
 });
@@ -62,13 +66,47 @@ test('someone else\'s published photo: seen but not theirs to change (403, repor
   expect(setManualLabel).not.toHaveBeenCalled();
 });
 
-test('a curator (sommelier or admin) fixes anyone\'s crop — the answer to a label-crop report', async () => {
+test('a curator (sommelier or admin) fixes the crop of anyone\'s published photo', async () => {
   for (const roles of [['user', 'somm'], ['admin']]) {
     found(photo({ uploadedBy: OTHER, status: 'approved' }));
     const r = await setPhotoLabel({ req: req(roles), via: 'mcp' }, IMG, { box: BOX });
     expect(r.label.source).toBe('manual');
   }
   expect(logAudit).toHaveBeenLastCalledWith(expect.anything(), 'image.label', expect.anything(), expect.objectContaining({ via: 'mcp', byOwner: false }));
+});
+
+test('a curator also fixes a photo in the photo queue: waiting for review, or reported', async () => {
+  found(photo({ uploadedBy: OTHER, status: 'processed', visibility: 'private', bottle: 'd'.repeat(24) }));
+  expect((await setPhotoLabel({ req: req(['somm']) }, IMG, { box: BOX })).label).toBeTruthy();
+  found(photo({ uploadedBy: OTHER, status: 'approved', visibility: 'private', bottle: 'd'.repeat(24), reportedAt: new Date() }));
+  expect((await setPhotoLabel({ req: req(['admin']) }, IMG, { box: BOX })).label).toBeTruthy();
+});
+
+test('a curator never reaches a member\'s private photo outside the queue: its crop would be public', async () => {
+  found(photo({ uploadedBy: OTHER, status: 'approved', visibility: 'private', bottle: 'd'.repeat(24) }));
+  const r = await setPhotoLabel({ req: req(['somm']) }, IMG, { box: { x: 0, y: 0, w: 1, h: 1 } });
+  expect(r.error).toMatchObject({ status: 404, body: { code: 'image_not_found' } });
+  expect(setManualLabel).not.toHaveBeenCalled();
+  expect(logAudit).not.toHaveBeenCalled();
+});
+
+test('the wine\'s registry picture: its uploader is told to report it, a curator may fix it', async () => {
+  found(photo({ status: 'approved', assignedToWine: true }));
+  const r = await setPhotoLabel({ req: req() }, IMG, { box: BOX });
+  expect(r.error).toMatchObject({ status: 409, body: { code: 'label_crop_registry_photo' } });
+  expect(setManualLabel).not.toHaveBeenCalled();
+  found(photo({ uploadedBy: OTHER, status: 'approved', assignedToWine: true }));
+  expect((await setPhotoLabel({ req: req(['somm']) }, IMG, { box: BOX })).label).toBeTruthy();
+});
+
+test('a crop that cannot be cut (the kept photo is gone) is a 409, logged, never a thrown path', async () => {
+  found(photo());
+  setManualLabel.mockRejectedValueOnce(new Error('ENOENT: /app/uploads/processed/p.webp'));
+  const r = await setPhotoLabel({ req: req() }, IMG, { box: BOX });
+  expect(r.error).toMatchObject({ status: 409, body: { code: 'label_crop_failed' } });
+  expect(r.error.body.error).not.toMatch(/uploads/);
+  expect(logger.warn).toHaveBeenCalled();
+  expect(logAudit).not.toHaveBeenCalled();
 });
 
 test('the MCP caller\'s roles decide, not a req without a user', async () => {

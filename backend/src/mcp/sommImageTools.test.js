@@ -27,6 +27,7 @@ jest.mock('../services/photoBytes', () => ({
 }));
 jest.mock('../services/imageModerationOps', () => ({
   REJECT_REASON_MAX: 500,
+  reviewState: jest.requireActual('../services/imageModerationOps').reviewState,
   approveImage: jest.fn(),
   rejectImage: jest.fn(),
   setOfficialImage: jest.fn(),

@@ -8,7 +8,7 @@ const INK = [20, 20, 20];
 
 // A cut-out bottle on a transparent background: neck, shoulder, body. `label`
 // paints a band of the body [from, to) in paper with lines of print.
-function bottle({ label = null, opaque = false, width = W, height = H, bodyFrom = 40, bodyTo = 160 } = {}) {
+function bottle({ label = null, faint = false, opaque = false, width = W, height = H, bodyFrom = 40, bodyTo = 160 } = {}) {
   const data = Buffer.alloc(width * height * 4);
   const put = (x, y, [r, g, b]) => {
     const i = (y * width + x) * 4;
@@ -28,7 +28,12 @@ function bottle({ label = null, opaque = false, width = W, height = H, bodyFrom 
     else half = (bodyTo - bodyFrom) / 2;                              // body
     for (let x = Math.round(mid - half); x < Math.round(mid + half); x++) {
       let colour = GLASS;
-      if (label && y >= label[0] && y < label[1]) colour = (y % 10 < 2 && x > mid - half + 15 && x < mid + half - 15) ? INK : PAPER;
+      if (label && y >= label[0] && y < label[1]) {
+        // faint: paper on one column in three, glass between — a label that
+        // hardly stands out from the glass.
+        if (faint) colour = x % 3 === 0 ? PAPER : GLASS;
+        else colour = (y % 10 < 2 && x > mid - half + 15 && x < mid + half - 15) ? INK : PAPER;
+      }
       put(x, y, colour);
     }
   }
@@ -48,6 +53,11 @@ describe('findLabel', () => {
     expect(r.box.x).toBeLessThanOrEqual(40 / W);
     expect(r.box.x + r.box.w).toBeGreaterThanOrEqual(160 / W);
     expect(r.confidence).toBeGreaterThanOrEqual(0.3);
+  });
+
+  test('a label that stands out a little but under the floor is no crop, not a crash', () => {
+    const r = findLabel(bottle({ label: [330, 470], faint: true }));
+    expect(r.box).toBeNull();
   });
 
   test('a bottle with nothing on it is shown whole', () => {
