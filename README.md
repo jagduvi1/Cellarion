@@ -507,6 +507,7 @@ When email is set up, email verification is enabled. Cellarion sends through any
 - New users receive a verification link after registering and cannot log in until they click it.
 - The link expires after **24 hours**. A resend option is available on the login page and the `/verify-email` page.
 - If your provider's SMTP password expires (an API key with an expiry date), set `SMTP_PASS_EXPIRES=YYYY-MM-DD`. The contact address set in SuperAdmin → Settings gets an email 30, 14, 7, 3 and 1 day before, and on the day, and SuperAdmin → Services shows the date. Without a new key, all email stops on that day.
+- When a contact address is set in SuperAdmin → Settings, it gets a short email for each new support ticket and each reply from a ticket's author, so a ticket never waits unseen. The email names a member's ticket by its category only; what they wrote stays in the app. Turn it off under SuperAdmin → Settings → Support ticket emails.
 - If no email is set up, registration issues a token immediately — the same behaviour as before.
 
 **Existing users:** After enabling verification on a running instance, existing accounts will have `emailVerified: false` and will be locked out. Run this once in the MongoDB shell to restore access:
