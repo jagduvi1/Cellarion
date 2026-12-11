@@ -13,7 +13,7 @@ const { listOpenBottles } = require('../services/openBottleList');
 const { createNotification } = require('../services/notifications');
 const { transferCellarOwnership } = require('../services/cellarTransfer');
 const { filterByRating } = require('../utils/ratingUtils');
-const { drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings } = require('../services/drunkRatings');
+const { drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating } = require('../services/drunkRatings');
 const { activeAiTextLanguage, displayProfile } = require('../utils/profileLanguage');
 const {
   classifyMaturity, buildProfileMap, parseMaturityFilter, matchesMaturityFilter,
@@ -783,6 +783,8 @@ router.get('/:id', async (req, res) => {
         limit: 10000,  // Every match — we paginate after the in-memory filters
         offset: 0,
         withHits: pageOnly,
+        // The rating sort with drunk ratings runs again below: it keeps the match order.
+        withRanks: drunkInMemory && sortField === 'rating',
         version: scopeVersion([cellar.user]),
       });
 
@@ -890,9 +892,7 @@ router.get('/:id', async (req, res) => {
     const drunkRatings = drunkInMemory ? await drunkRatingsFor(req.user.id, bottles) : null;
     const ratingOf = drunkRatings ? (b) => ratingWithDrunk(b, drunkRatings) : undefined;
     bottles = filterByRating(bottles, { minRating, maxRating, ratingBand: ratingBandParam }, ratingOf);
-    if (ratingOf && sortField === 'rating') {
-      bottles.sort((a, b) => sortDir * ((ratingOf(a) ?? -1) - (ratingOf(b) ?? -1)));
-    }
+    if (ratingOf && sortField === 'rating') sortByRating(bottles, ratingOf, sortDir, found?.ranks);
 
     let maturityStatusMap;
     let maturitySortKeys;

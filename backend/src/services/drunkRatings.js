@@ -19,18 +19,21 @@
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const { bottleRating } = require('../utils/ratingUtils');
-const { CONSUMED_STATUSES } = require('../config/constants');
+const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { logger } = require('./audit');
+const { compareMatch } = require('./bottleSearch');
 
 // Drunk, not gifted or sold: only a bottle someone tasted says how the wine is.
 const DRUNK = 'drank';
 
 const idOf = (ref) => (ref && ref._id ? ref._id : ref);
 
-// Wine + vintage: the lot a rating carries across.
+// Wine + vintage: the lot a rating carries across. A vintage nobody knows
+// ('Unknown') is no lot: two such bottles may well be different years.
 function lotKey(bottle) {
   const wine = idOf(bottle.wineDefinition);
-  return wine ? `${wine}|${bottle.vintage || 'NV'}` : null;
+  if (!wine || bottle.vintage === 'Unknown') return null;
+  return `${wine}|${bottle.vintage || 'NV'}`;
 }
 
 /**
@@ -61,8 +64,9 @@ function averageDrunkRatings(drunkBottles) {
  * The drunk rating of each of `bottles` that is still in a cellar `userId`
  * owns: Map bottleId → { rating (normalised 0–100), count }, from the bottles
  * of the same wine and vintage the user drank out of the cellars they own.
- * Bottles in other cellars, drunk bottles and bottles of a wine still waiting
- * for its registry entry get none. Two queries. Callers: the rating filter
+ * Bottles in other cellars, bottles no longer or not yet in the cellar (drunk,
+ * on order), of an unknown vintage, or of a wine still waiting for its
+ * registry entry get none. Two queries. Callers: the rating filter
  * and sort of the cellar and multi-cellar lists (routes/cellars.js,
  * services/crossCellarQuery), MCP search_bottles / get_bottle
  * (mcp/tools/bottles.js), the lights (services/lightSceneOps), and
@@ -76,7 +80,7 @@ async function drunkRatingsFor(userId, bottles) {
   if (owned.length === 0) return out;
   const ownedSet = new Set(owned.map(String));
   const mine = bottles.filter((b) => b && b.cellar && ownedSet.has(String(idOf(b.cellar)))
-    && !CONSUMED_STATUSES.includes(b.status) && lotKey(b));
+    && !NOT_IN_CELLAR_STATUSES.includes(b.status) && lotKey(b));
   if (mine.length === 0) return out;
   const wineIds = [...new Set(mine.map((b) => String(idOf(b.wineDefinition))))];
   const drunk = await Bottle.find({ cellar: { $in: owned }, status: DRUNK, wineDefinition: { $in: wineIds } })
@@ -116,6 +120,21 @@ function ratingWithDrunk(bottle, ratings) {
   return ratings?.get(String(bottle._id))?.rating ?? null;
 }
 
+/**
+ * Sort `bottles` in place by the rating with drunk ratings counted (`ratingOf`,
+ * from ratingWithDrunk), `dir` 1 or -1; an unrated bottle counts lowest. A
+ * text search's order comes first: `ranks` (bottleSearch.searchBottles
+ * withRanks) keeps the better matches ahead and the rating orders the equally
+ * good ones, as the search itself does with the rating sort. The sort is
+ * stable, so equal ratings keep the search's own order. Callers: the cellar
+ * and multi-cellar lists (routes/cellars.js, services/crossCellarQuery).
+ */
+function sortByRating(bottles, ratingOf, dir, ranks = null) {
+  const rankOf = (b) => (ranks ? ranks.get(String(b._id)) : null);
+  return bottles.sort((a, b) => compareMatch(rankOf(a), rankOf(b))
+    || dir * ((ratingOf(a) ?? -1) - (ratingOf(b) ?? -1)));
+}
+
 /** Sets `drunkRating` ({ rating, count }) on each bottle that has one, in place. */
 function attachDrunkRatings(bottles, ratings) {
   if (!ratings || ratings.size === 0) return bottles;
@@ -127,5 +146,5 @@ function attachDrunkRatings(bottles, ratings) {
 }
 
 module.exports = {
-  lotKey, averageDrunkRatings, drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings,
+  lotKey, averageDrunkRatings, drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating,
 };

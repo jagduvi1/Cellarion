@@ -456,18 +456,27 @@ function parseSort(sort) {
 }
 
 /**
+ * How well two hits match the words typed, best first: words matched, typos,
+ * proximity, the field they were found in. 0 when either has no rank (no free
+ * text). compareHits puts the chosen sort after it; so does the rating sort
+ * that counts drunk ratings (drunkRatings.sortByRating, from the cellar lists).
+ */
+function compareMatch(a, b) {
+  if (!a || !b) return 0;
+  return (b.bucket - a.bucket)
+    || (a.typos - b.typos)
+    || (a.proximity - b.proximity)
+    || (a.attribute - b.attribute);
+}
+
+/**
  * The index's ranking rules, in its order: words matched, typos, proximity,
  * field — then the requested sort — then position in the field, exactness.
  * 0 means a tie (the caller breaks it by id, as the index did by its own ids).
  */
 function compareHits(a, b, order) {
-  if (a.rank && b.rank) {
-    const r = (b.rank.bucket - a.rank.bucket)
-      || (a.rank.typos - b.rank.typos)
-      || (a.rank.proximity - b.rank.proximity)
-      || (a.rank.attribute - b.rank.attribute);
-    if (r) return r;
-  }
+  const r = compareMatch(a.rank, b.rank);
+  if (r) return r;
   if (order) {
     const s = order.compare(a.key, b.key);
     if (s) return s;
@@ -842,8 +851,11 @@ function emptyResult() {
  * @param {boolean} [opts.withHits=false] also return `hits`: every hit in rank
  *   order as { id, wineDefinition, vintage, bottleSize } — enough to group and
  *   page the hits without loading them (routes/cellars loads only the page)
+ * @param {boolean} [opts.withRanks=false] also return `ranks`: a Map of bottle
+ *   id → how well it matched (compareMatch), for a caller sorting again
  * @returns {Promise<{ ids: string[], total: number, facetDistribution: object,
- *   baseFacetDistribution: object, facetMeta: object, hits?: object[] }>} `ids` is
+ *   baseFacetDistribution: object, facetMeta: object, hits?: object[],
+ *   ranks?: Map<string, object|null> }>} `ids` is
  *   the ranked page; `total` counts every hit; facetDistribution counts the
  *   hits — except a field a filter narrows, which is counted with every OTHER
  *   filter and the search text but not its own (with Red and France chosen,
@@ -865,6 +877,7 @@ async function searchBottles(query, {
   limit = 30,
   offset = 0,
   withHits = false,
+  withRanks = false,
   withFacets = true,
   version,
 } = {}) {
@@ -929,6 +942,9 @@ async function searchBottles(query, {
     baseFacetDistribution,
     facetMeta: facetMetaOf(wines),
     ...(withHits ? { hits: keyed.map((h) => h.doc.hit) } : {}),
+    // Each hit's match (bottle id → rank, null without free text), for a caller
+    // that sorts again in memory and must keep the best matches first.
+    ...(withRanks ? { ranks: new Map(keyed.map((h) => [h.doc.id, h.rank])) } : {}),
   };
 }
 
@@ -960,6 +976,7 @@ async function bottleFacets({ cellarId, cellarIds, statusFilter = 'active' } = {
 module.exports = {
   searchBottles,
   bottleFacets,
+  compareMatch,
   // Exported for unit tests.
   _internal: {
     fold, toWords, tokenize, editDistance, matchWord, parseQuery, rankDocument, buildSearchDoc, countFacets, underBaseLabels,

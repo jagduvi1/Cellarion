@@ -11,7 +11,11 @@
 
 process.env.JWT_SECRET = 'test-secret';
 
-jest.mock('../services/bottleSearch', () => ({ searchBottles: jest.fn(), bottleFacets: jest.fn() }));
+jest.mock('../services/bottleSearch', () => ({
+  searchBottles: jest.fn(),
+  bottleFacets: jest.fn(),
+  compareMatch: jest.requireActual('../services/bottleSearch').compareMatch,
+}));
 jest.mock('../services/openBottleList', () => ({ listOpenBottles: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/rackOps', () => ({ createCellar: jest.fn() }));
@@ -854,5 +858,49 @@ describe('GET /api/cellars/:id — ratings of the bottles drunk', () => {
     // The page's cards reuse the filter's lookup: no second one.
     expect(drunkRatingsForDisplay).not.toHaveBeenCalled();
     drunkRatingsFor.mockResolvedValue(new Map());
+  });
+
+  describe('a search sorted by rating with drunk ratings keeps the better matches first', () => {
+    const B4 = '64b0000000000000000000b4';
+    const B5 = '64b0000000000000000000b5';
+    const exact = { bucket: 1, typos: 0, proximity: 0, attribute: 0 };
+    const typo = { bucket: 1, typos: 1, proximity: 0, attribute: 0 };
+    beforeEach(() => {
+      ROWS[B4] = bottleRow(B4);
+      ROWS[B5] = bottleRow(B5);
+      // B3 is the best rated but only a typo match: it stays behind the two
+      // exact matches, which the rating puts in order.
+      bottleSearch.searchBottles.mockResolvedValue({
+        ...FOUND([B4, B5, B3]),
+        ranks: new Map([[B4, exact], [B5, exact], [B3, typo]]),
+      });
+      drunkRatingsFor.mockResolvedValue(new Map([
+        [B3, { rating: 95, count: 1 }], [B4, { rating: 50, count: 1 }], [B5, { rating: 70, count: 1 }],
+      ]));
+    });
+    afterEach(() => {
+      delete ROWS[B4];
+      delete ROWS[B5];
+      drunkRatingsFor.mockResolvedValue(new Map());
+    });
+
+    test('one cellar', async () => {
+      const { status, body } = await request(`/api/cellars/${CELLAR_ID}?search=barolo&sort=-rating&drunkRatings=1`);
+      expect(status).toBe(200);
+      expect(bottleSearch.searchBottles).toHaveBeenCalledWith('barolo', expect.objectContaining({ withRanks: true }));
+      expect(idsOf(body.bottles.items)).toEqual([B5, B4, B3]);
+    });
+
+    test('the "all my cellars" view', async () => {
+      const { status, body } = await request(`/api/cellars/multi/bottles?cellars=${CELLAR_ID}&search=barolo&sort=-rating&drunkRatings=1`);
+      expect(status).toBe(200);
+      expect(bottleSearch.searchBottles).toHaveBeenCalledWith('barolo', expect.objectContaining({ withRanks: true }));
+      expect(idsOf(body.bottles.items)).toEqual([B5, B4, B3]);
+    });
+
+    test('without drunk ratings the search asks for no ranks', async () => {
+      await request(`/api/cellars/${CELLAR_ID}?search=barolo&sort=-rating`);
+      expect(bottleSearch.searchBottles).toHaveBeenCalledWith('barolo', expect.objectContaining({ withRanks: false }));
+    });
   });
 });
