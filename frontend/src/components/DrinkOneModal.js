@@ -11,6 +11,8 @@ import { slotLabel as slotWords } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
 import { formatDay, formatPrice } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from './Icon';
+import { Bookmark } from 'lucide-react';
 
 /**
  * "Drink one" from a grouped entry or the vintage page: pick WHICH bottle of
@@ -113,7 +115,7 @@ export default function DrinkOneModal({ bottles, rackMap, wineName, onClose, onD
                     {b.openedAt && <span className="drink-one__opened">{t('drinkOne.opened', 'Opened')}</span>}
                     {sizeLabel(b) && <span className="drink-one__size">{sizeLabel(b)}</span>}
                     {purchaseLabel(b)}
-                    {reserved && <span className="reserved-badge"><span aria-hidden="true">🔖</span> {reservationSummary(b, t)}</span>}
+                    {reserved && <span className="reserved-badge"><Icon icon={Bookmark} size={12} /> {reservationSummary(b, t)}</span>}
                   </span>
                 </button>
               </li>

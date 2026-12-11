@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import RatingInput from './RatingInput';
 import { useDialogA11y } from '../utils/useDialogA11y';
 import { useOverlayClose } from './Modal';
+import Icon from './Icon';
+import { Bookmark, Wine } from 'lucide-react';
 
 // Local calendar date, YYYY-MM-DD — what <input type="date"> speaks.
 const today = () => {
@@ -59,7 +61,7 @@ export function ConsumeModal({ wineName, defaultRatingScale, reservationText, on
         {wineName && <p className="modal-wine-name">{wineName}</p>}
         {reservationText && (
           <div className="alert alert-warning" role="alert">
-            <span aria-hidden="true">🔖</span>{' '}
+            <Icon icon={Bookmark} size="sm" />{' '}
             {t('bottleDetail.consumeReservedWarning', { reservation: reservationText })}
           </div>
         )}
@@ -69,7 +71,7 @@ export function ConsumeModal({ wineName, defaultRatingScale, reservationText, on
           // drunk bottle.
           <div className="consume-partial-row">
             <button type="button" className="btn btn-secondary consume-partial-btn" onClick={onJustAGlass} disabled={saving}>
-              🍷 {t('openBottle.partialOption')}
+              <Icon icon={Wine} /> {t('openBottle.partialOption')}
             </button>
             <span className="consume-partial-or">{t('openBottle.partialOr')}</span>
           </div>
