@@ -26,6 +26,7 @@ jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 jest.mock('../models/LightController', () => ({ find: jest.fn(), findOne: jest.fn(), findById: jest.fn(), exists: jest.fn() }));
 jest.mock('../models/RackLightMap', () => ({ find: jest.fn(), findOne: jest.fn(), exists: jest.fn() }));
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
+jest.mock('./drunkRatings', () => ({ drunkRatingsFor: jest.fn(async () => new Map()) }));
 
 const { rackShape } = require('../utils/rackLightRows');
 const { gridPlaces } = require('../utils/lightMapping');
@@ -320,6 +321,25 @@ describe('a rack view (lens)', () => {
 
     await setScene(OWNER, { scene: 'lens', lens: 'rating' });
     // 4.5 stars is excellent, 90 points good, 3 stars average, no rating none.
+    expect(byColour()).toEqual({ '00FF20': [125], A0FF00: [19], FFB000: [143], FFFFFF: [1, 72] });
+  });
+
+  test('my rating: a bottle the owner has not rated lights by the bottles of its wine and vintage they drank', async () => {
+    const { drunkRatingsFor } = require('./drunkRatings');
+    drunkRatingsFor.mockResolvedValueOnce(new Map([[B(3), { rating: 90, count: 2 }]]));
+    const byColour = () => Object.fromEntries(ledsLit(LC1).map(([color, , , leds]) => [color, leds.map((r) => r[1])]));
+    // Even when the editor lights the view, it reads the cellar OWNER's bottles drunk.
+    await setScene(EDITOR, { scene: 'lens', lens: 'rating' });
+    expect(String(drunkRatingsFor.mock.calls.at(-1)[0])).toBe(OWNER);
+    // B(3) at place 72 had no rating; 90 on the shared scale is excellent. B(4) stays none.
+    expect(byColour()).toEqual({ '00FF20': [72, 125], A0FF00: [19], FFB000: [143], FFFFFF: [1] });
+  });
+
+  test('my rating: a failed drunk-rating lookup lights the view without it', async () => {
+    const { drunkRatingsFor } = require('./drunkRatings');
+    drunkRatingsFor.mockRejectedValueOnce(new Error('db down'));
+    const byColour = () => Object.fromEntries(ledsLit(LC1).map(([color, , , leds]) => [color, leds.map((r) => r[1])]));
+    await setScene(OWNER, { scene: 'lens', lens: 'rating' });
     expect(byColour()).toEqual({ '00FF20': [125], A0FF00: [19], FFB000: [143], FFFFFF: [1, 72] });
   });
 

@@ -44,6 +44,7 @@ const RackLightMap = require('../models/RackLightMap');
 const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
 const { toNormalized } = require('../utils/ratingUtils');
+const { drunkRatingsFor } = require('./drunkRatings');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
 const { mergeRanges } = require('../utils/lightFrames');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
@@ -252,15 +253,27 @@ async function inSomeRack(cellarId, ids) {
   return new Set(racks.flatMap((r) => (r.slots || []).map((s) => String(s.bottle))));
 }
 
-// The tone of each bottle in a lens view: bottleId → tone.
-async function tonesOf(lens, ids) {
+// The tone of each bottle in a lens view: bottleId → tone. The rating view
+// colours a bottle the owner has not rated by the bottles of its wine and
+// vintage they drank (services/drunkRatings), as the rack screen does; a
+// failed lookup lights the view without them, never fails it.
+async function tonesOf(lens, ids, cellarId) {
   const bottles = ids.length
     ? await Bottle.find({ _id: { $in: ids } })
-      .select('wineDefinition vintage rating ratingScale drinkFrom drinkTo peakFrom peakUntil purchaseDate createdAt')
+      .select('cellar status wineDefinition vintage rating ratingScale drinkFrom drinkTo peakFrom peakUntil purchaseDate createdAt')
       .populate('wineDefinition', 'type colour nonWine')
       .lean()
     : [];
   const profileMap = lens === 'maturity' ? await buildProfileMap(bottles) : null;
+  let drunkRatings = null;
+  if (lens === 'rating' && bottles.length) {
+    try {
+      const cellar = await Cellar.findOne({ _id: cellarId }).select('user').lean();
+      drunkRatings = await drunkRatingsFor(cellar?.user, bottles);
+    } catch (err) {
+      logger.warn({ err: err.message, cellarId: String(cellarId) }, 'lights: drunk-rating lookup failed; the rating view goes without it');
+    }
+  }
   const year = new Date().getFullYear();
   const tones = new Map();
   for (const b of bottles) {
@@ -268,7 +281,11 @@ async function tonesOf(lens, ids) {
     switch (lens) {
       case 'maturity': tone = maturityTone(classifyMaturity(b, profileMap)); break;
       case 'age': tone = ageTone(b.vintage, year); break;
-      case 'rating': tone = ratingTone(toNormalized(b.rating, b.ratingScale || '5')); break;
+      case 'rating': {
+        const own = Number(b.rating) > 0 ? toNormalized(b.rating, b.ratingScale || '5') : null;
+        tone = ratingTone(own ?? drunkRatings?.get(String(b._id))?.rating ?? null);
+        break;
+      }
       default: tone = typeTone(b.wineDefinition); break;
     }
     tones.set(String(b._id), tone);
@@ -310,7 +327,7 @@ async function render(cellarId, scene, layer) {
     if (!lightBus.isConnected(controllerId)) why.set(id, REASON.controllerAway);
   }
 
-  const tones = scene.scene === 'lens' ? await tonesOf(scene.lens, toLight.map((t) => t.id)) : null;
+  const tones = scene.scene === 'lens' ? await tonesOf(scene.lens, toLight.map((t) => t.id), cellarId) : null;
   // controllerId → "tone|behind" → { tone, behind, ranges }
   const groups = new Map();
   for (const { id, controllerId, leds } of toLight) {

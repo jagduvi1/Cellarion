@@ -28,6 +28,7 @@ jest.mock('../services/rackOps', () => ({
   normalizeRackGroup: (g) => g,
 }));
 jest.mock('../utils/maturityUtils', () => ({ buildProfileMap: jest.fn(async () => new Map()), classifyMaturity: jest.fn(() => null) }));
+jest.mock('../services/drunkRatings', () => ({ drunkRatingsForDisplay: jest.fn(async () => new Map()) }));
 jest.mock('../utils/rackGeometry', () => ({
   cabinetShelfAlternate: jest.fn(), getMaxPosition: jest.fn(() => 32),
   validateDoubleHeightRows: jest.fn(() => null), validateCabinetConfig: jest.fn(() => null),

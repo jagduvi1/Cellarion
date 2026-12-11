@@ -190,6 +190,11 @@
   margin-top: 0.35rem;
 }
 
+/* "Count the bottles I drank", under the rating range. */
+.bfm-drunk-ratings {
+  margin-top: 0.75rem;
+}
+
 /* ── Footer ── */
 .bfm-footer {
   display: flex;

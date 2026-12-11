@@ -100,7 +100,7 @@ registerTool({
       const { rack } = loaded;
       const strategy = args.strategy || 'maturity';
 
-      // Same classification the rack views color by (routes/racks withMaturity).
+      // Same classification the rack views color by (routes/racks withSlotDetails).
       const entries = await buildAnnotatedEntries(rack);
       if (entries.length === 0) return ok('Rack is empty — nothing to arrange', { changes: [] });
 

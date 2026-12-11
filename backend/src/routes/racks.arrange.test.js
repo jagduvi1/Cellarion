@@ -24,6 +24,7 @@ jest.mock('../models/Bottle', () => ({ findOne: jest.fn() }));
 jest.mock('../models/CellarLayout', () => ({ findOne: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../services/drunkRatings', () => ({ drunkRatingsForDisplay: jest.fn(async () => new Map()) }));
 
 const express = require('express');
 const http = require('http');

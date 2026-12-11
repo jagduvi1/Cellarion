@@ -60,10 +60,25 @@ function ageStyle(vintage, currentYear = new Date().getFullYear()) {
   return AGE_BUCKETS.find(b => age <= b.max) || NEUTRAL;
 }
 
-function ratingStyle(rating, ratingScale) {
-  const norm = toNormalized(rating, ratingScale || '5');
-  if (norm == null) return NEUTRAL;
-  return RATING_BUCKETS.find(b => norm >= b.min) || NEUTRAL;
+// A rating band drawn paler: the slot's colour comes from the bottles of the
+// same wine and vintage the owner drank, not from a rating of its own.
+const paler = (hex) => `#${[1, 3, 5].map((i) => {
+  const c = parseInt(hex.slice(i, i + 2), 16);
+  return Math.round(c + (255 - c) * 0.5).toString(16).padStart(2, '0');
+}).join('')}`;
+export const DRUNK_RATING_STYLES = Object.fromEntries(RATING_BUCKETS.map((b) => [b.key, { fill: paler(b.fill), stroke: b.fill, text: '#1F1F1F' }]));
+
+// The bottle's own rating (a stored 0 is "unrated", as on the cards and the
+// server); else its drunk rating (the server's `drunkRating`, normalised
+// 0–100), drawn paler. The cellar's lights read the same two, in that order
+// (backend services/lightSceneOps).
+function ratingStyle(bottle) {
+  const own = Number(bottle.rating) > 0 ? toNormalized(bottle.rating, bottle.ratingScale || '5') : null;
+  if (own != null) return RATING_BUCKETS.find(b => own >= b.min) || NEUTRAL;
+  const drunk = bottle.drunkRating?.rating;
+  if (drunk == null) return NEUTRAL;
+  const bucket = RATING_BUCKETS.find(b => drunk >= b.min);
+  return bucket ? DRUNK_RATING_STYLES[bucket.key] : NEUTRAL;
 }
 
 /**
@@ -75,7 +90,7 @@ export function getLensStyle(lens, bottle, currentYear) {
   switch (lens) {
     case 'maturity': return MATURITY_STYLES[bottle.maturityStatus] || MATURITY_STYLES.none;
     case 'age':      return ageStyle(bottle.vintage, currentYear);
-    case 'rating':   return ratingStyle(bottle.rating, bottle.ratingScale);
+    case 'rating':   return ratingStyle(bottle);
     default:         return null;
   }
 }
@@ -114,7 +129,10 @@ export function getLensLegend(lens) {
         .concat([{ tKey: 'rackLens.ageNV', fill: NEUTRAL.fill }]);
     case 'rating':
       return RATING_BUCKETS.map(b => ({ tKey: `rackLens.${b.key}`, fill: b.fill }))
-        .concat([{ tKey: 'rackLens.ratingNone', fill: NEUTRAL.fill }]);
+        .concat([
+          { tKey: 'rackLens.ratingFromDrunk', fill: DRUNK_RATING_STYLES.ratingGood.fill },
+          { tKey: 'rackLens.ratingNone', fill: NEUTRAL.fill },
+        ]);
     default:
       return [];
   }

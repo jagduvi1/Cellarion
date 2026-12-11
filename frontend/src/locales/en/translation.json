@@ -1132,6 +1132,8 @@
     "ratingFrom": "From",
     "ratingTo": "To",
     "ratingRangeHint": "Leave a field empty for no bound",
+    "drunkRatings": "Count the bottles I drank",
+    "drunkRatingsHint": "A bottle you have not rated counts with how you rated the bottles of the same wine and vintage you drank. The rating sort uses it too.",
     "ratingChipMin": "{{value}} and up",
     "ratingChipMax": "Up to {{value}}",
     "ratingChipRange": "{{min}} to {{max}}",
@@ -1150,6 +1152,8 @@
       "purchased": "Purchase date"
     },
     "cardPurchased": "Bought {{date}}",
+    "cardDrunkRating_one": "{{rating}} from {{count}} drunk",
+    "cardDrunkRating_other": "{{rating}} from {{count}} drunk",
     "addFirstBottle": "Add Your First Bottle",
     "loadMore": "Load more bottles",
     "myCellarColor": "My Cellar Color",
@@ -4720,6 +4724,7 @@
     "ratingGood": "Good",
     "ratingAverage": "Average",
     "ratingLow": "Low",
+    "ratingFromDrunk": "Paler: from the bottles you drank",
     "ratingNone": "Not rated",
     "dragHintMove": "Tip: drag a bottle to an empty slot to move it, onto another bottle to swap them — or tap the bottle and choose Move."
   },

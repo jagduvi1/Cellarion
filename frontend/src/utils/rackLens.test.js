@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getLensStyle, getLensLegend, bottleMatchesSearch, LENSES } from './rackLens';
+import { getLensStyle, getLensLegend, bottleMatchesSearch, LENSES, RATING_BUCKETS, DRUNK_RATING_STYLES } from './rackLens';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -98,6 +98,22 @@ describe('getLensStyle — rating lens', () => {
     expect(getLensStyle('rating', { rating: null })).toEqual(neutral);
     expect(getLensStyle('maturity', { maturityStatus: null })).toEqual(neutral); // shared neutral
   });
+
+  it('an unrated bottle takes its band from the bottles drunk, drawn paler', () => {
+    const excellent = RATING_BUCKETS.find(b => b.key === 'ratingExcellent');
+    const drawn = getLensStyle('rating', { rating: null, drunkRating: { rating: 90, count: 2 } });
+    expect(drawn).toEqual(DRUNK_RATING_STYLES.ratingExcellent);
+    // Same band (its colour as the outline), lighter fill.
+    expect(drawn.stroke).toBe(excellent.fill);
+    expect(drawn.fill).not.toBe(excellent.fill);
+    // A stored 0 is unrated, as on the cards: the drunk rating shows.
+    expect(getLensStyle('rating', { rating: 0, drunkRating: { rating: 90, count: 1 } })).toEqual(drawn);
+  });
+
+  it('the bottle\'s own rating wins over the bottles drunk', () => {
+    expect(getLensStyle('rating', { rating: 1, ratingScale: '5', drunkRating: { rating: 90, count: 2 } }))
+      .toEqual(getLensStyle('rating', { rating: 1, ratingScale: '5' }));
+  });
 });
 
 // ─── getLensLegend ───────────────────────────────────────────────────────────
@@ -122,6 +138,7 @@ describe('getLensLegend', () => {
     const keys = getLensLegend('rating').map(e => e.tKey);
     expect(keys[0]).toBe('rackLens.ratingExcellent');
     expect(keys[keys.length - 1]).toBe('rackLens.ratingNone');
+    expect(keys).toContain('rackLens.ratingFromDrunk');
   });
 
   it('unknown lens yields an empty legend', () => {

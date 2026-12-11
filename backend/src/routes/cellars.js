@@ -13,6 +13,7 @@ const { listOpenBottles } = require('../services/openBottleList');
 const { createNotification } = require('../services/notifications');
 const { transferCellarOwnership } = require('../services/cellarTransfer');
 const { filterByRating } = require('../utils/ratingUtils');
+const { drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings } = require('../services/drunkRatings');
 const { activeAiTextLanguage, displayProfile } = require('../utils/profileLanguage');
 const {
   classifyMaturity, buildProfileMap, parseMaturityFilter, matchesMaturityFilter,
@@ -189,7 +190,7 @@ router.get('/multi/bottles', async (req, res) => {
       cellarIds, statusFilter: 'active', paginate: !grouped,
       version: scopeVersion(cellarIds.map(id => accessibleMap.get(id).user)),
     });
-    const { limit, skip, maturityStatusMap, found, sortField, sortDir } = result;
+    const { limit, skip, maturityStatusMap, found, sortField, sortDir, drunkRatings } = result;
     let { total } = result;
     let items = result.items;
     let groupsForPage = null;
@@ -212,8 +213,10 @@ router.get('/multi/bottles', async (req, res) => {
     // "Open now" above the list: first page only, each named with its cellar.
     const openBottles = skip === 0 ? await openNowFor(cellarIds, accessibleMap) : undefined;
 
-    // Match the single-cellar route's per-bottle enrichment (default/pending
-    // images), then tag each bottle with the cellar it lives in + maturity.
+    // Match the single-cellar route's per-bottle enrichment (drunk ratings,
+    // default/pending images), then tag each bottle with the cellar it lives
+    // in + maturity.
+    attachDrunkRatings(items, drunkRatings || await drunkRatingsForDisplay(req.user.id, items, 'multi-cellar list'));
     items = await attachBottleImageUrls(items, req.user.id);
     for (const b of items) {
       if (maturityStatusMap) b.maturityStatus = maturityStatusMap.get(b._id.toString()) || null;
@@ -672,6 +675,14 @@ router.get('/:id', async (req, res) => {
     const sortField = sort.startsWith('-') ? sort.substring(1) : sort;
     const sortDir = sort.startsWith('-') ? -1 : 1;
 
+    // ?drunkRatings=1 — the rating filter and the rating sort also read, for
+    // a bottle with no rating of its own, the average of the bottles of its
+    // wine and vintage the member drank (services/drunkRatings; their own
+    // cellars only). Neither MongoDB nor the search knows that rating, so the
+    // list is then filtered and sorted in memory.
+    const drunkInMemory = req.query.drunkRatings === '1'
+      && !!(minRating || maxRating || ratingBandParam || sortField === 'rating');
+
     // Parse grape IDs once (used by both paths)
     const grapeIds = grapes
       ? String(grapes).split(',').map(g => g.trim()).filter(isValidObjectId)
@@ -736,6 +747,7 @@ router.get('/:id', async (req, res) => {
     const groupedInDb = grouped
       && !hasSearchFilters
       && !minRating && !maxRating && !ratingBandParam && !maturityFilter && !reservedOnly && !extraFilters
+      && !drunkInMemory
       && ['createdAt', 'vintage', 'price', 'rating', QUANTITY_SORT].includes(sortField);
     if (groupedInDb) {
       ({ groupsForPage, bottles, totalCount, bottleTotal } = await loadGroupedBottlePage({
@@ -756,6 +768,7 @@ router.get('/:id', async (req, res) => {
       // over them, grouped or not, and load only the page's bottles. Loading
       // every hit to show 30 cost a big cellar ~4 MB and most of the request.
       const pageOnly = !minRating && !maxRating && !ratingBandParam && !maturityFilter && !reservedOnly && !extraFilters
+        && !drunkInMemory
         && sortField !== 'maturity' && (sortField !== QUANTITY_SORT || grouped);
       found = await bottleSearch.searchBottles(search || '', {
         cellarId: req.params.id,
@@ -827,7 +840,7 @@ router.get('/:id', async (req, res) => {
       const needsInMemorySort = !canSortInDb_;
       // Grouping needs every matching bottle in memory before it can collapse
       // duplicates, so it disables DB-level pagination.
-      canPaginateInDb = !needsInMemoryFilter && !needsInMemorySort && !grouped;
+      canPaginateInDb = !needsInMemoryFilter && !needsInMemorySort && !grouped && !drunkInMemory;
 
       let query = Bottle.find(filter).populate(WINE_POPULATE_CARDS);
       if (canSortInDb_) query = query.sort({ [sortField]: sortDir });
@@ -873,7 +886,13 @@ router.get('/:id', async (req, res) => {
 
     // A drunk bottle counts with the rating given when drinking (the history
     // list), and a band is exactly the statistics' band (utils/ratingUtils).
-    bottles = filterByRating(bottles, { minRating, maxRating, ratingBand: ratingBandParam });
+    // With ?drunkRatings=1 an unrated bottle counts with its drunk rating.
+    const drunkRatings = drunkInMemory ? await drunkRatingsFor(req.user.id, bottles) : null;
+    const ratingOf = drunkRatings ? (b) => ratingWithDrunk(b, drunkRatings) : undefined;
+    bottles = filterByRating(bottles, { minRating, maxRating, ratingBand: ratingBandParam }, ratingOf);
+    if (ratingOf && sortField === 'rating') {
+      bottles.sort((a, b) => sortDir * ((ratingOf(a) ?? -1) - (ratingOf(b) ?? -1)));
+    }
 
     let maturityStatusMap;
     let maturitySortKeys;
@@ -913,6 +932,11 @@ router.get('/:id', async (req, res) => {
       totalCount = bottles.length;
       bottles = bottles.slice(skip, skip + limit);
     }
+
+    // The card's rating for a bottle not rated yet: how the member rated the
+    // ones of its wine and vintage they drank (services/drunkRatings — empty
+    // in a cellar they do not own).
+    attachDrunkRatings(bottles, drunkRatings || await drunkRatingsForDisplay(req.user.id, bottles, 'cellar list'));
 
     // Image resolution is attachBottleImageUrls' job (services/bottleImageUrls),
     // never a local copy of it: one implementation, so every bottle list picks

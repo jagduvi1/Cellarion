@@ -21,6 +21,7 @@ const { ARRANGE_STRATEGIES, ARRANGE_CORNERS, buildArrangePlan } = require('../ut
 const { isValidId, parseSlotPosition } = require('../utils/validation');
 const { logAudit } = require('../services/audit');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
+const { drunkRatingsForDisplay } = require('../services/drunkRatings');
 const { WINE_LIST_SELECT } = require('../config/constants');
 
 const router = express.Router();
@@ -84,20 +85,27 @@ function modulesProblem(modules) {
 }
 
 /**
- * Serialize rack doc(s) with a maturityStatus attached to every populated
- * slot bottle (same classification the cellar list attaches per bottle), so
- * the rack views can color slots by drink window. Accepts a single rack or
- * an array; returns plain objects ready for res.json.
+ * Serialize rack doc(s) with what the rack views color by attached to every
+ * populated slot bottle: its maturityStatus (same classification the cellar
+ * list attaches per bottle) and, for a bottle the viewer has not rated, its
+ * drunkRating (services/drunkRatings — only in a cellar the viewer owns), as
+ * the cellar list's cards show them. Accepts a single rack or an array;
+ * returns plain objects ready for res.json.
  */
-async function withMaturity(rackOrRacks) {
+async function withSlotDetails(rackOrRacks, viewerId) {
   const rackDocs = Array.isArray(rackOrRacks) ? rackOrRacks : [rackOrRacks];
   const bottles = rackDocs.flatMap(r => (r.slots || []).map(s => s.bottle).filter(Boolean));
-  const profileMap = await buildProfileMap(bottles);
+  const [profileMap, drunkRatings] = await Promise.all([
+    buildProfileMap(bottles),
+    drunkRatingsForDisplay(viewerId, bottles, 'racks'),
+  ]);
   const out = rackDocs.map(r => {
     const obj = typeof r.toObject === 'function' ? r.toObject() : r;
     for (const s of obj.slots || []) {
       if (s.bottle && s.bottle._id) {
         s.bottle.maturityStatus = classifyMaturity(s.bottle, profileMap) || null;
+        const drunk = drunkRatings.get(String(s.bottle._id));
+        if (drunk) s.bottle.drunkRating = drunk;
       }
     }
     return obj;
@@ -137,7 +145,7 @@ async function rackAccess(req, res, rack, minRole, deniedMessage) {
 async function drawnRack(req, rack) {
   await rack.populate(SLOT_BOTTLES);
   keepStatusOnly(req);
-  return { rack: await withMaturity(rack) };
+  return { rack: await withSlotDetails(rack, req.user.id) };
 }
 
 // What a slot write answers. A session gets the drawn rack. An API token gets
@@ -201,7 +209,7 @@ router.get('/', requireCellarAccess('viewer'), async (req, res) => {
 
     const racks = await Rack.find({ cellar: req.cellar._id, deletedAt: null }).populate(SLOT_BOTTLES);
 
-    res.json({ racks: await withMaturity(racks) });
+    res.json({ racks: await withSlotDetails(racks, req.user.id) });
   } catch (err) {
     console.error('Get racks error:', err);
     res.status(500).json({ error: 'Failed to get racks' });
@@ -510,7 +518,7 @@ router.put('/:id', async (req, res) => {
       group: rack.group || null,
       ...(shapeChanged ? { shape: { from: shapeBefore, to: shapeAfter } } : {}),
     });
-    res.json({ rack: await withMaturity(rack) });
+    res.json({ rack: await withSlotDetails(rack, req.user.id) });
   } catch (err) {
     if (err.code === 11000) {
       // Two unique indexes can throw here — report the right conflict.
@@ -810,7 +818,7 @@ router.post('/:id/arrange/apply', async (req, res) => {
     if (applied.error) return res.status(applied.error.status).json({ error: applied.error.message });
 
     await rack.populate(SLOT_BOTTLES);
-    res.json({ rack: await withMaturity(rack) });
+    res.json({ rack: await withSlotDetails(rack, req.user.id) });
   } catch (err) {
     console.error('Arrange apply error:', err);
     res.status(500).json({ error: 'Failed to apply the arrangement' });
@@ -873,7 +881,7 @@ router.post('/:id/slots/:position/disable', async (req, res) => {
     await rack.populate(SLOT_BOTTLES);
 
     logAudit(req, 'rack.slot_disable', { type: 'rack', id: rack._id, cellarId: rack.cellar });
-    res.json({ rack: await withMaturity(rack) });
+    res.json({ rack: await withSlotDetails(rack, req.user.id) });
   } catch (err) {
     if (err.name === 'VersionError') {
       return res.status(409).json({ error: 'This rack was modified by another request. Please refresh and try again.' });
@@ -903,7 +911,7 @@ router.delete('/:id/slots/:position/disable', async (req, res) => {
     await rack.populate(SLOT_BOTTLES);
 
     logAudit(req, 'rack.slot_enable', { type: 'rack', id: rack._id, cellarId: rack.cellar });
-    res.json({ rack: await withMaturity(rack) });
+    res.json({ rack: await withSlotDetails(rack, req.user.id) });
   } catch (err) {
     if (err.name === 'VersionError') {
       return res.status(409).json({ error: 'This rack was modified by another request. Please refresh and try again.' });
