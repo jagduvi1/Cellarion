@@ -66,6 +66,10 @@ describe('buildPreferencesUpdate', () => {
     expect((await buildPreferencesUpdate(UID, { rackNavigation: 'nope' })).error.status).toBe(400);
     expect((await buildPreferencesUpdate(UID, { cardImage: 'label' })).update).toEqual({ 'preferences.cardImage': 'label' });
     expect((await buildPreferencesUpdate(UID, { cardImage: 'photo' })).error.status).toBe(400);
+    // theme: the three account-synced values only; anything else is rejected
+    expect((await buildPreferencesUpdate(UID, { theme: 'system' })).update).toEqual({ 'preferences.theme': 'system' });
+    expect((await buildPreferencesUpdate(UID, { theme: 'dark' })).update).toEqual({ 'preferences.theme': 'dark' });
+    expect((await buildPreferencesUpdate(UID, { theme: 'blue' })).error.status).toBe(400);
     expect((await buildPreferencesUpdate(UID, { restockScope: 'cellar' })).update).toEqual({ 'preferences.restockScope': 'cellar' });
     expect((await buildPreferencesUpdate(UID, { restockScope: 'some' })).error.status).toBe(400);
     // The cellar page's sort select, remembered on the account.
