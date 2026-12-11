@@ -42,6 +42,7 @@ test('photo rows read as words with a photo icon, not raw action names', async (
   for (const raw of ['image.attach', 'image.link', 'image.default']) {
     expect(screen.queryByText(raw)).toBeNull();
   }
-  const icons = [...container.querySelectorAll('.cellar-audit-icon')].map((el) => el.textContent);
-  expect(icons).toEqual(['📷', '📷', '📷']);
+  const icons = [...container.querySelectorAll('.cellar-audit-icon svg')].map((el) => el.getAttribute('class'));
+  expect(icons).toHaveLength(3);
+  for (const cls of icons) expect(cls).toContain('lucide-image-plus');
 });

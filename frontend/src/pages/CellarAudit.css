@@ -40,11 +40,13 @@
 }
 
 .cellar-audit-icon {
-  font-size: 1rem; /* type-scale: exception: icon glyph */
-  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   width: 1.4rem;
-  text-align: center;
+  height: 1.4rem;
+  color: var(--color-text-muted);
 }
 
 .cellar-audit-body {

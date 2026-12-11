@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
+import Icon from '../Icon';
+import { Check, X } from 'lucide-react';
 import { getTotalSlots, getModularTotalSlots } from '../../utils/rackLayouts';
 import { slotPlace } from '../../utils/wallLayout';
 import { wallWords } from '../../utils/slotLabel';
@@ -127,10 +129,10 @@ export default function RackAuditModal({ rack, canEdit, onClearSlot, onClose }) 
 
           <div className="audit-answer-row">
             <button className="btn btn-primary audit-btn-ok" onClick={() => record('ok')}>
-              ✓ {t('audit.answerYes', 'Yes, correct')}
+              <Icon icon={Check} /> {t('audit.answerYes', 'Yes, correct')}
             </button>
             <button className="btn btn-danger audit-btn-issue" onClick={() => record('issue')}>
-              ✗ {t('audit.answerNo', 'No — mismatch')}
+              <Icon icon={X} /> {t('audit.answerNo', 'No — mismatch')}
             </button>
           </div>
           <div className="audit-secondary-row">
@@ -178,7 +180,7 @@ export default function RackAuditModal({ rack, canEdit, onClearSlot, onClose }) 
                       {clearing === it.position ? t('common.saving', 'Saving...') : t('audit.clearSlot', 'Clear slot')}
                     </button>
                   )}
-                  {resolved[it.position] && <span className="audit-resolved">✓ {t('audit.cleared', 'Cleared')}</span>}
+                  {resolved[it.position] && <span className="audit-resolved"><Icon icon={Check} size="sm" /> {t('audit.cleared', 'Cleared')}</span>}
                 </div>
               ))}
             </div>

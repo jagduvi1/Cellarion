@@ -9,6 +9,8 @@ import { formatVintage } from '../utils/vintage';
 import { CONSUMED_LABEL_KEYS } from '../components/BottleJourney';
 import { formatDate, formatDateTime } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from '../components/Icon';
+import { ArrowRightLeft, FileInput, ImagePlus, LogOut, Plus, RefreshCw, RotateCcw, SquarePen, Trash2, Truck, Undo2, UserMinus, UserPen, UserPlus } from 'lucide-react';
 
 function formatTimestamp(ts) {
   return formatDateTime(ts, {
@@ -45,30 +47,30 @@ const ACTION_LABEL_KEYS = {
 };
 
 const ACTION_ICONS = {
-  'bottle.add':          '➕',
-  'bottle.update':       '✏️',
-  'bottle.consume':      '🍷',
-  'bottle.delete':       '🗑️',
-  'bottle.move.out':     '📤',
-  'bottle.move.in':      '📥',
-  'bottle.bulk_move':    '📦',
-  'bottle.bulk_update':  '✏️',
-  'bottle.bulk_consume': '🍷',
-  'bottle.restore':      '↩️',
-  'bottle.bulk_restore': '↩️',
-  'bottle.arrive':       '🚚',
-  'bottle.arrive.undo':  '↩️',
-  'bottle.bulk_arrive':  '🚚',
-  'bottle.change_wine':  '🔁',
-  'bottle.import':       '📥',
-  'import.photos':       '📷',
-  'image.attach':        '📷',
-  'image.link':          '📷',
-  'image.default':       '📷',
-  'cellar.delete':       '🗑️',
-  'cellar.share.add':    '🔗',
-  'cellar.share.update': '🔄',
-  'cellar.share.remove': '✖️'
+  'bottle.add':          Plus,
+  'bottle.update':       SquarePen,
+  'bottle.consume':      LogOut,
+  'bottle.delete':       Trash2,
+  'bottle.move.out':     ArrowRightLeft,
+  'bottle.move.in':      ArrowRightLeft,
+  'bottle.bulk_move':    ArrowRightLeft,
+  'bottle.bulk_update':  SquarePen,
+  'bottle.bulk_consume': LogOut,
+  'bottle.restore':      RotateCcw,
+  'bottle.bulk_restore': RotateCcw,
+  'bottle.arrive':       Truck,
+  'bottle.arrive.undo':  Undo2,
+  'bottle.bulk_arrive':  Truck,
+  'bottle.change_wine':  RefreshCw,
+  'bottle.import':       FileInput,
+  'import.photos':       ImagePlus,
+  'image.attach':        ImagePlus,
+  'image.link':          ImagePlus,
+  'image.default':       ImagePlus,
+  'cellar.delete':       Trash2,
+  'cellar.share.add':    UserPlus,
+  'cellar.share.update': UserPen,
+  'cellar.share.remove': UserMinus
 };
 
 function fmtVal(val) {
@@ -196,7 +198,7 @@ function CellarAudit() {
             return (
               <div key={log._id} className="cellar-audit-item">
                 <div className="cellar-audit-icon">
-                  {ACTION_ICONS[log.action] || '•'}
+                  {ACTION_ICONS[log.action] ? <Icon icon={ACTION_ICONS[log.action]} /> : '•'}
                 </div>
                 <div className="cellar-audit-body">
                   <div className="cellar-audit-primary">
