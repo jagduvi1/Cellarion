@@ -1,1 +1,36 @@
-{}
+{
+  "notifications": {
+    "drinkWindow": {
+      "peak": {
+        "title": "På topp",
+        "message": "{{wine}} er på sitt beste nå. Det er på tide å nyte den."
+      },
+      "ending": {
+        "title": "Toppen er snart over",
+        "message": "{{wine}} nærmer seg slutten av toppen. Ikke gå glipp av den."
+      },
+      "past": {
+        "title": "Har passert drikkevinduet",
+        "message": "{{wine}} har passert drikkevinduet. Skal den drikkes, bør det skje snart."
+      },
+      "peakGroup": {
+        "title_one": "{{count}} vin på topp",
+        "title_other": "{{count}} viner på topp",
+        "message_one": "{{wine}} og én annen vin i kjelleren din er på sitt beste nå. Det er på tide å nyte dem.",
+        "message_other": "{{wine}} og {{count}} andre viner i kjelleren din er på sitt beste nå. Det er på tide å nyte dem."
+      },
+      "endingGroup": {
+        "title_one": "{{count}} vin der toppen snart er over",
+        "title_other": "{{count}} viner der toppen snart er over",
+        "message_one": "{{wine}} og én annen vin i kjelleren din nærmer seg slutten av toppen. Ikke gå glipp av dem.",
+        "message_other": "{{wine}} og {{count}} andre viner i kjelleren din nærmer seg slutten av toppen. Ikke gå glipp av dem."
+      },
+      "pastGroup": {
+        "title_one": "{{count}} vin har passert drikkevinduet",
+        "title_other": "{{count}} viner har passert drikkevinduet",
+        "message_one": "{{wine}} og én annen vin i kjelleren din har passert drikkevinduet. Skal de drikkes, bør det skje snart.",
+        "message_other": "{{wine}} og {{count}} andre viner i kjelleren din har passert drikkevinduet. Skal de drikkes, bør det skje snart."
+      }
+    }
+  }
+}
