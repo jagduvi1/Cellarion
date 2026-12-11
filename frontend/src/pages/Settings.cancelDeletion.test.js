@@ -10,6 +10,8 @@ vi.mock('react-i18next', () => ({
   Trans: ({ children }) => <span>{children}</span>,
 }));
 
+vi.mock('../i18n', () => ({ default: {}, chooseLanguage: vi.fn() }));
+
 const apiFetch = vi.fn();
 const setUser = vi.fn();
 const USER = {
