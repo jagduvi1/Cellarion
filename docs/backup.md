@@ -134,6 +134,43 @@ restic -r "$RESTIC_REPOSITORY" snapshots
 
 ---
 
+## A database that asks for a login
+
+The compose file in this repository runs MongoDB without access control, on a
+Docker network nothing outside the stack can reach, and the scripts need no
+login. If you start `mongod` with `--auth`, give the scripts a user:
+
+```js
+// docker exec -it cellarion-mongo mongosh admin   (signed in as an administrator)
+db.createUser({
+  user: "cellarion-backup",
+  pwd: passwordPrompt(),
+  roles: [
+    { role: "backup", db: "admin" },        // the dump
+    { role: "restore", db: "admin" },       // restore.sh
+    { role: "readWrite", db: "winecellar" } // the status report for SuperAdmin
+  ]
+})
+```
+
+and name it in `backup.env`:
+
+```bash
+MONGO_USER="cellarion-backup"
+MONGO_PASSWORD="…"
+MONGO_AUTH_DB="admin"      # the database the user was created in
+```
+
+`readWrite` on the database is **not** enough on its own: the climate readings
+are a time-series collection, and a dump reads the store behind it, which only
+the `backup` role may. A user without it fails the dump (the run ends with an
+error and pings `HEALTHCHECK_URL/fail`), it does not produce a partial one.
+
+The password reaches the Mongo tools through the container's environment and a
+config file on a pipe, never on a command line. Database users live in MongoDB's
+own `admin` database, which the dump of `winecellar` does **not** carry: on a
+new machine they are created again by hand (see "Moving everything to a new VM").
+
 ## Recommended extras
 
 - **Weekly integrity check** (catches silent bit-rot): handled by `check.sh` + the `cellarion-backup-check.timer` installed above — it runs `restic check` weekly and alerts via `HEALTHCHECK_CHECK_URL`.
@@ -203,7 +240,12 @@ unreachable; with them, this is the order:
 5. **Start the stack** — `docker compose -f docker-compose.prod.yml up -d`
    (and the reverse proxy / monitoring compose projects). The images come from
    the registry; pin the digests from `MANIFEST.txt` if `:latest` has moved on.
-6. **Load the data** with the containers now running:
+6. **Load the data** with the containers now running. If MongoDB asks for a
+   login (`--auth`), create its users first: they are not in the snapshot.
+   An empty data volume lets a shell inside the container in without a login
+   until the first user exists, so start with the administrator
+   (`docker exec -it cellarion-mongo mongosh admin`), then the backend's user
+   with the password that is in `MONGO_URI`, then the backup user above.
    ```bash
    cd scripts/backup && ./restore.sh latest            # Mongo + images
    RESTORE_UMAMI=1 ./restore.sh latest                 # add analytics history
