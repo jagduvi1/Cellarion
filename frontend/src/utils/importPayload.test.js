@@ -142,6 +142,25 @@ describe('buildImportItem', () => {
     expect(brut.openedAt).toBe('2026-11-30T19:00:00.000Z');
   });
 
+  test('a bottle from a Cellarion export keeps its occasion, shop link and reservation', () => {
+    const json = JSON.stringify({
+      schema: 'cellarion-export@1',
+      cellars: [{
+        cellarName: 'Home',
+        bottles: [{
+          wineName: 'Barolo Esempio', producer: 'Cantina Fittizia', vintage: '2016',
+          occasion: 'Our 10th anniversary', purchaseUrl: 'https://shop.example/barolo',
+          reservedFor: 'Anna', reservedUntil: 2030,
+        }],
+      }],
+    });
+    const [out] = parseJSON(json).items.map((item) => buildImportItem({ item }, 'w1'));
+    expect(out).toEqual(expect.objectContaining({
+      occasion: 'Our 10th anniversary', purchaseUrl: 'https://shop.example/barolo',
+      reservedFor: 'Anna', reservedUntil: 2030,
+    }));
+  });
+
   test('forwards internalSlot for cellarion round-trips', () => {
     const out = buildImportItem(
       { item: { wineName: 'X', producer: 'Y', rackName: 'Hex', rackPosition: 11, internalSlot: true } },

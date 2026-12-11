@@ -1,8 +1,9 @@
 /**
  * POST /api/bottles/import/confirm — the fields a Cellarion export carries
- * that the add form does not ask for: the retail barcode, the opened
- * (Coravin / preservation) state, and the colour of a sparkling, dessert or
- * fortified wine the row mints. A file written in the export's format (our
+ * beyond a bottle's wine, price and place: the retail barcode, the shop's
+ * link, the occasion, the reservation, the opened (Coravin / preservation)
+ * state, and the colour of a sparkling, dessert or fortified wine the row
+ * mints. A file written in the export's format (our
  * own data.json, or another tool's conversion) must not lose them on the way
  * through the bottle import; "Import a cellar" keeps them through the same
  * helper (services/importedBottleFields).
@@ -193,6 +194,30 @@ describe('the opened state', () => {
   });
 });
 
+describe('the occasion, shop link and reservation', () => {
+  const kept = { occasion: 'Our anniversary', purchaseUrl: 'https://shop.example/b', reservedFor: 'Anna', reservedUntil: 2030 };
+
+  test('land on the bottle, matched and requested wines alike', async () => {
+    const res = await confirm([
+      matched(kept),
+      { requestWine: true, wineName: 'Mystery', producer: 'Someone', vintage: '2019', ...kept },
+    ]);
+
+    expect(res.body.created).toBe(2);
+    for (const bottle of Bottle.__instances) expect(bottle).toMatchObject(kept);
+  });
+
+  test('a link that is not http(s) and a year out of range are dropped; the bottle still imports', async () => {
+    const res = await confirm([matched({ purchaseUrl: 'javascript:alert(1)', reservedFor: 'Anna', reservedUntil: 1800 })]);
+
+    expect(res.body.created).toBe(1);
+    const bottle = Bottle.__instances[0];
+    expect(bottle.purchaseUrl).toBeUndefined();
+    expect(bottle.reservedUntil).toBeUndefined();
+    expect(bottle.reservedFor).toBe('Anna');
+  });
+});
+
 describe('the colour of a wine the row mints', () => {
   test('a sparkling rosé is minted with its colour', async () => {
     findOrCreateWine.mockResolvedValue({ wine: { _id: WINE_ID, name: 'Brut Rosé', producer: 'Maison Fictive' }, created: true });
@@ -215,4 +240,7 @@ test('a row without these fields leaves them unset', async () => {
   expect(bottle.barcode).toBeUndefined();
   expect(bottle.openedAt).toBeUndefined();
   expect(bottle.pours).toBeUndefined();
+  expect(bottle.purchaseUrl).toBeUndefined();
+  expect(bottle.reservedFor).toBeUndefined();
+  expect(bottle.reservedUntil).toBeUndefined();
 });
