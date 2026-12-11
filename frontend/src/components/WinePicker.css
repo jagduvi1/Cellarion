@@ -72,7 +72,7 @@
 }
 
 .wine-picker__option-icon {
-  font-size: 1rem; /* type-scale: exception: icon glyph */
+  display: flex;
   flex-shrink: 0;
 }
 

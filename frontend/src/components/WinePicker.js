@@ -6,6 +6,8 @@ import './WinePicker.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import Icon from './Icon';
+import { Archive, BookOpen, Wine } from 'lucide-react';
 
 /**
  * Wine search picker for journal pairings.
@@ -188,7 +190,7 @@ export default function WinePicker({ value, onChange, placeholder }) {
               <div className="wine-picker__section-label">{t('journal.yourCellar', 'Your cellar')}</div>
               {results.bottles.map(b => (
                 <button key={b._id} type="button" className="wine-picker__option" onClick={() => selectBottle(b)}>
-                  <span className="wine-picker__option-icon">🍾</span>
+                  <span className="wine-picker__option-icon"><Icon icon={Archive} /></span>
                   <span className="wine-picker__option-text">
                     <strong>{b.wine.name}</strong>
                     {b.vintage && <span className="wine-picker__vintage"> {formatVintage(b.vintage, t)}</span>}
@@ -205,7 +207,7 @@ export default function WinePicker({ value, onChange, placeholder }) {
               <div className="wine-picker__section-label">{t('journal.recentlyDrunk', 'Recently drunk')}</div>
               {results.consumed.map(b => (
                 <button key={b._id} type="button" className="wine-picker__option" onClick={() => selectBottle(b)}>
-                  <span className="wine-picker__option-icon">🥂</span>
+                  <span className="wine-picker__option-icon"><Icon icon={Wine} /></span>
                   <span className="wine-picker__option-text">
                     <strong>{b.wine.name}</strong>
                     {b.vintage && <span className="wine-picker__vintage"> {formatVintage(b.vintage, t)}</span>}
@@ -223,7 +225,7 @@ export default function WinePicker({ value, onChange, placeholder }) {
               <div className="wine-picker__section-label">{t('journal.wineRegister', 'Wine register')}</div>
               {results.wines.map(w => (
                 <button key={w._id} type="button" className="wine-picker__option" onClick={() => selectWine(w)}>
-                  <span className="wine-picker__option-icon">🍷</span>
+                  <span className="wine-picker__option-icon"><Icon icon={BookOpen} /></span>
                   <span className="wine-picker__option-text">
                     <strong>{w.name}</strong>
                     {w.producer && <span className="wine-picker__producer">{DOT}{w.producer}</span>}

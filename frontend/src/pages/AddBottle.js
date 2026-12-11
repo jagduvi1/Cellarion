@@ -29,6 +29,8 @@ import { bottleNoticeName } from '../components/BottleUndoNotice';
 import { handOverBack } from '../hooks/useHandedOverState';
 import { parseVintageInput } from '../utils/vintage';
 import { purchaseDateInputProps } from '../utils/purchaseDate';
+import Icon from '../components/Icon';
+import { Camera, ChevronDown, ChevronLeft, ChevronRight, Search, Wine } from 'lucide-react';
 
 // How this device last started adding a bottle: 'camera' (the label photo, the
 // default) or 'search' (typing the name). Per device on purpose — the same
@@ -1237,7 +1239,7 @@ function AddBottle() {
 
       <div className="add-bottle-header">
         <Link to={`/cellars/${cellarId}`} className="back-link" onClick={leaveUnsaved}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <Icon icon={ChevronLeft} />
           {backLabel(t('addBottle.backToCellar'))}
         </Link>
         <h1>{t('addBottle.title')}</h1>
@@ -1320,10 +1322,7 @@ function AddBottle() {
           {!scanResult && !showTextSearch && !showManualForm && !labelCam.open && (
             <div className="wine-select-default">
               <div className="camera-prompt-card">
-                <svg className="camera-prompt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                  <circle cx="12" cy="13" r="4"/>
-                </svg>
+                <Icon icon={Camera} size={56} strokeWidth={1.5} className="camera-prompt-icon" />
                 <h2>{t('addBottle.scanPromptTitle', 'Scan the wine label')}</h2>
                 <p className="camera-prompt-hint">
                   {t('addBottle.scanPromptHint', 'Take a photo of the label — we\'ll identify the wine and add it to the registry if it doesn\'t exist yet.')}
@@ -1404,7 +1403,7 @@ function AddBottle() {
                 return (
                   <div className="ai-result-card">
                     <div className="ai-result-badge">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22"/><path d="M8 6a4 4 0 0 1 8 0"/><path d="M17 12H7"/></svg>
+                      <Icon icon={Wine} size="sm" />
                       {isRegistryWine ? t('addBottle.aiFoundWine') : t('addBottle.aiIdentifiedTitle')}
                     </div>
                     <p className="wine-search-hint">
@@ -1487,16 +1486,13 @@ function AddBottle() {
               {!loading && search.trim() && !aiIdentified && !aiMatch && !aiSearching && (
                 <div className="ai-search-row" onClick={!aiSearching ? handleAiIdentify : undefined} role="button" tabIndex={0} onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !aiSearching) { e.preventDefault(); handleAiIdentify(); } }}>
                   <div className="ai-search-row-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                      <path d="M11 8a3 3 0 0 1 3 3" opacity="0.5"/>
-                    </svg>
+                    <Icon icon={Search} size={22} strokeWidth={1.5} />
                   </div>
                   <div className="ai-search-row-body">
                     <span className="ai-search-row-title">{t('addBottle.cantFindAiTitle')}</span>
                     <span className="ai-search-row-hint">{t('addBottle.cantFindAiHint')}</span>
                   </div>
-                  <svg className="ai-search-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  <Icon icon={ChevronRight} className="ai-search-row-chevron" />
                 </div>
               )}
 
@@ -1607,9 +1603,7 @@ function AddBottle() {
               onClick={() => { detailsTouchedRef.current = true; setShowDetails(v => !v); }}
             >
               <span>{showDetails ? t('addBottle.hideDetails') : t('addBottle.showDetails')}</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="details-toggle-chevron">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
+              <Icon icon={ChevronDown} size="sm" className="details-toggle-chevron" />
             </button>
 
             {/* ── Collapsible: purchase info, notes, drink window ── */}
