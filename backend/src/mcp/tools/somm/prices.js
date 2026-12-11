@@ -19,7 +19,7 @@ registerTool({
   title: 'Sommelier: list the price-request queue',
   description:
     'Lists wine+vintage pairs users have asked to have price-tracked, where no price exists yet or the latest is ' +
-    'older than 3 months. Most-requested first. Call when the somm asks "any price requests waiting?"; fulfil with ' +
+    'older than a year. Pairs with no price first, then most-requested. Call when the somm asks "any price requests waiting?"; fulfil with ' +
     'set_vintage_price, or decline unsuitable ones (no secondary market) with reject_price_request. Declined pairs ' +
     'no longer appear here.',
   scope: 'read',

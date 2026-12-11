@@ -24,8 +24,13 @@ const { stripHtml } = require('../utils/sanitize');
 const { parseAndValidateVintage } = require('../utils/validation');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 
-/** A price older than this makes its pair actionable again in the queue. */
-const PRICE_STALE_MS = 90 * 24 * 60 * 60 * 1000;
+/**
+ * A price older than this makes its pair actionable again in the queue. A year:
+ * the market for a collectable wine moves slowly, so a sooner look mostly
+ * measures how far two sources (a shop, an auction) disagree, and each such
+ * jump shows on the members' value charts as if the wine had moved.
+ */
+const PRICE_STALE_MS = 365 * 24 * 60 * 60 * 1000;
 
 /** Decline reasons are written for the requester: required, plain text, bounded (the max matches PriceTrackingSkip.reason). */
 const DECLINE_REASON_MIN = 5;
@@ -88,10 +93,15 @@ function isStalePrice(latest, now = Date.now()) {
   return new Date(latest.setAt).getTime() < now - PRICE_STALE_MS;
 }
 
-/** Most requesters first, then the oldest first request. Sorts in place and returns the rows. */
+/**
+ * A pair with no price at all first (a re-check never waits in front of a wine
+ * that has none), then most requesters, then the oldest first request. Sorts
+ * in place and returns the rows.
+ */
 function sortPriceQueue(rows) {
   return rows.sort((a, b) =>
-    (b.request.requesters?.length || 0) - (a.request.requesters?.length || 0)
+    (a.latest ? 1 : 0) - (b.latest ? 1 : 0)
+    || (b.request.requesters?.length || 0) - (a.request.requesters?.length || 0)
     || new Date(a.request.firstRequestedAt || 0) - new Date(b.request.firstRequestedAt || 0));
 }
 
