@@ -150,6 +150,13 @@ const userSchema = new mongoose.Schema({
       default: 'en',
       trim: true
     },
+    // Display theme synced to the account ('light' | 'dark' | 'system'). No
+    // default on purpose: unset means each device keeps its own locally chosen
+    // theme until the member picks one while signed in.
+    theme: {
+      type: String,
+      enum: ['light', 'dark', 'system']
+    },
     ratingScale: {
       type: String,
       enum: ['5', '20', '100'],
