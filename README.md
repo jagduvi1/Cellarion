@@ -267,7 +267,7 @@ traefik.http.services.cellarion.loadbalancer.server.port: "8080"
 ```
 
 The upstream port is **8080** (not 80): the frontend image is built on
-`nginxinc/nginx-unprivileged`, whose non-root nginx cannot bind ports below 1024.
+`nginx/nginx-unprivileged`, whose non-root nginx cannot bind ports below 1024.
 
 Update the `Host(...)` rule to match your own domain.
 

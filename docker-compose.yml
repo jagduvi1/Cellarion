@@ -8,7 +8,7 @@ services:
     # Digest-pinned (security audit L-11): mongo:7 is a moving minor tag.
     # Dependabot's docker-compose ecosystem bumps this; the tag is kept for
     # readability.
-    image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    image: mongo:7@sha256:9cd8fe3671ece58fce719a18daf16aab516a971f5f5ba59bed330ae10778c20f
     container_name: cellarion-mongo
     restart: unless-stopped
     security_opt:
@@ -296,7 +296,7 @@ services:
       resources:
         limits:
           memory: 64M
-    # 8080: nginxinc/nginx-unprivileged serve stage — non-root nginx cannot
+    # 8080: nginx/nginx-unprivileged serve stage — non-root nginx cannot
     # bind :80. Local port 80 mapping lives in docker-compose.override.yml.
     expose:
       - "8080"
