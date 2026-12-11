@@ -97,3 +97,30 @@ test('the footer names the gap between two emails that the watch keeps', async (
   expect(sent().text).toContain(`At most one email every ${minutes} minutes`);
   expect(sent().html).toContain(`At most one email every ${minutes} minutes`);
 });
+
+test('a touched tripwire leads the subject and comes with what it means', async () => {
+  await sendSecurityEventsEmail('admin@example.com', [
+    { kind: 'tripwire', at: at(4), title: 'a tripwire account was touched', text: 'Someone signed in to the tripwire account "ops-backup-7f3".', count: 1, urgent: true },
+  ]);
+
+  const msg = sent();
+  expect(msg.subject).toBe('Cellarion security: a tripwire account was touched');
+  expect(msg.text).toContain('2026-03-01 10:04 UTC: Someone signed in to the tripwire account "ops-backup-7f3".');
+  expect(msg.text).toContain('Nobody has a reason to touch a tripwire account.');
+  expect(msg.text).toContain('The audit log shows the address it came from.');
+  expect(msg.text).not.toContain('If it was you, there is nothing to do.');
+  expect(msg.html).toContain('Nobody has a reason to touch a tripwire account.');
+});
+
+test('a touched tripwire among other events still leads the subject, and both kinds of advice are given', async () => {
+  await sendSecurityEventsEmail('admin@example.com', [
+    line(1, 'An install setting was changed by "anna": the rate limits.'),
+    { kind: 'tripwire', at: at(2), title: 'a tripwire account was touched', text: 'Someone signed in to the tripwire account "ops-backup-7f3".', count: 2, urgent: true },
+  ]);
+
+  const msg = sent();
+  expect(msg.subject).toBe('Cellarion security: a tripwire account was touched (2 events)');
+  expect(msg.text).toContain('Nobody has a reason to touch a tripwire account.');
+  expect(msg.text).toContain('If it was you, there is nothing to do.');
+  expect(msg.text).toContain('(2 times in a row)');
+});

@@ -1294,8 +1294,9 @@ async function sendSupportTicketNoticeEmail(toEmail, notice) {
 /**
  * What the security watch saw (services/securityWatch): admin-only actions
  * and events on accounts that hold a role, sent to the contact address.
- * events: [{ at, title, text, count }], oldest first. The email names accounts
- * and what happened; the address a request came from is in the audit log only.
+ * events: [{ at, title, text, count, urgent }], oldest first. The email names
+ * accounts and what happened; the address a request came from is in the audit
+ * log only. An urgent event (a touched tripwire account) leads the subject.
  */
 async function sendSecurityEventsEmail(toEmail, events) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
@@ -1311,12 +1312,17 @@ async function sendSecurityEventsEmail(toEmail, events) {
   const more = events.length - lines.length;
   if (more > 0) lines.push(`And ${more} more: see the audit log.`);
 
-  const subject = events.length === 1
-    ? `Cellarion security: ${oneLine(events[0].title)}`
+  const urgent = events.find((e) => e.urgent);
+  const named = urgent || (events.length === 1 ? events[0] : null);
+  const subject = named
+    ? `Cellarion security: ${oneLine(named.title)}${events.length > 1 ? ` (${events.length} events)` : ''}`
     : `Cellarion security: ${events.length} events to check`;
   const lead = events.length === 1 ? 'This happened on your Cellarion install:' : 'These happened on your Cellarion install:';
-  const act = 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named.';
-  const footer = 'Sent when an admin-only action happens, or something happens to an account that holds a role. At most one email every 10 minutes; what happens in between comes in the next one.';
+  const act = [
+    urgent && 'Nobody has a reason to touch a tripwire account. Unless it was you testing it, treat this as someone having read the database, a backup, or the place where its password or token is kept. The audit log shows the address it came from.',
+    events.some((e) => !e.urgent) && 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named.',
+  ].filter(Boolean);
+  const footer = 'Sent when an admin-only action happens, or something happens to an account that holds a role. At most one email every 10 minutes; what happens in between comes in the next one. A touched tripwire account is emailed at once.';
 
   await deliver({
     from: FROM,
@@ -1327,8 +1333,7 @@ async function sendSecurityEventsEmail(toEmail, events) {
       '',
       ...lines,
       '',
-      act,
-      '',
+      ...act.flatMap((line) => [line, '']),
       `Audit log: ${auditUrl} (Audit Log tab)`,
       '',
       footer,
@@ -1339,7 +1344,7 @@ async function sendSecurityEventsEmail(toEmail, events) {
         <ul style="padding-left:1.2em;">
           ${lines.map((l) => `<li style="margin-bottom:0.5em;">${escapeHtml(l)}</li>`).join('\n          ')}
         </ul>
-        <p>${escapeHtml(act)}</p>
+        ${act.map((line) => `<p>${escapeHtml(line)}</p>`).join('\n        ')}
         <p style="margin:2rem 0;">
           <a href="${escapeHtml(auditUrl)}"
              style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;

@@ -4,6 +4,7 @@ import { adminGetAudit } from '../../api/admin';
 import { fmtDate, actionClass, RoleBadge } from './helpers';
 import { formatNumber } from '../../utils/appLocale';
 import SecurityEventsPanel from './SecurityEventsPanel';
+import TripwiresPanel from './TripwiresPanel';
 
 const PAGE_SIZE = 100;
 
@@ -92,6 +93,7 @@ export default function TabAudit() {
   return (
     <>
       <SecurityEventsPanel apiFetch={apiFetch} />
+      <TripwiresPanel apiFetch={apiFetch} />
 
       <form className="sa-filter-row" onSubmit={handleSearch}>
         <button

@@ -30,6 +30,7 @@ jest.mock('../utils/siteConfig', () => ({ updateSiteConfig: jest.fn() }));
 jest.mock('./mailgun', () => ({ sendInactivityNoticeEmail: jest.fn(), EMAIL_VERIFICATION_ENABLED: true }));
 jest.mock('./userDeletionJob', () => ({ eraseAccount: jest.fn() }));
 jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('./tripwires', () => ({ isTripwireAccount: jest.fn() }));
 
 const User = require('../models/User');
 const Cellar = require('../models/Cellar');
@@ -41,6 +42,7 @@ const { updateSiteConfig } = require('../utils/siteConfig');
 const { sendInactivityNoticeEmail } = require('./mailgun');
 const { eraseAccount } = require('./userDeletionJob');
 const { logAudit } = require('./audit');
+const { isTripwireAccount } = require('./tripwires');
 const ia = require('./inactiveAccounts');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -84,6 +86,7 @@ beforeEach(() => {
   Cellar.find.mockReturnValue(chain([]));
   sendInactivityNoticeEmail.mockResolvedValue(undefined);
   eraseAccount.mockResolvedValue(undefined);
+  isTripwireAccount.mockResolvedValue(false);
 });
 
 describe('decide: who can never be deleted', () => {
@@ -108,6 +111,10 @@ describe('decide: who can never be deleted', () => {
 
   test('the owner of a shared cellar a member still uses', () => {
     expect(ia.decide(account(old), facts({ sharedCellarInUse: true }), NOW).action).toBe('skip:shared-cellar');
+  });
+
+  test('a tripwire account, which nobody uses by design', () => {
+    expect(ia.decide(account(old), facts({ tripwire: true }), NOW).action).toBe('skip:tripwire');
   });
 });
 
@@ -508,6 +515,13 @@ describe('factsFor', () => {
     expect(q._id).toEqual({ $in: ['m1', 'm2'] });
     expect(q.lastActiveAt.$gte).toEqual(ia.addMonths(NOW, -24));
     expect(Cellar.find.mock.calls[0][0]).toEqual({ user: 'u1', deletedAt: null, 'members.0': { $exists: true } });
+  });
+
+  test('a tripwire account is named as one', async () => {
+    expect((await ia.factsFor(account(), NOW)).tripwire).toBe(false);
+    isTripwireAccount.mockResolvedValue(true);
+    expect((await ia.factsFor(account(), NOW)).tripwire).toBe(true);
+    expect(isTripwireAccount).toHaveBeenLastCalledWith('u1');
   });
 });
 

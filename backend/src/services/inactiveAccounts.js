@@ -23,9 +23,10 @@
  *
  * Never inactive, whatever the date: demo accounts (they expire on their own),
  * staff (admin, sommelier, moderator), the system accounts (usernames starting
- * with "__"), an account already being deleted, a paying supporter, and the
+ * with "__"), an account already being deleted, a paying supporter, the
  * owner of a shared cellar that one of its members still uses — erasing that
- * owner would erase the cellar under them.
+ * owner would erase the cellar under them — and a tripwire account
+ * (services/tripwires), which is unused by design.
  *
  * The notices are messages about the account itself, so they are emailed even
  * to someone who unsubscribed from all email (Privacy Policy, section 8). A
@@ -52,6 +53,7 @@ const { activeDay, getTrackingSince } = require('./lastActive');
 const mailgun = require('./mailgun');
 const { eraseAccount } = require('./userDeletionJob');
 const { logAudit } = require('./audit');
+const { isTripwireAccount } = require('./tripwires');
 
 const CONFIG_KEY = 'inactiveAccounts';
 const MONTHS_WITH_CONTENT = 24;
@@ -141,7 +143,7 @@ function isPaying(user, now) {
 
 /**
  * What the job does with one account today. Pure: `facts` is what factsFor
- * found ({ hasContent, sharedCellarInUse }); `trackedSince` the day this
+ * found ({ hasContent, sharedCellarInUse, tripwire }); `trackedSince` the day this
  * install started recording use (getTrackingSince). Returns
  *   { action: 'first' | 'final' | 'delete' | 'wait', months, due, deleteAfter, unusedFrom }
  * or { action: 'skip:<reason>' }.
@@ -153,6 +155,7 @@ function decide(user, facts, now, trackedSince = null) {
   if (user.deletionScheduledFor) return { action: 'skip:deleting' };
   if (isPaying(user, now)) return { action: 'skip:paying' };
   if (facts.sharedCellarInUse) return { action: 'skip:shared-cellar' };
+  if (facts.tripwire) return { action: 'skip:tripwire' };
 
   const months = facts.hasContent ? MONTHS_WITH_CONTENT : MONTHS_EMPTY;
   const from = unusedFrom(user, trackedSince);
@@ -180,8 +183,9 @@ function decide(user, facts, now, trackedSince = null) {
 
 /**
  * What decide() needs from outside the account row: whether it holds anything
- * (which period applies), and whether a cellar it owns is shared with someone
- * who still uses Cellarion (within the owner's own period).
+ * (which period applies), whether a cellar it owns is shared with someone who
+ * still uses Cellarion (within the owner's own period), and whether it is a
+ * tripwire account.
  */
 async function factsFor(user, now) {
   const [bottle, wish, journal] = await Promise.all([
@@ -198,7 +202,7 @@ async function factsFor(user, now) {
     const cutoff = addMonths(now, -(hasContent ? MONTHS_WITH_CONTENT : MONTHS_EMPTY));
     sharedCellarInUse = !!(await User.exists({ _id: { $in: memberIds }, lastActiveAt: { $gte: cutoff } }));
   }
-  return { hasContent, sharedCellarInUse };
+  return { hasContent, sharedCellarInUse, tripwire: await isTripwireAccount(user._id) };
 }
 
 const ACCOUNT_FIELDS = '_id username displayName email emailVerified roles isDemo deletionScheduledFor plan planExpiresAt stripeSubscriptionId stripeCustomerId createdAt lastActiveAt inactivityNotice';

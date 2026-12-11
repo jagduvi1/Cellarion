@@ -8,10 +8,11 @@
  * rare, so nothing a member can do at will may raise an event, and an admin
  * who was busy must get one email, not twenty. It must also not be silenced
  * by what it reports: a changed contact address is told to the old address,
- * and an email that could not be sent is tried again.
+ * and an email that could not be sent is tried again. A touched tripwire
+ * account (services/tripwires) is the one thing that does not wait.
  */
 
-const mockDb = { audit: [], users: [], tokens: [], config: new Map(), emailEnabled: true };
+const mockDb = { audit: [], users: [], tokens: [], config: new Map(), emailEnabled: true, tripwires: [], lostTripwires: 0 };
 
 const mockGet = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const mockSame = (a, b) => (a instanceof Date || b instanceof Date ? new Date(a).getTime() === new Date(b).getTime() : String(a) === String(b));
@@ -48,6 +49,11 @@ jest.mock('../models/SiteConfig', () => ({
 }));
 jest.mock('../utils/siteConfig', () => ({ updateSiteConfig: jest.fn(async (key, value) => { mockDb.config.set(key, value); }) }));
 jest.mock('./audit', () => ({ logger: { warn: jest.fn() } }));
+jest.mock('./tripwires', () => ({
+  loadTripwires: jest.fn(async () => ({ accounts: mockDb.tripwires, lost: mockDb.lostTripwires })),
+  hasTripwires: jest.fn(async () => mockDb.tripwires.length + mockDb.lostTripwires > 0),
+  dropLostTripwires: jest.fn(async () => { mockDb.lostTripwires = 0; }),
+}));
 jest.mock('./mailgun', () => ({
   get EMAIL_VERIFICATION_ENABLED() { return mockDb.emailEnabled; },
   sendSecurityEventsEmail: jest.fn(async () => {}),
@@ -56,6 +62,7 @@ jest.mock('./mailgun', () => ({
 const AuditLog = require('../models/AuditLog');
 const { logger } = require('./audit');
 const mailgun = require('./mailgun');
+const { dropLostTripwires } = require('./tripwires');
 const { runSecurityWatch, listSecurityEvents, _internal } = require('./securityWatch');
 
 const { STATE_KEY, SETTLE_MS, MIN_GAP_MS, LOOKBACK_MS } = _internal;
@@ -65,6 +72,9 @@ const T0 = Date.parse('2026-03-01T10:00:00Z');
 const ADMIN = { _id: 'a00000000000000000000001', username: 'anna', roles: ['user', 'admin'] };
 const SOMM = { _id: 'a00000000000000000000002', username: 'sam', roles: ['somm'] };
 const MEMBER = { _id: 'a00000000000000000000003', username: 'mia', roles: ['user'] };
+// A tripwire account as services/tripwires lists it, and as a row names it.
+const BAIT = { id: 'a00000000000000000000009', username: 'ops-backup-7f3', setAt: new Date(T0 - 60 * 60 * 1000) };
+const BAIT_ACCOUNT = { _id: BAIT.id };
 
 const row = (action, at, { about, by, ip, detail, resource } = {}) => ({
   timestamp: new Date(at),
@@ -91,6 +101,8 @@ beforeEach(() => {
   mockDb.tokens = [];
   mockDb.config = new Map();
   mockDb.emailEnabled = true;
+  mockDb.tripwires = [];
+  mockDb.lostTripwires = 0;
 });
 
 test('the first run notes where the audit log stands and emails nothing of its history', async () => {
@@ -344,4 +356,122 @@ test('the list for the admin area is newest first and says whether the events ar
   mockDb.config.delete('contactEmail');
   mockDb.emailEnabled = false;
   expect((await listSecurityEvents({ now: T0 })).emailed).toEqual({ mailConfigured: false, contactEmailSet: false });
+});
+
+describe('tripwire accounts', () => {
+  test('what a tripwire account does, and every try at its credentials, is told', async () => {
+    started();
+    mockDb.tripwires = [BAIT];
+    audit(
+      row('auth.login.failed', T0 + 1000, { about: BAIT_ACCOUNT }),
+      row('auth.login.success', T0 + 2000, { about: BAIT_ACCOUNT, ip: '203.0.113.7' }),
+      row('token.used', T0 + 3000, { by: BAIT_ACCOUNT, resource: { type: 'apiToken', id: 'b00000000000000000000001' } }),
+      row('auth.password_reset_requested', T0 + 4000, { about: BAIT_ACCOUNT }),
+      row('bottle.add', T0 + 5000, { by: BAIT_ACCOUNT }),
+      row('bottle.add', T0 + 6000, { by: MEMBER }),
+      row('token.created', T0 + 7000, { by: BAIT_ACCOUNT, resource: { type: 'apiToken', id: 'b00000000000000000000002' } }),
+    );
+
+    expect(await runSecurityWatch(T0 + MIN)).toEqual({ sent: 1, events: 6 });
+    expect(emails()[0].lines.every((l) => l.kind === 'tripwire' && l.urgent === true)).toBe(true);
+    expect(texts()).toEqual([
+      'Someone tried to sign in to the tripwire account "ops-backup-7f3" with a wrong password.',
+      'Someone signed in to the tripwire account "ops-backup-7f3".',
+      'An API token or a connected assistant of the tripwire account "ops-backup-7f3" was used.',
+      'A password reset was requested for the tripwire account "ops-backup-7f3".',
+      'The tripwire account "ops-backup-7f3" was touched: bottle.add.',
+      'An API token was created on the tripwire account "ops-backup-7f3".',
+    ]);
+  });
+
+  test('what was done with the account before it became a tripwire does not count', async () => {
+    started();
+    mockDb.tripwires = [{ ...BAIT, setAt: new Date(T0 + 30 * 1000) }];
+    audit(
+      row('auth.login.success', T0 + 10 * 1000, { about: BAIT_ACCOUNT, ip: '203.0.113.7' }),
+      row('token.created', T0 + 20 * 1000, { by: BAIT_ACCOUNT, resource: { type: 'apiToken', id: 'b00000000000000000000001' } }),
+      row('auth.login.success', T0 + 40 * 1000, { about: BAIT_ACCOUNT, ip: '203.0.113.7' }),
+    );
+
+    expect(await runSecurityWatch(T0 + MIN)).toEqual({ sent: 1, events: 1 });
+    expect(emails()[0].lines[0].at).toEqual(new Date(T0 + 40 * 1000));
+  });
+
+  test('a row that merely names the account is not a touch: a member cannot set it off', async () => {
+    started();
+    mockDb.tripwires = [BAIT];
+    audit(
+      row('user.follow', T0 + 1000, { by: MEMBER, about: BAIT_ACCOUNT }),
+      row('user.new_member_email_sent', T0 + 2000, { about: BAIT_ACCOUNT }),
+    );
+
+    expect(await runSecurityWatch(T0 + MIN)).toEqual({ sent: 0, events: 0 });
+    expect(emails()).toEqual([]);
+  });
+
+  test('a touched tripwire is emailed at once, also between two emails, and once per gap', async () => {
+    started();
+    mockDb.tripwires = [BAIT];
+    audit(row('admin.settings.rate_limits.update', T0 + 1000, { by: ADMIN }));
+    expect(await runSecurityWatch(T0 + MIN)).toEqual({ sent: 1, events: 1 });
+
+    // An ordinary event still waits for the gap to end.
+    audit(row('admin.settings.import_policy.update', T0 + 2 * MIN, { by: ADMIN }));
+    expect(await runSecurityWatch(T0 + 3 * MIN)).toEqual({ sent: 0, reason: 'collecting' });
+
+    // The tripwire does not, and takes what was waiting along.
+    audit(row('auth.login.success', T0 + 3 * MIN + 5000, { about: BAIT_ACCOUNT, ip: '203.0.113.7' }));
+    expect(await runSecurityWatch(T0 + 4 * MIN)).toEqual({ sent: 1, events: 2 });
+    expect(emails()[1].lines.map((l) => l.kind)).toEqual(['setting_changed', 'tripwire']);
+
+    // Someone hammering the bait: the next email waits for the gap.
+    audit(row('auth.login.failed', T0 + 5 * MIN, { about: BAIT_ACCOUNT }));
+    expect(await runSecurityWatch(T0 + 6 * MIN)).toEqual({ sent: 0, reason: 'collecting' });
+    expect(await runSecurityWatch(T0 + 4 * MIN + MIN_GAP_MS)).toEqual({ sent: 1, events: 1 });
+    expect(emails()).toHaveLength(3);
+  });
+
+  test('without a tripwire the wait between two emails reads nothing', async () => {
+    started();
+    audit(row('admin.settings.rate_limits.update', T0 + 1000, { by: ADMIN }));
+    await runSecurityWatch(T0 + MIN);
+    AuditLog.find.mockClear();
+
+    expect(await runSecurityWatch(T0 + 2 * MIN)).toEqual({ sent: 0, reason: 'collecting' });
+    expect(AuditLog.find).not.toHaveBeenCalled();
+  });
+
+  test('a change to the tripwire accounts is told like any other setting', async () => {
+    started();
+    audit(row('admin.settings.tripwires.update', T0 + 1000, { by: ADMIN, detail: { accounts: 1 } }));
+
+    await runSecurityWatch(T0 + MIN);
+    expect(texts()).toEqual(['An install setting was changed by "anna": the tripwire accounts.']);
+  });
+
+  test('a tripwire whose account is gone is told once, and forgotten only when the email went out', async () => {
+    started();
+    mockDb.lostTripwires = 1;
+    mailgun.sendSecurityEventsEmail.mockRejectedValueOnce(new Error('connection refused'));
+
+    expect(await runSecurityWatch(T0 + MIN)).toEqual({ sent: 0, events: 1, reason: 'send_failed' });
+    expect(dropLostTripwires).not.toHaveBeenCalled();
+
+    expect(await runSecurityWatch(T0 + 2 * MIN)).toEqual({ sent: 1, events: 1 });
+    const [told] = emails().at(-1).lines;
+    expect(told.text).toMatch(/^A tripwire account no longer exists: deleted, or the server's JWT secret changed\./);
+    expect(told.urgent).toBeUndefined();
+    expect(dropLostTripwires).toHaveBeenCalledTimes(1);
+
+    expect(await runSecurityWatch(T0 + 2 * MIN + MIN_GAP_MS)).toEqual({ sent: 0, events: 0 });
+  });
+
+  test('the list for the admin area shows a touched tripwire too', async () => {
+    mockDb.config.set('contactEmail', 'admin@example.com');
+    mockDb.tripwires = [BAIT];
+    audit(row('auth.login.failed', T0 - 60 * MIN + 5000, { about: BAIT_ACCOUNT }));
+
+    const out = await listSecurityEvents({ now: T0 });
+    expect(out.events).toEqual([expect.objectContaining({ kind: 'tripwire', urgent: true })]);
+  });
 });

@@ -374,6 +374,20 @@ export const adminGetSecuritySummary = (apiFetch) =>
 export const adminGetSecurityEvents = (apiFetch) =>
   apiFetch('/api/admin/security/events');
 
+// Tripwire accounts: bait nobody uses; the security watch emails at once when one is touched
+export const adminGetTripwires = (apiFetch) =>
+  apiFetch('/api/admin/security/tripwires');
+
+export const adminAddTripwire = (apiFetch, username) =>
+  apiFetch('/api/admin/security/tripwires', {
+    method: 'POST',
+    headers: J,
+    body: JSON.stringify({ username }),
+  });
+
+export const adminRemoveTripwire = (apiFetch, id) =>
+  apiFetch(`/api/admin/security/tripwires/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 // ── Announcement banner (SuperAdmin) ──────────────────────────────────────────
 export const superadminGetAnnouncement = (apiFetch) =>
   apiFetch('/api/superadmin/announcement');
