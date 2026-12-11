@@ -38,8 +38,8 @@ test('one event is named in the subject, with its time, what to do and the way t
   expect(msg.text).toContain('This happened on your Cellarion install:');
   expect(msg.text).toContain('2026-03-01 10:04 UTC: The roles of "mia" changed from user to user, admin, by "anna".');
   expect(msg.text).toContain('If it was you, there is nothing to do.');
-  expect(msg.text).toContain('Audit log: https://cellarion.test/super-admin (Audit Log tab)');
-  expect(msg.html).toContain('href="https://cellarion.test/super-admin"');
+  expect(msg.text).toContain('Audit log: https://cellarion.test/superadmin (Audit Log tab)');
+  expect(msg.html).toContain('href="https://cellarion.test/superadmin"');
   expect(msg.html).toContain('The roles of &quot;mia&quot; changed');
 });
 
