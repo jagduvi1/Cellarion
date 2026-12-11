@@ -25,8 +25,8 @@
  * SAFE BY DEFAULT: without --confirm it only reports what would be deleted.
  *
  * Usage (inside the backend container):
- *   node src/scripts/purge-user-bottles.js --user jagduvi79@gmail.com           # dry run
- *   node src/scripts/purge-user-bottles.js --user jagduvi79@gmail.com --confirm
+ *   node src/scripts/purge-user-bottles.js --user user@example.com           # dry run
+ *   node src/scripts/purge-user-bottles.js --user user@example.com --confirm
  */
 
 const mongoose = require('mongoose');

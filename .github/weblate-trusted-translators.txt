@@ -9,7 +9,6 @@
 # Weblate PRs cannot edit this file: the workflow leaves any PR that touches
 # something other than a non-English locale file for a person.
 
-jagduvi79@gmail.com                                # Johan Eklund (maintainer, sv)
 jagduvi1@users.noreply.hosted.weblate.org  # Johan Eklund (maintainer, sv) — the alias Weblate writes when the e-mail is private
 yeagersthlm@gmail.com                              # Daniel Nylander (sv)
 yeagersthlm2@users.noreply.hosted.weblate.org  # Daniel Nylander (sv) — the alias Weblate writes when the e-mail is private
