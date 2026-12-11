@@ -12,6 +12,7 @@ import { isOnOrder, toMonthInput } from '../../utils/onOrder';
 import { parseVintageInput, vintageInputProps } from '../../utils/vintage';
 import { purchaseDateInputProps } from '../../utils/purchaseDate';
 import { useContributionReviewed } from '../../utils/contributionReview';
+import NotWineAction from './NotWineAction';
 
 const ImageUpload = lazy(() => import('../ImageUpload'));
 const ImageGallery = lazy(() => import('../ImageGallery'));
@@ -37,7 +38,7 @@ export function changedLotFields(original, payload) {
   return out;
 }
 
-function EditForm({ bottle, onSaved, onCancel, onImageUploaded, lotSiblingIds = [] }) {
+function EditForm({ bottle, onSaved, onCancel, onImageUploaded, onMovedToOther, lotSiblingIds = [] }) {
   const { t } = useTranslation();
   const reviewed = useContributionReviewed();
   const { apiFetch, user } = useAuth();
@@ -390,6 +391,11 @@ function EditForm({ bottle, onSaved, onCancel, onImageUploaded, lotSiblingIds = 
             : t('bottleDetail.imageNoticeUnreviewed', 'Photos are added to the wine registry as soon as you upload them, where everyone on this server can see them.')}
         </p>
       </div>
+
+      {/* The Other category: a drink that is not wine leaves the shared wine
+          registry on its holder's word, or a curator's when many hold it.
+          Not a form field: it acts at once, apart from Save. */}
+      <NotWineAction wine={bottle.wineDefinition} onMoved={onMovedToOther} />
 
       <div className="form-actions">
         <button type="submit" className="btn btn-primary" disabled={saving}>

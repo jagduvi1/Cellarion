@@ -259,6 +259,13 @@ function BottleDetail() {
     ? { ...updated, wineDefinition: keepSweetnessReading(prev?.wineDefinition, updated.wineDefinition) }
     : updated));
 
+  // Moved to Other from the edit form or a drunk bottle's editor: the page
+  // shows the drink as Other at once. Not a reload: that closes an open edit
+  // form, and the move's message with it.
+  const markWineOther = () => setBottle((prev) => (prev?.wineDefinition && typeof prev.wineDefinition === 'object'
+    ? { ...prev, wineDefinition: { ...prev.wineDefinition, nonWine: true } }
+    : prev));
+
   const handleBottleUpdated = (updated, lotOutcome = null) => {
     takeBottle(updated);
     setEditing(false);
@@ -784,7 +791,7 @@ function BottleDetail() {
 
       {/* ── Consumption details (history bottles only) ── */}
       {isConsumed && (
-        <ConsumedDetails bottle={bottle} canEdit={canEditConsumed} onUpdate={takeBottle} onReviewSaved={() => setReviewsVersion((v) => v + 1)} />
+        <ConsumedDetails bottle={bottle} canEdit={canEditConsumed} onUpdate={takeBottle} onReviewSaved={() => setReviewsVersion((v) => v + 1)} onMovedToOther={markWineOther} />
       )}
 
       {/* Undo an accidental removal — only within the 2-day restore window */}
@@ -816,6 +823,7 @@ function BottleDetail() {
           onSaved={handleBottleUpdated}
           onCancel={() => setEditing(false)}
           onImageUploaded={(url) => setPendingImage(url)}
+          onMovedToOther={markWineOther}
         />
       ) : (
         <ViewDetails
