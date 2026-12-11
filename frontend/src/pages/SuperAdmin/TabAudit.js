@@ -3,6 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { adminGetAudit } from '../../api/admin';
 import { fmtDate, actionClass, RoleBadge } from './helpers';
 import { formatNumber } from '../../utils/appLocale';
+import SecurityEventsPanel from './SecurityEventsPanel';
 
 const PAGE_SIZE = 100;
 
@@ -90,6 +91,8 @@ export default function TabAudit() {
 
   return (
     <>
+      <SecurityEventsPanel apiFetch={apiFetch} />
+
       <form className="sa-filter-row" onSubmit={handleSearch}>
         <button
           type="button"

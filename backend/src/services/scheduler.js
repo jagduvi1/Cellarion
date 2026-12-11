@@ -13,6 +13,7 @@ const { runWineDraftExpirySweep } = require('./wineDraftExpiryJob');
 const { runUncheckedWineSweep } = require('./uncheckedWineSweepJob');
 const { runSearchIndexReconcile } = require('./searchReconcileJob');
 const { runSecurityAlertCheck } = require('./securityAlertJob');
+const { runSecurityWatch } = require('./securityWatch');
 const { runAiCapAlertCheck } = require('./aiCapAlertJob');
 const { runSmtpPassExpiryCheck } = require('./smtpPassExpiryJob');
 const { runClimateOfflineCheck } = require('./climateOfflineJob');
@@ -178,6 +179,14 @@ function startScheduler() {
     } catch (err) {
       console.error('[scheduler] Security alert check failed:', err);
     }
+  });
+
+  // Security watch: every minute. One small read of the newest audit rows;
+  // emails the contact address when an admin-only action happened or
+  // something happened to an account that holds a role.
+  cron.schedule('* * * * *', async () => {
+    const result = await runSecurityWatch();
+    if (result?.sent) console.log(`[scheduler] Security watch: ${result.events} event(s) emailed`);
   });
 
   // Climate sensor offline detection: every 15 minutes. Cheap indexed query

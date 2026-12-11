@@ -1291,6 +1291,70 @@ async function sendSupportTicketNoticeEmail(toEmail, notice) {
   });
 }
 
+/**
+ * What the security watch saw (services/securityWatch): admin-only actions
+ * and events on accounts that hold a role, sent to the contact address.
+ * events: [{ at, title, text, count }], oldest first. The email names accounts
+ * and what happened; the address a request came from is in the audit log only.
+ */
+async function sendSecurityEventsEmail(toEmail, events) {
+  if (!EMAIL_VERIFICATION_ENABLED) return;
+
+  // The route of the SuperAdmin page in the frontend's App.js.
+  const auditUrl = `${siteBaseUrl()}/superadmin`;
+  const SHOWN = 20;
+  // One line each: an account name becomes part of a mail header and of a list.
+  const oneLine = (s) => String(s || '').replace(/[\r\n]+/g, ' ').trim();
+  const when = (at) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  const lines = events.slice(0, SHOWN).map((e) =>
+    `${when(e.at)}: ${oneLine(e.text)}${e.count > 1 ? ` (${e.count} times in a row)` : ''}`);
+  const more = events.length - lines.length;
+  if (more > 0) lines.push(`And ${more} more: see the audit log.`);
+
+  const subject = events.length === 1
+    ? `Cellarion security: ${oneLine(events[0].title)}`
+    : `Cellarion security: ${events.length} events to check`;
+  const lead = events.length === 1 ? 'This happened on your Cellarion install:' : 'These happened on your Cellarion install:';
+  const act = 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named.';
+  const footer = 'Sent when an admin-only action happens, or something happens to an account that holds a role. At most one email every 10 minutes; what happens in between comes in the next one.';
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject,
+    text: [
+      lead,
+      '',
+      ...lines,
+      '',
+      act,
+      '',
+      `Audit log: ${auditUrl} (Audit Log tab)`,
+      '',
+      footer,
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#2a2a2a;">
+        <p><strong>${escapeHtml(lead)}</strong></p>
+        <ul style="padding-left:1.2em;">
+          ${lines.map((l) => `<li style="margin-bottom:0.5em;">${escapeHtml(l)}</li>`).join('\n          ')}
+        </ul>
+        <p>${escapeHtml(act)}</p>
+        <p style="margin:2rem 0;">
+          <a href="${escapeHtml(auditUrl)}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Open the audit log
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${escapeHtml(footer)}</p>
+      </div>
+    `,
+  });
+}
+
 // "1 December 2028" — the deletion date as the notices print it (UTC, so the
 // date in the email is the date the job uses).
 const longDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -1362,4 +1426,4 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
+module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSecurityEventsEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
