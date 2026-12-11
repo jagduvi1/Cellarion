@@ -38,8 +38,10 @@ jobs:
         id: check
         run: |
           set -uo pipefail
-          node scripts/check-base-images.mjs --report findings.md
-          code=$?
+          # The step's shell stops at the first failing command, and a finding
+          # is exit code 1: take the code without failing here.
+          code=0
+          node scripts/check-base-images.mjs --report findings.md || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           # 1 is a finding, reported below; anything else above 0 is a failed run.
           if [ "$code" -gt 1 ]; then exit "$code"; fi
