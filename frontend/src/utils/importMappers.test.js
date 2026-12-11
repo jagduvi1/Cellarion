@@ -651,6 +651,15 @@ describe('parseAndMap', () => {
     expect(item.barcode).toBe('4006381333931');
   });
 
+  it('reads the occasion, shop link and reservation columns of Cellarion CSV', () => {
+    const csv = 'wineName,producer,vintage,occasion,purchaseUrl,reservedFor,reservedUntil\n'
+      + 'Barolo Esempio,Cantina Fittizia,2016,Our anniversary,https://shop.example/b,Anna,2030';
+    const [item] = parseAndMap(csv).items;
+    expect(item).toMatchObject({
+      occasion: 'Our anniversary', purchaseUrl: 'https://shop.example/b', reservedFor: 'Anna', reservedUntil: 2030,
+    });
+  });
+
   it('expands quantity in Cellarion-format CSV (hand-written files)', () => {
     const csv = 'wineName,producer,vintage,quantity\nMargaux,Chateau Margaux,2015,3\nOpus One,Opus One Winery,2018,1';
     const result = parseAndMap(csv);

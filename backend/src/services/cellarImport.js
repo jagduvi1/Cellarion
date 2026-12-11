@@ -191,7 +191,7 @@ function exportBottleToItem(b) {
     // like routes/import.js does, so a bad imported year never fails the bottle.
     drinkFrom: b.drinkFrom,
     drinkTo: b.drinkTo,
-    // Reservation ("spoken for") — sanitized in buildBottle like the window.
+    // Reservation ("spoken for") — kept or dropped by applyImportedBottleFields.
     reservedFor: b.reservedFor,
     reservedUntil: b.reservedUntil,
     rating: b.rating,
@@ -503,14 +503,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     drinkTo = undefined;
   }
 
-  // Reservation ("spoken for") — same drop-don't-fail sanitization: a bad
-  // year is silently omitted, the free-text note is stripped and capped.
-  const reservedCheck = parseDrinkYear(item.reservedUntil, 'reservedUntil');
-  const reservedUntil = reservedCheck.ok ? reservedCheck.value : undefined;
-  const reservedFor = typeof item.reservedFor === 'string' && item.reservedFor.trim()
-    ? stripHtml(item.reservedFor).slice(0, 200)
-    : undefined;
-
   const bottle = new Bottle({
     cellar: cellarId,
     user: ownerId,
@@ -524,7 +516,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     bottleSize: normalizeBottleSize(item.bottleSize) || DEFAULT_SIZE,
     purchaseDate: importablePurchaseDate(item.purchaseDate),
     purchaseLocation: stripHtml(item.purchaseLocation),
-    purchaseUrl: item.purchaseUrl || undefined,
     location: stripHtml(item.location),
     notes: stripHtml(item.notes),
     // Cut to what a bottle keeps, as the CSV import does: a longer one
@@ -532,8 +523,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     occasion: typeof occasion === 'string' ? occasion.slice(0, 500) : occasion,
     drinkFrom,
     drinkTo,
-    reservedFor,
-    reservedUntil,
   });
   if (item.dateAdded) bottle.createdAt = new Date(item.dateAdded);
   // Restore the cellar journey from the export when present (names + dates only —
@@ -915,8 +904,9 @@ async function buildCellarContents({ cellarId, ownerId, userId, cellar, items, i
         if (!isNaN(arrived.getTime())) bottle.arrivedAt = arrived;
       }
 
-      // The barcode and the open-bottle (Coravin / preservation) state; after
-      // the status, since a bottle on order gets no opened state.
+      // The barcode, shop link, reservation and open-bottle (Coravin /
+      // preservation) state; after the status, since a bottle on order gets
+      // no opened state.
       applyImportedBottleFields(bottle, item);
 
       await bottle.save();

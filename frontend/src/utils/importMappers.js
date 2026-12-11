@@ -21,10 +21,14 @@
  *   quantity      - Number of bottles (expanded into individual items)
  *   purchaseDate  - ISO date string
  *   purchaseLocation - Where purchased
+ *   purchaseUrl   - Link to the shop's page (http or https)
  *   barcode       - Retail barcode (EAN-13, EAN-8 or UPC-A)
  *   openedAt      - When an open bottle was opened (JSON also carries
  *                   preservationMethod and pours)
  *   notes         - Tasting notes / comments
+ *   occasion      - What the bottle is kept for
+ *   reservedFor   - Who the bottle is set aside for
+ *   reservedUntil - Calendar year the reservation runs to
  *   rating        - Numeric rating
  *   ratingScale   - '5' | '20' | '100'
  *   location      - Physical location in cellar
@@ -306,6 +310,9 @@ function mapCellarionRow(row) {
     barcode: str('barcode') || undefined,
     location: str('location'),
     notes: str('notes'),
+    occasion: str('occasion') || undefined,
+    reservedFor: str('reservedFor') || undefined,
+    reservedUntil: int('reservedUntil'),
     rating: num('rating'),
     ratingScale: str('ratingScale') || undefined,
     rackName: str('rackName') || undefined,
