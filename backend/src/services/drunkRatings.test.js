@@ -8,7 +8,7 @@ jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const {
-  averageDrunkRatings, drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, lotKey,
+  averageDrunkRatings, drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, lotKey, sortByRating,
 } = require('./drunkRatings');
 const { filterByRating } = require('../utils/ratingUtils');
 
@@ -66,6 +66,12 @@ describe('averageDrunkRatings', () => {
     expect(lotKey({ wineDefinition: WINE })).toBe(`${WINE}|NV`);
     expect(lotKey({ vintage: '2019' })).toBeNull();
   });
+
+  test('an unknown vintage is no lot: its rating carries to no other bottle', () => {
+    expect(lotKey({ wineDefinition: WINE, vintage: 'Unknown' })).toBeNull();
+    const out = averageDrunkRatings([drunk({ vintage: 'Unknown', consumedRating: 2 })]);
+    expect(out.size).toBe(0);
+  });
 });
 
 describe('drunkRatingsFor', () => {
@@ -90,6 +96,13 @@ describe('drunkRatingsFor', () => {
   test('drunk bottles and bottles still waiting for their wine get none', async () => {
     mockOwned([OWNED]);
     const out = await drunkRatingsFor(ME, [held('b1', { status: 'drank' }), held('b2', { wineDefinition: null })]);
+    expect(out.size).toBe(0);
+    expect(Bottle.find).not.toHaveBeenCalled();
+  });
+
+  test('a bottle on order or of an unknown vintage gets none', async () => {
+    mockOwned([OWNED]);
+    const out = await drunkRatingsFor(ME, [held('b1', { status: 'ordered' }), held('b2', { vintage: 'Unknown' })]);
     expect(out.size).toBe(0);
     expect(Bottle.find).not.toHaveBeenCalled();
   });
@@ -123,6 +136,24 @@ describe('ratingWithDrunk and the rating filter', () => {
     const bottles = [{ _id: 'b2', status: 'active' }];
     expect(filterByRating(bottles, { minRating: '80' })).toEqual([]);
     expect(filterByRating(bottles, { minRating: '80' }, (b) => ratingWithDrunk(b, ratings))).toEqual(bottles);
+  });
+
+  test('sortByRating orders by the rating with drunk ratings; an unrated bottle counts lowest', () => {
+    const byId = { a: 50, b: 81.3, c: null };
+    const bottles = [{ _id: 'a' }, { _id: 'b' }, { _id: 'c' }];
+    const ratingOf = (x) => byId[x._id];
+    expect(sortByRating([...bottles], ratingOf, -1).map((x) => x._id)).toEqual(['b', 'a', 'c']);
+    expect(sortByRating([...bottles], ratingOf, 1).map((x) => x._id)).toEqual(['c', 'a', 'b']);
+  });
+
+  test('sortByRating after a search keeps the better match first; the rating orders equal matches', () => {
+    const exact = { bucket: 2, typos: 0, proximity: 0, attribute: 0 };
+    const typo = { bucket: 2, typos: 1, proximity: 0, attribute: 0 };
+    const ranks = new Map([['a', exact], ['b', typo], ['c', exact]]);
+    const byId = { a: 50, b: 95, c: 70 };
+    const bottles = [{ _id: 'b' }, { _id: 'a' }, { _id: 'c' }];
+    const sorted = sortByRating(bottles, (x) => byId[x._id], -1, ranks);
+    expect(sorted.map((x) => x._id)).toEqual(['c', 'a', 'b']);
   });
 
   test('attachDrunkRatings sets drunkRating on the bottles that have one', () => {

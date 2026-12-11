@@ -18,7 +18,7 @@ const { coerceStringQuery } = require('../utils/validation');
 const { sweetnessQueryValue } = require('./sweetnessCategory');
 const { parsePagination } = require('../utils/pagination');
 const { filterByRating } = require('../utils/ratingUtils');
-const { drunkRatingsFor, ratingWithDrunk } = require('./drunkRatings');
+const { drunkRatingsFor, ratingWithDrunk, sortByRating } = require('./drunkRatings');
 const {
   classifyMaturity, buildProfileMap, parseMaturityFilter, matchesMaturityFilter,
   buildMaturitySortKeys, compareMaturitySortKeys,
@@ -113,6 +113,8 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
       sort,
       limit: 10000,
       offset: 0,
+      // The rating sort with drunk ratings runs again below: it keeps the match order.
+      withRanks: drunkInMemory && sortField === 'rating',
       version,
     });
     // The search has ranked and sorted every hit. With nothing left to filter
@@ -177,7 +179,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
     if (history) await sortHistory(bottles, history.sort);
     else bottles.sort(historyOrder);
   } else if (ratingOf && sortField === 'rating') {
-    bottles.sort((a, b) => sortDir * ((ratingOf(a) ?? -1) - (ratingOf(b) ?? -1)));
+    sortByRating(bottles, ratingOf, sortDir, found?.ranks);
   } else if (sortField === 'name') {
     bottles.sort((a, b) => sortDir * byWineName(a, b));
   } else if (sortField === PRODUCER_SORT) {

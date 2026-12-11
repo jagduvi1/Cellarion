@@ -587,6 +587,11 @@ function CellarDetail() {
   };
 
   const canEdit = cellar?.userRole === 'owner' || cellar?.userRole === 'editor';
+  // Drunk ratings come only from the cellars the member owns (backend
+  // services/drunkRatings): the switch is offered when one of them is in view.
+  const ownsCellarInView = scopeIds.some(cid => (cid === id
+    ? cellar?.userRole
+    : allCellars.find(c => String(c._id) === cid)?.userRole) === 'owner');
 
   // Only replace the whole page when we have nothing to show yet; once the
   // cellar is loaded, transient fetch failures render as an inline banner.
@@ -906,7 +911,7 @@ function CellarDetail() {
             const clearAll = () => setFilters(prev => ({
               ...prev,
               type: [], country: [], region: [], appellation: [], grapes: [], vintage: [], sweetnessCategory: [],
-              minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '',
+              minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '', drunkRatings: '',
               producer: '', bottleSize: '', purchaseYear: '', ratingBand: ''
             }));
 
@@ -1014,7 +1019,7 @@ function CellarDetail() {
                       storage={!multiScope ? storageRacks : null}
                       ratingScale={ratingScale}
                       maturityCounts={!multiScope && maturity?.id === id ? maturity.counts : null}
-                      showDrunkRatings
+                      showDrunkRatings={ownsCellarInView}
                     />
                   </Suspense>
                 )}

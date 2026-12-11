@@ -181,7 +181,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
     onApply({
       ...filters,
       type: [], country: [], region: [], appellation: [], grapes: [], vintage: [], sweetnessCategory: [],
-      minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: ''
+      minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '', drunkRatings: ''
     });
   };
 

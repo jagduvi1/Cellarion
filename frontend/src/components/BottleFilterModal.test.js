@@ -144,6 +144,12 @@ describe('BottleFilterModal — rating range in the user scale', () => {
     fireEvent.click(screen.getByRole('button', { name: 'cellarDetail.clearAllFilters' }));
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ minRating: '', maxRating: '', maturity: [] }));
   });
+
+  test('"Clear all" also turns off counting the bottles drunk', () => {
+    const { onApply } = renderModal({ minRating: '50', drunkRatings: '1' }, { showDrunkRatings: true });
+    fireEvent.click(screen.getByRole('button', { name: 'cellarDetail.clearAllFilters' }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ minRating: '', drunkRatings: '' }));
+  });
 });
 
 // Support report 2026-10-16: with Red chosen, picking France showed France's
