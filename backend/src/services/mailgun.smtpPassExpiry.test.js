@@ -33,9 +33,9 @@ test('30 days ahead: the day, the server, what stops, the steps and the SuperAdm
   expect(msg.text).toContain('no sign-up confirmations');
   expect(msg.text).toContain("2. In the server's .env, put it in SMTP_PASS and its expiry date in SMTP_PASS_EXPIRES.");
   expect(msg.text).toContain('docker compose up -d backend');
-  expect(msg.text).toContain('SuperAdmin: https://cellarion.test/super-admin');
+  expect(msg.text).toContain('SuperAdmin: https://cellarion.test/superadmin');
   expect(msg.html).toContain('<li>Create a new password (API key) at your mail provider.</li>');
-  expect(msg.html).toContain('href="https://cellarion.test/super-admin"');
+  expect(msg.html).toContain('href="https://cellarion.test/superadmin"');
 });
 
 test.each([

@@ -36,7 +36,7 @@ test('80%: the count, the cap, the reset time, where to raise it and the top acc
   expect(msg.text).toContain('SuperAdmin → Settings → AI daily budget (spend cap) → Site-wide daily kill-switch');
   expect(msg.text).toContain('user aaa111: 9000');
   expect(msg.text).toMatch(/Most chat questions today:\nnone/);
-  expect(msg.text).toContain('https://cellarion.test/super-admin');
+  expect(msg.text).toContain('https://cellarion.test/superadmin');
   expect(msg.html).toContain('<li>user aaa111: 9000</li>');
 });
 
