@@ -102,10 +102,11 @@ function colourTypeConflict(typeAfter, colour) {
 /**
  * Why a STATED colour cannot be the registry wine `wine` — or null when it can.
  *
- * `statedType` is a wine type as a caller states it (an import row's type).
- * It speaks only when it is a colour: a row typed sparkling, dessert or
- * fortified carries no colour of its own (the CellarTracker mapper reduces
- * "Red - Sparkling" to 'sparkling'), and an untyped row says nothing at all.
+ * `statedType` is the colour a caller states: an import row's type, or the
+ * `colour` of a row typed sparkling, dessert or fortified (importMatching
+ * rowColourConflict picks which). It speaks only when it is a colour: a style
+ * type alone carries none (the CellarTracker mapper reduces "Red - Sparkling"
+ * to 'sparkling'), and an untyped row says nothing at all.
  * The wine is read through effectiveColour, so a sparkling rosé IS rosé.
  * Both sides must state a colour before this judges: an unknown is never a
  * conflict, only two different known colours are.

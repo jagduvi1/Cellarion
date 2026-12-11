@@ -13,7 +13,7 @@ import { readFileSync } from 'fs';
 import { describe, test, expect } from 'vitest';
 import { buildImportItem, applyImportPhotoChoice } from './importPayload';
 import { startPhotoLinks, photoRefFor } from './importPhotoLinks';
-import { decodeImportBuffer, parseAndMap } from './importMappers';
+import { decodeImportBuffer, parseAndMap, parseJSON } from './importMappers';
 
 const FIXTURE = 'src/utils/__fixtures__/cellartracker/bundle/CellarTracker_Inventory.tsv';
 
@@ -108,6 +108,38 @@ describe('buildImportItem', () => {
     const ticked = [{ code: 'macave-photos', count: 1, include: true }];
     expect(applyImportPhotoChoice([{ wineName: 'X', photoRef: stale }], ticked)).toEqual([{ wineName: 'X' }]);
     expect(applyImportPhotoChoice([{ wineName: 'Y', photoUrl: 'https://evil.example/p.jpg' }], ticked)).toEqual([{ wineName: 'Y' }]);
+  });
+
+  test('forwards the colour, barcode and opened state a Cellarion export carries', () => {
+    const pours = [{ at: '2026-11-30T19:05:00.000Z', ml: 125 }];
+    const out = buildImportItem({
+      item: {
+        wineName: 'Brut Rosé', producer: 'Maison Fictive', type: 'sparkling', colour: 'rosé',
+        barcode: '4006381333931', openedAt: '2026-11-30T19:00:00.000Z', preservationMethod: 'coravin', pours,
+      },
+    }, 'w1');
+    expect(out).toEqual(expect.objectContaining({
+      colour: 'rosé', barcode: '4006381333931',
+      openedAt: '2026-11-30T19:00:00.000Z', preservationMethod: 'coravin', pours,
+    }));
+  });
+
+  test('a Cellarion JSON row keeps all four fields from file to payload', () => {
+    // The shape another tool writes for the bottle import: a plain array in
+    // the export's field names.
+    const json = JSON.stringify([
+      { wineName: 'Cider', producer: 'Orchard Demo', vintage: 'NV', category: 'other' },
+      {
+        wineName: 'Brut Exemple', producer: 'Maison Fictive', vintage: 'NV', type: 'sparkling', colour: 'rosé',
+        category: 'wine', barcode: '4006381333931', openedAt: '2026-11-30T19:00:00.000Z',
+      },
+    ]);
+    const [cider, brut] = parseJSON(json).items.map((item) => buildImportItem({ item }, 'request'));
+    expect(cider.nonWineHint).toBe(true);
+    expect(brut.nonWineHint).toBeUndefined();
+    expect(brut.colour).toBe('rosé');
+    expect(brut.barcode).toBe('4006381333931');
+    expect(brut.openedAt).toBe('2026-11-30T19:00:00.000Z');
   });
 
   test('forwards internalSlot for cellarion round-trips', () => {

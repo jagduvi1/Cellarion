@@ -57,6 +57,7 @@ const { withDerivedCountry } = require('../services/importCountry');
 // file's identity columns.
 const { summariseReasons, writeImportArchive } = require('../services/importArchive');
 const { claimImportConfirm, settleImportConfirm } = require('../services/importConfirmClaim');
+const { applyImportedBottleFields, learnImportedBarcodes } = require('../services/importedBottleFields');
 const asyncHandler = require('../utils/asyncHandler');
 
 /**
@@ -793,6 +794,8 @@ router.post('/validate', validateLimiter, async (req, res) => {
  *   photoUrl        — a photo the file links to, sent only when the owner chose
  *                     to bring photos in; copied onto the bottle after the
  *                     response (services/importPhotos), allowed stores only.
+ *   barcode, openedAt (+ preservationMethod, pours) — the bottle's retail code
+ *                     and opened state (services/importedBottleFields).
  * Optional body fields importKey (one per reviewed file) and sessionId (its
  * draft): the run claims them, and a second send is refused with 409
  * (services/importConfirmClaim).
@@ -981,6 +984,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
               appellation: str(ai.appellation),
               classification: str(ai.classification),
               type: str(ai.type),
+              colour: str(ai.colour),
               grapes: sanitizeGrapeNames(ai.grapes),
             }, req.user.id, {
               createdVia: 'import', allowPending: true,
@@ -1233,6 +1237,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
           } else {
             applyOnOrder(bottle, item);
           }
+          applyImportedBottleFields(bottle, item);
 
           await bottle.save();
           created++;
@@ -1333,6 +1338,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
         } else {
           applyOnOrder(bottle, item);
         }
+        applyImportedBottleFields(bottle, item);
 
         await bottle.save();
         created++;
@@ -1362,6 +1368,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
         errors.push({ index: i, reason: err.message });
       }
     }
+    learnImportedBarcodes(items);
 
     // Place the bottles in their racks: the slot the file gives, or the
     // nearest free one on the same rack (services/importRacks).

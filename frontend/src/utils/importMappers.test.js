@@ -505,6 +505,18 @@ describe('parseJSON', () => {
     const result = parseJSON(json);
     expect(result.items).toHaveLength(1);
   });
+
+  it('reads category "other" as a drink that is not wine, as the CSV path does', () => {
+    const json = JSON.stringify([
+      { wineName: 'Cider', producer: 'Orchard', category: 'other' },
+      { wineName: 'Margaux', producer: 'CM', category: 'wine' },
+      { wineName: 'Opus One', producer: 'Opus One Winery' },
+    ]);
+    const [cider, wine, plain] = parseJSON(json).items;
+    expect(cider.nonWineHint).toBe(true);
+    expect(wine).not.toHaveProperty('nonWineHint');
+    expect(plain).not.toHaveProperty('nonWineHint');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -629,6 +641,14 @@ describe('parseAndMap', () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0].wineName).toBe('Margaux');
     expect(result.items[0].producer).toBe('Chateau Margaux');
+  });
+
+  it('reads the colour and barcode columns of Cellarion CSV', () => {
+    const csv = 'wineName,producer,vintage,type,colour,barcode\nBrut Rosé,Maison Fictive,NV,sparkling,Rosé,4006381333931';
+    const [item] = parseAndMap(csv).items;
+    expect(item.type).toBe('sparkling');
+    expect(item.colour).toBe('rosé');
+    expect(item.barcode).toBe('4006381333931');
   });
 
   it('expands quantity in Cellarion-format CSV (hand-written files)', () => {

@@ -170,6 +170,26 @@ describe('type: the file states, the model recalls', () => {
   });
 });
 
+describe('colour: the file states the colour of a sparkling, dessert or fortified wine', () => {
+  it('carries the file colour of a sparkling rosé', () => {
+    const out = buildProposedWine(ai({ type: 'sparkling' }), { type: 'sparkling', colour: 'Rosé' });
+    expect(out.colour).toBe('rosé');
+  });
+
+  it('carries it when the style type is the model\'s and the file states only the colour', () => {
+    expect(buildProposedWine(ai({ type: 'dessert' }), { colour: 'white' }).colour).toBe('white');
+  });
+
+  it('a still wine gets no colour: its type already is its colour', () => {
+    expect(buildProposedWine(ai({ type: 'red' }), { type: 'white', colour: 'red' })).not.toHaveProperty('colour');
+  });
+
+  it('IGNORES a colour the schema would reject, and adds no key when the file says nothing', () => {
+    expect(buildProposedWine(ai({ type: 'sparkling' }), { type: 'sparkling', colour: 'orange' })).not.toHaveProperty('colour');
+    expect(buildProposedWine(ai({ type: 'sparkling' }), { type: 'sparkling' })).not.toHaveProperty('colour');
+  });
+});
+
 // ── Prädikat in the appellation column ──────────────────────────────────────
 //
 // An import file can carry the ripeness Prädikat in its appellation column,
