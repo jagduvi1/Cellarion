@@ -14,6 +14,9 @@ function escapeHtml(str) {
 
 const FROM = DEFAULT_FROM;
 
+// The SuperAdmin page, at the route the frontend's App.js gives it.
+const superAdminUrl = () => `${siteBaseUrl()}/superadmin`;
+
 /**
  * Reply-To for the emails that promise a person reads the answer (support
  * answers, the supporter thank-you). SUPPORT_REPLY_TO when the install sets
@@ -565,8 +568,7 @@ async function sendAccountLockoutAlert(toEmail, username) {
 async function sendSecurityAlertEmail(toEmail, trigger) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const auditUrl = `${frontendUrl}/super-admin`;
+  const auditUrl = superAdminUrl();
   const windowMin = Math.round((trigger.windowMs || 0) / 60000);
 
   let subject, summary;
@@ -1093,8 +1095,7 @@ async function sendApiDeprecationEmail(toEmail, recipientName, notice) {
 async function sendAiCapAlertEmail(toEmail, alert) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const adminUrl = `${frontendUrl}/super-admin`;
+  const adminUrl = superAdminUrl();
   const { pct, count, cap } = alert;
   const hours = Math.floor((alert.resetsInSeconds || 0) / 3600);
   const minutes = Math.floor(((alert.resetsInSeconds || 0) % 3600) / 60);
@@ -1171,7 +1172,7 @@ async function sendAiCapAlertEmail(toEmail, alert) {
 async function sendSmtpPassExpiryEmail(toEmail, { expires, daysLeft, server }) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  const adminUrl = `${siteBaseUrl()}/super-admin`;
+  const adminUrl = superAdminUrl();
   let subject;
   if (daysLeft < 0) subject = `Cellarion email: the SMTP password expired on ${expires}`;
   else if (daysLeft === 0) subject = `Cellarion email: the SMTP password expires today (${expires})`;
