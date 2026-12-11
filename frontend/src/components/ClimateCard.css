@@ -81,7 +81,7 @@
   position: absolute;
   top: 8px;
   right: 10px;
-  font-size: 0.85rem; /* type-scale: exception: icon glyph */
+  display: flex;
   opacity: 0.85;
 }
 

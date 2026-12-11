@@ -545,10 +545,10 @@
 }
 
 .drink-legend-icon {
-  font-size: 0.75rem; /* type-scale: exception: icon glyph */
+  display: flex;
+  justify-content: center;
   color: var(--color-input-placeholder);
   width: 14px;
-  text-align: center;
   flex-shrink: 0;
 }
 

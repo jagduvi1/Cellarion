@@ -76,16 +76,16 @@
 }
 
 .journal-card__occasion {
-  font-size: 1.75rem; /* type-scale: exception: the occasion emoji */
-  line-height: 1;
+  color: var(--color-primary);
   flex-shrink: 0;
+  align-self: center;
   width: 44px;
   height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-surface-raised, #f8f6f3);
-  border-radius: 12px;
+  background: var(--color-primary-light);
+  border-radius: var(--radius-md);
 }
 
 .journal-card__meta {

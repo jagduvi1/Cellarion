@@ -10,19 +10,21 @@ import LoadError from '../components/LoadError';
 import './Journal.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
+import Icon from '../components/Icon';
+import { Coffee, Gift, Lock, NotebookPen, PartyPopper, Plane, UtensilsCrossed, Wine } from 'lucide-react';
 
 const JournalEntryForm = lazy(() => import('../components/JournalEntryForm'));
 
 const PAGE_SIZE = 50; // backend caps journal pages at 50
 
 const OCCASION_ICONS = {
-  dinner: '🍽',
-  tasting: '🍷',
-  celebration: '🥂',
-  casual: '☕',
-  gift: '🎁',
-  travel: '✈️',
-  other: '📝'
+  dinner: UtensilsCrossed,
+  tasting: Wine,
+  celebration: PartyPopper,
+  casual: Coffee,
+  gift: Gift,
+  travel: Plane,
+  other: NotebookPen
 };
 
 // Entry dates are date-only values stored as UTC midnight, so format and
@@ -155,7 +157,7 @@ export default function Journal() {
         <select className="input journal-occasion-filter" value={occasion} onChange={e => setOccasion(e.target.value)}>
           <option value="">{t('journal.allOccasions', 'All occasions')}</option>
           {Object.keys(OCCASION_ICONS).map(o => (
-            <option key={o} value={o}>{OCCASION_ICONS[o]} {t(`journal.occasions.${o}`, o)}</option>
+            <option key={o} value={o}>{t(`journal.occasions.${o}`, o)}</option>
           ))}
         </select>
       </div>
@@ -177,7 +179,7 @@ export default function Journal() {
                 {grouped[monthKey].map(entry => (
                   <div key={entry._id} className="journal-card">
                     <div className="journal-card__header">
-                      <span className="journal-card__occasion">{OCCASION_ICONS[entry.occasion] || '📝'}</span>
+                      <span className="journal-card__occasion"><Icon icon={OCCASION_ICONS[entry.occasion] || NotebookPen} size={22} /></span>
                       <div className="journal-card__meta">
                         <span className="journal-card__date">{entryDate(entry.date)}</span>
                         {entry.title && <h3 className="journal-card__title">{entry.title}</h3>}
@@ -259,7 +261,7 @@ export default function Journal() {
                     <div className="journal-card__footer">
                       {entry.visibility === 'private' && (
                         <span className="journal-card__badge">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                          <Icon icon={Lock} size={12} />
                           {t('journal.private', 'Private')}
                         </span>
                       )}
