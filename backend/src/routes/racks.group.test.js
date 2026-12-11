@@ -26,6 +26,7 @@ jest.mock('../utils/rackGeometry', () => ({
   // Real validator — the cabinet gate is part of the pinned PUT contract.
   validateCabinetConfig: jest.requireActual('../utils/rackGeometry').validateCabinetConfig,
 }));
+jest.mock('../services/drunkRatings', () => ({ drunkRatingsForDisplay: jest.fn(async () => new Map()) }));
 
 const express = require('express');
 const http = require('http');

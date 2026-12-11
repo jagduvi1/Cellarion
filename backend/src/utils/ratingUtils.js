@@ -157,15 +157,18 @@ const ratingBand = (n) => (n <= 20 ? '0-20' : n <= 40 ? '21-40' : n <= 60 ? '41-
  * RATING_BANDS — exactly the bottles the statistics count in it). A limit
  * that is not a number, or a band that does not exist, is ignored; with no
  * limit the same array comes back. One implementation for every list.
+ * `ratingOf` reads a bottle's rating instead of bottleRating: the cellar list
+ * passes services/drunkRatings.ratingWithDrunk when the member asks for the
+ * ratings of the bottles they drank — the statistics never do.
  */
-function filterByRating(bottles, { minRating, maxRating, ratingBand: band } = {}) {
+function filterByRating(bottles, { minRating, maxRating, ratingBand: band } = {}, ratingOf = bottleRating) {
   const num = (v) => (v == null || v === '' ? NaN : parseFloat(v));
   const min = num(minRating);
   const max = num(maxRating);
   const inBand = RATING_BANDS.includes(band) ? band : null;
   if (Number.isNaN(min) && Number.isNaN(max) && !inBand) return bottles;
   return bottles.filter((b) => {
-    const r = bottleRating(b);
+    const r = ratingOf(b);
     if (r == null) return false;
     if (!Number.isNaN(min) && r < min) return false;
     if (!Number.isNaN(max) && r > max) return false;

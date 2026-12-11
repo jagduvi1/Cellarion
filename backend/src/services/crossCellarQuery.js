@@ -18,6 +18,7 @@ const { coerceStringQuery } = require('../utils/validation');
 const { sweetnessQueryValue } = require('./sweetnessCategory');
 const { parsePagination } = require('../utils/pagination');
 const { filterByRating } = require('../utils/ratingUtils');
+const { drunkRatingsFor, ratingWithDrunk } = require('./drunkRatings');
 const {
   classifyMaturity, buildProfileMap, parseMaturityFilter, matchesMaturityFilter,
   buildMaturitySortKeys, compareMaturitySortKeys,
@@ -70,6 +71,11 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
     ? { $in: CONSUMED_STATUSES }
     : { $nin: NOT_IN_CELLAR_STATUSES };
   const objectIds = cellarIds.map(id => new mongoose.Types.ObjectId(id));
+  // ?drunkRatings=1 — as on the single-cellar list (routes/cellars.js): an
+  // unrated bottle in a cellar the member owns is filtered and sorted by the
+  // ratings of the bottles of its wine and vintage they drank. In memory.
+  const drunkInMemory = statusFilter !== 'consumed' && req.query.drunkRatings === '1'
+    && !!(minRating || maxRating || ratingBandParam || sortField === 'rating');
 
   // ── HOT PATH: default view (no search/filters, DB-sortable) ──
   // Paginate inside MongoDB instead of hydrating up to 10k populated bottles to
@@ -78,6 +84,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   const canPaginateInDb = paginate
     && !hasSearchFilters
     && !minRating && !maxRating && !ratingBandParam && !maturityFilter && !extraFilters
+    && !drunkInMemory
     && ['createdAt', 'vintage', 'price', 'rating'].includes(sortField);
   if (canPaginateInDb) {
     const filter = { cellar: { $in: objectIds }, status: statusMongo };
@@ -112,6 +119,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
     // or re-sort in memory, load only the page instead of every hit.
     const pageOnly = paginate && statusFilter !== 'consumed'
       && !minRating && !maxRating && !ratingBandParam && !maturityFilter && !extraFilters
+      && !drunkInMemory
       && sortField !== 'name' && sortField !== PRODUCER_SORT && sortField !== 'maturity' && sortField !== QUANTITY_SORT;
     if (pageOnly) {
       const items = await loadBottlesInOrder(found.ids.slice(skip, skip + limit));
@@ -147,7 +155,9 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   bottles = applyExtraBottleFilters(bottles, extraFilters);
   // A drunk bottle counts with the rating given when drinking (the history
   // list), and a band is exactly the statistics' band (utils/ratingUtils).
-  bottles = filterByRating(bottles, { minRating, maxRating, ratingBand: ratingBandParam });
+  const drunkRatings = drunkInMemory ? await drunkRatingsFor(req.user.id, bottles) : null;
+  const ratingOf = drunkRatings ? (b) => ratingWithDrunk(b, drunkRatings) : undefined;
+  bottles = filterByRating(bottles, { minRating, maxRating, ratingBand: ratingBandParam }, ratingOf);
   let maturityStatusMap;
   let maturitySortKeys;
   if (needsMaturity) {
@@ -166,6 +176,8 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
     // ?sort names another); the whole history, without ?limit, newest first.
     if (history) await sortHistory(bottles, history.sort);
     else bottles.sort(historyOrder);
+  } else if (ratingOf && sortField === 'rating') {
+    bottles.sort((a, b) => sortDir * ((ratingOf(a) ?? -1) - (ratingOf(b) ?? -1)));
   } else if (sortField === 'name') {
     bottles.sort((a, b) => sortDir * byWineName(a, b));
   } else if (sortField === PRODUCER_SORT) {
@@ -191,7 +203,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   let remaining;
   if (history) ({ page: items, remaining } = sliceHistory(bottles, history));
   // `found` carries the search's facet counts, so the caller needs no second pass.
-  return { items, total, limit, skip, maturityStatusMap, found, reasonCounts, remaining, sortField, sortDir };
+  return { items, total, limit, skip, maturityStatusMap, found, reasonCounts, remaining, sortField, sortDir, drunkRatings };
 }
 
 // Facets + facetMeta across the cellar set, for the shared filter modal.

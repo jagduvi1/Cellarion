@@ -21,6 +21,12 @@ jest.mock('../services/mailgun', () => ({ sendCellarInviteEmail: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({
   getSnapshotsForDates: jest.fn(), getOrCreateDailySnapshot: jest.fn(), convertCurrency: jest.fn(),
 }));
+// The drunk-rating lookups read other cellars; the pure helpers stay real.
+jest.mock('../services/drunkRatings', () => ({
+  ...jest.requireActual('../services/drunkRatings'),
+  drunkRatingsFor: jest.fn(async () => new Map()),
+  drunkRatingsForDisplay: jest.fn(async () => new Map()),
+}));
 jest.mock('../models/Cellar', () => ({ findById: jest.fn(), find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
@@ -820,5 +826,33 @@ describe('?sort=producer — the list sorted by producer, then wine, then vintag
     const { body } = await request(`/api/cellars/multi/bottles?cellars=${CELLAR_ID}&search=m&sort=producer`);
     expect(loads[0].ids).toEqual([B6, B1, B2, B3, B4, B5]);
     expect(idsOf(body.bottles.items)).toEqual(A_TO_Z);
+  });
+});
+
+describe('GET /api/cellars/:id — ratings of the bottles drunk', () => {
+  const { drunkRatingsFor, drunkRatingsForDisplay } = require('../services/drunkRatings');
+
+  test('a card carries the drunk rating of its wine and vintage', async () => {
+    drunkRatingsForDisplay.mockResolvedValueOnce(new Map([[B3, { rating: 80, count: 2 }]]));
+    const { status, body } = await request(`/api/cellars/${CELLAR_ID}`);
+    expect(status).toBe(200);
+    expect(drunkRatingsForDisplay.mock.calls[0][0]).toBe(USER_ID);
+    expect(body.bottles.items[0].drunkRating).toEqual({ rating: 80, count: 2 });
+  });
+
+  test('the rating filter reads it only with ?drunkRatings=1', async () => {
+    drunkRatingsFor.mockResolvedValue(new Map([[B3, { rating: 80, count: 2 }]]));
+    let res = await request(`/api/cellars/${CELLAR_ID}?minRating=70`);
+    expect(res.status).toBe(200);
+    expect(res.body.bottles.items).toEqual([]);
+    expect(drunkRatingsFor).not.toHaveBeenCalled();
+
+    drunkRatingsForDisplay.mockClear();
+    res = await request(`/api/cellars/${CELLAR_ID}?minRating=70&drunkRatings=1`);
+    expect(res.status).toBe(200);
+    expect(idsOf(res.body.bottles.items)).toEqual([B3]);
+    // The page's cards reuse the filter's lookup: no second one.
+    expect(drunkRatingsForDisplay).not.toHaveBeenCalled();
+    drunkRatingsFor.mockResolvedValue(new Map());
   });
 });

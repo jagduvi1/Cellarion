@@ -454,7 +454,7 @@ function usablePositionCount(rack, positionOrder) {
 
 /**
  * Occupied slots of a (slots.bottle-populated) rack annotated with the same
- * maturityStatus the rack views color by (routes/racks withMaturity) — the
+ * maturityStatus the rack views color by (routes/racks withSlotDetails) — the
  * input shape utils/rackArrange.buildArrangePlan sorts on. Shared so an MCP
  * auto_arrange and a future REST arrange endpoint classify identically.
  */

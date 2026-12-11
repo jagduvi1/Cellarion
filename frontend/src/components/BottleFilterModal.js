@@ -151,12 +151,16 @@ function FilterSection({ label, icon, children, defaultExpanded = true }) {
 // applied server-side after search like Placement, so no facet counts.
 // ratingScale: the user's rating scale ('5' | '20' | '100') — the rating range
 // is typed in that scale and stored normalised.
+// showDrunkRatings: offers "count the bottles I drank" under the rating range
+// (filters.drunkRatings → ?drunkRatings=1): an unrated bottle is filtered and
+// sorted by how the member rated the bottles of its wine and vintage they
+// drank. Only the active cellar lists read it (backend services/drunkRatings).
 // maturityCounts: bottles per maturity stage ({ peak, early, late, declining,
 // notReady, noProfile } from GET /api/cellars/:id/maturity-counts — not the
 // statistics) — rendered beside each maturity pill so "Late (4) / Declining
 // (0)" answers the question before the filter is applied. null hides the
 // counts (the cross-cellar scope has none).
-function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, facetMeta, bottlesTotal, showRatingMaturity = true, showUnplaced = false, showReserved = false, storage = null, ratingScale = '5', maturityCounts = null }) {
+function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, facetMeta, bottlesTotal, showRatingMaturity = true, showUnplaced = false, showReserved = false, storage = null, ratingScale = '5', maturityCounts = null, showDrunkRatings = false }) {
   const { t } = useTranslation();
 
   // baseFacets = all options in the cellar (unfiltered) — used to LIST available pills
@@ -510,6 +514,16 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
               scale={ratingScale}
               onChange={(which, value) => onApply({ ...filters, [which]: value })}
             />
+            {showDrunkRatings && (
+              <div className="bfm-drunk-ratings">
+                <FilterPill
+                  label={t('cellarDetail.drunkRatings')}
+                  selected={!!filters.drunkRatings}
+                  onClick={() => onApply({ ...filters, drunkRatings: filters.drunkRatings ? '' : '1' })}
+                />
+                <div className="bfm-hint">{t('cellarDetail.drunkRatingsHint')}</div>
+              </div>
+            )}
           </div>
         )}
       </div>

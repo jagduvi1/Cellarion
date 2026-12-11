@@ -1,4 +1,4 @@
-import { convertRating, formatRating, SCALE_META } from './ratingUtils';
+import { convertRating, formatRating, fromNormalized, SCALE_META } from './ratingUtils';
 import { formatVolume, mlFromCode } from '../config/bottleSizes';
 
 /**
@@ -87,12 +87,23 @@ function purchasedText(bottles, locale) {
   return y1 === y2 ? String(y1) : `${y1}–${y2}`;
 }
 
+// No rating of their own: how the member rated the bottles of this wine and
+// vintage they drank (the server's `drunkRating`, normalised 0–100 — every
+// bottle of a stack shares it), as { text, count }; null when there is none.
+function drunkRatingText(bottles, scale) {
+  const drunk = bottles.find((b) => b.drunkRating?.rating != null)?.drunkRating;
+  if (!drunk) return null;
+  return { text: formatRating(fromNormalized(drunk.rating, scale), scale), count: drunk.count };
+}
+
 /**
  * The chosen details for one list entry — a single bottle or a stack of the
  * same wine, vintage and size — as [{ field, text }], in CARD_FIELDS order,
  * leaving out what the bottles do not have. `cardShowsRegion` is true where
  * the card already shows the wine's region (the grid view): the region is
- * then left out, but a wine with only a country still shows it.
+ * then left out, but a wine with only a country still shows it. A rating
+ * taken from the bottles drunk carries `drunk` (how many), so the card can
+ * say where it comes from.
  */
 export function cardDetails(bottles, fields, { ratingScale = '5', locale, cardShowsRegion = false } = {}) {
   const list = (bottles || []).filter(Boolean);
@@ -101,8 +112,14 @@ export function cardDetails(bottles, fields, { ratingScale = '5', locale, cardSh
   for (const field of CARD_FIELDS) {
     if (!fields.includes(field)) continue;
     let text = '';
-    if (field === 'rating') text = ratingText(list, ratingScale);
-    else if (field === 'price') text = priceText(list, locale);
+    if (field === 'rating') {
+      text = ratingText(list, ratingScale);
+      const drunk = text ? null : drunkRatingText(list, ratingScale);
+      if (drunk) {
+        out.push({ field, text: drunk.text, drunk: drunk.count });
+        continue;
+      }
+    } else if (field === 'price') text = priceText(list, locale);
     else if (field === 'size') text = formatVolume(mlFromCode(list[0].bottleSize), locale) || list[0].bottleSize || '';
     else if (field === 'region') {
       const names = list.map((b) => {

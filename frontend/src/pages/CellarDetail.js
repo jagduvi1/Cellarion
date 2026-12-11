@@ -74,6 +74,9 @@ const buildDefaultFilters = (sort = DEFAULT_CELLAR_SORT) => ({
   search: '', type: [], country: [], region: [], appellation: [],
   grapes: [], vintage: [], sweetnessCategory: [],
   minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '',
+  // '1': the rating filter and sort also read the ratings of the bottles
+  // drunk (BottleFilterModal showDrunkRatings). Not a filter of its own.
+  drunkRatings: '',
   // Only set by Statistics chart deep links (no control in the filter modal);
   // shown as removable chips.
   producer: '', bottleSize: '', purchaseYear: '', ratingBand: '',
@@ -355,7 +358,7 @@ function CellarDetail() {
     filters.type.join(','), filters.country.join(','), filters.region.join(','),
     filters.appellation.join(','), filters.grapes.join(','), filters.vintage.join(','),
     (filters.sweetnessCategory || []).join(','),
-    filters.minRating, filters.maxRating, toMaturityArray(filters.maturity).join(','),
+    filters.minRating, filters.maxRating, filters.drunkRatings, toMaturityArray(filters.maturity).join(','),
     filters.unplaced, filters.reserved, filters.storage,
     filters.producer, filters.bottleSize, filters.purchaseYear, filters.ratingBand, filters.sort
   ].join('|');
@@ -1011,6 +1014,7 @@ function CellarDetail() {
                       storage={!multiScope ? storageRacks : null}
                       ratingScale={ratingScale}
                       maturityCounts={!multiScope && maturity?.id === id ? maturity.counts : null}
+                      showDrunkRatings
                     />
                   </Suspense>
                 )}

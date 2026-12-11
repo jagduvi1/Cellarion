@@ -29,6 +29,7 @@ jest.mock('../utils/maturityUtils', () => ({
   buildProfileMap: jest.fn().mockResolvedValue(new Map()),
   classifyMaturity: jest.fn(() => 'peak'),
 }));
+jest.mock('../services/drunkRatings', () => ({ drunkRatingsForDisplay: jest.fn(async () => new Map()) }));
 
 const express = require('express');
 const http = require('http');
@@ -122,6 +123,18 @@ describe('GET /api/racks', () => {
     const slot = res.body.racks[0].slots[0];
     expect(slot.bottle.wineDefinition.name).toBe('Château Margaux');
     expect(slot.bottle.maturityStatus).toBe('peak');
+  });
+
+  test('a slot bottle carries the viewer\'s drunk rating for the "My rating" view', async () => {
+    const { drunkRatingsForDisplay } = require('../services/drunkRatings');
+    drunkRatingsForDisplay.mockResolvedValueOnce(new Map([[BOTTLE_ID, { rating: 81.3, count: 2 }]]));
+    Rack.find.mockReturnValue(findResult([rackDoc()]));
+
+    const res = await request('GET', `/api/racks?cellar=${CELLAR_ID}`);
+
+    expect(res.status).toBe(200);
+    expect(drunkRatingsForDisplay.mock.calls[0][0]).toBe(OWNER_ID);
+    expect(res.body.racks[0].slots[0].bottle.drunkRating).toEqual({ rating: 81.3, count: 2 });
   });
 
   test('?summary=1 sends slot bottle ids and populates nothing', async () => {

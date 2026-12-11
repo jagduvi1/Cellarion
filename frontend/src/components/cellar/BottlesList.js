@@ -171,7 +171,11 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   // already shows the region (a wine with only a country still gets it here).
   const ratingScale = user?.preferences?.ratingScale || '5';
   const detailsOf = (list) => cardDetails(list, cardFields, { ratingScale, locale: i18n.language, cardShowsRegion: viewMode !== 'list' })
-    .map(d => (d.field === 'purchased' ? t('cellarDetail.cardPurchased', { date: d.text, defaultValue: 'Bought {{date}}' }) : d.text))
+    .map((d) => {
+      if (d.field === 'purchased') return t('cellarDetail.cardPurchased', { date: d.text, defaultValue: 'Bought {{date}}' });
+      if (d.drunk) return t('cellarDetail.cardDrunkRating', { rating: d.text, count: d.drunk });
+      return d.text;
+    })
     .join(DOT);
 
   const toggleGroup = (key) => {
