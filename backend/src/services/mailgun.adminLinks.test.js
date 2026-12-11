@@ -29,6 +29,7 @@ const EMAILS = [
   ['the security alert', () => mailgun.sendSecurityAlertEmail('admin@example.com', { kind: 'lockout_spike', count: 12, threshold: 10, windowMs: 600000 })],
   ['the AI cap warning', () => mailgun.sendAiCapAlertEmail('admin@example.com', { pct: 80, count: 16000, cap: 20000, resetsInSeconds: 3600, topAi: [], topChat: [] })],
   ['the SMTP password reminder', () => mailgun.sendSmtpPassExpiryEmail('admin@example.com', { expires: '2027-11-01', daysLeft: 14, server: 'smtp.test:587' })],
+  ['the security watch email', () => mailgun.sendSecurityEventsEmail('admin@example.com', [{ kind: 'setting_changed', at: new Date('2026-03-01T10:00:00.000Z'), title: 'an install setting changed', text: 'An install setting was changed.', count: 1 }])],
   ['the support ticket notice', () => mailgun.sendSupportTicketNoticeEmail('admin@example.com', { kind: 'created', category: 'bug' })],
 ];
 

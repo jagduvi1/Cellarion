@@ -1301,8 +1301,7 @@ async function sendSupportTicketNoticeEmail(toEmail, notice) {
 async function sendSecurityEventsEmail(toEmail, events) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  // The route of the SuperAdmin page in the frontend's App.js.
-  const auditUrl = `${siteBaseUrl()}/superadmin`;
+  const auditUrl = superAdminUrl();
   const SHOWN = 20;
   // One line each: an account name becomes part of a mail header and of a list.
   const oneLine = (s) => String(s || '').replace(/[\r\n]+/g, ' ').trim();
