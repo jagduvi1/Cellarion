@@ -18,9 +18,12 @@
 //   node scripts/check-base-images.mjs                  check, exit 1 on a finding
 //   node scripts/check-base-images.mjs --report FILE    also write the findings as Markdown
 //
-// Exit 2 when a registry could not be read: no verdict either way.
+// Exit codes (EXIT): 0 every image current; 1 a finding; 2 a registry could
+// not be read and nothing else was found: no verdict either way; 3 a finding
+// AND an image not read: the report names the unread ones too; 4 the check
+// itself broke (Node's own code for a crash is 1, which would read as a finding).
 // .github/workflows/base-image-watch.yml runs it daily and keeps one issue
-// open while there is a finding.
+// open while there is a finding; a run that could not read an image fails.
 //
 // Node built-ins only, so the workflow needs no npm ci.
 
@@ -202,6 +205,29 @@ const WHAT = {
   gone: () => 'the tag or the repository no longer exists',
 };
 
+export const EXIT = { OK: 0, FINDING: 1, UNREAD: 2, FINDING_AND_UNREAD: 3, BROKEN: 4 };
+
+/** How a run ends, from how many findings it made and how many images it could not read. */
+export function exitCode(findings, unread) {
+  if (findings) return unread ? EXIT.FINDING_AND_UNREAD : EXIT.FINDING;
+  return unread ? EXIT.UNREAD : EXIT.OK;
+}
+
+/**
+ * The Markdown report: one line per finding, then, when there is a finding to
+ * report, the images this run could not read, so the list never looks
+ * complete while it is not. Empty when there is nothing to report.
+ */
+export function reportText(findingLines, unreadLines) {
+  if (!findingLines.length) return '';
+  const unread = unreadLines.length
+    ? ['', 'Not read this run, so not judged (the next run tries again):', ...unreadLines]
+    : [];
+  return `${[...findingLines, ...unread].join('\n')}\n`;
+}
+
+const shortRef = (ref) => ref.replace(/@sha256:([0-9a-f]{12})[0-9a-f]+/, '@sha256:$1…');
+
 async function main(argv) {
   const reportAt = argv.indexOf('--report');
   const reportFile = reportAt >= 0 ? argv[reportAt + 1] : null;
@@ -214,7 +240,7 @@ async function main(argv) {
   }
 
   const lines = [];
-  let unread = 0;
+  const unreadLines = [];
   for (const [ref, files] of where) {
     const image = parseRef(ref);
     if (!image.tag) { console.log(`skipped  ${ref} (a digest without a tag has nothing to compare with)`); continue; }
@@ -225,19 +251,23 @@ async function main(argv) {
       console.log(`${findings.length ? 'FINDING' : 'ok     '}  ${ref}`);
       for (const f of findings) {
         console.log(`           ${WHAT[f.kind](f)}`);
-        lines.push(`- \`${ref.replace(/@sha256:([0-9a-f]{12})[0-9a-f]+/, '@sha256:$1…')}\` (${files.join(', ')}): ${WHAT[f.kind](f)}.`);
+        lines.push(`- \`${shortRef(ref)}\` (${files.join(', ')}): ${WHAT[f.kind](f)}.`);
       }
     } catch (err) {
-      unread++;
       console.log(`unread   ${ref}: ${err.message}`);
+      unreadLines.push(`- \`${shortRef(ref)}\` (${files.join(', ')}): ${err.message}.`);
     }
   }
 
-  if (reportFile) writeFileSync(reportFile, lines.length ? `${lines.join('\n')}\n` : '');
-  console.log(`${where.size} image(s), ${lines.length} finding(s), ${unread} unread.`);
-  if (lines.length) return 1;
-  return unread ? 2 : 0;
+  if (reportFile) writeFileSync(reportFile, reportText(lines, unreadLines));
+  console.log(`${where.size} image(s), ${lines.length} finding(s), ${unreadLines.length} unread.`);
+  return exitCode(lines.length, unreadLines.length);
 }
 
 const isMain = process.argv[1] && realpathSync(process.argv[1]).toLowerCase() === realpathSync(fileURLToPath(import.meta.url)).toLowerCase();
-if (isMain) process.exit(await main(process.argv.slice(2)));
+if (isMain) {
+  process.exit(await main(process.argv.slice(2)).catch((err) => {
+    console.error(err);
+    return EXIT.BROKEN;
+  }));
+}
