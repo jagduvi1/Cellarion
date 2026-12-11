@@ -75,7 +75,7 @@ const { createShutdown } = require('./src/services/shutdown');
 const PORT = process.env.PORT || 5000;
 
 // Ensure upload directories exist
-['/app/uploads/originals', '/app/uploads/processed'].forEach(dir => {
+['/app/uploads/originals', '/app/uploads/processed', '/app/uploads/labels'].forEach(dir => {
   fs.mkdirSync(dir, { recursive: true });
 });
 

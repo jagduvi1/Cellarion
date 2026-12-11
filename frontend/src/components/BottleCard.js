@@ -75,7 +75,14 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   // remembered by address, so a new photo is tried again.
   const [failedSrc, setFailedSrc] = useState(null);
   const photoSrc = ownImage || registryImage || bottle.otherVintageImageUrl;
-  const imgSrc = photoSrc && photoSrc !== failedSrc ? photoSrc : null;
+  // The label view (Settings → Bottle pictures): the label cut from the same
+  // picture, where one was found (BottleImage.label, sent as imageLabels);
+  // otherwise, or when the crop fails to load, the picture itself.
+  const [failedLabel, setFailedLabel] = useState(null);
+  const labelSrc = user?.preferences?.cardImage === 'label' && photoSrc ? (bottle.imageLabels?.[photoSrc] || null) : null;
+  const showLabel = !!labelSrc && labelSrc !== failedLabel;
+  const imgSrc = showLabel ? labelSrc : (photoSrc && photoSrc !== failedSrc ? photoSrc : null);
+  const onImgError = () => (showLabel ? setFailedLabel(labelSrc) : setFailedSrc(photoSrc));
   const credit = ownImage || !registryImage
     ? null
     : (bottle.vintageImageUrl ? bottle.vintageImageCredit : bottle.wineDefinition?.imageCredit);
@@ -228,10 +235,10 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               <AuthImage
                 src={imgSrc}
                 alt={displayName}
-                className="bottle-grid-image"
+                className={`bottle-grid-image${showLabel ? ' bottle-image--label' : ''}`}
                 thumb
                 loading="lazy"
-                onError={() => setFailedSrc(photoSrc)}
+                onError={onImgError}
               />
               {credit && <span className="img-credit-tooltip">{credit}</span>}
             </>
@@ -331,10 +338,10 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           <AuthImage
             src={imgSrc}
             alt={displayName}
-            className="bottle-wine-image"
+            className={`bottle-wine-image${showLabel ? ' bottle-image--label' : ''}`}
             thumb
             loading="lazy"
-            onError={() => setFailedSrc(photoSrc)}
+            onError={onImgError}
           />
           {credit && <span className="img-credit-tooltip">{credit}</span>}
         </div>

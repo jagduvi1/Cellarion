@@ -225,6 +225,7 @@ async function rejectImage({ imageId, actorId, reason, req, via }) {
   await unlinkImageFiles(image);
   image.originalUrl = null;
   image.processedUrl = null;
+  image.label = null;   // its crop file went with the photo's files
   await image.save();
 
   // A bottle photo carries no wine of its own — name its bottle's wine, so

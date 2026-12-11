@@ -21,6 +21,8 @@ const { photoVintage, vintageOfficialOrder } = require('../utils/imageVintage');
 const rateLimitsConfig = require('../config/rateLimits');
 const { logAudit } = require('../services/audit');
 const { approvePhotoIfTrusted } = require('../services/trustedContributions');
+const { labelView } = require('../services/labelCrop');
+const { setPhotoLabel } = require('../services/labelCropOps');
 
 /**
  * Safely remove an uploaded file, but only if it resides within the expected
@@ -48,6 +50,19 @@ const bgRemovalLimiter = rateLimit({
   legacyHeaders: false,
   handler: (req, res) => {
     res.status(429).json({ error: 'Too many background removal requests, please try again later' });
+  }
+});
+
+// Adjusting a label crop renders a new crop file each time: 30 a minute per
+// user is far more than a person dragging a box needs.
+const labelCropLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => req.user?.id || rateLimitKey(req),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({ error: 'Too many label crop changes, please try again in a minute' });
   }
 });
 
@@ -261,8 +276,8 @@ router.get('/bottle/:bottleId', requireAuth, async (req, res) => {
     const me = String(req.user.id);
     const publicImage = (doc) => {
       const o = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
-      const { uploadedBy, reviewedBy, reviewedAt, reports, reportedAt, contentHash, retainUntil, ...rest } = o;
-      return { ...rest, mine: uploadedBy != null && String(uploadedBy) === me };
+      const { uploadedBy, reviewedBy, reviewedAt, reports, reportedAt, contentHash, retainUntil, label, ...rest } = o;
+      return { ...rest, label: labelView(label), mine: uploadedBy != null && String(uploadedBy) === me };
     };
     const images = [...bottleImages, ...wineImages].map(publicImage);
 
@@ -318,7 +333,7 @@ router.get('/wine/:wineDefinitionId', requireAuth, async (req, res) => {
     // Admin surfaces still need the full row (duplicate detection uses
     // contentHash), so only the public branch is narrowed.
     const query = BottleImage.find(filter).sort({ assignedToWine: -1, createdAt: -1 });
-    if (!showAll) query.select('_id processedUrl originalUrl credit assignedToWine status visibility kind side createdAt');
+    if (!showAll) query.select('_id processedUrl originalUrl credit assignedToWine status visibility kind side label createdAt');
 
     const images = await query;
 
@@ -447,6 +462,7 @@ router.get('/:id', requireAuth, async (req, res) => {
         wineDefinition: image.wineDefinition,
         assignedToWine: image.assignedToWine,
         credit: image.credit,
+        label: labelView(image.label),
         createdAt: image.createdAt,
         updatedAt: image.updatedAt,
       },
@@ -623,7 +639,9 @@ router.post('/:id/retry', requireAuth, requireNonDemo, async (req, res) => {
 // reject flow. Everything else is just someone's own picture, and they may
 // delete it without asking.
 
-const REPORT_REASONS = ['private-info', 'not-this-wine', 'poor-quality', 'offensive', 'other'];
+// 'label-crop': the label close-up cut from the photo shows the wrong part. A
+// curator fixes it with PUT /:id/label below; the photo itself stays.
+const REPORT_REASONS = ['private-info', 'not-this-wine', 'poor-quality', 'label-crop', 'offensive', 'other'];
 const REPORTS_MAX = 20;
 
 // DELETE /api/images/:id — the uploader removes their own, still-personal photo
@@ -644,6 +662,23 @@ router.delete('/:id', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Delete image error:', error);
     res.status(500).json({ error: 'Failed to delete photo' });
+  }
+});
+
+// PUT /api/images/:id/label — where the label is on a photo, for the label
+// view of bottle cards. Body: { box: { x, y, w, h } } (fractions of the
+// photo), { box: null } for the whole photo, or { auto: true } to let the
+// finder look again. The uploader, or a curator fixing a reported crop. Same
+// body as the MCP set_photo_label tool (services/labelCropOps).
+router.put('/:id/label', requireAuth, requireNonDemo, labelCropLimiter, async (req, res) => {
+  try {
+    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+    const result = await setPhotoLabel({ req, via: 'web' }, req.params.id, req.body || {});
+    if (result.error) return res.status(result.error.status).json({ error: result.error.message });
+    res.json({ label: result.label });
+  } catch (error) {
+    console.error('Set label crop error:', error);
+    res.status(500).json({ error: 'Failed to change the label crop' });
   }
 });
 

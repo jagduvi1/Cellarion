@@ -39,6 +39,7 @@ const LANGUAGE_TAG_MAX = 35;
 const ALLOWED_RATING_SCALES = ['5', '20', '100'];
 const ALLOWED_TEMPERATURE_UNITS = ['C', 'F'];
 const ALLOWED_RACK_NAV = ['auto', 'room', 'rack'];
+const ALLOWED_CARD_IMAGE = ['bottle', 'label'];
 const ALLOWED_RESTOCK_SCOPE = ['all', 'cellar'];
 const ALLOWED_VISIBILITY = ['public', 'private'];
 const { SUPPORT_CATEGORIES, CELLAR_SORTS, COLLAPSIBLE_BLOCKS } = require('../config/constants');
@@ -54,7 +55,7 @@ const err = (status, message) => ({ status, message });
  * the user. Returns { update } or { error }.
  */
 async function buildPreferencesUpdate(userId, body = {}) {
-  const { currency, language, ratingScale, rackNavigation, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit } = body;
+  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit } = body;
   const update = {};
 
   if (temperatureUnit !== undefined) {
@@ -131,6 +132,13 @@ async function buildPreferencesUpdate(userId, body = {}) {
       return { error: err(400, `Invalid rack navigation. Allowed: ${ALLOWED_RACK_NAV.join(', ')}`) };
     }
     update['preferences.rackNavigation'] = rackNavigation;
+  }
+
+  if (cardImage !== undefined) {
+    if (!ALLOWED_CARD_IMAGE.includes(cardImage)) {
+      return { error: err(400, `Invalid card image. Allowed: ${ALLOWED_CARD_IMAGE.join(', ')}`) };
+    }
+    update['preferences.cardImage'] = cardImage;
   }
 
   if (restockScope !== undefined) {
@@ -534,6 +542,7 @@ module.exports = {
   LANGUAGE_TAG_MAX,
   ALLOWED_RATING_SCALES,
   ALLOWED_RACK_NAV,
+  ALLOWED_CARD_IMAGE,
   ALLOWED_RESTOCK_SCOPE,
   ALLOWED_CELLAR_SORTS,
   ALLOWED_VISIBILITY,

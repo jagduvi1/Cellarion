@@ -50,6 +50,7 @@ function Settings() {
   const [ratingScale, setRatingScale] = useState(user?.preferences?.ratingScale || '5');
   const [temperatureUnit, setTemperatureUnit] = useState(user?.preferences?.temperatureUnit === 'F' ? 'F' : 'C');
   const [rackNavigation, setRackNavigation] = useState(user?.preferences?.rackNavigation || 'auto');
+  const [cardImage, setCardImage] = useState(user?.preferences?.cardImage === 'label' ? 'label' : 'bottle');
   const [restockScope, setRestockScope] = useState(user?.preferences?.restockScope || 'all');
   // Device-local (localStorage) — applies immediately, no save button needed.
   const [journalPromptEnabled, setJournalPromptEnabled] = useState(() => !journalPromptOptedOut());
@@ -300,7 +301,7 @@ function Settings() {
     setSaving(true);
     setError(null);
     setSaved(false);
-    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, restockScope, temperatureUnit });
+    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit });
     setSaving(false);
     if (result.success) {
       chooseLanguage(language);
@@ -804,6 +805,20 @@ function Settings() {
               <option value="auto">{t('settings.rackNavAuto', 'Auto (desktop: 3D room, mobile: rack)')}</option>
               <option value="room">{t('settings.rackNavRoom', 'Always 3D room')}</option>
               <option value="rack">{t('settings.rackNavRack', 'Always flat rack')}</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="card-image-select">{t('settings.cardImage')}</label>
+            <p className="settings-hint">{t('settings.cardImageHint')}</p>
+            <select
+              id="card-image-select"
+              className="input settings-select"
+              value={cardImage}
+              onChange={e => setCardImage(e.target.value)}
+            >
+              <option value="bottle">{t('settings.cardImageBottle')}</option>
+              <option value="label">{t('settings.cardImageLabel')}</option>
             </select>
           </div>
 

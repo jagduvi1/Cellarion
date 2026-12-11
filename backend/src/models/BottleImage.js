@@ -164,6 +164,31 @@ const bottleImageSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  // The front label on this photo, for the label view of bottle cards
+  // (User.preferences.cardImage) — services/labelCrop. null = not looked at
+  // yet: the backfill picks the row up. `box` is where the label is, as
+  // fractions of the kept image (processedUrl); null means "show the whole
+  // photo": no label found, a photo kept with its background (usually already
+  // a picture of the label), or a person chose the whole bottle. `url` is the
+  // rendered crop under /api/uploads/labels/, a new file name on every change
+  // because that folder is cached as immutable. `source` 'auto' is the
+  // finder's, stamped with its `finder` version and redone when the finder
+  // improves; 'manual' is a person's and is never redone. The crop is cut from
+  // the photo: same visibility, deleted with it (imageProcessor.unlinkImageFiles).
+  label: {
+    type: new mongoose.Schema({
+      box: {
+        type: new mongoose.Schema({ x: Number, y: Number, w: Number, h: Number }, { _id: false }),
+        default: null,
+      },
+      url: { type: String, default: null },
+      source: { type: String, enum: ['auto', 'manual'], required: true },
+      finder: { type: String, default: null },
+      confidence: { type: Number, default: null },
+      setAt: { type: Date, default: Date.now },
+    }, { _id: false }),
+    default: null,
+  },
   // Reports raised by users who can SEE this image. Two populations need this
   // and only one of them is abuse:
   //   - someone else's photo on a shared wine page: the only lever a viewer has

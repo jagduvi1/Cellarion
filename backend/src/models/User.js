@@ -165,6 +165,13 @@ const userSchema = new mongoose.Schema({
       enum: ['auto', 'room', 'rack'],
       default: 'auto'
     },
+    // What a bottle card's picture shows: the whole bottle, or the label cut
+    // from it where one was found (BottleImage.label). Display only.
+    cardImage: {
+      type: String,
+      enum: ['bottle', 'label'],
+      default: 'bottle'
+    },
     // How temperatures are SHOWN (serving line, climate cards). Stored values
     // are always °C; this converts at display. Guessed once at first sign-in
     // from the device's region (utils/localeDefaults), changed in Settings.

@@ -69,6 +69,11 @@ function photoState(img, userId) {
     // Review time only on the viewer's own rows — who reviewed never travels.
     ...(mine ? { reviewed_at: img.reviewedAt || null } : {}),
     credit: img.credit || null,
+    // The label crop (services/labelCrop): box = where the label is, as
+    // fractions of the photo, null = shown whole; label null = not looked at yet.
+    label: img.label
+      ? { box: img.label.box ? { x: img.label.box.x, y: img.label.box.y, w: img.label.box.w, h: img.label.box.h } : null, source: img.label.source, url: absoluteImageUrl(img.label.url) }
+      : null,
   };
 }
 

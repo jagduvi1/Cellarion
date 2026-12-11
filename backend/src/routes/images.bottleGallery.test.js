@@ -93,14 +93,16 @@ describe('the uploader branch', () => {
 
   test('a row the server returns keeps its public fields, gains `mine`, and loses reviewer/reporter identities', async () => {
     const live = { _id: oid('d'), processedUrl: '/api/uploads/processed/live.png', originalUrl: null, status: 'approved' };
-    const withIdentities = { ...live, uploadedBy: USER, reviewedBy: oid('e'), reviewedAt: new Date().toISOString(), reports: [{ by: oid('f') }], contentHash: 'h' };
+    const label = { box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 }, url: '/api/uploads/labels/l.webp', source: 'auto', finder: '1', confidence: 0.9, setAt: new Date().toISOString() };
+    const withIdentities = { ...live, label, uploadedBy: USER, reviewedBy: oid('e'), reviewedAt: new Date().toISOString(), reports: [{ by: oid('f') }], contentHash: 'h' };
     BottleImage.find
       .mockReturnValueOnce(makeQuery([withIdentities]))
       .mockReturnValueOnce(makeQuery([]));
 
     const res = await get(`/api/images/bottle/${BOTTLE}`, tokenFor(USER, ['user']));
     const body = await res.json();
-    expect(body.images).toEqual([{ ...live, mine: true }]);
+    // The label crop travels as where it is, its file and who set it — not the finder's workings.
+    expect(body.images).toEqual([{ ...live, label: { box: label.box, url: label.url, source: 'auto' }, mine: true }]);
     expect(body.defaultImageId).toBeNull();
   });
 });
@@ -115,7 +117,7 @@ describe('a photo published on another owner\'s bottle of the same wine', () => 
     const res = await get(`/api/images/bottle/${BOTTLE}`, tokenFor(USER, ['user']));
     const body = await res.json();
 
-    expect(body.images).toEqual([{ ...theirs, mine: false }]);
+    expect(body.images).toEqual([{ ...theirs, label: null, mine: false }]);
   });
 });
 

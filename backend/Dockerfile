@@ -32,7 +32,7 @@ RUN node -e "require('sharp'); require('bcrypt')"
 
 COPY . .
 
-RUN mkdir -p /app/uploads/originals /app/uploads/processed /app/uploads/wine-list-logos \
+RUN mkdir -p /app/uploads/originals /app/uploads/processed /app/uploads/labels /app/uploads/wine-list-logos \
  && chown -R node:node /app/uploads
 
 USER node

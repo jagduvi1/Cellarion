@@ -344,6 +344,55 @@ async function respond(ref, caption, data, marker = {}) {
   };
 }
 
+// set_photo_label: the "Adjust label" of the bottle page, and the curator's fix
+// for a photo reported with 'label-crop'. Same body as PUT /api/images/:id/label
+// (services/labelCropOps), which also writes the audit row.
+
+const BOX = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0.05).max(1),
+  h: z.number().min(0.05).max(1),
+});
+
+registerTool({
+  name: 'set_photo_label',
+  title: 'Set where the label is on a photo',
+  description:
+    'Sets the label crop of a photo: the part a bottle card shows when the user chose the label view ' +
+    '(get_preferences → card_image). box = { x, y, w, h } as fractions of the photo, measured from its top-left ' +
+    'corner, each side at least 0.05; box null = show the whole photo; auto true = let the automatic finder look ' +
+    'again. The current crop is photos.items[].label on get_bottle. Look at the photo with get_photo first and ' +
+    'confirm the crop with the user. Works on the user\'s own photos (mine:true); a sommelier or admin may also fix ' +
+    'a photo reported with reason label-crop (list_image_queue queue "reported"), then answer the report with ' +
+    'review_image. Reversible: set it again.',
+  scope: 'write',
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  inputSchema: {
+    image_id: objectId.describe('An image_id from get_bottle → photos, or from list_image_queue'),
+    box: BOX.nullable().optional().describe('Where the label is, fractions of the photo; null = show the whole photo'),
+    auto: z.boolean().optional().describe('true = let the automatic finder look again instead of giving a box'),
+  },
+  handler: async (args, ctx) => {
+    if (!ctx?.user || ctx?.anonymous) return fail('forbidden_scope', 'set_photo_label needs a signed-in connection.');
+    if ((args.box !== undefined) === (args.auto === true)) {
+      return fail('invalid_input', 'Send box ({ x, y, w, h } or null for the whole photo) OR auto:true — exactly one.');
+    }
+    const { setPhotoLabel } = require('../../services/labelCropOps');
+    const result = await setPhotoLabel({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id,
+      args.auto === true ? { auto: true } : { box: args.box });
+    if (result.error) {
+      const code = { 404: 'not_found', 403: 'forbidden_scope', 409: 'conflict' }[result.error.status] || 'invalid_input';
+      return fail(code, result.error.message);
+    }
+    const { label } = result;
+    return ok(label.box ? `Photo ${args.image_id} now shows its label crop` : `Photo ${args.image_id} is shown whole`, {
+      image_id: args.image_id,
+      label: { box: label.box, source: label.source, has_crop: !!label.url },
+    });
+  },
+});
+
 // set_bottle_default_image / delete_bottle_image: the two photo actions the
 // bottle page has and the MCP lacked. Both run services/imageOps, the same
 // code as PUT /api/bottles/:id/default-image and DELETE /api/images/:id.
