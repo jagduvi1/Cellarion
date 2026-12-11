@@ -130,6 +130,18 @@ describe('validateDraftPatch', () => {
     validatePendingFix.mockReturnValueOnce({ ok: false, error: 'type must be one of: red' });
     expect(ops.validateDraftPatch({ type: 'blue' })).toEqual({ ok: false, error: 'type must be one of: red' });
   });
+
+  test('category: "wine" or "other" only, never shown to the shared validator; Other with a type or colour is refused', () => {
+    expect(ops.validateDraftPatch({ category: 'other' })).toEqual({ ok: true, clean: { category: 'other' } });
+    expect(validatePendingFix).not.toHaveBeenCalled();
+    expect(ops.validateDraftPatch({ category: 'wine', type: 'red' })).toEqual({ ok: true, clean: { category: 'wine', type: 'red' } });
+    expect(validatePendingFix).toHaveBeenCalledWith({ type: 'red' });
+    expect(ops.validateDraftPatch({ category: 'beer' })).toMatchObject({ ok: false, error: expect.stringMatching(/"wine" or "other"/) });
+    expect(ops.validateDraftPatch({ category: 'other', type: 'red' })).toMatchObject({ ok: false });
+    expect(ops.validateDraftPatch({ category: 'other', colour: 'rosé' })).toMatchObject({ ok: false });
+    // A colour being cleared is no colour stated.
+    expect(ops.validateDraftPatch({ category: 'other', colour: null })).toMatchObject({ ok: true });
+  });
 });
 
 describe('loadOwnDraft / touchDraft', () => {
@@ -186,6 +198,32 @@ describe('updateDraft', () => {
     const res = await ops.updateDraft(draft(), { regionName: 'Burgenland', grapeNames: ['Blaufränkischx'] }, ME);
     expect(res).toMatchObject({ ok: false, code: 'invalid_input' });
     expect(findOrCreateRegion).not.toHaveBeenCalled();
+  });
+
+  test('category "other" files the draft under Other: no type, no colour, still a private draft with its clock restarted', async () => {
+    const w = draft({ type: 'sparkling', colour: 'rosé', $locals: {} });
+    const r = await ops.updateDraft(w, { category: 'other' }, ME);
+    expect(r.ok).toBe(true);
+    expect(w).toMatchObject({ nonWine: true, type: null, colour: null, draft: true });
+    expect(w.draftExpiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 3600e3);
+    expect(r.diff).toMatchObject({ category: { from: 'wine', to: 'other' }, type: { from: 'sparkling', to: null } });
+  });
+
+  test('a draft in Other becomes wine again on category "wine", or on a type', async () => {
+    const a = draft({ nonWine: true, type: null });
+    expect((await ops.updateDraft(a, { category: 'wine' }, ME)).diff).toMatchObject({ category: { from: 'other', to: 'wine' } });
+    expect(a.nonWine).toBe(false);
+
+    const b = draft({ nonWine: true, type: null });
+    await ops.updateDraft(b, { type: 'white' }, ME);
+    expect(b).toMatchObject({ nonWine: false, type: 'white' });
+  });
+
+  test('an edit that does not touch the category leaves a draft in Other there', async () => {
+    const w = draft({ nonWine: true, type: null });
+    const r = await ops.updateDraft(w, { name: 'Traubensaft' }, ME);
+    expect(w.nonWine).toBe(true);
+    expect(r.diff.category).toBeUndefined();
   });
 
   test('E11000 → conflict ("you already have a draft of this wine")', async () => {
@@ -274,6 +312,15 @@ describe('publishDraft', () => {
     expect(w.draftExpiresAt).toBeNull();
     expect(w.pendingIdentity).toBe(false);
     expect(runPromotionFollowThrough).toHaveBeenCalledTimes(1);
+    expect(runPromotionFollowThrough).toHaveBeenCalledWith(w);
+  });
+
+  test('a draft in Other publishes in Other: the flag rides through, the follow-through runs once', async () => {
+    findOrCreateWine.mockResolvedValue({ wine: null, noMatch: true });
+    const w = draft({ nonWine: true, type: null });
+    const r = await ops.publishDraft(w, { userId: ME });
+    expect(r).toMatchObject({ ok: true, promoted: true });
+    expect(w).toMatchObject({ nonWine: true, type: null, draft: false });
     expect(runPromotionFollowThrough).toHaveBeenCalledWith(w);
   });
 

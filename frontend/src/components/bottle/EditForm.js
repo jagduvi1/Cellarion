@@ -395,7 +395,7 @@ function EditForm({ bottle, onSaved, onCancel, onImageUploaded, onMovedToOther, 
       {/* The Other category: a drink that is not wine leaves the shared wine
           registry on its holder's word, or a curator's when many hold it.
           Not a form field: it acts at once, apart from Save. */}
-      <NotWineAction wine={bottle.wineDefinition} onMoved={onMovedToOther} />
+      <NotWineAction wine={bottle.wineDefinition} draftMine={bottle.wineDraft?.mine === true} onMoved={onMovedToOther} />
 
       <div className="form-actions">
         <button type="submit" className="btn btn-primary" disabled={saving}>

@@ -261,9 +261,10 @@ function BottleDetail() {
 
   // Moved to Other from the edit form or a drunk bottle's editor: the page
   // shows the drink as Other at once. Not a reload: that closes an open edit
-  // form, and the move's message with it.
-  const markWineOther = () => setBottle((prev) => (prev?.wineDefinition && typeof prev.wineDefinition === 'object'
-    ? { ...prev, wineDefinition: { ...prev.wineDefinition, nonWine: true } }
+  // form, and the move's message with it. A draft also loses its type and
+  // colour on the server (services/wineDraftOps), so its editor opens on Other.
+  const markWineOther = ({ draft = false } = {}) => setBottle((prev) => (prev?.wineDefinition && typeof prev.wineDefinition === 'object'
+    ? { ...prev, wineDefinition: { ...prev.wineDefinition, nonWine: true, ...(draft ? { type: null, colour: null } : {}) } }
     : prev));
 
   const handleBottleUpdated = (updated, lotOutcome = null) => {

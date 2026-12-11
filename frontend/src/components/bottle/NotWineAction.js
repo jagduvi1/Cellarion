@@ -10,35 +10,41 @@ import { markNotWine } from '../../api/wines';
  * the bottle's edit form and, for a bottle already drunk, in the editor of
  * its rating and note — the caller decides who may edit.
  *
- * Shows nothing for a bottle without a registry wine, a private draft (the
- * server refuses those), a wine already in Other and a demo account (the
- * route is requireNonDemo). `onMoved` runs once the row is in Other, so the
- * page can show the bottle as Other without a reload.
+ * The creator's own private draft (`draftMine`) moves in one tap: nothing is
+ * shared yet and the draft's editor takes it back, so there is no question.
+ * Shows nothing for a bottle without a registry wine, someone else's draft
+ * (the server says it does not exist), a wine already in Other and a demo
+ * account (the route is requireNonDemo). `onMoved({ draft })` runs once the
+ * row is in Other, so the page can show the bottle as Other without a reload.
  */
-function NotWineAction({ wine, onMoved }) {
+function NotWineAction({ wine, draftMine = false, onMoved }) {
   const { t } = useTranslation();
   const { user, apiFetch } = useAuth();
   const [state, setState] = useState({ busy: false, status: null, confirming: false });
 
   // The block outlives the move: it stays for the message even though the
   // row is now in Other.
-  if (!state.status && (!wine?._id || wine.draft === true || wine.nonWine === true || user?.isDemo)) return null;
+  const isDraft = wine?.draft === true;
+  if (!state.status && (!wine?._id || (isDraft && !draftMine) || wine.nonWine === true || user?.isDemo)) return null;
 
   const move = async () => {
-    // The question stays up, its buttons disabled, until the answer is back.
-    setState({ busy: true, status: null, confirming: true });
+    // The question (a draft has none) stays up, its buttons disabled, until
+    // the answer is back.
+    setState({ busy: true, status: null, confirming: !isDraft });
     try {
       const res = await markNotWine(apiFetch, wine._id);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setState({ busy: false, status: 'error', confirming: false }); return; }
-      setState({ busy: false, status: data.status || 'error', confirming: false });
-      if ((data.status === 'applied' || data.status === 'already') && onMoved) onMoved();
+      setState({ busy: false, status: data.status || 'error', confirming: false, draft: data.draft === true });
+      if ((data.status === 'applied' || data.status === 'already') && onMoved) onMoved({ draft: data.draft === true });
     } catch {
       setState({ busy: false, status: 'error', confirming: false });
     }
   };
 
-  const applied = t('bottleDetail.notWineApplied', 'Moved to Other. It stays in your cellar and is no longer in the shared wine registry.');
+  const applied = state.draft
+    ? t('bottleDetail.notWineAppliedDraft', 'Moved to Other. It stays in your cellar and never enters the shared wine registry.')
+    : t('bottleDetail.notWineApplied', 'Moved to Other. It stays in your cellar and is no longer in the shared wine registry.');
   const messages = {
     applied,
     already: applied,
@@ -64,7 +70,8 @@ function NotWineAction({ wine, onMoved }) {
           </button>
         </div>
       ) : (
-        <button type="button" className="btn btn-secondary btn-small" onClick={() => setState((s) => ({ ...s, confirming: true }))}>
+        <button type="button" className="btn btn-secondary btn-small" disabled={state.busy}
+          onClick={isDraft ? move : () => setState((s) => ({ ...s, confirming: true }))}>
           {t('bottleDetail.notWineAction', 'Not a wine? Move it to Other')}
         </button>
       )}

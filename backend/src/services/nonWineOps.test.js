@@ -4,8 +4,9 @@
  * A member who holds a bottle of a record, in a cellar they can edit, moves it
  * out of the shared wine registry: the non_wine proposal is filed and applied
  * at once when the direct-apply rule allows (few holders), or left for a
- * curator when many hold it. A viewer cannot, a draft is not a registry row,
- * and a row already in Other says so. Models, the rule and the apply are
+ * curator when many hold it. A viewer cannot, someone else's private draft
+ * does not exist, the creator's own draft moves at once as a draft edit, and a
+ * row already in Other says so. Models, the rule and the apply are
  * mocked: the decisions are under test, not MongoDB.
  */
 jest.mock('../models/Bottle', () => ({ exists: jest.fn(), distinct: jest.fn(async () => []) }));
@@ -18,6 +19,7 @@ jest.mock('./wineProposalDecisionOps', () => ({ approveProposal: jest.fn() }));
 jest.mock('./contributionGate', () => ({ checkContributionGate: jest.fn(async () => ({ ok: true, user: {} })) }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn(async () => null) }));
 jest.mock('./dataVersion', () => ({ bumpWineOwners: jest.fn(async () => undefined) }));
+jest.mock('./wineDraftOps', () => ({ updateDraft: jest.fn() }));
 
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
@@ -29,6 +31,7 @@ const { approveProposal } = require('./wineProposalDecisionOps');
 const { checkContributionGate } = require('./contributionGate');
 const { createNotification } = require('./notifications');
 const { bumpWineOwners } = require('./dataVersion');
+const { updateDraft } = require('./wineDraftOps');
 const { markNotWineByMember, applyOtherCategoryAfterAdd, holdsBottleOf } = require('./nonWineOps');
 
 const USER = '64b000000000000000000001';
@@ -117,6 +120,45 @@ describe('markNotWineByMember', () => {
 
     expect(await markNotWineByMember({ wineId: 'nope', userId: USER })).toMatchObject({ ok: false, code: 'invalid' });
     expect(WineCorrectionProposal.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('markNotWineByMember on a private draft', () => {
+  const myDraft = (over = {}) => cider({ draft: true, createdBy: USER, ...over });
+
+  test("the creator's own draft moves at once as a draft edit: no proposal, no budget, one draft_edit audit row", async () => {
+    const w = myDraft();
+    WineDefinition.findById.mockResolvedValue(w);
+    updateDraft.mockResolvedValue({ ok: true, wine: w, diff: { category: { from: 'wine', to: 'other' } } });
+    const req = { user: { id: USER } };
+
+    const r = await markNotWineByMember({ wineId: WINE_ID, userId: USER, req, via: 'member' });
+
+    expect(r).toEqual({ ok: true, status: 'applied', category: 'other', draft: true });
+    expect(updateDraft).toHaveBeenCalledWith(w, { category: 'other' }, USER);
+    expect(logAudit).toHaveBeenCalledWith(req, 'wine.draft_edit', { type: 'wine', id: WINE_ID },
+      { diff: { category: { from: 'wine', to: 'other' } }, via: 'member' });
+    expect(WineCorrectionProposal.create).not.toHaveBeenCalled();
+    expect(checkContributionGate).not.toHaveBeenCalled();
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  test('a draft already in Other says so; a draft edit that collides is a conflict', async () => {
+    WineDefinition.findById.mockResolvedValue(myDraft({ nonWine: true }));
+    expect(await markNotWineByMember({ wineId: WINE_ID, userId: USER }))
+      .toEqual({ ok: true, status: 'already', category: 'other', draft: true });
+    expect(updateDraft).not.toHaveBeenCalled();
+
+    WineDefinition.findById.mockResolvedValue(myDraft());
+    updateDraft.mockResolvedValue({ ok: false, code: 'conflict', message: 'The draft changed mid-write — retry.' });
+    expect(await markNotWineByMember({ wineId: WINE_ID, userId: USER })).toMatchObject({ ok: false, code: 'conflict' });
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  test("someone else's draft does not exist for the caller, even one in a cellar they hold", async () => {
+    WineDefinition.findById.mockResolvedValue(cider({ draft: true, createdBy: OTHER_USER }));
+    expect(await markNotWineByMember({ wineId: WINE_ID, userId: USER })).toMatchObject({ ok: false, code: 'not_found' });
+    expect(updateDraft).not.toHaveBeenCalled();
   });
 });
 

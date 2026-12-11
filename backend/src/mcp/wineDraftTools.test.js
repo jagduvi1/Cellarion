@@ -57,6 +57,13 @@ describe('list_wine_drafts', () => {
     expect(ops.listDrafts).toHaveBeenCalledWith(ME);
     expect(body.data.drafts[0]).toMatchObject({ wine_id: WINE, producer: null, bottle_count: 2, draft_expires_at: '2026-09-19T00:00:00.000Z' });
     expect(body.data.guidance).toMatch(/publish_wine/);
+    expect(body.data.drafts[0].category).toBe('wine');
+  });
+
+  test('a draft in Other lists as category "other"', async () => {
+    ops.listDrafts.mockResolvedValue({ ok: true, drafts: [{ _id: WINE, name: 'Traubensaft', type: null, nonWine: true, bottleCount: 3 }] });
+    const body = parse(await tool('list_wine_drafts').handler({}, CTX));
+    expect(body.data.drafts[0]).toMatchObject({ type: null, category: 'other' });
   });
 });
 
@@ -73,6 +80,14 @@ describe('update_wine_draft', () => {
     expect(ops.updateDraft).toHaveBeenCalledWith(w, expect.objectContaining({ name: 'X' }), ME);
     expect(body.data.changed).toEqual({ name: { from: 'Kaefferkopf', to: 'X' } });
     expect(logAudit).toHaveBeenCalledWith(CTX.req, 'wine.draft_edit', { type: 'wine', id: WINE }, expect.objectContaining({ via: 'mcp' }));
+  });
+
+  test('category rides through to the service patch', async () => {
+    const w = draft();
+    ops.loadOwnDraft.mockResolvedValue({ ok: true, wine: w });
+    ops.updateDraft.mockResolvedValue({ ok: true, wine: w, diff: { category: { from: 'wine', to: 'other' } } });
+    await tool('update_wine_draft').handler({ wine_id: WINE, category: 'other' }, CTX);
+    expect(ops.validateDraftPatch).toHaveBeenCalledWith({ category: 'other' });
   });
 
   test('a validation refusal and an unknown-taxonomy refusal are invalid_input; a key clash is conflict', async () => {

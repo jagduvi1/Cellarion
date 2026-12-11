@@ -804,15 +804,21 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
 // (cider, beer, spirits, a soft drink) to the Other category: out of the
 // shared wine registry, still in their cellar. Applies at once while few
 // members hold the row, otherwise files the curator proposal the sommelier
-// would (services/nonWineOps). Answer: { status: applied | already | filed |
-// pending, category, holders }.
+// would (services/nonWineOps). The creator's own private draft moves at once,
+// as a draft edit. Answer: { status: applied | already | filed | pending,
+// category, holders?, draft? }.
 router.post('/:id/not-wine', requireAuth, requireNonDemo, asyncHandler(async (req, res) => {
   const r = await markNotWineByMember({ wineId: req.params.id, userId: req.user.id, req, via: 'member' });
   if (!r.ok) {
-    const status = r.code === 'not_found' ? 404 : (r.code === 'forbidden' || r.code === 'banned') ? 403 : r.code === 'limit' ? 429 : 400;
+    const status = r.code === 'not_found' ? 404 : (r.code === 'forbidden' || r.code === 'banned') ? 403
+      : r.code === 'limit' ? 429 : r.code === 'conflict' ? 409 : 400;
     return res.status(status).json({ error: r.message });
   }
-  res.json({ status: r.status, category: r.category, ...(r.holders !== undefined ? { holders: r.holders } : {}) });
+  res.json({
+    status: r.status, category: r.category,
+    ...(r.holders !== undefined ? { holders: r.holders } : {}),
+    ...(r.draft ? { draft: true } : {}),
+  });
 }));
 
 // POST /api/wines/find-or-create — resolve a confirmed wine against the

@@ -34,6 +34,8 @@ registerTool({
       appellation: d.appellation,
       classification: d.classification,
       type: d.type,
+      // 'other' = a drink that is not wine (the Other category): no type.
+      category: d.nonWine ? 'other' : 'wine',
       country: d.country,
       region: d.region,
       grapes: d.grapes,
@@ -54,8 +56,10 @@ registerTool({
   description:
     'Edits one of the user\'s PRIVATE DRAFT wines in place — no review, nothing is shared yet. Send only the fields ' +
     'to change. Country must be one the registry knows; grapes are the COMPLETE variety list, taxonomy names ' +
-    '(synonyms resolve); the producer may be emptied. Every edit restarts the 7-day untouched clock. Use ' +
-    'suggest_wine_correction for a PUBLISHED wine instead.',
+    '(synonyms resolve); the producer may be emptied. category "other" files a drink that is not wine (cider, ' +
+    'beer, juice, spirits) under Other: no type, no colour, and it stays out of the shared wine registry when ' +
+    'published; category "wine" (or a type) makes it a wine again. Every edit restarts the 7-day untouched clock. ' +
+    'Use suggest_wine_correction for a PUBLISHED wine instead.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
@@ -70,12 +74,14 @@ registerTool({
     country: z.string().max(200).optional(),
     region: z.string().max(200).optional().describe(FIELD_DESCRIPTIONS.region + ' "" clears it.'),
     grapes: z.array(z.string().min(1).max(60)).max(12).optional().describe('The COMPLETE variety list'),
+    category: z.enum(['wine', 'other']).optional()
+      .describe('"other" = not wine (send no type or colour with it); "wine" takes it back'),
   },
   handler: async (args, ctx) => {
     const loaded = await ops.loadOwnDraft(args.wine_id, ctx.user.id);
     if (!loaded.ok) return fail(loaded.code === 'invalid_input' ? 'invalid_input' : 'not_found', loaded.message);
     const patch = {};
-    for (const k of ['name', 'producer', 'appellation', 'classification', 'type', 'colour']) if (args[k] !== undefined) patch[k] = args[k];
+    for (const k of ['name', 'producer', 'appellation', 'classification', 'type', 'colour', 'category']) if (args[k] !== undefined) patch[k] = args[k];
     if (args.country !== undefined) patch.countryName = args.country;
     if (args.region !== undefined) patch.regionName = args.region;
     if (args.grapes !== undefined) patch.grapeNames = args.grapes;

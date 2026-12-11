@@ -251,8 +251,10 @@ registerTool({
     'wine registry into the user\'s Other category. Their bottles, racks and notes stay as they are; the drink keeps ' +
     'no wine type and gets no drink window or tasting profile. Applies at once when at most three members hold ' +
     'bottles of it; otherwise it files a curator proposal and the answer says so. Only a member holding a bottle of ' +
-    'it may call this. NOT undoable via undo_last — an admin restores a row that was wine after all. For a drink the ' +
-    'user is adding now, pass category "other" on add_bottle new_wine instead.',
+    'it may call this. NOT undoable via undo_last — an admin restores a row that was wine after all. On the user\'s ' +
+    'own PRIVATE DRAFT it applies at once and the draft stays private (draft: true in the answer); ' +
+    'update_wine_draft category "wine" takes it back. For a drink the user is adding now, pass category "other" ' +
+    'on add_bottle new_wine instead.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
@@ -264,16 +266,23 @@ registerTool({
     if (!r.ok) {
       const code = r.code === 'not_found' ? 'not_found'
         : (r.code === 'forbidden' || r.code === 'banned') ? 'forbidden'
-          : r.code === 'limit' ? 'rate_limited' : 'invalid_input';
+          : r.code === 'limit' ? 'rate_limited' : r.code === 'conflict' ? 'conflict' : 'invalid_input';
       return fail(code, r.message);
     }
-    const note = {
+    const note = r.draft ? {
+      applied: 'Moved to Other: the private draft stays private and in the user\'s cellar, and stays out of the shared wine registry when published.',
+      already: 'This draft is already in the Other category.',
+    }[r.status] : {
       applied: 'Moved to Other: it has left the shared wine registry and stays in the user\'s cellar.',
       already: 'This record is already in the Other category.',
       filed: `${r.holders} members hold bottles of it, so a curator will decide; nothing changed yet.`,
       pending: 'A curator proposal to mark it as not wine is already waiting; nothing changed yet.',
     }[r.status];
-    const data = { wine_id: String(args.wine_id), status: r.status, category: r.category, ...(r.holders !== undefined ? { holders: r.holders } : {}) };
+    const data = {
+      wine_id: String(args.wine_id), status: r.status, category: r.category,
+      ...(r.holders !== undefined ? { holders: r.holders } : {}),
+      ...(r.draft ? { draft: true } : {}),
+    };
     // The member's "Recent AI activity" and the admin aggregate read the
     // ledger: a registry move on the user's word shows there like every
     // other write. Not undo-eligible.

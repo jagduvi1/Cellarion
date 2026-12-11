@@ -164,7 +164,7 @@ function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved, onMovedToOt
           </div>
           {/* A drink already drunk can still be one that is not wine: the
               same move as the edit form of a bottle in the cellar. */}
-          <NotWineAction wine={wine} onMoved={onMovedToOther} />
+          <NotWineAction wine={wine} draftMine={bottle.wineDraft?.mine === true} onMoved={onMovedToOther} />
           {error && <p className="bd-consumed__error">{error}</p>}
           <div className="bd-consumed__edit-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)} disabled={saving}>
