@@ -363,9 +363,10 @@ registerTool({
     '(get_preferences → card_image). box = { x, y, w, h } as fractions of the photo, measured from its top-left ' +
     'corner, each side at least 0.05; box null = show the whole photo; auto true = let the automatic finder look ' +
     'again. The current crop is photos.items[].label on get_bottle. Look at the photo with get_photo first and ' +
-    'confirm the crop with the user. Works on the user\'s own photos (mine:true); a sommelier or admin may also fix ' +
-    'a photo reported with reason label-crop (list_image_queue queue "reported"), then answer the report with ' +
-    'review_image. Reversible: set it again.',
+    'confirm the crop with the user. Works on the user\'s own photos (mine:true), except one that has become the ' +
+    'wine\'s picture in the shared registry (report it instead); a sommelier or admin may also fix a published photo ' +
+    'or one in list_image_queue (e.g. reported with reason label-crop), then answer the report with review_image. ' +
+    'Reversible: set it again.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
@@ -382,8 +383,10 @@ registerTool({
     const result = await setPhotoLabel({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id,
       args.auto === true ? { auto: true } : { box: args.box });
     if (result.error) {
-      const code = { 404: 'not_found', 403: 'forbidden_scope', 409: 'conflict' }[result.error.status] || 'invalid_input';
-      return fail(code, result.error.message);
+      // A refusal that says what to do instead (report it) is invalid_input:
+      // forbidden_scope means the connection lacks the scope.
+      const code = { 404: 'not_found', 409: 'conflict' }[result.error.status] || 'invalid_input';
+      return fail(code, result.error.body.error);
     }
     const { label } = result;
     return ok(label.box ? `Photo ${args.image_id} now shows its label crop` : `Photo ${args.image_id} is shown whole`, {

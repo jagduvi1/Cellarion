@@ -57,10 +57,21 @@ test('the export labels every image with its kind (bottle vs label-scan)', async
   const frag = await entry.exportFragment({ userId: USER, truncated: {} });
 
   expect(frag.images).toEqual([
-    { originalUrl: '/api/uploads/originals/a.jpg', processedUrl: null, uploadedAt: new Date(0), kind: 'label-scan', side: 'front' },
+    { originalUrl: '/api/uploads/originals/a.jpg', processedUrl: null, uploadedAt: new Date(0), kind: 'label-scan', side: 'front', label: null },
     // Rows predating the field default to 'bottle' — no backfill needed.
-    { originalUrl: '/api/uploads/originals/b.jpg', processedUrl: '/api/uploads/processed/b.png', uploadedAt: new Date(0), kind: 'bottle', side: 'front' },
+    { originalUrl: '/api/uploads/originals/b.jpg', processedUrl: '/api/uploads/processed/b.png', uploadedAt: new Date(0), kind: 'bottle', side: 'front', label: null },
   ]);
+});
+
+test('the export carries each photo\'s label close-up: where it sits, its file, and who set it', async () => {
+  exportQueries([{
+    originalUrl: null, processedUrl: '/api/uploads/processed/c.webp', createdAt: new Date(0), kind: 'bottle',
+    label: { box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 }, url: '/api/uploads/labels/c.webp', source: 'manual', finder: null, confidence: null, setAt: new Date(0) },
+  }]);
+
+  const frag = await entry.exportFragment({ userId: USER, truncated: {} });
+
+  expect(frag.images[0].label).toEqual({ box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 }, url: '/api/uploads/labels/c.webp', source: 'manual' });
 });
 
 // A report is the user's own words about someone else's photo,

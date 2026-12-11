@@ -159,7 +159,11 @@ export async function refreshSnapshot(apiFetch, userId) {
   return true;
 }
 
-/** Card-size thumbnails of every photo the snapshot's bottles show. */
+/**
+ * Card-size thumbnails of every photo the snapshot's bottles show, then of
+ * their label close-ups (imageLabels, for the label view of the cards) — in
+ * that order, so the photo budget fills with the photos first.
+ */
 export function photoUrlsOf(snap) {
   const urls = new Set();
   const add = (raw) => {
@@ -171,6 +175,9 @@ export function photoUrlsOf(snap) {
     add(b.defaultImageUrl); add(b.pendingImageUrl); add(b.vintageImageUrl); add(b.otherVintageImageUrl);
   }
   for (const w of Object.values(snap.wines || {})) add(w?.image);
+  for (const b of snap.bottles || []) {
+    for (const label of Object.values(b.imageLabels || {})) add(label);
+  }
   return urls;
 }
 

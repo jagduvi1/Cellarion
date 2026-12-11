@@ -17,6 +17,7 @@ const BottleImage = require('../models/BottleImage');
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const { unlinkImageFiles, discardOriginal, processImage } = require('./imageProcessor');
+const { unlinkLabelFile } = require('./labelCrop');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
 const { incrementCred } = require('../utils/cellarCred');
@@ -227,6 +228,15 @@ async function rejectImage({ imageId, actorId, reason, req, via }) {
   image.processedUrl = null;
   image.label = null;   // its crop file went with the photo's files
   await image.save();
+  // A crop stored while this ran (the label step right after processing, or
+  // the backfill) is not in the row loaded above, and the save leaves a field
+  // it did not change: take it off the rejected photo now, file included.
+  const late = await BottleImage.findOneAndUpdate(
+    { _id: image._id, 'label.url': { $type: 'string' } },
+    { $set: { label: null } },
+    { returnDocument: 'before', projection: { label: 1 } }
+  ).lean();
+  if (late?.label?.url) await unlinkLabelFile(late.label.url);
 
   // A bottle photo carries no wine of its own — name its bottle's wine, so
   // the uploader is not told about "a wine".
@@ -393,8 +403,25 @@ async function dismissImageReport({ imageId, actorId, req, via }) {
   return { ok: true, image };
 }
 
+/**
+ * Where a photo stands in the curators' photo queue: 'pending' (processed,
+ * nobody has decided yet), 'reported' (published, then reported), or null —
+ * not a photo a curator works on. Label scans and abandoned uploads (no bottle,
+ * no wine) are never in it. Read by the MCP photo-review tools
+ * (mcp/tools/sommImages.js) and by labelCropOps, which lets a curator change
+ * the label crop only of a photo curators may already look at.
+ */
+function reviewState(img) {
+  if (!img || img.kind === 'label-scan') return null;
+  if (!img.bottle && !img.wineDefinition) return null;
+  if (img.status === 'processed') return 'pending';
+  if (img.reportedAt && img.status === 'approved') return 'reported';
+  return null;
+}
+
 module.exports = {
   REJECT_REASON_MAX,
+  reviewState,
   linkWineViaBottle,
   approveImage,
   rejectImage,

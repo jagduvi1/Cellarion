@@ -4,9 +4,10 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) })
 const mockApiFetch = vi.fn();
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch: mockApiFetch }) }));
 vi.mock('./AuthImage', () => ({ default: ({ alt }) => <img alt={alt} /> }));
-vi.mock('./Modal', () => ({ default: ({ title, children }) => <div role="dialog" aria-label={title}>{children}</div> }));
+// The mock shows whether the dialog can be closed right now.
+vi.mock('./Modal', () => ({ default: ({ title, children, onClose }) => <div role="dialog" aria-label={title} data-closable={onClose ? 'yes' : 'no'}>{children}</div> }));
 
-const { default: LabelCropEditor, moveBox } = await import('./LabelCropEditor');
+const { default: LabelCropEditor, moveBox, tidyBox } = await import('./LabelCropEditor');
 
 const IMAGE = { _id: 'i1', processedUrl: '/api/uploads/processed/p.webp', label: { box: { x: 0.1, y: 0.5, w: 0.8, h: 0.3 }, url: '/api/uploads/labels/l.webp', source: 'auto' } };
 const answer = (label) => ({ ok: true, status: 200, json: async () => ({ label }) });
@@ -30,6 +31,20 @@ describe('moveBox', () => {
     expect(grown.w).toBeCloseTo(0.8);
     expect(grown.h).toBeCloseTo(0.7);
   });
+  test('a frame pulled to its smallest from the left or the top is never a hair under it', () => {
+    const shrunk = moveBox(box, 'nw', 0.9, 0.9);
+    expect(shrunk.w).toBeGreaterThanOrEqual(0.05);
+    expect(shrunk.h).toBeGreaterThanOrEqual(0.05);
+  });
+});
+
+describe('tidyBox', () => {
+  test('sends four decimals, inside the photo, each side at least the smallest frame', () => {
+    expect(tidyBox({ x: 0.123456, y: 0.5, w: 0.33333333, h: 0.2 })).toEqual({ x: 0.1234, y: 0.5, w: 0.3333, h: 0.2 });
+    expect(tidyBox({ x: 0.95, y: 0.95, w: 0.0499999999, h: 0.05000001 })).toEqual({ x: 0.95, y: 0.95, w: 0.05, h: 0.05 });
+    const edge = tidyBox({ x: 0.33335, y: 0, w: 0.66665, h: 1 });
+    expect(edge.x + edge.w).toBeLessThanOrEqual(1);
+  });
 });
 
 describe('LabelCropEditor', () => {
@@ -45,7 +60,18 @@ describe('LabelCropEditor', () => {
     expect(mockApiFetch.mock.calls[0][0]).toBe('/api/images/i1/label');
     expect(mockApiFetch.mock.calls[0][1].method).toBe('PUT');
     expect(sentBody().box.x).toBeCloseTo(0.11);
-    expect(onSaved).toHaveBeenCalledWith({ box: { x: 0.11, y: 0.5, w: 0.8, h: 0.3 }, url: '/u', source: 'manual' });
+    expect(onSaved).toHaveBeenCalledWith({ box: { x: 0.11, y: 0.5, w: 0.8, h: 0.3 }, url: '/u', source: 'manual' }, 'i1');
+  });
+
+  test('the dialog cannot be closed while a save runs', async () => {
+    let finish;
+    mockApiFetch.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    render(<LabelCropEditor image={IMAGE} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-closable', 'yes');
+    fireEvent.click(screen.getByRole('button', { name: 'labelCrop.save' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-closable', 'no'));
+    finish(answer({ box: null, url: null, source: 'manual' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-closable', 'yes'));
   });
 
   test('"whole bottle" and "find it automatically" send their own bodies', async () => {

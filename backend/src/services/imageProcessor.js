@@ -155,7 +155,7 @@ async function findLabelOf(imageId) {
   try {
     await require('./labelCrop').detectLabel(imageId);
   } catch (err) {
-    console.warn(`[images] label crop of ${imageId} not found now:`, err.message);
+    require('./audit').logger.warn({ err, imageId: String(imageId) }, 'Label crop not found now; the backfill tries again');
   }
 }
 
@@ -314,9 +314,14 @@ async function cleanupOrphanedImages() {
     // Label crops no photo points at (a deletion path that held the row
     // without its label). Before the thumbnail sweep, which then drops their
     // thumbnails; and before the originals sweep, which can return early.
-    const labelsRemoved = await require('./labelCrop').sweepOrphanLabels();
-    if (labelsRemoved > 0) {
-      console.log(`[cleanup] Removed ${labelsRemoved} orphaned label crops`);
+    // Its own failure must not cost the sweeps after it their run.
+    try {
+      const labelsRemoved = await require('./labelCrop').sweepOrphanLabels();
+      if (labelsRemoved > 0) {
+        console.log(`[cleanup] Removed ${labelsRemoved} orphaned label crops`);
+      }
+    } catch (err) {
+      require('./audit').logger.warn({ err }, 'Orphaned label crop sweep failed');
     }
 
     // Thumbnails whose source is gone (a deletion path that skipped

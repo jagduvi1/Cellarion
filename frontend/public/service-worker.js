@@ -157,8 +157,9 @@ async function offlineShell() {
 // a full-size photo can't be fetched offline its thumbnail stands in — so the
 // bottle page still shows the bottle without ever storing full-size photos.
 const PHOTO_CACHE = 'cellarion-photos';
-// Both folders photos are served from have thumbnails (services/thumbnails.js).
-const UPLOADED_PHOTO = /^\/api\/uploads\/(processed|originals)\/([A-Za-z0-9_-]+\.(?:png|jpe?g|webp))$/i;
+// The folders photos and their label close-ups are served from have
+// thumbnails (services/thumbnails.js).
+const UPLOADED_PHOTO = /^\/api\/uploads\/(processed|originals|labels)\/([A-Za-z0-9_-]+\.(?:png|jpe?g|webp))$/i;
 
 async function servePhoto(request, url) {
   if (url.pathname.startsWith('/api/uploads/thumbs/')) {

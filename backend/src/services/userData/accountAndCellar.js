@@ -7,6 +7,7 @@
 const User = require('../../models/User');
 const Bottle = require('../../models/Bottle');
 const BottleImage = require('../../models/BottleImage');
+const { labelView } = require('../labelCrop');
 const DeletedBottle = require('../../models/DeletedBottle');
 const Cellar = require('../../models/Cellar');
 const CellarLayout = require('../../models/CellarLayout');
@@ -143,7 +144,7 @@ module.exports = [
     purge: async (ctx) => {
       const { OWN_PHOTO, REGISTRY_PHOTO } = require('../photoRetention');
       const own = await BottleImage.find({ uploadedBy: ctx.userId, ...OWN_PHOTO })
-        .select('originalUrl processedUrl').lean();
+        .select('originalUrl processedUrl label').lean();
       for (const img of own) await unlinkImageFiles(img);
       // Label-scan images (kind:'label-scan') are in that hard-delete set —
       // they are never assignedToWine. A pending/curated WineDefinition may
@@ -192,8 +193,10 @@ module.exports = [
       // rescue frame: both are label scans of one bottle, and an export that
       // showed two indistinguishable images would be a worse answer to "what do
       // you hold about me" than one that names them.
+      // `label` is the label close-up cut from the photo: where it sits (a box
+      // the member may have drawn) and the crop's address.
       images: markTrunc(ctx, 'images', await BottleImage.find({ uploadedBy: ctx.userId }).limit(EXPORT_MAX).lean())
-        .map(i => ({ originalUrl: i.originalUrl, processedUrl: i.processedUrl, uploadedAt: i.createdAt, kind: i.kind || 'bottle', side: i.side || 'front' })),
+        .map(i => ({ originalUrl: i.originalUrl, processedUrl: i.processedUrl, uploadedAt: i.createdAt, kind: i.kind || 'bottle', side: i.side || 'front', label: labelView(i.label) })),
       // Reports the user filed on photos — their words about someone else's
       // image, so they belong in "what do you hold about me". The image is
       // named by id only: including its URL would put another user's photo
@@ -240,7 +243,7 @@ module.exports = [
       if (orphanIds.length > 0) {
         const { OWN_PHOTO, REGISTRY_PHOTO } = require('../photoRetention');
         const imgs = await BottleImage.find({ bottle: { $in: orphanIds }, ...OWN_PHOTO })
-          .select('originalUrl processedUrl').lean();
+          .select('originalUrl processedUrl label').lean();
         for (const img of imgs) await unlinkImageFiles(img);
         await Promise.all([
           BottleImage.deleteMany({ bottle: { $in: orphanIds }, ...OWN_PHOTO }),

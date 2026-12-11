@@ -42,6 +42,7 @@ const {
   setOfficialImage,
   setImageVisibility,
   dismissImageReport,
+  reviewState,
 } = require('../../services/imageModerationOps');
 
 const PAGE_MAX = 8;
@@ -67,15 +68,6 @@ const wineLabel = (w) => (w ? [w.producer, w.name].filter(Boolean).join(' — ')
 const idStr = (v) => (v == null ? null : String(v));
 const oid = (id) => new mongoose.Types.ObjectId(id);
 
-/** A photo this tool may decide on: waiting in the queue, or reported. */
-function reviewState(img) {
-  if (!img || img.kind === 'label-scan') return null;
-  if (!img.bottle && !img.wineDefinition) return null;
-  if (img.status === 'processed') return 'pending';
-  if (img.reportedAt && img.status === 'approved') return 'reported';
-  return null;
-}
-
 registerTool({
   name: 'list_image_queue',
   title: 'Sommelier: photos waiting for review',
@@ -90,7 +82,8 @@ registerTool({
     'uploader_ref, a pseudonym that groups one person\'s photos (never who they are); same_file (only known for ' +
     'imported photos: the same file on other photos/wines — a logo or a shop picture used for many wines); and for ' +
     'reported photos the reasons given (reason label-crop = the label close-up shows the wrong part: fix the crop ' +
-    'with set_photo_label, then keep the photo with review_image "public"). Decide each one with review_image. These are members\' unpublished photos, ' +
+    'with set_photo_label, then answer the report with review_image keeping the photo\'s visibility — "public" for ' +
+    'a public photo, "private" for a private one). Decide each one with review_image. These are members\' unpublished photos, ' +
     'shown for this decision only: do not describe, store or reuse them for anything else. Label scans are never in ' +
     'this queue, and uploads abandoned before their bottle was saved are left to the automatic 30-day cleanup.',
   scope: 'read',

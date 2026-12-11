@@ -249,6 +249,9 @@ function findLabel({ data, width: w, height: h }) {
       else bands.push([i, j]);
       i = j + 1;
     }
+    // The strongest row can stand out (smax ≥ 0.2) and still stay under the
+    // 0.30 floor: then no band crosses it, and this guess finds nothing.
+    if (!bands.length) return null;
     let best = null, bestSum = -Infinity;
     for (const b of bands) {
       let sum = 0;

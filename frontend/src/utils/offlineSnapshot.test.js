@@ -119,6 +119,18 @@ describe('photoUrlsOf', () => {
       '/api/uploads/thumbs/processed/wine.png.webp',
     ]);
   });
+
+  it('lists the label close-ups after every photo, so the photos fill the budget first', () => {
+    const snap = {
+      ...SNAP,
+      bottles: [{ ...SNAP.bottles[0], imageLabels: { '/api/uploads/processed/own.png': '/api/uploads/labels/own.webp' } }],
+    };
+    expect([...photoUrlsOf(snap)]).toEqual([
+      '/api/uploads/thumbs/processed/own.png.webp',
+      '/api/uploads/thumbs/processed/wine.png.webp',
+      '/api/uploads/thumbs/labels/own.webp.webp',
+    ]);
+  });
 });
 
 describe('pending offline changes over the saved copy', () => {

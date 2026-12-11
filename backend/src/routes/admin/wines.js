@@ -957,7 +957,7 @@ router.delete('/:id', async (req, res) => {
     // and its disk files (files first: the doc holds the only reference). An
     // image still attached to some bottle just loses the wine assignment.
     const orphanImages = await BottleImage.find({ wineDefinition: id, bottle: null })
-      .select('originalUrl processedUrl').lean();
+      .select('originalUrl processedUrl label').lean();
     for (const img of orphanImages) await unlinkImageFiles(img);
     await Promise.all([
       BottleImage.deleteMany({ wineDefinition: id, bottle: null }),

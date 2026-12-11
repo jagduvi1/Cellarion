@@ -14,7 +14,7 @@
  *   - an MCP call is marked `via: 'mcp'` in the audit row, a web call is not.
  */
 
-jest.mock('../models/BottleImage', () => ({ findById: jest.fn(), updateMany: jest.fn(), updateOne: jest.fn() }));
+jest.mock('../models/BottleImage', () => ({ findById: jest.fn(), updateMany: jest.fn(), updateOne: jest.fn(), findOneAndUpdate: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn(), findByIdAndUpdate: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ findById: jest.fn(), updateMany: jest.fn() }));
 jest.mock('./search', () => ({ indexWine: jest.fn() }));
@@ -24,6 +24,7 @@ jest.mock('./imageProcessor', () => ({
   processImage: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('./labelCrop', () => ({ unlinkLabelFile: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn() }));
 jest.mock('../utils/cellarCred', () => ({ incrementCred: jest.fn().mockResolvedValue(undefined) }));
 
@@ -33,6 +34,7 @@ const Bottle = require('../models/Bottle');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
 const { unlinkImageFiles } = require('./imageProcessor');
+const { unlinkLabelFile } = require('./labelCrop');
 const { incrementCred } = require('../utils/cellarCred');
 const ops = require('./imageModerationOps');
 
@@ -71,6 +73,8 @@ const wineWithPicture = (image) => ({ _id: WINE_ID, name: 'Riesling', producer: 
 beforeEach(() => {
   jest.clearAllMocks();
   BottleImage.updateMany.mockResolvedValue({});
+  // No label crop stored while a reject ran, unless a test says so.
+  BottleImage.findOneAndUpdate.mockReturnValue({ lean: () => Promise.resolve(null) });
   WineDefinition.findByIdAndUpdate.mockResolvedValue({});
   Bottle.updateMany.mockResolvedValue({});
 });
@@ -224,6 +228,19 @@ describe('rejectImage — the uploader is told why', () => {
     await ops.rejectImage({ imageId: IMAGE_ID, actorId: ACTOR });
     expect(createNotification.mock.calls[0][3]).toBe('Your image for a wine was rejected by an admin.');
     expect(logAudit.mock.calls[0][3]).toEqual({});
+  });
+
+  test('a label crop stored while the reject ran comes off the rejected photo, its file with it', async () => {
+    // The row was loaded without a label; the label step stored one before the
+    // save, which leaves a field it did not change as it is.
+    BottleImage.findById.mockResolvedValue(makeImage({ wineDefinition: null, bottle: null, label: null }));
+    BottleImage.findOneAndUpdate.mockReturnValue({ lean: () => Promise.resolve({ label: { url: '/api/uploads/labels/late.webp' } }) });
+
+    await ops.rejectImage({ imageId: IMAGE_ID, actorId: ACTOR });
+
+    expect(BottleImage.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: IMAGE_ID, 'label.url': { $type: 'string' } }, { $set: { label: null } }, expect.anything());
+    expect(unlinkLabelFile).toHaveBeenCalledWith('/api/uploads/labels/late.webp');
   });
 
   test('a reason over the limit is refused before anything is touched', async () => {

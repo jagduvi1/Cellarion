@@ -157,7 +157,7 @@ async function purgeTrashRows(filter) {
   if (gone.length > 0) {
     const { OWN_PHOTO, REGISTRY_PHOTO } = require('./photoRetention');
     const { unlinkImageFiles } = require('./imageProcessor');
-    const photos = await BottleImage.find({ bottle: { $in: gone }, ...OWN_PHOTO }).select('originalUrl processedUrl').lean();
+    const photos = await BottleImage.find({ bottle: { $in: gone }, ...OWN_PHOTO }).select('originalUrl processedUrl label').lean();
     for (const photo of photos) await unlinkImageFiles(photo);
     await BottleImage.deleteMany({ bottle: { $in: gone }, ...OWN_PHOTO });
     // A photo approved as public while its bottle sat in the trash is

@@ -37,9 +37,13 @@ test('exactly one of box and auto', async () => {
   expect(setPhotoLabel).toHaveBeenLastCalledWith(expect.anything(), IMG, { auto: true });
 });
 
-test('the op\'s refusals keep their meaning', async () => {
-  for (const [status, code] of [[404, 'not_found'], [403, 'forbidden_scope'], [409, 'conflict'], [400, 'invalid_input']]) {
-    setPhotoLabel.mockResolvedValueOnce({ error: { status, message: 'm' } });
-    expect(parse(await tool().handler({ image_id: IMG, box: null }, CTX)).error.code).toBe(code);
+test('the op\'s refusals keep their meaning, with the op\'s own words', async () => {
+  // 403 "not yours — report it" says what to do: invalid_input, never
+  // forbidden_scope (that one means the connection lacks the scope).
+  for (const [status, code] of [[404, 'not_found'], [403, 'invalid_input'], [409, 'conflict'], [400, 'invalid_input']]) {
+    setPhotoLabel.mockResolvedValueOnce({ error: { status, body: { error: 'the words', code: 'c' } } });
+    const answer = parse(await tool().handler({ image_id: IMG, box: null }, CTX));
+    expect(answer.error.code).toBe(code);
+    expect(JSON.stringify(answer)).toContain('the words');
   }
 });
