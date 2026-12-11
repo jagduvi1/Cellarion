@@ -15,6 +15,7 @@
 const { normalizeString, resolveCountryName, isRecognizedCountry, isUnknownName, isIdentitySentinel } = require('../utils/normalize');
 const { pradikatOnlyValue, pradikatContradictsName } = require('../utils/styleTerms');
 const { sanitizeGrapeNames } = require('../utils/sanitize');
+const { isStyleType, isWineColour } = require('../utils/wineColour');
 const { WINE_TYPES } = require('./wineProfileOps');
 
 // Below this identification confidence the AI is going on inference, not
@@ -68,6 +69,19 @@ function buildProposedWine(aiData, item) {
     ? filePradikat
     : null;
 
+  // Same precedence as the geography below: the file states what the label
+  // says, the model recalls. Only ever a value the schema accepts — a
+  // client can send anything, and an invalid colour must fall through to
+  // the AI rather than fail the mint. The parsers emit null for an unknown
+  // colour rather than guess 'red', so a null here is an honest "the file did
+  // not say", not a lost value.
+  const type = (WINE_TYPES.includes(clean(item && item.type)) ? clean(item.type) : null) || aiData.type;
+  // The colour of a sparkling, dessert or fortified wine (a sparkling rosé)
+  // comes from the file alone: the model is not asked for one, and a still
+  // wine's type already is its colour.
+  const fileColour = (clean(item && item.colour) || '').toLowerCase();
+  const colour = isStyleType(type) && isWineColour(fileColour) ? fileColour : null;
+
   return {
     name: aiData.name,
     // A file with no producer column gets its producer from the model, and
@@ -105,13 +119,8 @@ function buildProposedWine(aiData, item) {
     classification: clean(item && item.classification)
       || rescuedPradikat
       || fromAi(aiData.classification),
-    // Same precedence as the geography above: the file states what the label
-    // says, the model recalls. Only ever a value the schema accepts — a
-    // client can send anything, and an invalid colour must fall through to
-    // the AI rather than fail the mint. The parsers now emit null for an
-    // unknown colour instead of guessing 'red', so a null here is an honest
-    // "the file did not say", not a lost value.
-    type: (WINE_TYPES.includes(clean(item && item.type)) ? clean(item.type) : null) || aiData.type,
+    type,
+    ...(colour ? { colour } : {}),
     grapes: aiData.grapes,
     confidence: aiData.confidence,
   };

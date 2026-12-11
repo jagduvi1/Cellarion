@@ -17,7 +17,7 @@ const Country = require('../models/Country');
 const searchService = require('./search');
 const { scoreWineMatchVariants, stripProducerPrefix, stripAppellationPrefix, stripProducerBrackets, importQueryVariants } = require('./wineMatching');
 const { conflictingStyleTerms } = require('../utils/styleTerms');
-const { statedColourConflict } = require('../utils/wineColour');
+const { statedColourConflict, isStyleType } = require('../utils/wineColour');
 const { wineVisibilityFilter } = require('./wineVisibility');
 const { normalizeString, normalizeWineName, generateWineKey } = require('../utils/normalize');
 const { escapeRegex } = require('../utils/sanitize');
@@ -59,11 +59,15 @@ function scoreCandidate(candidate, item) {
  * told needs no review. Where the row and the wine both state a colour and
  * the two differ, it is the other bottle of the pair. Same contract as
  * styleConflict: never auto-link it, carry the reason on the match, let the
- * user choose. Fails open — an untyped row, a style-typed row (no colour of
- * its own) or a wine of unknown colour is never a conflict.
+ * user choose. A sparkling, dessert or fortified row states its colour in
+ * `colour` (a sparkling rosé), as a Cellarion export writes it. Fails open —
+ * an untyped row, a style-typed row with no colour, or a wine of unknown
+ * colour is never a conflict.
  */
 function rowColourConflict(item, wine) {
-  return statedColourConflict(String((item && item.type) || '').trim().toLowerCase(), wine);
+  const said = (v) => String(v || '').trim().toLowerCase();
+  const type = said(item && item.type);
+  return statedColourConflict(isStyleType(type) ? said(item.colour) : type, wine);
 }
 
 /**

@@ -75,7 +75,8 @@ const pullMemberCode = (wineId, code) => WineDefinition.updateOne(
  * its owner count, moves a member-learned code to a wine with MORE owners, or
  * withdraws a one-member code no bottle carries any more.
  * Callers: learnBarcodeSoon / learnBarcodesSoon (bottle add, edit, delete,
- * restore, change wine, a restored cellar, a wine leaving the pending state)
+ * restore, change wine, a restored cellar, a bottle import, a wine leaving
+ * the pending state)
  * and the one-time backfill at boot.
  * Returns { action: 'added' | 'updated' | 'moved' | 'withdrawn' | 'kept' | 'none' | 'catalogue' }.
  */
@@ -176,7 +177,8 @@ function learnBarcodeSoon(code, context) {
 /**
  * learnBarcode for many codes, one after another in the background, so a
  * restored cellar of hundreds of bottles is not hundreds of queries at once.
- * Callers: services/cellarImport.js (importCellar) and learnWineBarcodesSoon.
+ * Callers: services/importedBottleFields.js (the bottle and cellar imports)
+ * and learnWineBarcodesSoon.
  */
 function learnBarcodesSoon(codes, context) {
   const list = [...new Set((codes || []).filter(Boolean))];

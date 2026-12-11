@@ -54,8 +54,7 @@ const { getMaxPosition, fitCabinetTypeConfig } = require('../utils/rackGeometry'
 const { importedRackShape } = require('../utils/wallGeometry');
 const { resolveRating } = require('../utils/ratingUtils');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
-const { normalizeBarcode } = require('../utils/barcode');
-const { learnBarcodesSoon } = require('./barcodeRegistry');
+const { applyImportedBottleFields, learnImportedBarcodes } = require('./importedBottleFields');
 const { stripHtml } = require('../utils/sanitize');
 const { parseAndValidateVintage, parseDrinkYear, importablePurchaseDate } = require('../utils/validation');
 const { photoVintage } = require('../utils/imageVintage');
@@ -526,7 +525,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     purchaseDate: importablePurchaseDate(item.purchaseDate),
     purchaseLocation: stripHtml(item.purchaseLocation),
     purchaseUrl: item.purchaseUrl || undefined,
-    barcode: normalizeBarcode(item.barcode) || undefined,
     location: stripHtml(item.location),
     notes: stripHtml(item.notes),
     // Cut to what a bottle keeps, as the CSV import does: a longer one
@@ -917,23 +915,9 @@ async function buildCellarContents({ cellarId, ownerId, userId, cellar, items, i
         if (!isNaN(arrived.getTime())) bottle.arrivedAt = arrived;
       }
 
-      // Restore open-bottle (Coravin / preservation) state — invalid values
-      // are dropped rather than failing the bottle (schema-mirrored bounds).
-      // Never on a bottle still on order: it cannot have been opened.
-      if (item.openedAt && bottle.status !== ORDERED_STATUS) {
-        const openedDate = new Date(item.openedAt);
-        if (!isNaN(openedDate.getTime())) {
-          bottle.openedAt = openedDate;
-          const METHODS = ['coravin', 'inert-gas', 'vacuum', 'sparkling-stopper', 'recorked'];
-          if (METHODS.includes(item.preservationMethod)) bottle.preservationMethod = item.preservationMethod;
-          if (Array.isArray(item.pours)) {
-            bottle.pours = item.pours
-              .map((p) => ({ at: p?.at ? new Date(p.at) : new Date(), ml: Math.round(Number(p?.ml)) }))
-              .filter((p) => !isNaN(p.at.getTime()) && Number.isFinite(p.ml) && p.ml >= 1 && p.ml <= 6000)
-              .slice(0, 100);
-          }
-        }
-      }
+      // The barcode and the open-bottle (Coravin / preservation) state; after
+      // the status, since a bottle on order gets no opened state.
+      applyImportedBottleFields(bottle, item);
 
       await bottle.save();
       result.bottlesCreated++;
@@ -1106,7 +1090,7 @@ async function importCellar(userId, cellar, opts) {
 
   // A restored cellar's barcodes teach the registry as bottles added by hand
   // do (services/barcodeRegistry.js); a demo clone teaches nothing.
-  if (!opts.demoMode) learnBarcodesSoon(items.map((it) => normalizeBarcode(it.barcode)), { via: 'import' });
+  if (!opts.demoMode) learnImportedBarcodes(items);
 
   return result;
 }

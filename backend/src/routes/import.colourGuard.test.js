@@ -210,6 +210,27 @@ describe('import cascade — colourConflict gate', () => {
     expect(red.body.results[0].matches[0].colourConflict).toBe('the file says red, the registry wine is rosé');
   });
 
+  it('a sparkling row reads its colour from `colour`: a rosé never links to a sparkling white', async () => {
+    useRegistry({ ...WHITE, type: 'sparkling', colour: 'white' });
+    const rose = await validate([{ ...row('sparkling'), colour: 'Rosé' }]);
+    expect(rose.body.results[0].status).toBe('fuzzy');
+    expect(rose.body.results[0].matches[0].colourConflict).toBe('the file says rosé, the registry wine is white');
+
+    const white = await validate([{ ...row('sparkling'), colour: 'white' }]);
+    expect(white.body.results[0].status).toBe('exact');
+  });
+
+  it('fails open: a sparkling row with no colour still auto-links to a sparkling rosé', async () => {
+    useRegistry({ ...WHITE, type: 'sparkling', colour: 'rosé' });
+    const { body } = await validate([row('sparkling')]);
+    expect(body.results[0].status).toBe('exact');
+  });
+
+  it('a still row ignores a stray colour field: its type is its colour', async () => {
+    const { body } = await validate([{ ...row('white'), colour: 'red' }]);
+    expect(body.results[0].status).toBe('exact');
+  });
+
   it('one file with both colours under one name links only the row whose colour fits', async () => {
     // One shared representative (same name + producer): the white row comes
     // first, takes the exact hit, and the red row must not inherit it.
