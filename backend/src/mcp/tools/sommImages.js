@@ -89,7 +89,8 @@ registerTool({
     '(other photos of the SAME bottle waiting, typically a front and a back label — judge them together); ' +
     'uploader_ref, a pseudonym that groups one person\'s photos (never who they are); same_file (only known for ' +
     'imported photos: the same file on other photos/wines — a logo or a shop picture used for many wines); and for ' +
-    'reported photos the reasons given. Decide each one with review_image. These are members\' unpublished photos, ' +
+    'reported photos the reasons given (reason label-crop = the label close-up shows the wrong part: fix the crop ' +
+    'with set_photo_label, then keep the photo with review_image "public"). Decide each one with review_image. These are members\' unpublished photos, ' +
     'shown for this decision only: do not describe, store or reuse them for anything else. Label scans are never in ' +
     'this queue, and uploads abandoned before their bottle was saved are left to the automatic 30-day cleanup.',
   scope: 'read',
@@ -115,7 +116,7 @@ registerTool({
         .sort(queue === 'reported' ? { reportedAt: 1 } : { createdAt: 1 })
         .skip(offset)
         .limit(limit)
-        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side contentHash reports reportedAt createdAt')
+        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side contentHash reports reportedAt label createdAt')
         .lean(),
       BottleImage.countDocuments(filter),
       queue === 'pending' ? BottleImage.countDocuments(ORPHAN_FILTER) : Promise.resolve(0),
@@ -199,6 +200,9 @@ registerTool({
         ...(queue === 'reported' ? {
           visibility: r.visibility,
           reports: (r.reports || []).map((rep) => ({ reason: rep.reason, detail: rep.detail || null, at: rep.createdAt })),
+          // For a label-crop report: the crop now (fractions of the photo; null
+          // box = shown whole). Fix it with set_photo_label.
+          label: r.label ? { box: r.label.box || null, source: r.label.source } : null,
         } : {}),
         image_included: false,
       };

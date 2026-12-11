@@ -12,7 +12,10 @@ import { formatVintage } from '../utils/vintage';
 const PHOTO_STATE = { uploaded: 'queued', processing: 'processing', processed: 'review', approved: 'published' };
 const STATE_FALLBACK = { queued: 'Queued', processing: 'Processing…', review: 'Awaiting review', published: 'Published' };
 
-function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSetDefault, currentUserId, onDelete, onReport }) {
+// `onAdjustLabel(image)`: open the label-crop editor for a photo — offered on
+// the viewer's own photos, and on every photo when `canCurate` (a sommelier or
+// admin fixing a reported crop).
+function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSetDefault, currentUserId, onDelete, onReport, onAdjustLabel, canCurate = false }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -106,6 +109,26 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" />
+              </svg>
+            </button>
+          );
+        })()}
+        {onAdjustLabel && (() => {
+          const mine = currentImage.mine === true || (currentUserId && currentImage.uploadedBy != null && String(currentImage.uploadedBy) === String(currentUserId));
+          if (!(mine || canCurate) || !currentImage.processedUrl || currentImage.kind === 'label-scan') return null;
+          // Left of the star and the delete/report control, whichever are shown.
+          const before = (onSetDefault ? 1 : 0) + ((onDelete || onReport) ? 1 : 0);
+          return (
+            <button
+              type="button"
+              className="carousel-action-btn carousel-label-btn"
+              style={{ right: `${6 + 38 * before}px` }}
+              onClick={() => onAdjustLabel(currentImage)}
+              aria-label={t('imageCarousel.adjustLabel')}
+              title={t('imageCarousel.adjustLabel')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" />
               </svg>
             </button>
           );

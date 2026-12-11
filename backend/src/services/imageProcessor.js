@@ -82,6 +82,10 @@ async function unlinkImageFiles(image) {
   for (const url of [image.originalUrl, image.processedUrl]) {
     await unlinkIfUnreferenced(image._id, url);
   }
+  // The label crop is cut from this photo and belongs to this row alone. A
+  // caller holding a row without `label` leaves the file to the hourly sweep
+  // (labelCrop.sweepOrphanLabels).
+  if (image.label && image.label.url) await require('./labelCrop').unlinkLabelFile(image.label.url);
 }
 
 /**
@@ -145,6 +149,16 @@ async function whenProcessingIdle() {
   while (inFlight.size > 0) await Promise.allSettled([...inFlight]);
 }
 
+// Best-effort: a photo whose label was not found now is picked up by the
+// backfill (labelCrop.runLabelBackfill), so this never fails the processing.
+async function findLabelOf(imageId) {
+  try {
+    await require('./labelCrop').detectLabel(imageId);
+  } catch (err) {
+    console.warn(`[images] label crop of ${imageId} not found now:`, err.message);
+  }
+}
+
 async function runProcessImage(imageId) {
   const image = await BottleImage.findById(imageId);
   if (!image) return;
@@ -168,6 +182,7 @@ async function runProcessImage(imageId) {
     image.processedUrl = image.originalUrl;
     image.status = settledStatus;
     await image.save();
+    await findLabelOf(imageId);
     await require('./trustedContributions').approvePhotoIfTrusted(imageId);
     return;
   }
@@ -253,6 +268,9 @@ async function runProcessImage(imageId) {
     // rendered on first request instead.
     await warmThumbFor(image.processedUrl);
 
+    // Its label crop, so the label view of a card has it at once.
+    await findLabelOf(imageId);
+
     // A server that does not review photos publishes it now it is ready.
     await require('./trustedContributions').approvePhotoIfTrusted(imageId);
 
@@ -291,6 +309,14 @@ async function cleanupOrphanedImages() {
     );
     if (result.modifiedCount > 0) {
       console.log(`[cleanup] Reset ${result.modifiedCount} stuck processing images to uploaded`);
+    }
+
+    // Label crops no photo points at (a deletion path that held the row
+    // without its label). Before the thumbnail sweep, which then drops their
+    // thumbnails; and before the originals sweep, which can return early.
+    const labelsRemoved = await require('./labelCrop').sweepOrphanLabels();
+    if (labelsRemoved > 0) {
+      console.log(`[cleanup] Removed ${labelsRemoved} orphaned label crops`);
     }
 
     // Thumbnails whose source is gone (a deletion path that skipped

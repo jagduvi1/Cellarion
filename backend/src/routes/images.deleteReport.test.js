@@ -150,6 +150,14 @@ describe('REPORT — raising it for an admin instead of deleting', () => {
     expect(img.save).toHaveBeenCalled();
   });
 
+  test('a wrong label crop is a reason of its own: the photo is fine, the close-up cut from it is not', async () => {
+    const img = image({ visibility: 'public', status: 'approved', uploadedBy: STRANGER });
+    BottleImage.findById.mockResolvedValue(img);
+    const res = await report(IMG, tokenFor(OWNER), { reason: 'label-crop' });
+    expect(res.status).toBe(200);
+    expect(img.reports[0]).toMatchObject({ reason: 'label-crop' });
+  });
+
   test('an unknown reason is refused', async () => {
     BottleImage.findById.mockResolvedValue(image({ visibility: 'public', status: 'approved' }));
     const res = await report(IMG, tokenFor(OWNER), { reason: 'because-i-said-so' });

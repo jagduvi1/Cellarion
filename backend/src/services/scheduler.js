@@ -26,6 +26,7 @@ const { runReceiptRetentionSweep } = require('./receiptArchive');
 const { runDeprecationReminders } = require('./apiDeprecationNotices');
 const { runInactiveAccounts } = require('./inactiveAccounts');
 const { backfillExchangeRates } = require('./exchangeRateBackfill');
+const { runLabelBackfill } = require('./labelCrop');
 
 /**
  * Start all scheduled cron jobs.
@@ -200,6 +201,18 @@ function startScheduler() {
       if (result?.sent) console.log('[scheduler] AI cap alert sent:', result.pct + '%');
     } catch (err) {
       console.error('[scheduler] AI cap alert check failed:', err);
+    }
+  });
+
+  // Label crops: every 10 minutes, offset (3,13,…). Finds the label on photos
+  // that have none yet, or whose crop an older finder made — up to 300 per
+  // run, one at a time (services/labelCrop). Once every photo has one, a run
+  // is a single query that finds nothing.
+  cron.schedule('3,13,23,33,43,53 * * * *', async () => {
+    try {
+      await runLabelBackfill();
+    } catch (err) {
+      console.error('[scheduler] Label crop backfill failed:', err);
     }
   });
 
@@ -389,7 +402,7 @@ function startScheduler() {
     }
   });
 
-  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
+  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, label-crops every 10 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
 }
 
 /**

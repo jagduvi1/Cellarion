@@ -31,7 +31,7 @@ const RETRY_NOTE = (readBack) =>
 const {
   updatePreferences, updateProfile, createSupportTicket, replyToTicket, closeTicket, createWineRequest,
   ALLOWED_CURRENCIES, LANGUAGE_TAG, LANGUAGE_TAG_MAX, ALLOWED_RATING_SCALES,
-  ALLOWED_RACK_NAV, ALLOWED_RESTOCK_SCOPE, ALLOWED_CELLAR_SORTS, ALLOWED_VISIBILITY, SUPPORT_CATEGORIES,
+  ALLOWED_RACK_NAV, ALLOWED_CARD_IMAGE, ALLOWED_RESTOCK_SCOPE, ALLOWED_CELLAR_SORTS, ALLOWED_VISIBILITY, SUPPORT_CATEGORIES,
   TICKET_REPLY_CAP,
 } = require('../../services/accountOps');
 
@@ -47,6 +47,7 @@ function prefsView(user) {
     // is in °C, so convert the sentence when this says F.
     temperature_unit: p.temperatureUnit === 'F' ? 'F' : 'C',
     rack_navigation: p.rackNavigation || 'auto',
+    card_image: p.cardImage === 'label' ? 'label' : 'bottle',
     restock_scope: p.restockScope || 'all',
     cellar_sort: ALLOWED_CELLAR_SORTS.includes(p.cellarSort) ? p.cellarSort : '-createdAt',
     default_cellar_id: p.defaultCellarId || null,
@@ -96,7 +97,7 @@ registerTool({
   title: 'Get account preferences',
   description:
     'The user\'s display and notification settings: preferred currency, interface language, rating scale ' +
-    '(5 / 20 / 100), rack-navigation mode, restock-alert scope, the order a cellar\'s bottle list opens in, ' +
+    '(5 / 20 / 100), rack-navigation mode, what bottle cards show (whole bottle or label), restock-alert scope, the order a cellar\'s bottle list opens in, ' +
     'default cellar, and per-category email/push ' +
     'notification toggles. Call this EARLY so you format money in their currency and ratings on their scale, and ' +
     'before changing any setting so you know the current value.',
@@ -117,7 +118,8 @@ registerTool({
     `Changes one or more settings; send only the fields to change. currency (a 3-letter code from ${ALLOWED_CURRENCIES.slice(0, 6).join('/')}…), ` +
     `language (a language tag such as en/sv/fr — the interface falls back to English wherever that language ` +
     `is not translated yet), rating_scale (${ALLOWED_RATING_SCALES.join('/')}), rack_navigation ` +
-    `(${ALLOWED_RACK_NAV.join('/')}), restock_scope (${ALLOWED_RESTOCK_SCOPE.join('/')}), cellar_sort (the order a ` +
+    `(${ALLOWED_RACK_NAV.join('/')}), card_image (${ALLOWED_CARD_IMAGE.join('/')}: what bottle cards show — the whole ` +
+    `bottle, or the label cut from the photo where one was found), restock_scope (${ALLOWED_RESTOCK_SCOPE.join('/')}), cellar_sort (the order a ` +
     `cellar's bottle list opens in: ${ALLOWED_CELLAR_SORTS.join('/')}; a leading "-" is descending), default_cellar_id (a cellar the ` +
     'user owns, or null to clear), and notification email/push toggles. Confirm the change with the user first. ' +
     'Cosmetic and reversible — the response echoes the new settings, so set a value back to undo.',
@@ -130,6 +132,7 @@ registerTool({
     temperature_unit: z.enum(['C', 'F']).optional()
       .describe('How temperatures are shown to the user (serving line, climate cards); stored values stay °C.'),
     rack_navigation: z.enum(['auto', 'room', 'rack']).optional(),
+    card_image: z.enum(['bottle', 'label']).optional(),
     restock_scope: z.enum(['all', 'cellar']).optional(),
     cellar_sort: z.enum(ALLOWED_CELLAR_SORTS).optional(),
     default_cellar_id: z.string().regex(/^[a-f0-9]{24}$/i).nullable().optional(),
@@ -144,6 +147,7 @@ registerTool({
     if (args.rating_scale !== undefined) body.ratingScale = args.rating_scale;
     if (args.temperature_unit !== undefined) body.temperatureUnit = args.temperature_unit;
     if (args.rack_navigation !== undefined) body.rackNavigation = args.rack_navigation;
+    if (args.card_image !== undefined) body.cardImage = args.card_image;
     if (args.restock_scope !== undefined) body.restockScope = args.restock_scope;
     if (args.cellar_sort !== undefined) body.cellarSort = args.cellar_sort;
     if (args.default_cellar_id !== undefined) body.defaultCellarId = args.default_cellar_id;

@@ -4,10 +4,12 @@ import { useAuth } from '../contexts/AuthContext';
 import ImageCarousel from './ImageCarousel';
 import ConfirmModal from './ConfirmModal';
 import Modal from './Modal';
+import LabelCropEditor from './LabelCropEditor';
+import { deleteImage, reportImage } from '../api/images';
 
 // Why a photo might need to come down. Mirrors REPORT_REASONS on
 // routes/images.js — the server validates, this only labels.
-const REPORT_REASONS = ['private-info', 'not-this-wine', 'poor-quality', 'offensive', 'other'];
+const REPORT_REASONS = ['private-info', 'not-this-wine', 'poor-quality', 'label-crop', 'offensive', 'other'];
 
 // `vintage`: the bottle's vintage, so a wine-level photo of ANOTHER year can
 // say so on the slide.
@@ -21,6 +23,7 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [pendingReport, setPendingReport] = useState(null);
+  const [labelImage, setLabelImage] = useState(null);
   const [actionError, setActionError] = useState('');
 
   const fetchImages = useCallback(async () => {
@@ -131,7 +134,7 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
     setPendingDelete(null);
     setActionError('');
     try {
-      const res = await apiFetch(`/api/images/${img._id}`, { method: 'DELETE' });
+      const res = await deleteImage(apiFetch, img._id);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         setActionError(body.error || t('imageActions.deleteFailed', 'Could not delete the photo.'));
@@ -148,11 +151,7 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
     setPendingReport(null);
     setActionError('');
     try {
-      const res = await apiFetch(`/api/images/${img._id}/report`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason }),
-      });
+      const res = await reportImage(apiFetch, img._id, reason);
       const body = await res.json().catch(() => ({}));
       setActionError(res.ok
         ? (body.message || t('imageActions.reportThanks', 'Thanks — an admin will review this photo.'))
@@ -161,6 +160,16 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
       setActionError(t('imageActions.reportFailed', 'Could not report the photo.'));
     }
   };
+
+  // The new crop replaces the photo's label here; cards pick it up on their
+  // next load.
+  const labelSaved = (label) => {
+    const id = labelImage._id;
+    setLabelImage(null);
+    setImages((prev) => prev.map((img) => (img._id === id ? { ...img, label } : img)));
+    setActionError(t('labelCrop.saved'));
+  };
+  const canCurate = Array.isArray(user?.roles) && (user.roles.includes('admin') || user.roles.includes('somm'));
 
   return (
     <>
@@ -173,6 +182,8 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
         currentUserId={user?._id || user?.id}
         onDelete={setPendingDelete}
         onReport={setPendingReport}
+        onAdjustLabel={setLabelImage}
+        canCurate={canCurate}
       />
       {actionError && <p className="gallery-action-note">{actionError}</p>}
       {pendingDelete && (
@@ -184,6 +195,9 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
           onConfirm={confirmDelete}
           onCancel={() => setPendingDelete(null)}
         />
+      )}
+      {labelImage && (
+        <LabelCropEditor image={labelImage} onClose={() => setLabelImage(null)} onSaved={labelSaved} />
       )}
       {pendingReport && (
         <Modal title={t('imageActions.reportTitle', 'Report this photo')} onClose={() => setPendingReport(null)}>

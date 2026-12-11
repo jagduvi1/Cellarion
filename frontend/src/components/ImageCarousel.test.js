@@ -82,3 +82,32 @@ describe('ImageCarousel report / delete control', () => {
     expect(screen.getByLabelText('Report this photo')).not.toHaveClass('carousel-action-btn--corner');
   });
 });
+
+// The label close-up a card shows in the label view is adjusted from the photo
+// itself: on the viewer's own photos, and on any photo for a curator fixing a
+// reported crop.
+describe('ImageCarousel label close-up control', () => {
+  const photo = (over = {}) => ({ _id: 'p', processedUrl: '/api/uploads/processed/p.webp', originalUrl: null, status: 'approved', ...over });
+  const button = () => screen.queryByRole('button', { name: 'imageCarousel.adjustLabel' });
+
+  test('is offered on your own processed photo and opens the editor for it', () => {
+    const onAdjustLabel = vi.fn();
+    render(<ImageCarousel images={[photo({ mine: true })]} onAdjustLabel={onAdjustLabel} />);
+    button().click();
+    expect(onAdjustLabel).toHaveBeenCalledWith(expect.objectContaining({ _id: 'p' }));
+  });
+
+  test('not on someone else\'s photo, a photo still being processed, or a label scan', () => {
+    const { rerender } = render(<ImageCarousel images={[photo({ mine: false })]} onAdjustLabel={() => {}} />);
+    expect(button()).toBeNull();
+    rerender(<ImageCarousel images={[photo({ mine: true, processedUrl: null, originalUrl: '/api/uploads/originals/o.jpg', status: 'uploaded' })]} onAdjustLabel={() => {}} />);
+    expect(button()).toBeNull();
+    rerender(<ImageCarousel images={[photo({ mine: true, kind: 'label-scan' })]} onAdjustLabel={() => {}} />);
+    expect(button()).toBeNull();
+  });
+
+  test('a curator gets it on anyone\'s photo', () => {
+    render(<ImageCarousel images={[photo({ mine: false })]} onAdjustLabel={() => {}} canCurate />);
+    expect(button()).not.toBeNull();
+  });
+});

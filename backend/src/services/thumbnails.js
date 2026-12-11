@@ -2,10 +2,11 @@
  * Card-size thumbnails of bottle/wine photos.
  *
  * GET /api/uploads/thumbs/<dir>/<name>.<ext>.webp is the thumbnail of
- * /api/uploads/<dir>/<name>.<ext>, for the two folders photos are served
- * from: `processed` (the cut-out photos) and `originals` (photos kept with
+ * /api/uploads/<dir>/<name>.<ext>, for the three folders photos are served
+ * from: `processed` (the cut-out photos), `originals` (photos kept with
  * their background — keepBackground uploads, imported never-cropped photos —
- * and, until rembg has run, a fresh upload). The first request renders it
+ * and, until rembg has run, a fresh upload) and `labels` (the label crops of
+ * services/labelCrop). The first request renders it
  * from the source with sharp and writes it under /app/uploads/thumbs/<dir>/;
  * every later one is a plain file read. The source is never rewritten
  * (random-UUID filenames), so a thumbnail that exists is immutable and carries
@@ -38,10 +39,10 @@ const THUMB_MAX_WIDTH = 400;
 const THUMB_MAX_HEIGHT = 640; // photos are tall — bound by height, not a square box
 const THUMB_QUALITY = 78;
 const THUMBS_SUBDIR = 'thumbs';
-const SOURCE_SUBDIRS = ['processed', 'originals'];
-// Source filenames are `<uuid>.<ext>` (imageProcessor / imageOps / cellarImport).
+const SOURCE_SUBDIRS = ['processed', 'originals', 'labels'];
+// Source filenames are `<uuid>.<ext>` (imageProcessor / imageOps / cellarImport / labelCrop).
 const SOURCE_NAME = /^[A-Za-z0-9_-]+\.(?:png|jpe?g|webp)$/i;
-const SOURCE_URL = /^\/api\/uploads\/(processed|originals)\/([^/]+)$/;
+const SOURCE_URL = /^\/api\/uploads\/(processed|originals|labels)\/([^/]+)$/;
 const MAX_CONCURRENT = 2;  // sharp renders at once
 const MAX_QUEUED = 40;     // waiting beyond that → 503; the client falls back to the full image
 // The sanitizer's decoded-pixel cap (services/imageSanitizer): a source that
@@ -140,7 +141,7 @@ function createThumbnailService({ uploadsRoot = '/app/uploads', sharp: sharpImpl
   async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store'); // until a file is actually served
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).json({ error: 'Method not allowed' });
-    const m = /^\/(processed|originals)\/([^/]+)\.webp$/.exec(req.path);
+    const m = /^\/(processed|originals|labels)\/([^/]+)\.webp$/.exec(req.path);
     if (!m || !SOURCE_NAME.test(m[2])) return res.status(404).json({ error: 'Not found' });
     const dir = m[1];
     let sourceName = m[2];

@@ -13,6 +13,10 @@ describe('thumbUrl', () => {
     expect(thumbUrl(`/api/uploads/originals/${UUID}.webp`)).toBe(`/api/uploads/thumbs/originals/${UUID}.webp.webp`);
   });
 
+  it('maps a label crop to its thumbnail, for the label view of the cards', () => {
+    expect(thumbUrl(`/api/uploads/labels/${UUID}.webp`)).toBe(`/api/uploads/thumbs/labels/${UUID}.webp.webp`);
+  });
+
   it('keeps an API origin prefix', () => {
     expect(thumbUrl(`https://api.example.com/api/uploads/processed/${UUID}.jpg`))
       .toBe(`https://api.example.com/api/uploads/thumbs/processed/${UUID}.jpg.webp`);

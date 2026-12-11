@@ -1,0 +1,73 @@
+/* The label-crop editor (LabelCropEditor.js): the photo with a frame over it. */
+.label-crop-lead {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-secondary);
+  font: var(--text-meta);
+}
+
+.label-crop-stage {
+  display: flex;
+  justify-content: center;
+  background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
+  border-radius: 8px;
+  /* Room for the corner handles; the clip keeps the frame's shade (its wide
+     box-shadow) on the stage instead of over the whole dialog. */
+  padding: 0.75rem;
+  overflow: hidden;
+}
+
+/* Exactly the size of the photo, so the frame's percentages are fractions of it. */
+.label-crop-frame {
+  position: relative;
+  display: inline-block;
+  touch-action: none;
+  user-select: none;
+}
+
+.label-crop-photo {
+  display: block;
+  max-height: 50vh;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.label-crop-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #f5c518;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  cursor: move;
+  touch-action: none;
+}
+
+.label-crop-box:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.label-crop-handle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  background: #f5c518;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  touch-action: none;
+}
+
+.label-crop-handle--nw { top: -10px; left: -10px; cursor: nwse-resize; }
+.label-crop-handle--ne { top: -10px; right: -10px; cursor: nesw-resize; }
+.label-crop-handle--sw { bottom: -10px; left: -10px; cursor: nesw-resize; }
+.label-crop-handle--se { bottom: -10px; right: -10px; cursor: nwse-resize; }
+
+.label-crop-error {
+  color: var(--color-danger);
+  margin: 0.75rem 0 0;
+}
+
+.label-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

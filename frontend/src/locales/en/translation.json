@@ -453,6 +453,10 @@
     "rackNavAuto": "Auto (desktop: 3D room, mobile: rack)",
     "rackNavRoom": "Always 3D room",
     "rackNavRack": "Always flat rack",
+    "cardImage": "Bottle pictures",
+    "cardImageHint": "Cards and lists can show the label cut from each photo instead of the whole bottle, so wines are easier to tell apart. Where no label was found, the whole bottle is shown.",
+    "cardImageBottle": "Whole bottle",
+    "cardImageLabel": "Label close-up",
     "restockScope": "Restock Alert Scope",
     "restockScopeHint": "When checking if you have similar wines after consuming a bottle, should we check all your cellars or only the one the bottle came from?",
     "restockScopeAll": "All cellars (default)",
@@ -6480,6 +6484,7 @@
       "private-info": "Shows something private",
       "not-this-wine": "Not this wine",
       "poor-quality": "Too blurry or dark",
+      "label-crop": "The label close-up shows the wrong part",
       "offensive": "Offensive",
       "other": "Something else"
     }
@@ -7141,10 +7146,24 @@
     "pickTitle": "Add to which cellar?",
     "loadError": "Could not load your cellars. Please try again."
   },
+  "labelCrop": {
+    "title": "Label close-up",
+    "lead": "Drag the frame over the front label, or drag its corners to resize it. Cards show this part when you choose label close-ups in Settings.",
+    "photoAlt": "The photo",
+    "frameLabel": "Label frame: arrow keys move it, Shift with the arrow keys resizes it",
+    "frameValue": "From {{top}}% down, {{height}}% of the photo tall",
+    "save": "Save",
+    "whole": "Use the whole bottle",
+    "auto": "Find it automatically",
+    "cancel": "Cancel",
+    "failed": "Could not save the label close-up.",
+    "saved": "Label close-up saved."
+  },
   "imageCarousel": {
     "alt": "Wine bottle",
     "delete": "Delete this photo",
     "report": "Report this photo",
+    "adjustLabel": "Adjust the label close-up",
     "previous": "Previous image",
     "next": "Next image",
     "goTo": "Go to image {{n}}"

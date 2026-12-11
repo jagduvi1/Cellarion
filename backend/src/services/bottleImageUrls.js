@@ -4,6 +4,8 @@
 // the on-order list, GET /api/bottles, the offline snapshot and the
 // integration inventory, so a card shows the same picture wherever the bottle
 // is listed.
+// Each picture comes with its label crop where one exists (imageLabels), for
+// the label view of the cards.
 
 const Bottle = require('../models/Bottle');
 const BottleImage = require('../models/BottleImage');
@@ -15,8 +17,8 @@ const { findVintageOfficials } = require('./vintageImages');
  * default image, their own photos (also the not-yet-approved ones), the
  * vintage's official photo with its credit, and their photo of another
  * vintage as the last resort. `bottles` are lean; returns a new array with
- * pendingImageUrl, defaultImageUrl, vintageImageUrl, vintageImageCredit and
- * otherVintageImageUrl on each. Callers: the list routes in routes/cellars.js
+ * pendingImageUrl, defaultImageUrl, vintageImageUrl, vintageImageCredit,
+ * otherVintageImageUrl and imageLabels on each. Callers: the list routes in routes/cellars.js
  * and routes/bottles.js, routes/offline.js and routes/inventory.js.
  */
 async function attachBottleImageUrls(bottles, userId) {
@@ -139,7 +141,7 @@ async function attachBottleImageUrls(bottles, userId) {
     defaultImageMap[img._id.toString()] = img.processedUrl || img.originalUrl;
   }
 
-  return bottles.map(b => {
+  const withUrls = bottles.map(b => {
     const wineId = wineIdOf(b);
     const vintage = photoVintage(b.vintage);
     const vkey = wineId && vintage ? vintageKey(wineId.toString(), vintage) : null;
@@ -153,6 +155,43 @@ async function attachBottleImageUrls(bottles, userId) {
       vintageImageCredit: official ? official.credit : null,
       otherVintageImageUrl: !own && wineId ? (pendingByWine[wineId.toString()] || null) : null,
     };
+  });
+  return attachImageLabels(withUrls);
+}
+
+// Every picture a card may show: the four fields above and the wine's
+// registry image.
+const pictureUrlsOf = (b) => [
+  b.defaultImageUrl, b.pendingImageUrl, b.vintageImageUrl, b.otherVintageImageUrl,
+  b.wineDefinition && typeof b.wineDefinition === 'object' ? b.wineDefinition.image : null,
+].filter((u) => typeof u === 'string' && u.startsWith('/api/uploads/'));
+
+/**
+ * Add `imageLabels` to each bottle: { [pictureUrl]: labelCropUrl } for the
+ * pictures its card may show that have a label crop (BottleImage.label,
+ * services/labelCrop). The card's label view looks up the picture it chose; a
+ * picture without an entry is shown whole. One query for the page; the crop
+ * is cut from a picture the viewer already receives, so it shows nothing new.
+ */
+async function attachImageLabels(bottles) {
+  const urls = [...new Set(bottles.flatMap(pictureUrlsOf))];
+  let labelOf = new Map();
+  if (urls.length) {
+    try {
+      const rows = await BottleImage.find({ processedUrl: { $in: urls }, 'label.url': { $type: 'string' } })
+        .select('processedUrl label.url').lean();
+      labelOf = new Map(rows.filter((r) => r.label && r.label.url).map((r) => [r.processedUrl, r.label.url]));
+    } catch (err) {
+      // A photo nicety must never take the cellar list down.
+      console.error('Label crop lookup failed:', err.message);
+    }
+  }
+  return bottles.map((b) => {
+    const imageLabels = {};
+    for (const url of pictureUrlsOf(b)) {
+      if (labelOf.has(url)) imageLabels[url] = labelOf.get(url);
+    }
+    return { ...b, imageLabels };
   });
 }
 

@@ -64,6 +64,8 @@ describe('buildPreferencesUpdate', () => {
     expect((await buildPreferencesUpdate(UID, { ratingScale: '7' })).error.status).toBe(400);
     expect((await buildPreferencesUpdate(UID, { rackNavigation: 'room' })).update).toEqual({ 'preferences.rackNavigation': 'room' });
     expect((await buildPreferencesUpdate(UID, { rackNavigation: 'nope' })).error.status).toBe(400);
+    expect((await buildPreferencesUpdate(UID, { cardImage: 'label' })).update).toEqual({ 'preferences.cardImage': 'label' });
+    expect((await buildPreferencesUpdate(UID, { cardImage: 'photo' })).error.status).toBe(400);
     expect((await buildPreferencesUpdate(UID, { restockScope: 'cellar' })).update).toEqual({ 'preferences.restockScope': 'cellar' });
     expect((await buildPreferencesUpdate(UID, { restockScope: 'some' })).error.status).toBe(400);
     // The cellar page's sort select, remembered on the account.
