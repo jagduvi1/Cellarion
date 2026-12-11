@@ -1,4 +1,4 @@
-// Tests for the two guard scripts that are ES modules. Node's own runner, so
+// Tests for the guard scripts that are ES modules. Node's own runner, so
 // the CI job that runs them needs no npm ci:
 //
 //   node --test scripts/guards.test.mjs
@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blankTestTitles, pragmas, cssCode, hashCommentCode, difference } from './check-comment-only.mjs';
 import { check, lowered, countLines, CAP } from './check-file-sizes.mjs';
+import { parseRef, isFloating, imageRefs, namesImages, judge, STALE_DAYS, FROZEN_DAYS } from './check-base-images.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let hasEsbuild = true;
@@ -86,4 +87,74 @@ test('file sizes: --update lowers, drops what is gone or back under the cap, and
   assert.deepEqual(needRaise, [{ file: 'grown.js', limit: CAP + 200, lines: CAP + 300 }]);
   assert.equal(countLines('a\nb\n'), 2);
   assert.equal(countLines('a\r\nb'), 2);
+});
+
+test('base images: a reference splits into registry, repository, tag and digest', () => {
+  const sha = `sha256:${'a'.repeat(64)}`;
+  assert.deepEqual(parseRef('mongo:7'), { ref: 'mongo:7', host: 'registry-1.docker.io', repo: 'library/mongo', tag: '7', digest: null });
+  assert.deepEqual(parseRef(`nginx/nginx-unprivileged:alpine@${sha}`),
+    { ref: `nginx/nginx-unprivileged:alpine@${sha}`, host: 'registry-1.docker.io', repo: 'nginx/nginx-unprivileged', tag: 'alpine', digest: sha });
+  assert.deepEqual(parseRef('ghcr.io/owner/app:1.2.3'), { ref: 'ghcr.io/owner/app:1.2.3', host: 'ghcr.io', repo: 'owner/app', tag: '1.2.3', digest: null });
+  // A port in the host is not a tag, no tag means `latest`, and a bare digest names no tag.
+  assert.equal(parseRef('localhost:5000/app').host, 'localhost:5000');
+  assert.equal(parseRef('localhost:5000/app').tag, 'latest');
+  assert.equal(parseRef(`alpine@${sha}`).tag, null);
+});
+
+test('base images: a tag that names one release stays put, any other floats', () => {
+  for (const tag of ['v1.59.0', '3.5.1', '1.31.11-alpine']) assert.equal(isFloating(tag), false, tag);
+  for (const tag of ['alpine', '7', '24-alpine', '3.14-slim', 'latest', 'postgresql-latest']) assert.equal(isFloating(tag), true, tag);
+});
+
+test('base images: a Dockerfile gives its FROM images, a compose file or workflow its image values', () => {
+  const dockerfile = [
+    'FROM node:24-alpine@sha256:abc AS builder',
+    'ARG BASE=alpine',
+    'FROM --platform=$BUILDPLATFORM golang:1.25 AS tools',
+    'FROM ${BASE}',
+    'from builder as again',
+    'FROM scratch',
+    'FROM nginx/nginx-unprivileged:alpine',
+  ].join('\n');
+  assert.deepEqual(imageRefs('frontend/Dockerfile', dockerfile), ['node:24-alpine@sha256:abc', 'golang:1.25', 'nginx/nginx-unprivileged:alpine']);
+  const compose = [
+    'services:',
+    '  mongo:',
+    '    image: mongo:7@sha256:abc   # pinned',
+    '  app:',
+    '    image: "ghcr.io/owner/app:${TAG:-latest}"',
+    '  search:',
+    "    image: 'getmeili/meilisearch:v1.59.0'",
+    '      - image: mongo:7@sha256:abc',
+  ].join('\n');
+  assert.deepEqual(imageRefs('docker-compose.yml', compose), ['mongo:7@sha256:abc', 'getmeili/meilisearch:v1.59.0']);
+  for (const path of ['backend/Dockerfile', 'rembg/Dockerfile.gpu', 'docker-compose.yml', 'docker-compose.override.yaml', '.github/workflows/ci.yml']) {
+    assert.equal(namesImages(path), true, path);
+  }
+  for (const path of ['README.md', 'backend/src/Dockerfile.test.js.snap', '.github/dependabot.yml', 'docs/workflows/ci.yml']) {
+    assert.equal(namesImages(path), false, path);
+  }
+});
+
+test('base images: a pin left behind, a tag that stands still and a tag that is gone are findings', () => {
+  const now = new Date('2026-06-30T12:00:00Z');
+  const daysAgo = (n) => new Date(now - n * 24 * 60 * 60 * 1000).toISOString();
+  const pin = { digest: 'sha256:old', tag: 'alpine' };
+  const fresh = { digest: 'sha256:new', created: daysAgo(STALE_DAYS - 1) };
+  // A newer image a day or two old is Dependabot's to offer; after that it is a finding.
+  assert.deepEqual(judge(pin, fresh, fresh, now), []);
+  const waiting = { digest: 'sha256:new', created: daysAgo(STALE_DAYS) };
+  assert.deepEqual(judge(pin, waiting, waiting, now), [{ kind: 'stale', days: STALE_DAYS }]);
+  // The pin IS what the tag points at, and nothing newer ever came.
+  const still = { digest: 'sha256:old', created: daysAgo(FROZEN_DAYS) };
+  assert.deepEqual(judge(pin, still, still, now), [{ kind: 'frozen', days: FROZEN_DAYS }]);
+  assert.deepEqual(judge(pin, { ...still, created: daysAgo(FROZEN_DAYS - 1) }, { created: daysAgo(FROZEN_DAYS - 1) }, now), []);
+  // An exact version is old by nature: its repository's `latest` decides, and none means no verdict.
+  const exact = { digest: 'sha256:old', tag: 'v1.59.0' };
+  assert.deepEqual(judge(exact, still, { created: daysAgo(2) }, now), []);
+  assert.deepEqual(judge(exact, still, null, now), []);
+  assert.deepEqual(judge(exact, still, { created: daysAgo(FROZEN_DAYS + 5) }, now), [{ kind: 'frozen', days: FROZEN_DAYS + 5 }]);
+  // No digest to compare (a workflow's `mongo:7`): only the standing-still rule applies.
+  assert.deepEqual(judge({ digest: null, tag: '7' }, waiting, waiting, now), []);
+  assert.deepEqual(judge(pin, null, null, now), [{ kind: 'gone' }]);
 });
