@@ -13,7 +13,7 @@ process.env.JWT_SECRET = 'test-secret';
 
 jest.mock('../services/bottleSearch', () => ({ searchBottles: jest.fn(), bottleFacets: jest.fn() }));
 jest.mock('../services/openBottleList', () => ({ listOpenBottles: jest.fn() }));
-jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/rackOps', () => ({ createCellar: jest.fn() }));
 jest.mock('../services/notifications', () => ({ createNotification: jest.fn() }));
 jest.mock('../services/cellarTransfer', () => ({ transferCellarOwnership: jest.fn() }));
