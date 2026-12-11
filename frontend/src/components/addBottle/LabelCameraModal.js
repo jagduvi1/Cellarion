@@ -1,4 +1,6 @@
 import CameraFocusRing from '../CameraFocusRing';
+import Icon from '../Icon';
+import { X } from 'lucide-react';
 
 /**
  * The camera view for scanning a label or a barcode: the live picture, the
@@ -41,7 +43,7 @@ export default function LabelCameraModal({
                       </p>
                     </div>
                     <div className="camera-controls">
-                      <button type="button" className="camera-btn camera-btn-close" onClick={closeCamera} aria-label={t('addBottle.closeCamera', 'Close camera')}>✕</button>
+                      <button type="button" className="camera-btn camera-btn-close" onClick={closeCamera} aria-label={t('addBottle.closeCamera', 'Close camera')}><Icon icon={X} size={20} /></button>
                       {/* No shutter in barcode-only mode: nothing is photographed. */}
                       {!barcodeMode && (
                         <button type="button" className="camera-btn camera-btn-capture" onClick={captureLabelPhoto} aria-label={t('addBottle.scanLabel', 'Scan label')}>
