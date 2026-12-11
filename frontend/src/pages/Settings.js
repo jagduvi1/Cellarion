@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation, Trans } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { chooseLanguage } from '../i18n';
 import useVersion from '../hooks/useVersion';
 import { updateProfile } from '../api/profiles';
 import { changePassword } from '../api/auth';
