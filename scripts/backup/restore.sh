@@ -46,6 +46,8 @@ export RESTIC_REPOSITORY RESTIC_PASSWORD
 MONGO_CONTAINER="${MONGO_CONTAINER:-cellarion-mongo}"
 BACKEND_CONTAINER="${BACKEND_CONTAINER:-cellarion-backend}"
 MONGO_DB="${MONGO_DB:-winecellar}"
+# shellcheck source=scripts/backup/mongo-login.sh
+source "$SCRIPT_DIR/mongo-login.sh"
 UMAMI_DB_CONTAINER="${UMAMI_DB_CONTAINER:-}"
 SNAPSHOT="${1:-latest}"
 
@@ -91,7 +93,7 @@ if [ -f "$MANIFEST" ]; then
 fi
 
 echo "[restore] restoring MongoDB (drop + reload)…"
-docker exec -i "$MONGO_CONTAINER" mongorestore --archive --gzip --drop < "$ARCHIVE"
+mongo_tool mongorestore --archive --gzip --drop < "$ARCHIVE"
 
 if [ -d "$UPLOADS_DIR" ] && [ -n "$(ls -A "$UPLOADS_DIR" 2>/dev/null)" ]; then
   echo "[restore] restoring uploaded images…"

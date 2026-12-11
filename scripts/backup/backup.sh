@@ -36,6 +36,8 @@ export RESTIC_REPOSITORY RESTIC_PASSWORD
 MONGO_CONTAINER="${MONGO_CONTAINER:-cellarion-mongo}"
 BACKEND_CONTAINER="${BACKEND_CONTAINER:-cellarion-backend}"
 MONGO_DB="${MONGO_DB:-winecellar}"
+# shellcheck source=scripts/backup/mongo-login.sh
+source "$SCRIPT_DIR/mongo-login.sh"
 KEEP_DAILY="${KEEP_DAILY:-7}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 KEEP_MONTHLY="${KEEP_MONTHLY:-6}"
@@ -73,9 +75,10 @@ ping_fail() {
 # health (the app reads this; it never touches the repo). Scalars only. Needs jq.
 #
 # The document is built with `jq` (which safely JSON-encodes every value) and
-# handed to mongosh as DATA through an env var. The --eval script below is a
-# CONSTANT string with no shell expansion, so no value is ever concatenated into
-# a command — there is no shell/command-injection surface.
+# handed to mongosh as DATA through an env var. The --eval script below is two
+# CONSTANT strings (the login line from mongo-login.sh, then the write) with no
+# value expanded into them, so nothing is ever concatenated into a command —
+# there is no shell/command-injection surface.
 record_status() {
   local status="$1" err="${2:-}" now count latest size doc
   now="$(date -Is)"
@@ -99,8 +102,8 @@ record_status() {
       error:($error[0:300])}' 2>/dev/null)" \
     || { log "warning: could not build status document (is jq installed?)"; return 0; }
 
-  STATUS_JSON="$doc" docker exec -i -e STATUS_JSON "$MONGO_CONTAINER" \
-    mongosh "$MONGO_DB" --quiet --eval '
+  STATUS_JSON="$doc" docker exec -i -e STATUS_JSON "${MONGO_LOGIN_ENV[@]}" "$MONGO_CONTAINER" \
+    mongosh "$MONGO_DB" --quiet --eval "$MONGO_SHELL_LOGIN_JS"'
       const s = JSON.parse(process.env.STATUS_JSON);
       s._id = "latest";
       s.lastRunAt = s.lastRunAt ? new Date(s.lastRunAt) : new Date();
@@ -121,7 +124,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 log "dumping MongoDB '$MONGO_DB' from $MONGO_CONTAINER…"
 mkdir -p "$STAGE/mongo" "$STAGE/uploads"
-docker exec "$MONGO_CONTAINER" mongodump --db "$MONGO_DB" --archive --gzip > "$STAGE/mongo/$MONGO_DB.archive.gz"
+mongo_tool mongodump --db "$MONGO_DB" --archive --gzip > "$STAGE/mongo/$MONGO_DB.archive.gz"
 
 log "copying uploaded images from $BACKEND_CONTAINER:/app/uploads…"
 # Copy as plain files (not a single tarball) so restic deduplicates unchanged
