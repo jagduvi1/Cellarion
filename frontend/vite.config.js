@@ -26,7 +26,10 @@ export default defineConfig({
   ],
   server: {
     port: 3000,
-    host: true,
+    // Vite's default host: the dev server answers this machine only. A dev
+    // server is not built to face a network, and the machine running it holds
+    // the developer's keys. To open the app from a phone, or when Vite runs
+    // inside a container, ask for it each time: `npm start -- --host`.
     proxy: {
       // Bare-metal dev: the backend publishes localhost:5000 (also via the
       // compose override). Override with BACKEND_PROXY when the backend runs
