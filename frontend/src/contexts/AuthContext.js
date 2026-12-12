@@ -191,6 +191,14 @@ export const AuthProvider = ({ children }) => {
     if (preferred && findLanguage(preferred)) {
       chooseLanguage(preferred);
     }
+    // The account's display theme (preferences.theme) is applied at sign-in the
+    // same way as the language, so one choice follows the member across devices.
+    // Unset means per-device: the local choice stays. ThemeProvider persists the
+    // local copy, so the next open paints the right theme straight away.
+    const accountTheme = userData?.preferences?.theme;
+    if (accountTheme) {
+      window.dispatchEvent(new CustomEvent('cellarion:theme-sync', { detail: accountTheme }));
+    }
   };
 
   // ------------------------------------------------------------------

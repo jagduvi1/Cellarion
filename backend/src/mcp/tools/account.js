@@ -31,7 +31,7 @@ const RETRY_NOTE = (readBack) =>
 const {
   updatePreferences, updateProfile, createSupportTicket, replyToTicket, closeTicket, createWineRequest,
   ALLOWED_CURRENCIES, LANGUAGE_TAG, LANGUAGE_TAG_MAX, ALLOWED_RATING_SCALES,
-  ALLOWED_RACK_NAV, ALLOWED_CARD_IMAGE, ALLOWED_RESTOCK_SCOPE, ALLOWED_CELLAR_SORTS, ALLOWED_VISIBILITY, SUPPORT_CATEGORIES,
+  ALLOWED_RACK_NAV, ALLOWED_CARD_IMAGE, ALLOWED_RESTOCK_SCOPE, ALLOWED_CELLAR_SORTS, ALLOWED_VISIBILITY, SUPPORT_CATEGORIES, ALLOWED_THEMES,
   TICKET_REPLY_CAP,
 } = require('../../services/accountOps');
 
@@ -42,6 +42,7 @@ function prefsView(user) {
   return {
     currency: p.currency || 'USD',
     language: p.language || 'en',
+    theme: ALLOWED_THEMES.includes(p.theme) ? p.theme : null,
     rating_scale: p.ratingScale || '5',
     // How the user reads temperatures; every temperature this server answers
     // is in °C, so convert the sentence when this says F.
@@ -116,6 +117,7 @@ registerTool({
   title: 'Update account preferences',
   description:
     `Changes one or more settings; send only the fields to change. currency (a 3-letter code from ${ALLOWED_CURRENCIES.slice(0, 6).join('/')}…), ` +
+    `theme (light/dark/system — the display theme synced to the account, applied at sign-in; null means each device keeps its own), ` +
     `language (a language tag such as en/sv/fr — the interface falls back to English wherever that language ` +
     `is not translated yet), rating_scale (${ALLOWED_RATING_SCALES.join('/')}), rack_navigation ` +
     `(${ALLOWED_RACK_NAV.join('/')}), card_image (${ALLOWED_CARD_IMAGE.join('/')}: what bottle cards show — the whole ` +
@@ -127,6 +129,8 @@ registerTool({
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     currency: z.string().length(3).optional(),
+    theme: z.enum(ALLOWED_THEMES).nullable().optional()
+      .describe('Display theme synced to the account: light, dark, or system (follows the OS). null = per-device choice.'),
     language: z.string().max(LANGUAGE_TAG_MAX).regex(LANGUAGE_TAG).optional(),
     rating_scale: z.enum(['5', '20', '100']).optional(),
     temperature_unit: z.enum(['C', 'F']).optional()
@@ -143,6 +147,7 @@ registerTool({
     // shared REST contract). Only forward keys the caller actually sent.
     const body = {};
     if (args.currency !== undefined) body.currency = args.currency;
+    if (args.theme !== undefined) body.theme = args.theme;
     if (args.language !== undefined) body.language = args.language;
     if (args.rating_scale !== undefined) body.ratingScale = args.rating_scale;
     if (args.temperature_unit !== undefined) body.temperatureUnit = args.temperature_unit;
