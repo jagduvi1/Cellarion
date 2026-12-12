@@ -5830,8 +5830,6 @@
       "whereIShop": "Wo ich einkaufe (und was es mich kostet)",
       "giftedVsDrunk": "Wie Flaschen den Keller verlassen (getrunken, verschenkt, verkauft)"
     },
-    "beta": "Beta",
-    "betaHint": "Das Dashboard ist neu und noch nicht ganz ausgereift. Wenn eine Zahl falsch aussieht oder etwas nicht richtig funktioniert, sag uns bitte über den Support Bescheid — das hilft mehr, als du denkst.",
     "dashboardTitle": "Dashboard",
     "tabs": {
       "boards": "Dashboards",

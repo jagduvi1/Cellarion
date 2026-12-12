@@ -2,6 +2,7 @@
 //   GET  /api/bottles/trash          POST /api/bottles/trash/restore
 //   POST /api/bottles/bulk-move      POST /api/bottles/bulk-delete
 //   POST /api/bottles/bulk           POST /api/bottles/bulk-add (API tokens)
+//   POST /api/bottles/bulk-edit
 // Mounted by routes/bottles.js after its requireAuth and idempotency
 // middleware, so every handler here runs behind both.
 
@@ -482,6 +483,95 @@ router.post('/bulk', async (req, res) => {
     res.status(500).json({ error: 'Failed to apply the change to the bottles' });
   }
 });
+
+// POST /api/bottles/bulk-edit — a DIFFERENT value per bottle, many bottles in
+// one request: the analytics table's edit mode (components/AnalyticsTableEdit),
+// where a member types a price or a vintage into one cell after another. One
+// request carries every change waiting to be saved, so filling in a page of
+// prices costs a few requests of the member's write budget, not one per cell.
+// Each bottle goes through the single PUT's services/bottleOps.updateBottleFields
+// (validation, vintage re-embed, priceSetAt, the per-bottle audit row), and
+// access is the PUT's rule: editor+ on the bottle's cellar.
+// Unlike POST /bulk, a refused value belongs to THAT bottle (one typo among
+// many prices), so it comes back as a skip with its message and the other
+// bottles are still saved. MCP twin: none — update_bottle edits one bottle.
+// Body:     { edits: [{ id, fields: { vintage?, price?, currency? } }] } (1..BULK_MAX)
+// Response: { saved: [{ id, vintage, price, currency }], skipped: [{ id, reason, error? }] }
+const BULK_EDIT_FIELDS = ['vintage', 'price', 'currency'];
+
+// A price as the edit stores it: null clears it; otherwise a number ≥ 0.
+// Returns { ok, value } | { ok: false }.
+function parseEditPrice(raw) {
+  if (raw === null || raw === '') return { ok: true, value: null };
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() ? Number(raw) : NaN);
+  return Number.isFinite(n) && n >= 0 ? { ok: true, value: n } : { ok: false };
+}
+
+router.post('/bulk-edit', asyncHandler(async (req, res) => {
+  const { edits } = req.body || {};
+  if (!Array.isArray(edits) || edits.length === 0 || edits.length > BULK_MAX) {
+    return res.status(400).json({ error: `edits must be a list of 1 to ${BULK_MAX} changes` });
+  }
+  if (!edits.every((e) => e && typeof e === 'object' && typeof e.id === 'string'
+      && e.fields && typeof e.fields === 'object' && !Array.isArray(e.fields))) {
+    return res.status(400).json({ error: 'Each change must be { id, fields }' });
+  }
+  // Two changes to one bottle are merged in order: the later value wins.
+  const fieldsById = new Map();
+  for (const e of edits) {
+    const merged = fieldsById.get(e.id) || {};
+    for (const k of BULK_EDIT_FIELDS) if (e.fields[k] !== undefined) merged[k] = e.fields[k];
+    fieldsById.set(e.id, merged);
+  }
+
+  const resolved = await resolveBulkBottles(req, [...fieldsById.keys()], 'editor');
+  if (resolved.error) return res.status(resolved.error.status).json({ error: resolved.error.message });
+
+  const saved = [];
+  const skipped = [];
+  const perCellar = new Map(); // cellar id → { cellar, requested, done, fields }
+  for (const item of resolved.items) {
+    if (item.reason) { skipped.push({ id: item.id, reason: item.reason }); continue; }
+    const { id, bottle, cellar } = item;
+    const fields = { ...fieldsById.get(id) };
+    const tally = perCellar.get(String(cellar._id)) || { cellar, requested: 0, done: 0, fields: new Set() };
+    perCellar.set(String(cellar._id), tally);
+    tally.requested += 1;
+    if (Object.keys(fields).length === 0) {
+      skipped.push({ id, reason: 'invalid', error: `Nothing to change: send one of ${BULK_EDIT_FIELDS.join(', ')}` });
+      continue;
+    }
+    if (fields.price !== undefined) {
+      const p = parseEditPrice(fields.price);
+      if (!p.ok) { skipped.push({ id, reason: 'invalid', error: 'Price must be a number, 0 or more' }); continue; }
+      fields.price = p.value;
+    }
+    if (fields.currency !== undefined && fields.currency !== null && typeof fields.currency !== 'string') {
+      skipped.push({ id, reason: 'invalid', error: 'Invalid currency' });
+      continue;
+    }
+    const result = await updateBottleFields(bottle, fields, req);
+    if (result.error) {
+      const reason = result.error.status === 400 ? 'invalid' : result.error.status === 409 ? 'conflict' : 'error';
+      skipped.push({ id, reason, error: result.error.message });
+      continue;
+    }
+    tally.done += 1;
+    for (const k of Object.keys(fields)) tally.fields.add(k);
+    saved.push({ id, vintage: bottle.vintage ?? null, price: bottle.price ?? null, currency: bottle.currency || null });
+  }
+
+  // One summary row per cellar on top of the per-bottle update rows: the
+  // same action and detail as a bulk "Purchase details", so the cellar's
+  // activity page shows it the same way.
+  for (const { cellar, requested, done, fields } of perCellar.values()) {
+    logAudit(req, 'bottle.bulk_update',
+      { type: 'cellar', id: cellar._id, cellarId: cellar._id },
+      { requested, done, skipped: requested - done, fields: [...fields] });
+  }
+
+  res.json({ saved, skipped });
+}));
 
 // POST /api/bottles/bulk-add — a program adds up to BULK_ADD_MAX bottles to
 // one cellar in one call: the documented addBottles operation

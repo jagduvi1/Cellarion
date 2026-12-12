@@ -6,6 +6,7 @@ import { listCellars } from '../api/cellars';
 import { csvEscape } from '../utils/importReport';
 import downloadBlob from '../utils/downloadBlob';
 import AnalyticsCharts from './AnalyticsCharts';
+import { EDITABLE_COLUMNS, columnsForEditing, useTableEdits, EditableCell, EditStatus } from './AnalyticsTableEdit';
 import { ANALYTICS_PRESETS } from '../utils/analyticsPresets';
 import { humanMeasureLabel } from '../utils/analyticsLabels';
 import {
@@ -15,11 +16,12 @@ import {
   listDashboards, createDashboard, updateDashboard,
   listViews, saveView, updateView, deleteView, starPreset,
 } from '../api/analytics';
+import { useFeature } from '../utils/featureFlags';
 import './AnalyticsTable.css';
 import { DOT } from '../utils/dot';
 
 /**
- * The self-service analytics table — a third view mode on the cellar page.
+ * The self-service analytics table — the Table tab of the Dashboard page.
  * Columns come from the field catalogue (including the user's own typed
  * personal keys and the public registry vocabulary), filters and sorting run
  * server-side through /api/analytics/query, and the CSV export is exactly the
@@ -142,6 +144,14 @@ export default function AnalyticsTable({ cellarId }) {
   const [pinDash, setPinDash] = useState('');
   const [pinBoardName, setPinBoardName] = useState('');
   const queryRef = useRef(0);
+  // Edit mode (components/AnalyticsTableEdit): Vintage, Price and Currency
+  // typed in place. Leaving it reloads the rows (reloadKey), which stay put
+  // while it is on.
+  // The Edit button is behind the 'tableEdit' flag (config/featureFlags).
+  const canEdit = useFeature('tableEdit');
+  const [editing, setEditing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const edit = useTableEdits({ apiFetch, t, preferredCurrency: user?.preferences?.currency || '' });
 
   const byKey = useMemo(() => new Map(catalogue.map((f) => [f.key, f])), [catalogue]);
   const domains = useMemo(() => {
@@ -217,7 +227,8 @@ export default function AnalyticsTable({ cellarId }) {
     setError(null);
     (async () => {
       try {
-        const res = await runAnalyticsQuery(apiFetch, { ...query, ratingScale });
+        const sent = editing && query.mode !== 'grouped' ? { ...query, columns: columnsForEditing(query.columns) } : query;
+        const res = await runAnalyticsQuery(apiFetch, { ...sent, ratingScale });
         if (!live || seq !== queryRef.current) return;
         const body = await res.json();
         if (!res.ok) { setError(body.error || 'Query failed'); setData(null); }
@@ -229,7 +240,16 @@ export default function AnalyticsTable({ cellarId }) {
       }
     })();
     return () => { live = false; };
-  }, [apiFetch, query, ratingScale, t]);
+  }, [apiFetch, query, ratingScale, t, editing, reloadKey]);
+
+  // Leaving edit mode saves what is waiting first; it stays on while
+  // something could not be saved (the status line says why).
+  const stopEditing = async () => {
+    if (!(await edit.finish())) return false;
+    setEditing(false);
+    setReloadKey((k) => k + 1);
+    return true;
+  };
 
   const toggleColumn = (key) => {
     setColumns((prev) => {
@@ -454,15 +474,13 @@ export default function AnalyticsTable({ cellarId }) {
 
   const scopeNames = data?.scope?.cellars?.map((c) => c.name) || [];
   const shownColumns = columns.filter((k) => byKey.has(k));
+  const editableShown = shownColumns.filter((k) => EDITABLE_COLUMNS[k]);
 
   return (
     <div className="analytics-table">
       {/* Scope pill + toolbar — the scope is ALWAYS visible */}
       <div className="at-toolbar">
         <div className="at-scope">
-          <span className="at-beta" title={t('analytics.betaHint', 'Analytics is new and still settling in. If a number looks wrong or something misbehaves, please tell us via Support — it helps more than you would think.')}>
-            {t('analytics.beta', 'Beta')}
-          </span>
           <button className="at-chip" onClick={() => setScopeOpen((o) => !o)} aria-expanded={scopeOpen}>
             {t(`analytics.scope.${bottleScope}`, bottleScope === 'active' ? 'Active bottles' : bottleScope === 'consumed' ? 'Consumed bottles' : 'All bottles')}
             {DOT}
@@ -564,7 +582,10 @@ export default function AnalyticsTable({ cellarId }) {
           <button className="at-chip" onClick={saveCurrentView}>{t('analytics.saveView', 'Save view')}</button>
           <button
             className={`at-chip ${grouping.on ? 'at-apply' : ''}`}
-            onClick={() => { setGrouping((g) => { if (!g.on && chartType === 'table') setChartType('bar'); return { ...g, on: !g.on }; }); }}
+            onClick={async () => {
+              if (editing && !(await stopEditing())) return;
+              setGrouping((g) => { if (!g.on && chartType === 'table') setChartType('bar'); return { ...g, on: !g.on }; });
+            }}
             aria-pressed={grouping.on}
           >
             {t('analytics.summarize', 'Summarize')}
@@ -572,6 +593,15 @@ export default function AnalyticsTable({ cellarId }) {
           {!grouping.on && (
             <button className="at-chip" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen}>
               {t('analytics.columns', 'Columns')} ({shownColumns.length})
+            </button>
+          )}
+          {!grouping.on && (canEdit || editing) && (
+            <button
+              className={`at-chip ${editing ? 'at-apply' : ''}`}
+              onClick={() => (editing ? stopEditing() : setEditing(true))}
+              aria-pressed={editing}
+            >
+              {editing ? t('analytics.edit.done', 'Done editing') : t('analytics.edit.start', 'Edit')}
             </button>
           )}
           <button className="at-chip" onClick={exportCsv} disabled={exporting || !data}>
@@ -825,8 +855,11 @@ export default function AnalyticsTable({ cellarId }) {
         </>
       ) : (
         <>
+          {editing && (
+            <EditStatus summary={edit.summary} hasEditableColumn={editableShown.length > 0} t={t} />
+          )}
           <div className="at-scroll">
-            <table>
+            <table className={editing ? 'at-editing' : undefined}>
               <thead>
                 <tr>
                   {shownColumns.map((k) => {
@@ -847,10 +880,17 @@ export default function AnalyticsTable({ cellarId }) {
                 </tr>
               </thead>
               <tbody>
-                {(data?.rows || []).map((r) => (
+                {(data?.rows || []).map((r, rowIndex) => (
                   <tr key={r.id}>
                     {shownColumns.map((k) => (
-                      <td key={k} data-label={byKey.get(k)?.label}>{formatValue(r.values[k], byKey.get(k), data.ratingScale)}</td>
+                      <td key={k} data-label={byKey.get(k)?.label}>
+                        {editing && EDITABLE_COLUMNS[k] ? (
+                          <EditableCell
+                            edit={edit} row={r} col={k} rowIndex={rowIndex}
+                            colIndex={editableShown.indexOf(k)} label={byKey.get(k)?.label || k} t={t}
+                          />
+                        ) : formatValue(r.values[k], byKey.get(k), data.ratingScale)}
+                      </td>
                     ))}
                   </tr>
                 ))}

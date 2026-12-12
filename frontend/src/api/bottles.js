@@ -160,6 +160,17 @@ export const bulkUpdateBottles = (apiFetch, bottleIds, fields) =>
     body: JSON.stringify({ action: 'update', bottleIds, fields }),
   });
 
+// A DIFFERENT value per bottle, many bottles in one request
+// (POST /api/bottles/bulk-edit): the analytics table's edit mode.
+// `edits` = [{ id, fields: { vintage?, price?, currency? } }]; the answer is
+// { saved: [{ id, vintage, price, currency }], skipped: [{ id, reason, error? }] }.
+export const bulkEditBottles = (apiFetch, edits) =>
+  apiFetch('/api/bottles/bulk-edit', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ edits }),
+  });
+
 // Mark MANY bottles consumed with one reason and one date (action 'consume').
 // Reserved ("spoken for") bottles come back in `skipped` as 'reserved' unless
 // includeReserved is set.
