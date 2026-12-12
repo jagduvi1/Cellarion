@@ -7,7 +7,7 @@ import { listDashboards, createDashboard, updateDashboard, deleteDashboard, runA
 import AnalyticsCharts from '../components/AnalyticsCharts';
 import { humanMeasureLabel } from '../utils/analyticsLabels';
 import { isRatingField, ratingMeasureField, viewerRatingScale, formatRatingCell } from '../utils/analyticsRatings';
-// Shares .at-chip / .at-beta with the analytics table so the two surfaces
+// Shares .at-chip with the analytics table so the two surfaces
 // stay visually one feature.
 import '../components/AnalyticsTable.css';
 import './AnalyticsDashboard.css';
@@ -324,9 +324,6 @@ export default function AnalyticsDashboard() {
           ) : (
             t('analytics.dashboardTitle', 'Dashboard')
           )}
-          <span className="at-beta" title={t('analytics.betaHint', 'Analytics is new and still settling in. If a number looks wrong or something misbehaves, please tell us via Support — it helps more than you would think.')}>
-            {t('analytics.beta', 'Beta')}
-          </span>
         </h1>
         <div className="dash-head-actions">
           {saveState === 'saving' && <span className="dash-save-note">{t('analytics.saving', 'Saving…')}</span>}

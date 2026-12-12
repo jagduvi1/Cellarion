@@ -31,6 +31,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.yearInWine.description', 'Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.'),
         where: t('earlyAccess.features.yearInWine.where', 'At the top of the Statistics page.'),
       };
+    case 'tableEdit':
+      return {
+        name: t('earlyAccess.features.tableEdit.name', 'Edit prices and vintages in the table'),
+        description: t('earlyAccess.features.tableEdit.description', 'Fill in prices and fix vintages for many bottles at once, like in a spreadsheet: type, press Enter to go down the column or Tab to go along the row. Changes save on their own.'),
+        where: t('earlyAccess.features.tableEdit.where', 'On the Dashboard, in the Table tab: the Edit button.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

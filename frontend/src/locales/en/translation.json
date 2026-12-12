@@ -6372,6 +6372,26 @@
     "prev": "‹ Previous",
     "next": "Next ›",
     "pageInfo": "{{from}}–{{to}} of {{total}}",
+    "edit": {
+      "start": "Edit",
+      "done": "Done editing",
+      "hint": "Tab moves along the row, Enter moves down, Esc takes back a cell. Changes save on their own.",
+      "noColumns": "Add the Vintage, Price or Currency column to edit it here.",
+      "cellLabel": "{{column}}, row {{row}}",
+      "badPrice": "Type a price, like 249 or 249.50",
+      "badVintage": "Type a year, NV or Unknown",
+      "badCurrency": "Pick a currency",
+      "notAllowed": "You can't change this bottle",
+      "notSaved": "Not saved",
+      "retrying": "Could not reach the server. Your changes are kept and will be saved when it answers.",
+      "waiting_one": "{{count}} change waiting to be saved…",
+      "waiting_other": "{{count}} changes waiting to be saved…",
+      "refused_one": "{{count}} change could not be saved: see the cell marked in red.",
+      "refused_other": "{{count}} changes could not be saved: see the cells marked in red.",
+      "allSaved": "All changes saved.",
+      "dropRefused_one": "{{count}} change could not be saved. Leave edit mode without it?",
+      "dropRefused_other": "{{count}} changes could not be saved. Leave edit mode without them?"
+    },
     "scope": {
       "active": "Active bottles",
       "consumed": "Bottles taken out",
@@ -6428,8 +6448,6 @@
       "whereIShop": "Where I shop (and what it costs me)",
       "giftedVsDrunk": "How bottles leave (drunk, gifted, sold)"
     },
-    "beta": "Beta",
-    "betaHint": "The dashboard is new and still settling in. If a number looks wrong or something misbehaves, please tell us via Support — it helps more than you would think.",
     "dashboardTitle": "Dashboard",
     "tabs": {
       "boards": "Boards",
@@ -6700,6 +6718,11 @@
         "name": "Your year in wine",
         "description": "Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.",
         "where": "At the top of the Statistics page."
+      },
+      "tableEdit": {
+        "name": "Edit prices and vintages in the table",
+        "description": "Fill in prices and fix vintages for many bottles at once, like in a spreadsheet: type, press Enter to go down the column or Tab to go along the row. Changes save on their own.",
+        "where": "On the Dashboard, in the Table tab: the Edit button."
       }
     }
   },

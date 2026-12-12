@@ -78,6 +78,17 @@ const FEATURES = Object.freeze([
     defaultState: 'off',
     since: '2026-12-08',
   }),
+  // Editing in the analytics table: Vintage, Price and Currency typed in
+  // place, spreadsheet style (components/AnalyticsTableEdit), saved in
+  // batches through POST /api/bottles/bulk-edit. The endpoint answers for
+  // everyone and saves into the bottle's own fields; the flag only decides
+  // who sees the table's Edit button.
+  Object.freeze({
+    key: 'tableEdit',
+    title: 'Edit prices and vintages in the table',
+    defaultState: 'beta',
+    since: '2026-12-12',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));
