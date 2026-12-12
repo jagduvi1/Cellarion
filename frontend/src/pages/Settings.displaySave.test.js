@@ -17,6 +17,8 @@ const updatePreferences = vi.fn(() => Promise.resolve({ success: true }));
 const USER = { id: 'u1', username: 'anna', email: 'anna@example.com', plan: 'free', preferences: { language: 'de', currency: 'EUR' } };
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: USER, apiFetch, setUser: vi.fn(), updatePreferences }) }));
 vi.mock('../hooks/useVersion', () => ({ default: () => null }));
+const setTheme = vi.fn();
+vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', setTheme }) }));
 // The page's other sections load their own data; none of them is under test.
 vi.mock('../components/ApiTokensSection', () => ({ default: () => null }));
 vi.mock('../components/LanguagePicker', () => ({ default: () => null }));
@@ -42,6 +44,16 @@ test('a saved display preference switches the language and says Saved', async ()
   await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ currency: 'EUR', language: 'de' })));
   expect(await screen.findByText('settings.savedMsg')).toBeInTheDocument();
   expect(chooseLanguage).toHaveBeenCalledWith('de');
+});
+
+test('picking System in the theme select saves it to the account and applies it locally', async () => {
+  const { container } = render(<MemoryRouter><Settings /></MemoryRouter>);
+  fireEvent.change(container.querySelector('#theme-select'), { target: { value: 'system' } });
+  fireEvent.submit(container.querySelector('#theme-select').closest('form'));
+
+  await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ theme: 'system' })));
+  expect(setTheme).toHaveBeenCalledWith('system');
+  expect(await screen.findByText('settings.savedMsg')).toBeInTheDocument();
 });
 
 test('a save the server refuses keeps the language and says why', async () => {
