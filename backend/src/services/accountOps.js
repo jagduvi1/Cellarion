@@ -40,6 +40,7 @@ const ALLOWED_RATING_SCALES = ['5', '20', '100'];
 const ALLOWED_TEMPERATURE_UNITS = ['C', 'F'];
 const ALLOWED_RACK_NAV = ['auto', 'room', 'rack'];
 const ALLOWED_CARD_IMAGE = ['bottle', 'label'];
+const ALLOWED_THEMES = ['light', 'dark', 'system'];
 const ALLOWED_RESTOCK_SCOPE = ['all', 'cellar'];
 const ALLOWED_VISIBILITY = ['public', 'private'];
 const { SUPPORT_CATEGORIES, CELLAR_SORTS, COLLAPSIBLE_BLOCKS } = require('../config/constants');
@@ -55,7 +56,7 @@ const err = (status, message) => ({ status, message });
  * the user. Returns { update } or { error }.
  */
 async function buildPreferencesUpdate(userId, body = {}) {
-  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit } = body;
+  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit, theme } = body;
   const update = {};
 
   if (temperatureUnit !== undefined) {
@@ -118,6 +119,16 @@ async function buildPreferencesUpdate(userId, body = {}) {
       return { error: err(400, 'Invalid language. Expected a language tag such as en, sv or fr.') };
     }
     update['preferences.language'] = language;
+  }
+
+  // Display theme, synced to the account so it follows the member across
+  // devices. No default: unset means each device keeps its own local choice
+  // until the member picks one while signed in.
+  if (theme !== undefined) {
+    if (!ALLOWED_THEMES.includes(theme)) {
+      return { error: err(400, `Invalid theme. Allowed: ${ALLOWED_THEMES.join(', ')}`) };
+    }
+    update['preferences.theme'] = theme;
   }
 
   if (ratingScale !== undefined) {
@@ -543,6 +554,7 @@ module.exports = {
   ALLOWED_RATING_SCALES,
   ALLOWED_RACK_NAV,
   ALLOWED_CARD_IMAGE,
+  ALLOWED_THEMES,
   ALLOWED_RESTOCK_SCOPE,
   ALLOWED_CELLAR_SORTS,
   ALLOWED_VISIBILITY,
