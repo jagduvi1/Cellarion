@@ -92,6 +92,12 @@
   min-width: 0;
 }
 
+/* The name block must be allowed to shrink too, or a long name keeps its
+   full width and runs under the vintage pill instead of ending in an ellipsis. */
+.somm-card-identity > div {
+  min-width: 0;
+}
+
 .somm-wine-thumb {
   width: 38px;
   height: 52px;
