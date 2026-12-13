@@ -74,6 +74,11 @@ vi.mock('../components/bottle/PriceHistoryTimeline', () => ({ default: ({ histor
 vi.mock('../components/bottle/PriceTrackingToggle', () => ({ default: ({ bottleId, vintage }) => <div data-testid="price-tracking">{bottleId}:{vintage}</div> }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 
+// The reader's names for a country and region (the display-name map); empty
+// means every name shows as stored.
+let taxonomyNames = { byId: {}, byName: {} };
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => taxonomyNames }));
+
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
@@ -733,6 +738,17 @@ describe('NV maturity', () => {
   });
 });
 
+test('the region and country in the wine card show in the reader\'s language', async () => {
+  taxonomyNames = { byId: {}, byName: { France: 'Frankrike' } };
+  try {
+    renderPage();
+    await screen.findByText('cellarVintageBeta.wineTitle');
+    expect(document.querySelector('.cvb-wine-line').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· Frankrike');
+  } finally {
+    taxonomyNames = { byId: {}, byName: {} };
+  }
+});
+
 describe('the shared top (early access, flag wineHeader)', () => {
   beforeEach(() => { __setFeatureFlagsForTest([{ key: 'wineHeader', state: 'beta' }]); });
   afterEach(() => { __setFeatureFlagsForTest([]); });
@@ -761,6 +777,17 @@ describe('the shared top (early access, flag wineHeader)', () => {
     renderPage();
     await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
     expect(document.querySelector('.wine-header-origin').textContent).toBe('bottleDetail.producerPending\u00a0· Margaux\u00a0· France');
+  });
+
+  test('the origin shows the region and country in the reader\'s language', async () => {
+    taxonomyNames = { byId: {}, byName: { France: 'Frankrike' } };
+    try {
+      renderPage();
+      await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+      expect(document.querySelector('.wine-header-origin').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· Frankrike');
+    } finally {
+      taxonomyNames = { byId: {}, byName: {} };
+    }
   });
 
   test('a photo opens this vintage\'s gallery in a window', async () => {

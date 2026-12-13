@@ -47,6 +47,8 @@ import { formatVintage } from '../utils/vintage';
 import { useContributionReviewed } from '../utils/contributionReview';
 import { formatDay, formatPrice } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import Icon from '../components/Icon';
 import { BookOpen, Bookmark, EllipsisVertical, Flag, ImagePlus, ListPlus, LogOut, MapPin, Plus, ScanBarcode, Send, SquarePen, Wine, X } from 'lucide-react';
 
@@ -84,6 +86,7 @@ const safeDecode = (s) => {
  */
 function CellarVintage() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const reviewed = useContributionReviewed();
   const { id, wineId, vintage: vintageParam } = useParams();
   const { apiFetch, user } = useAuth();
@@ -531,7 +534,7 @@ function CellarVintage() {
           origin={wine ? <>
             {/* A wine whose producer is not confirmed yet says so, as on a bottle's page. */}
             {wine.producer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
-            {[wine.region?.name, wine.country?.name].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
+            {[taxonomyName(wine.region, taxonomyNames), taxonomyName(wine.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
           </> : null}
           kind={t('cellarVintageBeta.kind', 'Vintage')}
           wine={wine}
@@ -638,7 +641,7 @@ function CellarVintage() {
                   <div className="cvb-wine-meta">
                     <div className="cvb-wine-name">{wine.name}</div>
                     <div className="cvb-wine-line">
-                      {[wine.producer, wine.region?.name, wine.country?.name].filter(Boolean).join(DOT)}
+                      {[wine.producer, taxonomyName(wine.region, taxonomyNames), taxonomyName(wine.country, taxonomyNames)].filter(Boolean).join(DOT)}
                     </div>
                     {(wine.type || wine.nonWine) && <span className={`wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>}
                   </div>

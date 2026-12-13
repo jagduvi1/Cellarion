@@ -43,6 +43,8 @@ import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPromp
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './BottleDetail.css';
 import { backLabel as backLabelText } from '../utils/backLabel';
 import { isSafeInternalPath } from '../utils/postLoginRedirect';
@@ -62,6 +64,7 @@ const ImageUpload = lazy(() => import('../components/ImageUpload'));
 
 function BottleDetail() {
   const { t, i18n } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
   // Early access: the shared top of the vintage and bottle pages.
@@ -599,7 +602,7 @@ function BottleDetail() {
       origin={<>
         {/* A pending-identity wine has no producer yet: say so (see below). */}
         {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
-        {[wine?.region?.name, wine?.country?.name].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
+        {[taxonomyName(wine?.region, taxonomyNames), taxonomyName(wine?.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
       </>}
       kind={t('bottleDetail.kind', 'Bottle')}
       wine={wine}
@@ -773,7 +776,7 @@ function BottleDetail() {
                   required of them — promotion is automatic — so this is a
                   statement, not a prompt. */}
               {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
-              {wine?.country?.name && <span className="bd-country">{displayProducer ? '\u00a0· ' : '\u00a0— '}{wine.country.name}</span>}
+              {wine?.country?.name && <span className="bd-country">{displayProducer ? '\u00a0· ' : '\u00a0— '}{taxonomyName(wine.country, taxonomyNames)}</span>}
             </p>
             {(wine?.type || wine?.nonWine) && (
               <span className={`wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
