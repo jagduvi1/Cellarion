@@ -6,6 +6,8 @@ import Layout from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
 import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './TaxonomyDetail.css';
 
 const TYPE_DESCRIPTIONS = {
@@ -19,6 +21,7 @@ const TYPE_DESCRIPTIONS = {
 
 export default function WineTypeDetail() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   // Wrap in Layout for logged-in users so they keep the app navbar
   // (same pattern as WineDetail — these public SEO pages interlink).
   const { user } = useAuth();
@@ -99,7 +102,7 @@ export default function WineTypeDetail() {
               <span className="taxonomy-wine-name">{wine.name}</span>
               <span className="taxonomy-wine-producer">{wine.producer}</span>
               {(wine.region?.name || wine.country?.name) && (
-                <span className="taxonomy-wine-meta">{[wine.region?.name, wine.country?.name].filter(Boolean).join(', ')}</span>
+                <span className="taxonomy-wine-meta">{[taxonomyName(wine.region, taxonomyNames), taxonomyName(wine.country, taxonomyNames)].filter(Boolean).join(', ')}</span>
               )}
             </Link>
           ))}

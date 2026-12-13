@@ -8,10 +8,13 @@ import { useAuth } from '../contexts/AuthContext';
 import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import stripMarkdown from '../utils/stripMarkdown';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './TaxonomyDetail.css';
 
 export default function CountryDetail() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   // Wrap in Layout for logged-in users so they keep the app navbar
   // (same pattern as WineDetail — these public SEO pages interlink).
   const { user } = useAuth();
@@ -75,7 +78,7 @@ export default function CountryDetail() {
       />
 
       <div className="taxonomy-header">
-        <h1>{country.name}</h1>
+        <h1>{taxonomyName(country, taxonomyNames)}</h1>
         {country.code && <p className="taxonomy-subtitle">{country.code}</p>}
       </div>
 
@@ -89,7 +92,7 @@ export default function CountryDetail() {
           <div className="taxonomy-related-list">
             {regions.map(r => (
               <Link key={r._id} to={`/regions/${r.slug}`} className="taxonomy-related-chip">
-                {r.name}
+                {taxonomyName(r, taxonomyNames)}
               </Link>
             ))}
           </div>
@@ -108,7 +111,7 @@ export default function CountryDetail() {
             <Link key={wine._id} to={`/wines/${wine.slug || wine._id}`} className="taxonomy-wine-card">
               <span className="taxonomy-wine-name">{wine.name}</span>
               <span className="taxonomy-wine-producer">{wine.producer}</span>
-              {wine.region?.name && <span className="taxonomy-wine-meta">{wine.region.name}</span>}
+              {wine.region?.name && <span className="taxonomy-wine-meta">{taxonomyName(wine.region, taxonomyNames)}</span>}
             </Link>
           ))}
         </div>
