@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 /**
  * `onItemClick(item)` makes each row a clickable deep-link target.
  * When provided, rows render as `<button>` so they're keyboard-accessible
- * and get a hover affordance via CSS.
+ * and get a hover affordance via CSS. `label(item)` is the text a row shows
+ * (the item's name by default); the click still gets the item itself.
  */
-function HBarChart({ data, colors, maxItems = 12, onItemClick }) {
+function HBarChart({ data, colors, maxItems = 12, onItemClick, label = (d) => d.name }) {
   const { t } = useTranslation();
   if (!data || data.length === 0) return <p className="stats-empty">{t('statistics.noDataYet')}</p>;
   const items  = data.slice(0, maxItems);
@@ -17,7 +18,7 @@ function HBarChart({ data, colors, maxItems = 12, onItemClick }) {
       {items.map((d, i) => {
         const inner = (
           <>
-            <span className="hbar-label" title={d.name}>{d.name}</span>
+            <span className="hbar-label" title={label(d)}>{label(d)}</span>
             <div className="hbar-track">
               <div className="hbar-fill" style={{
                 width: `${(d.count / maxVal) * 100}%`,

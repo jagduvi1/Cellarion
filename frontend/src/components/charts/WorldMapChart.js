@@ -4,6 +4,8 @@ import { ComposableMap, Geographies, Geography } from 'react-simple-maps';
 import worldData from 'world-atlas/countries-110m.json';
 import { NUM_TO_A2 } from '../../utils/isoCountryCodes';
 import { formatNumber } from '../../utils/appLocale';
+import useTaxonomyNames from '../../hooks/useTaxonomyNames';
+import { taxonomyName } from '../../utils/taxonomyName';
 
 function getCountryFill(count, maxCount) {
   if (!count || count === 0) return '#161f1c';
@@ -60,6 +62,7 @@ const MapPaths = memo(function MapPaths({ byCode, maxCount, onHover }) {
 
 function WorldMapChart({ byCountry }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const [hovered, setHovered] = useState(null);
 
   const { byCode, maxCount, unmappedCount } = useMemo(() => {
@@ -77,7 +80,7 @@ function WorldMapChart({ byCountry }) {
       <div className="worldmap-info-bar">
         {hovered ? (
           <>
-            <span className="worldmap-info-name">{hovered.name}</span>
+            <span className="worldmap-info-name">{taxonomyName(hovered.name, taxonomyNames)}</span>
             <span className="worldmap-info-count">
               {t('statistics.worldMap.bottle', { count: hovered.count })}
             </span>

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { fromNormalized } from '../utils/ratingUtils';
 import './CellarStatsCard.css';
 import { formatNumber } from '../utils/appLocale';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 /**
  * A visually rich, shareable cellar stats card (Spotify Wrapped style).
@@ -16,6 +18,7 @@ import { formatNumber } from '../utils/appLocale';
  */
 const CellarStatsCard = forwardRef(function CellarStatsCard({ stats, username, showValue, ratingScale }, ref) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   if (!stats) return null;
 
   const { overview, byType, byCountry, topProducers } = stats;
@@ -121,7 +124,7 @@ const CellarStatsCard = forwardRef(function CellarStatsCard({ stats, username, s
         {topCountry && (
           <div className="share-card__highlight">
             <span className="share-card__highlight-label">{t('statsCard.topCountry', 'Top country')}</span>
-            <span className="share-card__highlight-value">{topCountry.name}</span>
+            <span className="share-card__highlight-value">{taxonomyName(topCountry.name, taxonomyNames)}</span>
           </div>
         )}
         {topProducer && (
