@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('./AuthImage', () => ({ default: ({ src, alt }) => <img src={src} alt={alt} /> }));
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => ({ byId: {}, byName: { Piedmont: 'Piemonte' } }) }));
 
 const BottleCard = (await import('./BottleCard')).default;
 
@@ -291,4 +292,10 @@ describe('BottleCard meta line without a producer', () => {
     const { container } = renderCard();
     expect(metaSpans(container).map(s => s.textContent)).toEqual(['G.D. Vajra', '2013']);
   });
+});
+
+test('the card view shows the region in the reader\'s language', () => {
+  const bottle = { ...BOTTLE, wineDefinition: { ...BOTTLE.wineDefinition, region: { name: 'Piedmont' } } };
+  renderCard({ bottle, viewMode: 'card' });
+  expect(document.querySelector('.bottle-grid-region')).toHaveTextContent('Piemonte');
 });

@@ -36,6 +36,8 @@ import { formatVintage } from '../utils/vintage';
 import { canEditCellar } from '../utils/cellarRole';
 import { slotPlace } from '../utils/wallLayout';
 import { wallWords } from '../utils/slotLabel';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 // True when a keyboard event originates from an editable field, so global
 // shortcuts (arrow-move, Ctrl+Z/Y) don't hijack typing in the room's inputs.
@@ -48,6 +50,7 @@ function isTypingTarget(e) {
 
 export default function CellarRoom() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   // Handed to the bottle page so its back link returns here (BottleDetail).
   const backHere = useBackHere('room');
   const { id } = useParams();
@@ -1045,7 +1048,7 @@ export default function CellarRoom() {
                   )}
                   {wine?.country?.name && (
                     <p className="room-bottle-region">
-                      {wine.country.name}{wine?.region?.name ? `, ${wine.region.name}` : ''}
+                      {taxonomyName(wine.country, taxonomyNames)}{wine?.region?.name ? `, ${taxonomyName(wine.region, taxonomyNames)}` : ''}
                     </p>
                   )}
                   {wine?.appellation && <p className="room-bottle-region">{wine.appellation}</p>}
@@ -1126,7 +1129,7 @@ export default function CellarRoom() {
                           <strong>{b.wineDefinition?.name || 'Unknown'}</strong>
                           <span>
                             {b.wineDefinition?.producer}{b.vintage ? ` \u00B7 ${formatVintage(b.vintage, t)}` : ''}
-                            {b.wineDefinition?.country?.name ? ` \u00B7 ${b.wineDefinition.country.name}` : ''}
+                            {b.wineDefinition?.country?.name ? ` \u00B7 ${taxonomyName(b.wineDefinition.country, taxonomyNames)}` : ''}
                           </span>
                         </div>
                       </button>

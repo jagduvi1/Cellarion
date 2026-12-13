@@ -11,6 +11,7 @@ import { readBottleViewMode, storeBottleViewMode } from '../../utils/bottleViewM
 import JournalPrompt, { journalPromptOptedOut } from '../JournalPrompt';
 import { bottleNoticeName } from '../BottleUndoNotice';
 import { CARD_FIELDS, cardDetails, readCardFields, storeCardFields } from '../../utils/cardDetails';
+import useTaxonomyNames from '../../hooks/useTaxonomyNames';
 import { summarizeSelection } from '../../utils/bulkSelection';
 import { formatVintage } from '../../utils/vintage';
 import { DOT } from '../../utils/dot';
@@ -57,6 +58,7 @@ export const listItemBottleIds = (item) => (Array.isArray(item?.bottles) ? item.
 // `onSelectionChange` which bottles are ticked (null outside select mode).
 export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canAddToList = false, canConsume = false, onBulkDone, onSelectModeChange, onSelectionChange, onTakenOut }) {
   const { t, i18n } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const navigate = useNavigate();
   const { user } = useAuth();
   // A bottle opened from this list comes back to it — this cellar's page, with
@@ -170,7 +172,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   // A string, so the memoized BottleCard compares it by value. The grid card
   // already shows the region (a wine with only a country still gets it here).
   const ratingScale = user?.preferences?.ratingScale || '5';
-  const detailsOf = (list) => cardDetails(list, cardFields, { ratingScale, locale: i18n.language, cardShowsRegion: viewMode !== 'list' })
+  const detailsOf = (list) => cardDetails(list, cardFields, { ratingScale, locale: i18n.language, cardShowsRegion: viewMode !== 'list', taxonomyNames })
     .map((d) => {
       if (d.field === 'purchased') return t('cellarDetail.cardPurchased', { date: d.text, defaultValue: 'Bought {{date}}' });
       if (d.drunk) return t('cellarDetail.cardDrunkRating', { rating: d.text, count: d.drunk });

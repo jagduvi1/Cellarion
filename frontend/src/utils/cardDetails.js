@@ -1,5 +1,6 @@
 import { convertRating, formatRating, fromNormalized, SCALE_META } from './ratingUtils';
 import { formatVolume, mlFromCode } from '../config/bottleSizes';
+import { taxonomyName } from './taxonomyName';
 
 /**
  * Extra details a cellar-list card can show, picked by the user under
@@ -103,9 +104,10 @@ function drunkRatingText(bottles, scale) {
  * the card already shows the wine's region (the grid view): the region is
  * then left out, but a wine with only a country still shows it. A rating
  * taken from the bottles drunk carries `drunk` (how many), so the card can
- * say where it comes from.
+ * say where it comes from. `taxonomyNames` (the display-name map) shows the
+ * region or country in the reader's language.
  */
-export function cardDetails(bottles, fields, { ratingScale = '5', locale, cardShowsRegion = false } = {}) {
+export function cardDetails(bottles, fields, { ratingScale = '5', locale, cardShowsRegion = false, taxonomyNames } = {}) {
   const list = (bottles || []).filter(Boolean);
   if (list.length === 0 || !fields || fields.length === 0) return [];
   const out = [];
@@ -123,9 +125,9 @@ export function cardDetails(bottles, fields, { ratingScale = '5', locale, cardSh
     else if (field === 'size') text = formatVolume(mlFromCode(list[0].bottleSize), locale) || list[0].bottleSize || '';
     else if (field === 'region') {
       const names = list.map((b) => {
-        const region = b.wineDefinition?.region?.name;
-        if (region) return cardShowsRegion ? '' : region;
-        return b.wineDefinition?.country?.name || '';
+        const region = b.wineDefinition?.region;
+        if (region?.name) return cardShowsRegion ? '' : taxonomyName(region, taxonomyNames);
+        return taxonomyName(b.wineDefinition?.country, taxonomyNames);
       });
       text = names[0] && same(names) ? names[0] : '';
     } else if (field === 'purchased') text = purchasedText(list, locale);
