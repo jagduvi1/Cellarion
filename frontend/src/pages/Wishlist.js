@@ -15,6 +15,8 @@ import { messageForResponse } from '../utils/friendlyError';
 import { formatDate } from '../utils/appLocale';
 import Icon from '../components/Icon';
 import { Heart, Plus, SquarePen, Trash2 } from 'lucide-react';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const PRIORITY_KEYS = { high: 'wishlist.priorityHigh', medium: 'wishlist.priorityMedium', low: 'wishlist.priorityLow' };
 
@@ -37,6 +39,7 @@ function shopLink(url) {
 
 function Wishlist() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { apiFetch } = useAuth();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -300,8 +303,8 @@ function Wishlist() {
                     </div>
                     <p className="wishlist-item-producer">{wd?.producer}</p>
                     <div className="wine-meta">
-                      {wd?.country?.name && <span className="wine-meta-place">{wd.country.name}</span>}
-                      {wd?.region?.name && <span className="wine-meta-place">{wd.region.name}</span>}
+                      {wd?.country?.name && <span className="wine-meta-place">{taxonomyName(wd.country, taxonomyNames)}</span>}
+                      {wd?.region?.name && <span className="wine-meta-place">{taxonomyName(wd.region, taxonomyNames)}</span>}
                       {(wd?.type || wd?.nonWine) && <span className={`wine-type-pill ${swatchType(wd)}`}>{wineTypeLabel(wd, t)}</span>}
                     </div>
                     {item.vintage && <span className="wishlist-item-vintage">{t('wishlist.vintageLine', { vintage: formatVintage(item.vintage, t) })}</span>}

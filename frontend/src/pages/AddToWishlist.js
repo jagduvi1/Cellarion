@@ -21,9 +21,12 @@ import { formatVintage, parseVintageInput } from '../utils/vintage';
 import { messageForResponse } from '../utils/friendlyError';
 import Icon from '../components/Icon';
 import { Camera, ChevronLeft, ChevronRight, Search, Wine } from 'lucide-react';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 function AddToWishlist() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { apiFetch } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -568,8 +571,8 @@ function AddToWishlist() {
         <h3>{wine.name}</h3>
         <p className="producer">{wine.producer}</p>
         <div className="wine-meta">
-          {wine.country?.name && <span className="wine-meta-place">{wine.country.name}</span>}
-          {wine.region && <span className="wine-meta-place">{wine.region.name}</span>}
+          {wine.country?.name && <span className="wine-meta-place">{taxonomyName(wine.country, taxonomyNames)}</span>}
+          {wine.region && <span className="wine-meta-place">{taxonomyName(wine.region, taxonomyNames)}</span>}
           <span className={`wine-type-pill ${swatchType(wine, '')}`}>{wineTypeLabel(wine, t)}</span>
         </div>
         {wine.grapes?.length > 0 && (
@@ -944,8 +947,8 @@ function AddToWishlist() {
               {(aiMatch || aiIdentified) && !aiSearching && (() => {
                 const card = aiMatch || aiIdentified;
                 const isRegistryWine = Boolean(aiMatch);
-                const countryName = typeof card.country === 'string' ? card.country : card.country?.name;
-                const regionName = typeof card.region === 'string' ? card.region : card.region?.name;
+                const countryName = taxonomyName(card.country, taxonomyNames);
+                const regionName = taxonomyName(card.region, taxonomyNames);
                 const grapeNames = (card.grapes || [])
                   .map(g => (typeof g === 'string' ? g : g?.name))
                   .filter(Boolean);

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 vi.mock('../api/wines', () => ({ searchWines: vi.fn() }));
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => ({ byId: {}, byName: { Italy: 'Italia', Piedmont: 'Piemonte' } }) }));
 // apiFetch keeps one identity, as the real context's does — the search effect
 // lists it in its deps, so a fresh one per render would search forever.
 const apiFetch = vi.fn();
@@ -39,4 +40,12 @@ test('by default it does not ask', async () => {
   type('lager');
   await waitFor(() => expect(searchWines).toHaveBeenCalled());
   expect(searchWines.mock.calls[0][1]).toBe('search=lager&limit=8');
+});
+
+test('a result shows its country and region in the reader\'s language', async () => {
+  searchWines.mockResolvedValue(jsonRes({ wines: [{ _id: 'w1', name: 'Barolo', producer: 'Vajra', type: 'red', country: { name: 'Italy' }, region: { name: 'Piedmont' } }] }));
+  render(<WineSearchPicker selected={null} onSelect={() => {}} />);
+  type('barolo');
+  expect(await screen.findByText('Italia')).toBeInTheDocument();
+  expect(screen.getByText('Piemonte')).toBeInTheDocument();
 });
