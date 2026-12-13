@@ -38,6 +38,9 @@ vi.mock('../hooks/useLabelScanner', () => ({
   }),
 }));
 vi.mock('../components/ImageUpload', () => ({ default: () => <div /> }));
+// The reader's names (the display-name map); empty means every name shows as stored.
+let taxonomyNames = { byId: {}, byName: {} };
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => taxonomyNames }));
 vi.mock('../components/RatingInput', () => ({ default: () => <div /> }));
 
 // Key-only so assertions target keys, never copy — several of these strings
@@ -128,6 +131,18 @@ describe('AddBottle — an unsaved AI suggestion', () => {
     expect(screen.getByText('Loire Valley')).toHaveClass('wine-meta-place');
     expect(screen.getByText('Sancerre')).toHaveClass('wine-meta-place');
     expect(screen.getByText('Sauvignon Blanc')).toBeInTheDocument();
+  });
+
+  test('the country and region show in the reader\'s language, as stored when there is none', async () => {
+    taxonomyNames = { byId: {}, byName: { France: 'Frankrike' } };
+    try {
+      await search();
+      await askAi();
+      expect(screen.getByText('Frankrike')).toHaveClass('wine-meta-place');
+      expect(screen.getByText('Loire Valley')).toHaveClass('wine-meta-place');
+    } finally {
+      taxonomyNames = { byId: {}, byName: {} };
+    }
   });
 
   test('says it is not in the registry yet, and offers "add it" rather than "use this"', async () => {

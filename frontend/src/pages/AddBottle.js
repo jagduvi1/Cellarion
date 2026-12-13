@@ -30,6 +30,7 @@ import { handOverBack } from '../hooks/useHandedOverState';
 import { parseVintageInput } from '../utils/vintage';
 import { purchaseDateInputProps } from '../utils/purchaseDate';
 import Icon from '../components/Icon';
+import TaxonomyName from '../components/TaxonomyName';
 import { Camera, ChevronDown, ChevronLeft, ChevronRight, Search, Wine } from 'lucide-react';
 
 // How this device last started adding a bottle: 'camera' (the label photo, the
@@ -882,8 +883,8 @@ function AddBottle() {
         <h3>{wine.name}</h3>
         <p className="producer">{wine.producer}</p>
         <div className="wine-meta">
-          {wine.country?.name && <span className="wine-meta-place">{wine.country.name}</span>}
-          {wine.region && <span className="wine-meta-place">{wine.region.name}</span>}
+          {wine.country?.name && <span className="wine-meta-place"><TaxonomyName taxon={wine.country} /></span>}
+          {wine.region && <span className="wine-meta-place"><TaxonomyName taxon={wine.region} /></span>}
           {/* A drink that is not wine has no wine type worth showing ("Sparkling" on a lager). */}
           {wine.nonWine ? (
             <span className="own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
@@ -1395,8 +1396,7 @@ function AddBottle() {
               {(aiMatch || aiIdentified) && !aiSearching && (() => {
                 const card = aiMatch || aiIdentified;
                 const isRegistryWine = Boolean(aiMatch);
-                const countryName = typeof card.country === 'string' ? card.country : card.country?.name;
-                const regionName = typeof card.region === 'string' ? card.region : card.region?.name;
+                const [countryName, regionName] = [card.country, card.region].map((p) => (typeof p === 'string' ? p : p?.name));
                 const grapeNames = (card.grapes || [])
                   .map(g => (typeof g === 'string' ? g : g?.name))
                   .filter(Boolean);
@@ -1415,8 +1415,8 @@ function AddBottle() {
                         <h3>{card.name}</h3>
                         <p className="producer">{card.producer}</p>
                         <div className="wine-meta">
-                          {countryName && <span className="wine-meta-place">{countryName}</span>}
-                          {regionName && <span className="wine-meta-place">{regionName}</span>}
+                          {countryName && <span className="wine-meta-place"><TaxonomyName taxon={countryName} /></span>}
+                          {regionName && <span className="wine-meta-place"><TaxonomyName taxon={regionName} /></span>}
                           {card.appellation && <span className="wine-meta-place">{card.appellation}</span>}
                           <span className={`wine-type-pill ${swatchType(card, 'unknown')}`}>{wineTypeLabel(card, t) || t('common.unknown')}</span>
                         </div>
