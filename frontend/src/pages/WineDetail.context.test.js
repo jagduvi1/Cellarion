@@ -20,6 +20,9 @@ vi.mock('../components/SEOHead', () => ({ default: () => null }));
 vi.mock('../components/WineImage', () => ({ default: () => null }));
 vi.mock('../components/WineDiscussionsPanel', () => ({ default: () => null }));
 vi.mock('../components/AddToCellarButton', () => ({ default: () => null }));
+// The reader's names for a country and region; empty means every name shows as stored.
+let taxonomyNames = { byId: {}, byName: {} };
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => taxonomyNames }));
 
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
@@ -133,4 +136,21 @@ test('without a context the page shows the wine and none of the new cards', asyn
   expect(screen.queryByText('wineDetail.whenToDrink')).not.toBeInTheDocument();
   expect(screen.queryByText('wineDetail.whereFrom')).not.toBeInTheDocument();
   expect(screen.queryByText('wineDetail.moreWines')).not.toBeInTheDocument();
+});
+
+test('the region and country show in the reader\'s language in the details and the cards', async () => {
+  taxonomyNames = { byId: {}, byName: { Tuscany: 'Toscana', Italy: 'Italia' } };
+  try {
+    auth = { apiFetch: fetchWine, user: null };
+    body = { wine: WINE, context: CONTEXT };
+    renderPage();
+    await screen.findByText('wineDetail.whenToDrink');
+    const values = [...document.querySelectorAll('.wd-detail-value')].map((v) => v.textContent);
+    expect(values).toEqual(expect.arrayContaining(['Toscana', 'Italia']));
+    expect(screen.getByText(/^, Italia$/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'wineDetail.moreAbout|{"name":"Toscana"}' })).toHaveAttribute('href', '/regions/tuscany');
+    expect(screen.getByText(/wineDetail\.moreFromRegion\|.*"region":"Toscana"/)).toBeInTheDocument();
+  } finally {
+    taxonomyNames = { byId: {}, byName: {} };
+  }
 });

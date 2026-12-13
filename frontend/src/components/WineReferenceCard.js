@@ -5,6 +5,8 @@ import { getWine } from '../api/wines';
 import Modal from './Modal';
 import WineImage from './WineImage';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './WineReferenceCard.css';
 
 /**
@@ -14,6 +16,7 @@ import './WineReferenceCard.css';
 export default function WineReferenceCard({ wine }) {
   const { apiFetch } = useAuth();
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const [showModal, setShowModal] = useState(false);
   const [fullWine, setFullWine] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -56,7 +59,7 @@ export default function WineReferenceCard({ wine }) {
         </div>
         <div className="wine-ref-card__meta">
           {typeLabel && <span className="wine-ref-card__type">{typeLabel}</span>}
-          {wine.country?.name && <span className="wine-ref-card__country">{wine.country.name}</span>}
+          {wine.country?.name && <span className="wine-ref-card__country">{taxonomyName(wine.country, taxonomyNames)}</span>}
         </div>
         <svg className="wine-ref-card__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="9 18 15 12 9 6"/>
@@ -89,13 +92,13 @@ export default function WineReferenceCard({ wine }) {
                 {detail.country?.name && (
                   <div className="wine-modal__row">
                     <dt>Country</dt>
-                    <dd>{detail.country.name}</dd>
+                    <dd>{taxonomyName(detail.country, taxonomyNames)}</dd>
                   </div>
                 )}
                 {detail.region?.name && (
                   <div className="wine-modal__row">
                     <dt>Region</dt>
-                    <dd>{detail.region.name}</dd>
+                    <dd>{taxonomyName(detail.region, taxonomyNames)}</dd>
                   </div>
                 )}
                 {detail.appellation && (

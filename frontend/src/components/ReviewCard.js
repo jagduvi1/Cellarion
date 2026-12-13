@@ -11,6 +11,8 @@ import { lazy } from '../utils/lazyWithReload';
 import './ReviewCard.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const ReviewForm = lazy(() => import('./ReviewForm'));
 
@@ -23,6 +25,7 @@ const ReviewForm = lazy(() => import('./ReviewForm'));
  */
 export default function ReviewCard({ review, showWine = true, onUpdate, onDelete }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { apiFetch, user } = useAuth();
   const [liked, setLiked] = useState(review.liked || false);
   const [likesCount, setLikesCount] = useState(review.likesCount || 0);
@@ -129,7 +132,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
           <span className="review-card__wine-type">{wine.type}</span>
           <span className="review-card__wine-name">{wine.name}</span>
           {wine.producer && <span className="review-card__wine-producer">by {wine.producer}</span>}
-          {wine.country?.name && <span className="review-card__wine-country">{wine.country.name}</span>}
+          {wine.country?.name && <span className="review-card__wine-country">{taxonomyName(wine.country, taxonomyNames)}</span>}
         </div>
       )}
 
