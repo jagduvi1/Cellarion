@@ -8,6 +8,7 @@ const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch }) }));
 vi.mock('../components/SommWineProfilePanel', () => ({ default: () => null }));
 vi.mock('../components/WineImage', () => ({ default: () => null }));
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => ({ byId: {}, byName: { France: 'Frankrike' } }) }));
 
 const SommMaturity = (await import('./SommMaturity')).default;
 
@@ -83,4 +84,12 @@ test('a window an install suggested sits beside an empty form, and fills it only
   fireEvent.click(screen.getByRole('button', { name: 'Use as a starting point' }));
   expect(screen.getAllByRole('spinbutton').map((i) => i.value)).toEqual(['2022', '2025', '2026', '2034', '', '']);
   expect(apiFetch.mock.calls.some(([, o]) => o?.method === 'PUT')).toBe(false);
+});
+
+test('the wine line shows the country in the reader\'s language', async () => {
+  serve(nvProfile({ wineDefinition: { ...WINE, country: { name: 'France' } } }));
+  render(<SommMaturity />);
+  fireEvent.click(screen.getByRole('button', { name: 'somm.maturity.reviewedTab' }));
+  await screen.findByText('Brut Réserve');
+  expect(document.querySelector('.somm-wine-meta').textContent).toBe('Example House · Frankrike');
 });

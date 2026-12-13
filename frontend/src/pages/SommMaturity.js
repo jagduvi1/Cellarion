@@ -11,6 +11,8 @@ import './SommMaturity.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -153,6 +155,7 @@ function SommMaturity() {
 // ── Individual profile card with inline form ──────────────────────────────────
 function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { apiFetch } = useAuth();
   const wine       = profile.wineDefinition;
   const vintageInt = parseInt(profile.vintage);
@@ -313,7 +316,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
           <div>
             <span className="somm-wine-name">{wine?.name || 'Unknown'}</span>
             <span className="somm-wine-meta">
-              {wine?.producer}{wine?.country?.name && ` · ${wine.country.name}`}
+              {wine?.producer}{wine?.country?.name && ` · ${taxonomyName(wine.country, taxonomyNames)}`}
             </span>
           </div>
         </div>
