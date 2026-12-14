@@ -56,6 +56,7 @@ import {
   CT_TABLE_LABEL_KEYS, CT_PATTERN_LABEL_KEYS, TYPE_DOTS,
 } from './import/importConstants';
 import { formatDate, formatDateTime, formatNumber } from '../utils/appLocale';
+import TaxonomyName from '../components/TaxonomyName';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -2706,8 +2707,7 @@ function ImportBottles() {
                     <span>{wine.name}</span>
                     <span className="search-result-meta">
                       <span className="type-dot" style={{ background: TYPE_DOTS[wine.type] || '#888' }} />
-                      {wine.country?.name || ''}
-                      {wine.region?.name ? ` · ${wine.region.name}` : ''}
+                      <TaxonomyName taxon={wine.country} />{wine.region?.name && <>{' · '}<TaxonomyName taxon={wine.region} /></>}
                       {wine.appellation ? ` · ${wine.appellation}` : ''}
                     </span>
                     {wine.nonWine && (

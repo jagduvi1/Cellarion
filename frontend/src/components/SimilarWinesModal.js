@@ -4,6 +4,8 @@ import WineImage from './WineImage';
 import { swatchType } from '../utils/wineColour';
 import './WineModalThumbs.css';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 /**
  * Shown when the dedup soft zone returns candidates — the wine the user is
@@ -27,6 +29,7 @@ import { DOT } from '../utils/dot';
  */
 function SimilarWinesModal({ candidates, queryName, onPick, onCreateNew, onCancel, busy, allowCreateNew = true, pickLabel, introKey }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   return (
     <Modal title={t('similarWines.title')} onClose={onCancel} showClose wide>
       <p style={{ margin: '0 0 1rem', fontSize: '0.95rem', color: 'var(--color-text-secondary, #666)' }}>
@@ -62,8 +65,8 @@ function SimilarWinesModal({ candidates, queryName, onPick, onCreateNew, onCance
               <div style={{ fontWeight: 600 }}>{wine.name}</div>
               <div style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary, #666)' }}>
                 {wine.producer}
-                {wine.country?.name ? `${DOT}${wine.country.name}` : ''}
-                {wine.region?.name ? `${DOT}${wine.region.name}` : ''}
+                {wine.country?.name ? `${DOT}${taxonomyName(wine.country, taxonomyNames)}` : ''}
+                {wine.region?.name ? `${DOT}${taxonomyName(wine.region, taxonomyNames)}` : ''}
               </div>
               {wine.appellation && (
                 <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary, #888)' }}>{wine.appellation}</div>
