@@ -4,7 +4,7 @@
   text-align: left;
 }
 .oauth-consent-title {
-  font-size: 1.35rem;
+  font: var(--text-h2);  /* a title in a card, the size of the h2 role */
   margin: 0 0 0.75rem;
   text-align: center;
 }
@@ -21,11 +21,11 @@
 }
 .oauth-consent-muted {
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   margin: 0 0 0.75rem;
 }
 .oauth-consent-redirect {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   border-top: 1px solid var(--color-border);
   padding-top: 0.75rem;

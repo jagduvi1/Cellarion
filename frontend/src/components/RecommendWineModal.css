@@ -18,7 +18,7 @@
   background: transparent;
   color: var(--color-text-secondary, #666);
   cursor: pointer;
-  font-size: 0.875rem;
+  font: var(--text-ui);
   transition: background 0.15s, color 0.15s;
 }
 
@@ -47,7 +47,7 @@
   background: none;
   text-align: left;
   cursor: pointer;
-  font-size: 0.9rem;
+  font: var(--text-body);
   color: var(--color-text);
   transition: background 0.15s;
 }
@@ -58,7 +58,7 @@
 
 .recommend-friend-username {
   color: var(--color-text-secondary, #888);
-  font-size: 0.8rem;
+  font: var(--text-meta);
 }
 
 .recommend-selected {
@@ -66,7 +66,7 @@
   padding: 0.5rem 0.75rem;
   background: var(--color-surface-raised, #f5f5f5);
   border-radius: var(--radius-md, 8px);
-  font-size: 0.9rem;
+  font: var(--text-body);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -78,20 +78,20 @@
   border: none;
   color: var(--color-primary);
   cursor: pointer;
-  font-size: 0.85rem;
+  font: var(--text-ui);
   text-decoration: underline;
 }
 
 .recommend-email-hint {
   margin: 0.25rem 0 0;
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary, #888);
 }
 
 .recommend-char-count {
   display: block;
   text-align: right;
-  font-size: 0.75rem;
+  font: var(--text-caption);
   color: var(--color-text-secondary, #888);
   margin-top: 0.2rem;
 }
