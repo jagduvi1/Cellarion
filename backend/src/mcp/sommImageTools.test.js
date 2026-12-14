@@ -218,10 +218,22 @@ describe('review_image', () => {
     expect(ops.approveImage).toHaveBeenCalledWith(expect.objectContaining({
       imageId: oid('1'), actorId: ME, visibility: 'public', official: false, replaceMain: false, via: 'mcp',
     }));
-    expect(BottleImage.updateOne).toHaveBeenCalledWith({ _id: oid('1') }, { $set: { side: 'back' } });
+    expect(BottleImage.updateOne).toHaveBeenCalledWith({ _id: oid('1'), sideByOwner: { $ne: true } }, { $set: { side: 'back' } });
     const body = parse(res);
     expect(body.data).toMatchObject({ decision: 'public', was: 'pending', main_picture: false, side: 'back', uploader_notified: true });
     expect(McpActionLog.create).toHaveBeenCalledWith(expect.objectContaining({ tool: 'review_image', action: 'somm_image_review' }));
+  });
+
+  test('a side the uploader marked themselves stands: the review says so and does not claim a side', async () => {
+    pendingPhoto();
+    ops.approveImage.mockResolvedValue(approved({ madeOfficial: false, replacedImage: null }));
+    BottleImage.updateOne.mockResolvedValueOnce({ matchedCount: 0 });
+
+    const res = await tool('review_image').handler({ image_id: oid('1'), decision: 'public', side: 'front' }, SOMM_CTX);
+
+    const data = parse(res).data;
+    expect(data.side).toBeUndefined();
+    expect(data.side_kept).toMatch(/uploader marked/);
   });
 
   test('"public_main" asks for the main picture, and a wine that has one comes back as a conflict with a hint', async () => {

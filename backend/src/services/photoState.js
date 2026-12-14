@@ -69,6 +69,9 @@ function photoState(img, userId) {
     // Review time only on the viewer's own rows — who reviewed never travels.
     ...(mine ? { reviewed_at: img.reviewedAt || null } : {}),
     credit: img.credit || null,
+    // Which face of the bottle it shows (services/photoSideOps): a back label
+    // is never a card's picture while a front photo exists.
+    side: img.side === 'back' ? 'back' : 'front',
     // The label crop (services/labelCrop): box = where the label is, as
     // fractions of the photo, null = shown whole; label null = not looked at yet.
     label: img.label

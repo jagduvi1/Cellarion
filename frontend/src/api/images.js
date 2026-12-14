@@ -24,3 +24,15 @@ export const setImageLabel = (apiFetch, id, body) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+/**
+ * Mark one of your own photos as the front or the back label (`side`:
+ * 'front' | 'back'). A back label is never the bottle's picture on the cards
+ * while a front photo exists. Answers { side }.
+ */
+export const setImageSide = (apiFetch, id, side) =>
+  apiFetch(`/api/images/${id}/side`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ side }),
+  });

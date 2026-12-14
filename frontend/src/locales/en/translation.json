@@ -6504,6 +6504,9 @@
     "statisticsLink": "Your collection at a glance: Statistics →"
   },
   "imageActions": {
+    "sideBackSaved": "Marked as the back label. Your cards show a front photo instead.",
+    "sideFrontSaved": "Marked as the front.",
+    "sideFailed": "Could not change which side this photo shows.",
     "deleteTitle": "Delete this photo?",
     "deleteMessage": "The photo and its file are removed from the server. This cannot be undone.",
     "deleteConfirm": "Delete photo",
@@ -7201,6 +7204,10 @@
     "delete": "Delete this photo",
     "report": "Report this photo",
     "adjustLabel": "Adjust the label close-up",
+    "sideFront": "Front",
+    "sideBack": "Back label",
+    "sideFrontAction": "This photo shows the front. Tap to mark it as the back label.",
+    "sideBackAction": "This photo shows the back label. Tap to mark it as the front.",
     "previous": "Previous image",
     "next": "Next image",
     "goTo": "Go to image {{n}}"

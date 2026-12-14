@@ -5,7 +5,7 @@ import ImageCarousel from './ImageCarousel';
 import ConfirmModal from './ConfirmModal';
 import Modal from './Modal';
 import LabelCropEditor from './LabelCropEditor';
-import { deleteImage, reportImage } from '../api/images';
+import { deleteImage, reportImage, setImageSide } from '../api/images';
 import { messageForResponse } from '../utils/friendlyError';
 
 // Why a photo might need to come down. Mirrors REPORT_REASONS on
@@ -169,6 +169,26 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
     setImages((prev) => prev.map((img) => (img._id === id ? { ...img, label } : img)));
     setActionError(t('labelCrop.saved'));
   };
+  // Front / back label: shown at once, put back if the server says no. Cards
+  // pick the change up on their next load.
+  const setSide = async (img, side) => {
+    const before = img.side;
+    setActionError('');
+    setImages((prev) => prev.map((i) => (i._id === img._id ? { ...i, side } : i)));
+    try {
+      const res = await setImageSide(apiFetch, img._id, side);
+      if (res.ok) {
+        setActionError(side === 'back' ? t('imageActions.sideBackSaved') : t('imageActions.sideFrontSaved'));
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      setImages((prev) => prev.map((i) => (i._id === img._id ? { ...i, side: before } : i)));
+      setActionError(messageForResponse(res, body, t('imageActions.sideFailed'), t));
+    } catch {
+      setImages((prev) => prev.map((i) => (i._id === img._id ? { ...i, side: before } : i)));
+      setActionError(t('imageActions.sideFailed'));
+    }
+  };
   const canCurate = Array.isArray(user?.roles) && (user.roles.includes('admin') || user.roles.includes('somm'));
 
   return (
@@ -183,6 +203,7 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
         onDelete={setPendingDelete}
         onReport={setPendingReport}
         onAdjustLabel={setLabelImage}
+        onSetSide={setSide}
         canCurate={canCurate}
       />
       {actionError && <p className="gallery-action-note">{actionError}</p>}

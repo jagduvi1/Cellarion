@@ -396,6 +396,40 @@ registerTool({
   },
 });
 
+// set_photo_side: the "Front / Back label" mark of the bottle page. Same body
+// as PUT /api/images/:id/side (services/photoSideOps), which also writes the
+// audit row.
+
+registerTool({
+  name: 'set_photo_side',
+  title: 'Mark a photo as the front or the back label',
+  description:
+    'Marks one of the user\'s own photos (get_bottle → photos.items[] with mine:true; its current mark is side) as ' +
+    'showing the front or the back of the bottle. A back-label photo stays on the bottle for its details (ABV, ' +
+    'producer text) but is never chosen as the bottle\'s picture on cards and lists while a front photo of the wine ' +
+    'exists; a photo the user starred with set_bottle_default_image still comes first. Use it after attaching a ' +
+    'back-label photo, or when the user says a card shows the back. The user\'s mark replaces the one a curator set. ' +
+    'Reversible: set it again.',
+  scope: 'write',
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  inputSchema: {
+    image_id: objectId.describe('An image_id from get_bottle → photos (one of the user\'s own, mine:true)'),
+    side: z.enum(['front', 'back']).describe('Which face of the bottle the photo shows'),
+  },
+  handler: async (args, ctx) => {
+    if (!ctx?.user || ctx?.anonymous) return fail('forbidden_scope', 'set_photo_side needs a signed-in connection.');
+    const { setPhotoSide } = require('../../services/photoSideOps');
+    const result = await setPhotoSide({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id, args.side);
+    if (result.error) {
+      const code = { 404: 'not_found' }[result.error.status] || 'invalid_input';
+      return fail(code, result.error.body.error);
+    }
+    return ok(result.side === 'back'
+      ? `Photo ${args.image_id} is marked as the back label`
+      : `Photo ${args.image_id} is marked as the front`, { image_id: args.image_id, side: result.side, changed: result.changed });
+  },
+});
+
 // set_bottle_default_image / delete_bottle_image: the two photo actions the
 // bottle page has and the MCP lacked. Both run services/imageOps, the same
 // code as PUT /api/bottles/:id/default-image and DELETE /api/images/:id.

@@ -23,6 +23,7 @@ const { logAudit } = require('../services/audit');
 const { approvePhotoIfTrusted } = require('../services/trustedContributions');
 const { labelView } = require('../services/labelCrop');
 const { setPhotoLabel } = require('../services/labelCropOps');
+const { setPhotoSide } = require('../services/photoSideOps');
 const asyncHandler = require('../utils/asyncHandler');
 
 /**
@@ -677,6 +678,17 @@ router.put('/:id/label', requireAuth, requireNonDemo, labelCropLimiter, asyncHan
   const result = await setPhotoLabel({ req, via: 'web' }, req.params.id, req.body || {});
   if (result.error) return res.status(result.error.status).json(result.error.body);
   res.json({ label: result.label });
+}));
+
+// PUT /api/images/:id/side — mark one of your own photos as the front or the
+// back label. Body: { side: 'front' | 'back' }. A back-label photo is kept for
+// its details and never becomes the bottle's picture while a front photo
+// exists. Same body as the MCP set_photo_side tool (services/photoSideOps).
+router.put('/:id/side', requireAuth, requireNonDemo, asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const result = await setPhotoSide({ req, via: 'web' }, req.params.id, (req.body || {}).side);
+  if (result.error) return res.status(result.error.status).json(result.error.body);
+  res.json({ side: result.side });
 }));
 
 // POST /api/images/:id/report — raise it for an admin instead of deleting
