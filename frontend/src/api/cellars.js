@@ -12,6 +12,14 @@ export const getCellarStatistics = (apiFetch, id, currency) =>
 export const getCellarMaturityCounts = (apiFetch, id) =>
   apiFetch(`/api/cellars/${id}/maturity-counts`);
 
+/**
+ * The rating a bottle of this wine and vintage would show once added to the
+ * cellar, from the bottles of it the member drank: { drunkRating: { rating
+ * (0–100), count } | null }. `signal` cancels a lookup the form no longer needs.
+ */
+export const getDrunkRating = (apiFetch, id, wineId, vintage, { signal } = {}) =>
+  apiFetch(`/api/cellars/${id}/drunk-rating?${new URLSearchParams({ wine: wineId, vintage })}`, { signal });
+
 export const getCellarAudit = (apiFetch, id) =>
   apiFetch(`/api/cellars/${id}/audit`);
 

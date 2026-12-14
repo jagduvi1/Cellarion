@@ -21,6 +21,9 @@ vi.mock('../api/wines', () => ({
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ apiFetch: apiFetchMock, user: { preferences: { currency: 'USD' } } }),
 }));
+// The rating hint's lookup (hooks/useDrunkRating, tested on its own) would
+// reach this file's fake API as one more call.
+vi.mock('../hooks/useDrunkRating', () => ({ default: () => null }));
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'cellar1' }),
   useLocation: () => ({ state: routerState.current }),

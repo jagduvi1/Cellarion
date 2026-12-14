@@ -4,14 +4,23 @@ import { validatePriceSanity } from '../../utils/priceValidation';
 import RatingInput from '../RatingInput';
 import { vintageInputProps } from '../../utils/vintage';
 import IntegerField from '../IntegerField';
+import { useAuth } from '../../contexts/AuthContext';
+import useDrunkRating from '../../hooks/useDrunkRating';
+import { fromNormalized, formatRating } from '../../utils/ratingUtils';
+import { parseVintageInput } from '../../utils/vintage';
 
 /**
  * The fields every bottle has: vintage, size, how many, price and currency,
  * and the rating. The page owns the values (bottleData, numBottles).
+ * Under an empty rating: the rating the bottle shows anyway when the member
+ * drank bottles of this wine and vintage (cellarId + wineId; services/drunkRatings).
  */
 export default function BottleCoreFields({
-  t, bottleData, setBottleData, numBottles, setNumBottles,
+  t, bottleData, setBottleData, numBottles, setNumBottles, cellarId, wineId,
 }) {
+  const { apiFetch } = useAuth();
+  const drunk = useDrunkRating(apiFetch, cellarId, wineId, parseVintageInput(bottleData.vintage, t));
+  const ratingScale = bottleData.ratingScale || '5';
   return (
     <>
       <div className="grid-2" style={{ marginTop: '1.25rem' }}>
@@ -103,6 +112,11 @@ export default function BottleCoreFields({
             onScaleChange={s => setBottleData({ ...bottleData, ratingScale: s, rating: '' })}
             allowScaleOverride
           />
+          {drunk && !bottleData.rating && (
+            <p className="help-text">
+              {t('addBottle.ratingFromDrunk', { rating: formatRating(fromNormalized(drunk.rating, ratingScale), ratingScale), count: drunk.count })}
+            </p>
+          )}
         </div>
       </div>
     </>

@@ -95,6 +95,18 @@ async function drunkRatingsFor(userId, bottles) {
 }
 
 /**
+ * The drunk rating a bottle would show once added to `cellar`: drunkRatingsFor
+ * for a bottle of `wineDefinition` + `vintage` that does not exist yet, so the
+ * same rules hold (cellars the user owns, the same vintage, drunk bottles
+ * only). { rating (normalised 0–100), count } or null. Caller: the add-bottle
+ * form's hint under its rating field (GET /api/cellars/:id/drunk-rating).
+ */
+async function drunkRatingForNewBottle(userId, { cellar, wineDefinition, vintage }) {
+  const probe = { _id: 'new', cellar, wineDefinition, vintage, status: 'active' };
+  return (await drunkRatingsFor(userId, [probe])).get('new') || null;
+}
+
+/**
  * drunkRatingsFor for a screen that only SHOWS the drunk rating (the cards,
  * the racks): a failed lookup is logged and reads as none, so the rest of the
  * answer never fails over it. A filter or sort that asked for drunk ratings
@@ -146,5 +158,5 @@ function attachDrunkRatings(bottles, ratings) {
 }
 
 module.exports = {
-  lotKey, averageDrunkRatings, drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating,
+  lotKey, averageDrunkRatings, drunkRatingsFor, drunkRatingForNewBottle, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating,
 };
