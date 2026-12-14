@@ -16,7 +16,7 @@ jest.mock('../models/RegistryDataValue', () => ({
   countDocuments: jest.fn(), deleteOne: jest.fn(), updateOne: jest.fn(),
 }));
 jest.mock('./contributionGate', () => ({
-  TIER_DAILY: { newcomer: 3, contributor: 5, enthusiast: 10, connoisseur: 20, ambassador: 30 },
+  TIER_DAILY: { newcomer: 60, contributor: 100, enthusiast: 200, connoisseur: 400, ambassador: 600 },
   checkContributionGate: jest.fn(),
 }));
 jest.mock('./wineVisibility', () => ({ findVisibleWine: jest.fn() }));

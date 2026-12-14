@@ -243,16 +243,16 @@ describeWithMongo('a sweetness style from filing to the wine (real MongoDB)', ()
     expect((await stored(w._id)).sweetnessStyle).toBeNull();
   });
 
-  test('a style that applies at once still spends the daily budget: a new member\'s fourth that day is refused', async () => {
+  test('a style that applies at once still spends the daily budget: a new member\'s next one past the number is refused', async () => {
     const newcomer = await member('carol', 'newcomer');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < ops.TIER_DAILY.newcomer; i++) {
       const w = await wine();
       expect(await file(newcomer, w._id, style('feinherb'))).toMatchObject({ ok: true, applied: true });
     }
-    const fourth = await wine();
-    expect(await file(newcomer, fourth._id, style('feinherb'))).toMatchObject({ ok: false, code: 'limit' });
-    expect((await stored(fourth._id)).sweetnessStyle).toBeNull();
-  });
+    const oneMore = await wine();
+    expect(await file(newcomer, oneMore._id, style('feinherb'))).toMatchObject({ ok: false, code: 'limit' });
+    expect((await stored(oneMore._id)).sweetnessStyle).toBeNull();
+  }, 120000);
 
   test('amending one\'s own waiting suggestion with a style replaces term, source and link together', async () => {
     const w = await wine({ appellation: '' });

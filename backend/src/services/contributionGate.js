@@ -15,15 +15,18 @@ const User = require('../models/User');
 const { isCurator } = require('../utils/curationRoles');
 
 // Daily suggestion budget per contribution tier (User.contribution.tier).
-// Proven contributors fast-track; new accounts cannot swamp the queues. The
-// tier follows the Cellar Cred score, which a member's accepted suggestions
-// raise (services/suggestionCred) — the promise the refusal below makes.
+// Sized so a member filing facts about their own cellar never meets it: a
+// budget that bites sends those facts into the member's personal fields, where
+// nobody else gains from them. It remains a ceiling for a looping client or a
+// stolen token. The tier follows the Cellar Cred score, which a member's
+// accepted suggestions raise (services/suggestionCred) — the promise the
+// refusal below makes.
 const TIER_DAILY = {
-  newcomer: 3,
-  contributor: 5,
-  enthusiast: 10,
-  connoisseur: 20,
-  ambassador: 30,
+  newcomer: 60,
+  contributor: 100,
+  enthusiast: 200,
+  connoisseur: 400,
+  ambassador: 600,
 };
 
 const fail = (code, message) => ({ ok: false, code, message });
