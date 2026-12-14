@@ -49,6 +49,7 @@ jest.mock('../services/accountOps', () => ({
   ALLOWED_RATING_SCALES: ['5', '20', '100'],
   ALLOWED_RACK_NAV: ['auto', 'room', 'rack'],
   ALLOWED_CARD_IMAGE: ['bottle', 'label'],
+  ALLOWED_THEMES: ['light', 'dark', 'system'],
   ALLOWED_RESTOCK_SCOPE: ['all', 'cellar'],
   ALLOWED_CELLAR_SORTS: ['-createdAt', 'createdAt', 'name', '-name', 'vintage', '-vintage', 'price', '-price', 'maturity'],
   ALLOWED_VISIBILITY: ['public', 'private'],

@@ -182,6 +182,16 @@ export const AuthProvider = ({ children }) => {
     // previewing (racks, bottle lists, a cellar) sits behind this login, the
     // preview TRANSLATING.md promises "on any page" would work only while
     // signed out, which is precisely backwards for a translator.
+    // The account's display theme (preferences.theme) is applied at sign-in the
+    // same way as the language, so one choice follows the member across devices.
+    // Unset means per-device: the local choice stays. ThemeProvider persists the
+    // local copy, so the next open paints the right theme straight away. This runs
+    // before the language early returns: a preview or a pending locale default
+    // must not skip the theme.
+    const accountTheme = userData?.preferences?.theme;
+    if (accountTheme) {
+      window.dispatchEvent(new CustomEvent('cellarion:theme-sync', { detail: accountTheme }));
+    }
     if (hasLanguagePreview()) return;
     // A brand-new account's stored language is only the server default ('en'),
     // not a choice: keep the language the visitor signed up in. The effect

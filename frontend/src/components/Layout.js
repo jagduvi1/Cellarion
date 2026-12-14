@@ -35,7 +35,7 @@ const LOGO_DARK_PNG   = '/cellarion-logo-dark.png';
 function Layout({ children }) {
   const { t } = useTranslation();
   const yearInWineOn = useFeature('yearInWine');
-  const { user, logout } = useAuth();
+  const { user, logout, updatePreferences } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -271,7 +271,14 @@ function Layout({ children }) {
               <div className="navbar-right">
                 <button
                   className="theme-toggle"
-                  onClick={toggleTheme}
+                  onClick={() => {
+                    toggleTheme();
+                    // When the account already has a synced theme, the toggle
+                    // updates it too — otherwise it would only change this
+                    // device until the next app open.
+                    const next = theme === 'dark' ? 'light' : 'dark';
+                    if (user?.preferences?.theme) updatePreferences({ theme: next });
+                  }}
                   aria-label={theme === 'light' ? t('nav.switchToDark') : t('nav.switchToLight')}
                   title={theme === 'light' ? t('nav.switchToDark') : t('nav.switchToLight')}
                 >

@@ -40,6 +40,7 @@ const ALLOWED_RATING_SCALES = ['5', '20', '100'];
 const ALLOWED_TEMPERATURE_UNITS = ['C', 'F'];
 const ALLOWED_RACK_NAV = ['auto', 'room', 'rack'];
 const ALLOWED_CARD_IMAGE = ['bottle', 'label'];
+const ALLOWED_THEMES = ['light', 'dark', 'system'];
 const ALLOWED_RESTOCK_SCOPE = ['all', 'cellar'];
 const ALLOWED_VISIBILITY = ['public', 'private'];
 const { SUPPORT_CATEGORIES, CELLAR_SORTS, COLLAPSIBLE_BLOCKS } = require('../config/constants');
@@ -55,8 +56,9 @@ const err = (status, message) => ({ status, message });
  * the user. Returns { update } or { error }.
  */
 async function buildPreferencesUpdate(userId, body = {}) {
-  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit } = body;
+  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit, theme } = body;
   const update = {};
+  const unset = [];
 
   if (temperatureUnit !== undefined) {
     if (typeof temperatureUnit !== 'string' || !ALLOWED_TEMPERATURE_UNITS.includes(temperatureUnit.toUpperCase())) {
@@ -118,6 +120,20 @@ async function buildPreferencesUpdate(userId, body = {}) {
       return { error: err(400, 'Invalid language. Expected a language tag such as en, sv or fr.') };
     }
     update['preferences.language'] = language;
+  }
+
+  // Display theme, synced to the account so it follows the member across
+  // devices. No default: unset means each device keeps its own local choice
+  // until the member picks one while signed in.
+  if (theme !== undefined) {
+    if (theme === null) {
+      // Clearing: back to per-device choice (no account theme).
+      unset.push('preferences.theme');
+    } else if (!ALLOWED_THEMES.includes(theme)) {
+      return { error: err(400, `Invalid theme. Allowed: ${ALLOWED_THEMES.join(', ')} (or null to clear)`) };
+    } else {
+      update['preferences.theme'] = theme;
+    }
   }
 
   if (ratingScale !== undefined) {
@@ -191,23 +207,25 @@ async function buildPreferencesUpdate(userId, body = {}) {
     }
   }
 
-  if (Object.keys(update).length === 0) {
+  if (Object.keys(update).length === 0 && unset.length === 0) {
     return { error: err(400, 'No valid preferences provided') };
   }
-  return { update };
+  return { update, unset };
 }
 
 /** Validate + persist a preferences update. Returns { user, changed } or { error }. */
 async function updatePreferences(userId, body) {
-  const { update, error } = await buildPreferencesUpdate(userId, body);
+  const { update, unset = [], error } = await buildPreferencesUpdate(userId, body);
   if (error) return { error };
   // A language or currency the user picks is a choice: the first-sign-in guess
   // (POST /api/users/me/locale-defaults, User.localeDefaultsPending) must never
   // overwrite it later, so choosing either ends that pending guess.
   const choosesLocale = 'preferences.language' in update || 'preferences.currency' in update;
+  const mongoUnset = Object.fromEntries(unset.map((k) => [k, 1]));
+  if (choosesLocale) mongoUnset.localeDefaultsPending = 1;
   const user = await User.findByIdAndUpdate(
     userId,
-    { $set: update, ...(choosesLocale ? { $unset: { localeDefaultsPending: 1 } } : {}) },
+    { $set: update, ...(Object.keys(mongoUnset).length ? { $unset: mongoUnset } : {}) },
     { new: true },
   );
   if (!user) return { error: err(404, 'User not found') };
@@ -543,6 +561,7 @@ module.exports = {
   ALLOWED_RATING_SCALES,
   ALLOWED_RACK_NAV,
   ALLOWED_CARD_IMAGE,
+  ALLOWED_THEMES,
   ALLOWED_RESTOCK_SCOPE,
   ALLOWED_CELLAR_SORTS,
   ALLOWED_VISIBILITY,
