@@ -11,9 +11,12 @@ import { API_URL } from '../api/apiConstants';
 import stripMarkdown from '../utils/stripMarkdown';
 import './TaxonomyDetail.css';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 export default function GrapeDetail() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   // Wrap in Layout for logged-in users so they keep the app navbar
   // (same pattern as WineDetail — these public SEO pages interlink).
   const { user } = useAuth();
@@ -119,7 +122,7 @@ export default function GrapeDetail() {
             <Link key={wine._id} to={`/wines/${wine.slug || wine._id}`} className="taxonomy-wine-card">
               <span className="taxonomy-wine-name">{wine.name}</span>
               <span className="taxonomy-wine-producer">{wine.producer}</span>
-              {wine.region?.name && <span className="taxonomy-wine-meta">{wine.region.name}{wine.country?.name ? `, ${wine.country.name}` : ''}</span>}
+              {wine.region?.name && <span className="taxonomy-wine-meta">{taxonomyName(wine.region, taxonomyNames)}{wine.country?.name ? `, ${taxonomyName(wine.country, taxonomyNames)}` : ''}</span>}
             </Link>
           ))}
         </div>

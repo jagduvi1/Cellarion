@@ -8,10 +8,13 @@ import { useAuth } from '../contexts/AuthContext';
 import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import stripMarkdown from '../utils/stripMarkdown';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './TaxonomyDetail.css';
 
 export default function RegionDetail() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   // Wrap in Layout for logged-in users so they keep the app navbar
   // (same pattern as WineDetail — these public SEO pages interlink).
   const { user } = useAuth();
@@ -76,10 +79,10 @@ export default function RegionDetail() {
       />
 
       <div className="taxonomy-header">
-        <h1>{region.name}</h1>
+        <h1>{taxonomyName(region, taxonomyNames)}</h1>
         {region.country?.name && (
           <p className="taxonomy-subtitle">
-            <Link to={`/countries/${region.country.slug}`}>{region.country.name}</Link>
+            <Link to={`/countries/${region.country.slug}`}>{taxonomyName(region.country, taxonomyNames)}</Link>
             {region.classification ? ` · ${region.classification}` : ''}
           </p>
         )}
