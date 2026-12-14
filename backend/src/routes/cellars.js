@@ -13,7 +13,7 @@ const { listOpenBottles } = require('../services/openBottleList');
 const { createNotification } = require('../services/notifications');
 const { transferCellarOwnership } = require('../services/cellarTransfer');
 const { filterByRating } = require('../utils/ratingUtils');
-const { drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating } = require('../services/drunkRatings');
+const { drunkRatingsFor, drunkRatingForNewBottle, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating } = require('../services/drunkRatings');
 const { activeAiTextLanguage, displayProfile } = require('../utils/profileLanguage');
 const {
   classifyMaturity, buildProfileMap, parseMaturityFilter, matchesMaturityFilter,
@@ -52,6 +52,7 @@ const scopeVersion = (ownerIds) => [...new Set(ownerIds.map((id) => String(id &&
   .map((id) => `${id}:${getDataVersion(id)}`)
   .join(',');
 const { isValidId, coerceStringQuery } = require('../utils/validation');
+const asyncHandler = require('../utils/asyncHandler');
 const { slotPlacer, RACK_PLACE_FIELDS } = require('../utils/rackGeometry');
 const { sweetnessQueryValue, attachSweetnessCategoriesIfReadable } = require('../services/sweetnessCategory');
 // Which picture each card of a bottle list shows.
@@ -314,6 +315,22 @@ router.get('/:id/maturity-counts', async (req, res) => {
     res.status(500).json({ error: 'Failed to get maturity counts' });
   }
 });
+
+// GET /api/cellars/:id/drunk-rating?wine=&vintage= — the rating a bottle of
+// this wine and vintage would show once added here, from the bottles of it the
+// member drank (services/drunkRatings): the add-bottle form's hint under its
+// rating field. { drunkRating: { rating (0–100), count } | null }; null too in
+// a cellar the member does not own, as on the cards.
+router.get('/:id/drunk-rating', asyncHandler(async (req, res) => {
+  const wine = coerceStringQuery(req.query.wine);
+  const vintage = coerceStringQuery(req.query.vintage).trim().slice(0, 20);
+  if (!isValidId(req.params.id) || !isValidId(wine)) return res.status(400).json({ error: 'Invalid ID' });
+  if (!vintage) return res.status(400).json({ error: 'Invalid vintage' });
+  const cellar = await Cellar.findById(req.params.id).select('user members deletedAt').lean();
+  if (!getCellarRole(cellar, req.user.id) || cellar.deletedAt) return res.status(404).json({ error: 'Cellar not found' });
+  const drunkRating = await drunkRatingForNewBottle(req.user.id, { cellar: cellar._id, wineDefinition: wine, vintage });
+  res.json({ drunkRating });
+}));
 
 // GET /api/cellars/:id/statistics - Get cellar statistics (active bottles only)
 router.get('/:id/statistics', async (req, res) => {

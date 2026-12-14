@@ -1235,6 +1235,8 @@
     "priceLabel": "Price",
     "bottleSize": "Bottle Size",
     "ratingLabel": "Rating (1-5)",
+    "ratingFromDrunk_one": "Leave it empty to show {{rating}}, your rating of the bottle of this vintage you drank.",
+    "ratingFromDrunk_other": "Leave it empty to show {{rating}}, your average for the {{count}} bottles of this vintage you drank.",
     "purchaseDate": "Purchase Date",
     "purchaseLocation": "Purchase Location",
     "purchaseLocationPlaceholder": "Store or location",

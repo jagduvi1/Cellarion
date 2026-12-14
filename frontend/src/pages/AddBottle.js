@@ -1585,7 +1585,7 @@ function AddBottle() {
             {/* ── Core fields ── */}
             <BottleCoreFields
               t={t} bottleData={bottleData} setBottleData={setBottleData} numBottles={numBottles}
-              setNumBottles={setNumBottles}
+              setNumBottles={setNumBottles} cellarId={cellarId} wineId={selectedWineId}
             />
 
             {/* ── Bottle photo — compact section ── */}

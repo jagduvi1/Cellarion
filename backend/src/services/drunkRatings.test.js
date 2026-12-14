@@ -8,7 +8,7 @@ jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const {
-  averageDrunkRatings, drunkRatingsFor, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, lotKey, sortByRating,
+  averageDrunkRatings, drunkRatingsFor, drunkRatingForNewBottle, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, lotKey, sortByRating,
 } = require('./drunkRatings');
 const { filterByRating } = require('../utils/ratingUtils');
 
@@ -161,5 +161,33 @@ describe('ratingWithDrunk and the rating filter', () => {
     attachDrunkRatings(bottles, ratings);
     expect(bottles[0].drunkRating).toBeUndefined();
     expect(bottles[1].drunkRating).toEqual({ rating: 81.3, count: 2 });
+  });
+});
+
+describe('drunkRatingForNewBottle', () => {
+  test('a bottle about to be added to an owned cellar gets the rating of that vintage drunk', async () => {
+    mockOwned([OWNED]);
+    mockDrunk([drunk({ consumedRating: 4 }), drunk({ consumedRating: 4.5 })]);
+    expect(await drunkRatingForNewBottle(ME, { cellar: OWNED, wineDefinition: WINE, vintage: '2019' }))
+      .toEqual({ rating: 81.3, count: 2 });
+  });
+
+  test('another vintage of the wine drunk gives nothing', async () => {
+    mockOwned([OWNED]);
+    mockDrunk([drunk({ vintage: '2015' })]);
+    expect(await drunkRatingForNewBottle(ME, { cellar: OWNED, wineDefinition: WINE, vintage: '2019' })).toBeNull();
+  });
+
+  test('a cellar the member does not own gives nothing, as on the cards', async () => {
+    mockOwned([OWNED]);
+    mockDrunk([drunk()]);
+    expect(await drunkRatingForNewBottle(ME, { cellar: SHARED, wineDefinition: WINE, vintage: '2019' })).toBeNull();
+    expect(Bottle.find).not.toHaveBeenCalled();
+  });
+
+  test('an unknown vintage is no lot', async () => {
+    mockOwned([OWNED]);
+    mockDrunk([drunk({ vintage: 'Unknown' })]);
+    expect(await drunkRatingForNewBottle(ME, { cellar: OWNED, wineDefinition: WINE, vintage: 'Unknown' })).toBeNull();
   });
 });
