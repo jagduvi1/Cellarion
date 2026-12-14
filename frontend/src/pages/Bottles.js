@@ -9,6 +9,8 @@ import { ratingRangeLabel, ratingBandName, toMaturityArray, MATURITY_I18N_KEY } 
 import { friendlyError, httpError } from '../utils/friendlyError';
 import './Bottles.css';
 import { formatVintage } from '../utils/vintage';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const FILTER_KEYS = [
   'search', 'type', 'country', 'region', 'appellation', 'grapes',
@@ -48,6 +50,7 @@ const PAGE_SIZE = 30;
  */
 function Bottles() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   // Handed to the bottle page so its back link returns here (BottleDetail).
   const backHere = useBackHere('allBottles');
   const { apiFetch, user } = useAuth();
@@ -178,14 +181,14 @@ function Bottles() {
       labels.type = t('bottles.chipType', 'Type: {{value}}', { value: typeName });
     }
     if (filters.country) {
-      const name = data.items.find(b => b.wineDefinition?.country?._id === filters.country)
-        ?.wineDefinition?.country?.name;
-      labels.country = t('bottles.chipCountry', 'Country: {{value}}', { value: name || filters.country });
+      const country = data.items.find(b => b.wineDefinition?.country?._id === filters.country)
+        ?.wineDefinition?.country;
+      labels.country = t('bottles.chipCountry', 'Country: {{value}}', { value: taxonomyName(country || filters.country, taxonomyNames) });
     }
     if (filters.region) {
-      const name = data.items.find(b => b.wineDefinition?.region?._id === filters.region)
-        ?.wineDefinition?.region?.name;
-      labels.region = t('bottles.chipRegion', 'Region: {{value}}', { value: name || filters.region });
+      const region = data.items.find(b => b.wineDefinition?.region?._id === filters.region)
+        ?.wineDefinition?.region;
+      labels.region = t('bottles.chipRegion', 'Region: {{value}}', { value: taxonomyName(region || filters.region, taxonomyNames) });
     }
     if (filters.appellation) {
       labels.appellation = t('bottles.chipAppellation', 'Appellation: {{value}}', { value: filters.appellation });
@@ -221,7 +224,7 @@ function Bottles() {
       labels.status = t('bottles.chipStatus', 'Status: {{value}}', { value: statusName });
     }
     return labels;
-  }, [filters, data.items, t, ratingScale]);
+  }, [filters, data.items, t, ratingScale, taxonomyNames]);
 
   const chips = Object.entries(chipLabels);
   const total = data.total ?? 0;

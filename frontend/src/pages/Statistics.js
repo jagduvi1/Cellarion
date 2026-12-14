@@ -28,6 +28,8 @@ import CellarMaturityTable from '../components/charts/CellarMaturityTable';
 import BottleSizeChart from '../components/charts/BottleSizeChart';
 import ValueOverTimeChart from '../components/ValueOverTimeChart';
 import YearInWineEntry from '../components/yearInWine/YearInWineEntry';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './Statistics.css';
 
 // Lazy-loaded: pulls in react-simple-maps + a 108 KB world-atlas topojson, and
@@ -63,6 +65,8 @@ function EmptyCollection() {
 // ── Main Statistics Page ──────────────────────────────────────────────────────
 function Statistics() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
+  const placeLabel = (item) => taxonomyName(item.name, taxonomyNames);
   const { apiFetch } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats]  = useState(null);
@@ -401,6 +405,7 @@ function Statistics() {
           <HBarChart
             data={byCountry}
             colors={COUNTRY_COLORS}
+            label={placeLabel}
             onItemClick={(item) => goWithFilter({ country: item.name })}
           />
         </div>
@@ -421,6 +426,7 @@ function Statistics() {
             <h2 className="stats-card-title">{t('statistics.sections.topRegions')}</h2>
             <HBarChart
               data={byRegion}
+              label={placeLabel}
               colors={['#7aade0', '#6a9dd0', '#5a8dc0', '#4a7db0', '#3a6da0']}
               onItemClick={(item) => goWithFilter({ region: item.name })}
             />
