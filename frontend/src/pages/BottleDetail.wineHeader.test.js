@@ -36,6 +36,11 @@ vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 let reviewed = true;
 vi.mock('../utils/contributionReview', () => ({ useContributionReviewed: () => reviewed }));
 
+// The reader's names for a country and region (the display-name map); empty
+// means every name shows as stored.
+let taxonomyNames = { byId: {}, byName: {} };
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => taxonomyNames }));
+
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
@@ -64,7 +69,7 @@ const renderPage = () => render(
   </MemoryRouter>,
 );
 
-afterEach(() => { flagOn = true; reviewed = true; });
+afterEach(() => { flagOn = true; reviewed = true; taxonomyNames = { byId: {}, byName: {} }; });
 
 test('the wine first: name and vintage, producer · region · country, the two pills, the slot and the vintage link', async () => {
   setup();
@@ -135,4 +140,19 @@ test('flag off: the page keeps its own header and wine card', async () => {
   expect(document.querySelector('.wine-header')).toBeNull();
   expect(document.querySelector('.bd-wine-header')).not.toBeNull();
   expect(screen.getByTestId('hero')).toBeInTheDocument();
+});
+
+test('the region and country show in the reader\'s language, with the flag on and off', async () => {
+  taxonomyNames = { byId: {}, byName: { Piedmont: 'Piemonte', Italy: 'Italia' } };
+  setup();
+  renderPage();
+  await screen.findByRole('heading', { level: 1 });
+  expect(document.querySelector('.wine-header-origin').textContent).toBe('Borgogno\u00a0· Piemonte\u00a0· Italia');
+  cleanup();
+
+  flagOn = false;
+  setup();
+  renderPage();
+  await screen.findByRole('heading', { level: 1 });
+  expect(document.querySelector('.bd-country').textContent).toBe('\u00a0· Italia');
 });
