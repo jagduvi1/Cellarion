@@ -20,6 +20,7 @@ const USER = {
 };
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: USER, apiFetch, setUser, updatePreferences: vi.fn() }) }));
 vi.mock('../hooks/useVersion', () => ({ default: () => null }));
+vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', setTheme: vi.fn() }) }));
 vi.mock('../utils/pushNotifications', () => ({
   isPushSupported: () => false, getPushPermissionState: () => 'default', subscribeToPush: vi.fn(), unsubscribeFromPush: vi.fn(),
   getCurrentEndpoint: async () => null, getDeviceStatus: async () => null, sendTestPush: vi.fn(),

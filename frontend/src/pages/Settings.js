@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation, Trans } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { chooseLanguage } from '../i18n';
 import useVersion from '../hooks/useVersion';
 import { updateProfile } from '../api/profiles';
@@ -36,8 +37,15 @@ import { formatDate } from '../utils/appLocale';
 function Settings() {
   const { t, i18n } = useTranslation();
   const { user, apiFetch, updatePreferences, setUser } = useAuth();
+  const { themeChoice: localThemeChoice, setTheme } = useTheme();
   const appVersion = useVersion();
   const [currency, setCurrency] = useState(user?.preferences?.currency || 'USD');
+  // The account's synced theme if one was picked, else this device's local choice.
+  const [theme, setThemeChoice] = useState(user?.preferences?.theme || localThemeChoice || 'light');
+  // Sent to the account only when the member actually changes it (or when an
+  // account theme already exists) — otherwise saving e.g. only the currency would
+  // turn this device's local theme into an account-wide one.
+  const initialTheme = user?.preferences?.theme || localThemeChoice || 'light';
   // Matched to a locale this build actually has: a stored regional tag (pt-BR)
   // or a language whose translation has since been withdrawn would otherwise
   // leave the select showing English while state said otherwise — a control
@@ -301,10 +309,12 @@ function Settings() {
     setSaving(true);
     setError(null);
     setSaved(false);
-    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit });
+    const themeChanged = theme !== initialTheme || !!user?.preferences?.theme;
+    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit, ...(themeChanged ? { theme } : {}) });
     setSaving(false);
     if (result.success) {
       chooseLanguage(language);
+      setTheme(theme); // apply locally at once; the account copy syncs it to other devices
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } else {
@@ -761,6 +771,23 @@ function Settings() {
             >
               <option value="C">{t('settings.temperatureUnitC', 'Celsius (°C)')}</option>
               <option value="F">{t('settings.temperatureUnitF', 'Fahrenheit (°F)')}</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="theme-select">{t('settings.theme')}</label>
+            <p className="settings-hint">
+              {t('settings.themeHint')}
+            </p>
+            <select
+              id="theme-select"
+              className="input settings-select"
+              value={theme}
+              onChange={e => setThemeChoice(e.target.value)}
+            >
+              <option value="light">{t('settings.themeLight')}</option>
+              <option value="dark">{t('settings.themeDark')}</option>
+              <option value="system">{t('settings.themeSystem')}</option>
             </select>
           </div>
 
