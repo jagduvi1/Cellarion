@@ -42,9 +42,13 @@ beforeEach(() => {
 });
 
 describe('the daily budget of a member', () => {
+  test('each tier\'s daily number, rising with the tier', () => {
+    expect(TIER_DAILY).toEqual({ newcomer: 60, contributor: 100, enthusiast: 200, connoisseur: 400, ambassador: 600 });
+  });
+
   test('a member who has filed their tier\'s number is refused, whatever the kinds', async () => {
     account({ roles: ['user'], contribution: { tier: 'connoisseur' } });
-    filedInTheLastDay({ corrections: 15, keys: 2, values: 3 });
+    filedInTheLastDay({ corrections: TIER_DAILY.connoisseur - 5, keys: 2, values: 3 });
 
     const gate = await checkContributionGate(USER_ID);
 
@@ -54,7 +58,7 @@ describe('the daily budget of a member', () => {
 
   test('a member below their tier\'s number may file', async () => {
     account({ roles: ['user'], contribution: { tier: 'connoisseur' } });
-    filedInTheLastDay({ corrections: 15, keys: 2, values: 2 });
+    filedInTheLastDay({ corrections: TIER_DAILY.connoisseur - 5, keys: 2, values: 2 });
 
     expect((await checkContributionGate(USER_ID)).ok).toBe(true);
   });

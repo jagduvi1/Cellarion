@@ -161,21 +161,22 @@ describe('createFieldCorrection validation', () => {
 });
 
 describe('tier budget (shared across ALL suggestion families)', () => {
-  test('newcomer stops at 3/day; ambassador at 30/day', async () => {
-    WineCorrectionProposal.countDocuments.mockResolvedValue(3);
+  test('a newcomer stops at the newcomer number; an ambassador at theirs', async () => {
+    WineCorrectionProposal.countDocuments.mockResolvedValue(ops.TIER_DAILY.newcomer);
     expect((await ops.createFieldCorrection(ME, GOOD)).code).toBe('limit');
 
     mockUser('ambassador');
-    WineCorrectionProposal.countDocuments.mockResolvedValue(29);
+    WineCorrectionProposal.countDocuments.mockResolvedValue(ops.TIER_DAILY.ambassador - 1);
     expect((await ops.createFieldCorrection(ME, GOOD)).ok).toBe(true);
-    WineCorrectionProposal.countDocuments.mockResolvedValue(30);
+    WineCorrectionProposal.countDocuments.mockResolvedValue(ops.TIER_DAILY.ambassador);
     expect((await ops.createFieldCorrection(ME, GOOD)).code).toBe('limit');
   });
 
   test('registry key/value suggestions consume the SAME pool as corrections', async () => {
-    WineCorrectionProposal.countDocuments.mockResolvedValue(1);
-    RegistryDataKey.countDocuments.mockResolvedValue(1);
-    RegistryDataValue.countDocuments.mockResolvedValue(1); // 1+1+1 = newcomer cap 3
+    const third = ops.TIER_DAILY.newcomer / 3;
+    WineCorrectionProposal.countDocuments.mockResolvedValue(third);
+    RegistryDataKey.countDocuments.mockResolvedValue(third);
+    RegistryDataValue.countDocuments.mockResolvedValue(third); // together: the newcomer number
     expect((await ops.createFieldCorrection(ME, GOOD)).code).toBe('limit');
   });
 
@@ -408,7 +409,7 @@ describe('amending the caller\'s own pending suggestion', () => {
   test('row decided while composing: the pinned update misses, the filing is fresh and BUDGETED', async () => {
     WineCorrectionProposal.findOne.mockResolvedValue(pendingRow());
     WineCorrectionProposal.findOneAndUpdate.mockResolvedValue(null); // no longer pending
-    WineCorrectionProposal.countDocuments.mockResolvedValue(3);     // and the budget is spent
+    WineCorrectionProposal.countDocuments.mockResolvedValue(ops.TIER_DAILY.newcomer); // and the budget is spent
     const res = await ops.createFieldCorrection(ME, GOOD);
     expect(res).toMatchObject({ ok: false, code: 'limit' });
     expect(WineCorrectionProposal.create).not.toHaveBeenCalled();
