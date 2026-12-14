@@ -13,6 +13,8 @@ import './SommMaturity.css';
 import './SommPrices.css';
 import { formatVintage } from '../utils/vintage';
 import { formatNumber } from '../utils/appLocale';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 // Mirror of the backend minimum (routes/somm/prices.js DECLINE_REASON_MIN) —
 // the reason is sent verbatim to the requester(s), so an empty one is useless.
@@ -93,6 +95,7 @@ function SommPrices() {
 // ── Individual price card ──────────────────────────────────────────────────────
 function PriceCard({ item, defaultCurrency, userCurrency, rates, onSaved }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { apiFetch } = useAuth();
   const wine  = item.wineDefinition;
   const isNew = !item.latestPrice;
@@ -213,7 +216,7 @@ function PriceCard({ item, defaultCurrency, userCurrency, rates, onSaved }) {
           <div>
             <span className="somm-wine-name">{wine?.name || 'Unknown'}</span>
             <span className="somm-wine-meta">
-              {wine?.producer}{wine?.country?.name && ` · ${wine.country.name}`}
+              {wine?.producer}{wine?.country?.name && ` · ${taxonomyName(wine.country, taxonomyNames)}`}
             </span>
           </div>
         </div>
