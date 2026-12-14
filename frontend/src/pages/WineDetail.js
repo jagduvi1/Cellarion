@@ -37,6 +37,8 @@ import { API_URL } from '../api/apiConstants';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { profileText } from '../utils/profileText';
 import { structureLabels } from '../utils/structureLabels';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './WineDetail.css';
 
 // Lazy like BottleDetail: the report modal is a rare interaction and must not
@@ -49,6 +51,7 @@ const OBJECT_ID_RE = /^[a-f0-9]{24}$/i;
 
 export default function WineDetail() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { idOrSlug } = useParams();
   const { user, apiFetch } = useAuth();
   const [wine, setWine] = useState(null);
@@ -228,13 +231,13 @@ export default function WineDetail() {
             {wine.region?.name && (
               <div className="wd-detail">
                 <span className="wd-detail-label">{t('wineDetail.region')}</span>
-                <span className="wd-detail-value">{placeLink(context?.region, wine.region.name)}</span>
+                <span className="wd-detail-value">{placeLink(context?.region, taxonomyName(wine.region, taxonomyNames))}</span>
               </div>
             )}
             {wine.country?.name && (
               <div className="wd-detail">
                 <span className="wd-detail-label">{t('wineDetail.country')}</span>
-                <span className="wd-detail-value">{placeLink(context?.country, wine.country.name)}</span>
+                <span className="wd-detail-value">{placeLink(context?.country, taxonomyName(wine.country, taxonomyNames))}</span>
               </div>
             )}
             {grapeNames.length > 0 && (
@@ -382,7 +385,7 @@ export default function WineDetail() {
       {/* A self-hosted install: offer a wine made here to the shared registry. */}
       {user && !isHostedOrigin(window.location.origin) && <RegistryContributionPanel wineId={wine._id} />}
 
-      <WhereFromCard context={context} countryName={wine.country?.name} />
+      <WhereFromCard context={context} countryName={taxonomyName(wine.country, taxonomyNames)} />
       <MoreWinesCard context={context} wine={wine} />
 
       {showReport && (

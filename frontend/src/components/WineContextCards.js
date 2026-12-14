@@ -5,6 +5,8 @@ import { getMaturityStatus, maturityBadgeText } from '../utils/drinkStatus';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 /**
  * The cards a public wine page shows around the wine, from the `context` that
@@ -85,10 +87,12 @@ export function WhenToDrinkCard({ context, signedIn }) {
 
 export function WhereFromCard({ context, countryName }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const region = context?.region?.excerpt ? context.region : null;
   const grapes = (context?.grapes || []).filter((g) => g.excerpt);
   if (!region && grapes.length === 0) return null;
-  const name = (entry) => (entry.path ? <Link to={entry.path}>{entry.name}</Link> : entry.name);
+  const name = (entry, label = entry.name) => (entry.path ? <Link to={entry.path}>{label}</Link> : label);
+  const regionName = region ? taxonomyName(region, taxonomyNames) : '';
   return (
     <div className="wd-card wd-ctx-card">
       <div className="bd-ai-profile__header">
@@ -97,11 +101,11 @@ export function WhereFromCard({ context, countryName }) {
       {region && (
         <div className="wd-ctx-block">
           <span className="bd-ai-group-label">{t('wineDetail.region')}</span>
-          <p className="wd-ctx-text"><strong>{name(region)}</strong>{countryName ? `, ${countryName}` : ''}</p>
+          <p className="wd-ctx-text"><strong>{name(region, regionName)}</strong>{countryName ? `, ${countryName}` : ''}</p>
           <p className="wd-ctx-text">{region.excerpt}</p>
           {region.path && (
             <Link to={region.path} className="wd-ctx-more">
-              {t('wineDetail.moreAbout', { name: region.name, defaultValue: 'More about {{name}}' })}<Arrow />
+              {t('wineDetail.moreAbout', { name: regionName, defaultValue: 'More about {{name}}' })}<Arrow />
             </Link>
           )}
         </div>
@@ -139,6 +143,7 @@ function WineList({ wines }) {
 
 export function MoreWinesCard({ context, wine }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const sameProducer = context?.sameProducer || [];
   const similar = context?.similar || [];
   if (sameProducer.length === 0 && similar.length === 0) return null;
@@ -158,7 +163,7 @@ export function MoreWinesCard({ context, wine }) {
           <span className="bd-ai-group-label">
             {/* One whole sentence per wine type (i18next context), so each language
                 words it its own way instead of gluing in a lowercased type label. */}
-            {t('wineDetail.moreFromRegion', { context: wine.type || undefined, region: wine.region?.name, defaultValue: 'More wines from {{region}}' })}
+            {t('wineDetail.moreFromRegion', { context: wine.type || undefined, region: taxonomyName(wine.region, taxonomyNames), defaultValue: 'More wines from {{region}}' })}
           </span>
           <WineList wines={similar} />
         </div>
