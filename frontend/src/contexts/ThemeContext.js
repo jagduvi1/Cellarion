@@ -19,7 +19,8 @@ const darkMedia = () =>
     : { matches: false, addEventListener: () => {}, removeEventListener: () => {} };
 
 export const ThemeProvider = ({ children }) => {
-  const [theme, setTheme] = useState(() => {
+  // themeChoice is what the member picked: 'light' | 'dark' | 'system'.
+  const [themeChoice, setThemeChoice] = useState(() => {
     // Light is the brand default. Cellarion's colour system, photography, and
     // wine-label imagery are designed for the warm cream palette — first-time
     // visitors see that even when their OS is in dark mode. Returning users
@@ -37,24 +38,26 @@ export const ThemeProvider = ({ children }) => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const effective = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+  // theme is the colour actually on screen — existing readers (logos, toggle
+  // icon, Redoc) keep working unchanged.
+  const theme = themeChoice === 'system' ? (systemDark ? 'dark' : 'light') : themeChoice;
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', effective);
-    writeStored('cellarion-theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    writeStored('cellarion-theme', themeChoice);
 
     // Update theme-color meta tag
     const metaLight = document.querySelector('meta[name="theme-color"][media*="light"]');
     const metaDark = document.querySelector('meta[name="theme-color"][media*="dark"]');
-    const bg = effective === 'dark' ? '#121212' : '#FAF8F6';
+    const bg = theme === 'dark' ? '#121212' : '#FAF8F6';
     if (metaLight) metaLight.setAttribute('content', bg);
     if (metaDark) metaDark.setAttribute('content', bg);
-  }, [theme, effective]);
+  }, [themeChoice, theme]);
 
   // A signed-in account's theme (preferences.theme) is applied at sign-in via
   // this event; when it is unset, each device keeps its own local choice.
   useEffect(() => {
-    const onSync = (e) => { if (e.detail) setTheme(e.detail); };
+    const onSync = (e) => { if (e.detail) setThemeChoice(e.detail); };
     window.addEventListener(THEME_SYNC_EVENT, onSync);
     return () => window.removeEventListener(THEME_SYNC_EVENT, onSync);
   }, []);
@@ -62,11 +65,11 @@ export const ThemeProvider = ({ children }) => {
   // The header toggle stays a two-way Light/Dark switch: from system it goes
   // to the opposite of what the OS currently shows.
   const toggleTheme = () => {
-    setTheme(effective === 'dark' ? 'light' : 'dark');
+    setThemeChoice(theme === 'dark' ? 'light' : 'dark');
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, effectiveTheme: effective, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, themeChoice, setTheme: setThemeChoice, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -70,6 +70,8 @@ describe('buildPreferencesUpdate', () => {
     expect((await buildPreferencesUpdate(UID, { theme: 'system' })).update).toEqual({ 'preferences.theme': 'system' });
     expect((await buildPreferencesUpdate(UID, { theme: 'dark' })).update).toEqual({ 'preferences.theme': 'dark' });
     expect((await buildPreferencesUpdate(UID, { theme: 'blue' })).error.status).toBe(400);
+    // null clears the account theme (back to per-device choice)
+    expect((await buildPreferencesUpdate(UID, { theme: null }))).toEqual({ update: {}, unset: ['preferences.theme'] });
     expect((await buildPreferencesUpdate(UID, { restockScope: 'cellar' })).update).toEqual({ 'preferences.restockScope': 'cellar' });
     expect((await buildPreferencesUpdate(UID, { restockScope: 'some' })).error.status).toBe(400);
     // The cellar page's sort select, remembered on the account.
