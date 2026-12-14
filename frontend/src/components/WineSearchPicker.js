@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { searchWines } from '../api/wines';
 import './WineSearchPicker.css';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 /**
  * Compact wine search + select input.
@@ -17,6 +19,7 @@ import './WineSearchPicker.css';
  */
 export default function WineSearchPicker({ selected, onSelect, placeholder, includeOwnHidden = false }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { apiFetch } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -160,8 +163,8 @@ export default function WineSearchPicker({ selected, onSelect, placeholder, incl
                 <span className="wine-search-picker__option-name">{wine.name}</span>
                 <span className="wine-search-picker__option-sub">
                   {wine.producer && <span>{wine.producer}</span>}
-                  {wine.country?.name && <span>{wine.country.name}</span>}
-                  {wine.region?.name && <span>{wine.region.name}</span>}
+                  {wine.country?.name && <span>{taxonomyName(wine.country, taxonomyNames)}</span>}
+                  {wine.region?.name && <span>{taxonomyName(wine.region, taxonomyNames)}</span>}
                 </span>
               </div>
               {wine.nonWine ? (

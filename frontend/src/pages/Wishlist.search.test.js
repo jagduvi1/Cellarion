@@ -12,6 +12,7 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../components/WineImage', () => ({ default: () => null }));
 vi.mock('../components/AddToCellarButton', () => ({ default: () => null }));
+vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => ({ byId: {}, byName: { Italy: 'Italia', Piedmont: 'Piemonte' } }) }));
 
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
@@ -99,4 +100,12 @@ test('with no filter and no search, an empty wishlist still invites the first wi
   expect(await screen.findByText('wishlist.emptyWanted')).toBeInTheDocument();
   expect(screen.getByText('wishlist.addFirstWine')).toBeInTheDocument();
   expect(screen.queryByText('wishlist.noMatches')).toBeNull();
+});
+
+test('the country and region show in the reader\'s language', async () => {
+  items[0].wineDefinition = { ...items[0].wineDefinition, country: { name: 'Italy' }, region: { name: 'Piedmont' } };
+  renderPage();
+  await screen.findByText('Wine i1');
+  expect(screen.getByText('Italia')).toHaveClass('wine-meta-place');
+  expect(screen.getByText('Piemonte')).toHaveClass('wine-meta-place');
 });
