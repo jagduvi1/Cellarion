@@ -270,3 +270,23 @@
   letter-spacing: 0.02em;
   pointer-events: none;
 }
+
+/* Front / back label mark on the viewer's own photo: a chip that names the
+   side; a tap switches it. */
+.carousel-side-btn {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: var(--text-badge);
+  cursor: pointer;
+}
+.carousel-side-btn:hover,
+.carousel-side-btn:focus-visible { background: rgba(0, 0, 0, 0.78); }
+.carousel-side-btn.is-back { background: rgba(161, 92, 0, 0.88); }
+/* The credit bar takes the bottom edge on hover: sit above it. */
+.carousel-side-btn--above-credit { bottom: 2rem; }

@@ -111,3 +111,36 @@ describe('ImageCarousel label close-up control', () => {
     expect(button()).not.toBeNull();
   });
 });
+
+// Front / back label: a chip on the viewer's own photo names the side it shows;
+// a tap asks for the other one. A back label is never the bottle's picture on
+// the cards.
+describe('ImageCarousel front / back label chip', () => {
+  const photo = (over = {}) => ({ _id: 'p', processedUrl: '/api/uploads/processed/p.webp', originalUrl: null, status: 'approved', ...over });
+
+  test('on your own front photo it reads Front, and a tap asks for the back label', () => {
+    const onSetSide = vi.fn();
+    render(<ImageCarousel images={[photo({ mine: true, side: 'front' })]} onSetSide={onSetSide} />);
+    const chip = screen.getByRole('button', { name: 'imageCarousel.sideFrontAction' });
+    expect(chip.textContent).toBe('imageCarousel.sideFront');
+    chip.click();
+    expect(onSetSide).toHaveBeenCalledWith(expect.objectContaining({ _id: 'p' }), 'back');
+  });
+
+  test('a back label reads Back label, and a tap asks for the front', () => {
+    const onSetSide = vi.fn();
+    render(<ImageCarousel images={[photo({ mine: true, side: 'back' })]} onSetSide={onSetSide} />);
+    const chip = screen.getByRole('button', { name: 'imageCarousel.sideBackAction' });
+    expect(chip.textContent).toBe('imageCarousel.sideBack');
+    chip.click();
+    expect(onSetSide).toHaveBeenCalledWith(expect.objectContaining({ _id: 'p' }), 'front');
+  });
+
+  test('not on someone else\'s photo or a label scan', () => {
+    const chip = () => screen.queryByRole('button', { name: /imageCarousel\.side/ });
+    const { rerender } = render(<ImageCarousel images={[photo({ mine: false })]} onSetSide={() => {}} />);
+    expect(chip()).toBeNull();
+    rerender(<ImageCarousel images={[photo({ mine: true, kind: 'label-scan' })]} onSetSide={() => {}} />);
+    expect(chip()).toBeNull();
+  });
+});

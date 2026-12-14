@@ -109,7 +109,7 @@ registerTool({
         .sort(queue === 'reported' ? { reportedAt: 1 } : { createdAt: 1 })
         .skip(offset)
         .limit(limit)
-        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side contentHash reports reportedAt label createdAt')
+        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side sideByOwner contentHash reports reportedAt label createdAt')
         .lean(),
       BottleImage.countDocuments(filter),
       queue === 'pending' ? BottleImage.countDocuments(ORPHAN_FILTER) : Promise.resolve(0),
@@ -189,6 +189,8 @@ registerTool({
         uploaded_at: r.createdAt,
         ...(r.credit ? { credit: r.credit } : {}),
         ...(r.side === 'back' ? { side: 'back' } : {}),
+        // The uploader marked the side themselves: review_image keeps their mark.
+        ...(r.sideByOwner ? { side_marked_by_uploader: true } : {}),
         ...(sf && sf.photos > 1 ? { same_file: { other_photos: sf.photos - 1, wines: sf.wines.filter(Boolean).length } } : {}),
         ...(queue === 'reported' ? {
           visibility: r.visibility,
@@ -270,7 +272,8 @@ registerTool({
     'app picture with a watermark, anything that is not a photo to publish); "reject" = the photo is taken down and ' +
     'its files deleted, and the uploader is told why — reason is REQUIRED and read verbatim by them; prefer "private" ' +
     'whenever the photo is harmless, because a rejected photo is gone from their bottle too. side records which face ' +
-    'the photo shows (front/back). On a REPORTED photo the same decisions answer the report: "public" keeps it ' +
+    'the photo shows (front/back) — a back label never becomes the uploader\'s card picture — unless the uploader ' +
+    'already marked it themselves, whose mark stands. On a REPORTED photo the same decisions answer the report: "public" keeps it ' +
     'published, "private" takes it out of the gallery, "reject" takes it down. Approving tells the uploader it was ' +
     'approved. Not undoable via undo_last — an admin can change it on the web.',
   scope: 'write',
@@ -339,8 +342,12 @@ registerTool({
       return fail(result.code === 'conflict' ? 'conflict' : 'invalid_input', result.message);
     }
 
+    // The uploader's own front/back mark (services/photoSideOps) stands: a
+    // review records the side only on a photo they have not marked.
+    let sideKept = false;
     if (args.side && decision !== 'reject') {
-      await BottleImage.updateOne({ _id: args.image_id }, { $set: { side: args.side } });
+      const marked = await BottleImage.updateOne({ _id: args.image_id, sideByOwner: { $ne: true } }, { $set: { side: args.side } });
+      sideKept = marked.matchedCount === 0;
     }
 
     const image = result.image;
@@ -362,7 +369,8 @@ registerTool({
         wine_id: idStr(result.wineId || image.wineDefinition?._id || image.wineDefinition),
         main_picture: madeMain,
         replaced_main_picture: replacedMain,
-        ...(args.side && decision !== 'reject' ? { side: args.side } : {}),
+        ...(args.side && decision !== 'reject' && !sideKept ? { side: args.side } : {}),
+        ...(sideKept ? { side_kept: 'The uploader marked which side this photo shows; their mark stands and side was not changed.' } : {}),
         uploader_notified: notified,
         note: 'Not undoable via undo_last — an admin can change it on the web (Admin → Images).',
       },

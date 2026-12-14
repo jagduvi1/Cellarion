@@ -92,9 +92,11 @@ const bottleImageSchema = new mongoose.Schema({
     index: true
   },
   // WHICH FACE of the bottle this frame shows. Read for kind:'label-scan'
-  // evidence; a kind:'bottle' gallery photo keeps the 'front' default, except
-  // the back label of an approved wine request, which is published with
-  // 'back' (routes/admin/wineRequests.js) — nothing reads it in the gallery yet.
+  // evidence, and for kind:'bottle' photos by the card picture
+  // (services/bottleImageUrls): a back label is never a bottle's picture while
+  // a front photo exists. Set by a curator on review (MCP review_image), on the
+  // back label of an approved wine request (routes/admin/wineRequests.js), and
+  // by the uploader (services/photoSideOps).
   //
   // Exists because the back label is the rescue path when the front scan came
   // back incomplete: both frames are kept as curation evidence on the same
@@ -108,6 +110,12 @@ const bottleImageSchema = new mongoose.Schema({
     type: String,
     enum: ['front', 'back'],
     default: 'front'
+  },
+  // true once the uploader chose `side` themselves: their mark stands, and a
+  // curator's review no longer changes it.
+  sideByOwner: {
+    type: Boolean,
+    default: undefined
   },
   // PURPOSE-BOUND retention deadline for a kind:'label-scan' row whose wine has
   // LEFT the pending-identity queue. Stamped on the TRANSITION itself — the

@@ -17,7 +17,9 @@ const STATE_FALLBACK = { queued: 'Queued', processing: 'Processing…', review: 
 // `onAdjustLabel(image)`: open the label-crop editor for a photo — offered on
 // the viewer's own photos, and on every photo when `canCurate` (a sommelier or
 // admin fixing a reported crop).
-function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSetDefault, currentUserId, onDelete, onReport, onAdjustLabel, canCurate = false }) {
+// `onSetSide(image, side)`: mark one of the viewer's own photos as the front or
+// the back label — a back label is never the bottle's picture on the cards.
+function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSetDefault, currentUserId, onDelete, onReport, onAdjustLabel, onSetSide, canCurate = false }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -128,6 +130,23 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" />
               </svg>
+            </button>
+          );
+        })()}
+        {onSetSide && (() => {
+          const mine = currentImage.mine === true || (currentUserId && currentImage.uploadedBy != null && String(currentImage.uploadedBy) === String(currentUserId));
+          if (!mine || currentImage.kind === 'label-scan') return null;
+          const back = currentImage.side === 'back';
+          // A chip that names the side the photo shows; a tap switches it.
+          return (
+            <button
+              type="button"
+              className={`carousel-side-btn${back ? ' is-back' : ''}${currentImage.credit ? ' carousel-side-btn--above-credit' : ''}`}
+              onClick={() => onSetSide(currentImage, back ? 'front' : 'back')}
+              aria-label={back ? t('imageCarousel.sideBackAction') : t('imageCarousel.sideFrontAction')}
+              title={back ? t('imageCarousel.sideBackAction') : t('imageCarousel.sideFrontAction')}
+            >
+              {back ? t('imageCarousel.sideBack') : t('imageCarousel.sideFront')}
             </button>
           );
         })()}

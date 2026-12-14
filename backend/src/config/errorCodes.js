@@ -82,6 +82,9 @@ const ERROR_CODES = {
   label_crop_body_invalid: 'Send box ({ x, y, w, h }, or null for the whole photo) or auto: true — exactly one.',
   label_crop_box_invalid: 'box must be { x, y, w, h }: fractions of the photo, each side at least 0.05.',
   label_crop_failed: 'The label close-up could not be cut from this photo. Try again, or report the photo.',
+  // Which face a photo shows (PUT /api/images/:id/side, MCP set_photo_side)
+  photo_side_invalid: "side must be 'front' or 'back'.",
+  photo_side_not_yours: 'Only the person who took this photo can mark it as the front or the back label.',
   // Racks
   rack_not_found: 'Rack not found',
   // Cellar lights: a rack's light map and its set-up (/api/racks/:id/light-map)
