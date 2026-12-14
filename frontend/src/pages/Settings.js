@@ -37,15 +37,20 @@ import { formatDate } from '../utils/appLocale';
 function Settings() {
   const { t, i18n } = useTranslation();
   const { user, apiFetch, updatePreferences, setUser } = useAuth();
-  const { themeChoice: localThemeChoice, setTheme } = useTheme();
+  const { themeChoice: liveThemeChoice, setTheme } = useTheme();
   const appVersion = useVersion();
   const [currency, setCurrency] = useState(user?.preferences?.currency || 'USD');
   // The account's synced theme if one was picked, else this device's local choice.
-  const [theme, setThemeChoice] = useState(user?.preferences?.theme || localThemeChoice || 'light');
+  const [theme, setThemeChoice] = useState(user?.preferences?.theme || liveThemeChoice || 'light');
   // Sent to the account only when the member actually changes it (or when an
   // account theme already exists) — otherwise saving e.g. only the currency would
   // turn this device's local theme into an account-wide one.
-  const initialTheme = user?.preferences?.theme || localThemeChoice || 'light';
+  // Captured once: after an external toggle flip, liveThemeChoice changes too, so
+  // recomputing this per render would hide the change from the save.
+  const [initialTheme] = useState(user?.preferences?.theme || liveThemeChoice || 'light');
+  // Keep the select in step with themeChoice: flipping the header toggle while on
+  // this page must not be undone by a later Save writing the stale select value back.
+  useEffect(() => { setThemeChoice(user?.preferences?.theme || liveThemeChoice || 'light'); }, [liveThemeChoice, user?.preferences?.theme]);
   // Matched to a locale this build actually has: a stored regional tag (pt-BR)
   // or a language whose translation has since been withdrawn would otherwise
   // leave the select showing English while state said otherwise — a control
