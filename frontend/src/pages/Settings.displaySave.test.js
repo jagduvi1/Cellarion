@@ -18,7 +18,7 @@ const USER = { id: 'u1', username: 'anna', email: 'anna@example.com', plan: 'fre
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: USER, apiFetch, setUser: vi.fn(), updatePreferences }) }));
 vi.mock('../hooks/useVersion', () => ({ default: () => null }));
 const setTheme = vi.fn();
-vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', setTheme }) }));
+vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', themeChoice: 'light', setTheme }) }));
 // The page's other sections load their own data; none of them is under test.
 vi.mock('../components/ApiTokensSection', () => ({ default: () => null }));
 vi.mock('../components/LanguagePicker', () => ({ default: () => null }));
@@ -54,6 +54,14 @@ test('picking System in the theme select saves it to the account and applies it 
   await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ theme: 'system' })));
   expect(setTheme).toHaveBeenCalledWith('system');
   expect(await screen.findByText('settings.savedMsg')).toBeInTheDocument();
+});
+
+test('an unchanged theme with no account theme is not sent, so a currency-only save stays per-device', async () => {
+  const { container } = render(<MemoryRouter><Settings /></MemoryRouter>);
+  fireEvent.submit(container.querySelector('#currency-select').closest('form'));
+
+  await waitFor(() => expect(updatePreferences).toHaveBeenCalled());
+  expect(updatePreferences.mock.calls[0][0]).not.toHaveProperty('theme');
 });
 
 test('a save the server refuses keeps the language and says why', async () => {

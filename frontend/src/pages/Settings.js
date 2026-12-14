@@ -37,11 +37,15 @@ import { formatDate } from '../utils/appLocale';
 function Settings() {
   const { t, i18n } = useTranslation();
   const { user, apiFetch, updatePreferences, setUser } = useAuth();
-  const { theme: localTheme, setTheme } = useTheme();
+  const { themeChoice: localThemeChoice, setTheme } = useTheme();
   const appVersion = useVersion();
   const [currency, setCurrency] = useState(user?.preferences?.currency || 'USD');
   // The account's synced theme if one was picked, else this device's local choice.
-  const [theme, setThemeChoice] = useState(user?.preferences?.theme || localTheme || 'light');
+  const [theme, setThemeChoice] = useState(user?.preferences?.theme || localThemeChoice || 'light');
+  // Sent to the account only when the member actually changes it (or when an
+  // account theme already exists) — otherwise saving e.g. only the currency would
+  // turn this device's local theme into an account-wide one.
+  const initialTheme = user?.preferences?.theme || localThemeChoice || 'light';
   // Matched to a locale this build actually has: a stored regional tag (pt-BR)
   // or a language whose translation has since been withdrawn would otherwise
   // leave the select showing English while state said otherwise — a control
@@ -305,7 +309,8 @@ function Settings() {
     setSaving(true);
     setError(null);
     setSaved(false);
-    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit, theme });
+    const themeChanged = theme !== initialTheme || !!user?.preferences?.theme;
+    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit, ...(themeChanged ? { theme } : {}) });
     setSaving(false);
     if (result.success) {
       chooseLanguage(language);
@@ -770,9 +775,9 @@ function Settings() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="theme-select">{t('settings.theme', 'Theme')}</label>
+            <label htmlFor="theme-select">{t('settings.theme')}</label>
             <p className="settings-hint">
-              {t('settings.themeHint', 'Synced to your account, so it follows you on every device. System follows your OS setting.')}
+              {t('settings.themeHint')}
             </p>
             <select
               id="theme-select"
@@ -780,9 +785,9 @@ function Settings() {
               value={theme}
               onChange={e => setThemeChoice(e.target.value)}
             >
-              <option value="light">{t('settings.themeLight', 'Light')}</option>
-              <option value="dark">{t('settings.themeDark', 'Dark')}</option>
-              <option value="system">{t('settings.themeSystem', 'System')}</option>
+              <option value="light">{t('settings.themeLight')}</option>
+              <option value="dark">{t('settings.themeDark')}</option>
+              <option value="system">{t('settings.themeSystem')}</option>
             </select>
           </div>
 
