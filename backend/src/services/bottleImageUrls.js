@@ -17,7 +17,7 @@ const { logger } = require('./audit');
  * Attach the per-bottle image fields a card reads: the viewer's chosen
  * default image, their own photos (also the not-yet-approved ones), the
  * vintage's official photo with its credit, and their photo of another
- * vintage as the last resort. `bottles` are lean; returns a new array with
+ * vintage (else of the back label) as the last resort. `bottles` are lean; returns a new array with
  * pendingImageUrl, defaultImageUrl, vintageImageUrl, vintageImageCredit,
  * otherVintageImageUrl and imageLabels on each. Callers: the list routes in routes/cellars.js
  * and routes/bottles.js, routes/offline.js and routes/inventory.js.
@@ -100,12 +100,21 @@ async function attachBottleImageUrls(bottles, userId) {
   //      photo of the wine is never blank
   // 2–3 go out as pendingImageUrl. A photo of the 2015 label never stands in
   // for the 2016 bottles while the wine has an image.
+  // A photo of the back label (side 'back') is kept for its details, never
+  // picked for 2–3 or ahead of a front photo in 6: it is the card's picture
+  // only when the wine has no other picture at all.
   const pendingByBottle = {};
   const pendingByWineVintage = {};
   const pendingByWine = {};
+  const backByWine = {};
   for (const img of pendingImages) {
     const url = img.processedUrl || img.originalUrl;
     if (!url) continue;
+    if (img.side === 'back') {
+      const backWine = (img.wineDefinition && img.wineDefinition.toString()) || (img.bottle && wineOfBottle[img.bottle.toString()]) || null;
+      if (backWine && !backByWine[backWine]) backByWine[backWine] = url;
+      continue;
+    }
     if (img.bottle && !pendingByBottle[img.bottle.toString()]) {
       pendingByBottle[img.bottle.toString()] = url;
     }
@@ -154,7 +163,7 @@ async function attachBottleImageUrls(bottles, userId) {
       defaultImageUrl: b.defaultImage ? (defaultImageMap[b.defaultImage.toString()] || null) : null,
       vintageImageUrl: official ? official.url : null,
       vintageImageCredit: official ? official.credit : null,
-      otherVintageImageUrl: !own && wineId ? (pendingByWine[wineId.toString()] || null) : null,
+      otherVintageImageUrl: !own && wineId ? (pendingByWine[wineId.toString()] || backByWine[wineId.toString()] || null) : null,
     };
   });
   return attachImageLabels(withUrls);

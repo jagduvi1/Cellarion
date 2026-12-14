@@ -192,3 +192,24 @@ describe('attachBottleImageUrls and the photo\'s vintage', () => {
     expect(out[0].vintageImageUrl).toBeNull();
   });
 });
+
+test('a back-label photo never beats a front photo on the card; alone it is only the last resort', async () => {
+  // Newest first, as the query sorts: the back label was added later.
+  BottleImage.find.mockReturnValue(chain([
+    { _id: 'back', wineDefinition: WINE, bottle: B1, side: 'back', originalUrl: null, processedUrl: '/api/uploads/processed/back.webp' },
+    { _id: 'front', wineDefinition: WINE, bottle: B1, side: 'front', originalUrl: null, processedUrl: '/api/uploads/processed/front.webp' },
+  ]));
+  let out = await attachBottleImageUrls([{ _id: B1, wineDefinition: WINE }, { _id: B2, wineDefinition: WINE }], USER);
+  expect(out[0].pendingImageUrl).toBe('/api/uploads/processed/front.webp');
+  // B2 has no photo of its own: the wine's front photo, not the back label.
+  expect(out[1].otherVintageImageUrl).toBe('/api/uploads/processed/front.webp');
+
+  // Only a back label: not the bottle's own picture (the vintage's and the
+  // wine's picture come first), but still shown when there is no other.
+  BottleImage.find.mockReturnValue(chain([
+    { _id: 'back', wineDefinition: WINE, bottle: B1, side: 'back', originalUrl: null, processedUrl: '/api/uploads/processed/back.webp' },
+  ]));
+  out = await attachBottleImageUrls([{ _id: B1, wineDefinition: WINE }], USER);
+  expect(out[0].pendingImageUrl).toBeNull();
+  expect(out[0].otherVintageImageUrl).toBe('/api/uploads/processed/back.webp');
+});

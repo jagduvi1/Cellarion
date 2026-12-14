@@ -192,6 +192,32 @@ describe('GET /api/bottles/:id and the photo\'s vintage', () => {
     expect(res.body.otherVintageImageUrl).toBe('/api/uploads/processed/newest2015.webp');
   });
 
+  test('a back-label photo never beats a front photo; it shows only as the last resort', async () => {
+    Bottle.findById.mockResolvedValue(mkBottle({ wineDefinition: WINE, vintage: '2016' }));
+    // The newest photo of this very bottle is its back label.
+    answer([
+      photo('back', { bottle: BOTTLE, vintage: '2016', side: 'back' }),
+      photo('front', { bottle: BOTTLE, vintage: '2016', side: 'front' }),
+    ]);
+    let res = await getJson(app(), `/api/bottles/${BOTTLE}`);
+    expect(res.body.pendingImageUrl).toBe('/api/uploads/processed/front.webp');
+
+    // Only a back label of this bottle: not ahead of the vintage's or the
+    // wine's picture, but still a picture when there is no other.
+    answer([photo('back', { bottle: BOTTLE, vintage: '2016', side: 'back' })]);
+    res = await getJson(app(), `/api/bottles/${BOTTLE}`);
+    expect(res.body.pendingImageUrl).toBeNull();
+    expect(res.body.otherVintageImageUrl).toBe('/api/uploads/processed/back.webp');
+
+    // A front photo of another vintage still comes before a back label.
+    answer([
+      photo('back', { bottle: BOTTLE, vintage: '2016', side: 'back' }),
+      photo('front2015', { bottle: null, vintage: '2015' }),
+    ]);
+    res = await getJson(app(), `/api/bottles/${BOTTLE}`);
+    expect(res.body.otherVintageImageUrl).toBe('/api/uploads/processed/front2015.webp');
+  });
+
   test('a sibling\'s photo whose row has no vintage tag counts as a photo of the sibling\'s vintage', async () => {
     const SIB = '64b0000000000000000000b9';
     Bottle.findById.mockResolvedValue(mkBottle({ wineDefinition: WINE, vintage: '2016' }));
