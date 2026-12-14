@@ -64,6 +64,13 @@ describe('cardDetails', () => {
     expect(texts(cardDetails([b({ wineDefinition: { country: { name: 'Italy' } } })], ['region'], { ...opts, cardShowsRegion: true }))).toEqual(['Italy']);
   });
 
+  test('the region or country shows in the reader\'s language, as stored when it has no name there', () => {
+    const taxonomyNames = { byId: {}, byName: { Piedmont: 'Piemonte', Italy: 'Italia' } };
+    expect(texts(cardDetails([b()], ['region'], { ...opts, taxonomyNames }))).toEqual(['Piemonte']);
+    expect(texts(cardDetails([b({ wineDefinition: { country: { name: 'Italy' } } })], ['region'], { ...opts, cardShowsRegion: true, taxonomyNames }))).toEqual(['Italia']);
+    expect(texts(cardDetails([b({ wineDefinition: { region: { name: 'Langhe' } } })], ['region'], { ...opts, taxonomyNames }))).toEqual(['Langhe']);
+  });
+
   test('a range whose ends read the same shows once', () => {
     expect(texts(cardDetails([b({ price: 149.5, currency: 'SEK' }), b({ price: 149.9, currency: 'SEK' })], ['price'], opts))).toHaveLength(1);
     expect(texts(cardDetails([b({ price: 149.5, currency: 'SEK' }), b({ price: 149.9, currency: 'SEK' })], ['price'], opts))[0]).not.toMatch(/–/);

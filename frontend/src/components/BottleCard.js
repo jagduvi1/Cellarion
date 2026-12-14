@@ -13,6 +13,8 @@ import './BottleCard.css';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
 import { wallWords } from '../utils/slotLabel';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const MATURITY_LABELS = {
   'not-ready': { key: 'maturity.notReady', cls: 'maturity-badge--not-ready' },
@@ -28,6 +30,7 @@ const MATURITY_LABELS = {
  */
 function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onClick, showCellarBadge = false, compact = false, rackKnown = false, showNotes = false, selectable = false, selected = false, onToggleSelect, onLongPress, onDrinkOne, onExpand, actionsInline = false, details = '', linkState }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isGroup = groupCount > 1;
@@ -254,7 +257,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           <div className="bottle-grid-meta dot-list">
             {bottle.vintage && <span className="bottle-vintage">{formatVintage(bottle.vintage, t)}</span>}
             {bottle.wineDefinition?.region?.name && (
-              <span className="bottle-grid-region">{bottle.wineDefinition.region.name}</span>
+              <span className="bottle-grid-region">{taxonomyName(bottle.wineDefinition.region, taxonomyNames)}</span>
             )}
           </div>
           {details && <div className="bottle-details">{details}</div>}
