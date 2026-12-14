@@ -462,13 +462,15 @@ router.get('/:id', requireBottleAccess('viewer'), async (req, res) => {
     // and the page agree: this bottle's own photo, else the viewer's photo of
     // the same vintage, else the vintage's official photo, else the wine's
     // registry image (client), and only then the viewer's photo of another
-    // vintage.
+    // vintage. A back-label photo is that last resort's last resort, as on
+    // the card.
     const thisVintage = photoVintage(bottle.vintage);
     const vintageOfPhoto = (img) => photoVintage(img.vintage) || (img.bottle ? vintageOfSibling.get(String(img.bottle)) : null) || null;
-    const pendingImg = ownPhotos.find((img) => img.bottle && String(img.bottle) === String(bottle._id))
-      || (thisVintage ? ownPhotos.find((img) => vintageOfPhoto(img) === thisVintage) : null)
+    const frontPhotos = ownPhotos.filter((img) => img.side !== 'back');
+    const pendingImg = frontPhotos.find((img) => img.bottle && String(img.bottle) === String(bottle._id))
+      || (thisVintage ? frontPhotos.find((img) => vintageOfPhoto(img) === thisVintage) : null)
       || null;
-    const otherVintageImg = pendingImg ? null : (ownPhotos[0] || null);
+    const otherVintageImg = pendingImg ? null : (frontPhotos[0] || ownPhotos[0] || null);
 
     const pendingImageUrl = pendingImg
       ? (pendingImg.processedUrl || pendingImg.originalUrl)
