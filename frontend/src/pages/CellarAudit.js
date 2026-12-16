@@ -10,7 +10,7 @@ import { CONSUMED_LABEL_KEYS } from '../components/BottleJourney';
 import { formatDate, formatDateTime } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
 import Icon from '../components/Icon';
-import { ArrowRightLeft, FileInput, ImagePlus, LogOut, Plus, RefreshCw, RotateCcw, SquarePen, Trash2, Truck, Undo2, UserMinus, UserPen, UserPlus } from 'lucide-react';
+import { ArchiveRestore, ArrowRightLeft, ClipboardList, Droplet, FileInput, Grid3x3, History, ImagePlus, Lightbulb, LogOut, NotebookPen, Plus, RefreshCw, RotateCcw, SquarePen, Thermometer, Trash2, Truck, Undo2, UserMinus, UserPen, UserPlus, Wine } from 'lucide-react';
 
 function formatTimestamp(ts) {
   return formatDateTime(ts, {
@@ -43,7 +43,46 @@ const ACTION_LABEL_KEYS = {
   'cellar.delete':       'cellarAudit.actions.cellarDelete',
   'cellar.share.add':    'cellarAudit.actions.cellarShareAdd',
   'cellar.share.update': 'cellarAudit.actions.cellarShareUpdate',
-  'cellar.share.remove': 'cellarAudit.actions.cellarShareRemove'
+  'cellar.share.remove': 'cellarAudit.actions.cellarShareRemove',
+  // Opened bottles, undos and the recently deleted list
+  'bottle.addToHistory':    'cellarAudit.actions.bottleAddToHistory',
+  'bottle.open':            'cellarAudit.actions.bottleOpen',
+  'bottle.open_undo':       'cellarAudit.actions.bottleOpenUndo',
+  'bottle.pour':            'cellarAudit.actions.bottlePour',
+  'bottle.pour_undo':       'cellarAudit.actions.bottlePourUndo',
+  'bottle.undo':            'cellarAudit.actions.bottleUndo',
+  'bottle.restore_deleted': 'cellarAudit.actions.bottleRestoreDeleted',
+  'bottle.bulk_delete':     'cellarAudit.actions.bottleBulkDelete',
+  // The cellar itself and what hangs off it
+  'cellar.create':              'cellarAudit.actions.cellarCreate',
+  'cellar.update':              'cellarAudit.actions.cellarUpdate',
+  'cellar.restore':             'cellarAudit.actions.cellarRestore',
+  'cellar.share.invite':        'cellarAudit.actions.cellarShareInvite',
+  'climate.config.updated':     'cellarAudit.actions.climateConfigUpdate',
+  'lights.map.saved':           'cellarAudit.actions.lightsMapSave',
+  'lights.map.removed':         'cellarAudit.actions.lightsMapRemove',
+  'personal_data.entry_create': 'cellarAudit.actions.personalDataAdd',
+  // Racks: the rack icon, the label says what happened
+  'rack.create':       'cellarAudit.actions.rackCreate',
+  'rack.update':       'cellarAudit.actions.rackUpdate',
+  'rack.delete':       'cellarAudit.actions.rackDelete',
+  'rack.arrange':      'cellarAudit.actions.rackArrange',
+  'rack.move_bottles': 'cellarAudit.actions.rackMoveBottles',
+  'rack.slot_assign':  'cellarAudit.actions.rackSlotAssign',
+  'rack.slot_clear':   'cellarAudit.actions.rackSlotClear',
+  'rack.slot_move':    'cellarAudit.actions.rackSlotMove',
+  'rack.slot_disable': 'cellarAudit.actions.rackSlotDisable',
+  'rack.slot_enable':  'cellarAudit.actions.rackSlotEnable',
+  // Wine lists: the wine list icon, the label says what happened
+  'winelist.create':       'cellarAudit.actions.wineListCreate',
+  'winelist.update':       'cellarAudit.actions.wineListUpdate',
+  'winelist.delete':       'cellarAudit.actions.wineListDelete',
+  'winelist.duplicate':    'cellarAudit.actions.wineListDuplicate',
+  'winelist.entry.add':    'cellarAudit.actions.wineListEntryAdd',
+  'winelist.entry.update': 'cellarAudit.actions.wineListEntryUpdate',
+  'winelist.logo':         'cellarAudit.actions.wineListLogo',
+  'winelist.publish':      'cellarAudit.actions.wineListPublish',
+  'winelist.unpublish':    'cellarAudit.actions.wineListUnpublish'
 };
 
 const ACTION_ICONS = {
@@ -70,8 +109,46 @@ const ACTION_ICONS = {
   'cellar.delete':       Trash2,
   'cellar.share.add':    UserPlus,
   'cellar.share.update': UserPen,
-  'cellar.share.remove': UserMinus
+  'cellar.share.remove': UserMinus,
+  'bottle.addToHistory':    History,
+  'bottle.open':            Wine,
+  'bottle.open_undo':       Undo2,
+  'bottle.pour':            Droplet,
+  'bottle.pour_undo':       Undo2,
+  'bottle.undo':            Undo2,
+  'bottle.restore_deleted': ArchiveRestore,
+  'bottle.bulk_delete':     Trash2,
+  'cellar.create':              Plus,
+  'cellar.update':              SquarePen,
+  'cellar.restore':             ArchiveRestore,
+  'cellar.share.invite':        UserPlus,
+  'climate.config.updated':     Thermometer,
+  'lights.map.saved':           Lightbulb,
+  'lights.map.removed':         Lightbulb,
+  'personal_data.entry_create': NotebookPen,
+  'rack.create':       Grid3x3,
+  'rack.update':       Grid3x3,
+  'rack.delete':       Grid3x3,
+  'rack.arrange':      Grid3x3,
+  'rack.move_bottles': Grid3x3,
+  'rack.slot_assign':  Grid3x3,
+  'rack.slot_clear':   Grid3x3,
+  'rack.slot_move':    Grid3x3,
+  'rack.slot_disable': Grid3x3,
+  'rack.slot_enable':  Grid3x3,
+  'winelist.create':       ClipboardList,
+  'winelist.update':       ClipboardList,
+  'winelist.delete':       ClipboardList,
+  'winelist.duplicate':    ClipboardList,
+  'winelist.entry.add':    ClipboardList,
+  'winelist.entry.update': ClipboardList,
+  'winelist.logo':         ClipboardList,
+  'winelist.publish':      ClipboardList,
+  'winelist.unpublish':    ClipboardList
 };
+
+// Rows that store the name of the cellar, rack or wine list they changed.
+const NAMED_ACTIONS = new Set(['cellar.create', 'cellar.update', 'rack.create', 'rack.update', 'winelist.create']);
 
 function fmtVal(val) {
   if (val === null || val === undefined || val === '') return '—';
@@ -119,6 +196,13 @@ function formatDetail(action, detail, t) {
       ? (Array.isArray(detail.fields) ? detail.fields.map((f) => t(`cellarAudit.field.${f}`, f)).join(', ') : '')
       : (detail.reason ? t(CONSUMED_LABEL_KEYS[detail.reason] || '', detail.reason) : '');
     return t('cellarAudit.bulkDoneDetail', { done: detail.done ?? 0, count: detail.requested ?? 0, what });
+  }
+  if (action === 'bottle.bulk_delete') {
+    return t('cellarAudit.bulkDeleteDetail', { done: detail.deleted ?? 0, count: detail.requested ?? 0 });
+  }
+  if (NAMED_ACTIONS.has(action) && detail.name) return detail.name;
+  if (action === 'cellar.share.invite') {
+    return t('cellarAudit.sharedAs', { user: detail.invitedEmail, role: t(`roles.${detail.role}`, detail.role) });
   }
   if (action === 'cellar.share.add') {
     return t('cellarAudit.sharedAs', { user: detail.sharedWith, role: t(`roles.${detail.role}`, detail.role) });
