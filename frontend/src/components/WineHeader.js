@@ -9,8 +9,8 @@ import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import './WineHeader.css';
 
 /**
- * The top of the vintage page and the bottle page (early access, flag
- * wineHeader): the wine first, the same way on both.
+ * The top of the vintage page and the bottle page: the wine first, the same
+ * way on both.
  *
  *   back-link row ............................ actions (desktop)
  *   [photo]  Name 2021
@@ -30,7 +30,6 @@ import './WineHeader.css';
  *
  *   backTo, backState, backLabel — the back link
  *   actions        — the page's action buttons, beside the back link
- *   badge          — the early-access strip, under the wine (the wine stays first)
  *   title          — the name and vintage (the h1)
  *   titleExtra     — a node after the h1 (the share button)
  *   userColor      — the cellar's accent on the h1
@@ -44,7 +43,7 @@ import './WineHeader.css';
  *   loading        — a skeleton in place of the wine
  */
 export default function WineHeader({
-  backTo, backState = RETURNING, backLabel, actions, badge,
+  backTo, backState = RETURNING, backLabel, actions,
   title, titleExtra, userColor, origin, kind, wine, vintage, line,
   photoSrc, onOpenPhoto, loading,
 }) {
@@ -99,7 +98,6 @@ export default function WineHeader({
           </div>
         </div>
       )}
-      {badge}
     </header>
   );
 }

@@ -33,39 +33,6 @@ const STATES = Object.freeze(['off', 'beta', 'everyone']);
 // frontend (earlyAccess.features.<key>.name). `since` is the day the flag
 // entered the code — the "in beta since" date until a super admin moves it.
 const FEATURES = Object.freeze([
-  // The wall rack type in the new-rack form: one rack built from boxes
-  // (models/Rack type 'wall', utils/wallGeometry). The type, its storage and
-  // its drawing are there for everyone; the flag only decides who is offered
-  // it when creating a rack. A wall that exists is shown and edited by all.
-  Object.freeze({
-    key: 'wallRack',
-    title: 'A wall built from boxes',
-    defaultState: 'beta',
-    since: '2026-11-27',
-  }),
-  // Cellar lights: LED strips behind the bottles, driven by a light
-  // controller (models/LightController, /api/lights), set up for a rack
-  // (models/RackLightMap, /api/racks/:id/light-map) and lit from the app
-  // (services/lightSceneOps, /api/cellars/:id/lights). The controllers, the
-  // maps and the API are there for everyone; the flag only decides who sees
-  // the Settings section, the rack's "Set up lights", a bottle's "Show in
-  // cellar" and the "Show on lights" switch.
-  Object.freeze({
-    key: 'cellarLights',
-    title: 'Cellar lights',
-    defaultState: 'off',
-    since: '2026-11-30',
-  }),
-  // One shared top for the vintage page and the bottle page
-  // (components/WineHeader): the name and vintage, the origin, the two pills
-  // and a small photo that opens the gallery. The pages load and save the
-  // same with it on or off; the flag only decides which top is drawn.
-  Object.freeze({
-    key: 'wineHeader',
-    title: 'One top for the vintage and bottle pages',
-    defaultState: 'beta',
-    since: '2026-12-07',
-  }),
   // Your year in wine: a member's calendar year from their own bottles, as a
   // short run-through of cards and two share images (pages/YearInWine,
   // services/yearInWine, GET /api/stats/year-in-wine). The summary and its

@@ -1930,7 +1930,6 @@
     "bottlesPerCellHelp": "Hvor mange flasker som deler én plass, for eksempel et fag med plass til seks.",
     "type_wall": "Vegg",
     "wall": {
-      "betaNote": "Å bygge en vegg av moduler er i tidlig tilgang.",
       "cellsWide": "Veggens bredde (ruter)",
       "cellsHigh": "Veggens høyde (ruter)",
       "hint": "Trykk på en modul for å endre hva som er inni den. Trykk på en stiplet rute for å legge til en modul der.",
@@ -4717,21 +4716,6 @@
     "feedbackSent": "Tilbakemeldingen din er sendt til Cellarion-teamet. Du får svar på samme måte som fra brukerstøtte: i appen under «Brukerstøtte», og på e-post hvis du ikke har slått det av.",
     "openSupport": "Åpne brukerstøtte",
     "features": {
-      "wallRack": {
-        "name": "En vegg bygd av moduler",
-        "description": "Tegn en hel vegg med hyller som én reol. Veggen er delt i ruter, og hver modul i den holder det samme som din: en X med fire trekanter, en diagonal, et rutenett med én flaske per plass, hyller, en åpen modul eller et lukket skap. En modul kan være flere ruter bred eller høy.",
-        "where": "På siden «Reoler» i en kjeller: velg «Ny reol» og typen «Vegg»."
-      },
-      "cellarLights": {
-        "name": "Kjellerlys",
-        "description": "LED-lister bak flaskene, styrt av en liten kontroller på wifien din. Sett opp hvilke LED-er som sitter bak hvilken plass i en reol. Så kan lysene vise hvor en flaske står, eller fargelegge reolene slik siden «Reoler» gjør.",
-        "where": "Under Innstillinger → «KI og tilkoblinger» → «Lyskontrollere». Deretter på siden «Reoler» i en kjeller, i verktøyene for en reol (⋮): «Sett opp lys». Flaskesiden har «Vis i kjelleren» i ⋮-menyen, og siden «Reoler» og flaskelisten i en kjeller har bryteren «Vis på lysene»."
-      },
-      "wineHeader": {
-        "name": "Felles toppfelt på årgangs- og flaskesiden",
-        "description": "Vinen først: navn og årgang, hvem som har laget den og hvor, pluss et lite bilde du kan trykke på for å se alle bildene. Årgangssiden og flaskesiden viser den likt, så smaksprofilen kommer høyere opp på mobilen.",
-        "where": "Øverst på årgangssiden og flaskesiden. «Legg til et bilde» ligger i ⋮-menyen."
-      },
       "yearInWine": {
         "name": "Vinåret ditt",
         "description": "Året ditt sett gjennom flaskene dine: hva du åpnet og la til, druen, regionen og landet som gikk igjen oftest, den beste flasken og den du ventet lengst på. En kort gjennomgang du kan hoppe over, og et bilde du kan dele, med eller uten prisene.",
@@ -5921,8 +5905,7 @@
   },
   "wineHeader": {
     "openPhotos": "Vis bildene",
-    "photos": "Bilder",
-    "betaNote": "Vinen først, likt på årgangssiden og flaskesiden."
+    "photos": "Bilder"
   },
   "yearInWine": {
     "title": "Vinåret ditt",

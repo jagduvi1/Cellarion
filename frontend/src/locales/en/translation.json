@@ -1731,7 +1731,6 @@
     "type_cabinet": "Wine cabinet",
     "type_wall": "Wall",
     "wall": {
-      "betaNote": "Building a wall from boxes is in early access.",
       "cellsWide": "Wall width (cells)",
       "cellsHigh": "Wall height (cells)",
       "hint": "Tap a box to change what is inside it. Tap a dashed cell to add a box there.",
@@ -6726,21 +6725,6 @@
     "feedbackSent": "Your feedback is with the Cellarion team. The answer comes like a support reply: in the app under Support, and by email unless you turned those off.",
     "openSupport": "Open Support",
     "features": {
-      "wallRack": {
-        "name": "A wall built from boxes",
-        "description": "Draw a whole wall of shelving as one rack. The wall is a grid of cells, and each box in it holds what yours does: an X of four triangles, a diagonal, a rack of single slots, shelves, an open bin, or a closed cupboard. A box can be several cells wide or high.",
-        "where": "On a cellar's Racks page, choose New rack and pick the type Wall."
-      },
-      "cellarLights": {
-        "name": "Cellar lights",
-        "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.",
-        "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights. A bottle's page has Show in cellar in its ⋮ menu, and the Racks page and a cellar's bottle list have a Show on lights switch."
-      },
-      "wineHeader": {
-        "name": "One top for the vintage and bottle pages",
-        "description": "The wine first: its name and vintage, who made it and where, and a small photo you can tap to see them all. The vintage page and a bottle's page show it the same way, so the tasting profile is closer to the top on a phone.",
-        "where": "At the top of a vintage's page and a bottle's page. Add a photo is in the ⋮ menu."
-      },
       "yearInWine": {
         "name": "Your year in wine",
         "description": "Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.",
@@ -6760,8 +6744,7 @@
   },
   "wineHeader": {
     "openPhotos": "Show the photos",
-    "photos": "Photos",
-    "betaNote": "The wine first, the same on the vintage page and a bottle's page."
+    "photos": "Photos"
   },
   "yearInWine": {
     "title": "Your year in wine",

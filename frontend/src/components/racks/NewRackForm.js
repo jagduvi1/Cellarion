@@ -7,7 +7,6 @@ import RackTypeSelector, { TYPE_DIMENSIONS } from './RackTypeSelector';
 import CabinetShapeFields from './CabinetShapeFields';
 import WallBuilder from './WallBuilder';
 import { WALL_MAX_SLOTS } from '../../utils/wallLayout';
-import BetaBadge from '../BetaBadge';
 import IntegerField from '../IntegerField';
 // Lazy: ShelfView3D pulls in three.js; the form loads it only when its 3D
 // preview is shown.
@@ -95,9 +94,6 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
       </p>
 
       <RackTypeSelector value={newRack.type} onChange={onTypeChange} />
-      {dims.showWall && (
-        <BetaBadge feature="wallRack" note={t('racks.wall.betaNote', 'Building a wall from boxes is in early access.')} />
-      )}
 
       <div className="new-rack-fields">
         <div className="form-group">

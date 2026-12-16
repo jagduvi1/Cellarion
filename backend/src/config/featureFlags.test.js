@@ -36,39 +36,39 @@ describe('the registry', () => {
   });
 
   test('a flag with no stored row runs in its default state, in beta since the day it entered the code', () => {
-    const f = featureFlags.get('wallRack');
-    expect(f).toEqual(expect.objectContaining({ key: 'wallRack', state: 'beta', releasedAt: null, forumPath: null }));
-    expect(f.betaAt).toBe(new Date('2026-11-27').toISOString());
+    const f = featureFlags.get('tableEdit');
+    expect(f).toEqual(expect.objectContaining({ key: 'tableEdit', state: 'beta', releasedAt: null, forumPath: null }));
+    expect(f.betaAt).toBe(new Date('2026-12-12').toISOString());
     expect(featureFlags.get('noSuchFeature')).toBeNull();
   });
 });
 
 describe('who sees what', () => {
   test('beta: only users with early access on; everyone: all users; off: nobody', () => {
-    expect(featureFlags.enabledKeys(true)).toContain('wallRack');
-    expect(featureFlags.enabledKeys(false)).not.toContain('wallRack');
+    expect(featureFlags.enabledKeys(true)).toContain('tableEdit');
+    expect(featureFlags.enabledKeys(false)).not.toContain('tableEdit');
 
-    featureFlags.set({ wallRack: { state: 'everyone' } });
-    expect(featureFlags.enabledKeys(false)).toContain('wallRack');
+    featureFlags.set({ tableEdit: { state: 'everyone' } });
+    expect(featureFlags.enabledKeys(false)).toContain('tableEdit');
 
-    featureFlags.set({ wallRack: { state: 'off' } });
-    expect(featureFlags.enabledKeys(true)).not.toContain('wallRack');
+    featureFlags.set({ tableEdit: { state: 'off' } });
+    expect(featureFlags.enabledKeys(true)).not.toContain('tableEdit');
   });
 
   test('only a real true opts in', () => {
-    expect(featureFlags.enabledKeys('true')).not.toContain('wallRack');
-    expect(featureFlags.enabledKeys(undefined)).not.toContain('wallRack');
+    expect(featureFlags.enabledKeys('true')).not.toContain('tableEdit');
+    expect(featureFlags.enabledKeys(undefined)).not.toContain('tableEdit');
   });
 });
 
 describe('load', () => {
   test('reads the stored rows, cleans them, and drops keys the code no longer knows', async () => {
     stored({
-      wallRack: { state: 'everyone', betaAt: '2026-10-11T08:00:00.000Z', releasedAt: '2026-11-01T08:00:00.000Z', forumPath: '/community/discussions/vintage-page' },
+      tableEdit: { state: 'everyone', betaAt: '2026-10-11T08:00:00.000Z', releasedAt: '2026-11-01T08:00:00.000Z', forumPath: '/community/discussions/vintage-page' },
       retiredFeature: { state: 'beta' },
     });
     await featureFlags.load();
-    expect(featureFlags.get('wallRack')).toEqual(expect.objectContaining({
+    expect(featureFlags.get('tableEdit')).toEqual(expect.objectContaining({
       state: 'everyone', betaAt: '2026-10-11T08:00:00.000Z', releasedAt: '2026-11-01T08:00:00.000Z',
       forumPath: '/community/discussions/vintage-page',
     }));
@@ -76,25 +76,25 @@ describe('load', () => {
   });
 
   test('a flag released straight from off was never in beta: no "in beta since" date', async () => {
-    stored({ wallRack: { state: 'everyone', releasedAt: '2026-11-01T08:00:00.000Z' } });
+    stored({ tableEdit: { state: 'everyone', releasedAt: '2026-11-01T08:00:00.000Z' } });
     await featureFlags.load();
-    expect(featureFlags.get('wallRack')).toEqual(expect.objectContaining({ state: 'everyone', betaAt: null, releasedAt: '2026-11-01T08:00:00.000Z' }));
-    featureFlags.set({ wallRack: { state: 'off' } });
-    expect(featureFlags.get('wallRack').betaAt).toBeNull();
+    expect(featureFlags.get('tableEdit')).toEqual(expect.objectContaining({ state: 'everyone', betaAt: null, releasedAt: '2026-11-01T08:00:00.000Z' }));
+    featureFlags.set({ tableEdit: { state: 'off' } });
+    expect(featureFlags.get('tableEdit').betaAt).toBeNull();
   });
 
   test('a corrupt state falls back to the default, never to everyone', async () => {
-    stored({ wallRack: { state: 'EVERYBODY!', betaAt: 'not a date' } });
+    stored({ tableEdit: { state: 'EVERYBODY!', betaAt: 'not a date' } });
     await featureFlags.load();
-    expect(featureFlags.get('wallRack').state).toBe('beta');
-    expect(featureFlags.get('wallRack').betaAt).toBe(new Date('2026-11-27').toISOString());
+    expect(featureFlags.get('tableEdit').state).toBe('beta');
+    expect(featureFlags.get('tableEdit').betaAt).toBe(new Date('2026-12-12').toISOString());
   });
 
   test('a database error keeps the defaults', async () => {
     SiteConfig.findOne.mockReturnValue({ lean: async () => { throw new Error('db down'); } });
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     await featureFlags.load();
-    expect(featureFlags.get('wallRack').state).toBe('beta');
+    expect(featureFlags.get('tableEdit').state).toBe('beta');
     warn.mockRestore();
   });
 });

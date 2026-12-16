@@ -40,8 +40,7 @@ function startingDraft(data, here) {
 }
 
 /**
- * "Set up lights" for one rack (Racks page → rack tools; early access, flag
- * cellarLights): which LEDs of a light controller sit behind which place.
+ * "Set up lights" for one rack (Racks page → rack tools): which LEDs of a light controller sit behind which place.
  * The steps: choose the controller, say how many LEDs light behind one
  * bottle, find the LED behind the first and the last bottle of rows 1, 2 and
  * the last one, let the server guess the other rows, walk through the places

@@ -13,7 +13,7 @@ export const LIGHTS_DEBOUNCE_MS = 400;
 export const MAX_SCENE_BOTTLES = 500;
 
 /**
- * "Show on lights" on the Racks page (early access, flag cellarLights). The
+ * "Show on lights" on the Racks page (cellar lights). The
  * switch is the device's (utils/lightsFollow, shared with the bottle list).
  * While it is on, the cellar's lights show the rack view's "Color by" (POST
  * /api/cellars/:id/lights/scene, `lens`, the base layer), for every placed

@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import backendWall from '../../../../backend/src/utils/wallGeometry.js';
 
-// The wall is a rack type in early access: the new-rack form offers it only
-// while its flag is on for this user, and what the form then sends must be a
-// wall the server stores. The server itself takes a wall from anyone; the
-// flag decides the screen, never the data.
+// The wall is a rack type like the others: what the new-rack form sends for
+// it must be a wall the server stores.
 
 vi.mock('react-i18next', () => {
   const t = (key, opts) => {
@@ -14,9 +12,6 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t }) };
 });
-let wallOn = false;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: (key) => key === 'wallRack' && wallOn }));
-vi.mock('../BetaBadge', () => ({ default: ({ feature }) => <div data-testid="beta-badge">{feature}</div> }));
 
 const NewRackForm = (await import('./NewRackForm')).default;
 const { TYPE_DIMENSIONS } = await import('./RackTypeSelector');
@@ -45,34 +40,21 @@ const typeButton = (name) => screen.queryByRole('button', { name });
 
 // The types a cellar is put together from stand first: the grid, the wine
 // cabinet and the wall, before the single shapes.
-test('the wine cabinet and the wall come right after the grid; without the flag the cabinet does', () => {
-  const names = (container) => [...container.querySelectorAll('.rack-type-option .rack-type-name')].map((el) => el.textContent.replace('racks.type_', ''));
-  wallOn = true;
-  const on = render(<Page onCreate={vi.fn()} />);
-  expect(names(on.container)).toEqual(['grid', 'cabinet', 'wall', 'x-rack', 'hex', 'triangle', 'stack', 'cube', 'shelf']);
-  on.unmount();
-  wallOn = false;
-  const off = render(<Page onCreate={vi.fn()} />);
-  expect(names(off.container)).toEqual(['grid', 'cabinet', 'x-rack', 'hex', 'triangle', 'stack', 'cube', 'shelf']);
+test('the wine cabinet and the wall come right after the grid', () => {
+  const { container } = render(<Page onCreate={vi.fn()} />);
+  const names = [...container.querySelectorAll('.rack-type-option .rack-type-name')].map((el) => el.textContent.replace('racks.type_', ''));
+  expect(names).toEqual(['grid', 'cabinet', 'wall', 'x-rack', 'hex', 'triangle', 'stack', 'cube', 'shelf']);
 });
 
-test('without the flag the form offers no wall', () => {
-  wallOn = false;
-  render(<Page onCreate={vi.fn()} />);
-  expect(typeButton('racks.type_grid')).not.toBeNull();
-  expect(typeButton('racks.type_wall')).toBeNull();
-});
-
-test('with the flag on, the wall is a type like the others, and what the form sends is a wall the server stores', () => {
-  wallOn = true;
+test('the wall is a type like the others, and what the form sends is a wall the server stores', () => {
   const onCreate = vi.fn();
   const { container } = render(<Page onCreate={onCreate} />);
   fireEvent.click(typeButton('racks.type_wall'));
 
-  // The builder replaces the rows and columns inputs, and the type carries its beta strip.
+  // The builder replaces the rows and columns inputs; no early-access strip.
   expect(screen.getAllByRole('button', { name: /^Box / })).toHaveLength(4);
   expect(screen.queryByText('racks.rowsLabel')).toBeNull();
-  expect(screen.getByTestId('beta-badge').textContent).toBe('wallRack');
+  expect(screen.queryByText(/early access/i)).toBeNull();
   expect(container.querySelector('.new-rack-preview-hint').textContent).toContain('96');
 
   // One box becomes a cupboard, then the wall is created.
@@ -88,7 +70,6 @@ test('with the flag on, the wall is a type like the others, and what the form se
 });
 
 test('a wall that holds no bottles cannot be created, and the form says why', () => {
-  wallOn = true;
   const { container } = render(<Page onCreate={vi.fn()} />);
   fireEvent.click(typeButton('racks.type_wall'));
   for (const label of ['A1', 'B1', 'A2', 'B2']) {

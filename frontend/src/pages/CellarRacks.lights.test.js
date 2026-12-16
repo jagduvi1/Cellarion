@@ -1,11 +1,10 @@
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-// The Racks page's way into "Set up lights" (cellar lights, early access): an
-// entry in a rack's tools (⋮), offered when the flag is on, the person has a
-// light controller placed in this cellar, and the rack is one the set-up can
-// number. Choosing it opens the set-up for that rack. Without the flag the
-// page asks nothing about lights.
+// The Racks page's way into "Set up lights" (cellar lights): an entry in a
+// rack's tools (⋮), offered when the person has a light controller placed in
+// this cellar and the rack is one the set-up can number. Choosing it opens
+// the set-up for that rack.
 
 vi.mock('react-i18next', () => {
   const t = (key, a) => (typeof a === 'string' ? a : key);
@@ -18,11 +17,6 @@ vi.mock('../components/racks/RackRenderer', () => ({
 }));
 vi.mock('../components/racks/RackLightsSetup', () => ({
   default: ({ rack }) => <div role="dialog" aria-label="set-up">{`set up ${rack.name}`}</div>,
-}));
-let lightsOn = true;
-vi.mock('../utils/featureFlags', async (importOriginal) => ({
-  ...(await importOriginal()),
-  useFeature: (key) => key === 'cellarLights' && lightsOn,
 }));
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
@@ -55,8 +49,6 @@ async function openTools() {
   return screen.getByRole('menu');
 }
 
-beforeEach(() => { lightsOn = true; });
-
 test('a grid rack, with a controller placed in this cellar: "Set up lights" opens the set-up for the rack', async () => {
   setUp();
   const menu = await openTools();
@@ -77,14 +69,6 @@ test.each([
   // Let the answer land before looking for what it would have added.
   await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
   expect(within(menu).queryByRole('menuitem', { name: 'Set up lights…' })).not.toBeInTheDocument();
-});
-
-test('without the early-access flag no entry, and nothing about lights is asked', async () => {
-  lightsOn = false;
-  const apiFetch = setUp();
-  const menu = await openTools();
-  expect(within(menu).queryByRole('menuitem', { name: 'Set up lights…' })).not.toBeInTheDocument();
-  expect(apiFetch).not.toHaveBeenCalledWith('/api/lights/controllers');
 });
 
 // "Show on lights" in the toolbar: there when a rack of this cellar has its
@@ -119,11 +103,3 @@ test('no switch when no rack of the cellar can light now', async () => {
   expect(screen.queryByRole('switch')).not.toBeInTheDocument();
 });
 
-test('without the early-access flag no switch, and nothing is asked about the lights of the cellar', async () => {
-  lightsOn = false;
-  const apiFetch = setUp({ lights: READY });
-  showPage();
-  await screen.findByTestId('drawn-rack');
-  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-  expect(apiFetch).not.toHaveBeenCalledWith('/api/cellars/c1/lights');
-});

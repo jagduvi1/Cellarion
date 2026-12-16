@@ -26,7 +26,7 @@ beforeEach(() => {
   updatePreferences.mockResolvedValue({ success: true });
   auth = { user: { id: 'u1', preferences: { earlyAccess: false } }, updatePreferences };
   __setFeatureFlagsForTest([
-    { key: 'wallRack', state: 'beta', betaAt: '2026-11-27T08:00:00.000Z', releasedAt: null, forumPath: '/community/discussions/wall-rack' },
+    { key: 'tableEdit', state: 'beta', betaAt: '2026-12-12T08:00:00.000Z', releasedAt: null, forumPath: '/community/discussions/table-edit' },
   ]);
 });
 
@@ -34,9 +34,9 @@ test('the list shows what is in beta even with the switch off; feedback only onc
   renderIt();
   const toggle = screen.getByRole('checkbox');
   expect(toggle).not.toBeChecked();
-  expect(screen.getByText('A wall built from boxes')).toBeInTheDocument();
-  expect(screen.getByText(/choose New rack and pick the type Wall/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Discuss with other testers' })).toHaveAttribute('href', '/community/discussions/wall-rack');
+  expect(screen.getByText('Edit prices and vintages in the table')).toBeInTheDocument();
+  expect(screen.getByText(/in the Table tab: the Edit button/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Discuss with other testers' })).toHaveAttribute('href', '/community/discussions/table-edit');
   expect(screen.queryByRole('button', { name: 'Give feedback' })).toBeNull();
 });
 
@@ -55,19 +55,19 @@ test('with early access on, Give feedback opens the form for that feature', () =
   renderIt();
   expect(screen.getByRole('checkbox')).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Give feedback' }));
-  return screen.findByTestId('feedback').then((el) => expect(el).toHaveTextContent('wallRack'));
+  return screen.findByTestId('feedback').then((el) => expect(el).toHaveTextContent('tableEdit'));
 });
 
 test('nothing in beta says so; a feature released lately is listed, an old release is not', () => {
   const recent = new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString();
   const old = new Date(Date.now() - 200 * 24 * 3600 * 1000).toISOString();
   __setFeatureFlagsForTest([
-    { key: 'wallRack', state: 'everyone', betaAt: null, releasedAt: recent, forumPath: null },
+    { key: 'tableEdit', state: 'everyone', betaAt: null, releasedAt: recent, forumPath: null },
     { key: 'ancient', state: 'everyone', betaAt: null, releasedAt: old, forumPath: null },
   ]);
   renderIt();
   expect(screen.getByText('Nothing is in beta right now.')).toBeInTheDocument();
   expect(screen.getByText('Recently released')).toBeInTheDocument();
-  expect(screen.getByText('A wall built from boxes')).toBeInTheDocument();
+  expect(screen.getByText('Edit prices and vintages in the table')).toBeInTheDocument();
   expect(screen.queryByText('ancient')).toBeNull();
 });

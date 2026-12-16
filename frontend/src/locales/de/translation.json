@@ -1872,7 +1872,6 @@
     "newRackIntro": "Ein Regal ist ein Möbelstück: ein Weinregal, ein Regalsystem oder ein Weinklimaschrank. Jeder Platz darin hat seine eigenen Flaschen, ein Regal fasst also viele verschiedene Weine.",
     "type_wall": "Wand",
     "wall": {
-      "betaNote": "Eine Wand aus Modulen zu bauen ist im frühen Zugang.",
       "binBottles": "Flaschen",
       "boxAria": "Modul {{label}}, {{kind}}, {{n}} Flasche(n)",
       "boxHigh": "Modulhöhe (Felder)",
@@ -6083,16 +6082,6 @@
     "feedbackSent": "Dein Feedback ist beim Cellarion-Team angekommen. Die Antwort kommt wie eine Support-Antwort: in der App unter Support und per E-Mail, sofern du diese nicht ausgeschaltet hast.",
     "openSupport": "Support öffnen",
     "features": {
-      "wallRack": {
-        "description": "Zeichne eine ganze Regalwand als ein einziges Regal. Die Wand ist ein Raster aus Feldern, und jedes Modul darin fasst, was deines fasst: ein X aus vier Dreiecken, eine Diagonale, ein Raster aus Einzelplätzen, Fachböden, ein offenes Fach oder einen geschlossenen Schrank. Ein Modul kann mehrere Felder breit oder hoch sein.",
-        "name": "Eine Wand aus Modulen",
-        "where": "Auf der Seite Regale eines Kellers: Neues Regal wählen und den Typ Wand."
-      },
-      "wineHeader": {
-        "name": "Ein gemeinsamer Kopfbereich für Jahrgangs- und Flaschenseite",
-        "description": "Der Wein zuerst: sein Name und Jahrgang, wer ihn gemacht hat und wo, und ein kleines Foto, das du antippen kannst, um alle zu sehen. Die Seite eines Jahrgangs und die einer Flasche zeigen ihn auf die gleiche Weise, sodass das Verkostungsprofil auf dem Handy weiter oben steht.",
-        "where": "Oben auf der Seite eines Jahrgangs und einer Flasche. Foto hinzufügen steht im ⋮-Menü."
-      },
       "yearInWine": {
         "description": "Dein Jahr aus deinen eigenen Flaschen: was du geöffnet und hinzugefügt hast, die Traube, die Region und das Land, die du am meisten getrunken hast, deine beste Flasche und die, auf die du am längsten gewartet hast. Ein kurzer Durchlauf, den du überspringen kannst, und ein Bild zum Teilen, mit oder ohne die Kosten.",
         "name": "Dein Jahr mit Wein",
@@ -6337,8 +6326,7 @@
   },
   "wineHeader": {
     "openPhotos": "Fotos anzeigen",
-    "photos": "Fotos",
-    "betaNote": "Der Wein zuerst, gleich auf der Seite eines Jahrgangs und einer Flasche."
+    "photos": "Fotos"
   },
   "yearInWine": {
     "banner": {

@@ -17,12 +17,9 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { language: 'en-GB' } }) };
 });
-// The photo the page hands to its picture, in the page's own order of choice.
-vi.mock('../components/bottle/HeroImage', () => ({
-  default: ({ defaultImage, pendingImage, vintageImage, otherVintageImage }) => (
-    <div data-testid="photo">{defaultImage || pendingImage || vintageImage || otherVintageImage || 'no-photo'}</div>
-  ),
-}));
+// The photo the page hands to its top (WineHeader), in the page's own order
+// of choice: the top draws it through AuthImage.
+vi.mock('../components/AuthImage', () => ({ default: ({ src }) => <img data-testid="photo" src={src} alt="" /> }));
 // "Reload" stands for any action on the page that re-reads the bottle.
 vi.mock('../components/bottle/ViewDetails', () => ({
   default: ({ onWineChanged }) => <button type="button" onClick={onWineChanged}>reload</button>,
@@ -47,7 +44,6 @@ vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <d
 vi.mock('../utils/collapsedBlocks', () => ({
   useCollapsedBlocks: () => ({ isCollapsed: () => false, toggle: () => {}, expand: () => {} }),
 }));
-vi.mock('../utils/featureFlags', () => ({ useFeature: () => false }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 vi.mock('../components/ConsumeModal', () => ({
   ConsumeModal: ({ onConfirm }) => <button type="button" onClick={() => onConfirm('drank', '', null, '5')}>confirm-drink</button>,
@@ -88,7 +84,7 @@ const renderAtFirstBottle = () => render(
     </Routes>
   </MemoryRouter>,
 );
-const photo = () => screen.getByTestId('photo').textContent;
+const photo = () => screen.queryByTestId('photo')?.getAttribute('src') || 'no-photo';
 const goToTheOtherBottle = async () => {
   fireEvent.click(screen.getByText('to the other bottle'));
   await screen.findByRole('heading', { name: /Rioja/ });

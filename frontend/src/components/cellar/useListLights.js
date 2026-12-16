@@ -8,8 +8,7 @@ import { useCellarLights, cellarLightsReady, notShownLine } from '../racks/rackL
 import { LIGHTS_DEBOUNCE_MS, MAX_SCENE_BOTTLES } from '../racks/useLightsLens';
 
 /**
- * "Show on lights" on a cellar's bottle list (early access, flag
- * cellarLights). The switch is the device's (utils/lightsFollow, shared with
+ * "Show on lights" on a cellar's bottle list (cellar lights). The switch is the device's (utils/lightsFollow, shared with
  * the Racks page). While it is on, the bottles the list shows pulse on the
  * cellar's lights (POST /api/cellars/:id/lights/scene, `locate`, the
  * highlight layer, three minutes): the ticked ones while bottles are ticked,

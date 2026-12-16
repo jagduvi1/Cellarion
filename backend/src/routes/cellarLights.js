@@ -9,8 +9,7 @@ const { getCellarLights, setScene } = require('../services/lightSceneOps');
 // Cellar lights: what a cellar's lights show, mounted at
 // /api/cellars/:id/lights (app.js, before the cellar routes). Each route is a
 // thin wrapper over services/lightSceneOps, which says who may. Open to every
-// member: the early-access flag (cellarLights) only decides who sees the
-// buttons.
+// member.
 //
 // Signed-in sessions only: middleware/apiTokenAuth.js refuses every API token
 // here (TOKEN_EXCLUSIONS), also a `read` token the deprecated rule for

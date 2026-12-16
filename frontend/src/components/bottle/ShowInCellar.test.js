@@ -1,11 +1,10 @@
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 
-// "Show in cellar" on the bottle page (cellar lights, early access): offered
+// "Show in cellar" on the bottle page (cellar lights): offered
 // on both action surfaces only for a bottle in a rack whose lights are set up
 // and connected; it sends `locate` for that bottle, says what happened (lit
 // for three minutes, or why not), turns the light off on request, and the
-// notice goes when the light does. Without the flag nothing renders and
-// nothing is asked.
+// notice goes when the light does.
 
 vi.mock('react-i18next', () => {
   const t = (key, a, b) => {
@@ -15,8 +14,6 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { language: 'en-GB' } }) };
 });
-let lightsOn = true;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: (key) => key === 'cellarLights' && lightsOn }));
 let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
@@ -58,8 +55,6 @@ function serve({ read = answer(200, lights()), scene = () => answer(200, { layer
     }),
   };
 }
-
-beforeEach(() => { lightsOn = true; });
 
 test('offered on every surface for a bottle in a rack with connected lights', async () => {
   serve();
@@ -148,10 +143,3 @@ test('a bottle in no rack asks nothing and offers nothing', () => {
   expect(screen.queryByRole('button', { name: 'Show in cellar' })).not.toBeInTheDocument();
 });
 
-test('without the early-access flag nothing renders and nothing is asked', () => {
-  lightsOn = false;
-  serve();
-  render(<Page />);
-  expect(auth.apiFetch).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'Show in cellar' })).not.toBeInTheDocument();
-});
