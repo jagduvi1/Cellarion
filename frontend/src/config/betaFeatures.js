@@ -37,6 +37,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.tableEdit.description', 'Fill in prices and fix vintages for many bottles at once, like in a spreadsheet: type, press Enter to go down the column or Tab to go along the row. Changes save on their own.'),
         where: t('earlyAccess.features.tableEdit.where', 'On the Dashboard, in the Table tab: the Edit button.'),
       };
+    case 'bottlesFirst':
+      return {
+        name: t('earlyAccess.features.bottlesFirst.name', 'Your bottles first on the vintage page'),
+        description: t('earlyAccess.features.bottlesFirst.description', 'A wine and vintage\'s page opens on your bottles, as a table: where each one sits, its price, the shop and when it was bought. Choose Select to set the purchase details of several bottles at once, or the pencil to edit one. The vintage and the wine follow below.'),
+        where: t('earlyAccess.features.bottlesFirst.where', 'On a vintage\'s page: tap a wine in your cellar.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

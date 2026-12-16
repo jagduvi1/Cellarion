@@ -1,0 +1,163 @@
+import { useState, Suspense } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { lazy } from '../../utils/lazyWithReload';
+import Icon from '../Icon';
+import { slotLabel } from '../../utils/slotLabel';
+import { bottleSizeLabel, DEFAULT_SIZE } from '../../config/bottleSizes';
+import { formatDay, formatPrice } from '../../utils/appLocale';
+import { isReserved, reservationSummary } from '../../utils/reservation';
+import { glassesLeft, daysLeft, freshnessStatus } from '../../utils/openBottle';
+import { Bookmark, SquarePen, Wine } from 'lucide-react';
+
+const BulkPurchaseModal = lazy(() => import('../BulkPurchaseModal'));
+
+const filled = (v) => v !== null && v !== undefined && String(v).trim() !== '';
+
+/**
+ * The bottles of one wine and vintage as a table on the vintage page (flag
+ * bottlesFirst): where each sits, its size when not a standard bottle, price,
+ * shop, when it was bought, and its own note when the bottles do not share
+ * one. The place opens the bottle's page; the pencil opens it straight in its
+ * edit form, which returns here once saved. With more than one bottle,
+ * Select sets the purchase details of the chosen ones in one go, through the
+ * cellar list's Purchase form and the same bulk route.
+ */
+export default function VintageBottleTable({ id, bottles, cellarId, fromPath, cellarList, showNote, canEdit, onPurchaseSaved }) {
+  const { t } = useTranslation();
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
+
+  const canSelect = canEdit && bottles.length > 1;
+  const showSize = bottles.some((b) => b.bottleSize && b.bottleSize !== DEFAULT_SIZE);
+  const allSelected = selected.size === bottles.length;
+  const linkState = (extra) => ({ fromVintage: fromPath, ...(cellarList ? { cellarList } : {}), ...extra });
+
+  const toggleOne = (bottleId) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(bottleId)) next.delete(bottleId); else next.add(bottleId);
+    return next;
+  });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(bottles.map((b) => b._id)));
+  const stopSelecting = () => { setSelecting(false); setSelected(new Set()); };
+
+  const empty = <span className="cvt-empty" aria-label={t('cellarVintage.table.none', 'None')}>—</span>;
+
+  return (
+    <div id={id} className="cvt">
+      {canSelect && (
+        <div className="cvt-toolbar">
+          {selecting ? (
+            <>
+              <span className="cvt-count" role="status">{t('cellarVintage.table.selected', { count: selected.size })}</span>
+              <button type="button" className="btn btn-primary btn-small" disabled={selected.size === 0} onClick={() => setPurchaseOpen(true)}>
+                {t('cellarVintage.table.purchase', 'Set purchase details')}
+              </button>
+              <button type="button" className="btn btn-secondary btn-small" onClick={stopSelecting}>
+                {t('common.cancel', 'Cancel')}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => setSelecting(true)}>
+              {t('cellarVintage.table.select', 'Select')}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="cvt-scroll">
+        <table className="cvt-table">
+          <thead>
+            <tr>
+              {selecting && (
+                <th scope="col" className="cvt-check">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                    aria-label={t('cellarVintage.table.selectAll', 'Select all')}
+                  />
+                </th>
+              )}
+              <th scope="col">{t('cellarVintage.table.place', 'Place')}</th>
+              {showSize && <th scope="col">{t('cellarVintage.table.size', 'Size')}</th>}
+              <th scope="col" className="cvt-num">{t('cellarVintage.table.price', 'Price')}</th>
+              <th scope="col">{t('cellarVintage.table.shop', 'Shop')}</th>
+              <th scope="col">{t('cellarVintage.table.bought', 'Bought')}</th>
+              {showNote && <th scope="col">{t('cellarVintage.table.note', 'Note')}</th>}
+              {canEdit && <th scope="col" className="cvt-edit" aria-label={t('cellarVintage.table.edit', 'Edit this bottle')} />}
+            </tr>
+          </thead>
+          <tbody>
+            {bottles.map((b) => {
+              const place = slotLabel(b.rackInfo, t);
+              const open = b.openedAt && b.status === 'active';
+              const reserved = b.status === 'active' && isReserved(b);
+              const note = showNote ? (b.notes || '').split('\n')[0].trim() : '';
+              return (
+                <tr key={b._id} className={selected.has(b._id) ? 'is-selected' : undefined}>
+                  {selecting && (
+                    <td className="cvt-check">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(b._id)}
+                        onChange={() => toggleOne(b._id)}
+                        aria-label={t('cellarVintage.table.selectOne', 'Select {{place}}', { place })}
+                      />
+                    </td>
+                  )}
+                  <td className="cvt-place">
+                    <Link to={`/cellars/${cellarId}/bottles/${b._id}`} state={linkState()}>{place}</Link>
+                    {(open || reserved) && (
+                      <span className="cvt-badges">
+                        {open && (
+                          <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(b) || 'ok'}`}>
+                            <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(b), days: Math.max(0, daysLeft(b) ?? 0) })}
+                          </span>
+                        )}
+                        {reserved && (
+                          <span className="reserved-badge" title={reservationSummary(b, t)}>
+                            <Icon icon={Bookmark} size={12} /> {b.reservedUntil != null
+                              ? t('bottleCard.reservedUntil', { year: b.reservedUntil })
+                              : t('bottleCard.reserved')}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                  {showSize && <td>{b.bottleSize && b.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(b.bottleSize, t) : empty}</td>}
+                  <td className="cvt-num">{filled(b.price) ? `${formatPrice(b.price)} ${b.currency || ''}`.trim() : empty}</td>
+                  <td className="cvt-text">{filled(b.purchaseLocation) ? b.purchaseLocation : empty}</td>
+                  <td>{b.purchaseDate ? formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }) : empty}</td>
+                  {showNote && <td className="cvt-text cvt-note">{note || empty}</td>}
+                  {canEdit && (
+                    <td className="cvt-edit">
+                      <Link
+                        to={`/cellars/${cellarId}/bottles/${b._id}`}
+                        state={linkState({ edit: true })}
+                        className="cvt-edit-link"
+                        aria-label={t('cellarVintage.table.editOne', 'Edit the bottle at {{place}}', { place })}
+                        title={t('cellarVintage.table.edit', 'Edit this bottle')}
+                      >
+                        <Icon icon={SquarePen} size="sm" />
+                      </Link>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {purchaseOpen && (
+        <Suspense fallback={null}>
+          <BulkPurchaseModal
+            bottleIds={[...selected]}
+            onClose={() => setPurchaseOpen(false)}
+            onDone={() => { setPurchaseOpen(false); stopSelecting(); onPurchaseSaved?.(); }}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

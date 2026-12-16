@@ -357,3 +357,108 @@ a.cvb-summary-item:hover {
     height: 160px;
   }
 }
+
+/* The bottles as a table (flag bottlesFirst): first on the page, across it. */
+.cvb-first {
+  margin-top: 1rem;
+}
+
+.cvt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.cvt-count {
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+  margin-right: auto;
+}
+
+/* A narrow phone scrolls the table sideways rather than squeezing it. */
+.cvt-scroll {
+  overflow-x: auto;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.cvt-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cvt-table th,
+.cvt-table td {
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.cvt-table th {
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.cvt-table tbody tr {
+  border-top: 1px solid var(--color-border-light);
+}
+
+.cvt-table tbody tr:hover,
+.cvt-table tbody tr.is-selected {
+  background: var(--color-surface-hover);
+}
+
+.cvt-table .cvt-num {
+  text-align: right;
+}
+
+/* The shop and the note may be long: they wrap within a bound width. */
+.cvt-table .cvt-text {
+  white-space: normal;
+  min-width: 7rem;
+  max-width: 16rem;
+}
+
+.cvt-note {
+  color: var(--color-text-muted);
+}
+
+.cvt-place a {
+  font-weight: 600;
+  color: inherit;
+}
+
+.cvt-place a:hover {
+  color: var(--color-primary);
+}
+
+.cvt-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+
+.cvt-empty {
+  color: var(--color-text-muted);
+}
+
+.cvt-table .cvt-check,
+.cvt-table .cvt-edit {
+  width: 1%;
+}
+
+.cvt-edit-link {
+  display: inline-flex;
+  padding: 0.15rem;
+  color: var(--color-text-secondary);
+}
+
+.cvt-edit-link:hover,
+.cvt-edit-link:focus-visible {
+  color: var(--color-primary);
+}
