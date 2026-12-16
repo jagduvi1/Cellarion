@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { X } from 'lucide-react';
+import Icon from './Icon';
 import { CELLAR_COLORS } from '../utils/cellarColors';
 
 /**
@@ -27,12 +29,11 @@ function CellarColorPicker({ value, onChange }) {
           alignItems: 'center',
           justifyContent: 'center',
           color: 'var(--color-text-muted)',
-          fontSize: '0.75rem',
           boxShadow: !value ? '0 0 0 2px var(--color-primary)' : 'none',
           flexShrink: 0
         }}
       >
-        ✕
+        <Icon icon={X} size="sm" />
       </button>
 
       {CELLAR_COLORS.map(color => (

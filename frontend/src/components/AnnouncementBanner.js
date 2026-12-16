@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Info, TriangleAlert, X } from 'lucide-react';
+import Icon from './Icon';
 import { readStored, writeStored } from '../utils/safeStorage';
 import './AnnouncementBanner.css';
 
@@ -91,9 +93,7 @@ function AnnouncementBanner() {
 
   return (
     <div className={`announcement-banner ${announcement.type === 'warning' ? 'warning' : 'info'}`} role="status">
-      <span className="announcement-icon" aria-hidden="true">
-        {announcement.type === 'warning' ? '⚠️' : 'ℹ️'}
-      </span>
+      <Icon icon={announcement.type === 'warning' ? TriangleAlert : Info} />
       <span className="announcement-text">{text}</span>
       <button
         className="announcement-dismiss"
@@ -101,7 +101,7 @@ function AnnouncementBanner() {
         aria-label={t('announcement.dismiss')}
         title={t('announcement.dismiss')}
       >
-        ×
+        <Icon icon={X} />
       </button>
     </div>
   );

@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react';
+import Icon from '../../components/Icon';
 import { bytes, fmtDate, ago, StatusDot, useApi } from './helpers';
 
 /**
@@ -47,7 +49,7 @@ export default function TabBackups() {
       {failed && data.error && <div className="sa-error" style={{ marginBottom: 12 }}>{data.error}</div>}
       {(failed || data.stale) && (
         <div className="sa-error" style={{ marginBottom: 12 }}>
-          ⚠ Check the backup job and its alert (healthchecks.io) — backups may not be current.
+          <Icon icon={TriangleAlert} size="sm" />{' '}Check the backup job and its alert (healthchecks.io) — backups may not be current.
         </div>
       )}
 
