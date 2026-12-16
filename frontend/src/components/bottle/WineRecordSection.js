@@ -644,12 +644,12 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
                         play, so the reader knows a year-specific figure could
                         still be added). */}
                     {shown && field.resolvedFrom === 'vintage' && (
-                      <span className="wr-scope" title={t('wineRecord.scopeVintageTitle', 'Recorded for the {{year}} vintage specifically', { year: formatVintage(field.resolvedVintage, t) })}>
+                      <span className="badge wr-scope" title={t('wineRecord.scopeVintageTitle', 'Recorded for the {{year}} vintage specifically', { year: formatVintage(field.resolvedVintage, t) })}>
                         {formatVintage(field.resolvedVintage, t)}
                       </span>
                     )}
                     {shown && field.resolvedFrom === 'wine' && bottleVintage && (
-                      <span className="wr-scope wr-scope--wine" title={t('wineRecord.scopeWineTitle', 'The wine-wide value — no {{year}}-specific figure recorded yet', { year: bottleVintage })}>
+                      <span className="badge wr-scope wr-scope--wine" title={t('wineRecord.scopeWineTitle', 'The wine-wide value — no {{year}}-specific figure recorded yet', { year: bottleVintage })}>
                         {t('wineRecord.scopeWine', 'all vintages')}
                       </span>
                     )}

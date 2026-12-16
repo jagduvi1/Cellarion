@@ -396,13 +396,6 @@
   font-style: italic;
 }
 
-.wine-type-pill {
-  font: var(--text-badge);
-  padding: 0.1rem 0.5rem;
-  border-radius: 10px;
-  text-transform: uppercase;
-}
-
 .wine-type-pill.red      { background: var(--wine-red); color: var(--color-danger); }
 .wine-type-pill.white    { background: var(--wine-white); color: var(--color-accent); }
 .wine-type-pill.rosé     { background: var(--wine-rose); color: #d06090; }

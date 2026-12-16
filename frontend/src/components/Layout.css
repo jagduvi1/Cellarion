@@ -128,13 +128,25 @@
   white-space: nowrap;
 }
 
+/* One shape for every badge (a label, not clickable). A badge's own class sets
+   only its colours. The border is always there, transparent where a badge has
+   none, so badges with and without one stand the same height. */
 .badge {
-  padding: 0.15rem 0.5rem;
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-full);
   font: var(--text-badge);
+}
+
+/* The role, plan and unread badges sit after a name or a link. */
+.badge--admin,
+.badge--somm,
+.badge--mod,
+.badge--unread,
+.badge--plan {
   margin-left: 0.35rem;
   vertical-align: middle;
-  display: inline-block;
 }
 
 .badge--admin {

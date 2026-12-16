@@ -168,7 +168,7 @@ export default function WineSearchPicker({ selected, onSelect, placeholder, incl
                 </span>
               </div>
               {wine.nonWine ? (
-                <span className="own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
+                <span className="badge own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
               ) : wine.type && (
                 <span className={`wine-search-picker__option-type ${wine.type}`}>{wine.type}</span>
               )}

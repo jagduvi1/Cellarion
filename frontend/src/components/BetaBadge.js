@@ -25,7 +25,7 @@ export default function BetaBadge({ feature, note }) {
 
   return (
     <div className="beta-strip" role="note">
-      <span className="beta-pill">{t('earlyAccess.badge', 'Beta')}</span>
+      <span className="badge beta-pill">{t('earlyAccess.badge', 'Beta')}</span>
       <span className="beta-strip-text">{note || t('earlyAccess.badgeNote', 'You are trying this early.')}</span>
       <span className="beta-strip-actions">
         {/* Demo accounts cannot file tickets (and are gone within the hour). */}

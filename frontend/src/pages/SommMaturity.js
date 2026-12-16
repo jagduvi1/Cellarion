@@ -324,7 +324,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
         <div className="somm-card-right">
           <span className="somm-vintage-pill">{formatVintage(profile.vintage, t)}</span>
           {phase ? (
-            <span className={`maturity-badge maturity-badge--${phase.status}`}>{maturityBadgeText(phase, t)}</span>
+            <span className={`badge maturity-badge maturity-badge--${phase.status}`}>{maturityBadgeText(phase, t)}</span>
           ) : (
             <span className={`somm-status-pill ${profile.status}`}>
               {profile.status === 'pending' ? t('somm.maturity.statusPending') : t('somm.maturity.statusReviewed')}
@@ -566,7 +566,7 @@ function MaturityPreview({ form, vintageInt, isNv }) {
   return (
     <div className={`somm-preview somm-preview--${phase.status}`}>
       <span className="somm-preview-label">{t('somm.maturity.statusToday', { year: CURRENT_YEAR })}</span>
-      <span className={`maturity-badge maturity-badge--${phase.status}`}>{maturityBadgeText(phase, t)}</span>
+      <span className={`badge maturity-badge maturity-badge--${phase.status}`}>{maturityBadgeText(phase, t)}</span>
     </div>
   );
 }

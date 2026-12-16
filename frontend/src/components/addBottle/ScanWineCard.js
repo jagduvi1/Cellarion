@@ -76,7 +76,7 @@ export default function ScanWineCard({
               {scanResult.extracted.country && <span className="wine-meta-place">{scanResult.extracted.country}</span>}
               {scanResult.extracted.region && <span className="wine-meta-place">{scanResult.extracted.region}</span>}
               {scanResult.extracted.appellation && <span className="wine-meta-place">{scanResult.extracted.appellation}</span>}
-              <span className={`wine-type-pill ${scanResult.extracted.type || 'unknown'}`}>
+              <span className={`badge wine-type-pill ${scanResult.extracted.type || 'unknown'}`}>
                 {scanResult.extracted.type || t('common.unknown')}
               </span>
             </div>

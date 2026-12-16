@@ -301,12 +301,9 @@
 }
 
 .bd-pending-badge {
-  font: var(--text-badge);
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.12);
-  border: 1px solid rgba(154, 148, 132, 0.25);
-  border-radius: 3px;
-  padding: 1px 5px;
+  border-color: rgba(154, 148, 132, 0.25);
   white-space: nowrap;
 }
 
@@ -408,13 +405,6 @@
 .bd-wine-placeholder.other{ background: var(--color-border); }
 
 /* Wine type pill */
-.wine-type-pill {
-  display: inline-block;
-  padding: 0.15rem 0.6rem;
-  border-radius: 10px;
-  font: var(--text-badge);
-  text-transform: uppercase;
-}
 .wine-type-pill.red      { background: var(--wine-red); color: var(--color-danger); }
 .wine-type-pill.white    { background: var(--wine-white); color: var(--color-accent); }
 .wine-type-pill.rosé     { background: var(--wine-rose); color: #d06090; }
@@ -931,12 +921,6 @@
 }
 
 /* Maturity badges — intentionally same class names as SommMaturity.css */
-.maturity-badge {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 10px;
-  font: var(--text-badge);
-}
 
 .maturity-badge--not-ready { background: var(--color-info-bg); color: var(--color-info); border: 1px solid var(--color-info-border); }
 .maturity-badge--early     { background: var(--color-warning-bg); color: var(--color-accent); border: 1px solid var(--color-warning-border); }
@@ -964,13 +948,9 @@
 
 /* Self-contained (BottleCard.css may not be loaded on a deep link here). */
 .bd-reservation .reserved-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
   background: var(--color-warning-bg);
   color: var(--color-warning);
-  border: 1px solid var(--color-warning-border);
+  border-color: var(--color-warning-border);
 }
 
 .bd-reservation-hint {
@@ -1354,11 +1334,6 @@
 }
 
 .bd-ai-tag {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.12rem 0.45rem;
-  border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-primary);
   cursor: help;
@@ -1548,13 +1523,7 @@
 }
 
 .page-kind {
-  display: inline-block;
-  padding: 0.12rem 0.5rem;
-  border-radius: var(--radius-full);
   background: var(--color-primary);
   color: var(--color-text-inverse);
-  font: var(--text-badge);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 

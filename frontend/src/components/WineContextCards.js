@@ -26,7 +26,7 @@ function TypePill({ wine }) {
   // Its own class (styled in WineDetail.css): .wine-type-pill lives in a page
   // stylesheet that may not have loaded. ASCII class name for rosé.
   const swatch = String(swatchType(wine)).replace('é', 'e');
-  return <span className={`wd-ctx-pill wd-ctx-pill--${swatch}`}>{wineTypeLabel(wine, t)}</span>;
+  return <span className={`badge wd-ctx-pill wd-ctx-pill--${swatch}`}>{wineTypeLabel(wine, t)}</span>;
 }
 
 // "→" after a link's words is decoration: screen readers skip it.
@@ -43,7 +43,7 @@ export function WhenToDrinkCard({ context, signedIn }) {
     <div className="wd-card wd-ctx-card">
       <div className="bd-ai-profile__header">
         <h2>{t('wineDetail.whenToDrink', 'When to drink')}</h2>
-        <span className="bd-ai-tag bd-ai-tag--curator" title={t('wineDetail.windowReviewedTitle', 'A sommelier has reviewed these drink windows')}>
+        <span className="badge bd-ai-tag bd-ai-tag--curator" title={t('wineDetail.windowReviewedTitle', 'A sommelier has reviewed these drink windows')}>
           {t('wineDetail.windowReviewedTag', 'Sommelier-reviewed')}
         </span>
       </div>

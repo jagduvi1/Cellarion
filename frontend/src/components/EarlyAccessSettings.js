@@ -73,7 +73,7 @@ export default function EarlyAccessSettings() {
             return (
               <li key={f.key} className="early-access-item">
                 <div className="early-access-name">
-                  <span className="beta-pill">{t('earlyAccess.badge', 'Beta')}</span> {text.name}
+                  <span className="badge beta-pill">{t('earlyAccess.badge', 'Beta')}</span> {text.name}
                 </div>
                 {text.description && <p className="early-access-desc">{text.description}</p>}
                 <p className="early-access-meta">

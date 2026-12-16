@@ -250,7 +250,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
             <span className="bd-no-dates">{t('bottleDetail.loadingMaturity')}</span>
           ) : !maturityReviewed ? (
             <div className="bd-maturity-pending">
-              <span className="maturity-badge maturity-badge--pending">{t('bottleDetail.awaitingSommelier')}</span>
+              <span className="badge maturity-badge maturity-badge--pending">{t('bottleDetail.awaitingSommelier')}</span>
               <span className="bd-maturity-note">
                 {t('bottleDetail.sommelierWillSet')}
               </span>
@@ -344,7 +344,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
         <div className="bd-section">
           <span className="bd-section-label">{t('bottleDetail.reservationLabel')}</span>
           <div className="bd-reservation">
-            <span className="reserved-badge"><Icon icon={Bookmark} size="sm" /> {reservationSummary(bottle, t)}</span>
+            <span className="badge reserved-badge"><Icon icon={Bookmark} size="sm" /> {reservationSummary(bottle, t)}</span>
             <span className="bd-reservation-hint">{t('bottleDetail.reservationHint')}</span>
           </div>
         </div>

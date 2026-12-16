@@ -153,7 +153,7 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                           </span>
                         )}
                         {reserved && (
-                          <span className="reserved-badge" title={reservationSummary(b, t)}>
+                          <span className="badge reserved-badge" title={reservationSummary(b, t)}>
                             <Icon icon={Bookmark} size={12} /> {b.reservedUntil != null
                               ? t('bottleCard.reservedUntil', { year: b.reservedUntil })
                               : t('bottleCard.reserved')}

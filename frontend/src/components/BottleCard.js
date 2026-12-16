@@ -282,7 +282,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               </span>
             )}
             {reserved && (
-              <span className="reserved-badge" title={reservationSummary(bottle, t)}>
+              <span className="badge reserved-badge" title={reservationSummary(bottle, t)}>
                 <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                   ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                   : t('bottleCard.reserved')}
@@ -290,17 +290,17 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             )}
             {maturityInfo && (
               <span
-                className={`maturity-badge ${maturityInfo.cls}`}
+                className={`badge maturity-badge ${maturityInfo.cls}`}
                 title={hasPersonalWindow ? t('bottleCard.yourWindowTooltip') : undefined}
               >{t(maturityInfo.key)}</span>
             )}
             {maturityInfo && hasPersonalWindow && (
-              <span className="maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
+              <span className="badge maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
                 {t('bottleCard.yourWindow')}
               </span>
             )}
             {!maturityInfo && bottle.maturityStatus === null && bottle.hasOwnProperty('maturityStatus') && (
-              <span className="maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
+              <span className="badge maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
             )}
             {isUnplaced && (
               <span className="unplaced-badge" title={t('bottleCard.unplacedTooltip', 'Added but not placed in a rack')}>
@@ -383,7 +383,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             <span className="draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>
           )}
           {reserved && (
-            <span className="reserved-badge" title={reservationSummary(bottle, t)}>
+            <span className="badge reserved-badge" title={reservationSummary(bottle, t)}>
               <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                 ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                 : t('bottleCard.reserved')}
@@ -391,17 +391,17 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           )}
           {maturityInfo && (
             <span
-              className={`maturity-badge ${maturityInfo.cls}`}
+              className={`badge maturity-badge ${maturityInfo.cls}`}
               title={hasPersonalWindow ? t('bottleCard.yourWindowTooltip') : undefined}
             >{t(maturityInfo.key)}</span>
           )}
           {maturityInfo && hasPersonalWindow && (
-            <span className="maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
+            <span className="badge maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
               {t('bottleCard.yourWindow')}
             </span>
           )}
           {!maturityInfo && bottle.maturityStatus === null && bottle.hasOwnProperty('maturityStatus') && (
-            <span className="maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
+            <span className="badge maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
           )}
           {isUnplaced && (
             <span className="unplaced-badge" title={t('bottleCard.unplacedTooltip', 'Added but not placed in a rack')}>

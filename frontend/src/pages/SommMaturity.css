@@ -304,12 +304,6 @@
 }
 
 /* ── Maturity badges (shared with BottleDetail via identical class names) ── */
-.maturity-badge {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: var(--radius-md);
-  font: var(--text-badge);
-}
 
 .maturity-badge--not-ready { background: var(--color-info-bg); color: var(--color-info); border: 1px solid var(--color-info-border); }
 .maturity-badge--early     { background: var(--color-warning-bg); color: var(--color-accent); border: 1px solid var(--color-warning-border); }

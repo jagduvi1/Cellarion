@@ -253,23 +253,12 @@
 
 /* Reserved ("spoken for") — the bottle is being held for someone/something. */
 .reserved-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
   background: var(--color-warning-bg);
   color: var(--color-warning);
-  border: 1px solid var(--color-warning-border);
+  border-color: var(--color-warning-border);
 }
 
 /* ── Maturity badges ── */
-.maturity-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-}
-
 /* Mapped to the theme-aware --drink-* tokens (defined for both light + dark in
    index.css) so these adapt in dark mode instead of showing bright light pastels
    on a dark card. */

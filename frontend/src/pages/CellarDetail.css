@@ -806,13 +806,6 @@
 }
 
 /* ── Maturity badges ── */
-.maturity-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-}
-
 .maturity-badge--peak {
   background: #e8f5e9;
   color: #2e7d32;
