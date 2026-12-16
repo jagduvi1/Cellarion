@@ -225,6 +225,21 @@ describe('ownership scoping', () => {
     expect(body.data).not.toHaveProperty('open_curator_question');
     // Nothing recorded about the purchase → every part reads null.
     expect(body.data.purchase).toEqual({ date: null, location: null, url: null });
+    expect(body.data.barcode).toBeNull();
+  });
+
+  // The barcode the app's camera, "Add barcode" or update_bottle saved reads back.
+  test('get_bottle shows the bottle\'s barcode', async () => {
+    const cellarId = new mongoose.Types.ObjectId(oid('c'));
+    Bottle.findById.mockReturnValue(chain({
+      _id: oid('d'), cellar: cellarId, vintage: '2026', status: 'active',
+      wineDefinition: { _id: oid('f'), name: 'Riesling', producer: 'X', grapes: [] },
+      pours: [], barcode: '0012345678905',
+    }));
+    Cellar.findById.mockReturnValue(chain({ _id: cellarId, user: ME, members: [], deletedAt: null, name: 'Mine' }));
+    Rack.findOne.mockReturnValue(chain(null));
+    const body = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
+    expect(body.data.barcode).toBe('0012345678905');
   });
 
   // What add_bottle / update_bottle stored reads back: the shop and its link.
