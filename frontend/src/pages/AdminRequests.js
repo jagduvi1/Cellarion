@@ -12,6 +12,8 @@ import safeUrl from '../utils/safeUrl';
 import displayableImage from '../utils/displayableImage';
 import { WINE_COLOURS, isStyleType, colourLabel } from '../utils/wineColour';
 import './AdminRequests.css';
+import Icon from '../components/Icon';
+import { Sparkles } from 'lucide-react';
 import { formatDate } from '../utils/appLocale';
 
 // What a request's hints may hold, in the order they are shown.
@@ -607,9 +609,7 @@ function AdminRequests() {
                         </>
                       ) : (
                         <>
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M12 2L9 9L2 12L9 15L12 22L15 15L22 12L15 9Z" />
-                          </svg>
+                          <Icon icon={Sparkles} size="sm" />
                           Look up
                         </>
                       )}

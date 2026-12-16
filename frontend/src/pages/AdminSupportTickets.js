@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetSupportTickets, adminRespondToTicket, adminUpdateTicketStatus } from '../api/admin';
 import './AdminSupportTickets.css';
+import Icon from '../components/Icon';
+import { X } from 'lucide-react';
 import { formatDate, formatDateTime } from '../utils/appLocale';
 
 const CATEGORY_LABELS = {
@@ -164,7 +166,7 @@ function AdminSupportTickets() {
         </select>
         {categoryFilter === 'beta' && featureFilter && (
           <button type="button" className="admin-support-feature-chip" onClick={() => { setFeatureFilter(''); setPage(1); setSelected(null); }}>
-            Feature: {featureFilter} ✕
+            Feature: {featureFilter} <Icon icon={X} size="sm" />
           </button>
         )}
         <span className="admin-support-count">{total} ticket{total !== 1 ? 's' : ''}</span>

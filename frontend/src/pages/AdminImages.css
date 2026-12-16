@@ -103,9 +103,9 @@
   position: absolute;
   top: 4px;
   right: 6px;
+  display: flex;
   color: #f5c518;
-  font-size: 1.1rem; /* type-scale: exception: icon glyph */
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
 }
 .by-wine-img-meta {
   font: var(--text-caption);
