@@ -3,6 +3,8 @@ import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useTranslation } from 'react-i18next';
+import Icon from './Icon';
+import { Link } from 'lucide-react';
 import './DiscussionComposer.css';
 
 // Shared rich-text composer for the create-discussion modal and the reply
@@ -144,7 +146,7 @@ export default function DiscussionComposer({
           onClick={setLink}
           aria-label={t('discussions.link')}
           title={t('discussions.link')}
-        >🔗</button>
+        ><Icon icon={Link} size="sm" /></button>
       </div>
       <EditorContent
         editor={editor}

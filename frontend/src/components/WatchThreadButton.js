@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { watchDiscussion, unwatchDiscussion } from '../api/discussions';
+import Icon from './Icon';
+import { Bell, BellOff } from 'lucide-react';
 import './WatchThreadButton.css';
 
 /**
@@ -29,7 +31,7 @@ export default function WatchThreadButton({ idOrSlug, isWatching, watcherCount, 
         state={{ from: pathname + search }}
         className="watch-thread-btn watch-thread-btn--anon"
       >
-        🔔 {t('discussions.signInToFollow')}
+        <Icon icon={Bell} /> {t('discussions.signInToFollow')}
       </Link>
     );
   }
@@ -69,7 +71,7 @@ export default function WatchThreadButton({ idOrSlug, isWatching, watcherCount, 
       disabled={busy}
       aria-pressed={watching}
     >
-      <span aria-hidden="true">{watching ? '🔔' : '🔕'}</span>
+      <Icon icon={watching ? Bell : BellOff} />
       <span>{watching ? t('discussions.following') : t('discussions.follow')}</span>
       {count > 0 && <span className="watch-thread-btn__count">{count}</span>}
     </button>
