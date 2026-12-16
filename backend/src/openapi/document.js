@@ -11,9 +11,9 @@
  * and takes effect no sooner than six months later.
  *
  * The one exception is an operation whose description starts with
- * "Experimental" (the cellar-lights operations, openapi/lights.js): it belongs
- * to a feature in early access and may change until the feature leaves it.
- * The guide says so to clients under "Experimental operations".
+ * "**Experimental:**": it belongs to a feature in early access and may change
+ * until the feature leaves it. The guide says so to clients under
+ * "Experimental operations". No operation carries the label today.
  *
  * Three tests keep this honest:
  *  - openapi/contract.test.js calls every operation on the real app against
@@ -91,7 +91,7 @@ const errors = (...codes) => Object.fromEntries(codes.map((c) => [String(c), { $
 
 const scope = (s) => [{ apiToken: [s] }];
 
-// Cellar lights: experimental operations, written in openapi/lights.js.
+// Cellar lights: a light controller's operations, written in openapi/lights.js.
 const lights = lightsSection({ ref, json, ok, errors, scope });
 
 // ── Example ids (fictional) ────────────────────────────────────────────────
@@ -1357,7 +1357,7 @@ const components = {
         '- `read`: read your cellars, bottles, racks, personal fields, statistics and notifications, and the event stream.',
         '- `consume`: take bottles out of the cellar.',
         '- `climate`: post sensor readings (device tokens, made when you add a climate device).',
-        '- `lights`: a light controller\'s stream, frame and status report, nothing else (device tokens, made when you add a light controller). Experimental.',
+        '- `lights`: a light controller\'s stream, frame and status report, nothing else (device tokens, made when you add a light controller).',
         '- `write`: add bottles, and move one to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust.',
         '',
         'A request the token\'s scopes don\'t cover answers 403. A revoked or unknown token answers 401.',

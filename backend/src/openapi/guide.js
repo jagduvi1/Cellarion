@@ -27,7 +27,7 @@ The stable REST API for **your own Cellarion data**: your cellars and the ones s
 | Something that should react when the cellar changes | The **event stream**, \`GET /api/events/stream\`, then refetch |
 | An AI assistant (Claude, ChatGPT and others) | **MCP**: see [Connect an AI assistant](/connect-ai) |
 | A temperature or humidity sensor | **Climate ingest**, \`POST /api/climate/ingest\` |
-| A light controller: LED strips behind the bottles | **Cellar lights**, \`GET /api/lights/stream\` (experimental; see *Building a light client*) |
+| A light controller: LED strips behind the bottles | **Cellar lights**, \`GET /api/lights/stream\` (see *Building a light client*) |
 
 The API gives you your own data. It does not expose Cellarion's AI features (label scanning, enrichment, the cellar chat); those stay in the app, and nothing in this reference spends AI credits.
 
@@ -66,7 +66,7 @@ Send the token in the \`Authorization\` header: \`Authorization: Bearer cel_…\
 | \`read\` | Reading your cellars and the ones shared with you: bottles, racks, personal fields, statistics, notifications, and the event stream |
 | \`consume\` | Taking bottles out of the cellar |
 | \`climate\` | Posting sensor readings. Device tokens get it when you add a climate device in the app |
-| \`lights\` | A light controller's own stream, frame and status report, nothing else. Device tokens get it when you add a light controller in the app. Experimental |
+| \`lights\` | A light controller's own stream, frame and status report, nothing else. Device tokens get it when you add a light controller in the app. |
 | \`write\` | Adding a bottle, and moving one to another cellar, into a rack slot or out of one. It is the broadest scope: the same token also works over MCP, where it can add, edit and delete bottles, racks and cellars, change your profile and make a download link for your account export. Give it only to something you trust |
 
 A request outside the token's scopes answers \`403\`. An unknown or revoked token answers \`401\`.
@@ -119,7 +119,7 @@ Adding a bottle through the API makes no AI call: the wine's description and dri
 
 \`GET /api/events/stream\` is a Server-Sent Events stream. It sends \`stats_changed\`, \`racks_changed\`, \`notification\` or \`climate\` when your data changes: it says *that* something changed, not what, so refetch what you show. A \`: hb\` comment arrives every 25 seconds; reconnect with backoff after 90 seconds of silence. Authenticate with the \`Authorization\` header (a browser \`EventSource\` cannot send headers; use a client that can).
 
-## Building a light client (experimental)
+## Building a light client
 
 Cellar lights puts LED strips behind the bottles. A light controller, a small board on the home network or anything else that speaks the protocol, holds one connection to Cellarion and shows what it is told: Cellarion decides what is lit.
 
@@ -148,7 +148,7 @@ What is in this reference is **stable**:
 
 ### Experimental operations
 
-An operation whose description starts with **Experimental** is the one exception to these promises. It belongs to a feature still in early access and may change, or go away, without the six months' notice while the feature is there. When the feature leaves early access the label goes, and from then on the promises above apply to it. Today that is the three cellar-lights operations.
+An operation whose description starts with **Experimental** is the one exception to these promises. It belongs to a feature still in early access and may change, or go away, without the six months' notice while the feature is there. When the feature leaves early access the label goes, and from then on the promises above apply to it. No operation carries the label today.
 
 **Self-hosted servers** update on their owner's schedule, so they can be older than cellarion.app. Read a server's version from \`GET /api/health\`, or treat a \`404\` or \`403\` on a documented endpoint as "not supported on this server" and carry on without it.
 

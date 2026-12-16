@@ -135,11 +135,15 @@ test('a frame\'s limits are the lights protocol\'s', () => {
   expect(S.LightStatus.properties.budgetMa.maximum).toBe(LightController.MAX_BUDGET_MA);
 });
 
-test('the cellar-lights operations, and only they, say first that they are experimental', () => {
-  const experimental = v.operations().filter((o) => (o.op.description || '').startsWith('**Experimental:**')).map((o) => o.operationId).sort();
-  expect(experimental).toEqual(['getLightFrame', 'reportLightStatus', 'streamLights']);
-  expect(v.operations().filter((o) => o.op.tags.includes('Cellar lights')).map((o) => o.operationId).sort()).toEqual(experimental);
-  for (const o of v.operations().filter((op) => experimental.includes(op.operationId))) expect(o.scopes).toEqual([['lights']]);
-  // The label is explained once, in the guide.
+test('no operation is labelled experimental: cellar lights is stable, on its own lights scope', () => {
+  const experimental = v.operations().filter((o) => /^\*\*Experimental/.test(o.op.description || '')).map((o) => o.operationId);
+  expect(experimental).toEqual([]);
+  const lights = v.operations().filter((o) => o.op.tags.includes('Cellar lights'));
+  expect(lights.map((o) => o.operationId).sort()).toEqual(['getLightFrame', 'reportLightStatus', 'streamLights']);
+  for (const o of lights) expect(o.scopes).toEqual([['lights']]);
+  // The label stays defined in the guide for a feature in early access later,
+  // and says that none carries it now.
   expect(doc.info.description).toContain('### Experimental operations');
+  expect(doc.info.description).toContain('No operation carries the label today.');
+  expect(doc.info.description).not.toMatch(/light client \(experimental\)|\(experimental;/);
 });
