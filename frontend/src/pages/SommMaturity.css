@@ -415,8 +415,26 @@
     max-width: none;
   }
 
+  /* The pills move to their own row under the name, lined up with the
+     text, so a long name keeps the full width of the card. */
   .somm-card-header {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
     padding: 0.75rem;
+  }
+
+  .somm-card-identity {
+    flex: 1 1 100%;
+  }
+
+  .somm-card-right {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    padding-left: calc(38px + 0.75rem);
+  }
+
+  .somm-chevron {
+    margin-left: auto;
   }
 
   .somm-form {
