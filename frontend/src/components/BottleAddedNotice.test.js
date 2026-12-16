@@ -22,7 +22,7 @@ test('a bottle added straight to the history says so', () => {
   expect(screen.getByRole('status')).toHaveTextContent('bottleNotice.addedToHistory:{"name":"Barolo 2019","count":1}');
 });
 
-test('✕ closes it', () => {
+test('the close button closes it', () => {
   const onDismiss = vi.fn();
   renderIt({ name: 'Barolo 2019', count: 1 }, onDismiss);
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));

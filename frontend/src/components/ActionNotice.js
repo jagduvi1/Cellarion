@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { X } from 'lucide-react';
+import Icon from './Icon';
 import './ActionNotice.css';
 
 // Why an action just failed, said where the person is looking: a small fixed
@@ -20,7 +22,7 @@ export default function ActionNotice({ message, onDismiss }) {
         onClick={onDismiss}
         aria-label={t('common.close', 'Close')}
       >
-        ✕
+        <Icon icon={X} />
       </button>
     </div>
   );
