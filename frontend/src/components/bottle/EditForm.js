@@ -23,9 +23,12 @@ const ImageGallery = lazy(() => import('../ImageGallery'));
 // travels as a unit: touching any of its four years copies all four, so the
 // lot ends up with ONE window rather than four uneven ones. A price carries
 // its currency; a currency alone counts only
-// when a price exists.
+// when a price exists. The purchase (date, shop, link) goes field by field:
+// a case bought together shares them, and only the one changed is copied.
 const WINDOW_FIELDS = ['drinkFrom', 'drinkTo', 'peakFrom', 'peakUntil'];
+const PURCHASE_TEXT_FIELDS = ['purchaseLocation', 'purchaseUrl'];
 const norm = (v) => (v === '' || v === null || v === undefined ? null : v);
+const normText = (v) => norm(typeof v === 'string' ? v.trim() : v);
 export function changedLotFields(original, payload) {
   const out = {};
   if (WINDOW_FIELDS.some((k) => norm(original[k]) !== norm(payload[k]))) {
@@ -34,6 +37,11 @@ export function changedLotFields(original, payload) {
   if (norm(original.price) !== norm(payload.price)) out.price = norm(payload.price);
   if ('price' in out || (norm(original.price) !== null && norm(original.currency) !== norm(payload.currency))) {
     out.currency = payload.currency;
+  }
+  // The stored date is a full timestamp, the form's a day: compared as days.
+  if (norm(toInputDate(original.purchaseDate)) !== norm(payload.purchaseDate)) out.purchaseDate = norm(payload.purchaseDate);
+  for (const k of PURCHASE_TEXT_FIELDS) {
+    if (normText(original[k]) !== normText(payload[k])) out[k] = normText(payload[k]);
   }
   return out;
 }

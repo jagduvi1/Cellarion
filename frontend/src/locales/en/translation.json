@@ -1449,9 +1449,9 @@
     "reservedUntilPlaceholder": "e.g. 2034",
     "reservationEditHint": "Mark this bottle as spoken for — it will be excluded from drink suggestions and you'll get a heads-up when the year arrives. Clear both fields to remove the reservation.",
     "reservedUntilInvalid": "Reserved-until must be a whole year between {{min}} and {{max}}",
-    "applyToLot_one": "Also apply the drink window and price to the other bottle of this wine and vintage",
-    "applyToLot_other": "Also apply the drink window and price to the other {{count}} bottles of this wine and vintage",
-    "applyToLotHint": "Only the drink window, price and currency you change in this save are copied. Rating, notes, reservation and rack slot stay per bottle.",
+    "applyToLot_one": "Also apply the drink window, price and purchase to the other bottle of this wine and vintage",
+    "applyToLot_other": "Also apply the drink window, price and purchase to the other {{count}} bottles of this wine and vintage",
+    "applyToLotHint": "Only the drink window, price, currency, purchase date, shop and link you change in this save are copied. Rating, notes, reservation and rack slot stay per bottle.",
     "lotApplied_one": "Applied to {{count}} other bottle of this wine and vintage.",
     "lotApplied_other": "Applied to {{count}} other bottles of this wine and vintage.",
     "lotSkipped_one": "{{count}} bottle was skipped — already consumed, or its own years conflict.",
@@ -5994,7 +5994,24 @@
     "yourWindow": "Your drink window",
     "peak": "peak {{range}}",
     "bottlesTitle": "Your bottles",
-    "noneLeft": "None of this vintage left in this cellar."
+    "noneLeft": "None of this vintage left in this cellar.",
+    "table": {
+      "place": "Place",
+      "size": "Size",
+      "price": "Price",
+      "shop": "Shop",
+      "bought": "Bought",
+      "note": "Note",
+      "none": "None",
+      "edit": "Edit this bottle",
+      "editOne": "Edit the bottle at {{place}}",
+      "select": "Select",
+      "selectAll": "Select all",
+      "selectOne": "Select {{place}}",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "purchase": "Set purchase details"
+    }
   },
   "rackView": {
     "reservedAria": "reserved",
@@ -6733,6 +6750,11 @@
         "name": "Edit prices and vintages in the table",
         "description": "Fill in prices and fix vintages for many bottles at once, like in a spreadsheet: type, press Enter to go down the column or Tab to go along the row. Changes save on their own.",
         "where": "On the Dashboard, in the Table tab: the Edit button."
+      },
+      "bottlesFirst": {
+        "name": "Your bottles first on the vintage page",
+        "description": "A wine and vintage's page opens on your bottles, as a table: where each one sits, its price, the shop and when it was bought. Choose Select to set the purchase details of several bottles at once, or the pencil to edit one. The vintage and the wine follow below.",
+        "where": "On a vintage's page: tap a wine in your cellar."
       }
     }
   },
@@ -7047,6 +7069,7 @@
     "windowSetForAll": "Set one window for all",
     "notSet": "Not set yet.",
     "notesDiffer": "Each bottle has its own note: see the bottles below.",
+    "notesDifferAbove": "Each bottle has its own note: see your bottles above.",
     "noNotes": "No notes yet.",
     "savedNote": "Saved for the vintage.",
     "kind": "Vintage",

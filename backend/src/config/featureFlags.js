@@ -89,6 +89,12 @@ const FEATURES = Object.freeze([
     defaultState: 'beta',
     since: '2026-12-12',
   }),
+  Object.freeze({
+    key: 'bottlesFirst',
+    title: 'Your bottles first on the vintage page',
+    defaultState: 'beta',
+    since: '2026-12-16',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

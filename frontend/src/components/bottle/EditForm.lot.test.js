@@ -45,6 +45,19 @@ describe('changedLotFields', () => {
   test('a currency without a price is not a change (the form defaults it from preferences)', () => {
     expect(changedLotFields({ ...BOTTLE, price: null, currency: null }, { ...BOTTLE, price: null, currency: 'SEK' })).toEqual({});
   });
+  test('the purchase goes field by field: a changed shop, date or link, and only that', () => {
+    const bought = { ...BOTTLE, purchaseDate: '2024-03-01T00:00:00.000Z', purchaseLocation: 'Systembolaget', purchaseUrl: '' };
+    // The form holds the date as a day: an untouched date is no change.
+    const form = { ...bought, purchaseDate: '2024-03-01' };
+    expect(changedLotFields(bought, form)).toEqual({});
+    expect(changedLotFields(bought, { ...form, purchaseLocation: 'Vinmonopolet' })).toEqual({ purchaseLocation: 'Vinmonopolet' });
+    expect(changedLotFields(bought, { ...form, purchaseLocation: ' Systembolaget ' })).toEqual({});
+    expect(changedLotFields(bought, { ...form, purchaseDate: '2024-04-02' })).toEqual({ purchaseDate: '2024-04-02' });
+    expect(changedLotFields(bought, { ...form, purchaseUrl: 'https://example.com/w' })).toEqual({ purchaseUrl: 'https://example.com/w' });
+    // Clearing the shop clears it on the others.
+    expect(changedLotFields(bought, { ...form, purchaseLocation: '' })).toEqual({ purchaseLocation: null });
+    expect(changedLotFields(bought, { ...form, purchaseDate: null })).toEqual({ purchaseDate: null });
+  });
   test('clearing a year propagates the clear', () => {
     expect(changedLotFields(BOTTLE, { ...BOTTLE, drinkFrom: null })).toEqual({ drinkFrom: null, drinkTo: 2035, peakFrom: null, peakUntil: null });
   });

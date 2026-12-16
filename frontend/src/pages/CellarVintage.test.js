@@ -73,6 +73,9 @@ vi.mock('../components/bottle/OwnerInquiryCard', () => ({ default: ({ wineId }) 
 vi.mock('../components/bottle/PriceHistoryTimeline', () => ({ default: ({ history }) => <div data-testid="price-history">{history.length}</div> }));
 vi.mock('../components/bottle/PriceTrackingToggle', () => ({ default: ({ bottleId, vintage }) => <div data-testid="price-tracking">{bottleId}:{vintage}</div> }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
+vi.mock('../components/BulkPurchaseModal', () => ({
+  default: ({ bottleIds, onDone }) => <button type="button" onClick={onDone}>purchase-stub:{bottleIds.join(',')}</button>,
+}));
 
 // The reader's names for a country and region (the display-name map); empty
 // means every name shows as stored.
@@ -798,5 +801,93 @@ describe('the shared top (early access, flag wineHeader)', () => {
     expect(screen.queryByTestId('gallery')).toBeNull();
     fireEvent.click(open);
     expect(await screen.findByTestId('gallery')).toHaveTextContent('b1:2015:all-bottles');
+  });
+});
+
+describe('your bottles first (early access, flag bottlesFirst)', () => {
+  beforeEach(() => { __setFeatureFlagsForTest([{ key: 'bottlesFirst', state: 'beta' }]); });
+  afterEach(() => { __setFeatureFlagsForTest([]); });
+
+  const tableRows = () => [...document.querySelectorAll('.cvt-table tbody tr')];
+
+  test('the bottles come first, as a table; then the vintage, the history, the wine', async () => {
+    renderPage();
+    const bottlesTitle = await screen.findByText('cellarVintage.bottlesTitle');
+    const vintageTitle = screen.getByText('cellarVintageBeta.vintageTitle:{"vintage":"2015"}');
+    const wineTitle = screen.getByText('cellarVintageBeta.wineTitle');
+    expect(bottlesTitle.compareDocumentPosition(vintageTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(vintageTitle.compareDocumentPosition(wineTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(vintageTitle.compareDocumentPosition(screen.getByTestId('lot-history')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.cvb-bottle-list')).toBeNull();
+    expect(screen.queryByTestId('beta-badge')).toBeNull();
+
+    const rows = tableRows();
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText(/drinkOne.slot:.*"rack":"Left wall","position":3/)).toBeInTheDocument();
+    expect(within(rows[0]).getByText('400 EUR')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Systembolaget')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('380 EUR')).toBeInTheDocument();
+    // The notes differ: each row carries its own, and the vintage points up.
+    expect(within(rows[2]).getByText('Gift from Anna')).toBeInTheDocument();
+    expect(screen.getByText('cellarVintageBeta.notesDifferAbove')).toBeInTheDocument();
+  });
+
+  test('the place opens the bottle; the pencil opens it in its edit form', async () => {
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    fireEvent.click(within(tableRows()[1]).getByLabelText(/cellarVintage.table.editOne/));
+    expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b2|{"fromVintage":"/cellars/c1/vintages/w1/2015","edit":true}');
+  });
+
+  test('a row\'s place leads to the bottle page, told to lead back here', async () => {
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    fireEvent.click(within(tableRows()[0]).getByText(/drinkOne.slot/));
+    expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b1|{"fromVintage":"/cellars/c1/vintages/w1/2015"}');
+  });
+
+  test('Select sets the purchase details of the chosen bottles, then the page reloads', async () => {
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.select' }));
+    const set = screen.getByRole('button', { name: 'cellarVintage.table.purchase' });
+    expect(set).toBeDisabled();
+    fireEvent.click(within(tableRows()[0]).getByRole('checkbox'));
+    fireEvent.click(within(tableRows()[2]).getByRole('checkbox'));
+    expect(screen.getByText('cellarVintage.table.selected:2')).toBeInTheDocument();
+    fireEvent.click(set);
+    const loads = api.mock.calls.filter(([url]) => url === '/api/cellars/c1/vintages/w1/2015').length;
+    fireEvent.click(await screen.findByText('purchase-stub:b1,b3'));
+    await waitFor(() => expect(api.mock.calls.filter(([url]) => url === '/api/cellars/c1/vintages/w1/2015').length).toBe(loads + 1));
+    expect(screen.getByText('bulk.purchaseDoneTitle')).toBeInTheDocument();
+    // Done: out of select mode.
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  test('"Select all" chooses every bottle and clears them again', async () => {
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.select' }));
+    fireEvent.click(screen.getByLabelText('cellarVintage.table.selectAll'));
+    expect(screen.getByText('cellarVintage.table.selected:3')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('cellarVintage.table.selectAll'));
+    expect(screen.getByText('cellarVintage.table.selected:0')).toBeInTheDocument();
+  });
+
+  test('one bottle: a pencil, no Select', async () => {
+    page.bottles = [page.bottles[0]];
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    expect(screen.queryByRole('button', { name: 'cellarVintage.table.select' })).toBeNull();
+    expect(within(tableRows()[0]).getByLabelText(/cellarVintage.table.editOne/)).toBeInTheDocument();
+  });
+
+  test('a viewer of a shared cellar reads the table: no Select, no pencil', async () => {
+    page.cellar.userRole = 'viewer';
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    expect(tableRows()).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'cellarVintage.table.select' })).toBeNull();
+    expect(screen.queryByLabelText(/cellarVintage.table.editOne/)).toBeNull();
   });
 });

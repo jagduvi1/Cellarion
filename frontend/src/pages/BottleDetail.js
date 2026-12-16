@@ -105,6 +105,12 @@ function BottleDetail() {
   const fromVintage = typeof location.state?.fromVintage === 'string' && location.state.fromVintage.startsWith('/cellars/')
     ? location.state.fromVintage
     : null;
+  // Opened from the pencil in the vintage page's bottle table: straight into
+  // the edit form, and back to the vintage page once it is saved or
+  // cancelled — the edit was the errand. 'pending' until the bottle has
+  // loaded, 'open' while that form is up, then done: a later reload opens
+  // the ordinary view.
+  const editErrand = useRef(location.state?.edit === true && fromVintage ? 'pending' : null);
   const [bottle, setBottle] = useState(null);
   const [userRole, setUserRole] = useState(null);
   const [cellarColor, setCellarColor] = useState(null);
@@ -201,6 +207,14 @@ function BottleDetail() {
         setRackInfo(data.rackInfo || null);
         setCellarHasRacks(!!data.cellarHasRacks);
         setLotSiblingIds(Array.isArray(data.lotSiblingIds) ? data.lotSiblingIds : []);
+        if (editErrand.current === 'pending') {
+          // The rule canEdit below applies: an owner or editor, a bottle in
+          // the cellar or on order.
+          const editable = ['owner', 'editor'].includes(data.userRole)
+            && (data.bottle?.status === 'active' || isOnOrder(data.bottle));
+          editErrand.current = editable ? 'open' : null;
+          if (editable) setEditing(true);
+        }
         // The photos are what THIS answer says, also when it says "none": a
         // reload after the photo went must not keep showing it.
         const absolute = (url) => (!url ? null : url.startsWith('http') ? url : `${API_URL}${url}`);
@@ -270,7 +284,16 @@ function BottleDetail() {
     ? { ...prev, wineDefinition: { ...prev.wineDefinition, nonWine: true, ...(draft ? { type: null, colour: null } : {}) } }
     : prev));
 
+  // The errand from the vintage page's table ends where it began; a copy to
+  // the other bottles that failed stays here, where its banner says so.
+  const endEditErrand = () => {
+    editErrand.current = null;
+    navigate(fromVintage, { state: cellarList ? { ...RETURNING, cellarList } : RETURNING });
+  };
+
   const handleBottleUpdated = (updated, lotOutcome = null) => {
+    if (editErrand.current === 'open' && !lotOutcome?.error) { endEditErrand(); return; }
+    editErrand.current = null;
     takeBottle(updated);
     setEditing(false);
     setLotMsg(lotOutcome);
@@ -825,7 +848,7 @@ function BottleDetail() {
           bottle={bottle}
           lotSiblingIds={lotSiblingIds}
           onSaved={handleBottleUpdated}
-          onCancel={() => setEditing(false)}
+          onCancel={() => { if (editErrand.current === 'open') endEditErrand(); else setEditing(false); }}
           onImageUploaded={(url) => setPendingImage(url)}
           onMovedToOther={markWineOther}
         />
