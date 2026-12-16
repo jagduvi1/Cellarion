@@ -118,6 +118,12 @@
   border-top: 1px solid var(--color-border-light, var(--color-border));
 }
 
+/* The author sees no Report, so a member's own post has no actions, and the
+   empty row would draw a second line under the post. */
+.discussion-detail__actions:empty {
+  display: none;
+}
+
 /* ── Replies section ── */
 .discussion-detail__replies {
   margin-bottom: 1.25rem;
