@@ -49,7 +49,7 @@ describe('changeFlag', () => {
     expect(User.find).toHaveBeenCalledWith({ 'preferences.earlyAccess': true, isDemo: { $ne: true } });
     expect(sentTypes()).toEqual(['early_access_new:u1', 'early_access_new:u2']);
     const item = createNotifications.mock.calls[0][0][0];
-    expect(item.title).toBe('New in early access: A wall built from boxes');
+    expect(item.title).toBe('New in early access: Edit prices and vintages in the table');
     expect(item.link).toBe('/settings#early-access');
 
     const [key, saved, by] = updateSiteConfig.mock.calls[0];
