@@ -204,6 +204,7 @@
 }
 
 .wishlist-item-vintage {
+  display: block;
   font: var(--text-meta);
   color: var(--color-text-muted);
   font-style: italic;
@@ -220,7 +221,9 @@
 }
 
 .wishlist-item-shop-link {
-  display: inline-block;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
   margin-top: 0.35rem;
   font: var(--text-ui);
   color: var(--color-primary);
