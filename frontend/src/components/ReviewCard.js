@@ -8,6 +8,8 @@ import CellarCredBadge from './CellarCredBadge';
 import Modal from './Modal';
 import timeAgo from '../utils/timeAgo';
 import { lazy } from '../utils/lazyWithReload';
+import Icon from './Icon';
+import { Heart, SquarePen, Trash2 } from 'lucide-react';
 import './ReviewCard.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
@@ -168,9 +170,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
           disabled={isOwnReview}
           title={isOwnReview ? 'Cannot like your own review' : (liked ? 'Unlike' : 'Like')}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-          </svg>
+          <Icon icon={Heart} fill={liked ? 'currentColor' : 'none'} />
           <span>{likesCount}</span>
         </button>
         {isOwnReview && onUpdate && (
@@ -181,10 +181,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
             title={t('reviews.editReview', 'Edit review')}
             aria-label={t('reviews.editReview', 'Edit review')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
+            <Icon icon={SquarePen} />
           </button>
         )}
         {isOwnReview && onDelete && (
@@ -194,12 +191,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
             title={t('reviews.deleteReview', 'Delete review')}
             aria-label={t('reviews.deleteReview', 'Delete review')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              <line x1="10" y1="11" x2="10" y2="17" />
-              <line x1="14" y1="11" x2="14" y2="17" />
-            </svg>
+            <Icon icon={Trash2} />
           </button>
         )}
       </div>

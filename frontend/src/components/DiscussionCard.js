@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import CategoryBadge from './CategoryBadge';
 import CellarCredBadge from './CellarCredBadge';
+import Icon from './Icon';
+import { Pin, MessageSquare } from 'lucide-react';
 import { extractForumPlainText } from '../utils/sanitizeForumRender';
 import { isDeletedUser, authorDisplayName } from '../utils/deletedUser';
 import timeAgo from '../utils/timeAgo';
@@ -41,7 +43,7 @@ export default function DiscussionCard({ discussion }) {
           {discussion.hasUnread && (
             <span className="discussion-card__unread-dot" title={t('discussions.hasUnread')} aria-label={t('discussions.hasUnread')} />
           )}
-          {discussion.isPinned && <span className="discussion-card__pinned" title={t('discussions.pinned')}>📌 {t('discussions.pinned')}</span>}
+          {discussion.isPinned && <span className="discussion-card__pinned" title={t('discussions.pinned')}><Icon icon={Pin} size="sm" /> {t('discussions.pinned')}</span>}
           {discussion.isLocked && <span className="discussion-card__locked" title={t('discussions.locked')}>{t('discussions.locked')}</span>}
         </div>
 
@@ -95,9 +97,7 @@ export default function DiscussionCard({ discussion }) {
           </span>
         </div>
         <span className="discussion-card__replies" aria-label={`${discussion.replyCount || 0} ${discussion.replyCount === 1 ? t('discussions.reply') : t('discussions.replies')}`}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
+          <Icon icon={MessageSquare} size="sm" />
           <span className="discussion-card__reply-count">{discussion.replyCount || 0}</span>
         </span>
       </div>
