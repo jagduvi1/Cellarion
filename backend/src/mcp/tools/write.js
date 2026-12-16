@@ -29,6 +29,8 @@ const { isValidId, isRealDay } = require('../../utils/validation');
 const { decorateGrapes } = require('../../utils/grapeDisplay');
 const { parseCurrency } = require('../../config/currencies');
 const { isSafeUrl } = require('../../utils/sanitize');
+const { normalizeBarcode } = require('../../utils/barcode');
+const { lookupBarcode } = require('../../services/barcodeLookup');
 const {
   ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
   resolveCellarAccess, resolveBottleAccess, wineSummary, FIELD_DESCRIPTIONS,
@@ -52,6 +54,14 @@ const NEW_WINE_SHAPE = {
   grapes: z.array(z.string().max(200)).max(10).optional(),
 };
 
+// The retail barcode as a model passes it: a string, so leading zeros survive.
+// utils/barcode.normalizeBarcode reads it (spaces and dashes dropped, check
+// digit, UPC-A → EAN-13) — the same reading as the app's camera and its typed
+// "Add barcode".
+const BARCODE_HELP = 'The digits under the stripes as a string (EAN-13, EAN-8 or UPC-A; spaces allowed)';
+const barcodeParam = z.string().trim().min(1).max(32);
+const MSG_BAD_BARCODE = 'Not a valid barcode (EAN-13, EAN-8 or UPC-A): check the digits under the stripes — the last one is a check digit, so one misread digit fails it. Shop-internal codes (starting 2 or 02) are not product barcodes.';
+
 registerTool({
   name: 'resolve_wine',
   title: 'Resolve a wine against the shared registry (STEP 1 of adding)',
@@ -59,18 +69,59 @@ registerTool({
     'ALWAYS call this before add_bottle with a new wine. Checks the shared registry for the wine using the same ' +
     'dedup pipeline as every other surface (producer-prefix stripping, sibling match, fuzzy scoring). Returns either ' +
     'the matched existing wine (use its wine_id), close candidates to choose from, or no_match (then confirm the ' +
-    'details with the user and call add_bottle with new_wine). Pure lookup — never creates anything.',
+    'details with the user and call add_bottle with new_wine). Pure lookup — never creates anything. ' +
+    'With barcode (the bottle\'s retail barcode), the registry\'s barcode lookup answers first — the same one the ' +
+    'app\'s camera uses — and a known code returns the wine with matched_by "barcode"; name and producer are then ' +
+    'optional, and are only matched when the code is not known yet. Pass the same barcode to add_bottle so the next ' +
+    'person who scans it finds the wine.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
-    name: z.string().min(1).max(200),
-    producer: z.string().min(1).max(200),
+    name: z.string().min(1).max(200).optional().describe('Required unless barcode is given'),
+    producer: z.string().min(1).max(200).optional().describe('Required unless barcode is given'),
     appellation: z.string().max(200).optional().describe(FIELD_DESCRIPTIONS.appellation),
     // Accepted so a client can hand the lookup the same object it will pass
     // as add_bottle's new_wine; it plays no part in matching.
     classification: z.string().max(200).optional().describe(FIELD_DESCRIPTIONS.classification + ' Accepted here only so the lookup takes the same object as add_bottle new_wine; it plays no part in matching.'),
+    barcode: barcodeParam.optional().describe(BARCODE_HELP),
   },
   handler: async (args, ctx) => {
+    const byName = !!(args.name && args.producer);
+    if (!byName && !args.barcode) {
+      return fail('invalid_input', 'Provide name and producer, or a barcode.');
+    }
+    // The barcode first: members' bottles and catalogues taught the registry
+    // which wine it is (services/barcodeLookup, GET /api/wines/barcode/:code),
+    // which is firmer evidence than a name match.
+    let barcodeNote;
+    if (args.barcode) {
+      const code = normalizeBarcode(args.barcode);
+      if (!code) return fail('invalid_input', MSG_BAD_BARCODE);
+      const hit = await lookupBarcode(code, { userId: ctx.user.id, roles: ctx.user.roles });
+      if (hit.wine) {
+        return ok(`Barcode ${code} belongs to registry wine: ${hit.wine.name}`, {
+          // The lookup populates no sweetness term, so none is claimed here.
+          matched: { ...wineSummary(hit.wine) },
+          matched_by: 'barcode',
+          barcode: {
+            code,
+            confirmed_by_members: hit.owners || 0,
+            // Only when the code is vintage-specific (members agree on one year).
+            ...(hit.vintage ? { vintage: hit.vintage } : {}),
+            ...(hit.bottleSize ? { bottle_size: hit.bottleSize } : {}),
+          },
+          guidance: 'Use this wine_id in add_bottle, with this barcode. Check the wine against the label with the user: a barcode names a product, and the vintage on the bottle still comes from the label.',
+        });
+      }
+      if (!byName) {
+        return ok(`Barcode ${code} is not known yet`, {
+          no_match: true,
+          barcode: { code, known: false },
+          guidance: 'Nobody has saved this barcode yet. Read the label for name and producer, call resolve_wine with them, then pass this barcode to add_bottle so the next person who scans it finds the wine.',
+        });
+      }
+      barcodeNote = { code, known: false };
+    }
     const { findOrCreateWine } = require('../../services/findOrCreateWine');
     const result = await findOrCreateWine(
       { name: args.name, producer: args.producer, appellation: args.appellation, classification: args.classification },
@@ -83,17 +134,20 @@ registerTool({
     if (result.wine) {
       return ok(`Matched existing registry wine: ${result.wine.name}`, {
         matched: { ...wineSummary(decorateGrapes(result.wine), { termLoaded: true }) },
+        ...(barcodeNote ? { barcode: barcodeNote } : {}),
         guidance: 'Use this wine_id in add_bottle. Do not create a new wine.',
       });
     }
     if (result.candidates?.length) {
       return ok(`${result.candidates.length} close candidate(s) — none certain`, {
         candidates: result.candidates.map((c) => ({ ...wineSummary(decorateGrapes(c.wine), { termLoaded: true }), score: c.score })),
+        ...(barcodeNote ? { barcode: barcodeNote } : {}),
         guidance: 'If one of these IS the wine, use its wine_id in add_bottle. Only if none match, call add_bottle with new_wine and confirm_new_wine:true.',
       });
     }
     return ok('No registry match', {
       no_match: true,
+      ...(barcodeNote ? { barcode: barcodeNote } : {}),
       guidance: 'Confirm name/producer/country with the user, then call add_bottle with new_wine. Keep the producer OUT of the name field.',
     });
   },
@@ -116,7 +170,9 @@ registerTool({
     'on_order:true adds a bottle that is bought but not delivered yet (en primeur, a pre-order, a delivery on its way): it ' +
     'stays out of the cellar counts, racks and suggestions until mark_arrived; expected_arrival is its month (YYYY-MM, ' +
     'update_bottle changes it). One call adds one bottle — call it again for each further bottle of an order. ' +
-    'Bought in a shop: pass purchase_location (the shop), purchase_url (its page for the wine or the order) and purchase_date.',
+    'Bought in a shop: pass purchase_location (the shop), purchase_url (its page for the wine or the order) and purchase_date. ' +
+    'barcode: the bottle\'s retail barcode, stored on the bottle exactly as when the app\'s camera reads it, and taught to ' +
+    'the shared barcode lookup (resolve_wine barcode); an invalid code is refused before anything is created.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
@@ -142,6 +198,7 @@ registerTool({
     peak_until: z.number().int().optional().describe('Optional peak end inside the drink window'),
     on_order: z.boolean().optional().describe('Bought but not delivered yet: the bottle waits "on order" (search_bottles status on_order) until it arrives'),
     expected_arrival: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('With on_order: the month it is expected, YYYY-MM'),
+    barcode: barcodeParam.optional().describe(BARCODE_HELP),
     idempotency_key: z.string().max(100).optional(),
   },
   handler: async (args, ctx) => {
@@ -174,6 +231,12 @@ registerTool({
     }
     if (args.purchase_date !== undefined && !isRealDay(args.purchase_date)) {
       return fail('invalid_input', `purchase_date "${args.purchase_date}" is not a day in the calendar. Use YYYY-MM-DD.`);
+    }
+    // The barcode too. addBottle drops a code it cannot read without a word
+    // (a camera misread must never cost the add), but a code passed here was
+    // asked for, so a wrong digit is refused, as update_bottle refuses it.
+    if (args.barcode !== undefined && !normalizeBarcode(args.barcode)) {
+      return fail('invalid_input', MSG_BAD_BARCODE);
     }
     // A size that cannot be read is refused, as in update_bottle
     // (resolveMcpBottleSize below): the service would store it as 750 ml.
@@ -231,6 +294,7 @@ registerTool({
       peakUntil: args.peak_until,
       onOrder: args.on_order === true,
       expectedArrival: args.on_order === true ? args.expected_arrival : undefined,
+      barcode: args.barcode,
     }, ctx.req, { via: 'mcp' });
     if (result.error) return fail('invalid_input', result.error.message);
     const { bottle } = result;
@@ -275,6 +339,7 @@ registerTool({
           note: 'The wine is the user\'s PRIVATE DRAFT: visible only to them (and to members of shared cellars holding a bottle of it), editable with update_wine_draft, published to the shared registry with publish_wine. Left untouched with bottles, it publishes by itself after 7 days.',
         } : {}),
         vintage: bottle.vintage,
+        ...(bottle.barcode ? { barcode: bottle.barcode } : {}),
         cellar_id: access.cellar._id,
         placement: null,
         undo: 'undo_last removes this bottle again if it was a mistake',
@@ -294,12 +359,12 @@ registerTool({
 });
 
 // The bottle fields the MCP can edit — every field of the shared service's
-// UPDATABLE_FIELDS except barcode (read by the camera on the bottle page).
+// UPDATABLE_FIELDS, barcode included (the bottle page's "Add barcode").
 // expected_arrival is an order's month: the shared update keeps it on a
 // bottle on order only.
 // Named here, next to the inputSchema it must mirror, so description and
 // schema can't drift apart.
-const MCP_UPDATE_PARAMS = ['vintage', 'bottle_size', 'price', 'currency', 'purchase_date', 'purchase_location', 'purchase_url', 'location', 'notes', 'occasion', 'rating', 'rating_scale', 'drink_from', 'drink_to', 'peak_from', 'peak_until', 'reserved_for', 'reserved_until', 'expected_arrival'];
+const MCP_UPDATE_PARAMS = ['vintage', 'bottle_size', 'price', 'currency', 'purchase_date', 'purchase_location', 'purchase_url', 'location', 'notes', 'occasion', 'rating', 'rating_scale', 'drink_from', 'drink_to', 'peak_from', 'peak_until', 'reserved_for', 'reserved_until', 'expected_arrival', 'barcode'];
 // What apply_to_lot copies: the lot's own fields plus the ones a case shares
 // when asked (services/bottleLot) — notes and the purchase.
 const MCP_LOT_FIELDS = [...LOT_FIELDS, ...LOT_FIELDS_ON_REQUEST];
@@ -326,7 +391,8 @@ registerTool({
     'bottle into that vintage\'s lot. Reversible via undo_last. apply_to_lot: true also writes the lot-level fields of this call ' +
     `(${MCP_LOT_PARAMS}) to every active bottle of the same wine and vintage in the user's own cellars — ` +
     'one call for a case instead of one per bottle (a note or purchase written for the case lands on every bottle ' +
-    'of it, replacing what each had); undo_last then reverts the whole lot.',
+    'of it, replacing what each had); undo_last then reverts the whole lot. barcode sets the bottle\'s retail barcode ' +
+    'the way the app\'s "Add barcode" does (the same storage, so the camera finds it); null or "" clears it.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
@@ -350,6 +416,7 @@ registerTool({
     reserved_for: z.string().max(200).nullable().optional().describe('Who/what the bottle is held for (null clears)'),
     reserved_until: z.number().int().nullable().optional().describe('Year the reservation runs to, e.g. 2034 (null clears)'),
     expected_arrival: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional().describe('A bottle on order only: the month it is expected, YYYY-MM (null clears)'),
+    barcode: z.string().trim().max(32).nullable().optional().describe(BARCODE_HELP + ' (null or "" clears)'),
     apply_to_lot: z.boolean().optional().describe('Also apply the drink window / price / currency / notes / purchase date, location and url of this call to every other active bottle of the same wine and vintage in the user\'s own cellars. Other fields (vintage, size, storage, rating, occasion, reservation) stay on this bottle.'),
     idempotency_key: z.string().max(100).optional(),
   },
@@ -397,6 +464,7 @@ registerTool({
       reservedFor: args.reserved_for,
       reservedUntil: args.reserved_until,
       expectedArrival: args.expected_arrival,
+      barcode: args.barcode,
     };
     // The lot is found BEFORE the update: a vintage change in this same call
     // would otherwise look up the NEW vintage's bottles — another case — and

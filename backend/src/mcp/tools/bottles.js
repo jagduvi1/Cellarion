@@ -292,7 +292,7 @@ registerTool({
     'Full detail for one bottle: wine (incl. tasting profile when enriched), vintage, price, ratings (drunk_rating: ' +
     'for a bottle still in a cellar the user owns, how they rated the bottles of this wine and vintage they drank, ' +
     'averaged in stars, with how many), personal drink ' +
-    'window, notes, reservation ("spoken for") state, purchase info, open-bottle state, rack placement (position, and shelf / row / col where the rack has them; ' +
+    'window, notes, reservation ("spoken for") state, purchase info, barcode, open-bottle state, rack placement (position, and shelf / row / col where the rack has them; ' +
     'on a wall rack placement.wall is the box and the spot in it), cellar, ' +
     'consumption info if consumed, and photos — every photo that applies to the bottle with its state (queued, ' +
     'processing, awaiting_review, published, rejected), so an upload can be confirmed and a duplicate avoided; ' +
@@ -438,6 +438,9 @@ async function buildBottleDetail(userId, bottleId) {
         ? { for: b.reservedFor || null, until: b.reservedUntil ?? null }
         : null,
       purchase: { date: b.purchaseDate || null, location: b.purchaseLocation || null, url: b.purchaseUrl || null },
+      // The retail barcode the app's camera or "Add barcode" saved (or
+      // update_bottle set), in its canonical form.
+      barcode: b.barcode || null,
       // Bought, not delivered yet: not in the cellar, so it cannot be opened,
       // consumed or placed until the user marks it as arrived in the app.
       on_order: b.status === ORDERED_STATUS
