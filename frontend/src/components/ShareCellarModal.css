@@ -24,7 +24,6 @@
 
 .share-modal-header h2 {
   margin: 0;
-  font-size: 1.15rem;
   color: var(--color-text);
   flex: 1;
   min-width: 0;
@@ -37,7 +36,7 @@
   background: none;
   border: none;
   color: var(--color-text-muted);
-  font-size: 1.1rem;
+  font-size: 1.1rem; /* type-scale: exception: icon glyph */
   cursor: pointer;
   padding: 0.2rem 0.4rem;
   border-radius: var(--radius-sm);
@@ -58,8 +57,7 @@
 }
 
 .share-form-label {
-  font-size: 0.85rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -79,7 +77,7 @@
   color: var(--color-text);
   padding: 0.55rem 0.75rem;
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
 }
 
 .share-email-input:focus {
@@ -93,7 +91,7 @@
   color: var(--color-text);
   padding: 0.55rem 0.5rem;
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font-size: var(--font-size-300);
   cursor: pointer;
 }
 
@@ -104,11 +102,11 @@
 
 .share-role-select--sm {
   padding: 0.3rem 0.4rem;
-  font-size: 0.82rem;
+  font-size: var(--font-size-300);
 }
 
 .share-role-hint {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0;
   line-height: 1.5;
@@ -122,8 +120,7 @@
 
 .share-members-title {
   margin: 0 0 0.75rem 0;
-  font-size: 0.85rem;
-  font-weight: 600;
+  font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -157,16 +154,16 @@
 }
 
 .share-member-name {
+  font: var(--text-ui);
   font-weight: 600;
   color: var(--color-text);
-  font-size: 0.9rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .share-member-email {
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -186,7 +183,7 @@
   color: var(--color-danger);
   padding: 0.3rem 0.6rem;
   border-radius: 5px;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -198,7 +195,7 @@
 
 .share-empty {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font: var(--text-meta);
   text-align: center;
   margin: 0;
   padding: 0.5rem 0;
@@ -213,11 +210,11 @@
   border: 1px solid rgba(var(--color-accent-rgb), 0.25);
   border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
-  font-size: 0.88rem;
+  font: var(--text-meta);
 }
 
 .share-limit-notice span {
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
   flex-shrink: 0;
   margin-top: 0.1rem;
 }
@@ -241,7 +238,7 @@
   color: var(--color-success);
   padding: 0.6rem 0.85rem;
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 /* ── Mobile ── */
@@ -274,7 +271,7 @@
   color: var(--color-text-secondary);
   border-radius: var(--radius-sm);
   padding: 4px 10px;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   cursor: pointer;
 }
 
@@ -296,7 +293,7 @@
 
 .share-transfer-warning {
   margin: 0 0 8px;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   line-height: 1.5;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
@@ -325,6 +322,6 @@
   color: var(--color-text-secondary);
   border-radius: var(--radius-sm);
   padding: 4px 10px;
-  font-size: 0.8rem;
+  font: var(--text-ui);
   cursor: pointer;
 }

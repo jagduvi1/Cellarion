@@ -17,11 +17,11 @@
 .plans-subtitle {
   color: var(--color-text-muted);
   margin: 0;
-  font-size: 0.95rem;
+  font: var(--text-body);
 }
 
 .plans-trial-error {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-danger);
   margin: 0.75rem 0 0;
   text-align: center;
@@ -40,8 +40,7 @@
 
 .support-picker-heading {
   margin: 0 0 0.9rem;
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: var(--font-size-400);
   color: var(--color-text);
 }
 
@@ -61,7 +60,7 @@
   border-radius: calc(var(--radius-md) - 0.2rem);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font: var(--text-ui);
   font-weight: 600;
   cursor: pointer;
 }
@@ -76,7 +75,7 @@
 
 .billing-note {
   margin: 0.6rem 0 1.25rem;
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.5;
 }
@@ -113,8 +112,7 @@
    expectation to pay, which this page must never imply. */
 .tier-card-name {
   margin: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
@@ -130,26 +128,26 @@
 .tier-card-amount {
   font-family: var(--font-body);  /* a large number */
   font-variant-numeric: tabular-nums;
-  font-size: 1.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-600);
+  font-weight: 600;
   color: var(--color-text);
   line-height: 1.1;
 }
 
 .tier-card-period {
-  font-size: 0.85rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
 }
 
 .tier-card-equiv {
   margin: 0;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
 .tier-card-analogy {
   margin: 0.6rem 0 1rem;
-  font-size: 0.83rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
   line-height: 1.45;
   /* Push the button to the card foot so all three line up regardless of how
@@ -163,7 +161,7 @@
 
 .tier-card-unavailable {
   margin: 0;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   text-align: center;
   line-height: 1.4;
@@ -171,7 +169,7 @@
 
 .tier-grid-note {
   margin: 1rem 0 0;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.5;
 }
@@ -206,7 +204,7 @@
   border-radius: var(--radius-md);
   background: rgba(var(--color-primary-rgb), 0.08);
   color: var(--color-primary);
-  font-size: 0.95rem;
+  font-size: 0.95rem; /* type-scale: exception: icon glyph */
 }
 
 .custom-amount-text {
@@ -217,13 +215,13 @@
 }
 
 .custom-amount-title {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font: var(--text-ui);
+  font-weight: 600;
   color: var(--color-text);
 }
 
 .custom-amount-desc {
-  font-size: 0.8rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.45;
 }
@@ -232,7 +230,7 @@
   margin-left: auto;
   flex-shrink: 0;
   color: var(--color-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (max-width: 640px) {
@@ -258,7 +256,7 @@
 
 .donate-lead {
   margin: 0 0 0.9rem;
-  font-size: 1rem;
+  font: var(--text-body);
   font-weight: 600;
   color: var(--color-text);
   line-height: 1.45;
@@ -266,21 +264,21 @@
 
 .donate-body {
   margin: 0 0 1.5rem;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.55;
 }
 
 .donate-thanks {
   margin: 0 0 0.5rem;
-  font-size: 0.92rem;
+  font: var(--text-meta);
   color: var(--color-text);
   line-height: 1.5;
 }
 
 .donate-note {
   margin: 1.5rem 0 0;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
   line-height: 1.5;
 }
@@ -288,7 +286,7 @@
 .donate-reassure {
   margin: 1.25rem 0 0;
   text-align: center;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-text-muted);
 }
 
@@ -315,8 +313,7 @@
   gap: 0.35rem;
   padding: 0.25rem 0.7rem;
   border-radius: 20px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font: var(--text-badge);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -339,7 +336,7 @@
 }
 
 .support-chip-glyph {
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 /* ── Support page: prose card ── */
@@ -357,8 +354,7 @@
   align-items: baseline;
   gap: 0.5rem;
   margin: 0 0 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--font-size-400);
   color: var(--color-text);
 }
 
@@ -374,7 +370,7 @@
 
 .support-p {
   margin: 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
   color: var(--color-text-muted);
   line-height: 1.55;
 }
@@ -382,8 +378,7 @@
 /* ── Support page: where your support goes ── */
 .support-eyebrow {
   margin: 2rem 0 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font: var(--text-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -421,23 +416,23 @@
   justify-content: center;
   background: rgba(var(--color-primary-rgb), 0.08);
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: 1rem; /* type-scale: exception: icon glyph */
 }
 
 .support-goes-label {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font: var(--text-ui);
+  font-weight: 600;
   color: var(--color-text);
 }
 
 .support-goes-desc {
   margin-left: auto;
-  font-size: 0.82rem;
+  font: var(--text-meta);
   color: var(--color-text-secondary);
 }
 
 .support-goes-caption {
   margin: 0.5rem 0 0;
-  font-size: 0.78rem;
+  font: var(--text-caption);
   color: var(--color-input-placeholder);
 }
