@@ -56,6 +56,13 @@
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+  /* A long name wraps inside its column, so the status stays at the top right. */
+  flex: 1;
+  min-width: 0;
+}
+
+.request-header .status-badge {
+  flex-shrink: 0;
 }
 
 .request-header h3 {
@@ -198,11 +205,6 @@
 @media (max-width: 600px) {
   .request-card {
     padding: 1rem;
-  }
-
-  .request-header {
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
 }
 
