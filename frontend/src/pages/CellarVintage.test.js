@@ -794,6 +794,21 @@ describe('your bottles first (early access, flag bottlesFirst)', () => {
     expect(screen.getByText('cellarVintageBeta.notesDifferAbove')).toBeInTheDocument();
   });
 
+  test('every card sits inside one of the three sections and folds with it', async () => {
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    // What was drunk and the other vintages belong to the vintage; the
+    // reviews to the wine. None of them floats between the sections.
+    const vintageBody = document.getElementById('cvb-vintage-body');
+    const wineBody = document.getElementById('cvb-wine-body');
+    expect(vintageBody).toContainElement(screen.getByTestId('lot-history'));
+    expect(wineBody).toContainElement(screen.getByTestId('reviews'));
+
+    fireEvent.click(screen.getByRole('button', { name: /cellarVintageBeta.vintageTitle/ }));
+    expect(vintageBody).not.toBeVisible();
+    expect(screen.getByTestId('lot-history')).not.toBeVisible();
+  });
+
   test('the place opens the bottle; the pencil opens it in its edit form', async () => {
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
