@@ -5,6 +5,8 @@ import { useAuth } from '../contexts/AuthContext';
 import CellarColorPicker from '../components/CellarColorPicker';
 import LoadError from '../components/LoadError';
 import './Cellars.css';
+import { Plus, Star } from 'lucide-react';
+import Icon from '../components/Icon';
 
 function Cellars() {
   const { t } = useTranslation();
@@ -234,9 +236,7 @@ function Cellars() {
                     title={defaultCellarId === cellar._id ? t('cellars.removeDefault') : t('cellars.setDefault')}
                     aria-label={defaultCellarId === cellar._id ? t('cellars.removeDefault') : t('cellars.setDefault')}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill={defaultCellarId === cellar._id ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                    </svg>
+                    <Icon icon={Star} fill={defaultCellarId === cellar._id ? 'currentColor' : 'none'} />
                   </button>
                 )}
                 {cellar.userRole && cellar.userRole !== 'owner' && (
@@ -264,7 +264,7 @@ function Cellars() {
         }}
         aria-label={t('cellars.newCellar')}
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <Icon icon={Plus} size={24} strokeWidth={2.5} />
       </button>
     </div>
   );

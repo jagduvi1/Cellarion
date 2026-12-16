@@ -9,6 +9,8 @@ import { isHostedOrigin } from '../utils/mcpConnect';
 import './CellarChat.css';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
+import { ListFilter } from 'lucide-react';
+import Icon from '../components/Icon';
 
 // ── Session storage keys ─────────────────────────────────────────────────────
 
@@ -400,9 +402,7 @@ export default function CellarChat() {
             onClick={() => setCellarPickerOpen(o => !o)}
             aria-expanded={cellarPickerOpen}
           >
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M2 4h16M5 10h10M8 16h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-            </svg>
+            <Icon icon={ListFilter} size="sm" />
             {selectedCellarIds.length === 0
               ? t('cellarChat.allCellars')
               : selectedCellarIds.length === 1
