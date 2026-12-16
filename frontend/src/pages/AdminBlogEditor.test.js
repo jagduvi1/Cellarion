@@ -11,7 +11,7 @@
  * These tests pin the contract: the post is fetched ONCE, its fields land in
  * the form, and nothing alerts.
  */
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
 import AdminBlogEditor from './AdminBlogEditor';
 
@@ -107,6 +107,31 @@ describe('AdminBlogEditor', () => {
     await waitFor(() => expect(apiFetch.mock.calls.some((c) => c[1]?.method === 'PUT')).toBe(true));
     const body = JSON.parse(apiFetch.mock.calls.find((c) => c[1]?.method === 'PUT')[1].body);
     expect(body).toMatchObject({ language: 'en', translationOf: null });
+  });
+
+  // TipTap 3 does not re-render on each transaction by default, so the toolbar
+  // kept the state it had when the page last re-rendered for another reason.
+  test('the toolbar follows the editor: link tools follow the cursor, redo turns on after an undo', async () => {
+    apiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ post: { ...POST, content: '<p>Plain text, then <a href="https://example.com/x">a link</a>.</p>' } }) });
+    const { container } = render(<AdminBlogEditor />);
+    await waitFor(() => expect(container.querySelector('.ProseMirror a')).not.toBeNull());
+    const editor = container.querySelector('.ProseMirror').editor;
+    const redo = screen.getByTitle('Redo');
+    const linkButton = screen.getByTitle('Add link');
+
+    act(() => { editor.commands.setTextSelection(3); });
+    await waitFor(() => expect(linkButton).not.toHaveClass('active'));
+    expect(screen.queryByTitle('Remove link')).toBeNull();
+
+    // Document positions start one before the text, at the paragraph.
+    act(() => { editor.commands.setTextSelection(editor.getText().indexOf('a link') + 3); });
+    await waitFor(() => expect(linkButton).toHaveClass('active'));
+    expect(screen.getByTitle('Remove link')).toBeInTheDocument();
+
+    expect(redo).toBeDisabled();
+    act(() => { editor.chain().focus('end').insertContent(' More.').run(); });
+    act(() => { editor.commands.undo(); });
+    await waitFor(() => expect(redo).toBeEnabled());
   });
 
   test('an error response alerts once and returns to the list, instead of looping', async () => {
