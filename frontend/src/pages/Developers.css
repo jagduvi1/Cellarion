@@ -24,7 +24,6 @@
 }
 
 .developers-status h1 {
-  font-family: var(--font-heading);
   margin: 0 0 0.75rem;
 }
 
@@ -79,7 +78,7 @@
 .developers-other {
   margin: 0;
   padding: 0.75rem 2rem 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 .developers-other a {
   color: var(--color-primary);

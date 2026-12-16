@@ -51,7 +51,7 @@ function DonutChart({ segments, total, onSegmentClick }) {
         );
       })}
       <text x={cx} y={cy - size * 0.06} textAnchor="middle"
-        fontSize={size * 0.155} fontWeight="700"
+        fontSize={size * 0.155} fontWeight="600"
         style={{ fill: 'var(--color-text, #E8DFD0)' }}>{total}</text>
       <text x={cx} y={cy + size * 0.1} textAnchor="middle"
         fontSize={size * 0.07}

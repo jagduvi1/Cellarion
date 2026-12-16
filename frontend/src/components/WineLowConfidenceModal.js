@@ -299,7 +299,7 @@ function WineLowConfidenceModal({ apiFetch, onClose, onChanged }) {
               {wines.map(wine => (
                 <tr key={wine._id} style={{ opacity: pending && pending !== wine._id ? 0.6 : 1 }}>
                   <td style={tdStyle}>
-                    <span style={{ ...pillStyle, fontWeight: 700 }}>{wine.confidence?.toFixed(1) ?? '—'}</span>
+                    <span style={{ ...pillStyle, fontWeight: 600 }}>{wine.confidence?.toFixed(1) ?? '—'}</span>
                   </td>
                   <td style={tdStyle}>{wine.producer}</td>
                   <td style={tdStyle}>
