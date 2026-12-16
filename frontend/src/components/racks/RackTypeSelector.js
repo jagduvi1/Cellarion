@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { computeLayout, SLOT_RADIUS } from '../../utils/rackLayouts';
-import { useFeature } from '../../utils/featureFlags';
 import WallDecor from './WallDecor';
 import './RackTypeSelector.css';
 
@@ -11,11 +10,9 @@ import './RackTypeSelector.css';
 const RACK_TYPES = [
   { key: 'grid',     preview: { rows: 3, cols: 4 } },
   { key: 'cabinet',  preview: { rows: 3, cols: 3, typeConfig: { shelfRows: [1, 2, 3], twoDeep: false } } },
-  // One rack built from boxes. Offered while its flag is on for this user
-  // (backend config/featureFlags 'wallRack').
+  // One rack built from boxes.
   {
     key: 'wall',
-    feature: 'wallRack',
     preview: {
       rows: 2,
       cols: 2,
@@ -56,16 +53,11 @@ export const TYPE_DIMENSIONS = {
 
 export default function RackTypeSelector({ value, onChange }) {
   const { t } = useTranslation();
-  const wallOn = useFeature('wallRack');
-  // A type behind a flag is offered while the flag is on, and stays in the
-  // list while it is the one chosen.
-  const types = RACK_TYPES.filter(({ key, feature }) => !feature || wallOn || value === key);
-
   return (
     <div className="rack-type-selector">
       <label className="rack-type-label">{t('racks.typeLabel')}</label>
       <div className="rack-type-options">
-        {types.map(({ key, preview }) => (
+        {RACK_TYPES.map(({ key, preview }) => (
           <button
             key={key}
             type="button"

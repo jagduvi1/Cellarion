@@ -1872,7 +1872,6 @@
     "newRackIntro": "Ett ställ är en möbel: ett vinställ, en hylla eller ett vinskåp. Varje plats i det rymmer sina egna flaskor, så ett ställ rymmer många olika viner.",
     "type_wall": "Vägg",
     "wall": {
-      "betaNote": "Att bygga en vägg av moduler är i tidig åtkomst.",
       "binBottles": "Flaskor",
       "boxAria": "Modul {{label}}, {{kind}}, {{n}} flaska/flaskor",
       "boxHigh": "Modulens höjd (rutor)",
@@ -6493,16 +6492,6 @@
     "feedbackSent": "Din feedback har kommit fram till Cellarion-teamet. Svaret kommer som ett supportsvar: i appen under Support, och via e-post om du inte har stängt av det.",
     "openSupport": "Öppna Support",
     "features": {
-      "wallRack": {
-        "description": "Rita en hel hyllvägg som ett enda ställ. Väggen är ett rutnät, och varje modul i den rymmer det din gör: ett X av fyra trianglar, en diagonal, ett rutnät med enskilda platser, hyllplan, ett öppet fack eller ett stängt skåp. En modul kan vara flera rutor bred eller hög.",
-        "name": "En vägg byggd av moduler",
-        "where": "På en källares sida Ställ: välj Nytt ställ och typen Vägg."
-      },
-      "wineHeader": {
-        "name": "Ett gemensamt sidhuvud för årgångens och flaskans sida",
-        "description": "Vinet först: namn och årgång, vem som har gjort det och var, och ett litet foto som du kan trycka på för att se alla. Årgångens sida och en flaskas sida visar det på samma sätt, så smakprofilen hamnar närmare toppen på en mobil.",
-        "where": "Överst på en årgångs sida och en flaskas sida. Lägg till foto finns i ⋮-menyn."
-      },
       "yearInWine": {
         "description": "Ditt år utifrån dina egna flaskor: vad du öppnade och lade till, druvan, regionen och landet du drack mest, din bästa flaska och den du väntade längst på. En kort genomgång som du kan hoppa över, och en bild att dela, med eller utan vad det kostade.",
         "name": "Ditt år med vin",
@@ -6747,8 +6736,7 @@
   },
   "wineHeader": {
     "openPhotos": "Visa fotona",
-    "photos": "Foton",
-    "betaNote": "Vinet först, likadant på årgångens sida och en flaskas sida."
+    "photos": "Foton"
   },
   "yearInWine": {
     "banner": {

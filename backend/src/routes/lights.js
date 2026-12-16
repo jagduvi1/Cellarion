@@ -5,8 +5,7 @@ const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter
 const { listControllers, createController, updateController, removeController, testController } = require('../services/lightControllerOps');
 
 // Cellar lights: the light controllers of the signed-in user. Each route is a
-// thin wrapper over services/lightControllerOps. Open to every member: the
-// early-access flag (cellarLights) only decides who sees the screens.
+// thin wrapper over services/lightControllerOps. Open to every member.
 //
 // Signed-in sessions only. No route here is in the API-token allowlist
 // (middleware/apiTokenAuth.js), so no token, a controller's own included, can

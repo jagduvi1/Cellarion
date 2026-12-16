@@ -1,13 +1,13 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { useState } from 'react';
 
-// "Show on lights" on a cellar's bottle list (cellar lights, early access).
+// "Show on lights" on a cellar's bottle list (cellar lights).
 // The switch is the device's, shared with the Racks page. While it is on, the
 // bottles a search or filter found pulse on the cellar's lights; ticked
 // bottles take their place while any are ticked; a search cleared ends what
 // it lit; turning the switch off ends it; leaving the page leaves it lit for
-// its three minutes. The all-cellars view, a cellar without lights and a
-// member without the flag get no switch and send nothing.
+// its three minutes. The all-cellars view and a cellar without lights get no
+// switch and send nothing.
 
 vi.mock('react-i18next', () => {
   const t = (key, a, b) => {
@@ -17,8 +17,6 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { language: 'en-GB' } }) };
 });
-let lightsOn = true;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: (key) => key === 'cellarLights' && lightsOn }));
 let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
@@ -93,7 +91,6 @@ const pause = async (ms = LIGHTS_DEBOUNCE_MS) => {
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
-  lightsOn = true;
   vi.stubGlobal('localStorage', memoryStorage());
   setLightsFollow(false);
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -226,13 +223,3 @@ test.each([
   expect(screen.queryByRole('switch')).not.toBeInTheDocument();
 });
 
-test('without the early-access flag nothing is asked or sent', async () => {
-  lightsOn = false;
-  serve();
-  setLightsFollow(true);
-  render(<Page />);
-  click('Search');
-  await pause();
-  expect(auth.apiFetch).not.toHaveBeenCalled();
-  await waitFor(() => expect(screen.queryByRole('switch')).not.toBeInTheDocument());
-});

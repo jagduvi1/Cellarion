@@ -9,7 +9,6 @@ import { withinRestoreWindow } from '../utils/restoreWindow';
 import { bottleNoticeName } from '../components/BottleUndoNotice';
 import { lookupPriceHistory } from '../api/somm';
 import { isOnOrder, formatArrivalMonth, isArrivalLate } from '../utils/onOrder';
-import { useFeature } from '../utils/featureFlags';
 import { isReserved, reservationSummary } from '../utils/reservation';
 import { slotLabel } from '../utils/slotLabel';
 import OpenBottlePanel from '../components/bottle/OpenBottlePanel';
@@ -21,10 +20,9 @@ import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import ShareButton from '../components/ShareButton';
 import Icon from '../components/Icon';
-import { ArrowRightLeft, ChevronLeft, EllipsisVertical, ImagePlus, ListPlus, LogOut, Plus, RefreshCw, RotateCcw, ScanBarcode, SquarePen, Truck, Undo2, Wine, X } from 'lucide-react';
+import { ArrowRightLeft, EllipsisVertical, ImagePlus, ListPlus, LogOut, Plus, RefreshCw, RotateCcw, ScanBarcode, SquarePen, Truck, Undo2, Wine, X } from 'lucide-react';
 import HeroImage from '../components/bottle/HeroImage';
 import WineHeader from '../components/WineHeader';
-import BetaBadge from '../components/BetaBadge';
 import Modal from '../components/Modal';
 import ConsumedDetails from '../components/bottle/ConsumedDetails';
 import EditForm from '../components/bottle/EditForm';
@@ -40,13 +38,11 @@ import { useCollapsedBlocks } from '../utils/collapsedBlocks';
 import { useContributionReviewed } from '../utils/contributionReview';
 import DialogBox from '../components/DialogBox';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
-import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
 import './BottleDetail.css';
-import { backLabel as backLabelText } from '../utils/backLabel';
 import { isSafeInternalPath } from '../utils/postLoginRedirect';
 import { backPlaceLabel, cellarListFrom, RETURNING } from '../utils/useBackHere';
 import { keepSweetnessReading } from '../utils/sweetnessCategory';
@@ -68,7 +64,6 @@ function BottleDetail() {
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
   // Early access: the shared top of the vintage and bottle pages.
-  const wineHeaderOn = useFeature('wineHeader');
   const [photosOpen, setPhotosOpen] = useState(false);
   const [photoAddOpen, setPhotoAddOpen] = useState(false);
   // Whether "Add a photo" says a curator reviews the photo or that it is
@@ -455,8 +450,8 @@ function BottleDetail() {
           <Icon icon={ListPlus} /> {t('pickLists.addAction', 'Add to pick list')}
         </button>
       )}
-      {/* With the shared top, "Add a photo" is here, with or without one. */}
-      {wineHeaderOn && canEdit && wine && !user?.isDemo && (
+      {/* "Add a photo" is here, with or without one. */}
+      {canEdit && wine && !user?.isDemo && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setPhotoAddOpen(true); setBdMoreOpen(false); }}>
           <Icon icon={ImagePlus} /> {t('bottleDetail.contributePhotoAction', 'Add a photo')}
         </button>
@@ -599,17 +594,16 @@ function BottleDetail() {
     </div>
   ) : null;
 
-  // Early access (flag wineHeader): the wine first, as on the vintage page.
-  // The photo follows HeroImage's rule; its gallery opens in a window.
+  // The wine first, as on the vintage page. The photo follows HeroImage's
+  // rule; its gallery opens in a window.
   const vintageWords = bottle?.vintage && String(bottle.vintage).toLowerCase() !== 'unknown' ? formatVintage(bottle.vintage, t) : '';
   const headerPhoto = defaultImage || pendingImage || vintageImage?.url || wine?.image || otherVintageImage;
-  const wineHeader = wineHeaderOn ? (
+  const wineHeader = (
     <WineHeader
       backTo={backTo}
       backState={cellarList && backTo === fromVintage ? { ...RETURNING, cellarList } : RETURNING}
       backLabel={backLabel}
       actions={headerActions}
-      badge={<BetaBadge feature="wineHeader" note={t('wineHeader.betaNote', 'The wine first, the same on the vintage page and a bottle\'s page.')} />}
       loading={loading}
       title={[displayName || t('common.unknownWine'), vintageWords].filter(Boolean).join(' ')}
       titleExtra={wine && (
@@ -639,7 +633,7 @@ function BottleDetail() {
       photoSrc={headerPhoto}
       onOpenPhoto={() => setPhotosOpen(true)}
     />
-  ) : null;
+  );
 
   return (
     <div className="bottle-detail-page">
@@ -693,17 +687,7 @@ function BottleDetail() {
           </button>
         </div>
       )}
-      {/* ── Clean header ── */}
-      {wineHeader || <div className="bd-page-header">
-        <div className="bd-header-top">
-          {/* Back to the vintage page keeps the cellar list it was opened from. */}
-          <Link to={backTo} state={cellarList && backTo === fromVintage ? { ...RETURNING, cellarList } : RETURNING} className="back-link">
-            <Icon icon={ChevronLeft} />
-            {backLabelText(backLabel)}
-          </Link>
-          {headerActions}
-        </div>
-      </div>}
+      {wineHeader}
 
       <ShowInCellarNotice state={showInCellar} />
       {loading ? (
@@ -743,70 +727,6 @@ function BottleDetail() {
         </div>
       )}
 
-      {/* ── Wine hero card (WineHeader above takes its place) ── */}
-      {!wineHeader && <div className="bd-wine-header card">
-        <div className="bd-wine-identity">
-          <HeroImage
-            bottle={bottle}
-            wine={wine}
-            defaultImage={defaultImage}
-            pendingImage={pendingImage}
-            vintageImage={vintageImage?.url || null}
-            vintageImageCredit={vintageImage?.credit || null}
-            otherVintageImage={otherVintageImage}
-            isPending={isPending}
-            displayName={displayName}
-            canEdit={canEdit}
-            onSetDefault={async (imageId) => {
-              const res = await setBottleDefaultImage(apiFetch, bottle._id, imageId);
-              if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to set default image');
-              }
-            }}
-          />
-          <div className="bd-wine-meta">
-            {/* A wine and vintage has its own page: say this is ONE
-                bottle — where it sits — and lead to all of them. */}
-            {wine?._id && !isConsumed && !onOrderNow && (
-              <div className="page-kind-line bd-page-kind">
-                <span className="page-kind">{t('bottleDetail.kind', 'Bottle')}</span>
-                <span>{slotLabel(rackInfo, t)}</span>
-                <Link to={`/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle?.vintage || 'NV')}`}>
-                  {t('bottleDetail.allOfVintage', 'All bottles of this vintage')} ›
-                </Link>
-              </div>
-            )}
-            <div className="bd-wine-name-row">
-              <h1 className={cellarColor ? 'cellar-accent-border' : ''} style={cellarColor ? { '--cellar-color': cellarColor } : undefined}>
-                {displayName || t('common.unknownWine')}
-              </h1>
-              {wine && (
-                <ShareButton
-                  title={displayName}
-                  text={`Check out ${displayName}${displayProducer ? ` by ${displayProducer}` : ''} on Cellarion`}
-                  url={`${SITE_URL}/wines/${wine.slug || wine._id}`}
-                  onRecommend={() => setRecommendOpen(true)}
-                  variant="icon"
-                />
-              )}
-            </div>
-            <p className="bd-producer">
-              {/* A pending-identity wine has no producer yet. Say so plainly
-                  rather than rendering a bare "· France": the owner otherwise
-                  has no way to know their wine is awaiting curation, and won't
-                  understand why it can't be found in search. No action is
-                  required of them — promotion is automatic — so this is a
-                  statement, not a prompt. */}
-              {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
-              {wine?.country?.name && <span className="bd-country">{displayProducer ? '\u00a0· ' : '\u00a0— '}{taxonomyName(wine.country, taxonomyNames)}</span>}
-            </p>
-            {(wine?.type || wine?.nonWine) && (
-              <span className={`wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
-            )}
-          </div>
-        </div>
-      </div>}
 
       {/* ── Curator owner-inquiry (content card — renders only when this
           wine has an open inquiry addressed to the viewer). Demo visitors are

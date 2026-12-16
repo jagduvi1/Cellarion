@@ -30,7 +30,6 @@ vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <d
 vi.mock('../utils/collapsedBlocks', () => ({
   useCollapsedBlocks: () => ({ isCollapsed: () => false, toggle: () => {}, expand: () => {} }),
 }));
-vi.mock('../utils/featureFlags', () => ({ useFeature: () => false }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 vi.mock('../components/AddMoreBottlesModal', () => ({
   default: ({ bottle, onAdded, copyDetailsDefault }) => (

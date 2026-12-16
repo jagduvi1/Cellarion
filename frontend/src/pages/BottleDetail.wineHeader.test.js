@@ -1,13 +1,11 @@
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-// The shared top of the vintage and bottle pages (early access, flag
-// wineHeader): the bottle page shows the wine first, as the vintage page
-// does — name and vintage, producer · region · country, the "Bottle" and
+// The shared top of the vintage and bottle pages (components/WineHeader):
+// the bottle page shows the wine first, as the vintage page does — name and vintage, producer · region · country, the "Bottle" and
 // type pills, and the slot with the link to the vintage — and a small photo
 // that opens the gallery (HeroImage, with "Set as default", the credit and
-// "Pending review") in a window. "Add a photo" moves to the ⋮ menu. With the
-// flag off the page keeps its own header and wine card.
+// "Pending review") in a window. "Add a photo" is in the ⋮ menu.
 
 vi.mock('react-i18next', () => {
   const t = (key) => key;
@@ -24,14 +22,11 @@ vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
 vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => null }));
 vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => null }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
-vi.mock('../components/BetaBadge', () => ({ default: ({ feature }) => <div data-testid="beta-badge">{feature}</div> }));
 vi.mock('../components/ImageUpload', () => ({ default: ({ bottleId, wineDefinitionId }) => <div data-testid="upload">{bottleId}:{wineDefinitionId}</div> }));
 vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../utils/collapsedBlocks', () => ({
   useCollapsedBlocks: () => ({ isCollapsed: () => false, toggle: () => {}, expand: () => {} }),
 }));
-let flagOn = true;
-vi.mock('../utils/featureFlags', () => ({ useFeature: (key) => key === 'wineHeader' && flagOn }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 let reviewed = true;
 vi.mock('../utils/contributionReview', () => ({ useContributionReviewed: () => reviewed }));
@@ -69,7 +64,7 @@ const renderPage = () => render(
   </MemoryRouter>,
 );
 
-afterEach(() => { flagOn = true; reviewed = true; taxonomyNames = { byId: {}, byName: {} }; });
+afterEach(() => { reviewed = true; taxonomyNames = { byId: {}, byName: {} }; });
 
 test('the wine first: name and vintage, producer · region · country, the two pills, the slot and the vintage link', async () => {
   setup();
@@ -81,7 +76,6 @@ test('the wine first: name and vintage, producer · region · country, the two p
   expect(within(header).getByText('bottleDetail.kind')).toHaveClass('page-kind');
   expect(header.querySelector('.wine-type-pill.red')).not.toBeNull();
   expect(within(header).getByRole('link', { name: /bottleDetail\.allOfVintage/ })).toHaveAttribute('href', '/cellars/c1/vintages/w1/2016');
-  expect(screen.getByTestId('beta-badge')).toHaveTextContent('wineHeader');
   // The old wine card is gone, and no photo means the drawn bottle, not a button.
   expect(document.querySelector('.bd-wine-header')).toBeNull();
   expect(screen.queryByLabelText('wineHeader.openPhotos')).toBeNull();
@@ -131,28 +125,10 @@ test('a wine whose producer is not confirmed yet says so in the origin line', as
   expect(document.querySelector('.wine-header-origin').textContent).toBe('bottleDetail.producerPending · Piedmont · Italy');
 });
 
-test('flag off: the page keeps its own header and wine card', async () => {
-  flagOn = false;
-  setup();
-  renderPage();
-  const h1 = await screen.findByRole('heading', { level: 1 });
-  expect(h1).toHaveTextContent('Barolo Cannubi');
-  expect(document.querySelector('.wine-header')).toBeNull();
-  expect(document.querySelector('.bd-wine-header')).not.toBeNull();
-  expect(screen.getByTestId('hero')).toBeInTheDocument();
-});
-
-test('the region and country show in the reader\'s language, with the flag on and off', async () => {
+test('the region and country show in the reader\'s language', async () => {
   taxonomyNames = { byId: {}, byName: { Piedmont: 'Piemonte', Italy: 'Italia' } };
   setup();
   renderPage();
   await screen.findByRole('heading', { level: 1 });
   expect(document.querySelector('.wine-header-origin').textContent).toBe('Borgogno\u00a0· Piemonte\u00a0· Italia');
-  cleanup();
-
-  flagOn = false;
-  setup();
-  renderPage();
-  await screen.findByRole('heading', { level: 1 });
-  expect(document.querySelector('.bd-country').textContent).toBe('\u00a0· Italia');
 });

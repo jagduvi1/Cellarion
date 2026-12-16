@@ -4,17 +4,6 @@
   padding-bottom: 80px; /* room for mobile action bar */
 }
 
-/* ── Page header ── */
-.bd-page-header {
-  margin-bottom: 0.5rem;
-}
-
-.bd-header-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .bd-header-actions {
   display: flex;
   gap: 0.5rem;
@@ -270,28 +259,6 @@
   background: var(--color-primary-light);
 }
 
-/* ── Wine header card ── */
-.bd-wine-header {
-  margin-bottom: 1rem;
-  overflow: visible;
-}
-
-.bd-wine-name-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.bd-wine-name-row h1 {
-  flex: 1;
-  min-width: 0;
-}
-
-.bd-wine-identity {
-  display: flex;
-  flex-direction: column;
-}
-
 .bd-wine-image-wrap {
   position: relative;
   display: flex;
@@ -439,26 +406,6 @@
 .bd-wine-placeholder.dessert  { background: var(--wine-dessert); }
 .bd-wine-placeholder.fortified{ background: var(--wine-fortified); }
 .bd-wine-placeholder.other{ background: var(--color-border); }
-
-.bd-wine-meta {
-  padding: 1rem 0.25rem 0;
-}
-
-.bd-wine-meta h1 {
-  font: var(--text-h1);
-  margin: 0 0 0.35rem 0;
-  color: var(--color-text);
-}
-
-.bd-producer {
-  color: var(--color-text-muted);
-  font: var(--text-meta);
-  margin: 0 0 0.5rem 0;
-}
-
-.bd-country {
-  color: var(--color-text-muted);
-}
 
 /* Wine type pill */
 .wine-type-pill {
@@ -1478,7 +1425,6 @@
   margin-right: 0.35rem;
 }
 
-
 /* ── Bottle journey: discreet history footer at the bottom of the bottle info ── */
 .bottle-journey {
   max-width: 640px;
@@ -1612,6 +1558,3 @@
   text-transform: uppercase;
 }
 
-.bd-page-kind {
-  margin: 0 0 0.35rem;
-}

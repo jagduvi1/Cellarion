@@ -10,8 +10,7 @@ const {
 
 // Cellar lights: a rack's light map, mounted at /api/racks/:id/light-map
 // (app.js, before the rack routes). Each route is a thin wrapper over
-// services/lightMapOps, which says who may do what. Open to every member: the
-// early-access flag (cellarLights) only decides who sees the set-up screen.
+// services/lightMapOps, which says who may do what. Open to every member.
 //
 // Signed-in sessions only: no rule in the API-token allowlist
 // (middleware/apiTokenAuth.js) reaches these paths.

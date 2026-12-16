@@ -9,7 +9,7 @@ import Icon from '../Icon';
 import './ShowInCellar.css';
 
 /**
- * "Show in cellar" on the bottle page (early access, flag cellarLights): the
+ * "Show in cellar" on the bottle page (cellar lights): the
  * bottle's place pulses on the lights of its rack for three minutes
  * (POST /api/cellars/:id/lights/scene, `locate`). Offered only for a bottle
  * in a rack whose lights are set up and whose light controller is connected.

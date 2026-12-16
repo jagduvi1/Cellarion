@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { useFeature } from '../../utils/featureFlags';
 import { listLightControllers, getCellarLights } from '../../api/lights';
 
 /**
@@ -18,17 +17,16 @@ export function rackTakesLights(rack) {
 
 /**
  * The signed-in person's light controllers placed in this cellar, for the
- * "Set up lights" entry of the Racks page. Early access (flag cellarLights):
- * without it nothing is fetched and the list is empty. A list that cannot be
- * read leaves the entry out; the controllers are managed in Settings.
+ * "Set up lights" entry of the Racks page. Without a cellar nothing is
+ * fetched and the list is empty. A list that cannot be read leaves the entry
+ * out; the controllers are managed in Settings.
  */
 export function useLightControllersHere(cellarId) {
-  const lightsOn = useFeature('cellarLights');
   const { apiFetch } = useAuth();
   const [controllers, setControllers] = useState([]);
 
   useEffect(() => {
-    if (!lightsOn || !cellarId) {
+    if (!cellarId) {
       setControllers((list) => (list.length ? [] : list));
       return undefined;
     }
@@ -44,7 +42,7 @@ export function useLightControllersHere(cellarId) {
       }
     })();
     return () => { current = false; };
-  }, [lightsOn, cellarId, apiFetch]);
+  }, [cellarId, apiFetch]);
 
   return controllers;
 }
@@ -53,17 +51,16 @@ export function useLightControllersHere(cellarId) {
  * What a cellar's lights can do now, for "Show in cellar" on the bottle page
  * and "Show on lights" on the Racks page and the bottle list (GET
  * /api/cellars/:id/lights): the controllers placed in it, the racks with a light map and whether each may
- * light, and what is lit. Early access (flag cellarLights): without it, or
- * without a cellar, nothing is fetched and the answer is null; so is an
- * answer that cannot be read, which leaves the buttons out.
+ * light, and what is lit. Without a cellar nothing is fetched and the
+ * answer is null; so is an answer that cannot be read, which leaves the
+ * buttons out.
  */
 export function useCellarLights(cellarId) {
-  const lightsOn = useFeature('cellarLights');
   const { apiFetch } = useAuth();
   const [info, setInfo] = useState(null);
 
   useEffect(() => {
-    if (!lightsOn || !cellarId) {
+    if (!cellarId) {
       setInfo(null);
       return undefined;
     }
@@ -79,7 +76,7 @@ export function useCellarLights(cellarId) {
       }
     })();
     return () => { current = false; };
-  }, [lightsOn, cellarId, apiFetch]);
+  }, [cellarId, apiFetch]);
 
   return info;
 }

@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
-import { useFeature } from '../utils/featureFlags';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
@@ -15,14 +14,7 @@ import { formatDateTime } from '../utils/appLocale';
 // controller says about itself (its strips, firmware and power budget, when
 // it was last seen) is shown as reported; none of it is edited here. While a
 // controller is connected, "Test lights" makes the start of each strip pulse.
-//
-// Early access (flag cellarLights): without it the card is not rendered and
-// nothing is fetched.
 export default function LightControllersSection() {
-  return useFeature('cellarLights') ? <LightControllers /> : null;
-}
-
-function LightControllers() {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
 

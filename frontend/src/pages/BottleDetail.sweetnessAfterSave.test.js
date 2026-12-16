@@ -27,7 +27,6 @@ vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <d
 vi.mock('../utils/collapsedBlocks', () => ({
   useCollapsedBlocks: () => ({ isCollapsed: () => false, toggle: () => {}, expand: () => {} }),
 }));
-vi.mock('../utils/featureFlags', () => ({ useFeature: () => false }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 
 // What a save answers with: set by each test, handed to the page by the

@@ -4,8 +4,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 // controllers placed in the cellar. The rack rule mirrors the server's
 // (backend utils/rackLightRows.js), which has the last word.
 
-let lightsOn = true;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: (key) => key === 'cellarLights' && lightsOn }));
 let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
@@ -31,8 +29,6 @@ describe('rackTakesLights', () => {
 });
 
 describe('useLightControllersHere', () => {
-  beforeEach(() => { lightsOn = true; });
-
   test('the person\'s controllers placed in this cellar, none from elsewhere', async () => {
     const apiFetch = vi.fn(async () => answer(200, { controllers: [
       { id: 'lc1', cellar: { id: 'c1' } }, { id: 'lc2', cellar: { id: 'c2' } }, { id: 'lc3', cellar: null },
@@ -41,15 +37,6 @@ describe('useLightControllersHere', () => {
     const { result } = renderHook(() => useLightControllersHere('c1'));
     await waitFor(() => expect(result.current.map((c) => c.id)).toEqual(['lc1']));
     expect(apiFetch).toHaveBeenCalledWith('/api/lights/controllers');
-  });
-
-  test('without the early-access flag nothing is asked and the list is empty', () => {
-    lightsOn = false;
-    const apiFetch = vi.fn();
-    auth = { apiFetch };
-    const { result } = renderHook(() => useLightControllersHere('c1'));
-    expect(result.current).toEqual([]);
-    expect(apiFetch).not.toHaveBeenCalled();
   });
 
   test('a list that cannot be read leaves it empty', async () => {

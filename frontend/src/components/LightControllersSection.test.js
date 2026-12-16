@@ -1,7 +1,6 @@
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 
-// Settings → Light controllers. The card is early access (flag cellarLights):
-// without the flag it renders nothing and asks the server nothing. With it, a
+// Settings → Light controllers. A
 // controller is added with the account password and its token is shown once;
 // what the device says about itself is shown as reported, and a connected
 // controller can be told to show its test pattern.
@@ -20,8 +19,6 @@ vi.mock('react-i18next', () => {
 });
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
-let lightsOn = true;
-vi.mock('../utils/featureFlags', () => ({ useFeature: (key) => key === 'cellarLights' && lightsOn }));
 vi.mock('./Modal', () => ({ default: ({ title, children }) => <div role="dialog" aria-label={title}>{children}</div> }));
 vi.mock('./SetPasswordNotice', () => ({ default: () => <div data-testid="set-password-notice" /> }));
 
@@ -49,15 +46,6 @@ function renderWith(routes, { user = { id: 'u1', hasPassword: true } } = {}) {
   return { apiFetch, ...render(<LightControllersSection />) };
 }
 const calls = (apiFetch, start) => apiFetch.mock.calls.filter(([url, opts = {}]) => `${opts.method || 'GET'} ${url}`.startsWith(start));
-
-beforeEach(() => { lightsOn = true; });
-
-test('without the flag the card is not there and nothing is fetched', () => {
-  lightsOn = false;
-  const { apiFetch, container } = renderWith({});
-  expect(container).toBeEmptyDOMElement();
-  expect(apiFetch).not.toHaveBeenCalled();
-});
 
 test('an account without controllers is told so', async () => {
   renderWith({ 'GET /api/lights/controllers': () => answer(200, { controllers: [], maxControllers: 5 }) });

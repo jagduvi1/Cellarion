@@ -926,7 +926,6 @@ function Settings() {
         {/* App keys for the Registry API are issued by cellarion.app, like bridge keys */}
         {isHostedOrigin(window.location.origin) && <RegistryAppKeysSection />}
         <ClimateDevicesSection />
-        {/* Early access (flag cellarLights): renders nothing without it */}
         <LightControllersSection />
       </SettingsGroup>
       )}

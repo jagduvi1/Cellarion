@@ -144,9 +144,10 @@ test('the wine, then the vintage, then the bottles — with the description, and
   expect(vintageTitle.compareDocumentPosition(bottlesTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   expect(screen.getByText('Cassis, cedar and violets.')).toBeInTheDocument();
-  expect(screen.getByText('Château Margaux · Margaux · France')).toBeInTheDocument();
-  // A no-break space before each dot, so a wrapped line never starts with one.
-  expect(document.querySelector('.cvb-wine-line').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· France');
+  // The wine is named once, in the top; a no-break space before each dot,
+  // so a wrapped line never starts with one.
+  expect(document.querySelector('.wine-header-origin').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· France');
+  expect(document.querySelector('.cvb-wine')).toBeNull();
   expect(screen.queryByTestId('beta-badge')).toBeNull();
   // The stock line heads the bottle list (no summary box above the page).
   const stock = document.querySelector('.cvb-bottles .cvb-stock');
@@ -297,9 +298,7 @@ test('the page says what it is: the vintage, with how many bottles and where', a
 test('what belongs to the wine and the vintage is here: photos, price, reviews, curator questions', async () => {
   renderPage();
   await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-  // This vintage's photos — of every bottle of it in the cellar, through a
-  // bottle of it; "Add a photo" uploads through the same bottle.
-  expect(screen.getByTestId('gallery')).toHaveTextContent('b1:2015:all-bottles');
+  // "Add a photo" uploads through a bottle of this vintage.
   fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
   fireEvent.click(screen.getByText('cellarVintageBeta.addPhoto'));
   expect(await screen.findByTestId('upload')).toHaveTextContent('b1:w1');
@@ -387,28 +386,6 @@ test('a private draft wine: no report, no recommendation, no price tracking (non
   expect(screen.queryByText('cellarVintageBeta.recommend')).toBeNull();
   // Its own photo and barcode are still the owner's to add.
   expect(screen.getByText('barcodeScan.title')).toBeInTheDocument();
-});
-
-test('"Add a photo" sits under the drawn bottle, and in the menu once there is a photo', async () => {
-  // A photo shown: no button under it, the menu has it.
-  const { unmount } = renderPage();
-  await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-  expect(await screen.findByTestId('gallery')).toBeInTheDocument();
-  expect(screen.queryByText('cellarVintageBeta.addPhotoShort')).toBeNull();
-  fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
-  expect(screen.getByText('cellarVintageBeta.addPhoto')).toBeInTheDocument();
-  unmount();
-
-  // No photo at all: the drawn bottle, with the button under it.
-  galleryPhotos = 0;
-  try {
-    renderPage();
-    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-    fireEvent.click(await screen.findByText('cellarVintageBeta.addPhotoShort'));
-    expect(await screen.findByTestId('upload')).toHaveTextContent('b1:w1');
-  } finally {
-    galleryPhotos = 1;
-  }
 });
 
 test('a viewer and a demo account get no photo upload and no barcode', async () => {
@@ -741,21 +718,7 @@ describe('NV maturity', () => {
   });
 });
 
-test('the region and country in the wine card show in the reader\'s language', async () => {
-  taxonomyNames = { byId: {}, byName: { France: 'Frankrike' } };
-  try {
-    renderPage();
-    await screen.findByText('cellarVintageBeta.wineTitle');
-    expect(document.querySelector('.cvb-wine-line').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· Frankrike');
-  } finally {
-    taxonomyNames = { byId: {}, byName: {} };
-  }
-});
-
-describe('the shared top (early access, flag wineHeader)', () => {
-  beforeEach(() => { __setFeatureFlagsForTest([{ key: 'wineHeader', state: 'beta' }]); });
-  afterEach(() => { __setFeatureFlagsForTest([]); });
-
+describe('the shared top', () => {
   test('the wine first: name and vintage, origin, the two pills and the bottle count; the wine card goes', async () => {
     renderPage();
     await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
@@ -764,7 +727,6 @@ describe('the shared top (early access, flag wineHeader)', () => {
     expect(header.querySelector('.wine-header-origin').textContent).toBe('Château Margaux · Margaux · France');
     expect(within(header).getByText('cellarVintageBeta.kind')).toHaveClass('page-kind');
     expect(header.querySelector('.wine-type-pill.red')).not.toBeNull();
-    expect(screen.getByTestId('beta-badge')).toHaveTextContent('wineHeader');
     // Named once: the card under "The wine" is gone, its heading stays.
     expect(document.querySelector('.cvb-wine')).toBeNull();
     expect(screen.getByText('cellarVintageBeta.wineTitle')).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { useState } from 'react';
 
-// "Show on lights" on the Racks page (cellar lights, early access). The switch
+// "Show on lights" on the Racks page (cellar lights). The switch
 // is remembered on the device and shared with the bottle list. While on, the
 // lights show the rack view's "Color by": the whole cellar, or the bottles the
 // search found in every rack (with no "Color by" picked, only those, in their
@@ -10,7 +10,7 @@ import { useState } from 'react';
 // a pause; an answer a newer request overtook is dropped; turning it off ends
 // what it lit; leaving the page ends the rack view only; after its five
 // minutes the light ends but the switch stays on, and nothing is sent by
-// itself. Without the flag, or without a rack that can light, nothing renders.
+// itself. Without a rack that can light, nothing renders.
 
 vi.mock('react-i18next', () => {
   const t = (key, a, b) => {
@@ -20,8 +20,6 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { language: 'en-GB' } }) };
 });
-let lightsOn = true;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: (key) => key === 'cellarLights' && lightsOn }));
 let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
@@ -105,7 +103,6 @@ const pause = async (ms = LIGHTS_DEBOUNCE_MS) => {
 const lastBody = () => scenes.at(-1)?.body;
 
 beforeEach(() => {
-  lightsOn = true;
   vi.stubGlobal('localStorage', memoryStorage());
   setLightsFollow(false);
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -404,11 +401,3 @@ test.each([
   expect(screen.queryByRole('switch')).not.toBeInTheDocument();
 });
 
-test('without the early-access flag nothing renders and nothing is asked', async () => {
-  lightsOn = false;
-  serve();
-  render(<Page />);
-  await pause();
-  expect(auth.apiFetch).not.toHaveBeenCalled();
-  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-});

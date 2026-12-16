@@ -150,55 +150,6 @@ a.cvb-summary-item:hover {
   color: var(--color-text-muted);
 }
 
-/* The wine: photo beside its name, maker, region and type. */
-.cvb-wine {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1rem;
-}
-
-.cvb-hero {
-  position: relative;
-  width: 110px;
-  flex-shrink: 0;
-  aspect-ratio: 1 / 1.4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.cvb-hero-img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.cvb-wine-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-/* A wine name in a list: Inter, like the bottle card. */
-.cvb-wine-name {
-  font-family: var(--font-body);
-  font-size: var(--font-size-400);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.cvb-wine-line {
-  font: var(--text-meta);
-  color: var(--color-text-secondary);
-}
-
 /* The vintage */
 .cvb-vintage {
   display: flex;
@@ -303,36 +254,10 @@ a.cvb-summary-item:hover {
 }
 
 @media (max-width: 480px) {
-  .cvb-hero {
-    width: 84px;
-  }
   .cvb-bottle-badges {
     flex-direction: column;
     align-items: flex-end;
   }
-}
-
-/* The wine card's photo column: this vintage's gallery (or the hero) and
-   "Add a photo". */
-.cvb-photo {
-  width: 150px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.cvb-photo .cvb-hero {
-  width: 100%;
-}
-
-.cvb-gallery .carousel-medium {
-  height: 210px;
-}
-
-.cvb-add-photo {
-  align-self: stretch;
-  justify-content: center;
 }
 
 .cvb-photo-hint {
@@ -347,15 +272,6 @@ a.cvb-summary-item:hover {
   font-weight: 600;
   color: var(--color-primary);
   white-space: nowrap;
-}
-
-@media (max-width: 480px) {
-  .cvb-photo {
-    width: 110px;
-  }
-  .cvb-gallery .carousel-medium {
-    height: 160px;
-  }
 }
 
 /* The bottles as a table (flag bottlesFirst): first on the page, across it. */

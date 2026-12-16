@@ -29,7 +29,6 @@ vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <d
 vi.mock('../utils/collapsedBlocks', () => ({
   useCollapsedBlocks: () => ({ isCollapsed: () => false, toggle: () => {}, expand: () => {} }),
 }));
-vi.mock('../utils/featureFlags', () => ({ useFeature: () => false }));
 vi.mock('../utils/currency', () => ({ fetchRates: async () => null }));
 vi.mock('../components/ConsumeModal', () => ({
   ConsumeModal: ({ onConfirm }) => <button type="button" onClick={() => onConfirm('drank', '', null, '5')}>confirm-drink</button>,
