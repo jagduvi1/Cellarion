@@ -18,7 +18,8 @@ const USER = { id: 'u1', username: 'anna', email: 'anna@example.com', plan: 'fre
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: USER, apiFetch, setUser: vi.fn(), updatePreferences }) }));
 vi.mock('../hooks/useVersion', () => ({ default: () => null }));
 const setTheme = vi.fn();
-vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', themeChoice: 'light', setTheme }) }));
+const themeState = vi.hoisted(() => ({ choice: 'light' }));
+vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: themeState.choice === 'dark' ? 'dark' : 'light', themeChoice: themeState.choice, setTheme }) }));
 // The page's other sections load their own data; none of them is under test.
 vi.mock('../components/ApiTokensSection', () => ({ default: () => null }));
 vi.mock('../components/LanguagePicker', () => ({ default: () => null }));
@@ -54,6 +55,18 @@ test('picking System in the theme select saves it to the account and applies it 
   await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ theme: 'system' })));
   expect(setTheme).toHaveBeenCalledWith('system');
   expect(await screen.findByText('settings.savedMsg')).toBeInTheDocument();
+});
+
+test('the theme select follows themeChoice: an external toggle flip is what gets saved', async () => {
+  const { container, rerender } = render(<MemoryRouter><Settings /></MemoryRouter>);
+  // simulate the header toggle flipping the choice to dark while on Settings
+  themeState.choice = 'dark';
+  rerender(<MemoryRouter><Settings /></MemoryRouter>);
+  await waitFor(() => expect(container.querySelector('#theme-select').value).toBe('dark'));
+
+  fireEvent.submit(container.querySelector('#currency-select').closest('form'));
+  await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith(expect.objectContaining({ theme: 'dark' })));
+  themeState.choice = 'light';
 });
 
 test('an unchanged theme with no account theme is not sent, so a currency-only save stays per-device', async () => {
