@@ -12,8 +12,7 @@ const { PROTOCOL_VERSION } = require('../utils/lightFrames');
 
 // Cellar lights, the device side (docs/cellar-lights.md): a light controller
 // holds its stream open, reads its frame, and reports what it is. The public
-// contract is openapi/lights.js, marked experimental until cellar
-// lights leaves early access.
+// contract is openapi/lights.js.
 //
 // Each route takes ONLY the controller's own token (scope `lights`) and finds
 // the controller from it, so a request never names a controller and cannot

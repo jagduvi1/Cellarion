@@ -1,6 +1,6 @@
 # Cellar lights — the device protocol
 
-> **Experimental.** This is the first version. It may change until cellar lights leaves early access; until then nothing here carries the six months' notice of the stable API. When it leaves early access this note says so.
+> **Stable.** Cellar lights has left early access. This protocol now carries the promise of the rest of the API: what is documented keeps its meaning, new fields and events may appear (ignore what you don't know), and a breaking change is announced at least six months ahead.
 
 Cellar lights puts LED strips behind the bottles. A **light controller** (a small board on the home network, or any program that speaks this protocol) holds one connection to Cellarion and shows what it is told. Cellarion decides what is lit: the controller knows nothing about racks, bottles or wines. It only shows **frames**.
 

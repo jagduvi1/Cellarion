@@ -3,16 +3,12 @@
  * the three operations a light controller's own token reaches
  * (routes/lightsDevice.js; the protocol is docs/cellar-lights.md).
  *
- * They are experimental: each description starts by saying so, and the guide
- * (openapi/guide.js, "Experimental operations") says what that label promises.
- * When cellar lights leaves early access the label goes and the usual promise
- * applies. The schemas follow utils/lightFrames.js (LIMITS, EFFECTS) and
+ * They are stable like the rest of the document (openapi/guide.js, "Stability
+ * and versioning"). The schemas follow utils/lightFrames.js (LIMITS, EFFECTS) and
  * models/LightController.js; openapi/document.test.js holds the enums equal.
  *
  * document.js passes its own helpers in, so both build the same shapes.
  */
-
-const EXPERIMENTAL = '**Experimental:** this may change until cellar lights leaves early access (see *Experimental operations* above).';
 
 const CONTROLLER_ID = '66f0a1b2c3d4e5f6a7b8c90e';
 
@@ -112,8 +108,6 @@ function lightsSection({ ref, json, ok, errors, scope }) {
         tags: ['Cellar lights'],
         summary: 'A light controller\'s live stream of frames',
         description: [
-          EXPERIMENTAL,
-          '',
           'For a light controller: a long-lived `text/event-stream` (Server-Sent Events) on which it gets every frame it must show. Authenticate with the token shown when you add the controller in the app (it carries only the `lights` scope); the controller is found from the token.',
           '',
           'On connect: `retry: 5000`, then `event: hello` (`data: {"protocol": 1, "controller": {"id": "…", "name": "…"}, "heartbeatS": 25}`), then `event: frame` with the current frame (the `LightFrame` schema), and another `event: frame` each time it changes, also when its time runs out. A `: hb` comment arrives every 25 seconds; after 90 seconds of silence, reconnect, waiting 1 second at first and up to 60 seconds between tries.',
@@ -136,8 +130,6 @@ function lightsSection({ ref, json, ok, errors, scope }) {
         tags: ['Cellar lights'],
         summary: 'A light controller\'s current frame',
         description: [
-          EXPERIMENTAL,
-          '',
           'The frame the stream sends, as one answer, for a client that cannot hold a stream (a script, a home-automation rule, `curl` while testing). `ttl` is the seconds left from now. Limited to 60 requests per controller per 15 minutes: hold the stream when you can.',
         ].join('\n'),
         security: scope('lights'),
@@ -155,8 +147,6 @@ function lightsSection({ ref, json, ok, errors, scope }) {
         tags: ['Cellar lights'],
         summary: 'Report what a light controller is',
         description: [
-          EXPERIMENTAL,
-          '',
           'Send it when the device starts, when its settings change, and a few times a day. Cellarion keeps `firmware`, `outputs`, `budgetMa` and `rssi`, and when it last heard from the controller; it shows them in the app and uses `outputs` to know how long each strip is. The controller record holds no address of the device; like every use of a token, the security log notes the address requests come from, once a day and when a limit is hit. A report that breaks a limit answers 400 with the `problems` listed. Limited to 30 reports per controller per 15 minutes.',
         ].join('\n'),
         security: scope('lights'),
@@ -171,7 +161,7 @@ function lightsSection({ ref, json, ok, errors, scope }) {
 
   const tag = {
     name: 'Cellar lights',
-    description: 'Experimental. LED strips behind the bottles: a light controller\'s own connection. Its token reaches these three operations and nothing else.',
+    description: 'LED strips behind the bottles: a light controller\'s own connection. Its token reaches these three operations and nothing else.',
   };
 
   return { schemas, paths, tag };
