@@ -51,6 +51,9 @@ describe('changeFlag', () => {
     const item = createNotifications.mock.calls[0][0][0];
     expect(item.title).toBe('New in early access: Edit prices and vintages in the table');
     expect(item.link).toBe('/settings#early-access');
+    // New features carry no Beta badge: the notice points to where feedback is given.
+    expect(item.message).toContain('Settings → Early access');
+    expect(item.message).not.toMatch(/badge/i);
 
     const [key, saved, by] = updateSiteConfig.mock.calls[0];
     expect(key).toBe('featureFlags');

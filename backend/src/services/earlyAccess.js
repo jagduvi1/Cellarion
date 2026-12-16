@@ -86,7 +86,8 @@ async function changeFlag(key, patch, actorId) {
         userId,
         type: 'early_access_new',
         title: `New in early access: ${after.title}`,
-        message: 'You try new features early, so it is on for you now. It carries a Beta badge with a button for your feedback.',
+        // No Beta badge on the screen: feedback goes through Settings → Early access.
+        message: 'You try new features early, so it is on for you now. Settings → Early access lists it, with a button to tell us what you think.',
         link: LINK,
         category: 'earlyAccess',
       }));
