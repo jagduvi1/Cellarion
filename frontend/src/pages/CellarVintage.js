@@ -508,8 +508,9 @@ function CellarVintage() {
   ) : null;
 
   // The page's parts, placed in one of two orders below: the bottles first
-  // (flag bottlesFirst), or the wine, the vintage, then the bottles.
-  const renderWine = () => (
+  // (flag bottlesFirst), or the wine, the vintage, then the bottles. `inside`
+  // is placed at the end of a section's body, so it folds with the section.
+  const renderWine = (inside = null) => (
     <>
       {/* 1. The wine: who made it, where, the grapes, the description. */}
       <section aria-labelledby="cvb-wine-title">
@@ -542,11 +543,12 @@ function CellarVintage() {
             </section>
           </CollapsibleBlock>
         )}
+        {inside}
         </div>
       </section>
     </>
   );
-  const renderVintage = () => (
+  const renderVintage = (inside = null) => (
     <>
       {/* 2. The vintage: the sommelier's window, what you keep for it. */}
       <section aria-labelledby="cvb-vintage-title">
@@ -705,6 +707,7 @@ function CellarVintage() {
             />
           </CollapsibleBlock>
         )}
+        {inside}
         </div>
       </section>
     </>
@@ -860,17 +863,18 @@ function CellarVintage() {
         <>
           {bottlesFirst ? (
             // What is in the cellar first, across the page; then the vintage
-            // and the wine side by side (one column on a phone).
+            // and the wine side by side (one column on a phone). Every card
+            // sits inside one of the three sections and folds with it: what
+            // was drunk and the other vintages under the vintage, the reviews
+            // under the wine.
             <>
               <div className="cvb-first">{renderBottles()}</div>
               <div className="cvb-grid">
                 <div className="cvb-col">
-                  {renderVintage()}
-                  {renderHistory()}
+                  {renderVintage(renderHistory())}
                 </div>
                 <div className="cvb-col">
-                  {renderWine()}
-                  {renderReviews()}
+                  {renderWine(renderReviews())}
                 </div>
               </div>
             </>
