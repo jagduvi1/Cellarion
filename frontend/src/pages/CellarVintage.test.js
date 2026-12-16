@@ -823,16 +823,16 @@ describe('your bottles first (early access, flag bottlesFirst)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b1|{"fromVintage":"/cellars/c1/vintages/w1/2015"}');
   });
 
-  test('Select sets the purchase details of the chosen bottles, then the page reloads', async () => {
+  test('"Set purchase details" ticks every bottle; unticked ones are left out, then the page reloads', async () => {
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
-    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.select' }));
-    const set = screen.getByRole('button', { name: 'cellarVintage.table.purchase' });
-    expect(set).toBeDisabled();
-    fireEvent.click(within(tableRows()[0]).getByRole('checkbox'));
-    fireEvent.click(within(tableRows()[2]).getByRole('checkbox'));
-    expect(screen.getByText('cellarVintage.table.selected:2')).toBeInTheDocument();
-    fireEvent.click(set);
+    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.purchase' }));
+    // Bottles of one vintage are mostly bought together: all start ticked.
+    const set = screen.getByRole('button', { name: 'cellarVintage.table.purchaseFor:3' });
+    expect(set).toBeEnabled();
+    fireEvent.click(within(tableRows()[1]).getByRole('checkbox'));
+    expect(within(tableRows()[1]).getByRole('checkbox')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.purchaseFor:2' }));
     const loads = api.mock.calls.filter(([url]) => url === '/api/cellars/c1/vintages/w1/2015').length;
     fireEvent.click(await screen.findByText('purchase-stub:b1,b3'));
     await waitFor(() => expect(api.mock.calls.filter(([url]) => url === '/api/cellars/c1/vintages/w1/2015').length).toBe(loads + 1));
@@ -841,30 +841,40 @@ describe('your bottles first (early access, flag bottlesFirst)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  test('"Select all" chooses every bottle and clears them again', async () => {
+  test('"Select all" clears every tick and sets them again; with none ticked nothing can be set', async () => {
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
-    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.select' }));
+    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.purchase' }));
     fireEvent.click(screen.getByLabelText('cellarVintage.table.selectAll'));
-    expect(screen.getByText('cellarVintage.table.selected:3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'cellarVintage.table.purchaseFor:0' })).toBeDisabled();
     fireEvent.click(screen.getByLabelText('cellarVintage.table.selectAll'));
-    expect(screen.getByText('cellarVintage.table.selected:0')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'cellarVintage.table.purchaseFor:3' })).toBeEnabled();
   });
 
-  test('one bottle: a pencil, no Select', async () => {
+  test('Cancel leaves without setting anything', async () => {
+    renderPage();
+    await screen.findByText('cellarVintage.bottlesTitle');
+    fireEvent.click(screen.getByRole('button', { name: 'cellarVintage.table.purchase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText(/purchase-stub/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'cellarVintage.table.purchase' })).toBeInTheDocument();
+  });
+
+  test('one bottle: a pencil, no purchase-details button', async () => {
     page.bottles = [page.bottles[0]];
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
-    expect(screen.queryByRole('button', { name: 'cellarVintage.table.select' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'cellarVintage.table.purchase' })).toBeNull();
     expect(within(tableRows()[0]).getByLabelText(/cellarVintage.table.editOne/)).toBeInTheDocument();
   });
 
-  test('a viewer of a shared cellar reads the table: no Select, no pencil', async () => {
+  test('a viewer of a shared cellar reads the table: no purchase-details button, no pencil', async () => {
     page.cellar.userRole = 'viewer';
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
     expect(tableRows()).toHaveLength(3);
-    expect(screen.queryByRole('button', { name: 'cellarVintage.table.select' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'cellarVintage.table.purchase' })).toBeNull();
     expect(screen.queryByLabelText(/cellarVintage.table.editOne/)).toBeNull();
   });
 });
