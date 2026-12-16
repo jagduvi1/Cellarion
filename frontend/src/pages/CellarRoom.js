@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'rea
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { useBackHere } from '../utils/useBackHere';
 import { useTranslation } from 'react-i18next';
+import { ChevronLeft, Search } from 'lucide-react';
+import Icon from '../components/Icon';
 import { Canvas } from '@react-three/fiber';
 import { useAuth } from '../contexts/AuthContext';
 import { getCellar } from '../api/cellars';
@@ -770,7 +772,7 @@ export default function CellarRoom() {
         <div className="cellar-room-header">
           <div className="cellar-room-header-left">
             <Link to={`/cellars/${id}/racks`} className="back-link">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              <Icon icon={ChevronLeft} />
               {backLabel(t('room.backToRacks', 'Racks'))}
             </Link>
             <h1>{cellar?.name || '...'}</h1>
@@ -845,7 +847,7 @@ export default function CellarRoom() {
             <div className="room-lens-bar">
               <div className="room-lens-controls">
                 <div className="room-lens-search-wrap">
-                  <svg className="room-lens-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <Icon icon={Search} size={13} className="room-lens-search-icon" />
                   <input
                     type="search"
                     className="room-lens-search"

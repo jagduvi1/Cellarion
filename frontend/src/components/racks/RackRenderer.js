@@ -1,5 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LayoutGrid, Nfc, SquarePen, Trash2 } from 'lucide-react';
+import Icon from '../Icon';
 import { computeLayout, computeModularLayout, SLOT_RADIUS, SLOT_HIT_FACTOR, minSlotDistance, multiBottleCells } from '../../utils/rackLayouts';
 import useSlotDrag from '../../hooks/useSlotDrag';
 import WallDecor from './WallDecor';
@@ -151,7 +153,7 @@ export default function RackRenderer({
               title={layout.wall ? t('racks.wall.editRack', 'Rename, group or change this wall') : t('racks.editRack', 'Rename or group this rack')}
               aria-label={layout.wall ? t('racks.wall.editRack', 'Rename, group or change this wall') : t('racks.editRack', 'Rename or group this rack')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+              <Icon icon={SquarePen} />
             </button>
           )}
           {canEdit && onZones && (
@@ -161,9 +163,7 @@ export default function RackRenderer({
               title={t('zones.editBtn', 'Rack zones')}
               aria-label={t('zones.editBtn', 'Rack zones')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 3h7v7H3z" /><path d="M14 3h7v7h-7z" /><path d="M3 14h7v7H3z" /><path d="M14 14h7v7h-7z" />
-              </svg>
+              <Icon icon={LayoutGrid} />
             </button>
           )}
           {canEdit && onNfcLink && (
@@ -173,9 +173,7 @@ export default function RackRenderer({
               title={rack.rfidTag ? t('racks.nfcLinked') : t('racks.nfcLink')}
               aria-label={rack.rfidTag ? t('racks.nfcLinked') : t('racks.nfcLink')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 8.32a7.43 7.43 0 0 1 0 7.36" /><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58" /><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8" /><path d="M16.37 2a20.16 20.16 0 0 1 0 20" />
-              </svg>
+              <Icon icon={Nfc} />
             </button>
           )}
           {canEdit && (
@@ -185,9 +183,7 @@ export default function RackRenderer({
               title={t('racks.deleteRack')}
               aria-label={t('racks.deleteRack')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
+              <Icon icon={Trash2} />
             </button>
           )}
         </div>
@@ -436,7 +432,7 @@ export default function RackRenderer({
 /**
  * Small gold bookmark-ribbon marker for reserved ("spoken for") bottles —
  * shared by the compact rack view and the shelf view so the rack speaks the
- * same 🔖 language as the bottle list badge.
+ * same bookmark as the bottle list badge.
  */
 export function ReservedRibbon({ cx, cy, r }) {
   const w = r * 0.52;

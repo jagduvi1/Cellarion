@@ -4,6 +4,8 @@ import { useParams, useSearchParams, useNavigate, useLocation } from 'react-rout
 import { useBackHere } from '../utils/useBackHere';
 import { useBackToClose } from '../utils/useBackToClose';
 import { useTranslation } from 'react-i18next';
+import { EllipsisVertical } from 'lucide-react';
+import Icon from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import { getCellar } from '../api/cellars';
 import { getRacks, deleteRack, updateSlot, clearSlot, moveSlot, createRack, updateRack, disableSlot, enableSlot, previewArrange, applyArrange, moveRackBottles } from '../api/racks';
@@ -781,9 +783,7 @@ function CellarRacks() {
         aria-label={t('racks.toolsMenu', 'Rack tools')}
         title={t('racks.toolsMenu', 'Rack tools')}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="12" cy="19" r="1.9" />
-        </svg>
+        <Icon icon={EllipsisVertical} />
       </button>
       {toolsOpen && (
         <>
