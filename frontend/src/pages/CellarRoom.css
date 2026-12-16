@@ -637,6 +637,9 @@
 
 .room-lens-search-icon {
   position: absolute;
+  /* The field's backdrop blur makes it a layer of its own, painted after the
+     icon, so the icon needs to sit above it to show. */
+  z-index: 1;
   left: 10px;
   color: rgba(255, 255, 255, 0.55);
   pointer-events: none;
