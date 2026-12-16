@@ -43,6 +43,16 @@ function Layout({ children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const unreadBlog = useUnreadBlog();
 
+  // Both theme toggles (top bar and phone menu). When the account already has
+  // a synced theme, the toggle updates it too: otherwise it would change only
+  // this device until the next sign-in, and a Save on Settings would write the
+  // account's old theme back.
+  const handleThemeToggle = () => {
+    toggleTheme();
+    const next = theme === 'dark' ? 'light' : 'dark';
+    if (user?.preferences?.theme) updatePreferences({ theme: next });
+  };
+
   const handleLogout = () => {
     // Offline mode: logging out deletes changes made offline that
     // haven't reached the server yet — say so before they are lost.
@@ -271,14 +281,7 @@ function Layout({ children }) {
               <div className="navbar-right">
                 <button
                   className="theme-toggle"
-                  onClick={() => {
-                    toggleTheme();
-                    // When the account already has a synced theme, the toggle
-                    // updates it too — otherwise it would only change this
-                    // device until the next app open.
-                    const next = theme === 'dark' ? 'light' : 'dark';
-                    if (user?.preferences?.theme) updatePreferences({ theme: next });
-                  }}
+                  onClick={handleThemeToggle}
                   aria-label={theme === 'light' ? t('nav.switchToDark') : t('nav.switchToLight')}
                   title={theme === 'light' ? t('nav.switchToDark') : t('nav.switchToLight')}
                 >
@@ -385,7 +388,7 @@ function Layout({ children }) {
                 </span>
               </div>
               <div className="mobile-menu-actions">
-                <button className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'light' ? t('nav.switchToDark') : t('nav.switchToLight')}>
+                <button className="theme-toggle" onClick={handleThemeToggle} aria-label={theme === 'light' ? t('nav.switchToDark') : t('nav.switchToLight')}>
                   {theme === 'light' ? (
                     <Icon icon={Moon} size="lg" />
                   ) : (
