@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetImagesByWine, adminSetOfficialImage, adminSetVintageOfficialImage, adminDeleteImage } from '../api/admin';
 import AuthImage from '../components/AuthImage';
+import Icon from '../components/Icon';
+import { Star } from 'lucide-react';
 import { API_URL } from '../api/apiConstants';
 
 const LIMIT = 12;
@@ -170,7 +172,7 @@ export default function AdminImagesByWine() {
                             alt={wine.name}
                             onError={(e) => { e.target.style.display = 'none'; }}
                           />
-                          {official && <span className="by-wine-star" title={t('admin.images.official')}>★</span>}
+                          {official && <span className="by-wine-star" title={t('admin.images.official')}><Icon icon={Star} size="md" fill="currentColor" /></span>}
                           {dup && <span className="by-wine-dup-flag" title={t('admin.images.duplicateHint')}>{t('admin.images.duplicate')}</span>}
                         </div>
 
@@ -178,7 +180,7 @@ export default function AdminImagesByWine() {
                           {img.vintage ? (
                             img.vintageOfficial ? (
                               <span className="by-wine-tag by-wine-tag--vintage" title={t('admin.images.vintagePhotoHint', { vintage: img.vintage })}>
-                                ★ {t('admin.images.vintagePhoto', { vintage: img.vintage })}
+                                <Icon icon={Star} size="sm" fill="currentColor" /> {t('admin.images.vintagePhoto', { vintage: img.vintage })}
                               </span>
                             ) : (
                               <span className="by-wine-vintage">{img.vintage}</span>

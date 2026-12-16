@@ -5,6 +5,8 @@ import PhotoCapture from '../components/PhotoCapture';
 import { requestImageFor } from '../utils/requestImage';
 import safeUrl from '../utils/safeUrl';
 import './WineRequests.css';
+import Icon from '../components/Icon';
+import { Plus, Info } from 'lucide-react';
 import { formatDate } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
 
@@ -202,7 +204,7 @@ function WineRequests() {
       </div>
 
       <button className="fab winerequest-fab" onClick={toggleForm} aria-label={t('wineRequests.newRequest', 'New Request')}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <Icon icon={Plus} size={24} />
       </button>
 
       {showForm && (
@@ -283,9 +285,7 @@ function WineRequests() {
               )}
 
               <p className="image-public-notice">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: '1px' }}>
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
+                <Icon icon={Info} size="sm" style={{ marginTop: '1px' }} />
                 {t('wineRequests.imageNotice', 'Images are reviewed by an admin before being added to the shared wine registry, where they will be visible to all Cellarion users.')}
               </p>
             </div>
@@ -296,9 +296,7 @@ function WineRequests() {
               <label>{t('wineRequests.backImageLabel', 'Back label')} <span className="label-optional">({t('common.optional', 'optional')})</span></label>
               <p className="field-hint">{t('wineRequests.backImageHint', 'The back label often names the producer, the appellation and the importer.')}</p>
               <p className="image-public-notice">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: '1px' }}>
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
+                <Icon icon={Info} size="sm" style={{ marginTop: '1px' }} />
                 {t('wineRequests.backImageNotice', 'After review, the back label may be shown among the wine\'s photos in the shared registry, visible to all Cellarion users.')}
               </p>
               <PhotoCapture
