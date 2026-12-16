@@ -13,6 +13,8 @@ import { parseVintageInput, vintageInputProps } from '../../utils/vintage';
 import { purchaseDateInputProps } from '../../utils/purchaseDate';
 import { useContributionReviewed } from '../../utils/contributionReview';
 import NotWineAction from './NotWineAction';
+import { Info } from 'lucide-react';
+import Icon from '../Icon';
 
 const ImageUpload = lazy(() => import('../ImageUpload'));
 const ImageGallery = lazy(() => import('../ImageGallery'));
@@ -391,9 +393,7 @@ function EditForm({ bottle, onSaved, onCancel, onImageUploaded, onMovedToOther, 
           />
         </Suspense>
         <p className="image-public-notice">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: '1px' }}>
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
+          <Icon icon={Info} size={13} style={{ flexShrink: 0, marginTop: '1px' }} />
           {reviewed
             ? t('bottleDetail.imageNotice', 'Images are reviewed by an admin before being added to the shared wine registry, where they will be visible to all Cellarion users.')
             : t('bottleDetail.imageNoticeUnreviewed', 'Photos are added to the wine registry as soon as you upload them, where everyone on this server can see them.')}

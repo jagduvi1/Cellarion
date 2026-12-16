@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './CellarScopePicker.css';
+import { ChevronDown, Layers } from 'lucide-react';
+import Icon from './Icon';
 
 /**
  * Multi-select "which cellars am I looking at" control. Lets the user combine
@@ -55,11 +57,9 @@ export default function CellarScopePicker({ cellars, value, currentCellarId, onC
         aria-expanded={open}
         title={t('cellarScope.title')}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
-        </svg>
+        <Icon icon={Layers} />
         <span className="cellar-scope-label">{label}</span>
-        <svg className="cellar-scope-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        <Icon icon={ChevronDown} size="sm" className="cellar-scope-caret" />
       </button>
 
       {open && (

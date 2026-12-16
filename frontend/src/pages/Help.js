@@ -7,6 +7,8 @@ import SITE_URL from '../config/siteUrl';
 import scrollBelowNavbar from '../utils/scrollBelowNavbar';
 import { SECTION_KEYS, sectionKeyFor } from '../utils/helpSections';
 import './Help.css';
+import { ChevronDown } from 'lucide-react';
+import Icon from '../components/Icon';
 
 function sectionKeyForHash(hash) {
   try {
@@ -148,14 +150,7 @@ function Help() {
                     <h2>{section.title}</h2>
                     <p>{section.summary}</p>
                   </div>
-                  <svg
-                    className="help-section-chevron"
-                    width="20" height="20" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" strokeWidth="2"
-                    strokeLinecap="round" strokeLinejoin="round"
-                  >
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
+                  <Icon icon={ChevronDown} size={20} className="help-section-chevron" />
                 </button>
 
                 {isOpen && (
