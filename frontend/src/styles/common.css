@@ -351,6 +351,15 @@
 }
 
 /* ── Muted helper text ── */
+/* The hint under a form field. Here, not on a page's stylesheet, so it looks
+   the same on every page that uses it (bottle edit form, rack forms, add
+   bottle), whichever lazy pages were visited before. */
+.help-text {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  margin-top: 0.5rem;
+}
+
 .text-muted-sm {
   font: var(--text-meta);
   color: var(--color-text-muted);
