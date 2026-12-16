@@ -6,6 +6,7 @@ import Icon from '../Icon';
 import { slotLabel } from '../../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../../config/bottleSizes';
 import { formatDay, formatPrice } from '../../utils/appLocale';
+import { DOT } from '../../utils/dot';
 import { isReserved, reservationSummary } from '../../utils/reservation';
 import { glassesLeft, daysLeft, freshnessStatus } from '../../utils/openBottle';
 import { Bookmark, SquarePen, Wine } from 'lucide-react';
@@ -14,12 +15,23 @@ const BulkPurchaseModal = lazy(() => import('../BulkPurchaseModal'));
 
 const filled = (v) => v !== null && v !== undefined && String(v).trim() !== '';
 
+// The purchase columns, each as the text a row shows ('' when unset).
+const COLUMNS = [
+  { key: 'size', label: 'cellarVintage.table.size', fallback: 'Size', text: (b, t) => (b.bottleSize && b.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(b.bottleSize, t) : '') },
+  { key: 'price', label: 'cellarVintage.table.price', fallback: 'Price', num: true, text: (b) => (filled(b.price) ? `${formatPrice(b.price)} ${b.currency || ''}`.trim() : '') },
+  { key: 'shop', label: 'cellarVintage.table.shop', fallback: 'Shop', wrap: true, text: (b) => (filled(b.purchaseLocation) ? String(b.purchaseLocation).trim() : '') },
+  { key: 'bought', label: 'cellarVintage.table.bought', fallback: 'Bought', text: (b) => (b.purchaseDate ? formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }) : '') },
+];
+
 /**
  * The bottles of one wine and vintage as a table on the vintage page (flag
- * bottlesFirst): where each sits, its size when not a standard bottle, price,
- * shop, when it was bought, and its own note when the bottles do not share
- * one. The place opens the bottle's page; the pencil opens it straight in its
- * edit form, which returns here once saved. With more than one bottle,
+ * bottlesFirst): where each sits, and of its size, price, shop and purchase
+ * month only what differs between the bottles: a value every bottle shares
+ * is said once above the table, and a column no bottle fills is left out.
+ * Its own note shows when the bottles do not share one. On a narrow screen
+ * each row becomes two lines (CellarVintage.css), so nothing scrolls
+ * sideways. The place opens the bottle's page; the pencil opens it straight
+ * in its edit form, which returns here once saved. With more than one bottle,
  * Select sets the purchase details of the chosen ones in one go, through the
  * cellar list's Purchase form and the same bulk route.
  */
@@ -30,7 +42,18 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
   const [purchaseOpen, setPurchaseOpen] = useState(false);
 
   const canSelect = canEdit && bottles.length > 1;
-  const showSize = bottles.some((b) => b.bottleSize && b.bottleSize !== DEFAULT_SIZE);
+  // Compared as shown, so "25 USD" twice is shared even if stored differently.
+  const shared = [];
+  const columns = COLUMNS.filter((c) => {
+    const values = new Set(bottles.map((b) => c.text(b, t)));
+    if (values.size !== 1 || bottles.length < 2) return [...values].some(Boolean);
+    const [only] = [...values];
+    if (only) shared.push(c.key === 'bought' ? t('cellarVintage.table.boughtIn', 'bought {{date}}', { date: only }) : only);
+    return false;
+  });
+  // The spare width goes to the note, or else to an empty column before the
+  // pencil, so the values stay side by side instead of spreading out.
+  const spacer = !showNote;
   const allSelected = selected.size === bottles.length;
   const linkState = (extra) => ({ fromVintage: fromPath, ...(cellarList ? { cellarList } : {}), ...extra });
 
@@ -65,6 +88,9 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
           )}
         </div>
       )}
+      {shared.length > 0 && (
+        <p className="cvt-shared">{t('cellarVintage.table.shared', 'Every bottle: {{values}}', { values: shared.join(DOT) })}</p>
+      )}
       <div className="cvt-scroll">
         <table className="cvt-table">
           <thead>
@@ -80,11 +106,11 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                 </th>
               )}
               <th scope="col">{t('cellarVintage.table.place', 'Place')}</th>
-              {showSize && <th scope="col">{t('cellarVintage.table.size', 'Size')}</th>}
-              <th scope="col" className="cvt-num">{t('cellarVintage.table.price', 'Price')}</th>
-              <th scope="col">{t('cellarVintage.table.shop', 'Shop')}</th>
-              <th scope="col">{t('cellarVintage.table.bought', 'Bought')}</th>
-              {showNote && <th scope="col">{t('cellarVintage.table.note', 'Note')}</th>}
+              {columns.map((c) => (
+                <th key={c.key} scope="col" className={c.num ? 'cvt-num' : undefined}>{t(c.label, c.fallback)}</th>
+              ))}
+              {showNote && <th scope="col" className="cvt-fill">{t('cellarVintage.table.note', 'Note')}</th>}
+              {spacer && <td className="cvt-fill" aria-hidden="true" />}
               {canEdit && <th scope="col" className="cvt-edit" aria-label={t('cellarVintage.table.edit', 'Edit this bottle')} />}
             </tr>
           </thead>
@@ -107,7 +133,9 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                     </td>
                   )}
                   <td className="cvt-place">
-                    <Link to={`/cellars/${cellarId}/bottles/${b._id}`} state={linkState()}>{place}</Link>
+                    <span className="cvt-wrap">
+                      <Link to={`/cellars/${cellarId}/bottles/${b._id}`} state={linkState()}>{place}</Link>
+                    </span>
                     {(open || reserved) && (
                       <span className="cvt-badges">
                         {open && (
@@ -125,11 +153,16 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                       </span>
                     )}
                   </td>
-                  {showSize && <td>{b.bottleSize && b.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(b.bottleSize, t) : empty}</td>}
-                  <td className="cvt-num">{filled(b.price) ? `${formatPrice(b.price)} ${b.currency || ''}`.trim() : empty}</td>
-                  <td className="cvt-text">{filled(b.purchaseLocation) ? b.purchaseLocation : empty}</td>
-                  <td>{b.purchaseDate ? formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }) : empty}</td>
-                  {showNote && <td className="cvt-text cvt-note">{note || empty}</td>}
+                  {columns.map((c) => {
+                    const text = c.text(b, t);
+                    return (
+                      <td key={c.key} className={[c.num && 'cvt-num', c.wrap && 'cvt-text', !text && 'cvt-unset'].filter(Boolean).join(' ') || undefined}>
+                        {text && c.wrap ? <span className="cvt-wrap">{text}</span> : (text || empty)}
+                      </td>
+                    );
+                  })}
+                  {showNote && <td className={`cvt-text cvt-note cvt-fill${note ? '' : ' cvt-unset'}`}>{note || empty}</td>}
+                  {spacer && <td className="cvt-fill" aria-hidden="true" />}
                   {canEdit && (
                     <td className="cvt-edit">
                       <Link

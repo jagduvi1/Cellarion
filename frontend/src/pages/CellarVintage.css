@@ -294,7 +294,21 @@ a.cvb-summary-item:hover {
   margin-right: auto;
 }
 
-/* A narrow phone scrolls the table sideways rather than squeezing it. */
+/* The table reads its own width: in a narrow column it turns into two lines
+   per bottle (below), so it never needs to scroll sideways. */
+.cvt {
+  container-type: inline-size;
+}
+
+/* What every bottle shares, said once instead of in a column of copies. */
+.cvt-shared {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--color-border-light);
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
 .cvt-scroll {
   overflow-x: auto;
   border-top: 1px solid var(--color-border-light);
@@ -307,7 +321,7 @@ a.cvb-summary-item:hover {
 
 .cvt-table th,
 .cvt-table td {
-  padding: 0.55rem 0.75rem;
+  padding: 0.55rem 0.6rem;
   text-align: left;
   vertical-align: top;
   white-space: nowrap;
@@ -332,15 +346,32 @@ a.cvb-summary-item:hover {
   text-align: right;
 }
 
-/* The shop and the note may be long: they wrap within a bound width. */
+/* The shop and the note may be long: they wrap. A cell cannot cap its own
+   width, so the text inside does it: its own width up to a bound, so the
+   spare-width column below never squeezes it to a word per line. */
 .cvt-table .cvt-text {
   white-space: normal;
-  min-width: 7rem;
-  max-width: 16rem;
+}
+
+.cvt-wrap {
+  display: block;
+  width: max-content;
+  max-width: 12rem;
+}
+
+/* The spare width: the note, or an empty column before the pencil. */
+.cvt-table .cvt-fill {
+  width: 100%;
 }
 
 .cvt-note {
   color: var(--color-text-muted);
+}
+
+/* A long rack name wraps (within .cvt-wrap) rather than pushing the table
+   off a tablet. */
+.cvt-table .cvt-place {
+  white-space: normal;
 }
 
 .cvt-place a {
@@ -377,4 +408,85 @@ a.cvb-summary-item:hover {
 .cvt-edit-link:hover,
 .cvt-edit-link:focus-visible {
   color: var(--color-primary);
+}
+
+/* A narrow column (every phone): one bottle per row, in two lines. The place
+   and the pencil on the first, what differs between the bottles on the
+   second; a value the bottle does not have is left out, not shown as a dash. */
+@container (max-width: 720px) {
+  .cvt-table,
+  .cvt-table tbody {
+    display: block;
+  }
+
+  .cvt-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .cvt-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .cvt-table td {
+    display: block;
+    padding: 0;
+    white-space: normal;
+    order: 3;
+    font: var(--text-meta);
+    color: var(--color-text-secondary);
+  }
+
+  .cvt-table .cvt-check {
+    order: 0;
+    width: auto;
+  }
+
+  .cvt-table .cvt-place {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    font: var(--text-body);
+    color: var(--color-text);
+  }
+
+  .cvt-table .cvt-edit {
+    order: 2;
+    width: auto;
+  }
+
+  /* The second line starts under the place. */
+  .cvt-table tbody tr::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .cvt-table .cvt-num {
+    text-align: left;
+  }
+
+  .cvt-table .cvt-note {
+    flex-basis: 100%;
+    color: var(--color-text-muted);
+  }
+
+  .cvt-table .cvt-unset,
+  .cvt-table .cvt-fill:empty {
+    display: none;
+  }
+
+  .cvt-wrap {
+    display: inline;
+    width: auto;
+    max-width: none;
+  }
 }

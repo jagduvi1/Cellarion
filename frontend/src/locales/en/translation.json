@@ -6046,7 +6046,9 @@
       "selectOne": "Select {{place}}",
       "selected_one": "{{count}} selected",
       "selected_other": "{{count}} selected",
-      "purchase": "Set purchase details"
+      "purchase": "Set purchase details",
+      "shared": "Every bottle: {{values}}",
+      "boughtIn": "bought {{date}}"
     }
   },
   "rackView": {
