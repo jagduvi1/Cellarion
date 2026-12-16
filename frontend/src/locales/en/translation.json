@@ -6041,12 +6041,13 @@
       "none": "None",
       "edit": "Edit this bottle",
       "editOne": "Edit the bottle at {{place}}",
-      "select": "Select",
       "selectAll": "Select all",
       "selectOne": "Select {{place}}",
-      "selected_one": "{{count}} selected",
-      "selected_other": "{{count}} selected",
       "purchase": "Set purchase details",
+      "purchaseHint": "Set the price, shop or purchase date of several bottles at once",
+      "purchaseTick": "Untick the bottles bought elsewhere.",
+      "purchaseFor_one": "Set for {{count}} bottle",
+      "purchaseFor_other": "Set for {{count}} bottles",
       "shared": "Every bottle: {{values}}",
       "boughtIn": "bought {{date}}"
     }

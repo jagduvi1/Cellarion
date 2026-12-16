@@ -359,6 +359,12 @@ a.cvb-summary-item:hover {
   max-width: 12rem;
 }
 
+/* While ticking bottles the checkbox column takes its share: the place and
+   shop give it back, so the pencil stays in view. */
+.cvt.is-selecting .cvt-wrap {
+  max-width: 10rem;
+}
+
 /* The spare width: the note, or an empty column before the pencil. */
 .cvt-table .cvt-fill {
   width: 100%;

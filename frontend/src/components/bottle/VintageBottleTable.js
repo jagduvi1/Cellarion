@@ -9,7 +9,7 @@ import { formatDay, formatPrice } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
 import { isReserved, reservationSummary } from '../../utils/reservation';
 import { glassesLeft, daysLeft, freshnessStatus } from '../../utils/openBottle';
-import { Bookmark, SquarePen, Wine } from 'lucide-react';
+import { Bookmark, Receipt, SquarePen, Wine } from 'lucide-react';
 
 const BulkPurchaseModal = lazy(() => import('../BulkPurchaseModal'));
 
@@ -32,8 +32,9 @@ const COLUMNS = [
  * each row becomes two lines (CellarVintage.css), so nothing scrolls
  * sideways. The place opens the bottle's page; the pencil opens it straight
  * in its edit form, which returns here once saved. With more than one bottle,
- * Select sets the purchase details of the chosen ones in one go, through the
- * cellar list's Purchase form and the same bulk route.
+ * "Set purchase details" ticks every bottle and sets the purchase details of
+ * the ticked ones in one go, through the cellar list's Purchase form (the
+ * same Receipt icon) and the same bulk route.
  */
 export default function VintageBottleTable({ id, bottles, cellarId, fromPath, cellarList, showNote, canEdit, onPurchaseSaved }) {
   const { t } = useTranslation();
@@ -63,27 +64,35 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
     return next;
   });
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(bottles.map((b) => b._id)));
+  // Bottles of one vintage are mostly bought together: every one starts
+  // ticked, and the member unticks the ones bought elsewhere.
+  const startSelecting = () => { setSelected(new Set(bottles.map((b) => b._id))); setSelecting(true); };
   const stopSelecting = () => { setSelecting(false); setSelected(new Set()); };
 
   const empty = <span className="cvt-empty" aria-label={t('cellarVintage.table.none', 'None')}>—</span>;
 
   return (
-    <div id={id} className="cvt">
+    <div id={id} className={selecting ? 'cvt is-selecting' : 'cvt'}>
       {canSelect && (
         <div className="cvt-toolbar">
           {selecting ? (
             <>
-              <span className="cvt-count" role="status">{t('cellarVintage.table.selected', { count: selected.size })}</span>
+              <span className="cvt-count">{t('cellarVintage.table.purchaseTick', 'Untick the bottles bought elsewhere.')}</span>
               <button type="button" className="btn btn-primary btn-small" disabled={selected.size === 0} onClick={() => setPurchaseOpen(true)}>
-                {t('cellarVintage.table.purchase', 'Set purchase details')}
+                {t('cellarVintage.table.purchaseFor', { count: selected.size })}
               </button>
               <button type="button" className="btn btn-secondary btn-small" onClick={stopSelecting}>
                 {t('common.cancel', 'Cancel')}
               </button>
             </>
           ) : (
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => setSelecting(true)}>
-              {t('cellarVintage.table.select', 'Select')}
+            <button
+              type="button"
+              className="btn btn-secondary btn-small"
+              title={t('cellarVintage.table.purchaseHint', 'Set the price, shop or purchase date of several bottles at once')}
+              onClick={startSelecting}
+            >
+              <Icon icon={Receipt} size="sm" /> {t('cellarVintage.table.purchase', 'Set purchase details')}
             </button>
           )}
         </div>
