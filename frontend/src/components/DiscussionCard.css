@@ -230,11 +230,6 @@
    a personality, just an annotation. */
 .badge--mod,
 .badge--admin {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.05rem 0.35rem;
-  border-radius: 3px;
   background: var(--color-surface-hover);
   color: var(--color-text-muted);
 }

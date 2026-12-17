@@ -4,16 +4,8 @@
    label itself is enough, and it leaves the wine burgundy as the only
    loud colour on the page. */
 .category-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.1rem 0.5rem;
-  border-radius: var(--radius-full);
-  font: var(--text-label);
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
   cursor: default;
   white-space: nowrap;
-  text-transform: uppercase;
 }
 
 button.category-badge {
