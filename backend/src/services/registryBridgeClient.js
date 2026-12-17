@@ -17,10 +17,15 @@ const KEY_PREFIX = 'cbr_';
 const TIMEOUT_MS = 8000;
 const SEARCH_CACHE_TTL_MS = 60 * 1000;
 const SEARCH_CACHE_MAX = 500;
+// After a search that timed out or could not connect, searches wait this long
+// before trying again, so an outage costs one slow search, not every one.
+// Only searches pause: a copy or a refresh still tries the hosted side.
+const SEARCH_NETWORK_PAUSE_MS = 30 * 1000;
 const BACKOFF_MS = { quota: 5 * 60 * 1000, burst: 30 * 1000, rate_limited: 60 * 1000, invalid_key: 10 * 60 * 1000, no_key: 10 * 60 * 1000 };
 
 const searchCache = new Map(); // q -> { at, wines }
 let blockedUntil = 0;
+let searchPausedUntil = 0;
 let blockedReason = null;
 let lastError = null;
 
@@ -111,13 +116,19 @@ async function request(path, { method = 'GET', body, timeoutMs = TIMEOUT_MS } = 
   }
 }
 
-/** Up to 10 registry identities for a query; cached 60 s to spare the quota. */
-async function search(q) {
+/**
+ * Up to 10 registry identities for a query; cached 60 s to spare the quota.
+ * `timeoutMs` shortens the wait for callers that answer a person mid-task
+ * (the label scans); a network failure pauses searches briefly.
+ */
+async function search(q, { timeoutMs = TIMEOUT_MS } = {}) {
   const query = String(q || '').trim();
   if (query.length < 2) return [];
   const hit = searchCache.get(query.toLowerCase());
   if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL_MS) return hit.wines;
-  const r = await request(`/search?q=${encodeURIComponent(query)}`);
+  if (Date.now() < searchPausedUntil) return [];
+  const r = await request(`/search?q=${encodeURIComponent(query)}`, { timeoutMs });
+  if (r && r.code === 'network') searchPausedUntil = Date.now() + SEARCH_NETWORK_PAUSE_MS;
   if (!r || !r.ok) return [];
   const wines = Array.isArray(r.body.wines) ? r.body.wines : [];
   if (searchCache.size >= SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value);
@@ -177,7 +188,7 @@ const forwardContribution = (payload) => request('/contributions', { method: 'PO
 const forwardValue = (payload) => request('/values', { method: 'POST', body: payload });
 
 /** Test hook: forget cached searches and any backoff. */
-function _reset() { searchCache.clear(); blockedUntil = 0; blockedReason = null; lastError = null; }
+function _reset() { searchCache.clear(); blockedUntil = 0; searchPausedUntil = 0; blockedReason = null; lastError = null; }
 
 module.exports = {
   config, isEnabled, transportState, request, search, fetchWine, changes, me,

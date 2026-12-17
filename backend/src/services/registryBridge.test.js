@@ -309,7 +309,7 @@ describe('registryAlternatives', () => {
     client.search.mockResolvedValue([{ id: RID, name: 'Salmos', producer: 'Torres' }]);
     const rows = await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, null);
     expect(client.search).toHaveBeenCalledTimes(1);
-    expect(client.search).toHaveBeenCalledWith('Torres Salmos');
+    expect(client.search).toHaveBeenCalledWith('Torres Salmos', { timeoutMs: 3000 });
     expect(rows).toEqual([{ id: RID, name: 'Salmos', producer: 'Torres', registryId: RID, source: 'registry' }]);
   });
 
@@ -330,7 +330,7 @@ describe('registryAlternatives', () => {
   test('a half-read label (name only) is still searched; a failing search answers []', async () => {
     client.search.mockResolvedValue([{ id: RID, name: 'Salmos' }]);
     await bridge.registryAlternatives({ name: 'Salmos' }, null);
-    expect(client.search).toHaveBeenCalledWith('Salmos');
+    expect(client.search).toHaveBeenCalledWith('Salmos', { timeoutMs: 3000 });
     client.search.mockRejectedValue(new Error('boom'));
     expect(await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, null)).toEqual([]);
   });

@@ -250,10 +250,10 @@ function AddBottle() {
   // ── Label-scan camera (shared hook) ──
   const handleScanSuccess = useCallback((data) => {
     setScanResult(data);
-    // The scan's own registry offer: a name search still in flight is dropped
-    // (its `finally` no longer owns the spinner) and must not replace it.
+    // The scan's own registry offer replaces a name search in flight, its spinner and its error.
     searchSeq.current += 1;
     setLoading(false);
+    setAiSearchError(null);
     setRegistryWines(Array.isArray(data.registryWines) ? data.registryWines : []);
     setLabelImage(data.labelImage || null);
     // The server kept the original frame; carry its id through the flow so the
@@ -323,11 +323,11 @@ function AddBottle() {
    */
   const handleBackScanSuccess = useCallback((data) => {
     const merged = data.merged || {};
-    // Read now: the form updater below runs at render time, after this
-    // handler has already replaced the ref with the merge's verdict.
+    // Read now: the form updater below runs at render time, after the merge replaced the ref.
     const suspectValue = suspectProducerValueRef.current;
     setBackScanImageId(data.backScanImageId || null);
     setScanConflicts(Array.isArray(data.conflicts) ? data.conflicts : []);
+    setAiSearchError(null);
     setRegistryWines(Array.isArray(data.registryWines) ? data.registryWines : []);
     setBackOffer(false);
     setError(null);
