@@ -623,12 +623,13 @@ router.post('/scan-label', requireAuth, aiBurstLimiter, asyncHandler(async (req,
     // curator wants the untouched frame). Best-effort: a storage failure
     // returns null and the scan still succeeds. Demo accounts never reach here
     // (tryDebitAi refuses them above), so no throwaway account writes files.
-    const scanImage = await persistLabelScan({ buffer: safeBuffer, userId: req.user.id, side: 'front' });
-
     // Self-hosted with the Registry Bridge: the shared registry's wines for
     // this label, when nothing here that is a registry copy matched it. The
     // member picks one (POST /api/bridge/adopt); none is ever taken silently.
-    const registryWines = await registryBridge.registryAlternatives(extracted, match?.wine);
+    // Started before the photo is stored so the two waits overlap; it never throws.
+    const registryWinesP = registryBridge.registryAlternatives(extracted, match?.wine);
+    const scanImage = await persistLabelScan({ buffer: safeBuffer, userId: req.user.id, side: 'front' });
+    const registryWines = await registryWinesP;
 
     res.json({ extracted, match: scanMatchPayload(match, req.user.roles), registryWines, labelImage, scanImageId: scanImage ? String(scanImage._id) : null });
   } catch (err) {
@@ -785,9 +786,10 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
     await flagSuspectProducer(merged, { match });
 
     // side:'back' so a curator shown two frames is told which is which.
-    const backScan = await persistLabelScan({ buffer: safeBack, userId: req.user.id, side: 'back' });
     // The shared registry's wines for the merged identity, as the front scan.
-    const registryWines = await registryBridge.registryAlternatives(merged, match?.wine);
+    const registryWinesP = registryBridge.registryAlternatives(merged, match?.wine);
+    const backScan = await persistLabelScan({ buffer: safeBack, userId: req.user.id, side: 'back' });
+    const registryWines = await registryWinesP;
 
     res.json({
       merged,

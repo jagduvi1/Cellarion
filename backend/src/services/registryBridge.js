@@ -560,9 +560,9 @@ async function linkContributedWine(wineId, registryId) {
  * Registry identities for an add-bottle query, minus the ones this install
  * already holds (those are in the local results). Never throws.
  */
-async function registrySearch(q, { limit = 10 } = {}) {
+async function registrySearch(q, { limit = 10, timeoutMs } = {}) {
   if (!isEnabled()) return [];
-  const found = await client.search(q);
+  const found = await (timeoutMs ? client.search(q, { timeoutMs }) : client.search(q));
   if (!found.length) return [];
   const held = await WineDefinition.find({ registryId: { $in: found.map((w) => w.id) } }).select('registryId').lean();
   const heldIds = new Set(held.map((h) => h.registryId));
@@ -575,14 +575,16 @@ async function registrySearch(q, { limit = 10 } = {}) {
  * resolve_wine. Searched only when the bridge is on and the local match is
  * missing or is not a registry copy, so a scan spends at most one search.
  * Returns up to `limit` identities shaped like registrySearch's; never throws.
+ * Waits at most ALTERNATIVES_TIMEOUT_MS: the member is waiting on the scan.
  */
+const ALTERNATIVES_TIMEOUT_MS = 3000;
 async function registryAlternatives({ name, producer } = {}, localWine = null, { limit = 5 } = {}) {
   if (!isEnabled()) return [];
   if (localWine && localWine.registryId) return [];
   const q = [producer, name].map((s) => String(s || '').trim()).filter(Boolean).join(' ');
   if (q.length < 2) return [];
   try {
-    return await registrySearch(q, { limit });
+    return await registrySearch(q, { limit, timeoutMs: ALTERNATIVES_TIMEOUT_MS });
   } catch (err) {
     require('./audit').logger.warn({ err }, '[bridge] registry search for a read label failed');
     return [];

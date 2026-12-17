@@ -83,6 +83,31 @@ describe('search / fetchWine / changes', () => {
     expect(await client.search('s')).toEqual([]);
   });
 
+  test('a search that cannot reach the registry pauses searches, not copies', async () => {
+    global.fetch.mockRejectedValueOnce(new Error('ETIMEDOUT'));
+    expect(await client.search('Salmos')).toEqual([]);
+    global.fetch.mockResolvedValue(jsonRes(200, { wines: [{ id: 'a'.repeat(24), name: 'Salmos' }] }));
+    expect(await client.search('Tondonia')).toEqual([]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(await client.request('/me')).toMatchObject({ ok: true });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('a search can be given a shorter timeout', async () => {
+    jest.useFakeTimers();
+    try {
+      global.fetch.mockImplementation((url, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      }));
+      const pending = client.search('Salmos', { timeoutMs: 3000 });
+      jest.advanceTimersByTime(3000);
+      expect(await pending).toEqual([]);
+      expect(client.transportState().lastError).toMatchObject({ code: 'network', message: 'timeout' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('fetchWine returns the wine, a removed marker on 404, null otherwise', async () => {
     global.fetch.mockResolvedValueOnce(jsonRes(200, { wine: { id: 'a'.repeat(24), name: 'Salmos' } }));
     expect(await client.fetchWine('a'.repeat(24))).toEqual({ id: 'a'.repeat(24), name: 'Salmos' });

@@ -179,9 +179,10 @@ function AddToWishlist() {
   // ── Label-scan camera (shared hook) ──
   const handleScanSuccess = useCallback((data) => {
     setScanResult(data);
-    // The scan's own registry offer (see AddBottle): a name search in flight is dropped.
+    // The scan's own registry offer (see AddBottle): a name search in flight and its error are dropped.
     searchSeq.current += 1;
     setLoading(false);
+    setAiSearchError(null);
     setRegistryWines(Array.isArray(data.registryWines) ? data.registryWines : []);
     setLabelImage(data.labelImage || null);
     // Carry the stored original frame's id to the commit — it is what lets a
@@ -245,6 +246,7 @@ function AddToWishlist() {
     const suspectValue = suspectProducerValueRef.current;
     setBackScanImageId(data.backScanImageId || null);
     setScanConflicts(Array.isArray(data.conflicts) ? data.conflicts : []);
+    setAiSearchError(null);
     setRegistryWines(Array.isArray(data.registryWines) ? data.registryWines : []);
     setBackOffer(false);
     setError(null);
