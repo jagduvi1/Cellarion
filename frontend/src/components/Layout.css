@@ -130,9 +130,12 @@
 
 /* One shape for every badge (a label, not clickable). A badge's own class sets
    only its colours. The border is always there, transparent where a badge has
-   none, so badges with and without one stand the same height. */
+   none, so badges with and without one stand the same height. An icon sits
+   centred beside the text, with the same space after it in every badge. */
 .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  column-gap: 0.25em;
   padding: 0.15rem 0.55rem;
   border: 1px solid transparent;
   border-radius: var(--radius-full);

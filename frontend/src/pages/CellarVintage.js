@@ -1043,7 +1043,7 @@ function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
         {(open || reserved) && (
           <span className="cvb-bottle-badges">
             {open && (
-              <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
+              <span className={`badge open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
                 <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(bottle), days: Math.max(0, daysLeft(bottle) ?? 0) })}
               </span>
             )}
