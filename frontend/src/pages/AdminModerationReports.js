@@ -234,15 +234,15 @@ function AdminModerationReports() {
                 onKeyDown={e => e.key === 'Enter' && openReport(report)}
               >
                 <div className="amr-item-top">
-                  <span className={`amr-badge reason-${report.reason}`}>
+                  <span className={`badge amr-badge reason-${report.reason}`}>
                     {t(REASON_KEYS[report.reason] || 'discussions.other')}
                   </span>
-                  <span className="amr-badge amr-badge-type">
+                  <span className="badge amr-badge amr-badge-type">
                     {target.type === 'reply'
                       ? t('moderationReports.typeReply')
                       : t('moderationReports.typeDiscussion')}
                   </span>
-                  <span className={`amr-badge status-${report.status}`}>
+                  <span className={`badge amr-badge status-${report.status}`}>
                     {t(`moderationReports.status.${report.status}`)}
                   </span>
                 </div>
@@ -282,10 +282,10 @@ function AdminModerationReports() {
                     : t('moderationReports.typeDiscussion')}
                 </h2>
                 <div className="amr-detail-badges">
-                  <span className={`amr-badge reason-${selected.reason}`}>
+                  <span className={`badge amr-badge reason-${selected.reason}`}>
                     {t(REASON_KEYS[selected.reason] || 'discussions.other')}
                   </span>
-                  <span className={`amr-badge status-${selected.status}`}>
+                  <span className={`badge amr-badge status-${selected.status}`}>
                     {t(`moderationReports.status.${selected.status}`)}
                   </span>
                 </div>

@@ -152,11 +152,11 @@ export default function AdminImagesByWine() {
                     <span>{t('admin.images.bottleCount', { count: bottleCount })}</span>
                     <span>{t('admin.images.imageCountLabel', { count: imageCount })}</span>
                     {dupCount > 0 && (
-                      <span className="by-wine-tag by-wine-tag--dup">{t('admin.images.duplicateCount', { count: dupCount })}</span>
+                      <span className="badge by-wine-tag by-wine-tag--dup">{t('admin.images.duplicateCount', { count: dupCount })}</span>
                     )}
                     {hasOfficial
-                      ? <span className="by-wine-tag by-wine-tag--ok">{t('admin.images.officialSet')}</span>
-                      : <span className="by-wine-tag by-wine-tag--warn">{t('admin.images.noOfficial')}</span>}
+                      ? <span className="badge by-wine-tag by-wine-tag--ok">{t('admin.images.officialSet')}</span>
+                      : <span className="badge by-wine-tag by-wine-tag--warn">{t('admin.images.noOfficial')}</span>}
                   </div>
                 </div>
 
@@ -174,13 +174,13 @@ export default function AdminImagesByWine() {
                             onError={(e) => { e.target.style.display = 'none'; }}
                           />
                           {official && <span className="by-wine-star" title={t('admin.images.official')}><Icon icon={Star} size="md" fill="currentColor" /></span>}
-                          {dup && <span className="by-wine-dup-flag" title={t('admin.images.duplicateHint')}>{t('admin.images.duplicate')}</span>}
+                          {dup && <span className="badge by-wine-dup-flag" title={t('admin.images.duplicateHint')}>{t('admin.images.duplicate')}</span>}
                         </div>
 
                         <div className="by-wine-img-meta by-wine-img-meta--vintage">
                           {img.vintage ? (
                             img.vintageOfficial ? (
-                              <span className="by-wine-tag by-wine-tag--vintage" title={t('admin.images.vintagePhotoHint', { vintage: img.vintage })}>
+                              <span className="badge by-wine-tag by-wine-tag--vintage" title={t('admin.images.vintagePhotoHint', { vintage: img.vintage })}>
                                 <Icon icon={Star} size="sm" fill="currentColor" /> {t('admin.images.vintagePhoto', { vintage: img.vintage })}
                               </span>
                             ) : (
@@ -196,7 +196,7 @@ export default function AdminImagesByWine() {
                             {img.uploadedBy?.username || '—'}
                           </span>
                           {img.status === 'approved' ? (
-                            <span className={`vis-badge vis-${img.visibility}`}>
+                            <span className={`badge vis-badge vis-${img.visibility}`}>
                               {img.visibility === 'public'
                                 ? t('admin.images.visPublic')
                                 : t('admin.images.visUploaderOnly')}

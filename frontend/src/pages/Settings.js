@@ -556,7 +556,7 @@ function Settings() {
       <div className="card settings-card settings-plan-card">
         <h2 className="settings-section-title">{t('settings.plan.title')}</h2>
         <div className="settings-plan-row">
-          <span className={`settings-plan-badge settings-plan-badge--${planKey}`}>{planLabel}</span>
+          <span className={`badge settings-plan-badge settings-plan-badge--${planKey}`}>{planLabel}</span>
           <span className="settings-plan-desc">{planDescription(planKey, t)}</span>
         </div>
         <p className="settings-hint">

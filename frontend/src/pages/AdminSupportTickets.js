@@ -188,10 +188,10 @@ function AdminSupportTickets() {
               onKeyDown={e => e.key === 'Enter' && openTicket(ticket)}
             >
               <div className="admin-support-item-top">
-                <span className={`admin-support-badge ${CATEGORY_COLOR[ticket.category]}`}>
+                <span className={`badge admin-support-badge ${CATEGORY_COLOR[ticket.category]}`}>
                   {categoryLabel(ticket)}
                 </span>
-                <span className={`admin-support-badge status-${ticket.status}`}>
+                <span className={`badge admin-support-badge status-${ticket.status}`}>
                   {STATUS_LABELS[ticket.status]}
                 </span>
               </div>
@@ -220,10 +220,10 @@ function AdminSupportTickets() {
               <div className="admin-support-detail-header">
                 <h2>{selected.subject}</h2>
                 <div className="admin-support-detail-badges">
-                  <span className={`admin-support-badge ${CATEGORY_COLOR[selected.category]}`}>
+                  <span className={`badge admin-support-badge ${CATEGORY_COLOR[selected.category]}`}>
                     {categoryLabel(selected)}
                   </span>
-                  <span className={`admin-support-badge status-${selected.status}`}>
+                  <span className={`badge admin-support-badge status-${selected.status}`}>
                     {STATUS_LABELS[selected.status]}
                   </span>
                 </div>

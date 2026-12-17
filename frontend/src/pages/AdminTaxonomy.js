@@ -1008,8 +1008,8 @@ function AdminTaxonomy() {
         <span>
           {item.name}
           {item.country?.name && <em> — {item.country.name}</em>}
-          {item.classification && <span className="taxonomy-badge">{item.classification}</span>}
-          {item.prestigeLevel && <span className="taxonomy-badge taxonomy-badge--prestige">{item.prestigeLevel}</span>}
+          {item.classification && <span className="badge taxonomy-badge">{item.classification}</span>}
+          {item.prestigeLevel && <span className="badge taxonomy-badge taxonomy-badge--prestige">{item.prestigeLevel}</span>}
         </span>
       );
     }
@@ -1017,7 +1017,7 @@ function AdminTaxonomy() {
       return (
         <span>
           {item.name}
-          {item.color && <span className={`taxonomy-badge taxonomy-badge--color taxonomy-badge--${item.color.toLowerCase()}`}>{item.color}</span>}
+          {item.color && <span className={`badge taxonomy-badge taxonomy-badge--color taxonomy-badge--${item.color.toLowerCase()}`}>{item.color}</span>}
           {item.synonyms?.length > 0 && <em className="taxonomy-synonyms"> ({item.synonyms.join(', ')})</em>}
         </span>
       );
@@ -1027,7 +1027,7 @@ function AdminTaxonomy() {
         <span>
           {item.name}
           {item.region?.name && <em> — {item.region.name}</em>}
-          {item.country?.name && <span className="taxonomy-badge">{item.country.name}</span>}
+          {item.country?.name && <span className="badge taxonomy-badge">{item.country.name}</span>}
         </span>
       );
     }
@@ -1037,9 +1037,9 @@ function AdminTaxonomy() {
       return (
         <span>
           {item.name}
-          <span className="taxonomy-badge">{t(`admin.taxonomy.kind.${item.kind}`, item.kind)}</span>
+          <span className="badge taxonomy-badge">{t(`admin.taxonomy.kind.${item.kind}`, item.kind)}</span>
           {item.system && <em> — {item.system}</em>}
-          {countryName && <span className="taxonomy-badge">{countryName}</span>}
+          {countryName && <span className="badge taxonomy-badge">{countryName}</span>}
           {item.synonyms?.length > 0 && <em className="taxonomy-synonyms"> ({item.synonyms.join(', ')})</em>}
         </span>
       );
@@ -1050,11 +1050,11 @@ function AdminTaxonomy() {
       return (
         <span>
           {item.name}
-          <span className="taxonomy-badge">{t(`admin.taxonomy.scale.${item.scale}`, item.scale)}</span>
-          <span className="taxonomy-badge">{t(`admin.taxonomy.band.${item.band}`, item.band)}</span>
-          {item.regulated === false && <span className="taxonomy-badge">{t('admin.taxonomy.customary')}</span>}
+          <span className="badge taxonomy-badge">{t(`admin.taxonomy.scale.${item.scale}`, item.scale)}</span>
+          <span className="badge taxonomy-badge">{t(`admin.taxonomy.band.${item.band}`, item.band)}</span>
+          {item.regulated === false && <span className="badge taxonomy-badge">{t('admin.taxonomy.customary')}</span>}
           {item.system && <em> — {item.system}</em>}
-          {countryName && <span className="taxonomy-badge">{countryName}</span>}
+          {countryName && <span className="badge taxonomy-badge">{countryName}</span>}
           {item.synonyms?.length > 0 && <em className="taxonomy-synonyms"> ({item.synonyms.join(', ')})</em>}
         </span>
       );
@@ -1073,7 +1073,7 @@ function AdminTaxonomy() {
           {/* Says how much actually wants a decision, so the tab doesn't have
               to be scrolled to find out. Absent when the answer is none. */}
           {needsReviewCount > 0 && (
-            <span className="taxonomy-needs-review" title={t('admin.taxonomy.needsReviewTitle')}>
+            <span className="badge taxonomy-needs-review" title={t('admin.taxonomy.needsReviewTitle')}>
               {t('admin.taxonomy.needsReview', { count: needsReviewCount })}
             </span>
           )}
@@ -1161,7 +1161,7 @@ function AdminTaxonomy() {
                   {item.needsReview && (
                     <>
                       <span
-                        className="taxonomy-badge taxonomy-badge--pending"
+                        className="badge taxonomy-badge taxonomy-badge--pending"
                         title={t(activeTab === 'grapes' ? 'admin.taxonomy.pendingGrapeTitle'
                           : activeTab === 'classifications' || activeTab === 'sweetnessTerms' ? 'admin.taxonomy.pendingClassificationTitle'
                             : 'admin.taxonomy.pendingRegionTitle')}

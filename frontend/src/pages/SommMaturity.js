@@ -322,11 +322,11 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
         </div>
 
         <div className="somm-card-right">
-          <span className="somm-vintage-pill">{formatVintage(profile.vintage, t)}</span>
+          <span className="badge somm-vintage-pill">{formatVintage(profile.vintage, t)}</span>
           {phase ? (
             <span className={`badge maturity-badge maturity-badge--${phase.status}`}>{maturityBadgeText(phase, t)}</span>
           ) : (
-            <span className={`somm-status-pill ${profile.status}`}>
+            <span className={`badge somm-status-pill ${profile.status}`}>
               {profile.status === 'pending' ? t('somm.maturity.statusPending') : t('somm.maturity.statusReviewed')}
             </span>
           )}

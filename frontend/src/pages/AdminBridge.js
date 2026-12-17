@@ -36,9 +36,9 @@ function StatCard({ label, value, sublabel }) {
 }
 
 function KeyStatus({ k, t }) {
-  if (k.revokedAt) return <span className="admin-bridge-pill admin-bridge-pill--revoked">{t('adminBridge.statusRevoked')}</span>;
-  if (k.importWindow?.active) return <span className="admin-bridge-pill admin-bridge-pill--window">{t('adminBridge.statusWindow')}</span>;
-  return <span className="admin-bridge-pill admin-bridge-pill--active">{t('adminBridge.statusActive')}</span>;
+  if (k.revokedAt) return <span className="badge admin-bridge-pill admin-bridge-pill--revoked">{t('adminBridge.statusRevoked')}</span>;
+  if (k.importWindow?.active) return <span className="badge admin-bridge-pill admin-bridge-pill--window">{t('adminBridge.statusWindow')}</span>;
+  return <span className="badge admin-bridge-pill admin-bridge-pill--active">{t('adminBridge.statusActive')}</span>;
 }
 
 const KIND_KEY = {
@@ -187,7 +187,7 @@ function AdminBridge() {
                         <td>
                           <strong>{k.name}</strong>
                           {/* An app on the Registry API rather than a self-hosted install (models/BridgeKey kind). */}
-                          {k.kind === 'app' && <>{' '}<span className="admin-bridge-pill">{t('adminBridge.kindApp')}</span></>}
+                          {k.kind === 'app' && <>{' '}<span className="badge admin-bridge-pill">{t('adminBridge.kindApp')}</span></>}
                           <span className="admin-bridge-sub">
                             <code>{k.prefix}…</code>
                             {k.instanceHost ? ` · ${k.instanceHost}` : ''}

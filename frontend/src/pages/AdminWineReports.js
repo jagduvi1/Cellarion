@@ -121,10 +121,10 @@ function AdminWineReports() {
               onKeyDown={e => e.key === 'Enter' && openReport(report)}
             >
               <div className="awr-item-top">
-                <span className={`awr-badge reason-${report.reason}`}>
+                <span className={`badge awr-badge reason-${report.reason}`}>
                   {REASON_LABELS[report.reason]}
                 </span>
-                <span className={`awr-badge status-${report.status}`}>
+                <span className={`badge awr-badge status-${report.status}`}>
                   {STATUS_LABELS[report.status]}
                 </span>
               </div>
@@ -159,10 +159,10 @@ function AdminWineReports() {
                   {selected.wineDefinition?.producer ? ` — ${selected.wineDefinition.producer}` : ''}
                 </h2>
                 <div className="awr-detail-badges">
-                  <span className={`awr-badge reason-${selected.reason}`}>
+                  <span className={`badge awr-badge reason-${selected.reason}`}>
                     {REASON_LABELS[selected.reason]}
                   </span>
-                  <span className={`awr-badge status-${selected.status}`}>
+                  <span className={`badge awr-badge status-${selected.status}`}>
                     {STATUS_LABELS[selected.status]}
                   </span>
                 </div>
