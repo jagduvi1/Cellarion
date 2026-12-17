@@ -151,18 +151,21 @@
 }
 
 .rec-status--pending {
-  background: var(--color-warning-bg, #fff3cd);
-  color: var(--color-warning, #856404);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  border-color: var(--status-waiting-border);
 }
 
 .rec-status--seen {
-  background: var(--color-info-bg, #d1ecf1);
-  color: var(--color-info, #0c5460);
+  background: var(--status-active-bg);
+  color: var(--status-active-text);
+  border-color: var(--status-active-border);
 }
 
 .rec-status--added-to-wishlist {
-  background: var(--color-success-bg, #d4edda);
-  color: var(--color-success, #155724);
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
 }
 
 @media (max-width: 768px) {

@@ -66,6 +66,25 @@
   --color-info-bg: #EBF3FA;
   --color-info-border: #C0D8EE;
 
+  /* Status pills: one colour per meaning, on every page. Waiting on someone,
+     being worked on, done, rejected or failed, and neutral (draft, withdrawn,
+     dismissed). Every pair is at least 4.5:1. */
+  --status-waiting-bg: var(--color-warning-bg);
+  --status-waiting-text: #946800;
+  --status-waiting-border: var(--color-warning-border);
+  --status-active-bg: var(--color-info-bg);
+  --status-active-text: var(--color-info);
+  --status-active-border: var(--color-info-border);
+  --status-done-bg: var(--color-success-bg);
+  --status-done-text: var(--color-success);
+  --status-done-border: var(--color-success-border);
+  --status-failed-bg: var(--color-danger-bg);
+  --status-failed-text: #B23434;
+  --status-failed-border: var(--color-danger-border);
+  --status-neutral-bg: var(--color-surface-hover);
+  --status-neutral-text: var(--color-text-muted);
+  --status-neutral-border: var(--color-border);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
@@ -230,6 +249,22 @@
   --color-info: #7aade0;
   --color-info-bg: #14202d;
   --color-info-border: #1e3a5a;
+
+  --status-waiting-bg: var(--color-warning-bg);
+  --status-waiting-text: var(--color-warning);
+  --status-waiting-border: var(--color-warning-border);
+  --status-active-bg: var(--color-info-bg);
+  --status-active-text: var(--color-info);
+  --status-active-border: var(--color-info-border);
+  --status-done-bg: var(--color-success-bg);
+  --status-done-text: var(--color-success);
+  --status-done-border: var(--color-success-border);
+  --status-failed-bg: var(--color-danger-bg);
+  --status-failed-text: var(--color-danger);
+  --status-failed-border: var(--color-danger-border);
+  --status-neutral-bg: var(--color-surface-hover);
+  --status-neutral-text: #A8A29C;
+  --status-neutral-border: var(--color-border);
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);

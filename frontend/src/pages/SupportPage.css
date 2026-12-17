@@ -112,33 +112,39 @@
 }
 
 .support-badge.status-open {
-  background: var(--color-info-bg);
-  color: var(--color-info);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  border-color: var(--status-waiting-border);
 }
 
 .support-badge.status-in_progress {
-  background: var(--color-warning-bg);
-  color: var(--color-accent);
+  background: var(--status-active-bg);
+  color: var(--status-active-text);
+  border-color: var(--status-active-border);
 }
 
 .support-badge.status-closed {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
 }
 
 .support-badge.status-pending {
-  background: var(--color-info-bg);
-  color: var(--color-info);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  border-color: var(--status-waiting-border);
 }
 
 .support-badge.status-resolved {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
 }
 
 .support-badge.status-dismissed {
-  background: var(--color-surface-raised);
-  color: var(--color-text-muted);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border-color: var(--status-neutral-border);
 }
 
 .support-card-body {

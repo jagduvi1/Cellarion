@@ -149,9 +149,9 @@
   cursor: pointer;
 }
 
-.admin-support-badge.status-open { background: var(--color-info-bg); color: var(--color-info); }
-.admin-support-badge.status-in_progress { background: var(--color-warning-bg); color: var(--color-warning); }
-.admin-support-badge.status-closed { background: var(--color-success-bg); color: var(--color-success); }
+.admin-support-badge.status-open { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.admin-support-badge.status-in_progress { background: var(--status-active-bg); color: var(--status-active-text); border-color: var(--status-active-border); }
+.admin-support-badge.status-closed { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
 
 /* Pagination */
 .admin-support-pagination {

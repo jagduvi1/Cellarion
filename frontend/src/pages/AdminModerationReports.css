@@ -134,9 +134,9 @@
 
 .amr-badge.amr-badge-type { background: var(--color-surface-hover); color: var(--color-text-secondary); }
 
-.amr-badge.status-pending { background: var(--color-info-bg); color: var(--color-info); }
-.amr-badge.status-resolved { background: var(--color-success-bg); color: var(--color-success); }
-.amr-badge.status-dismissed { background: var(--color-surface-hover); color: var(--color-text-muted); }
+.amr-badge.status-pending { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.amr-badge.status-resolved { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
+.amr-badge.status-dismissed { background: var(--status-neutral-bg); color: var(--status-neutral-text); border-color: var(--status-neutral-border); }
 
 .amr-pagination {
   font: var(--text-ui);
