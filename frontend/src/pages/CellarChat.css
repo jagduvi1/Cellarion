@@ -211,11 +211,8 @@
 
 .cellar-chat__prompt-chip {
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border-color: var(--color-border);
   color: var(--color-text-muted);
-  padding: 0.4rem 0.75rem;
-  border-radius: 6px;
-  font: var(--text-meta);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s, color 0.15s;

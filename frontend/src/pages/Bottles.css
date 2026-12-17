@@ -12,18 +12,12 @@
 }
 
 .bottles-chip {
-  font: var(--text-ui);
-  display: inline-flex;
-  align-items: center;
   gap: 0.35rem;
   /* Theme tokens, like the cellar view's chips: a fixed light-beige text
      is unreadable on the light theme's pale fill. */
   background: var(--color-primary-light);
   color: var(--color-primary);
-  border: 1px solid var(--color-border);
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  line-height: 1.2;
+  border-color: var(--color-border);
 }
 
 .bottles-chip-remove {

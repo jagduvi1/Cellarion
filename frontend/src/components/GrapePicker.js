@@ -33,7 +33,7 @@ function GrapePicker({ grapes = [], selected = [], onChange, placeholder, noMatc
       {selectedGrapes.length > 0 && (
         <div className="gpw-selected">
           {selectedGrapes.map(g => (
-            <span key={g._id} className="gpw-chip">
+            <span key={g._id} className="chip gpw-chip">
               {g.name}
               <button
                 type="button"

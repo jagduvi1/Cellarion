@@ -211,7 +211,7 @@ function GrapeTokenInput({ options, value = [], onChange, max = 12, allowNew = f
     <div className="gti">
       <div className="gti-field" onClick={() => inputRef.current?.focus()}>
         {value.map((v, i) => (
-          <span key={`${v.name}-${i}`} className={`gti-chip${v.isNew ? ' gti-chip--new' : ''}`}>
+          <span key={`${v.name}-${i}`} className={`chip gti-chip${v.isNew ? ' gti-chip--new' : ''}`}>
             {v.name}
             {v.isNew && <em className="gti-chip-tag">{t('grapeInput.newTag', 'new')}</em>}
             <button

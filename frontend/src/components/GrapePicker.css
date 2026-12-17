@@ -18,14 +18,9 @@
 }
 
 .gpw-chip {
-  font: var(--text-ui);
-  display: inline-flex;
-  align-items: center;
   gap: 0.3rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 20px;
   background: var(--color-primary-light);
-  border: 1px solid var(--color-primary);
+  border-color: var(--color-primary);
   color: var(--color-primary);
 }
 

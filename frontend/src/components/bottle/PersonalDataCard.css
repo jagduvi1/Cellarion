@@ -46,12 +46,9 @@
 }
 
 .pd-chip {
-  border: 1px solid var(--color-input-border);
+  border-color: var(--color-input-border);
   background: var(--color-input-bg);
   color: var(--color-text);
-  border-radius: 999px;
-  padding: 0.3rem 0.85rem;
-  font: var(--text-meta);
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
 }

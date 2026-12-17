@@ -239,7 +239,7 @@ function Discussions() {
         <div className="discussions__filters">
           <div className="discussions__categories">
             <button
-              className={`discussions__cat-btn ${!category ? 'active' : ''}`}
+              className={`chip discussions__cat-btn ${!category ? 'active' : ''}`}
               onClick={() => setCategory('')}
             >
               {t('discussions.all')}

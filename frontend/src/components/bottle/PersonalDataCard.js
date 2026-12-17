@@ -717,7 +717,7 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
                             <button
                               key={k._id}
                               type="button"
-                              className={`pd-chip${selected ? ' pd-chip--selected' : ''}`}
+                              className={`chip pd-chip${selected ? ' pd-chip--selected' : ''}`}
                               onClick={() => setForm({ ...form, keyName: k.name, value: '' })}
                               title={k.type + (k.unit ? ` (${k.unit})` : '')}
                             >

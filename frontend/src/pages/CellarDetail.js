@@ -970,7 +970,7 @@ function CellarDetail() {
                 {activeChips.length > 0 && (
                   <div className="active-filters-row">
                     {activeChips.map((chip, i) => (
-                      <span key={`${chip.key}-${chip.value}-${i}`} className="active-filter-chip">
+                      <span key={`${chip.key}-${chip.value}-${i}`} className="chip active-filter-chip">
                         {chip.label}
                         <button
                           type="button"

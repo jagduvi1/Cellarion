@@ -455,14 +455,9 @@
 }
 
 .active-filter-chip {
-  display: inline-flex;
-  align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-primary);
-  font: var(--text-ui);
   white-space: nowrap;
 }
 

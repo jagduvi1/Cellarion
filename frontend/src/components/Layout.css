@@ -142,6 +142,19 @@
   font: var(--text-badge);
 }
 
+/* One shape for every chip (clickable or removable: filters, picks, prompts,
+   links to related pages). Like a badge, a chip's own class sets only its
+   colours and states. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  column-gap: 0.35em;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font: var(--text-ui);
+}
+
 /* The role, plan and unread badges sit after a name or a link. */
 .badge--admin,
 .badge--somm,

@@ -286,7 +286,7 @@ function Bottles() {
       {chips.length > 0 && (
         <div className="bottles-chips-row">
           {chips.map(([key, label]) => (
-            <span key={key} className="bottles-chip">
+            <span key={key} className="chip bottles-chip">
               {label}
               <button
                 type="button"
