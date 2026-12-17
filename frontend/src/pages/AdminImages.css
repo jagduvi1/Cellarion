@@ -353,9 +353,8 @@
   margin-bottom: 1rem;
 }
 
-.help-text {
-  font: var(--text-meta);
-  color: var(--color-text-muted);
+.admin-images-page .help-text {
+  margin-top: 0;
   margin-bottom: 0.75rem;
 }
 

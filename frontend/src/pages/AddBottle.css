@@ -263,13 +263,6 @@
   animation: spin 0.8s linear infinite;
 }
 
-.help-text {
-  font: var(--text-meta);
-  margin-top: 0.5rem;
-  color: var(--color-text-muted);
-}
-
-
 .wines-list {
   display: grid;
   gap: 0.5rem;
