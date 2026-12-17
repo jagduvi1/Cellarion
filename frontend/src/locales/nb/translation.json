@@ -5263,7 +5263,6 @@
     "receipt": {
       "title": "Skann en kvittering eller bestilling",
       "desc": "Har du kjøpt flere flasker? Ta bilder av kvitteringen, eller last opp et skjermbilde eller en PDF av bestillingen eller fakturaen. Vinene på den blir rader du sjekker nedenfor før noe blir lagt til. En lang kvittering kan du ta med opptil fem bilder, ovenfra og ned.",
-      "beta": "Beta",
       "privacy": "Kvitteringen sendes til KI-tjenesten vår, som leser av vinene. Så lenge kvitteringsskanning er i beta, tar vi også vare på kvitteringen og det som ble lest av den, i fem dager, slik at vi kan rette feil i avlesningen. Deretter slettes den automatisk. Navn, adresser og kortnumre på kvitteringen blir aldri kopiert til flaskene dine.",
       "choose": "Velg bilder eller PDF",
       "reading": "Leser kvitteringen …",

@@ -4914,7 +4914,6 @@
     "receipt": {
       "title": "Kassenbon oder Bestellung scannen",
       "desc": "Mehrere Flaschen gekauft? Fotografiere den Kassenbon oder lade einen Screenshot oder ein PDF der Bestellung oder Rechnung hoch. Die Weine darauf werden zu Zeilen, die du unten prüfst, bevor etwas hinzugefügt wird. Für einen langen Kassenbon sind bis zu fünf Fotos möglich, von oben nach unten.",
-      "beta": "Beta",
       "privacy": "Der Kassenbon wird an unseren KI-Dienst gesendet, um die Weine zu lesen. Solange das Scannen von Kassenbons in der Beta ist, bewahren wir den Kassenbon und das daraus Gelesene außerdem 5 Tage lang auf, damit wir Lesefehler beheben können. Danach wird er automatisch gelöscht. Namen, Adressen und Kartennummern auf dem Kassenbon werden nie in deine Flaschen übernommen.",
       "choose": "Fotos oder PDF auswählen",
       "reading": "Kassenbon wird gelesen…",

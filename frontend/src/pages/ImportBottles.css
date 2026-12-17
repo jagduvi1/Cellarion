@@ -279,14 +279,6 @@
   margin: 0 0 0.35rem;
 }
 
-/* Same look as the Settings page's beta badge. */
-.receipt-beta-badge {
-  margin-left: 0.5rem;
-  vertical-align: middle;
-  background: var(--color-primary);
-  color: #fff;
-}
-
 .receipt-scan-text .receipt-scan-privacy {
   font: var(--text-caption);
   margin: 0;

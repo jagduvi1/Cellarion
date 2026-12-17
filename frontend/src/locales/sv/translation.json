@@ -5324,7 +5324,6 @@
     "receipt": {
       "title": "Skanna ett kvitto eller en beställning",
       "desc": "Har du köpt flera flaskor? Fotografera kvittot, eller ladda upp en skärmbild eller PDF av beställningen eller fakturan. Vinerna på den blir rader som du kontrollerar nedan innan något läggs till. Ett långt kvitto kan tas på upp till fem foton, uppifrån och ned.",
-      "beta": "Beta",
       "privacy": "Kvittot skickas till vår AI-tjänst för att läsa av vinerna. Medan kvittoskanningen är i beta sparar vi också kvittot och det som lästes av från det i 5 dagar, så att vi kan rätta läsfel. Sedan raderas det automatiskt. Namn, adresser och kortnummer på kvittot kopieras aldrig till dina flaskor.",
       "choose": "Välj foton eller PDF",
       "reading": "Läser kvittot…",
