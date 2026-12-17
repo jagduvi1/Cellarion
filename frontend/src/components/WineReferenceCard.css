@@ -109,11 +109,6 @@
 }
 
 .wine-modal__type-badge {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 0.15rem 0.5rem;
-  border-radius: 4px;
   color: #fff;
   background: var(--color-text-secondary);
 }

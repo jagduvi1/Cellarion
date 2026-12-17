@@ -18,7 +18,7 @@ export default function CategoryBadge({ category, onClick }) {
 
   return (
     <Tag
-      className={`category-badge category-badge--${category}`}
+      className={`badge category-badge category-badge--${category}`}
       onClick={onClick}
       type={onClick ? 'button' : undefined}
     >

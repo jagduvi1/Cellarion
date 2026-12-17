@@ -46,14 +46,8 @@
    self-evident from layout (it's the top post); the pill exists only to
    match the visual rhythm with the category badge beside it. */
 .discussion-detail__op-pill {
-  font: var(--text-badge);
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
   background: var(--color-surface-hover);
   color: var(--color-text-muted);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  border-radius: var(--radius-full);
 }
 
 .discussion-detail__title-row {

@@ -74,7 +74,7 @@ export default function WineReferenceCard({ wine }) {
             <div className="wine-modal">
               <WineImage image={detail.image} alt={detail.name} className="wine-modal__image" wrapClass="wine-modal__image-wrap" full />
               <div className="wine-modal__header">
-                <span className={`wine-modal__type-badge ${swatchType(detail, '')}`}>
+                <span className={`badge wine-modal__type-badge ${swatchType(detail, '')}`}>
                   {wineTypeLabel(detail, t) || 'Wine'}
                 </span>
                 {hasRating && (

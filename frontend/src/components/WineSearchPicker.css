@@ -104,14 +104,9 @@
 }
 
 .wine-search-picker__option-type {
-  font: var(--text-label);
-  text-transform: uppercase;
-  padding: 0.1rem 0.35rem;
-  border-radius: 3px;
   flex-shrink: 0;
   color: #fff;
   background: var(--color-text-secondary);
-  letter-spacing: 0.06em;
 }
 
 .wine-search-picker__option-type.red       { background: #c0392b; }
