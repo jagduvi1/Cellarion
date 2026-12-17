@@ -163,7 +163,7 @@ function WineLists() {
               <div className="wine-list-card-body">
                 <h3>{list.name}</h3>
                 <div className="wine-list-meta">
-                  <span className={`status-badge ${list.isPublished ? 'published' : 'draft'}`}>
+                  <span className={`badge status-badge ${list.isPublished ? 'published' : 'draft'}`}>
                     {list.isPublished ? t('wineLists.published') : t('wineLists.draft')}
                   </span>
                   <span className="text-muted-sm">

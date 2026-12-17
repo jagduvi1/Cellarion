@@ -8,6 +8,7 @@ import AdminImagesByWine from './AdminImagesByWine';
 import ContributionReviewSwitch from '../components/ContributionReviewSwitch';
 import './AdminImages.css';
 import { formatDate, formatDateTime } from '../utils/appLocale';
+import { IMAGE_STATUS_KEYS, statusLabel } from '../utils/statusLabels';
 
 function AdminImages() {
   const { t } = useTranslation();
@@ -256,9 +257,9 @@ function AdminImages() {
                         <span className="image-item-wine">
                           {effectiveWine(img)?.name || t('admin.images.noWineLinked')}
                         </span>
-                        <span className={`status-badge status-${img.status}`}>{img.status}</span>
+                        <span className={`badge status-badge status-${img.status}`}>{statusLabel(IMAGE_STATUS_KEYS, img.status, t)}</span>
                         {img.status === 'approved' && img.visibility === 'private' && (
-                          <span className="status-badge status-private">{t('admin.images.private', 'private')}</span>
+                          <span className="badge status-badge status-private">{t('admin.images.private', 'private')}</span>
                         )}
                       </div>
                       <div className="image-item-meta">
@@ -326,7 +327,7 @@ function AdminImages() {
                 </div>
 
                 <div className="image-meta">
-                  <p><strong>{t('admin.images.statusLabel')}</strong> <span className={`status-badge status-${selected.status}`}>{selected.status}</span></p>
+                  <p><strong>{t('admin.images.statusLabel')}</strong> <span className={`badge status-badge status-${selected.status}`}>{statusLabel(IMAGE_STATUS_KEYS, selected.status, t)}</span></p>
                   <p><strong>{t('admin.images.uploadedBy')}</strong> {selected.uploadedBy?.username}</p>
                   <p><strong>{t('admin.images.dateLabel')}</strong> {formatDateTime(selected.createdAt)}</p>
                   {selectedWine && (

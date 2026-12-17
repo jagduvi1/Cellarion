@@ -150,12 +150,6 @@
   margin-top: 0.5rem;
 }
 
-.rec-status {
-  font: var(--text-badge);
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-}
-
 .rec-status--pending {
   background: var(--color-warning-bg, #fff3cd);
   color: var(--color-warning, #856404);

@@ -215,7 +215,7 @@ export default function Recommendations() {
 
               {tab === 'sent' && (
                 <div className="rec-card__status">
-                  <span className={`rec-status rec-status--${rec.status}`}>
+                  <span className={`badge rec-status rec-status--${rec.status}`}>
                     {rec.status === 'pending' ? t('recommendations.statusPending') : rec.status === 'seen' ? t('recommendations.statusSeen') : t('recommendations.statusAddedToWishlist')}
                   </span>
                 </div>

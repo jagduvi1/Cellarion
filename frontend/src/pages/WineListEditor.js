@@ -814,7 +814,7 @@ function WineListEditor() {
                     />
                     <span className="wle-bottle-info">
                       <strong>{wine.name || 'Unknown'}</strong> {renderVintageSize(item.vintage, item.bottleSize)}
-                      <span className={`wle-stock-badge ${item.stock === 0 ? 'out' : ''}`}>
+                      <span className={`badge wle-stock-badge ${item.stock === 0 ? 'out' : ''}`}>
                         {item.stock === 0 ? t('wineLists.outOfStock') : `× ${item.stock}`}
                       </span>
                       <span className="text-muted-sm">
@@ -1208,7 +1208,7 @@ function WineListEditor() {
       {activeTab === 'share' && (
         <div className="wle-section">
           <div className="wle-share-status">
-            <span className={`status-badge ${wineList.isPublished ? 'published' : 'draft'}`}>
+            <span className={`badge status-badge ${wineList.isPublished ? 'published' : 'draft'}`}>
               {wineList.isPublished ? t('wineLists.published') : t('wineLists.draft')}
             </span>
           </div>

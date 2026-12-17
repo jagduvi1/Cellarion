@@ -276,15 +276,9 @@
 }
 
 .request-type-badge {
-  font: var(--text-badge);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.12);
-  border: 1px solid rgba(154, 148, 132, 0.25);
-  border-radius: var(--radius-sm);
-  padding: 0.1rem 0.5rem;
+  border-color: rgba(154, 148, 132, 0.25);
   white-space: nowrap;
   vertical-align: middle;
 }

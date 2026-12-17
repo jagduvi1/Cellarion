@@ -281,14 +281,8 @@
 
 /* Same look as the Settings page's beta badge. */
 .receipt-beta-badge {
-  font: var(--text-label);
-  display: inline-block;
   margin-left: 0.5rem;
   vertical-align: middle;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
   background: var(--color-primary);
   color: #fff;
 }
@@ -542,15 +536,6 @@
 .col-actions { min-width: 150px; }
 
 /* Status badges */
-.status-badge {
-  font: var(--text-label);
-  display: inline-block;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .status-badge.status-exact {
   background: var(--color-success-bg);
   color: var(--color-success);
@@ -646,14 +631,11 @@
 }
 
 .match-info .match-ai-badge {
+  /* .match-info span would set the meta font. */
   font: var(--text-badge);
-  display: inline-block;
   background: var(--color-info-bg);
   color: var(--color-info);
-  letter-spacing: 0.04em;
-  padding: 1px 5px;
-  border-radius: 3px;
-  border: 1px solid var(--color-info);
+  border-color: var(--color-info);
 }
 
 .match-skipped {
@@ -1438,14 +1420,8 @@
 }
 
 .rack-config-existing-badge {
-  font: var(--text-label);
-  display: inline-block;
   background: var(--color-info, #5a7fa3);
   color: white;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* CellarTracker Location/Bin auto-map: detected pattern + placement counts */

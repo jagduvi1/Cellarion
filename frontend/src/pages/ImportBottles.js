@@ -1342,7 +1342,7 @@ function ImportBottles() {
         <div className="receipt-scan-text">
           <h3>
             {t('importBottles.receipt.title')}
-            <span className="receipt-beta-badge">{t('importBottles.receipt.beta', 'Beta')}</span>
+            <span className="badge receipt-beta-badge">{t('importBottles.receipt.beta', 'Beta')}</span>
           </h3>
           <p>{t('importBottles.receipt.desc')}</p>
           <p className="receipt-scan-privacy">{t('importBottles.receipt.privacy')}</p>
@@ -1499,7 +1499,7 @@ function ImportBottles() {
                   <div key={name} className="rack-config-card rack-config-existing">
                     <div className="rack-config-card-head">
                       <strong>{name}</strong>
-                      <span className="rack-config-existing-badge">{t('importBottles.rack.alreadyExists')}</span>
+                      <span className="badge rack-config-existing-badge">{t('importBottles.rack.alreadyExists')}</span>
                       <span className="rack-config-meta">
                         {t('importBottles.rack.bottleCount', { count: info.count })}
                         {info.maxPosition > 0 && t(detectedFormat === 'oeno-export' ? 'importBottles.rack.highestShelf' : 'importBottles.rack.highestCell', { n: info.maxPosition })}
@@ -2087,7 +2087,7 @@ function ImportBottles() {
                     className={`review-row ${isSkipped ? 'row-skipped' : ''} ${isRequested ? 'row-requested' : ''} ${STATUS_CLASSES[r.status]}`}
                   >
                     <td className="col-status">
-                      <span className={`status-badge ${STATUS_CLASSES[r.status]}`}>
+                      <span className={`badge status-badge ${STATUS_CLASSES[r.status]}`}>
                         {isSkipped ? t('importBottles.status.skipped') : isRequested ? t('importBottles.status.requested') : t(STATUS_LABEL_KEYS[r.status])}
                       </span>
                     </td>
@@ -2143,10 +2143,10 @@ function ImportBottles() {
                             {selectedWine.region ? ` · ${selectedWine.region}` : ''}
                           </span>
                           {r.status === 'ai_match' && (
-                            <span className="match-ai-badge">{t('importBottles.review.autoBadge')}</span>
+                            <span className="badge match-ai-badge">{t('importBottles.review.autoBadge')}</span>
                           )}
                           {selectedWine.willCreate && (
-                            <span className="match-ai-badge">{t('importBottles.review.willCreateBadge')}</span>
+                            <span className="badge match-ai-badge">{t('importBottles.review.willCreateBadge')}</span>
                           )}
                           {selectedWine.score != null && r.status !== 'ai_match' && (
                             <span className="match-score">{t('importBottles.review.matchScore', { score: Math.round(selectedWine.score * 100) })}</span>

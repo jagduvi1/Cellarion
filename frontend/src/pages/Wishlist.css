@@ -249,11 +249,6 @@
 /* ── Priority badge ── */
 .wishlist-priority-badge {
   flex-shrink: 0;
-  padding: 0.1rem 0.45rem;
-  border-radius: 10px;
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .priority-high {

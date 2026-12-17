@@ -9,6 +9,7 @@ import Icon from '../components/Icon';
 import { Plus, Info } from 'lucide-react';
 import { formatDate } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
+import { REQUEST_STATUS_KEYS, statusLabel } from '../utils/statusLabels';
 
 // Links a request may carry: the required source plus two more — a
 // winery page and a review give the reviewer different evidence. The same
@@ -346,11 +347,11 @@ function WineRequests() {
                 <div className="request-title-row">
                   <h3>{request.wineName}</h3>
                   {request.requestType === 'grape_suggestion' && (
-                    <span className="request-type-badge">{t('wineRequests.grapeSuggestion', 'Grape suggestion')}</span>
+                    <span className="badge request-type-badge">{t('wineRequests.grapeSuggestion', 'Grape suggestion')}</span>
                   )}
                 </div>
-                <span className={`status-badge status-${request.status}`}>
-                  {request.status}
+                <span className={`badge status-badge status-${request.status}`}>
+                  {statusLabel(REQUEST_STATUS_KEYS, request.status, t)}
                 </span>
               </div>
               {request.requestType === 'grape_suggestion' ? (
