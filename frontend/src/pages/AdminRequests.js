@@ -15,6 +15,7 @@ import './AdminRequests.css';
 import Icon from '../components/Icon';
 import { Sparkles } from 'lucide-react';
 import { formatDate } from '../utils/appLocale';
+import { REQUEST_STATUS_KEYS, statusLabel } from '../utils/statusLabels';
 
 // What a request's hints may hold, in the order they are shown.
 const HINT_KEYS = ['country', 'region', 'appellation', 'type', 'classification', 'colour', 'sweetness', 'lwin'];
@@ -472,7 +473,7 @@ function AdminRequests() {
                 >
                   <div className="request-item-header">
                     <strong>{req.wineName}</strong>
-                    <span className={`status-badge status-${req.status}`}>{req.status}</span>
+                    <span className={`badge status-badge status-${req.status}`}>{statusLabel(REQUEST_STATUS_KEYS, req.status, t)}</span>
                   </div>
                   {req.producer && (
                     <div className="request-item-producer">{req.producer}</div>
@@ -519,7 +520,7 @@ function AdminRequests() {
                 <h2>
                   {selected.wineName}
                   {selected.requestType === 'grape_suggestion' && (
-                    <span className="request-type-badge" style={{ marginLeft: '0.6rem', fontSize: '0.7rem' }}>
+                    <span className="badge request-type-badge" style={{ marginLeft: '0.6rem' }}>
                       {t('admin.requests.typeGrapeSuggestion', 'Grape suggestion')}
                     </span>
                   )}

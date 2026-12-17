@@ -7,6 +7,7 @@ import Icon from '../components/Icon';
 import { Star } from 'lucide-react';
 import { API_URL } from '../api/apiConstants';
 import { wineTypeLabel } from '../utils/wineColour';
+import { IMAGE_STATUS_KEYS, statusLabel } from '../utils/statusLabels';
 
 const LIMIT = 12;
 
@@ -202,7 +203,7 @@ export default function AdminImagesByWine() {
                                 : t('admin.images.visUploaderOnly')}
                             </span>
                           ) : (
-                            <span className={`status-badge status-${img.status}`}>{img.status}</span>
+                            <span className={`badge status-badge status-${img.status}`}>{statusLabel(IMAGE_STATUS_KEYS, img.status, t)}</span>
                           )}
                         </div>
 

@@ -545,7 +545,7 @@ function AddToWishlist() {
     <div key={`registry-${item.registryId}`} className="wine-row registry-wine-row" onClick={() => handleAdoptRegistry(item)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleAdoptRegistry(item); } }}>
       <WineImage image={item.image} alt={item.name} className="wine-row-image" wrapClass="wine-row-img-wrap" wineType={swatchType(item)} placeholder="wine-row-placeholder" />
       <div className="wine-info">
-        <h3>{item.name} <span className="registry-badge">{t('addToWishlist.registryBadge', 'shared registry')}</span></h3>
+        <h3>{item.name} <span className="badge registry-badge">{t('addToWishlist.registryBadge', 'shared registry')}</span></h3>
         <p className="producer">{item.producer}</p>
         <div className="wine-meta">
           {item.country && <span className="wine-meta-place">{item.country}</span>}

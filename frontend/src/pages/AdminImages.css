@@ -273,15 +273,6 @@
 }
 
 /* Status badges */
-.status-badge {
-  font: var(--text-badge);
-  display: inline-block;
-  padding: 0.2rem 0.6rem;
-  border-radius: 12px;
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
 .status-uploaded   { background: var(--color-warning-bg); color: var(--color-accent); }
 .status-processing { background: var(--color-info-bg); color: var(--color-info); }
 .status-processed  { background: #142d2a; color: #5ae0d8; }

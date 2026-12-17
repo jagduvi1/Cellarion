@@ -70,14 +70,9 @@
 }
 
 .request-type-badge {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.12);
-  border: 1px solid rgba(154, 148, 132, 0.25);
-  border-radius: var(--radius-sm);
-  padding: 0.1rem 0.5rem;
+  border-color: rgba(154, 148, 132, 0.25);
   white-space: nowrap;
 }
 
@@ -85,13 +80,6 @@
   font: var(--text-meta);
   color: var(--color-text-muted);
   margin: 0 0 0.5rem 0;
-}
-
-.status-badge {
-  padding: 0.25rem 0.75rem;
-  border-radius: 12px;
-  font: var(--text-badge);
-  text-transform: uppercase;
 }
 
 .status-pending  { background: var(--color-warning-bg); color: var(--color-accent); }
