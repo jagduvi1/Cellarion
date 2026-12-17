@@ -7,7 +7,7 @@ const { z } = require('zod');
 const WineDefinition = require('../../models/WineDefinition');
 const { registerTool } = require('../registry');
 const { isValidId } = require('../../utils/validation');
-const { ok, fail, wineSummary, hasContent, objectId, classificationsOut, proposalFieldName } = require('../toolUtil');
+const { ok, fail, wineSummary, hasContent, objectId, classificationsOut, proposalFieldName, sharedRegistryWineOut, SHARED_REGISTRY_NOTE } = require('../toolUtil');
 const { logAction } = require('../actionLedger');
 const { siteBaseUrl } = require('../../utils/siteUrl');
 const { decorateGrapes } = require('../../utils/grapeDisplay');
@@ -17,6 +17,8 @@ const { gateMcpRead, CAP_MESSAGE } = require('../../services/registryReadTracker
 const { absoluteImageUrl, isInlineImage } = require('../../services/photoState');
 const { findOwnHiddenWineIds, isOwnHiddenWine } = require('../../services/ownHiddenWines');
 const { readSweetnessCategories } = require('../../services/sweetnessCategory');
+const registryBridge = require('../../services/registryBridge');
+const { logger } = require('../../services/audit');
 
 // A caller's own quarantined drink (services/ownHiddenWines): not in the
 // shared registry, so it says so wherever it is returned.
@@ -53,7 +55,9 @@ registerTool({
     'grape. Returns up to 10 matches. Call to identify a wine the user mentions, before recommending, or to check ' +
     'whether a wine exists in the registry. This searches ALL known wines — use search_bottles for what the user owns. ' +
     'A signed-in user\'s own drinks that are not wine (beer, cider, soft drinks — hidden from the shared registry) are ' +
-    'listed first with only_in_your_cellar: true, so they can add more of them.',
+    'listed first with only_in_your_cellar: true, so they can add more of them. On a self-hosted install connected to ' +
+    'the shared registry, the registry\'s wines this install does not hold yet follow, with not_on_this_install: true ' +
+    'and a registry_id: copy_registry_wine copies one in and gives its wine_id.',
   // 'public': registry data is public-site content (every wine has a public
   // URL) — served to ANY authenticated token and to the anonymous
   // /api/mcp/public surface.
@@ -105,8 +109,21 @@ registerTool({
         community_rating: w.communityRating?.reviewCount ? w.communityRating : null,
       })),
     ];
+    // Self-hosted with the Registry Bridge: the shared registry's wines this
+    // install does not hold yet, as the app's add-bottle search lists them
+    // (GET /api/wines registryWines). Signed-in callers only: each search
+    // spends one unit of this install's bridge quota.
+    let shared = [];
+    if (ctx?.user && !ctx.anonymous && registryBridge.isEnabled()) {
+      shared = await registryBridge.registrySearch(args.query).catch((err) => {
+        logger.warn({ err }, '[mcp] search_registry: the shared registry search failed');
+        return [];
+      });
+      data.push(...shared.map((w) => ({ ...sharedRegistryWineOut(w), note: SHARED_REGISTRY_NOTE })));
+    }
     const ownPart = ownHidden.length ? ` + ${ownHidden.length} of the user's own drink(s) not in the registry` : '';
-    return ok(`${wines.length} registry match(es) (max ${REGISTRY_LIMIT})${ownPart}`, data);
+    const sharedPart = shared.length ? ` + ${shared.length} from the shared registry, not on this install yet` : '';
+    return ok(`${wines.length} registry match(es) (max ${REGISTRY_LIMIT})${ownPart}${sharedPart}`, data);
   },
 });
 

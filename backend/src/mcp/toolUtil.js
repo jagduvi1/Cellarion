@@ -301,7 +301,29 @@ function wallText(place) {
   return `box ${place.box}, ${place.section ? `${place.section} pile, ` : ''}${place.slot} from the bottom`;
 }
 
+// A shared-registry wine this SELF-HOSTED install does not hold yet (Registry
+// Bridge: services/registryBridge.registrySearch). It has no wine_id until
+// copy_registry_wine copies it in. Read by search_registry and resolve_wine.
+const SHARED_REGISTRY_NOTE = 'In the shared registry but not on this install yet: copy_registry_wine with this '
+  + 'registry_id copies it in (tasting profile and drink windows included) and returns the wine_id to use.';
+function sharedRegistryWineOut(w) {
+  return {
+    registry_id: w.registryId,
+    name: w.name,
+    producer: w.producer || null,
+    appellation: w.appellation || null,
+    region: w.region || null,
+    country: w.country || null,
+    type: w.type || null,
+    colour: w.colour || null,
+    grapes: Array.isArray(w.grapes) ? w.grapes : [],
+    not_on_this_install: true,
+  };
+}
+
 module.exports = {
+  SHARED_REGISTRY_NOTE,
+  sharedRegistryWineOut,
   wallSpot,
   wallText,
   classificationsOut,

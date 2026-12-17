@@ -569,6 +569,26 @@ async function registrySearch(q, { limit = 10 } = {}) {
   return found.filter((w) => !heldIds.has(w.id)).slice(0, limit).map((w) => ({ ...w, registryId: w.id, source: 'registry' }));
 }
 
+/**
+ * Shared-registry wines to offer beside what a read label matched here: the
+ * label scans (POST /api/wines/scan-label, /scan-label-back) and MCP
+ * resolve_wine. Searched only when the bridge is on and the local match is
+ * missing or is not a registry copy, so a scan spends at most one search.
+ * Returns up to `limit` identities shaped like registrySearch's; never throws.
+ */
+async function registryAlternatives({ name, producer } = {}, localWine = null, { limit = 5 } = {}) {
+  if (!isEnabled()) return [];
+  if (localWine && localWine.registryId) return [];
+  const q = [producer, name].map((s) => String(s || '').trim()).filter(Boolean).join(' ');
+  if (q.length < 2) return [];
+  try {
+    return await registrySearch(q, { limit });
+  } catch (err) {
+    require('./audit').logger.warn({ err }, '[bridge] registry search for a read label failed');
+    return [];
+  }
+}
+
 /** One changed wine → the local copy, keeping local identity edits. */
 async function applyRegistryUpdate(local, w) {
   const wine = await withStyle(WineDefinition.findById(local._id));
@@ -904,7 +924,7 @@ async function status() {
 function _reset() { lastRefresh = null; }
 
 module.exports = {
-  isEnabled, adoptWine, registrySearch, refreshHeld, forwardCorrection, forwardValueFor, forwardRequest, status,
+  isEnabled, adoptWine, registrySearch, registryAlternatives, refreshHeld, forwardCorrection, forwardValueFor, forwardRequest, status,
   forwardAndTrackRequest, syncForwardedRequests, linkContributedWine, encodeRequestImage,
   refreshMode, setRefreshMode, REGISTRY_NOTE, _reset,
 };

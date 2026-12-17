@@ -625,7 +625,12 @@ router.post('/scan-label', requireAuth, aiBurstLimiter, asyncHandler(async (req,
     // (tryDebitAi refuses them above), so no throwaway account writes files.
     const scanImage = await persistLabelScan({ buffer: safeBuffer, userId: req.user.id, side: 'front' });
 
-    res.json({ extracted, match: scanMatchPayload(match, req.user.roles), labelImage, scanImageId: scanImage ? String(scanImage._id) : null });
+    // Self-hosted with the Registry Bridge: the shared registry's wines for
+    // this label, when nothing here that is a registry copy matched it. The
+    // member picks one (POST /api/bridge/adopt); none is ever taken silently.
+    const registryWines = await registryBridge.registryAlternatives(extracted, match?.wine);
+
+    res.json({ extracted, match: scanMatchPayload(match, req.user.roles), registryWines, labelImage, scanImageId: scanImage ? String(scanImage._id) : null });
   } catch (err) {
     console.error('Label scan match error:', err.message);
     res.status(500).json({ error: 'Label scan failed' });
@@ -781,12 +786,15 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
 
     // side:'back' so a curator shown two frames is told which is which.
     const backScan = await persistLabelScan({ buffer: safeBack, userId: req.user.id, side: 'back' });
+    // The shared registry's wines for the merged identity, as the front scan.
+    const registryWines = await registryBridge.registryAlternatives(merged, match?.wine);
 
     res.json({
       merged,
       conflicts,
       filled,
       match: scanMatchPayload(match, req.user.roles),
+      registryWines,
       backScanImageId: backScan ? String(backScan._id) : null,
       // Echoed, not re-derived: the client threads both ids into the commit,
       // and this keeps the two halves of that payload coming from one response.

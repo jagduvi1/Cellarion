@@ -295,6 +295,47 @@ describe('registrySearch', () => {
   });
 });
 
+// A label scan (and MCP resolve_wine) on a self-hosted install offers the
+// shared registry's wines only when nothing here that is a registry copy
+// matched the label, so a scan spends at most one bridge search.
+describe('registryAlternatives', () => {
+  beforeEach(() => {
+    client.isEnabled.mockReturnValue(true);
+    client.search.mockReset();
+    WineDefinition.find.mockReturnValue({ select: () => ({ lean: () => Promise.resolve([]) }) });
+  });
+
+  test('no local match: one search on producer + name, registry rows back', async () => {
+    client.search.mockResolvedValue([{ id: RID, name: 'Salmos', producer: 'Torres' }]);
+    const rows = await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, null);
+    expect(client.search).toHaveBeenCalledTimes(1);
+    expect(client.search).toHaveBeenCalledWith('Torres Salmos');
+    expect(rows).toEqual([{ id: RID, name: 'Salmos', producer: 'Torres', registryId: RID, source: 'registry' }]);
+  });
+
+  test('a local match that is not a registry copy still gets the registry offer', async () => {
+    client.search.mockResolvedValue([{ id: RID, name: 'Salmos' }]);
+    const rows = await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, { _id: 'w1', registryId: null });
+    expect(rows).toHaveLength(1);
+  });
+
+  test('a local registry copy matched, the bridge off, or nothing readable: no search at all', async () => {
+    expect(await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, { _id: 'w1', registryId: RID })).toEqual([]);
+    expect(await bridge.registryAlternatives({ name: '', producer: ' ' }, null)).toEqual([]);
+    client.isEnabled.mockReturnValue(false);
+    expect(await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, null)).toEqual([]);
+    expect(client.search).not.toHaveBeenCalled();
+  });
+
+  test('a half-read label (name only) is still searched; a failing search answers []', async () => {
+    client.search.mockResolvedValue([{ id: RID, name: 'Salmos' }]);
+    await bridge.registryAlternatives({ name: 'Salmos' }, null);
+    expect(client.search).toHaveBeenCalledWith('Salmos');
+    client.search.mockRejectedValue(new Error('boom'));
+    expect(await bridge.registryAlternatives({ name: 'Salmos', producer: 'Torres' }, null)).toEqual([]);
+  });
+});
+
 describe('refreshHeld', () => {
   test('one change check for the held ids, changed copies re-fetched, removed ones marked', async () => {
     const held = [

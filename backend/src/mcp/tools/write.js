@@ -31,9 +31,11 @@ const { parseCurrency } = require('../../config/currencies');
 const { isSafeUrl } = require('../../utils/sanitize');
 const { normalizeBarcode } = require('../../utils/barcode');
 const { lookupBarcode } = require('../../services/barcodeLookup');
+const registryBridge = require('../../services/registryBridge');
+const { adoptRegistryWine } = require('../../services/registryAdoptOps');
 const {
   ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
-  resolveCellarAccess, resolveBottleAccess, wineSummary, FIELD_DESCRIPTIONS,
+  resolveCellarAccess, resolveBottleAccess, wineSummary, FIELD_DESCRIPTIONS, sharedRegistryWineOut,
 } = require('../toolUtil');
 const { logAction, replay, releaseClaim } = require('../actionLedger');
 
@@ -73,7 +75,9 @@ registerTool({
     'With barcode (the bottle\'s retail barcode), the registry\'s barcode lookup answers first — the same one the ' +
     'app\'s camera uses — and a known code returns the wine with matched_by "barcode"; name and producer are then ' +
     'optional, and are only matched when the code is not known yet. Pass the same barcode to add_bottle so the next ' +
-    'person who scans it finds the wine.',
+    'person who scans it finds the wine. On a self-hosted install connected to the shared registry, shared_registry ' +
+    'lists the registry\'s wines for this name when nothing here that is a registry copy matched: if one IS the wine, ' +
+    'copy_registry_wine gives its wine_id — prefer that to new_wine.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
@@ -128,6 +132,13 @@ registerTool({
       ctx.user.id,
       { matchOnly: true }
     );
+    // Self-hosted with the Registry Bridge: the shared registry's wines for
+    // this name when nothing here that is a registry copy matched — the twin
+    // of the app's label scan (POST /api/wines/scan-label registryWines).
+    const shared = (await registryBridge.registryAlternatives(args, result.wine)).map(sharedRegistryWineOut);
+    const sharedPart = shared.length ? { shared_registry: shared } : {};
+    const sharedGuidance = ' If a shared_registry wine IS this wine, call copy_registry_wine with its registry_id and use '
+      + 'the wine_id it returns instead.';
     // decorateGrapes: matched/candidate wines show the regionally correct
     // grape label for their own place ("Tinta Roriz" on a Douro Port) — the
     // registry keeps referencing the canonical Grape doc.
@@ -135,20 +146,58 @@ registerTool({
       return ok(`Matched existing registry wine: ${result.wine.name}`, {
         matched: { ...wineSummary(decorateGrapes(result.wine), { termLoaded: true }) },
         ...(barcodeNote ? { barcode: barcodeNote } : {}),
-        guidance: 'Use this wine_id in add_bottle. Do not create a new wine.',
+        ...sharedPart,
+        guidance: shared.length
+          ? 'This wine here is not linked to the shared registry. Use this wine_id in add_bottle, unless a shared_registry '
+            + 'wine is the same wine: copy_registry_wine then links this one to it (same identity) or copies it in.'
+          : 'Use this wine_id in add_bottle. Do not create a new wine.',
       });
     }
     if (result.candidates?.length) {
       return ok(`${result.candidates.length} close candidate(s) — none certain`, {
         candidates: result.candidates.map((c) => ({ ...wineSummary(decorateGrapes(c.wine), { termLoaded: true }), score: c.score })),
         ...(barcodeNote ? { barcode: barcodeNote } : {}),
-        guidance: 'If one of these IS the wine, use its wine_id in add_bottle. Only if none match, call add_bottle with new_wine and confirm_new_wine:true.',
+        ...sharedPart,
+        guidance: 'If one of these IS the wine, use its wine_id in add_bottle.' + (shared.length ? sharedGuidance : '')
+          + ' Only if none match, call add_bottle with new_wine and confirm_new_wine:true.',
       });
     }
-    return ok('No registry match', {
+    return ok(shared.length ? `No match on this install; ${shared.length} in the shared registry` : 'No registry match', {
       no_match: true,
       ...(barcodeNote ? { barcode: barcodeNote } : {}),
-      guidance: 'Confirm name/producer/country with the user, then call add_bottle with new_wine. Keep the producer OUT of the name field.',
+      ...sharedPart,
+      guidance: (shared.length ? `${sharedGuidance.trim()} If none is, then: ` : '')
+        + 'Confirm name/producer/country with the user, then call add_bottle with new_wine. Keep the producer OUT of the name field.',
+    });
+  },
+});
+
+registerTool({
+  name: 'copy_registry_wine',
+  title: 'Copy a shared-registry wine into this install',
+  description:
+    'Self-hosted installs connected to the shared registry (Registry Bridge) only. Copies one wine from the shared ' +
+    'registry into this install, with its tasting profile and drink windows, and returns its wine_id for add_bottle, ' +
+    'add_to_wishlist and the other wine tools. Take the registry_id from search_registry (not_on_this_install) or ' +
+    'resolve_wine (shared_registry). A wine already copied returns the same wine_id; a wine typed here earlier with the ' +
+    'same identity is linked to the registry wine, not duplicated. Confirm the wine with the user first. The same step ' +
+    'as picking a shared-registry wine in the app\'s add-bottle search.',
+  scope: 'write',
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  inputSchema: {
+    registry_id: z.string().regex(/^[a-f0-9]{24}$/i).describe('registry_id from search_registry or resolve_wine'),
+  },
+  handler: async (args, ctx) => {
+    // One body with POST /api/bridge/adopt (services/registryAdoptOps).
+    const r = await adoptRegistryWine({ req: ctx.req, via: 'mcp' }, args.registry_id);
+    if (!r.ok) {
+      const code = { invalid: 'invalid_input', not_found: 'not_found', disabled: 'not_found', conflict: 'conflict' }[r.code] || 'unavailable';
+      return fail(code, r.message);
+    }
+    return ok(r.created ? `Copied into this install: ${r.wine.name}` : `Already on this install: ${r.wine.name}`, {
+      ...wineSummary(decorateGrapes(r.wine)),
+      created: r.created,
+      guidance: 'Use this wine_id in add_bottle (or add_to_wishlist).',
     });
   },
 });
