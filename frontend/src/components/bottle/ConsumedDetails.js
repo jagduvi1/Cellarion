@@ -9,10 +9,12 @@ import RatingInput from '../RatingInput';
 import { CONSUMED_LABEL_KEYS } from '../BottleJourney';
 import { formatDate } from '../../utils/appLocale';
 import NotWineAction from './NotWineAction';
+import { Coins, Gift, Package, Wine } from 'lucide-react';
+import Icon from '../Icon';
 
 const ReviewForm = lazy(() => import('../ReviewForm'));
 
-const CONSUMED_REASON_ICONS = { drank: '\u{1F377}', gifted: '\u{1F381}', sold: '\u{1F4B0}', other: '\u{1F4E6}' };
+const CONSUMED_REASON_ICONS = { drank: Wine, gifted: Gift, sold: Coins, other: Package };
 
 /**
  * What happened to a bottle that left the cellar: why, when, the rating and
@@ -54,7 +56,7 @@ function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved, onMovedToOt
     })();
     return () => { current = false; };
   }, [apiFetch, shareable, wine?._id, bottle._id]);
-  const icon = CONSUMED_REASON_ICONS[reason] || '\u{1F4E6}';
+  const icon = CONSUMED_REASON_ICONS[reason] || Package;
   const consumedDate = bottle.consumedAt
     ? formatDate(bottle.consumedAt, { year: 'numeric', month: 'long', day: 'numeric' })
     : null;
@@ -87,7 +89,7 @@ function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved, onMovedToOt
   return (
     <div className={`bd-consumed card bd-consumed--${reason}`}>
       <div className="bd-consumed__header">
-        <span className="bd-consumed__icon">{icon}</span>
+        <Icon icon={icon} size="lg" className="bd-consumed__icon" />
         <span className="bd-consumed__reason">
           {t(CONSUMED_LABEL_KEYS[reason] || CONSUMED_LABEL_KEYS.other)}
         </span>

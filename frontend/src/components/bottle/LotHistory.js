@@ -9,8 +9,10 @@ import './LotHistory.css';
 import { formatVintage } from '../../utils/vintage';
 import { formatDate } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
+import { Coins, Gift, Package, Wine } from 'lucide-react';
+import Icon from '../Icon';
 
-const REASON_ICONS = { drank: '\u{1F377}', gifted: '\u{1F381}', sold: '\u{1F4B0}', other: '\u{1F4E6}' };
+const REASON_ICONS = { drank: Wine, gifted: Gift, sold: Coins, other: Package };
 
 /**
  * "This wine in your cellar" — what happened to the viewer's OTHER bottles of
@@ -44,7 +46,7 @@ function EventRow({ event, currentBottleId, linkState }) {
 
   const head = (
     <>
-      <span className="lot-history__icon" aria-hidden="true">{REASON_ICONS[reason] || REASON_ICONS.other}</span>
+      <Icon icon={REASON_ICONS[reason] || REASON_ICONS.other} size="sm" className="lot-history__icon" />
       <span className="lot-history__reason">
         {t(CONSUMED_LABEL_KEYS[reason] || CONSUMED_LABEL_KEYS.other)}
       </span>
