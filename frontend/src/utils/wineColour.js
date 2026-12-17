@@ -69,3 +69,53 @@ export function wineTypeLabel(wine, t) {
 
 /** A colour on its own ("Rosé"), for pickers — reuses the type labels. */
 export const colourLabel = (colour, t) => t(`statistics.typeLabels.${colour}`, CAP(colour));
+
+/**
+ * The strong colour of each wine type, per theme: the same values as the
+ * --wine-<type>-strong tokens in index.css (wineColour.test.js checks that
+ * they match). For views drawn in JavaScript, where a CSS variable can't
+ * reach: the racks, the shelf view, the print map, the rack lens legend and
+ * the 3D room.
+ */
+export const WINE_TYPE_STRONG = {
+  light: {
+    red: '#911e33', white: '#d9b156', 'rosé': '#e46f8f',
+    sparkling: '#4087de', dessert: '#a17000', fortified: '#573898',
+    other: '#9A9A9A', // not wine: unchanged grey
+  },
+  dark: {
+    red: '#a2274f', white: '#b09f47', 'rosé': '#ce84a7',
+    sparkling: '#4893ef', dessert: '#a6610d', fortified: '#755ca6',
+    other: '#9A9A9A',
+  },
+};
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const toHex = (rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+const luminance = (hex) => {
+  const [r, g, b] = channels(hex).map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const LABEL_LIGHT = '#ffffff';
+const LABEL_DARK = '#2B2B2B';
+
+/**
+ * A slot's colours in the racks: the strong fill, an outline a quarter
+ * darker, and whichever label colour reads better on the fill. The racks sit
+ * on wood and the print map on paper, which keep their colour in dark theme,
+ * so they always use the light set.
+ */
+export const RACK_COLOURS = Object.fromEntries(
+  Object.entries(WINE_TYPE_STRONG.light).map(([type, fill]) => [type, {
+    fill,
+    stroke: toHex(channels(fill).map((c) => c * 0.75)),
+    text: contrast(fill, LABEL_LIGHT) >= contrast(fill, LABEL_DARK) ? LABEL_LIGHT : LABEL_DARK,
+  }]),
+);

@@ -2,21 +2,13 @@ import { useState, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import useSlotDrag from '../../hooks/useSlotDrag';
 import { isReserved } from '../../utils/reservation';
-import { swatchType } from '../../utils/wineColour';
+import { swatchType, RACK_COLOURS } from '../../utils/wineColour';
 import { ReservedRibbon } from './RackRenderer';
 import { cabinetBays, cabinetBayUnits, cabinetRowWidth, cabinetBayOpts, cabinetRowOffset, cabinetHeadToTail, cabinetNeckForward, cabinetSlotSideways, cabinetNeckIndex } from '../../utils/rackLayouts';
 import './ShelfView.css';
 import { formatVintage } from '../../utils/vintage';
 
-const WINE_COLORS = {
-  red:       { fill: '#8A1028', stroke: '#6A0820', text: '#fff' },
-  white:     { fill: '#E8D87A', stroke: '#A09838', text: '#3a3000' },
-  'rosé':    { fill: '#D06888', stroke: '#A04868', text: '#fff' },
-  sparkling: { fill: '#B8C868', stroke: '#688830', text: '#2a3300' },
-  dessert:   { fill: '#A06020', stroke: '#805018', text: '#fff' },
-  fortified: { fill: '#7A3010', stroke: '#5A2008', text: '#fff' },
-  other:     { fill: '#9A9A9A', stroke: '#707070', text: '#fff' },
-};
+const WINE_COLORS = RACK_COLOURS;
 
 const BOTTLE_RX = 16; // horizontal radius (oval — top-down silhouette)
 const BOTTLE_RY = 22; // vertical radius (longer axis = bottle length)

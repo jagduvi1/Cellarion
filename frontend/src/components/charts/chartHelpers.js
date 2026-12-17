@@ -3,13 +3,16 @@ import { formatNumber } from '../../utils/appLocale';
 import { Hourglass, Minus, Sun, Sunrise, Sunset, TriangleAlert } from 'lucide-react';
 
 // ── Color palette ─────────────────────────────────────────────────────────────
+// Wine types: the --wine-<type>-strong tokens, so the charts follow the theme.
+// Used in style props only (an SVG fill or stroke attribute can't read a
+// CSS variable everywhere).
 export const TYPE_COLORS = {
-  red:       '#C0504D',
-  white:     '#D4C87A',
-  'ros\u00e9':    '#E8A0B0',
-  sparkling: '#6EC6C6',
-  dessert:   '#D4A070',
-  fortified: '#8B6A9A',
+  red:       'var(--wine-red-strong)',
+  white:     'var(--wine-white-strong)',
+  'ros\u00e9':    'var(--wine-rose-strong)',
+  sparkling: 'var(--wine-sparkling-strong)',
+  dessert:   'var(--wine-dessert-strong)',
+  fortified: 'var(--wine-fortified-strong)',
   other:     '#9A9A9A', // the non-wine category (cider, beer, spirits)
   // Bottles without a wine definition (pending review). Mid-gray on purpose:
   // distinct from the themed track colour in both light and dark mode, so it

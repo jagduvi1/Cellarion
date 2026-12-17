@@ -67,11 +67,12 @@ export const CT_PATTERN_LABEL_KEYS = {
   'sequential': 'importBottles.rackAutoMap.patternSequential'
 };
 
+// Wine-type dots: the --wine-<type>-strong tokens (used in style props).
 export const TYPE_DOTS = {
-  red: '#8B2252',
-  white: '#F5E6C8',
-  'rosé': '#FFB6C1',
-  sparkling: '#FFD700',
-  dessert: '#DAA520',
-  fortified: '#8B4513'
+  red: 'var(--wine-red-strong)',
+  white: 'var(--wine-white-strong)',
+  'rosé': 'var(--wine-rose-strong)',
+  sparkling: 'var(--wine-sparkling-strong)',
+  dessert: 'var(--wine-dessert-strong)',
+  fortified: 'var(--wine-fortified-strong)'
 };

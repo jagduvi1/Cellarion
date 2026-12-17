@@ -8,7 +8,7 @@ import {
   BOTTLE_LENGTH, computeCabinetSlotPositions,
 } from '../../utils/roomConstants';
 import { getTotalSlots, getModularTotalSlots, DOUBLE_ROW_HEADROOM } from '../../utils/rackLayouts';
-import { swatchType } from '../../utils/wineColour';
+import { swatchType, RACK_COLOURS } from '../../utils/wineColour';
 import { CabinetBody, CabinetDoor, CabinetShelfPlank, CABINET_COLORS } from './CabinetParts';
 import WallStructure from './WallStructure';
 
@@ -21,14 +21,9 @@ const GLASS_COLORS = {
   dessert:   '#7A4070',
   fortified: '#7A4020',
 };
-const WINE_COLORS = {
-  red:       '#8A1028',
-  white:     '#E8D880',
-  rosé:      '#E07898',
-  sparkling: '#E8E0B0',
-  dessert:   '#B06828',
-  fortified: '#8A3810',
-};
+// The wine-type colour, from the rack palette, so a bottle in the room
+// matches its slot in the rack view.
+const WINE_COLORS = Object.fromEntries(Object.entries(RACK_COLOURS).map(([type, c]) => [type, c.fill]));
 const FOIL_COLORS = {
   red:       '#2A2A2A',
   white:     '#F0E8D0',
