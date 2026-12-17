@@ -1174,10 +1174,6 @@
   flex-wrap: wrap;
 }
 
-.bd-consumed__icon {
-  font-size: 1.25rem; /* type-scale: exception: icon glyph */
-}
-
 .bd-consumed__reason {
   font: var(--text-body);
   font-weight: 600;
@@ -1305,10 +1301,6 @@
 .price-tracking-trigger--active {
   color: var(--color-primary);
   border-color: var(--color-primary);
-}
-.price-tracking-trigger__icon {
-  font-size: 0.95rem; /* type-scale: exception: icon glyph */
-  line-height: 1;
 }
 
 /* Body of the price-tracking popup */

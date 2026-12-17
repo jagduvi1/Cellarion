@@ -18,7 +18,7 @@ import CollapsibleBlock from '../CollapsibleBlock';
 import DraftWineBanner from './DraftWineBanner';
 import MaturityPhaseTable from './MaturityPhaseTable';
 import MaturityTimeline from './MaturityTimeline';
-import { Bookmark, ImagePlus } from 'lucide-react';
+import { Bookmark, ExternalLink, Gift, ImagePlus, MapPin } from 'lucide-react';
 import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
 import PriceHistoryTimeline from './PriceHistoryTimeline';
@@ -299,7 +299,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
             to={buildRackUrl(cellarId, { rackId: rackInfo.rackId, bottleId: bottle._id, inRoom: rackInfo.inRoom, preference: user?.preferences?.rackNavigation || 'auto' })}
             className="bd-rack-link"
           >
-            <span aria-hidden="true">{'\u{1F4CD}'}</span> {rackInfo.rackName} &middot; {rackInfo.wall ? wallWords(rackInfo.wall, t) : `${t('bottleDetail.rackSlot')} ${rackInfo.position}`}
+            <Icon icon={MapPin} size="sm" /> {rackInfo.rackName} &middot; {rackInfo.wall ? wallWords(rackInfo.wall, t) : `${t('bottleDetail.rackSlot')} ${rackInfo.position}`}
           </Link>
         </div>
       )}
@@ -317,7 +317,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
             state={{ placeQueue: [bottle._id], placeFrom: 'bottle' }}
             className="bd-rack-link"
           >
-            <span aria-hidden="true">{'\u{1F4CD}'}</span> {t('bottleDetail.notInRack', 'Not in a rack yet')} &middot; {t('bottleDetail.placeInRack', 'Place in a rack')}
+            <Icon icon={MapPin} size="sm" /> {t('bottleDetail.notInRack', 'Not in a rack yet')} &middot; {t('bottleDetail.placeInRack', 'Place in a rack')}
           </Link>
         </div>
       )}
@@ -334,7 +334,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
       {bottle.occasion && (
         <div className="bd-section">
           <span className="bd-section-label">{t('bottleDetail.occasion')}</span>
-          <p className="bd-notes"><span aria-hidden="true">{'\u{1F381}'}</span> {bottle.occasion}</p>
+          <p className="bd-notes"><Icon icon={Gift} size="sm" /> {bottle.occasion}</p>
         </div>
       )}
 
@@ -361,7 +361,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
             {bottle.purchaseLocation && <span>{bottle.purchaseLocation}</span>}
             {safeUrl(bottle.purchaseUrl) && (
               <a href={safeUrl(bottle.purchaseUrl)} target="_blank" rel="noreferrer" className="bd-purchase-link">
-                <span aria-hidden="true">{'\u{1F517}'}</span> {t('bottleDetail.purchaseLink', 'Link')}
+                <Icon icon={ExternalLink} size="sm" /> {t('bottleDetail.purchaseLink', 'Link')}
               </a>
             )}
           </div>

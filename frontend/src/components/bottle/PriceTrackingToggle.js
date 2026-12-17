@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { ChartLine } from 'lucide-react';
+import Icon from '../Icon';
 import Modal from '../Modal';
 
 /**
@@ -74,7 +76,7 @@ export default function PriceTrackingToggle({ bottleId, vintage }) {
         className={`price-tracking-trigger${requested ? ' price-tracking-trigger--active' : ''}`}
         onClick={() => setOpen(true)}
       >
-        <span className="price-tracking-trigger__icon" aria-hidden="true">{'\u{1F4C8}'}</span>
+        <Icon icon={ChartLine} size="sm" />
         {requested
           ? t('priceTracking.triggerRequested', 'Tracking requested')
           : t('priceTracking.trigger', 'Track market price')}
