@@ -101,14 +101,9 @@
 }
 
 .rack-type-badge {
-  display: inline-block;
   background: rgba(180, 150, 100, 0.15);
   color: var(--color-text, #333);
-  padding: 0.1rem 0.5rem;
-  border-radius: 4px;
-  font: var(--text-badge);
-  text-transform: capitalize;
-  border: 1px solid rgba(180, 150, 100, 0.3);
+  border-color: rgba(180, 150, 100, 0.3);
 }
 
 /* Lens/search dimming animates smoothly as the user types */

@@ -134,13 +134,13 @@ export default function RackRenderer({
         <div>
           <h2>
             {rack.name}
-            {rack.group && <span className="rack-group-badge">{rack.group}</span>}
+            {rack.group && <span className="badge rack-group-badge">{rack.group}</span>}
           </h2>
           <span className="rack-dims">
             {isModular ? (
-              <span className="rack-type-badge">{t('racks.modular')}</span>
+              <span className="badge rack-type-badge">{t('racks.modular')}</span>
             ) : rack.type && rack.type !== 'grid' ? (
-              <span className="rack-type-badge">{t(`racks.type_${rack.type}`)}</span>
+              <span className="badge rack-type-badge">{t(`racks.type_${rack.type}`)}</span>
             ) : null}
             {t('racks.filled', { filled: (rack.slots || []).length, total: layout.totalSlots - disabledSet.size })}
           </span>

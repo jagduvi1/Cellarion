@@ -776,7 +776,7 @@ export default function CellarRoom() {
               {backLabel(t('room.backToRacks', 'Racks'))}
             </Link>
             <h1>{cellar?.name || '...'}</h1>
-            <span className="room-mode-badge edit">{t('room.editMode', 'Edit')}</span>
+            <span className="badge room-mode-badge edit">{t('room.editMode', 'Edit')}</span>
           </div>
 
           <div className="cellar-room-header-actions">
@@ -1045,7 +1045,7 @@ export default function CellarRoom() {
                   )}
                   {(wine?.type || wine?.nonWine) && (
                     <div className="room-bottle-meta">
-                      <span className={`room-bottle-type type-${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
+                      <span className={`badge room-bottle-type type-${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
                     </div>
                   )}
                   {wine?.country?.name && (
@@ -1212,7 +1212,7 @@ export default function CellarRoom() {
                 <div className="room-rack-detail-header">
                   <h4>{selectedRack.name}</h4>
                   {isInGroup && (
-                    <span className="room-group-badge" style={{ background: groupColor }}>
+                    <span className="badge room-group-badge" style={{ background: groupColor }}>
                       {t('room.linked', 'Linked')}
                     </span>
                   )}

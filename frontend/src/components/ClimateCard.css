@@ -42,13 +42,6 @@
   color: #9A9484;
 }
 
-.climate-badge {
-  font: var(--text-badge);
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-}
-
 .climate-badge--online {
   color: #7B9E88;
   border-color: rgba(123, 158, 136, 0.45);

@@ -365,17 +365,12 @@
 
 /* Cross-cellar view: which cellar this consumed bottle came from. */
 .history-cellar-badge {
-  font: var(--text-badge);
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
   margin-top: 0.35rem;
   max-width: 100%;
   color: var(--color-text-secondary);
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  padding: 1px 8px 1px 6px;
+  border-color: var(--color-border);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

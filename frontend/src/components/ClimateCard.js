@@ -112,9 +112,9 @@ function ClimateCard({ cellarId }) {
           <div className="climate-device-head">
             <span className="climate-device-name">{dev.name}</span>
             {dev.online ? (
-              <span className="climate-badge climate-badge--online">{t('climate.online')}</span>
+              <span className="badge climate-badge climate-badge--online">{t('climate.online')}</span>
             ) : (
-              <span className="climate-badge climate-badge--offline">
+              <span className="badge climate-badge climate-badge--offline">
                 {t('climate.offline')}
                 {dev.lastSeenAt && `${DOT}${t('climate.lastSeen', { time: agoLabel(dev.lastSeenAt) })}`}
               </span>
