@@ -33,7 +33,7 @@ function HeroImage({ bottle, wine, defaultImage, pendingImage, vintageImage, vin
           />
         </Suspense>
         {isPending && (
-          <span className="bd-pending-badge">{t('bottleDetail.pendingReview', 'Pending review')}</span>
+          <span className="badge bd-pending-badge">{t('bottleDetail.pendingReview', 'Pending review')}</span>
         )}
       </div>
     );
@@ -55,7 +55,7 @@ function HeroImage({ bottle, wine, defaultImage, pendingImage, vintageImage, vin
         />
         {credit && <span className="bd-wine-image-credit">{credit}</span>}
         {(isPending || (pendingImage && !wine?.image && !defaultImage)) && (
-          <span className="bd-pending-badge">{t('bottleDetail.pendingReview', 'Pending review')}</span>
+          <span className="badge bd-pending-badge">{t('bottleDetail.pendingReview', 'Pending review')}</span>
         )}
       </div>
     );
@@ -74,7 +74,7 @@ function HeroImage({ bottle, wine, defaultImage, pendingImage, vintageImage, vin
     <div className="bd-wine-placeholder bd-wine-placeholder--drawn">
       <BottlePlaceholder wine={labelWine} vintage={bottle?.vintage} title={displayName} />
       {isPending && (
-        <span className="bd-pending-badge">{t('bottleDetail.pendingReview', 'Pending review')}</span>
+        <span className="badge bd-pending-badge">{t('bottleDetail.pendingReview', 'Pending review')}</span>
       )}
     </div>
   );

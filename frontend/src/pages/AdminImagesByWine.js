@@ -6,6 +6,7 @@ import AuthImage from '../components/AuthImage';
 import Icon from '../components/Icon';
 import { Star } from 'lucide-react';
 import { API_URL } from '../api/apiConstants';
+import { wineTypeLabel } from '../utils/wineColour';
 
 const LIMIT = 12;
 
@@ -147,7 +148,7 @@ export default function AdminImagesByWine() {
                     <span className="by-wine-producer">{wine.producer}</span>
                   </div>
                   <div className="by-wine-stats">
-                    {wine.type && <span className={`wine-type-pill ${wine.type}`}>{wine.type}</span>}
+                    {wine.type && <span className={`badge wine-type-pill ${wine.type}`}>{wineTypeLabel(wine, t)}</span>}
                     <span>{t('admin.images.bottleCount', { count: bottleCount })}</span>
                     <span>{t('admin.images.imageCountLabel', { count: imageCount })}</span>
                     {dupCount > 0 && (

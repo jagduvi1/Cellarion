@@ -287,11 +287,7 @@
 /* Which layer answered a public value: this vintage's override (accent) or
    the wine-wide default (muted). Only shown when a vintage is in play. */
 .wr-scope {
-  display: inline-block;
   margin-left: 0.4rem;
-  padding: 0 0.4rem;
-  border-radius: var(--radius-sm);
-  font: var(--text-badge);
   background: var(--color-primary);
   color: var(--color-text-inverse);
   vertical-align: 1px;

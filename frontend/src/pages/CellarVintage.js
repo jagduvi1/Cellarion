@@ -569,7 +569,7 @@ function CellarVintage() {
               <span className="bd-no-dates">{t('bottleDetail.loadingMaturity')}</span>
             ) : !profileReviewed ? (
               <div className="bd-maturity-pending">
-                <span className="maturity-badge maturity-badge--pending">{t('bottleDetail.awaitingSommelier')}</span>
+                <span className="badge maturity-badge maturity-badge--pending">{t('bottleDetail.awaitingSommelier')}</span>
                 <span className="bd-maturity-note">{t('bottleDetail.sommelierWillSet')}</span>
               </div>
             ) : (
@@ -1043,12 +1043,12 @@ function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
         {(open || reserved) && (
           <span className="cvb-bottle-badges">
             {open && (
-              <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
+              <span className={`badge open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
                 <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(bottle), days: Math.max(0, daysLeft(bottle) ?? 0) })}
               </span>
             )}
             {reserved && (
-              <span className="reserved-badge" title={reservationSummary(bottle, t)}>
+              <span className="badge reserved-badge" title={reservationSummary(bottle, t)}>
                 <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                   ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                   : t('bottleCard.reserved')}

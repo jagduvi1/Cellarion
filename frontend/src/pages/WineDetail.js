@@ -212,7 +212,7 @@ export default function WineDetail() {
           <p className="wd-producer">{wine.producer}</p>
 
           {wine.type && (
-            <span className={`wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
+            <span className={`badge wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
           )}
 
           <div className="wd-details">
@@ -277,11 +277,11 @@ export default function WineDetail() {
             {/* Provenance is load-bearing here too: the public page must
                 never present AI-generated text as established fact. */}
             {wine.aiProfile.source === 'curator' ? (
-              <span className="bd-ai-tag bd-ai-tag--curator" title={t('wineDetail.provenanceCuratorTitle', 'A sommelier has verified this profile')}>
+              <span className="badge bd-ai-tag bd-ai-tag--curator" title={t('wineDetail.provenanceCuratorTitle', 'A sommelier has verified this profile')}>
                 {t('wineDetail.provenanceCurator', 'Curator-verified')}
               </span>
             ) : (
-              <span className="bd-ai-tag" title={t('wineDetail.provenanceAiTitle', 'Written by AI from the wine’s identity — a starting point, not a fact')}>
+              <span className="badge bd-ai-tag" title={t('wineDetail.provenanceAiTitle', 'Written by AI from the wine’s identity — a starting point, not a fact')}>
                 {t('wineDetail.provenanceAi', 'AI-generated')}
               </span>
             )}
@@ -337,7 +337,7 @@ export default function WineDetail() {
         <div className="wd-card bd-ai-profile">
           <div className="bd-ai-profile__header">
             <h2>{t('wineDetail.tastingProfile', 'Tasting profile')}</h2>
-            <span className="bd-ai-tag" title={t('wineDetail.profilePendingTitle', 'This wine has not been through assessment yet — profiles are generated and reviewed over time')}>
+            <span className="badge bd-ai-tag" title={t('wineDetail.profilePendingTitle', 'This wine has not been through assessment yet — profiles are generated and reviewed over time')}>
               {t('wineDetail.profilePending', 'Not yet assessed')}
             </span>
           </div>

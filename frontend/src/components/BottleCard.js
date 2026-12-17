@@ -263,18 +263,18 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           {details && <div className="bottle-details">{details}</div>}
           <div className="bottle-badges">
             {cellarBadge && (
-              <span className="cellar-badge" style={cellarBadgeColor ? { '--cellar-badge-color': cellarBadgeColor } : undefined}>
+              <span className="badge cellar-badge" style={cellarBadgeColor ? { '--cellar-badge-color': cellarBadgeColor } : undefined}>
                 <span className="cellar-badge-dot" aria-hidden="true" /> {cellarBadge}
               </span>
             )}
             {isPending && (
-              <span className="pending-wine-badge">{t('bottleCard.pendingReview')}</span>
+              <span className="badge pending-wine-badge">{t('bottleCard.pendingReview')}</span>
             )}
             {bottle.wineDefinition?.draft === true && (
-              <span className="draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>
+              <span className="badge draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>
             )}
             {bottle.openedAt && bottle.status === 'active' && (
-              <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
+              <span className={`badge open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
                 <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', {
                   glasses: glassesLeft(bottle),
                   days: Math.max(0, daysLeft(bottle) ?? 0),
@@ -282,7 +282,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               </span>
             )}
             {reserved && (
-              <span className="reserved-badge" title={reservationSummary(bottle, t)}>
+              <span className="badge reserved-badge" title={reservationSummary(bottle, t)}>
                 <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                   ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                   : t('bottleCard.reserved')}
@@ -290,27 +290,27 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             )}
             {maturityInfo && (
               <span
-                className={`maturity-badge ${maturityInfo.cls}`}
+                className={`badge maturity-badge ${maturityInfo.cls}`}
                 title={hasPersonalWindow ? t('bottleCard.yourWindowTooltip') : undefined}
               >{t(maturityInfo.key)}</span>
             )}
             {maturityInfo && hasPersonalWindow && (
-              <span className="maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
+              <span className="badge maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
                 {t('bottleCard.yourWindow')}
               </span>
             )}
             {!maturityInfo && bottle.maturityStatus === null && bottle.hasOwnProperty('maturityStatus') && (
-              <span className="maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
+              <span className="badge maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
             )}
             {isUnplaced && (
-              <span className="unplaced-badge" title={t('bottleCard.unplacedTooltip', 'Added but not placed in a rack')}>
+              <span className="badge unplaced-badge" title={t('bottleCard.unplacedTooltip', 'Added but not placed in a rack')}>
                 {t('bottleCard.unplaced', 'Unplaced')}
               </span>
             )}
             {rackInfo && (
               <Link
                 to={buildRackUrl(cellarId, { rackId: rackInfo.rackId, bottleId: bottle._id, inRoom: rackInfo.inRoom, preference: rackNavPref })}
-                className="rack-badge"
+                className="badge rack-badge"
                 onClick={e => e.stopPropagation()}
               >
                 <Icon icon={MapPin} size={12} />{rackBadgeText}
@@ -372,18 +372,18 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
         )}
         <div className="bottle-badges">
           {cellarBadge && (
-            <span className="cellar-badge" style={cellarBadgeColor ? { '--cellar-badge-color': cellarBadgeColor } : undefined}>
+            <span className="badge cellar-badge" style={cellarBadgeColor ? { '--cellar-badge-color': cellarBadgeColor } : undefined}>
               <span className="cellar-badge-dot" aria-hidden="true" /> {cellarBadge}
             </span>
           )}
           {isPending && (
-            <span className="pending-wine-badge">{t('bottleCard.pendingReview')}</span>
+            <span className="badge pending-wine-badge">{t('bottleCard.pendingReview')}</span>
           )}
           {bottle.wineDefinition?.draft === true && (
-            <span className="draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>
+            <span className="badge draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>
           )}
           {reserved && (
-            <span className="reserved-badge" title={reservationSummary(bottle, t)}>
+            <span className="badge reserved-badge" title={reservationSummary(bottle, t)}>
               <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                 ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                 : t('bottleCard.reserved')}
@@ -391,27 +391,27 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           )}
           {maturityInfo && (
             <span
-              className={`maturity-badge ${maturityInfo.cls}`}
+              className={`badge maturity-badge ${maturityInfo.cls}`}
               title={hasPersonalWindow ? t('bottleCard.yourWindowTooltip') : undefined}
             >{t(maturityInfo.key)}</span>
           )}
           {maturityInfo && hasPersonalWindow && (
-            <span className="maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
+            <span className="badge maturity-badge maturity-badge--personal" title={t('bottleCard.yourWindowTooltip')}>
               {t('bottleCard.yourWindow')}
             </span>
           )}
           {!maturityInfo && bottle.maturityStatus === null && bottle.hasOwnProperty('maturityStatus') && (
-            <span className="maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
+            <span className="badge maturity-badge maturity-badge--none">{t('maturity.noData')}</span>
           )}
           {isUnplaced && (
-            <span className="unplaced-badge" title={t('bottleCard.unplacedTooltip', 'Added but not placed in a rack')}>
+            <span className="badge unplaced-badge" title={t('bottleCard.unplacedTooltip', 'Added but not placed in a rack')}>
               {t('bottleCard.unplaced', 'Unplaced')}
             </span>
           )}
           {rackInfo && (
             <Link
               to={buildRackUrl(cellarId, { rackId: rackInfo.rackId, bottleId: bottle._id, inRoom: rackInfo.inRoom, preference: rackNavPref })}
-              className="rack-badge"
+              className="badge rack-badge"
               onClick={e => e.stopPropagation()}
             >
               <Icon icon={MapPin} size={12} />{rackBadgeText}

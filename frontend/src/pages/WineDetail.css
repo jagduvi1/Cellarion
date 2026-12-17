@@ -22,11 +22,6 @@
   color: var(--color-text);
 }
 .bd-ai-tag {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.12rem 0.45rem;
-  border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-primary);
   cursor: help;
@@ -300,9 +295,6 @@
    in page stylesheets that may not have loaded on this page. */
 .wd-ctx-pill {
   flex: none;
-  font: var(--text-badge);
-  padding: 0.12rem 0.5rem;
-  border-radius: var(--radius-full, 999px);
   background: var(--color-surface-raised, #f3f3f3);
   color: var(--color-text);
 }

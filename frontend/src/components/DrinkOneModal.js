@@ -115,7 +115,7 @@ export default function DrinkOneModal({ bottles, rackMap, wineName, onClose, onD
                     {b.openedAt && <span className="drink-one__opened">{t('drinkOne.opened', 'Opened')}</span>}
                     {sizeLabel(b) && <span className="drink-one__size">{sizeLabel(b)}</span>}
                     {purchaseLabel(b)}
-                    {reserved && <span className="reserved-badge"><Icon icon={Bookmark} size={12} /> {reservationSummary(b, t)}</span>}
+                    {reserved && <span className="badge reserved-badge"><Icon icon={Bookmark} size={12} /> {reservationSummary(b, t)}</span>}
                   </span>
                 </button>
               </li>

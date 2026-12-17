@@ -91,8 +91,8 @@ export default function WineHeader({
             </div>
             {origin && <p className="wine-header-origin">{origin}</p>}
             <div className="wine-header-pills">
-              {kind && <span className="page-kind">{kind}</span>}
-              {(wine?.type || wine?.nonWine) && <span className={`wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>}
+              {kind && <span className="badge page-kind">{kind}</span>}
+              {(wine?.type || wine?.nonWine) && <span className={`badge wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>}
             </div>
             {line && <p className="wine-header-line">{line}</p>}
           </div>

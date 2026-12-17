@@ -148,12 +148,12 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                     {(open || reserved) && (
                       <span className="cvt-badges">
                         {open && (
-                          <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(b) || 'ok'}`}>
+                          <span className={`badge open-bottle-badge open-bottle-badge--${freshnessStatus(b) || 'ok'}`}>
                             <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(b), days: Math.max(0, daysLeft(b) ?? 0) })}
                           </span>
                         )}
                         {reserved && (
-                          <span className="reserved-badge" title={reservationSummary(b, t)}>
+                          <span className="badge reserved-badge" title={reservationSummary(b, t)}>
                             <Icon icon={Bookmark} size={12} /> {b.reservedUntil != null
                               ? t('bottleCard.reservedUntil', { year: b.reservedUntil })
                               : t('bottleCard.reserved')}

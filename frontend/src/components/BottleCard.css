@@ -165,17 +165,12 @@
 /* One line, however narrow the card: a long rack name is cut with an
    ellipsis, and the slot after it always shows. */
 .rack-badge {
-  display: inline-flex;
-  column-gap: 0.25em;
   max-width: 100%;
   min-width: 0;
   white-space: nowrap;
-  font: var(--text-badge);
   color: var(--color-accent);
   background: var(--color-accent-light);
-  border: 1px solid rgba(var(--color-accent-rgb), 0.25);
-  border-radius: var(--radius-full);
-  padding: 1px 8px;
+  border-color: rgba(var(--color-accent-rgb), 0.25);
   text-decoration: none;
 }
 
@@ -196,10 +191,6 @@
 /* "Unplaced" — added to the cellar but not yet assigned a rack slot. Dashed
    border (vs the solid rack/maturity chips) reads as "pending placement". */
 .unplaced-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
   background: var(--color-warning-bg);
   color: var(--color-warning);
   border: 1px dashed var(--color-warning-border);
@@ -207,15 +198,10 @@
 
 /* Cross-cellar view: which cellar this bottle lives in. */
 .cellar-badge {
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
-  font: var(--text-badge);
   color: var(--color-text-secondary);
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  padding: 1px 8px 1px 6px;
+  border-color: var(--color-border);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -230,22 +216,14 @@
 }
 
 .pending-wine-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
   background: var(--color-info-bg);
   color: var(--color-info);
-  border: 1px solid var(--color-info-border);
+  border-color: var(--color-info-border);
 }
 
 /* A private draft wine — visible only to its creator (and shared-cellar
    members) until published. */
 .draft-wine-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
   background: var(--color-warning-bg);
   color: var(--color-warning);
   border: 1px solid var(--color-warning-border);
@@ -253,23 +231,12 @@
 
 /* Reserved ("spoken for") — the bottle is being held for someone/something. */
 .reserved-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
   background: var(--color-warning-bg);
   color: var(--color-warning);
-  border: 1px solid var(--color-warning-border);
+  border-color: var(--color-warning-border);
 }
 
 /* ── Maturity badges ── */
-.maturity-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-}
-
 /* Mapped to the theme-aware --drink-* tokens (defined for both light + dark in
    index.css) so these adapt in dark mode instead of showing bright light pastels
    on a dark card. */
@@ -506,13 +473,6 @@
 }
 
 /* Open-bottle (Coravin / preservation) badge */
-.open-bottle-badge {
-  display: inline-block;
-  font: var(--text-badge);
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-}
-
 /* Theme-aware semantic tokens (adapt in dark mode). */
 .open-bottle-badge--ok {
   background: var(--color-info-bg);

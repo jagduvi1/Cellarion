@@ -848,7 +848,7 @@ function AddBottle() {
         <div className="wine-meta">
           {item.country && <span className="wine-meta-place">{item.country}</span>}
           {item.region && <span className="wine-meta-place">{item.region}</span>}
-          {(item.type || item.nonWine) && <span className={`wine-type-pill ${swatchType(item)}`}>{wineTypeLabel(item, t)}</span>}
+          {(item.type || item.nonWine) && <span className={`badge wine-type-pill ${swatchType(item)}`}>{wineTypeLabel(item, t)}</span>}
         </div>
         {item.grapes?.length > 0 && (
           <p className="wine-grapes">{item.grapes.join(', ')}</p>
@@ -887,9 +887,9 @@ function AddBottle() {
           {wine.region && <span className="wine-meta-place"><TaxonomyName taxon={wine.region} /></span>}
           {/* A drink that is not wine has no wine type worth showing ("Sparkling" on a lager). */}
           {wine.nonWine ? (
-            <span className="own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
+            <span className="badge own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
           ) : (
-            <span className={`wine-type-pill ${swatchType(wine, '')}`}>{wineTypeLabel(wine, t)}</span>
+            <span className={`badge wine-type-pill ${swatchType(wine, '')}`}>{wineTypeLabel(wine, t)}</span>
           )}
         </div>
         {wine.grapes?.length > 0 && (
@@ -1418,7 +1418,7 @@ function AddBottle() {
                           {countryName && <span className="wine-meta-place"><TaxonomyName taxon={countryName} /></span>}
                           {regionName && <span className="wine-meta-place"><TaxonomyName taxon={regionName} /></span>}
                           {card.appellation && <span className="wine-meta-place">{card.appellation}</span>}
-                          <span className={`wine-type-pill ${swatchType(card, 'unknown')}`}>{wineTypeLabel(card, t) || t('common.unknown')}</span>
+                          <span className={`badge wine-type-pill ${swatchType(card, 'unknown')}`}>{wineTypeLabel(card, t) || t('common.unknown')}</span>
                         </div>
                         {grapeNames.length > 0 && (
                           <p className="wine-grapes">{grapeNames.join(', ')}</p>

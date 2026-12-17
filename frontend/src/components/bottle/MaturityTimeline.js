@@ -142,7 +142,7 @@ function MaturityTimeline({ profile, anchorYear, phases: givenPhases = null, sta
   return (
     <div className="mt-timeline" data-testid="maturity-timeline">
       <div className="mt-now-row">
-        <span className={`maturity-badge maturity-badge--${statusCls} mt-now-label`} style={edgeSafe(model.marker)}>
+        <span className={`badge maturity-badge maturity-badge--${statusCls} mt-now-label`} style={edgeSafe(model.marker)}>
           {label}
         </span>
       </div>
