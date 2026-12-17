@@ -59,6 +59,10 @@ function AdminBlogEditor() {
       Placeholder.configure({ placeholder: t('blog.editor.contentPlaceholder') })
     ],
     content: '',
+    // The toolbar reads isActive() and can() while rendering. TipTap 3 no
+    // longer re-renders on every transaction, so without this the buttons
+    // keep the state they had at the last unrelated re-render.
+    shouldRerenderOnTransaction: true,
   });
 
   // Load the post ONCE per id. This deliberately does not depend on `editor`:
