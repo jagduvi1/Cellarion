@@ -50,10 +50,12 @@ function DonutChart({ segments, total, onSegmentClick }) {
           </circle>
         );
       })}
-      <text x={cx} y={cy - size * 0.06} textAnchor="middle"
+      {/* Baselines chosen so the ink of both lines, number on top and label
+          below, is centred on the ring's middle. */}
+      <text x={cx} y={cy - size * 0.024} textAnchor="middle"
         fontSize={size * 0.155} fontWeight="600"
         style={{ fill: 'var(--color-text, #E8DFD0)' }}>{total}</text>
-      <text x={cx} y={cy + size * 0.1} textAnchor="middle"
+      <text x={cx} y={cy + size * 0.137} textAnchor="middle"
         fontSize={size * 0.07}
         style={{ fill: 'var(--color-text-muted, #9A9484)' }}>{t('statistics.donut.bottles')}</text>
     </svg>
