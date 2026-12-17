@@ -125,13 +125,27 @@
   --transition-fast: 0.15s ease;
   --transition-base: 0.2s ease;
 
-  /* Wine type placeholder backgrounds (light mode) */
-  --wine-red: #F5E6E6;
-  --wine-white: #F5F0E0;
-  --wine-rose: #F5E0EA;
-  --wine-sparkling: #E0EAF5;
-  --wine-dessert: #EDE0F5;
-  --wine-fortified: #E0F5E6;
+  /* Wine types (light mode). Per type: the tint (placeholders and pill
+     backgrounds), -text (pill text, 4.5:1 on the tint) and -strong (dots,
+     bars and the bottles in the racks). */
+  --wine-red: #f8e4e6;
+  --wine-red-text: #8a1c30;
+  --wine-red-strong: #911e33;
+  --wine-white: #f9efdb;
+  --wine-white-text: #816000;
+  --wine-white-strong: #d9b156;
+  --wine-rose: #fdedf3;
+  --wine-rose-text: #b23a6c;
+  --wine-rose-strong: #e46f8f;
+  --wine-sparkling: #e7f1fe;
+  --wine-sparkling-text: #2466b4;
+  --wine-sparkling-strong: #4087de;
+  --wine-dessert: #fbeedc;
+  --wine-dessert-text: #865d04;
+  --wine-dessert-strong: #a17000;
+  --wine-fortified: #f1eefe;
+  --wine-fortified-text: #6f55b0;
+  --wine-fortified-strong: #573898;
 
   /* Badge colors */
   --badge-admin-bg: var(--color-primary);
@@ -239,12 +253,25 @@
 
   --color-overlay: rgba(0, 0, 0, 0.65);
 
-  --wine-red: #2d1414;
-  --wine-white: #2d2510;
-  --wine-rose: #2d1420;
-  --wine-sparkling: #14202d;
-  --wine-dessert: #1f1430;
-  --wine-fortified: #142d18;
+  /* Wine types (dark mode): same roles as in light mode. */
+  --wine-red: #3e1820;
+  --wine-red-text: #f77b86;
+  --wine-red-strong: #a2274f;
+  --wine-white: #2c270a;
+  --wine-white-text: #c0af57;
+  --wine-white-strong: #b09f47;
+  --wine-rose: #3a2030;
+  --wine-rose-text: #f2a9d8;
+  --wine-rose-strong: #ce84a7;
+  --wine-sparkling: #17273c;
+  --wine-sparkling-text: #73b1ff;
+  --wine-sparkling-strong: #4893ef;
+  --wine-dessert: #36210d;
+  --wine-dessert-text: #e59b55;
+  --wine-dessert-strong: #a6610d;
+  --wine-fortified: #29213a;
+  --wine-fortified-text: #b79eed;
+  --wine-fortified-strong: #755ca6;
 
   --badge-admin-bg: #5A1521;
   --badge-admin-text: #F3EDE9;

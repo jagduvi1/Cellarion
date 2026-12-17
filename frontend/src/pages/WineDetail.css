@@ -298,12 +298,12 @@
   background: var(--color-surface-raised, #f3f3f3);
   color: var(--color-text);
 }
-.wd-ctx-pill--red { background: var(--wine-red); }
-.wd-ctx-pill--white { background: var(--wine-white); }
-.wd-ctx-pill--rose { background: var(--wine-rose); }
-.wd-ctx-pill--sparkling { background: var(--wine-sparkling); }
-.wd-ctx-pill--dessert { background: var(--wine-dessert); }
-.wd-ctx-pill--fortified { background: var(--wine-fortified); }
+.wd-ctx-pill--red { background: var(--wine-red); color: var(--wine-red-text); }
+.wd-ctx-pill--white { background: var(--wine-white); color: var(--wine-white-text); }
+.wd-ctx-pill--rose { background: var(--wine-rose); color: var(--wine-rose-text); }
+.wd-ctx-pill--sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.wd-ctx-pill--dessert { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.wd-ctx-pill--fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
 .wd-ctx-showall { margin-top: 0.6rem; }
 /* Same as BottleDetail.css: that stylesheet is not loaded on this page. */
 .bd-ai-tag--curator {

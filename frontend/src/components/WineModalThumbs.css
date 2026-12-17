@@ -25,11 +25,11 @@
   background: var(--color-surface-raised, #eee);
   opacity: 0.4;
 }
-.compare-wine-placeholder.red       { background: #722f37; }
-.compare-wine-placeholder.white     { background: #f0e6c3; }
+.compare-wine-placeholder.red       { background: var(--wine-red-strong); }
+.compare-wine-placeholder.white     { background: var(--wine-white-strong); }
 .compare-wine-placeholder.rose,
-.compare-wine-placeholder.rosé      { background: #f5b8b2; }
-.compare-wine-placeholder.sparkling { background: #d4d8e1; }
-.compare-wine-placeholder.dessert   { background: #c89c5a; }
-.compare-wine-placeholder.fortified { background: #5a3a2c; }
+.compare-wine-placeholder.rosé      { background: var(--wine-rose-strong); }
+.compare-wine-placeholder.sparkling { background: var(--wine-sparkling-strong); }
+.compare-wine-placeholder.dessert   { background: var(--wine-dessert-strong); }
+.compare-wine-placeholder.fortified { background: var(--wine-fortified-strong); }
 .compare-wine-placeholder.other { background: #8a8a8a; }

@@ -54,6 +54,12 @@
   background: var(--color-bg);
   color: var(--color-text-secondary);
 }
+.review-card__wine-type--red { background: var(--wine-red); color: var(--wine-red-text); }
+.review-card__wine-type--white { background: var(--wine-white); color: var(--wine-white-text); }
+.review-card__wine-type--rose { background: var(--wine-rose); color: var(--wine-rose-text); }
+.review-card__wine-type--sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.review-card__wine-type--dessert { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.review-card__wine-type--fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
 
 .review-card__wine-name {
   font-weight: 500;

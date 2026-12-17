@@ -171,12 +171,12 @@
   flex-shrink: 0;
 }
 
-.share-card__type-dot--red { background: #8B2252; }
-.share-card__type-dot--white { background: #D4A373; }
-.share-card__type-dot--rosé { background: #E8A0BF; }
-.share-card__type-dot--sparkling { background: #FFD700; }
-.share-card__type-dot--dessert { background: #C68E17; }
-.share-card__type-dot--fortified { background: #6B3A2A; }
+.share-card__type-dot--red { background: var(--wine-red-strong); }
+.share-card__type-dot--white { background: var(--wine-white-strong); }
+.share-card__type-dot--rosé { background: var(--wine-rose-strong); }
+.share-card__type-dot--sparkling { background: var(--wine-sparkling-strong); }
+.share-card__type-dot--dessert { background: var(--wine-dessert-strong); }
+.share-card__type-dot--fortified { background: var(--wine-fortified-strong); }
 
 .share-card__type-name {
   width: 65px;
@@ -199,12 +199,12 @@
   transition: width 0.3s ease;
 }
 
-.share-card__type-bar--red { background: #8B2252; }
-.share-card__type-bar--white { background: #D4A373; }
-.share-card__type-bar--rosé { background: #E8A0BF; }
-.share-card__type-bar--sparkling { background: #FFD700; }
-.share-card__type-bar--dessert { background: #C68E17; }
-.share-card__type-bar--fortified { background: #6B3A2A; }
+.share-card__type-bar--red { background: var(--wine-red-strong); }
+.share-card__type-bar--white { background: var(--wine-white-strong); }
+.share-card__type-bar--rosé { background: var(--wine-rose-strong); }
+.share-card__type-bar--sparkling { background: var(--wine-sparkling-strong); }
+.share-card__type-bar--dessert { background: var(--wine-dessert-strong); }
+.share-card__type-bar--fortified { background: var(--wine-fortified-strong); }
 
 .share-card__type-count {
   font: var(--text-badge);
