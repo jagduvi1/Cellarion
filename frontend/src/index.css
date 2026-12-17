@@ -170,7 +170,9 @@
   --badge-admin-bg: var(--color-primary);
   --badge-admin-text: #FFFFFF;
   --badge-somm-bg: rgba(212, 163, 115, 0.15);
-  --badge-somm-text: #A67C4A;
+  --badge-somm-text: #8a6236;
+  --badge-mod-bg: #d1fae5;
+  --badge-mod-text: #065f46;
   --badge-plan-free-bg: rgba(138, 133, 128, 0.12);
   --badge-plan-free-text: #8A8580;
   --badge-plan-basic-bg: rgba(212, 163, 115, 0.15);
@@ -312,6 +314,8 @@
   --badge-admin-text: #F3EDE9;
   --badge-somm-bg: rgba(184, 146, 99, 0.2);
   --badge-somm-text: #B89263;
+  --badge-mod-bg: #10291f;
+  --badge-mod-text: #6fd3a8;
   --badge-plan-free-bg: rgba(154, 148, 132, 0.2);
   --badge-plan-free-text: #9A9484;
   --badge-plan-basic-bg: rgba(184, 146, 99, 0.2);
