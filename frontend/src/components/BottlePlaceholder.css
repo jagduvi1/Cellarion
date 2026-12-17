@@ -49,7 +49,7 @@
 
 .bottle-placeholder__text text {
   fill: #3b2f2a;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Georgia, 'Times New Roman', serif; /* type-scale: exception: text printed on the drawn label, a system serif that scales with the SVG */
 }
 
 .bottle-placeholder__producer {
@@ -58,7 +58,7 @@
 }
 
 .bottle-placeholder__name {
-  font-weight: 700;
+  font-weight: 700; /* type-scale: exception: the wine name on the drawn label, in a system serif that has a bold face */
 }
 
 .bottle-placeholder__vintage {

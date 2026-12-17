@@ -36,7 +36,7 @@ Every text style in the app comes from the type scale in `frontend/src/index.css
 | `--text-h2` | 22 | 1.25 | 600 | Playfair Display | Section headings |
 | `--text-h1` | 28 (22 on a phone) | 1.25 | 600 | Playfair Display | Page titles, sub-pages included |
 
-Three weights: 400, 500 and 600. Playfair keeps its default letter spacing.
+Three weights: 400, 500 and 600. Playfair keeps its default letter spacing. `index.js` loads only the font files these use: Inter 400, 500 and 600, and Playfair Display 600. Bold text with no weight of its own, such as `<strong>`, gets the 600 face.
 
 `h1` and `h2` take `--text-h1` and `--text-h2` globally. `h3` has no role of its own: it stays in Playfair at weight 600, sized `--font-size-400`.
 
@@ -58,7 +58,7 @@ Form fields stay at 16px on a phone: iOS zooms the page in when a field under 16
 
 ## The check
 
-`frontend/src/styles/typography.guard.test.js` counts, per stylesheet, the declarations that set a raw `font-size`, `font-family` or `font` (anything but a `var()`), or a `font-weight` outside 400, 500 and 600. `frontend/src/styles/typography.pending.json` lists the files that still have them while pages move over. The list only shrinks: a file not on it may have none, and a file on it no more than listed. When you move a page to the roles, lower or remove its entry.
+`frontend/src/styles/typography.guard.test.js` fails on any stylesheet outside `index.css` that sets a raw `font-size`, `font-family` or `font` (anything but a `var()`), or a `font-weight` outside 400, 500 and 600. A line with the exception comment is skipped.
 
 ## Key Files
 
@@ -66,5 +66,4 @@ Form fields stay at 16px on a phone: iOS zooms the page in when a field under 16
 |---|---|
 | Scale, roles, `.section-label`, the phone block | `frontend/src/index.css` |
 | The check | `frontend/src/styles/typography.guard.test.js` |
-| Files not moved yet | `frontend/src/styles/typography.pending.json` |
 | Font files loaded | `frontend/src/index.js` |

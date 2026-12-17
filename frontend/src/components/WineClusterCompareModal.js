@@ -156,7 +156,7 @@ function WineClusterCompareModal({ cluster, apiFetch, onClose, onMerged }) {
                   <th key={id} style={{ ...thStyle, background: isKeeper ? 'var(--color-success-bg, #f0f7f0)' : undefined, borderBottom: isKeeper ? `2px solid ${accent}` : thStyle.borderBottom }}>
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center', cursor: 'pointer' }}>
                       <input type="radio" name="keeper" checked={isKeeper} disabled={merging} onChange={() => { setKeeperId(id); setConfirming(false); }} />
-                      <span style={{ fontWeight: isKeeper ? 700 : 500, color: isKeeper ? accent : 'inherit' }}>{isKeeper ? 'KEEP' : 'keep'}</span>
+                      <span style={{ fontWeight: isKeeper ? 600 : 500, color: isKeeper ? accent : 'inherit' }}>{isKeeper ? 'KEEP' : 'keep'}</span>
                       <span style={{ fontSize: '0.7rem', fontWeight: 400, color: 'var(--color-text-secondary, #888)' }}>{w.bottleCount || 0} btl</span>
                     </label>
                   </th>

@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { test, expect } from 'vitest';
-import PENDING from './typography.pending.json';
 
 // Text sizes, weights and families come from the type scale in index.css:
 // a stylesheet sets `font: var(--text-meta);` (or another role), not its own
@@ -12,10 +11,7 @@ import PENDING from './typography.pending.json';
 //   - font-weight other than 400, 500, 600 or normal
 // inherit, initial, unset and revert are fine everywhere.
 //
-// typography.pending.json lists the files that still have such declarations,
-// with how many. The list only shrinks: a file not on it may have none, a file
-// on it no more than listed. Lower or remove its entry when you move a page
-// to the roles.
+// Every stylesheet but index.css has none.
 //
 // A size that has to stay outside the scale, such as a rack slot number that
 // does not fit at 12px, carries the comment `type-scale: exception` with the
@@ -58,15 +54,15 @@ function stylesheets(dir) {
   });
 }
 
-function countsPerFile() {
-  const counts = {};
+function rawFontDeclarationsPerFile() {
+  const perFile = {};
   for (const file of stylesheets(SRC)) {
     const rel = path.relative(SRC, file).split(path.sep).join('/');
     if (rel === SCALE_FILE) continue;
-    const count = rawFontDeclarations(fs.readFileSync(file, 'utf8')).length;
-    if (count) counts[rel] = count;
+    const found = rawFontDeclarations(fs.readFileSync(file, 'utf8'));
+    if (found.length) perFile[rel] = found;
   }
-  return counts;
+  return perFile;
 }
 
 test('a raw value is counted, a role, a keyword or a scale weight is not', () => {
@@ -90,20 +86,8 @@ test('a raw value is counted, a role, a keyword or a scale weight is not', () =>
   ]);
 });
 
-test('stylesheets take text styles from the type scale, and the pending list only shrinks', () => {
-  const found = countsPerFile();
-  const problems = [];
-  for (const [file, count] of Object.entries(found)) {
-    const allowed = PENDING[file] || 0;
-    if (count > allowed) {
-      problems.push(`${file}: ${count} raw font value(s), ${allowed} allowed. Use a text role from index.css, such as font: var(--text-meta).`);
-    }
-  }
-  for (const [file, allowed] of Object.entries(PENDING)) {
-    const count = found[file] || 0;
-    if (count < allowed) {
-      problems.push(`${file}: ${count} raw font value(s) left, ${allowed} listed. Lower its entry in styles/typography.pending.json${count ? '' : ', or remove it'}.`);
-    }
-  }
+test('stylesheets take text styles from the type scale', () => {
+  const problems = Object.entries(rawFontDeclarationsPerFile()).flatMap(([file, found]) =>
+    found.map((d) => `${file}:${d.line} ${d.property}: ${d.value}. Use a text role from index.css, such as font: var(--text-meta).`));
   expect(problems).toEqual([]);
 });
