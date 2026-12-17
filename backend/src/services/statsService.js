@@ -2,6 +2,7 @@ const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
 const { paidPriceConverter } = require('../utils/paidPrice');
 const { toNormalized, bottleRating, RATING_BANDS, emptyBands, ratingBand } = require('../utils/ratingUtils');
 const { classifyMaturity, classifyPersonalWindow, buildProfileMap, resolveWindowForBottle } = require('../utils/maturityUtils');
+const { thumbPath } = require('../utils/thumbPath');
 
 // The type a bottle is counted under: 'other' for a drink that is not wine
 // (the non-wine category), 'unknown' while the colour is not recorded.
@@ -222,6 +223,12 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
         type:          statType(wd),
         price:         paid != null ? Math.round(paid * 100) / 100 : null,
         status:        maturityStatus,
+        // The registry photo only, never the owner's own upload: the Home
+        // Assistant card keeps this list in a state attribute every user of
+        // that Home Assistant can read. thumbPath() gives null for an inline
+        // data: URI or another host's URL, so neither reaches the MCP stats
+        // and insight answers that return this ladder too.
+        image:         thumbPath(wd?.image),
       });
     }
 

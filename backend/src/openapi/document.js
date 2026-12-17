@@ -646,7 +646,7 @@ const schemas = {
             description: 'Bottles past their peak, most urgent first.',
             items: {
               type: 'object',
-              required: ['id', 'cellarId', 'name', 'producer', 'vintage', 'type', 'price', 'status'],
+              required: ['id', 'cellarId', 'name', 'producer', 'vintage', 'type', 'price', 'status', 'image'],
               properties: {
                 id: OBJECT_ID,
                 cellarId: OBJECT_ID,
@@ -656,6 +656,7 @@ const schemas = {
                 type: { type: 'string' },
                 price: { type: ['number', 'null'], description: 'In the overview\'s currency.' },
                 status: { type: 'string', enum: ['late', 'declining'] },
+                image: { type: ['string', 'null'], description: 'The wine\'s registry photo as a thumbnail path on this server (see Images), or null.' },
               },
             },
           },
@@ -1218,7 +1219,7 @@ const paths = {
             byCountry: [{ name: 'France', count: 20 }, { name: 'Italy', count: 9 }],
             cellarBreakdown: [{ id: ID.cellar, name: 'Home', bottleCount: 42, value: 15420 }],
             topProducers: [{ name: 'Château Exemple', count: 4 }],
-            urgencyLadder: [{ id: ID.bottle2, cellarId: ID.cellar, name: 'Exemple Blanc', producer: 'Domaine Exemple', vintage: '2016', type: 'white', price: 210, status: 'late' }],
+            urgencyLadder: [{ id: ID.bottle2, cellarId: ID.cellar, name: 'Exemple Blanc', producer: 'Domaine Exemple', vintage: '2016', type: 'white', price: 210, status: 'late', image: THUMB }],
           },
         }),
         ...errors(401, 403),
