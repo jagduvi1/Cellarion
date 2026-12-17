@@ -59,7 +59,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
           const mine = currentImage.mine === true || (currentUserId && currentImage.uploadedBy != null && String(currentImage.uploadedBy) === String(currentUserId));
           const state = mine ? PHOTO_STATE[currentImage.status] : null;
           return state ? (
-            <div className={`carousel-state carousel-state-${state}`} role="status">
+            <div className={`badge carousel-state carousel-state-${state}`} role="status">
               {t(`imageGallery.state.${state}`, STATE_FALLBACK[state])}
             </div>
           ) : null;
@@ -71,7 +71,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
             the year on the label is not this
             bottle's. Same-vintage and untagged photos carry nothing. */}
         {vintage && currentImage.vintage && String(currentImage.vintage) !== String(vintage) && (
-          <div className="carousel-vintage" role="note">
+          <div className="badge carousel-vintage" role="note">
             {t('imageGallery.otherVintage', '{{vintage}} label', { vintage: formatVintage(currentImage.vintage, t) })}
           </div>
         )}

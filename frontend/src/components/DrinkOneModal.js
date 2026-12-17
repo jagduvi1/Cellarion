@@ -112,7 +112,7 @@ export default function DrinkOneModal({ bottles, rackMap, wineName, onClose, onD
                 <button type="button" className="drink-one__row" onClick={() => setPicked(b)}>
                   <span className="drink-one__slot">{slotLabel(b)}</span>
                   <span className="drink-one__meta">
-                    {b.openedAt && <span className="drink-one__opened">{t('drinkOne.opened', 'Opened')}</span>}
+                    {b.openedAt && <span className="badge drink-one__opened">{t('drinkOne.opened', 'Opened')}</span>}
                     {sizeLabel(b) && <span className="drink-one__size">{sizeLabel(b)}</span>}
                     {purchaseLabel(b)}
                     {reserved && <span className="badge reserved-badge"><Icon icon={Bookmark} size={12} /> {reservationSummary(b, t)}</span>}

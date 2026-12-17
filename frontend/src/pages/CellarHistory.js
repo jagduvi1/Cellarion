@@ -689,7 +689,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
             {bottle.price > 0 && <span>{t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
           </div>
           {cellarBadge && (
-            <span className="history-cellar-badge">
+            <span className="badge history-cellar-badge">
               <span
                 className="history-cellar-badge-dot"
                 style={bottle.cellarColor ? { background: bottle.cellarColor } : undefined}

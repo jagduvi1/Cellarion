@@ -240,7 +240,7 @@ function Cellars() {
                   </button>
                 )}
                 {cellar.userRole && cellar.userRole !== 'owner' && (
-                  <span className={`role-badge role-badge--${cellar.userRole}`}>
+                  <span className={`badge role-badge role-badge--${cellar.userRole}`}>
                     {cellar.userRole === 'editor' ? t('cellars.editRole') : t('cellars.viewRole')}
                   </span>
                 )}

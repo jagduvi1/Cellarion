@@ -66,11 +66,6 @@
 }
 
 .role-badge {
-  font: var(--text-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
   white-space: nowrap;
   flex-shrink: 0;
 }
