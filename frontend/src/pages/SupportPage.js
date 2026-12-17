@@ -148,10 +148,10 @@ function SupportPage() {
                   onKeyDown={e => e.key === 'Enter' && toggleExpand(ticket._id)}
                 >
                   <div className="support-card-meta">
-                    <span className={`support-badge status-${ticket.status}`}>
+                    <span className={`badge support-badge status-${ticket.status}`}>
                       {t(`support.status.${ticket.status}`, ticket.status)}
                     </span>
-                    <span className="support-badge category">{t(`support.category.${ticket.category}`, ticket.category)}</span>
+                    <span className="badge support-badge category">{t(`support.category.${ticket.category}`, ticket.category)}</span>
                     <strong className="support-subject">{ticket.subject}</strong>
                   </div>
                   <span className="support-date">
@@ -247,10 +247,10 @@ function SupportPage() {
                   onKeyDown={e => e.key === 'Enter' && toggleExpand(report._id)}
                 >
                   <div className="support-card-meta">
-                    <span className={`support-badge status-${report.status}`}>
+                    <span className={`badge support-badge status-${report.status}`}>
                       {t(`support.reportStatus.${report.status}`, report.status)}
                     </span>
-                    <span className="support-badge category">{t(`support.reason.${report.reason}`, report.reason)}</span>
+                    <span className="badge support-badge category">{t(`support.reason.${report.reason}`, report.reason)}</span>
                     <strong className="support-subject">
                       {report.wineDefinition?.name}
                       {report.wineDefinition?.producer ? ` — ${report.wineDefinition.producer}` : ''}

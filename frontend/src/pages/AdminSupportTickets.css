@@ -119,9 +119,6 @@
 
 /* Badges */
 .admin-support-badge {
-  font: var(--text-badge);
-  padding: 2px 7px;
-  border-radius: var(--radius-md);
   font-weight: 600;
 }
 

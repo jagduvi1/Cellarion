@@ -103,7 +103,7 @@ function AdminBlog() {
                     </span>
                   </td>
                   <td>
-                    <span className={`admin-blog-status admin-blog-status--${post.status}`}>
+                    <span className={`badge admin-blog-status admin-blog-status--${post.status}`}>
                       {post.status === 'published' ? t('blog.admin.published') : t('blog.admin.draft')}
                     </span>
                   </td>

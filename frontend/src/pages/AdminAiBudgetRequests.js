@@ -102,7 +102,7 @@ function AdminAiBudgetRequests() {
                 {req.user?.username || t('adminAiBudget.deletedUser')}
                 {req.user?.email ? ` (${req.user.email})` : ''}
               </span>
-              <span className={`aabr-badge status-${req.status}`}>
+              <span className={`badge aabr-badge status-${req.status}`}>
                 {t(`adminAiBudget.status.${req.status}`)}
               </span>
               <span className="aabr-date">{formatDateTime(req.createdAt)}</span>

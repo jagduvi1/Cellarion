@@ -127,7 +127,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
     return (
       <div className="somm-profile-panel">
         <div className="somm-profile-head">
-          <span className={`somm-profile-badge ${isCurator ? 'somm-profile-badge--curator' : 'somm-profile-badge--ai'}`}>
+          <span className={`badge somm-profile-badge ${isCurator ? 'somm-profile-badge--curator' : 'somm-profile-badge--ai'}`}>
             {isCurator ? t('somm.profile.curatorVerified') : t('somm.profile.aiGenerated')}
           </span>
           {!isCurator && profile.confidence != null && (

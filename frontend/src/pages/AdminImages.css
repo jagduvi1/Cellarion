@@ -49,14 +49,6 @@
   flex-wrap: wrap;
   color: var(--color-text-secondary);
 }
-.by-wine-tag {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  padding: 0.12rem 0.5rem;
-  border-radius: var(--radius-full);
-  border: 1px solid transparent;
-}
 .by-wine-tag--ok {
   color: var(--color-success);
   background: var(--color-success-bg);
@@ -134,23 +126,15 @@
   border-color: var(--color-warning);
 }
 .by-wine-dup-flag {
-  font: var(--text-badge);
   position: absolute;
   bottom: 4px;
   left: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: #fff;
   background: var(--color-warning);
-  padding: 0.05rem 0.35rem;
-  border-radius: var(--radius-sm);
 }
 
 /* Visibility badge (public vs uploader-only) for approved images */
 .vis-badge {
-  font: var(--text-badge);
-  padding: 0.08rem 0.4rem;
-  border-radius: var(--radius-full);
   white-space: nowrap;
 }
 .vis-public {

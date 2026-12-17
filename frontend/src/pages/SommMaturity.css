@@ -149,18 +149,8 @@
 
 .somm-vintage-pill {
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 0.2rem 0.6rem;
-  font: var(--text-ui);
+  border-color: var(--color-border);
   color: var(--color-accent);
-  font-weight: 600;
-}
-
-.somm-status-pill {
-  border-radius: var(--radius-sm);
-  padding: 0.2rem 0.65rem;
-  font: var(--text-badge);
 }
 
 .somm-status-pill.pending  { background: rgba(224,160,60,0.12);  color: #e0a060; border: 1px solid rgba(224,160,60,0.25); }
@@ -484,12 +474,7 @@
 }
 
 .somm-profile-badge {
-  font: var(--text-badge);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
+  border-color: var(--color-border);
 }
 
 .somm-profile-badge--ai {

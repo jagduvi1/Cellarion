@@ -71,10 +71,6 @@
 }
 
 .admin-blog-status {
-  font: var(--text-badge);
-  display: inline-block;
-  padding: 0.2rem 0.6rem;
-  border-radius: 12px;
   font-weight: 500;
 }
 

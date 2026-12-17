@@ -26,7 +26,7 @@ import GrapePicker from '../components/GrapePicker';
 import ImageUpload from '../components/ImageUpload';
 import ImageGallery from '../components/ImageGallery';
 import { getWineImageUrl } from '../utils/wineImageUrl';
-import { WINE_COLOURS, isStyleType, recordedColour, colourLabel } from '../utils/wineColour';
+import { WINE_COLOURS, isStyleType, recordedColour, colourLabel, wineTypeLabel } from '../utils/wineColour';
 import './AdminWines.css';
 import { formatNumber } from '../utils/appLocale';
 
@@ -897,7 +897,7 @@ function AdminWines() {
                   <td>{wine.producer}</td>
                   <td>{wine.country?.name || '—'}</td>
                   <td>{wine.region?.name || '—'}</td>
-                  <td><span className={`type-badge type-${wine.type}`}>{wine.type}</span></td>
+                  <td><span className={`badge type-badge type-${wine.type}`}>{wineTypeLabel(wine, t)}</span></td>
                   <td className="grapes-cell">
                     {wine.grapes?.length > 0
                       ? wine.grapes.map(g => g.name).join(', ')
@@ -1006,7 +1006,7 @@ function AdminWines() {
                 <li key={w._id} className="merge-result-item" onClick={() => setMergeTarget(w)}>
                   <span className="merge-result-name">{w.name}</span>
                   <span className="merge-result-producer">{w.producer}</span>
-                  <span className={`type-badge type-${w.type}`}>{w.type}</span>
+                  <span className={`badge type-badge type-${w.type}`}>{wineTypeLabel(w, t)}</span>
                 </li>
               ))}
             </ul>
@@ -1017,7 +1017,7 @@ function AdminWines() {
               <p className="merge-target-label">{t('admin.wines.mergeTarget')}</p>
               <div className="merge-target-card">
                 <strong>{mergeTarget.name}</strong> — {mergeTarget.producer}
-                <span className={`type-badge type-${mergeTarget.type}`}>{mergeTarget.type}</span>
+                <span className={`badge type-badge type-${mergeTarget.type}`}>{wineTypeLabel(mergeTarget, t)}</span>
                 <button
                   type="button"
                   className="btn btn-secondary btn-small"

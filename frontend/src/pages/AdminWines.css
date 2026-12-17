@@ -133,12 +133,7 @@
 
 /* Type badges */
 .type-badge {
-  font: var(--text-badge);
-  display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: var(--radius-md);
   font-weight: 600;
-  text-transform: capitalize;
 }
 
 .type-red    { background: rgba(180,60,60,0.2); color: #d97a7a; }

@@ -68,11 +68,7 @@
 }
 
 .taxonomy-badge {
-  font: var(--text-badge);
-  display: inline-block;
   margin-left: 0.5rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: var(--radius-md);
   background: var(--color-border);
   color: var(--color-text-muted);
   vertical-align: middle;
@@ -195,14 +191,10 @@
 /* Count of rows that actually want a decision, beside the page title. Uses the
    same warning palette as the row badge so the two read as one signal. */
 .taxonomy-needs-review {
-  font: var(--text-caption);
   margin-left: 0.6rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
   background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
+  border-color: var(--color-warning-border);
   color: var(--color-accent);
-  font-weight: 600;
   vertical-align: middle;
   white-space: nowrap;
 }

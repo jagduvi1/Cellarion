@@ -235,13 +235,8 @@
 
 /* Status pills: what a key is right now. */
 .admin-bridge-pill {
-  font: var(--text-badge);
-  display: inline-block;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
+  border-color: var(--color-border);
   color: var(--color-text-secondary);
   white-space: nowrap;
 }

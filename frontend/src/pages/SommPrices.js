@@ -222,14 +222,14 @@ function PriceCard({ item, defaultCurrency, userCurrency, rates, onSaved }) {
         </div>
 
         <div className="somm-card-right">
-          <span className="somm-vintage-pill">{formatVintage(item.vintage, t)}</span>
+          <span className="badge somm-vintage-pill">{formatVintage(item.vintage, t)}</span>
           {item.latestPrice ? (
             <span className="sp-last-price">
               {item.latestPrice.price} {item.latestPrice.currency}
               <span className="sp-last-age"> · {timeAgo(item.latestPrice.setAt)}</span>
             </span>
           ) : (
-            <span className="somm-status-pill pending">{t('somm.prices.noHistory')}</span>
+            <span className="badge somm-status-pill pending">{t('somm.prices.noHistory')}</span>
           )}
           {item.bottleCount > 1 && (
             <span className="sp-bottle-count">{t('somm.prices.bottle', { count: item.bottleCount })}</span>
