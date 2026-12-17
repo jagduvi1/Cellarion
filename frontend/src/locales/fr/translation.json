@@ -5092,7 +5092,6 @@
     "receipt": {
       "title": "Scanner un ticket de caisse ou une commande",
       "desc": "Vous avez acheté plusieurs bouteilles ? Photographiez le ticket de caisse, ou envoyez une capture d'écran ou un PDF de la commande ou de la facture. Les vins qui y figurent deviennent des lignes que vous vérifiez ci-dessous avant tout ajout. Pour un long ticket, vous pouvez prendre jusqu'à cinq photos, de haut en bas.",
-      "beta": "Bêta",
       "privacy": "Le ticket de caisse est envoyé à notre service d'IA pour lire les vins. Tant que le scan de tickets est en bêta, nous conservons aussi le ticket et ce qui y a été lu pendant 5 jours, afin de pouvoir corriger les erreurs de lecture. Il est ensuite supprimé automatiquement. Les noms, adresses et numéros de carte figurant sur le ticket ne sont jamais copiés dans vos bouteilles.",
       "choose": "Choisir des photos ou un PDF",
       "reading": "Lecture du ticket…",
