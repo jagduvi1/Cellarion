@@ -85,17 +85,9 @@
   z-index: 1;
 }
 
-.rack-tab-count {
-  font: var(--text-caption);
-  /* Theme-aware tint — white-at-8% was invisible on the white tab surface. */
-  background: rgba(var(--color-primary-rgb), 0.08);
-  border-radius: 10px;
-  padding: 1px 6px;
-}
-
 .rack-tab.active .rack-tab-count {
-  background: rgba(var(--color-primary-rgb), 0.2);
-  color: var(--color-primary);
+  background: var(--count-brand-bg);
+  color: var(--count-brand-text);
 }
 
 /* ---- Rack container ---- */

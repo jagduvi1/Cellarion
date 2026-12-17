@@ -442,14 +442,7 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 .bottle-count-pill {
-  display: inline-block;
   margin-left: 0.4rem;
-  background: var(--color-primary);
-  color: #fff;
-  font: var(--text-badge);
-  padding: 0.02rem 0.4rem;
-  border-radius: var(--radius-full);
-  vertical-align: middle;
 }
 /* "Stacked" shadow so a collapsed group reads as several bottles. box-shadow
    isn't affected by overflow:hidden, so this survives the card clipping. */

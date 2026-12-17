@@ -463,7 +463,7 @@ function CellarHistory() {
         >
           <Icon icon={ListFilter} size={20} />
           {activeChips.length > 0 && (
-            <span className="filter-badge">{activeChips.length}</span>
+            <span className="count count--small count--brand filter-badge">{activeChips.length}</span>
           )}
         </button>
         <select

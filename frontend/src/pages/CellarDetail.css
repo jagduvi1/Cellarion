@@ -81,23 +81,6 @@
   font-weight: 600;
 }
 
-.tab-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  font: var(--text-badge);
-}
-
-.cellar-tab.active .tab-count {
-  background: var(--color-primary);
-  color: #fff;
-}
 
 .tab-alert-dot {
   width: 8px;
@@ -426,16 +409,6 @@
   position: absolute;
   top: 2px;
   right: 2px;
-  min-width: 16px;
-  height: 16px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary);
-  color: #fff;
-  font: var(--text-badge);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 3px;
 }
 
 /* ── Sort select inline in search row ── */
