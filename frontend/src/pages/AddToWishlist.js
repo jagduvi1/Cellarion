@@ -12,6 +12,8 @@ import { addToWishlist } from '../api/wishlist';
 import '../components/ImageUpload.css';
 import './AddBottle.css';
 import WineImage from '../components/WineImage';
+import RegistryWineRow from '../components/addBottle/RegistryWineRow';
+import ScanRegistryWines from '../components/addBottle/ScanRegistryWines';
 import SimilarWinesModal from '../components/SimilarWinesModal';
 import { WINE_TYPES } from '../config/wineTypes';
 import { swatchType, wineTypeLabel, isStyleType, colourLabel, WINE_COLOURS } from '../utils/wineColour';
@@ -177,6 +179,10 @@ function AddToWishlist() {
   // ── Label-scan camera (shared hook) ──
   const handleScanSuccess = useCallback((data) => {
     setScanResult(data);
+    // The scan's own registry offer (see AddBottle): a name search in flight is dropped.
+    searchSeq.current += 1;
+    setLoading(false);
+    setRegistryWines(Array.isArray(data.registryWines) ? data.registryWines : []);
     setLabelImage(data.labelImage || null);
     // Carry the stored original frame's id to the commit — it is what lets a
     // curator fix the wine when the extraction was wrong (see AddBottle).
@@ -239,6 +245,7 @@ function AddToWishlist() {
     const suspectValue = suspectProducerValueRef.current;
     setBackScanImageId(data.backScanImageId || null);
     setScanConflicts(Array.isArray(data.conflicts) ? data.conflicts : []);
+    setRegistryWines(Array.isArray(data.registryWines) ? data.registryWines : []);
     setBackOffer(false);
     setError(null);
 
@@ -386,6 +393,7 @@ function AddToWishlist() {
   }, [pendingWineData, t, resolveSelectedWine]);
 
   const handleScanReset = useCallback(() => {
+    setRegistryWines([]);
     setProducerSuspect(null);
     suspectProducerValueRef.current = null;
     setScanResult(null);
@@ -542,24 +550,10 @@ function AddToWishlist() {
   };
 
   const renderRegistryRow = (item) => (
-    <div key={`registry-${item.registryId}`} className="wine-row registry-wine-row" onClick={() => handleAdoptRegistry(item)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleAdoptRegistry(item); } }}>
-      <WineImage image={item.image} alt={item.name} className="wine-row-image" wrapClass="wine-row-img-wrap" wineType={swatchType(item)} placeholder="wine-row-placeholder" />
-      <div className="wine-info">
-        <h3>{item.name} <span className="badge registry-badge">{t('addToWishlist.registryBadge', 'shared registry')}</span></h3>
-        <p className="producer">{item.producer}</p>
-        <div className="wine-meta">
-          {item.country && <span className="wine-meta-place">{item.country}</span>}
-          {item.region && <span className="wine-meta-place">{item.region}</span>}
-          {(item.type || item.nonWine) && <span className={`badge wine-type-pill ${swatchType(item)}`}>{wineTypeLabel(item, t)}</span>}
-        </div>
-        {item.grapes?.length > 0 && (
-          <p className="wine-grapes">{item.grapes.join(', ')}</p>
-        )}
-      </div>
-      <button className="btn btn-primary btn-small" disabled={adoptingId === item.registryId}>
-        {adoptingId === item.registryId ? t('addToWishlist.registryAdopting', 'Copying…') : t('addToWishlist.select')}
-      </button>
-    </div>
+    <RegistryWineRow
+      key={`registry-${item.registryId}`} item={item} onPick={handleAdoptRegistry} adopting={adoptingId === item.registryId} t={t}
+      badgeLabel={t('addToWishlist.registryBadge', 'shared registry')} pickLabel={t('addToWishlist.select')} adoptingLabel={t('addToWishlist.registryAdopting', 'Copying…')}
+    />
   );
 
   // One row renderer for both the registry-search list and the AI near-match
@@ -805,6 +799,8 @@ function AddToWishlist() {
               </div>
             </div>
           )}
+          <ScanRegistryWines items={scanResult ? registryWines : []} renderRow={renderRegistryRow}
+            title={t('addToWishlist.scanRegistryResults')} error={aiSearchError} />
 
           {/* Scan result: manual edit form */}
           {/* Not gated on scanResult: the AI card reuses this form for

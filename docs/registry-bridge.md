@@ -121,6 +121,14 @@ users until they search.
   "From the shared registry", up to ten identities that this install does not hold
   yet (already-copied wines are filtered out). The same applies on the wishlist page.
   Searches are cached for a minute per query so quota is not spent on every keystroke.
+- **Label scans.** A front or back label scan on Add bottle or Add to wishlist lists
+  the registry's wines for the read producer and name under the scan card, when
+  nothing on the install that is a registry copy matched the label. That is one
+  search per scan at most, and none when a registry copy matched.
+- **MCP.** `search_registry` lists the registry's wines the install does not hold
+  yet (`not_on_this_install`, with a `registry_id`; signed-in callers only),
+  `resolve_wine` offers them as `shared_registry` on the same rule as a scan, and
+  `copy_registry_wine` copies one in through the same code as `POST /api/bridge/adopt`.
 - **Adoption.** Picking a registry row calls `POST /api/bridge/adopt` on the install,
   which fetches that one wine and creates a local wine with `createdVia: 'bridge'`
   and `registryId` set: identity, tasting profile, reviewed drink windows (as

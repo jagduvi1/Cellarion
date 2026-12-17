@@ -5,6 +5,7 @@ const { logAudit, logger } = require('../services/audit');
 const bridge = require('../services/registryBridge');
 const { decorateGrapes } = require('../utils/grapeDisplay');
 const contributions = require('../services/registryContributionOps');
+const { adoptRegistryWine } = require('../services/registryAdoptOps');
 const { findVisibleWine } = require('../services/wineVisibility');
 const { isValidId } = require('../utils/validation');
 const asyncHandler = require('../utils/asyncHandler');
@@ -14,15 +15,6 @@ const { errorBody } = require('../config/errorCodes');
 // /api/bridge/keys and /api/bridge/v1). Any signed-in user of this install
 // can see whether it is connected and adopt a registry wine into it; the
 // key itself lives in the server's .env and never reaches the browser.
-
-const ADOPT_STATUS = { disabled: 404, invalid: 400, not_found: 404, unavailable: 503, conflict: 409 };
-const ADOPT_MESSAGE = {
-  disabled: 'This install is not connected to the shared registry.',
-  invalid: 'Invalid registry wine id.',
-  not_found: 'That wine is no longer in the shared registry.',
-  unavailable: 'The shared registry could not be reached right now — try again in a minute, or add the wine by hand.',
-  conflict: 'A wine with this identity here is already linked to a different registry wine — an admin can merge or correct it.',
-};
 
 // GET /api/bridge/status — connection state, quota use, held copies.
 router.get('/status', requireAuth, async (req, res) => {
@@ -36,14 +28,12 @@ router.get('/status', requireAuth, async (req, res) => {
 
 // POST /api/bridge/adopt { registryId } — copy one registry wine into this
 // install and return it as a normal local wine (201 created, 200 already held).
+// MCP twin: copy_registry_wine (services/registryAdoptOps).
 router.post('/adopt', requireAuth, requireNonDemo, async (req, res) => {
   const registryId = req.body?.registryId;
   try {
-    const r = await bridge.adoptWine(registryId, req.user.id);
-    if (!r.ok) return res.status(ADOPT_STATUS[r.code] || 500).json({ error: ADOPT_MESSAGE[r.code] || 'Adoption failed', code: r.code });
-    if (r.created) {
-      logAudit(req, 'wine.adopt_registry', { type: 'wine', id: r.wine._id }, { registryId: String(registryId), name: r.wine.name, producer: r.wine.producer });
-    }
+    const r = await adoptRegistryWine({ req }, registryId);
+    if (!r.ok) return res.status(r.status).json({ error: r.message, code: r.code });
     // An answer about the copy, like a creation answer: no sweetness style,
     // whether or not the copy was loaded with it (GET /api/wines/:id has it).
     const wine = decorateGrapes(r.wine);
