@@ -366,7 +366,7 @@ function DiscussionDetail() {
       <Link to="/community/discussions" className="discussion-detail__back">{t('discussions.backToDiscussions')}</Link>
 
       {/* Discussion header */}
-      <div className="discussion-detail__header card">
+      <div className="discussion-detail__header">
         <div className="discussion-detail__meta">
           <CategoryBadge category={discussion.category} />
           <span className="discussion-detail__op-pill">{t('discussions.originalPost')}</span>
