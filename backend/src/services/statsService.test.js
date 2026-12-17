@@ -49,6 +49,25 @@ const runOverview = (activeBottles, profiles = []) => {
   });
 };
 
+describe('urgencyLadder image (HA "Drink soon" photos)', () => {
+  const ladderImage = async (image) => {
+    const stats = await runOverview([
+      { _id: 'b1', cellar: 'c1', vintage: '2015', drinkFrom: 2016, drinkTo: 2020, wineDefinition: { _id: 'wd1', name: 'Old Red', image } },
+    ]);
+    return stats.urgencyLadder[0].image;
+  };
+
+  test('an uploaded registry photo gives its thumbnail path', async () => {
+    expect(await ladderImage('/api/uploads/processed/abc-123.webp')).toBe('/api/uploads/thumbs/processed/abc-123.webp.webp');
+  });
+
+  test('a data: URI, another host\'s URL and a missing image give null', async () => {
+    expect(await ladderImage('data:image/png;base64,AAAA')).toBeNull();
+    expect(await ladderImage('https://elsewhere.example/api/uploads/processed/abc-123.webp')).toBeNull();
+    expect(await ladderImage(undefined)).toBeNull();
+  });
+});
+
 const forecastByYear = (stats) => Object.fromEntries(stats.maturityForecast.map((d) => [d.year, d.count]));
 
 describe('maturityCoverage.sommSet (BUG 5)', () => {
