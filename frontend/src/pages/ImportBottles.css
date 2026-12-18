@@ -529,33 +529,39 @@
 
 /* Status badges */
 .status-badge.status-exact {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
 }
 
 .status-badge.status-fuzzy {
-  background: var(--color-warning-bg);
-  color: var(--color-accent);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  border-color: var(--status-waiting-border);
 }
 
 .status-badge.status-nomatch {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--status-failed-bg);
+  color: var(--status-failed-text);
+  border-color: var(--status-failed-border);
 }
 
 .status-badge.status-error {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--status-failed-bg);
+  color: var(--status-failed-text);
+  border-color: var(--status-failed-border);
 }
 
 .status-badge.status-ai {
-  background: var(--color-info-bg);
-  color: var(--color-info);
+  background: var(--status-active-bg);
+  color: var(--status-active-text);
+  border-color: var(--status-active-border);
 }
 
 .status-badge.status-skipped {
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border-color: var(--status-neutral-border);
 }
 
 /* Row states */

@@ -92,9 +92,9 @@
   font-weight: 600;
 }
 
-.aabr-badge.status-pending { background: var(--color-info-bg); color: var(--color-info); }
-.aabr-badge.status-approved { background: var(--color-success-bg); color: var(--color-success); }
-.aabr-badge.status-denied { background: var(--color-surface-hover); color: var(--color-text-muted); }
+.aabr-badge.status-pending { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.aabr-badge.status-approved { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
+.aabr-badge.status-denied { background: var(--status-failed-bg); color: var(--status-failed-text); border-color: var(--status-failed-border); }
 
 .aabr-reason {
   font: var(--text-body);

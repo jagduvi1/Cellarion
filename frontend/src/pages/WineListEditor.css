@@ -325,13 +325,15 @@
 
 /* Status badges (imported from WineLists.css) */
 .status-badge.published {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
 }
 
 .status-badge.draft {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border-color: var(--status-neutral-border);
 }
 
 /* Quick-start banner */

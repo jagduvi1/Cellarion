@@ -257,12 +257,12 @@
 }
 
 /* Status badges */
-.status-uploaded   { background: var(--color-warning-bg); color: var(--color-accent); }
-.status-processing { background: var(--color-info-bg); color: var(--color-info); }
-.status-processed  { background: #142d2a; color: #5ae0d8; }
-.status-approved   { background: var(--color-success-bg); color: var(--color-success); }
-.status-rejected   { background: var(--color-danger-bg); color: var(--color-danger); }
-.status-private    { background: var(--color-info-bg); color: var(--color-info); margin-left: 0.25rem; }
+.status-badge.status-uploaded { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.status-badge.status-processing { background: var(--status-active-bg); color: var(--status-active-text); border-color: var(--status-active-border); }
+.status-badge.status-processed { background: var(--status-active-bg); color: var(--status-active-text); border-color: var(--status-active-border); }
+.status-badge.status-approved { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
+.status-badge.status-rejected { background: var(--status-failed-bg); color: var(--status-failed-text); border-color: var(--status-failed-border); }
+.status-badge.status-private { background: var(--status-neutral-bg); color: var(--status-neutral-text); border-color: var(--status-neutral-border); margin-left: 0.25rem; }
 
 /* Detail panel */
 .image-detail {

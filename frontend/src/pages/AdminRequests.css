@@ -335,10 +335,31 @@
   color: var(--color-text-secondary, #888);
 }
 
+/* The same colours as on the user's own requests (WineRequests.css), which
+   this page does not load. */
+.status-badge.status-pending {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  border-color: var(--status-waiting-border);
+}
+
+.status-badge.status-resolved {
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
+}
+
+.status-badge.status-rejected {
+  background: var(--status-failed-bg);
+  color: var(--status-failed-text);
+  border-color: var(--status-failed-border);
+}
+
 /* Withdrawn = left the queue with its deleted cellar; muted, not alarming. */
 .status-badge.status-withdrawn {
-  background: var(--color-border-light, #f0ece8);
-  color: var(--color-text-secondary, #888);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border-color: var(--status-neutral-border);
 }
 
 /* Front and back label side by side */

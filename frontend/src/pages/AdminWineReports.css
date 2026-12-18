@@ -124,9 +124,9 @@
 .awr-badge.reason-inappropriate { background: var(--color-danger-bg); color: var(--color-danger); }
 .awr-badge.reason-other { background: var(--color-accent-light); color: var(--color-accent); }
 
-.awr-badge.status-pending { background: var(--color-info-bg); color: var(--color-info); }
-.awr-badge.status-resolved { background: var(--color-success-bg); color: var(--color-success); }
-.awr-badge.status-dismissed { background: var(--color-surface-hover); color: var(--color-text-muted); }
+.awr-badge.status-pending { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.awr-badge.status-resolved { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
+.awr-badge.status-dismissed { background: var(--status-neutral-bg); color: var(--status-neutral-text); border-color: var(--status-neutral-border); }
 
 .awr-pagination {
   font: var(--text-ui);

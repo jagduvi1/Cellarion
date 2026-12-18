@@ -82,9 +82,9 @@
   margin: 0 0 0.5rem 0;
 }
 
-.status-pending  { background: var(--color-warning-bg); color: var(--color-accent); }
-.status-resolved { background: var(--color-success-bg); color: var(--color-success); }
-.status-rejected { background: var(--color-danger-bg); color: var(--color-danger); }
+.status-badge.status-pending { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.status-badge.status-resolved { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
+.status-badge.status-rejected { background: var(--status-failed-bg); color: var(--status-failed-text); border-color: var(--status-failed-border); }
 
 .resolution,
 .admin-notes {

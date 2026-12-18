@@ -153,8 +153,8 @@
   color: var(--color-accent);
 }
 
-.somm-status-pill.pending  { background: rgba(224,160,60,0.12);  color: #e0a060; border: 1px solid rgba(224,160,60,0.25); }
-.somm-status-pill.reviewed { background: rgba(107,158,120,0.12); color: var(--color-success); border: 1px solid rgba(107,158,120,0.25); }
+.somm-status-pill.pending  { background: var(--status-waiting-bg); color: var(--status-waiting-text); border-color: var(--status-waiting-border); }
+.somm-status-pill.reviewed { background: var(--status-done-bg); color: var(--status-done-text); border-color: var(--status-done-border); }
 
 .somm-chevron {
   color: var(--color-text-muted);
