@@ -301,7 +301,7 @@ export default function WineDetail() {
                   <div className="bd-ai-group">
                     <span className="bd-ai-group-label">{t('wineDetail.structure', 'Structure')}</span>
                     <div className="bd-ai-chips">
-                      {structure.map((c, i) => <span key={`s${i}`} className="bd-ai-chip bd-ai-chip--style">{c}</span>)}
+                      {structure.map((c, i) => <span key={`s${i}`} className="badge bd-ai-chip bd-ai-chip--style">{c}</span>)}
                     </div>
                   </div>
                 )}
@@ -309,7 +309,7 @@ export default function WineDetail() {
                   <div className="bd-ai-group">
                     <span className="bd-ai-group-label">{t('wineDetail.flavours', 'Flavours')}</span>
                     <div className="bd-ai-chips" lang={proseLang}>
-                      {flavours.map((f, i) => <span key={`f${i}`} className="bd-ai-chip">{f}</span>)}
+                      {flavours.map((f, i) => <span key={`f${i}`} className="badge bd-ai-chip">{f}</span>)}
                     </div>
                   </div>
                 )}

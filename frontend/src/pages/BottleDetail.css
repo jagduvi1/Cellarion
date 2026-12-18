@@ -1356,9 +1356,6 @@
 }
 
 .bd-ai-chip {
-  font: var(--text-caption);
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--radius-full);
   background: var(--color-surface-raised, #f3f3f3);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
@@ -1368,7 +1365,6 @@
   background: var(--color-primary-light);
   color: var(--color-primary);
   border-color: transparent;
-  font-weight: 600;
 }
 
 .bd-ai-prose {
