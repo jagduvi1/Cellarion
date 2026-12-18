@@ -66,7 +66,7 @@ export default function TastingProfileCard({ wine, onReport }) {
         <div className="bd-ai-group">
           <span className="bd-ai-group-label">{t('bottleDetail.structure', 'Structure')}</span>
           <div className="bd-ai-chips">
-            {structure.map((c, i) => <span key={`s${i}`} className="bd-ai-chip bd-ai-chip--style">{c}</span>)}
+            {structure.map((c, i) => <span key={`s${i}`} className="badge bd-ai-chip bd-ai-chip--style">{c}</span>)}
           </div>
         </div>
       )}
@@ -74,7 +74,7 @@ export default function TastingProfileCard({ wine, onReport }) {
         <div className="bd-ai-group">
           <span className="bd-ai-group-label">{t('bottleDetail.flavours', 'Flavours')}</span>
           <div className="bd-ai-chips" lang={lang}>
-            {flavours.map((f, i) => <span key={`f${i}`} className="bd-ai-chip">{f}</span>)}
+            {flavours.map((f, i) => <span key={`f${i}`} className="badge bd-ai-chip">{f}</span>)}
           </div>
         </div>
       )}
