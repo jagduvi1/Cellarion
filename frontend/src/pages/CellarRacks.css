@@ -303,12 +303,12 @@
   flex-shrink: 0;
 }
 
-.slot-bottle-type-dot.type-red       { background: #e74c3c; }
-.slot-bottle-type-dot.type-white     { background: #f1c40f; }
-.slot-bottle-type-dot.type-rosé      { background: #fd79a8; }
-.slot-bottle-type-dot.type-sparkling { background: #74b9ff; }
-.slot-bottle-type-dot.type-dessert   { background: #a29bfe; }
-.slot-bottle-type-dot.type-fortified { background: #55efc4; }
+.slot-bottle-type-dot.type-red       { background: var(--wine-red-strong); }
+.slot-bottle-type-dot.type-white     { background: var(--wine-white-strong); }
+.slot-bottle-type-dot.type-rosé      { background: var(--wine-rose-strong); }
+.slot-bottle-type-dot.type-sparkling { background: var(--wine-sparkling-strong); }
+.slot-bottle-type-dot.type-dessert   { background: var(--wine-dessert-strong); }
+.slot-bottle-type-dot.type-fortified { background: var(--wine-fortified-strong); }
 .slot-bottle-type-dot.type-other { background: #b2bec3; }
 
 .slot-bottle-info {

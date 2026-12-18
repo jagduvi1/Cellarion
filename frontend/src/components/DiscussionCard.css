@@ -111,12 +111,12 @@
   background: var(--color-text-muted);
 }
 
-.discussion-card__wine-dot.red       { background: #8B2635; }
-.discussion-card__wine-dot.white     { background: #C9A646; }
-.discussion-card__wine-dot.rosé      { background: #D17B8F; }
-.discussion-card__wine-dot.sparkling { background: #D4A373; }
-.discussion-card__wine-dot.dessert   { background: #6B3F8B; }
-.discussion-card__wine-dot.fortified { background: #4A7B4A; }
+.discussion-card__wine-dot.red       { background: var(--wine-red-strong); }
+.discussion-card__wine-dot.white     { background: var(--wine-white-strong); }
+.discussion-card__wine-dot.rosé      { background: var(--wine-rose-strong); }
+.discussion-card__wine-dot.sparkling { background: var(--wine-sparkling-strong); }
+.discussion-card__wine-dot.dessert   { background: var(--wine-dessert-strong); }
+.discussion-card__wine-dot.fortified { background: var(--wine-fortified-strong); }
 
 .discussion-card__body {
   font: var(--text-meta);

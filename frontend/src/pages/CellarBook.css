@@ -168,12 +168,12 @@
   vertical-align: baseline;
 }
 
-.cb-type-dot.type-red       { background: #8A1028; }
-.cb-type-dot.type-white     { background: #C8B850; }
-.cb-type-dot.type-rosé      { background: #D06888; }
-.cb-type-dot.type-sparkling { background: #88A848; }
-.cb-type-dot.type-dessert   { background: #A06020; }
-.cb-type-dot.type-fortified { background: #7A3010; }
+.cb-type-dot.type-red       { background: var(--wine-red-strong); }
+.cb-type-dot.type-white     { background: var(--wine-white-strong); }
+.cb-type-dot.type-rosé      { background: var(--wine-rose-strong); }
+.cb-type-dot.type-sparkling { background: var(--wine-sparkling-strong); }
+.cb-type-dot.type-dessert   { background: var(--wine-dessert-strong); }
+.cb-type-dot.type-fortified { background: var(--wine-fortified-strong); }
 .cb-type-dot.type-other { background: #9A9A9A; }
 
 .cb-footer {

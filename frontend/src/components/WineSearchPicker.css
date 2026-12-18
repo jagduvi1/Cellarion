@@ -63,12 +63,12 @@
   background: var(--color-text-secondary);
 }
 
-.wine-search-picker__option-dot.red       { background: #c0392b; }
-.wine-search-picker__option-dot.white     { background: #d4ac0d; }
-.wine-search-picker__option-dot.rosé      { background: #e91e8c; }
-.wine-search-picker__option-dot.sparkling { background: #f39c12; }
-.wine-search-picker__option-dot.dessert   { background: #8e44ad; }
-.wine-search-picker__option-dot.fortified { background: #27ae60; }
+.wine-search-picker__option-dot.red       { background: var(--wine-red-strong); }
+.wine-search-picker__option-dot.white     { background: var(--wine-white-strong); }
+.wine-search-picker__option-dot.rosé      { background: var(--wine-rose-strong); }
+.wine-search-picker__option-dot.sparkling { background: var(--wine-sparkling-strong); }
+.wine-search-picker__option-dot.dessert   { background: var(--wine-dessert-strong); }
+.wine-search-picker__option-dot.fortified { background: var(--wine-fortified-strong); }
 
 .wine-search-picker__option-text {
   display: flex;
@@ -105,16 +105,16 @@
 
 .wine-search-picker__option-type {
   flex-shrink: 0;
-  color: #fff;
-  background: var(--color-text-secondary);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
 }
 
-.wine-search-picker__option-type.red       { background: #c0392b; }
-.wine-search-picker__option-type.white     { background: #b8960a; }
-.wine-search-picker__option-type.rosé      { background: #d4177a; }
-.wine-search-picker__option-type.sparkling { background: #d4860f; }
-.wine-search-picker__option-type.dessert   { background: #8e44ad; }
-.wine-search-picker__option-type.fortified { background: #27ae60; }
+.wine-search-picker__option-type.red       { background: var(--wine-red); color: var(--wine-red-text); }
+.wine-search-picker__option-type.white     { background: var(--wine-white); color: var(--wine-white-text); }
+.wine-search-picker__option-type.rosé      { background: var(--wine-rose); color: var(--wine-rose-text); }
+.wine-search-picker__option-type.sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.wine-search-picker__option-type.dessert   { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.wine-search-picker__option-type.fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
 
 .wine-search-picker__no-results {
   font: var(--text-meta);
@@ -143,12 +143,12 @@
   background: var(--color-text-secondary);
 }
 
-.wine-search-picker__type-dot.red       { background: #c0392b; }
-.wine-search-picker__type-dot.white     { background: #d4ac0d; }
-.wine-search-picker__type-dot.rosé      { background: #e91e8c; }
-.wine-search-picker__type-dot.sparkling { background: #f39c12; }
-.wine-search-picker__type-dot.dessert   { background: #8e44ad; }
-.wine-search-picker__type-dot.fortified { background: #27ae60; }
+.wine-search-picker__type-dot.red       { background: var(--wine-red-strong); }
+.wine-search-picker__type-dot.white     { background: var(--wine-white-strong); }
+.wine-search-picker__type-dot.rosé      { background: var(--wine-rose-strong); }
+.wine-search-picker__type-dot.sparkling { background: var(--wine-sparkling-strong); }
+.wine-search-picker__type-dot.dessert   { background: var(--wine-dessert-strong); }
+.wine-search-picker__type-dot.fortified { background: var(--wine-fortified-strong); }
 
 .wine-search-picker__selected-name {
   font-weight: 500;

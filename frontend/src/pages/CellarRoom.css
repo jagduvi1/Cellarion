@@ -421,12 +421,12 @@
   margin-bottom: 0.25rem;
 }
 
-.room-bottle-type.type-red { background: #f8e8e8; color: #9a2020; }
-.room-bottle-type.type-white { background: #f8f4e0; color: #7a7020; }
-.room-bottle-type.type-rosé { background: #fce8f0; color: #a04060; }
-.room-bottle-type.type-sparkling { background: #e8f8f0; color: #508040; }
-.room-bottle-type.type-dessert { background: #f8f0e0; color: #8a5020; }
-.room-bottle-type.type-fortified { background: #f0e8e0; color: #7a4020; }
+.room-bottle-type.type-red { background: var(--wine-red); color: var(--wine-red-text); }
+.room-bottle-type.type-white { background: var(--wine-white); color: var(--wine-white-text); }
+.room-bottle-type.type-rosé { background: var(--wine-rose); color: var(--wine-rose-text); }
+.room-bottle-type.type-sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.room-bottle-type.type-dessert { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.room-bottle-type.type-fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
 .room-bottle-type.type-other { background: #ececec; color: #666; }
 
 .room-bottle-region {
@@ -520,12 +520,12 @@
   flex-shrink: 0;
 }
 
-.room-slot-type-dot.type-red { background: #8A1028; }
-.room-slot-type-dot.type-white { background: #C8B840; }
-.room-slot-type-dot.type-rosé { background: #D06888; }
-.room-slot-type-dot.type-sparkling { background: #88A848; }
-.room-slot-type-dot.type-dessert { background: #A06020; }
-.room-slot-type-dot.type-fortified { background: #7A3810; }
+.room-slot-type-dot.type-red { background: var(--wine-red-strong); }
+.room-slot-type-dot.type-white { background: var(--wine-white-strong); }
+.room-slot-type-dot.type-rosé { background: var(--wine-rose-strong); }
+.room-slot-type-dot.type-sparkling { background: var(--wine-sparkling-strong); }
+.room-slot-type-dot.type-dessert { background: var(--wine-dessert-strong); }
+.room-slot-type-dot.type-fortified { background: var(--wine-fortified-strong); }
 .room-slot-type-dot.type-other { background: #9A9A9A; }
 
 .room-slot-empty {

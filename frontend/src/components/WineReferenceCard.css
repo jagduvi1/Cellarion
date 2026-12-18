@@ -28,12 +28,12 @@
   background: var(--color-text-secondary);
 }
 
-.wine-ref-card__dot.red       { background: #c0392b; }
-.wine-ref-card__dot.white     { background: #d4ac0d; }
-.wine-ref-card__dot.rosé      { background: #e91e8c; }
-.wine-ref-card__dot.sparkling { background: #f39c12; }
-.wine-ref-card__dot.dessert   { background: #8e44ad; }
-.wine-ref-card__dot.fortified { background: #27ae60; }
+.wine-ref-card__dot.red       { background: var(--wine-red-strong); }
+.wine-ref-card__dot.white     { background: var(--wine-white-strong); }
+.wine-ref-card__dot.rosé      { background: var(--wine-rose-strong); }
+.wine-ref-card__dot.sparkling { background: var(--wine-sparkling-strong); }
+.wine-ref-card__dot.dessert   { background: var(--wine-dessert-strong); }
+.wine-ref-card__dot.fortified { background: var(--wine-fortified-strong); }
 .wine-ref-card__dot.other { background: #9a9a9a; }
 
 .wine-ref-card__info {
@@ -109,17 +109,17 @@
 }
 
 .wine-modal__type-badge {
-  color: #fff;
-  background: var(--color-text-secondary);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
 }
 
-.wine-modal__type-badge.red       { background: #c0392b; }
-.wine-modal__type-badge.white     { background: #b8960a; }
-.wine-modal__type-badge.rosé      { background: #d4177a; }
-.wine-modal__type-badge.sparkling { background: #d4860f; }
-.wine-modal__type-badge.dessert   { background: #8e44ad; }
-.wine-modal__type-badge.fortified { background: #27ae60; }
-.wine-modal__type-badge.other { background: #9a9a9a; }
+.wine-modal__type-badge.red       { background: var(--wine-red); color: var(--wine-red-text); }
+.wine-modal__type-badge.white     { background: var(--wine-white); color: var(--wine-white-text); }
+.wine-modal__type-badge.rosé      { background: var(--wine-rose); color: var(--wine-rose-text); }
+.wine-modal__type-badge.sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.wine-modal__type-badge.dessert   { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.wine-modal__type-badge.fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
+.wine-modal__type-badge.other { background: var(--color-surface-hover); }
 
 .wine-modal__rating {
   font: var(--text-ui);

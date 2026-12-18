@@ -136,13 +136,13 @@
   font-weight: 600;
 }
 
-.type-red    { background: rgba(180,60,60,0.2); color: #d97a7a; }
-.type-white  { background: rgba(220,200,140,0.2); color: #ddd09a; }
-.type-rosé   { background: rgba(200,120,140,0.2); color: #d99aaa; }
-.type-sparkling { background: rgba(140,180,220,0.2); color: #9abedd; }
-.type-dessert { background: rgba(200,168,126,0.2); color: var(--color-accent); }
-.type-fortified { background: rgba(140,100,60,0.2); color: #b88a5a; }
-.type-other { background: rgba(140,140,140,0.2); color: #8a8a8a; }
+.type-badge.type-red { background: var(--wine-red); color: var(--wine-red-text); }
+.type-badge.type-white { background: var(--wine-white); color: var(--wine-white-text); }
+.type-badge.type-rosé { background: var(--wine-rose); color: var(--wine-rose-text); }
+.type-badge.type-sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.type-badge.type-dessert { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.type-badge.type-fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
+.type-badge.type-other { background: rgba(140,140,140,0.2); color: #8a8a8a; }
 
 /* Pagination */
 .pagination {
