@@ -175,7 +175,13 @@
       "lights_scene_invalid": "Lysene kan ikke vise det. Last inn siden på nytt og prøv igjen.",
       "password_signup_disabled": "Registrering med passord er slått av på denne serveren.",
       "import_already_started": "Denne importen er allerede sendt og kan fortsatt være i gang. Åpne kjelleren om noen minutter og se hvilke flasker som har kommet inn, før du importerer filen på nytt.",
-      "import_already_done": "Denne importen er allerede lagt til i kjelleren. Åpne kjelleren for å se flaskene."
+      "import_already_done": "Denne importen er allerede lagt til i kjelleren. Åpne kjelleren for å se flaskene.",
+      "image_not_found": "Bildet finnes ikke lenger.",
+      "photo_not_ready": "Bildet blir fortsatt behandlet. Prøv igjen om et minutt.",
+      "photo_changed": "Bildet er endret i mellomtiden. Last inn siden på nytt, og prøv igjen.",
+      "label_crop_not_yours": "Bare den som tok bildet, kan endre etikettutsnittet. Rapporter bildet hvis utsnittet er feil.",
+      "label_crop_registry_photo": "Dette er bildet alle ser av vinen, så etikettutsnittet kan ikke endres her. Rapporter bildet, så retter en kurator det.",
+      "label_crop_failed": "Kunne ikke klippe ut etiketten fra bildet. Prøv igjen, eller rapporter bildet."
     }
   },
   "auth": {
@@ -847,7 +853,16 @@
       "revokeTitle": "Trekk tilbake appnøkkel",
       "revokeConfirm": "Vil du trekke tilbake «{{name}}»? Appen som bruker den, mister tilgangen til registeret med en gang. Viner den allerede har lagret, beholder den.",
       "errorLoad": "Kunne ikke laste inn appnøklene."
-    }
+    },
+    "theme": "Tema",
+    "themeHint": "Lagres på kontoen din, så det følger deg på alle enheter. «System» følger innstillingen i operativsystemet.",
+    "themeLight": "Lyst",
+    "themeDark": "Mørkt",
+    "themeSystem": "System",
+    "cardImage": "Flaskebilder",
+    "cardImageHint": "Kort og lister kan vise etiketten klippet ut av hvert bilde i stedet for hele flasken, så det blir lettere å skille vinene fra hverandre. Der det ikke ble funnet noen etikett, vises hele flasken.",
+    "cardImageBottle": "Hele flasken",
+    "cardImageLabel": "Etikettutsnitt"
   },
   "climate": {
     "title": "Klima",
@@ -1123,7 +1138,11 @@
     "listView": "Listevisning",
     "cardView": "Kortvisning",
     "sortProducerAZ": "Produsent A–Å",
-    "sortProducerZA": "Produsent Å–A"
+    "sortProducerZA": "Produsent Å–A",
+    "drunkRatings": "Ta med flaskene jeg har drukket",
+    "drunkRatingsHint": "En flaske du ikke har vurdert, får vurderingen du ga flaskene av samme vin og årgang som du har drukket. Sorteringen etter vurdering bruker den også.",
+    "cardDrunkRating_one": "{{rating}} fra {{count}} flaske du har drukket",
+    "cardDrunkRating_other": "{{rating}} fra {{count}} flasker du har drukket"
   },
   "bottles": {
     "title": "Alle flasker",
@@ -1451,7 +1470,10 @@
     "demoAiBlocked": "KI-søk etter vin er ikke tilgjengelig i demoen. Opprett en gratis konto for å bruke det.",
     "closeCamera": "Lukk kameraet",
     "scanLabel": "Skann etiketten",
-    "switchCamera": "Bytt kamera"
+    "switchCamera": "Bytt kamera",
+    "scanRegistryResults": "I det felles registeret: velg vinen for å kopiere den inn, med smaksprofil og drikkevinduer",
+    "ratingFromDrunk_one": "La feltet stå tomt for å vise {{rating}}, vurderingen du ga flasken av denne årgangen som du har drukket.",
+    "ratingFromDrunk_other": "La feltet stå tomt for å vise {{rating}}, snittet av vurderingene dine for de {{count}} flaskene av denne årgangen som du har drukket."
   },
   "bottleDetail": {
     "producerPending": "produsenten bekreftes",
@@ -1656,7 +1678,8 @@
     "windowRemoveMine": "Fjern eget vindu",
     "windowSaveFailed": "Kunne ikke lagre drikkevinduet. Prøv igjen.",
     "contributePhotoMsgUnreviewed": "Denne vinen har ikke noe bilde ennå. Legger du til et, blir den lettere å kjenne igjen for alle på denne serveren.",
-    "imageNoticeUnreviewed": "Bildene legges i vinregisteret med en gang du laster dem opp. Der kan alle på denne serveren se dem."
+    "imageNoticeUnreviewed": "Bildene legges i vinregisteret med en gang du laster dem opp. Der kan alle på denne serveren se dem.",
+    "notWineAppliedDraft": "Flyttet til «Annet». Den blir i kjelleren din og kommer aldri inn i det felles vinregisteret."
   },
   "history": {
     "title": "Historikk",
@@ -2658,7 +2681,8 @@
     "aiSimilarTitle": "Finnes allerede i registeret. Mente du en av disse?",
     "demoAiBlocked": "KI-søk etter vin er ikke tilgjengelig i demoen. Opprett en gratis konto for å bruke det.",
     "shopUrl": "Butikklenke",
-    "shopUrlPlaceholder": "Der du så den, f.eks. https://shop.example/wine"
+    "shopUrlPlaceholder": "Der du så den, f.eks. https://shop.example/wine",
+    "scanRegistryResults": "I det felles registeret: velg vinen for å kopiere den inn, med smaksprofil og drikkevinduer"
   },
   "onOrder": {
     "linkCount_one": "{{count}} flaske bestilt",
@@ -2995,7 +3019,11 @@
     "backImageHint": "Etiketten på baksiden oppgir ofte produsent, appellasjon og importør.",
     "backImageNotice": "Etter gjennomgang kan etiketten på baksiden vises blant bildene av vinen i det felles registeret, der alle i Cellarion kan se den.",
     "linkedWine": "{{wine}} fra {{producer}}",
-    "photoUnreadable": "Bildet kunne ikke leses. Prøv et annet bilde, eller send forslaget uten."
+    "photoUnreadable": "Bildet kunne ikke leses. Prøv et annet bilde, eller send forslaget uten.",
+    "statusPending": "Venter",
+    "statusResolved": "Løst",
+    "statusRejected": "Avslått",
+    "statusWithdrawn": "Trukket tilbake"
   },
   "cellarScope": {
     "title": "Velg hvilke kjellere som skal vises",
@@ -3037,7 +3065,42 @@
       "imageLink": "Bilder lagt til flasken",
       "imageDefault": "Hovedbilde endret",
       "bottleImport": "Importerte flasker",
-      "importPhotos": "Bilder fra en import"
+      "importPhotos": "Bilder fra en import",
+      "bottleAddToHistory": "Lagt til i historikken",
+      "bottleOpen": "Flaske åpnet",
+      "bottleOpenUndo": "Åpning angret",
+      "bottlePour": "Glass skjenket",
+      "bottlePourUndo": "Glass angret",
+      "bottleUndo": "Ny flaske angret",
+      "bottleRestoreDeleted": "Flaske gjenopprettet fra «Nylig slettet»",
+      "bottleBulkDelete": "Flere flasker slettet",
+      "cellarCreate": "Kjeller opprettet",
+      "cellarUpdate": "Kjeller endret",
+      "cellarRestore": "Kjeller gjenopprettet",
+      "cellarShareInvite": "Invitert til kjelleren",
+      "climateConfigUpdate": "Klimainnstillinger endret",
+      "lightsMapSave": "Lys for reolen satt opp",
+      "lightsMapRemove": "Lys for reolen fjernet",
+      "personalDataAdd": "Egne vindata lagt til",
+      "rackCreate": "Reol opprettet",
+      "rackUpdate": "Reol endret",
+      "rackDelete": "Reol slettet",
+      "rackArrange": "Reol sortert",
+      "rackMoveBottles": "Flasker flyttet til en annen reol",
+      "rackSlotAssign": "Flaske satt på en plass",
+      "rackSlotClear": "Plass tømt",
+      "rackSlotMove": "Flaske flyttet til en annen plass",
+      "rackSlotDisable": "Plass merket som ubrukbar",
+      "rackSlotEnable": "Plass gjort brukbar igjen",
+      "wineListCreate": "Vinliste opprettet",
+      "wineListUpdate": "Vinliste endret",
+      "wineListDelete": "Vinliste slettet",
+      "wineListDuplicate": "Kopi av vinliste laget",
+      "wineListEntryAdd": "Vin lagt til på en vinliste",
+      "wineListEntryUpdate": "Vin på en vinliste endret",
+      "wineListLogo": "Logo på vinlisten endret",
+      "wineListPublish": "Vinliste publisert",
+      "wineListUnpublish": "Vinliste avpublisert"
     },
     "anonymous": "anonym",
     "sharedAs": "{{user}}, tilgang: {{role}}",
@@ -3074,7 +3137,9 @@
       "ratingScale": "vurderingsskala",
       "consumedRating": "vurdering da den ble drukket",
       "consumedNote": "notat da den ble drukket"
-    }
+    },
+    "bulkDeleteDetail_one": "{{done}} av {{count}} flaske slettet",
+    "bulkDeleteDetail_other": "{{done}} av {{count}} flasker slettet"
   },
   "bulk": {
     "moveAction": "Flytt",
@@ -3852,7 +3917,8 @@
     "ratingAverage": "Middels",
     "ratingLow": "Lav",
     "ratingNone": "Ikke vurdert",
-    "dragHintMove": "Tips: dra en flaske til en ledig plass for å flytte den, eller oppå en annen flaske for å bytte plass på dem. Du kan også trykke på flasken og velge «Flytt»."
+    "dragHintMove": "Tips: dra en flaske til en ledig plass for å flytte den, eller oppå en annen flaske for å bytte plass på dem. Du kan også trykke på flasken og velge «Flytt».",
+    "ratingFromDrunk": "Blekere: fra flaskene du har drukket"
   },
   "cellarCred": {
     "newcomer": "Nykommer",
@@ -4157,7 +4223,27 @@
     "yourWindow": "Eget drikkevindu",
     "peak": "på topp {{range}}",
     "bottlesTitle": "Flaskene dine",
-    "noneLeft": "Det er ingen flasker igjen av denne årgangen i kjelleren."
+    "noneLeft": "Det er ingen flasker igjen av denne årgangen i kjelleren.",
+    "table": {
+      "place": "Plass",
+      "size": "Størrelse",
+      "price": "Pris",
+      "shop": "Butikk",
+      "bought": "Kjøpt",
+      "note": "Notat",
+      "none": "Ikke oppgitt",
+      "edit": "Rediger flasken",
+      "editOne": "Rediger flasken på {{place}}",
+      "selectAll": "Velg alle",
+      "selectOne": "Velg {{place}}",
+      "purchase": "Legg inn kjøpsdetaljer",
+      "purchaseHint": "Legg inn pris, butikk eller kjøpsdato for flere flasker samtidig",
+      "purchaseTick": "Fjern krysset for flasker som er kjøpt et annet sted.",
+      "purchaseFor_one": "Lagre for {{count}} flaske",
+      "purchaseFor_other": "Lagre for {{count}} flasker",
+      "shared": "Alle flaskene: {{values}}",
+      "boughtIn": "kjøpt {{date}}"
+    }
   },
   "followButton": {
     "follow": "Følg",
@@ -4569,7 +4655,27 @@
     },
     "statisticsLink": "Samlingen din i korte trekk: Statistikk →",
     "unconvertible_one": "Én rad manglet valutakurs og er utelatt",
-    "unconvertible_other": "{{count}} rader manglet valutakurs og er utelatt"
+    "unconvertible_other": "{{count}} rader manglet valutakurs og er utelatt",
+    "edit": {
+      "start": "Rediger",
+      "done": "Ferdig",
+      "hint": "Tab går bortover raden, Enter går nedover, og Esc angrer en celle. Endringene lagres av seg selv.",
+      "noColumns": "Legg til kolonnen Årgang, Pris eller Valuta for å redigere den her.",
+      "cellLabel": "{{column}}, rad {{row}}",
+      "badPrice": "Skriv inn en pris, for eksempel 249 eller 249,50",
+      "badVintage": "Skriv inn et årstall, NV eller Ukjent årgang",
+      "badCurrency": "Velg en valuta",
+      "notAllowed": "Du kan ikke endre denne flasken",
+      "notSaved": "Ikke lagret",
+      "retrying": "Kunne ikke nå serveren. Endringene dine er tatt vare på og lagres når den svarer.",
+      "waiting_one": "Én endring venter på å bli lagret …",
+      "waiting_other": "{{count}} endringer venter på å bli lagret …",
+      "refused_one": "Én endring kunne ikke lagres. Se cellen som er merket med rødt.",
+      "refused_other": "{{count}} endringer kunne ikke lagres. Se cellene som er merket med rødt.",
+      "allSaved": "Alle endringer er lagret.",
+      "dropRefused_one": "Én endring kunne ikke lagres. Vil du avslutte redigeringen uten den?",
+      "dropRefused_other": "{{count}} endringer kunne ikke lagres. Vil du avslutte redigeringen uten dem?"
+    }
   },
   "imageActions": {
     "deleteTitle": "Slette bildet?",
@@ -4585,8 +4691,12 @@
       "not-this-wine": "Ikke denne vinen",
       "poor-quality": "For uskarpt eller mørkt",
       "offensive": "Støtende",
-      "other": "Noe annet"
-    }
+      "other": "Noe annet",
+      "label-crop": "Etikettutsnittet viser feil del"
+    },
+    "sideBackSaved": "Merket som etiketten på baksiden. Kortene dine viser et bilde av forsiden i stedet.",
+    "sideFrontSaved": "Merket som forsiden.",
+    "sideFailed": "Kunne ikke endre hvilken side bildet viser."
   },
   "shareCellar": {
     "transfer": "Gjør til eier",
@@ -4720,6 +4830,16 @@
         "name": "Vinåret ditt",
         "description": "Året ditt sett gjennom flaskene dine: hva du åpnet og la til, druen, regionen og landet som gikk igjen oftest, den beste flasken og den du ventet lengst på. En kort gjennomgang du kan hoppe over, og et bilde du kan dele, med eller uten prisene.",
         "where": "Øverst på siden «Statistikk»."
+      },
+      "tableEdit": {
+        "name": "Rediger priser og årganger i tabellen",
+        "description": "Fyll inn priser og rett årganger for mange flasker samtidig, som i et regneark: skriv, og trykk på Enter for å gå nedover kolonnen eller Tab for å gå bortover raden. Endringene lagres av seg selv.",
+        "where": "På siden «Analyse», i fanen «Tabell»: knappen «Rediger»."
+      },
+      "bottlesFirst": {
+        "name": "Flaskene dine først på årgangssiden",
+        "description": "Siden for en vin og årgang viser flaskene dine først, i en tabell: hvor hver flaske står, prisen, butikken og når den ble kjøpt. Trykk på «Velg» for å legge inn kjøpsdetaljer for flere flasker samtidig, eller på blyanten for å redigere én. Årgangen og vinen kommer under.",
+        "where": "På årgangssiden: trykk på en vin i kjelleren din."
       }
     }
   },
@@ -4757,7 +4877,8 @@
     "showBottles_other": "Vis alle {{count}} flasker",
     "hideBottles": "Skjul listen",
     "historyLabel": "Historikk og andre årganger",
-    "windowSetForAll": "Sett ett drikkevindu for alle"
+    "windowSetForAll": "Sett ett drikkevindu for alle",
+    "notesDifferAbove": "Hver flaske har sitt eget notat. Se flaskene dine over."
   },
   "barcodeScan": {
     "title": "Legg til strekkode",
@@ -5872,7 +5993,12 @@
     "report": "Rapporter bildet",
     "previous": "Forrige bilde",
     "next": "Neste bilde",
-    "goTo": "Gå til bilde {{n}}"
+    "goTo": "Gå til bilde {{n}}",
+    "adjustLabel": "Juster etikettutsnittet",
+    "sideFront": "Forside",
+    "sideBack": "Etiketten på baksiden",
+    "sideFrontAction": "Bildet viser forsiden. Trykk for å merke det som etiketten på baksiden.",
+    "sideBackAction": "Bildet viser etiketten på baksiden. Trykk for å merke det som forsiden."
   },
   "cellarColor": {
     "none": "Ingen farge",
@@ -6085,5 +6211,18 @@
       "added_other": "{{count}} lagt til",
       "best": "Beste flaske"
     }
+  },
+  "labelCrop": {
+    "title": "Etikettutsnitt",
+    "lead": "Dra rammen over etiketten på forsiden, eller dra i hjørnene for å endre størrelsen. Kortene viser denne delen når du velger etikettutsnitt i innstillingene.",
+    "photoAlt": "Bildet",
+    "frameLabel": "Etikettramme: piltastene flytter den, og Shift med piltastene endrer størrelsen",
+    "frameValue": "{{left}} % fra venstre og {{top}} % ned, {{width}} % av bredden og {{height}} % av høyden på bildet",
+    "save": "Lagre",
+    "whole": "Bruk hele flasken",
+    "auto": "Finn den automatisk",
+    "cancel": "Avbryt",
+    "failed": "Kunne ikke lagre etikettutsnittet.",
+    "saved": "Etikettutsnittet er lagret."
   }
 }
