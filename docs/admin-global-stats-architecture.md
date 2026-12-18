@@ -53,6 +53,7 @@ The payload is structured so the frontend can render each section independently.
 | Section | What it shows | Source |
 |---|---|---|
 | **Overview** | Users, cellars, bottle counts (active / consumed / drank / gifted / sold / other), avg per user, avg per cellar, unique WineDefinitions | `Bottle.countDocuments` + `Cellar.countDocuments` + `User.countDocuments` |
+| **Active users** | One weighted figure today, and one per completed Monday–Sunday week: presence weighted by how many of the last four weeks each account was here in | `AuditLog.aggregate` (presence days per account) + saved weeks in `ActiveUsersWeek` — see *Active users* below |
 | **Engagement** | Active users 24h / 7d / 30d / 90d (added or consumed a bottle in the window) | `Bottle.aggregate $group` per window |
 | **Returning users (retention)** | A day-ladder (2/4/7 distinct days) on bottle activity, plus single-session users | `Bottle.aggregate` (distinct user×day) |
 | **Recent activity** | New users + bottles added + bottles consumed in 30d / 90d | Date-filter counts |
@@ -123,6 +124,24 @@ Each entry is `{ days, users, pct }`; tiers are **nested subsets** (the 4+ count
 **The ladder stops at 7.** That bound came from the login side, which only saw `AUDIT_TTL_DAYS` of history — and that side is gone. The activity ladder runs over all history, so a longer tier is no longer structurally broken, just unmeasured; adding one is a product call. A guard in `globalStatsService.retentionTiers.test.js` fails if the top tier is raised, as a prompt to revisit the tooltip copy at the same time.
 
 
+## Active users
+
+The headline answer to "how many people use Cellarion", built so that someone who signs up, tries the app for a day or two and leaves does not count as a user for the next month.
+
+```
+active = N4 + 0.9·N3 + 0.7·N2 + 0.25·N1
+```
+
+`Nk` = accounts present in exactly *k* of the last four 7-day blocks, under the presence rule of this page (`presenceStages`: signed in, or did anything the audit log records; `MACHINE_ACTIONS` left out). Each weight is the share of such accounts that were present again within the next four weeks, on a day past their own first week. Measured on the hosted instance, the sum stayed within a few per cent of the number of people who really stayed. Counting everyone seen in the four weeks came to about twice that number. The weights live in `services/activeUsers.js` (`WEEK_WEIGHTS`): re-measure before changing one.
+
+- **Today** (`activeUsers.now`) counts the four 7-day blocks ending today, so the running week is still filling in.
+- **Per week** (`activeUsers.weeks`) counts the four Monday–Sunday weeks ending on each completed week's Sunday, labelled by its Monday.
+- **How far back:** the audit log keeps `AUDIT_TTL_DAYS`, and a week needs four weeks behind it, so the log alone draws only the most recent weeks (`completedWeekEnds`, starting the day after the oldest row). A weekly job (`recordActiveUserWeeks`, scheduler, Mondays 01:23) saves every completed week the log can still see into `ActiveUsersWeek`. It writes the four counts and `seenInWeek` per view (`includesAdmins` false/true), never the weighted figure. A saved row is never rewritten, and a missed Monday is caught up by the next one. The page draws saved weeks as saved, and lets the log fill in the weeks not saved yet. So the line reaches back to the first saved week and grows from there.
+- The rows hold counts only, with no account reference, so they are not personal data and stay out of the GDPR export/deletion registry.
+- A failed audit query leaves `activeUsers: null` (the page hides the block) rather than failing the page, and the weekly job saves nothing: an empty answer must never be stored as a week in which nobody was here.
+
+---
+
 ## `excludeAdmins` filter chain
 
 **Admins are excluded by DEFAULT** (`excludeAdmins=true`) so the dashboard reflects real customers, not our own test/admin accounts. Pass `?excludeAdmins=false` to opt into the admin-inclusive view; the frontend toggle starts checked and sends the flag explicitly. When excluding, admin-owned data is filtered out of every per-user statistic.
@@ -187,6 +206,8 @@ Rows with `count: 0` are filtered out on the frontend so the page doesn't show `
 |---|---|
 | `backend/src/services/globalStatsService.js` | All 20 aggregations + cache wrapper + admin-exclude resolver |
 | `backend/src/routes/admin/stats.js` | `GET /api/admin/stats/global`, `requireAuth + requireRole('admin')`, query-param parsing |
+| `backend/src/services/activeUsers.js` | The active-users formula (`WEEK_WEIGHTS`), week boundaries, saved-week merge |
+| `backend/src/models/ActiveUsersWeek.js` | One saved week per view: the four counts behind the active-users line |
 | `backend/src/utils/maturityUtils.js` | Canonical `classifyMaturity` — the maturity `$switch` mirrors this |
 | `frontend/src/pages/AdminStats.js` | Section-based dashboard, `excludeAdmins` toggle, force-refresh, bar charts |
 | `frontend/src/pages/AdminStats.css` | Stat cards, bar charts, horizontal bars, warn/ok accents |

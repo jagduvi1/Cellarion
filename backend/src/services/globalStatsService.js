@@ -7,6 +7,10 @@ const AuditLog = require('../models/AuditLog');
 const { PLAN_NAMES } = require('../config/plans');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { classifySignupSource } = require('../utils/signupSource');
+const { logger } = require('./audit');
+const {
+  WEEK_WEIGHTS, LOOKBACK_WEEKS, dayNumber, firstLoggedDay, summariseActiveUsers, loadSavedWeeks, saveWeeks,
+} = require('./activeUsers');
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -61,6 +65,9 @@ const SIGNIN_ACTIONS = ['auth.login.success', 'auth.oauth.success'];
 // every single day, for ever, inflating exactly the top tiers where the most
 // engaged people are supposed to be.
 // oauth.token_refreshed is a background token rotation and never a person.
+// bridge.key.used is a self-hosted install calling the shared registry with
+// its owner's key, written once an hour while it runs (middleware/
+// bridgeKeyAuth): the install, not its owner, is the one showing up.
 //
 // The token's origin ('personal' PAT vs 'oauth' connected AI) is NOT used to
 // tell machines from people, because it does not: a personal token can serve
@@ -75,7 +82,7 @@ const SIGNIN_ACTIONS = ['auth.login.success', 'auth.oauth.success'];
 // A read-only MCP session leaves no trace here. That is consistent rather
 // than unfair: reading leaves no trace for anybody, since browsing the site
 // is not audited either. Presence is a floor for every kind of user.
-const MACHINE_ACTIONS = ['token.used', 'oauth.token_refreshed'];
+const MACHINE_ACTIONS = ['token.used', 'oauth.token_refreshed', 'bridge.key.used'];
 
 // Days a user was PRESENT, whether or not they touched a bottle.
 //
@@ -141,6 +148,65 @@ const buildPresenceWindowPipeline = ({ since, excludedIds = [], windows }) => [
     ])),
   }},
 ];
+
+// Every account's presence days ('YYYY-MM-DD'), one row per account, for the
+// active-users figure (services/activeUsers), which needs to know WHICH weeks
+// each account was here in, not only how many days or how recently.
+const buildPresenceDaysPipeline = ({ since, excludedIds = [] }) => [
+  ...presenceStages({ since, excludedIds }),
+  { $group: { _id: '$who', days: { $addToSet: '$day' } } },
+];
+
+/**
+ * Active users as of today and per completed week, for one view of the page.
+ * Throws when the audit query fails, unlike safeAggregate: an empty result
+ * read as "nobody was here" would be saved by the weekly job as a real week.
+ * Returns summariseActiveUsers' { now, weeks, toSave }.
+ */
+async function computeActiveUsers({ excludedIds, includesAdmins, now = new Date() }) {
+  const since = new Date(now.getTime() - AUDIT_TTL_DAYS * 86400000);
+  const [rows, oldest, saved] = await Promise.all([
+    AuditLog.aggregate(buildPresenceDaysPipeline({ since, excludedIds })).allowDiskUse(true),
+    AuditLog.findOne({}, { timestamp: 1 }).sort({ timestamp: 1 }).lean(),
+    loadSavedWeeks(includesAdmins),
+  ]);
+  const today = dayNumber(now);
+  return summariseActiveUsers({
+    daysByAccount: rows.map((r) => r.days.map(dayNumber)),
+    firstDay: firstLoggedDay({ oldestRowAt: oldest?.timestamp, today, windowDays: AUDIT_TTL_DAYS }),
+    today,
+    saved,
+  });
+}
+
+// The accounts left out of every figure on the page — see "Who counts as a
+// customer" in _computeGlobalStatsUncached, which reports the counts.
+async function loadExcludedAccounts({ excludeAdmins }) {
+  const [alwaysExcluded, admins] = await Promise.all([
+    User.find({ $or: [{ isDemo: true }, { deletionScheduledFor: { $ne: null } }] })
+      .select('_id isDemo deletionScheduledFor').lean(),
+    excludeAdmins ? User.find({ roles: 'admin' }).select('_id').lean() : [],
+  ]);
+  const adminIds = admins.map((a) => a._id);
+  return { alwaysExcluded, adminIds, excludedIds: [...adminIds, ...alwaysExcluded.map((u) => u._id)] };
+}
+
+/**
+ * Save every completed week of the active-users figure that has no saved row
+ * yet, for both views of the page (customers only, and admins counted too).
+ * Caller: the weekly job in services/scheduler. A missed run is caught up by
+ * the next, as long as the audit log still holds the week.
+ * Returns how many weeks were saved per view: { customers, withAdmins }.
+ */
+async function recordActiveUserWeeks({ now = new Date() } = {}) {
+  const out = {};
+  for (const excludeAdmins of [true, false]) {
+    const { excludedIds } = await loadExcludedAccounts({ excludeAdmins });
+    const { toSave } = await computeActiveUsers({ excludedIds, includesAdmins: !excludeAdmins, now });
+    out[excludeAdmins ? 'customers' : 'withAdmins'] = await saveWeeks(!excludeAdmins, toSave);
+  }
+  return out;
+}
 
 /**
  * Turn raw `{_id: plan, count}` groups into the distribution the page renders.
@@ -364,19 +430,10 @@ async function _computeGlobalStatsUncached({ excludeAdmins = true } = {}) {
   //   pending deletion  — the account asked to be erased and is inside the
   //                       seven-day cooling-off window. ALWAYS excluded: they
   //                       are leaving, and their data is about to go.
-  const alwaysExcluded = await User.find({
-    $or: [{ isDemo: true }, { deletionScheduledFor: { $ne: null } }],
-  }).select('_id isDemo deletionScheduledFor').lean();
+  // One list (excludedIds) drives every per-collection filter below.
+  const { alwaysExcluded, adminIds, excludedIds } = await loadExcludedAccounts({ excludeAdmins });
   const demoCount = alwaysExcluded.filter(u => u.isDemo).length;
   const pendingDeletionCount = alwaysExcluded.filter(u => !u.isDemo && u.deletionScheduledFor).length;
-
-  let adminIds = [];
-  if (excludeAdmins) {
-    const admins = await User.find({ roles: 'admin' }).select('_id').lean();
-    adminIds = admins.map(a => a._id);
-  }
-  // One list drives every per-collection filter below.
-  const excludedIds = [...adminIds, ...alwaysExcluded.map(u => u._id)];
   // The admin condition stays a role test rather than an id list so a newly
   // promoted admin is excluded even if the id lookup above raced with it.
   const userMatch = {
@@ -496,6 +553,17 @@ async function _computeGlobalStatsUncached({ excludeAdmins = true } = {}) {
     windows: { w24h: since24h, w7d: since7d, w30d: since30, w90d: since90 },
   }));
   const presentWindows = presenceWindowsRaw[0] || {};
+
+  // ── Active users: presence weighted by how many of the last four weeks
+  // each account was here in (services/activeUsers), now and per week. A
+  // failed query leaves the block out rather than failing the page.
+  let activeUsers = null;
+  try {
+    const { now, weeks } = await computeActiveUsers({ excludedIds, includesAdmins: !excludeAdmins });
+    activeUsers = { now, weeks, weights: WEEK_WEIGHTS.slice(1), lookbackWeeks: LOOKBACK_WEEKS, logDays: AUDIT_TTL_DAYS };
+  } catch (err) {
+    logger.warn({ err: err.message }, '[globalStats] active users could not be computed');
+  }
 
   // ── Retention / returning users ──────────────────────────────────────────
   // "Returning" = a genuine repeat user, not a sign-up who poked around once.
@@ -876,6 +944,13 @@ async function _computeGlobalStatsUncached({ excludeAdmins = true } = {}) {
     // bridgeOnly — of those, the ones holding no bottle here
     // liveKeys / everConnected — installs connected now, and ever
     bridge,
+    // Null when the audit query failed. Otherwise:
+    //   now     — as of today: { active, seen, seenInWeek, byWeeksSeen, complete }
+    //   weeks   — one row per completed Monday–Sunday week, oldest first:
+    //             { weekStart, active, seen, seenInWeek, byWeeksSeen }
+    //   weights — for 1, 2, 3 and 4 of the last four weeks
+    //   logDays — how far back the audit log reaches
+    activeUsers,
     overview: {
       totalUsers,
       cellarUsers,
@@ -988,13 +1063,14 @@ async function _computeGlobalStatsUncached({ excludeAdmins = true } = {}) {
 
 module.exports = {
   computeGlobalStats,
+  recordActiveUserWeeks,
   // Exported for tests: the retention day-ladder and its two halves.
   __testing: {
     DAY_TIERS, tierAccumulators, tierRows,
     buildPlanDistribution, buildSignupCohorts, COHORT_WINDOW_DAYS, COHORT_SPAN_DAYS,
     buildBridgeSummary, buildActivation,
     buildSignupSources, SOURCE_SPAN_DAYS,
-    buildPresencePipeline, buildPresenceWindowPipeline,
+    buildPresencePipeline, buildPresenceWindowPipeline, buildPresenceDaysPipeline,
     SIGNIN_ACTIONS, MACHINE_ACTIONS, AUDIT_TTL_DAYS,
   },
 };
