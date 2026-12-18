@@ -31,6 +31,31 @@
         "message_one": "{{wine}} og én annen vin i kjelleren din har passert drikkevinduet. Skal de drikkes, bør det skje snart.",
         "message_other": "{{wine}} og {{count}} andre viner i kjelleren din har passert drikkevinduet. Skal de drikkes, bør det skje snart."
       }
+    },
+    "wineFallback": {
+      "unknown": "Ukjent vin",
+      "someWine": "En vin"
+    },
+    "openBottle": {
+      "title": "Åpnet flaske: drikk den nå",
+      "messageEndsToday": "{{wine}} er åpnet, og i dag er siste dag den holder seg. Drikk den opp mens den fortsatt er god.",
+      "messagePassed": "{{wine}} ble åpnet og holder seg ikke lenger. Skal den drikkes, bør det skje nå."
+    },
+    "reservation": {
+      "title": "Reservert flaske: året er her",
+      "message": "{{wine}} var reservert til {{year}}, og nå er året her. Det er på tide å nyte den, eller å endre reservasjonen.",
+      "messageFor": "{{wine}} var reservert for {{who}} til {{year}}, og nå er året her. Det er på tide å nyte den, eller å endre reservasjonen."
+    },
+    "arrival": {
+      "single": {
+        "title": "Er bestillingen levert?",
+        "message": "{{wine}} var ventet i {{month}}. Er den levert? Merk den som levert, eller endre forventet måned."
+      },
+      "several": {
+        "title": "Er bestillingene levert?",
+        "message_one": "Én bestilt flaske skulle vært levert nå: {{wine}}. Er den levert? Merk den som levert, eller endre forventet måned.",
+        "message_other": "{{count}} bestilte flasker skulle vært levert nå, blant dem {{wine}}. Er de levert? Merk dem som levert, eller endre forventet måned."
+      }
     }
   }
 }
