@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { adminGetGlobalStats } from '../api/admin';
 import './AdminStats.css';
-import { formatDateTime, formatNumber } from '../utils/appLocale';
+import { formatDateTime, formatDay, formatNumber } from '../utils/appLocale';
 
 function fmt(n) {
   if (n == null) return '—';
@@ -39,7 +39,10 @@ function StatCard({ label, value, sublabel, accent, tooltip }) {
   );
 }
 
-function BarChart({ data, valueKey = 'count', labelKey = 'month', height = 80 }) {
+// tickLabel(label, index) writes the text under a bar; showValues puts each
+// bar's number on top of it (too crowded once there are many bars, where the
+// hover title still carries it).
+function BarChart({ data, valueKey = 'count', labelKey = 'month', height = 80, tickLabel = (label) => label.slice(-2), showValues = true }) {
   const max = Math.max(1, ...data.map(d => d[valueKey] || 0));
   return (
     <div className="admin-stats-bars" style={{ height: `${height}px` }}>
@@ -50,13 +53,101 @@ function BarChart({ data, valueKey = 'count', labelKey = 'month', height = 80 })
         return (
           <div key={`${label}-${i}`} className="admin-stats-bar-wrap" title={`${label}: ${formatNumber(v)}`}>
             <div className="admin-stats-bar" style={{ height: `${heightPct}%` }}>
-              <span className="admin-stats-bar-value">{v > 0 ? formatNumber(v) : ''}</span>
+              <span className="admin-stats-bar-value">{showValues && v > 0 ? formatNumber(v) : ''}</span>
             </div>
-            <div className="admin-stats-bar-label">{label.slice(-2)}</div>
+            {/* An unlabelled bar keeps the label's height (a no-break space),
+                or it would reach lower than its labelled neighbours. */}
+            <div className="admin-stats-bar-label">{tickLabel(label, i) || ' '}</div>
           </div>
         );
       })}
     </div>
+  );
+}
+
+// A week label is wider than a phone's bar, so at most this many are written
+// under the chart; past WEEK_CHART_VALUES weeks the numbers on the bars go too.
+// The table under the chart keeps every figure.
+const WEEK_CHART_LABELS = 7;
+const WEEK_CHART_VALUES = 13;
+
+/**
+ * Active users: presence weighted by how many of the last four weeks each
+ * account was here in (backend services/activeUsers), today and per week.
+ */
+function ActiveUsersSection({ data }) {
+  const { t } = useTranslation();
+  const { now, weeks = [], weights = [], logDays } = data;
+  const [w1, w2, w3, w4] = weights.map((w) => formatNumber(w));
+  const step = Math.max(1, Math.ceil(weeks.length / WEEK_CHART_LABELS));
+  // Count the label steps back from the newest week, so the latest is always named.
+  const weekTick = (weekStart, i) => ((weeks.length - 1 - i) % step === 0
+    ? formatDay(weekStart, { day: 'numeric', month: 'short' })
+    : '');
+  const weekCells = (row) => [3, 2, 1, 0].map((k) => (
+    <td key={k} className="admin-stats-count">{fmt(row.byWeeksSeen?.[k])}</td>
+  ));
+  return (
+    <section>
+      <h2>{t('adminStats.section.activeUsers')}</h2>
+      <p className="admin-stats-section-note">{t('adminStats.activeUsersNote', { w1, w2, w3, w4 })}</p>
+      <div className="admin-stats-cards">
+        <StatCard
+          accent="ok"
+          label={t('adminStats.activeUsersNow')}
+          value={fmt(now?.active)}
+          sublabel={now?.complete === false
+            ? t('adminStats.activeUsersShortLog')
+            : t('adminStats.activeUsersNowSub', { seen: fmt(now?.seen) })}
+          tooltip={t('adminStats.activeUsersNowTip')}
+        />
+      </div>
+      <div className="admin-stats-panel">
+        <h3>{t('adminStats.activeUsersPerWeek')}</h3>
+        {weeks.length > 0 && (
+          <BarChart
+            data={weeks.map((w) => ({ weekStart: w.weekStart, count: w.active }))}
+            labelKey="weekStart"
+            height={100}
+            tickLabel={weekTick}
+            showValues={weeks.length <= WEEK_CHART_VALUES}
+          />
+        )}
+        <div className="admin-stats-scroll admin-stats-scroll--tall">
+          <table className="admin-stats-table admin-stats-cohorts">
+            <thead>
+              <tr>
+                <th className="admin-stats-name">{t('adminStats.activeUsersColWeek')}</th>
+                <th className="admin-stats-count">{t('adminStats.activeUsersColActive')}</th>
+                <th className="admin-stats-count">{t('adminStats.activeUsersColSeen')}</th>
+                {[4, 3, 2, 1].map((k) => (
+                  <th key={k} className="admin-stats-count">{t('adminStats.activeUsersColWeeksSeen', { weeks: k })}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {now && (
+                <tr>
+                  <td className="admin-stats-name">{t('adminStats.activeUsersToday')}</td>
+                  <td className="admin-stats-count">{fmt(now.active)}</td>
+                  <td className="admin-stats-count">{fmt(now.seen)}</td>
+                  {weekCells(now)}
+                </tr>
+              )}
+              {[...weeks].reverse().map((w) => (
+                <tr key={w.weekStart}>
+                  <td className="admin-stats-name">{formatDay(w.weekStart)}</td>
+                  <td className="admin-stats-count">{fmt(w.active)}</td>
+                  <td className="admin-stats-count">{fmt(w.seen)}</td>
+                  {weekCells(w)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="admin-stats-section-note">{t('adminStats.activeUsersHistoryNote', { days: logDays ?? 90 })}</p>
+      </div>
+    </section>
   );
 }
 
@@ -209,6 +300,9 @@ function AdminStats() {
           <StatCard label={t('adminStats.uniqueWines')}       value={fmt(overview.totalWineDefinitions)} sublabel={t('adminStats.inLibrary')} />
         </div>
       </section>
+
+      {/* An older payload, or a failed audit query, has no activeUsers. */}
+      {stats.activeUsers && <ActiveUsersSection data={stats.activeUsers} />}
 
       {/* ── Self-hosted installs ── */}
       {bridge && bridge.accounts > 0 && (

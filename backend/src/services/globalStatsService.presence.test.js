@@ -23,7 +23,7 @@
 const { __testing } = require('./globalStatsService');
 
 const {
-  buildPresencePipeline, buildPresenceWindowPipeline,
+  buildPresencePipeline, buildPresenceWindowPipeline, buildPresenceDaysPipeline,
   SIGNIN_ACTIONS, MACHINE_ACTIONS, AUDIT_TTL_DAYS, DAY_TIERS,
 } = __testing;
 
@@ -56,6 +56,12 @@ describe('MACHINE_ACTIONS', () => {
     // 2026-09-09 they inflated the 7-or-more-days tier from 44 users to 63.
     expect(MACHINE_ACTIONS).toContain('token.used');
     expect(MACHINE_ACTIONS).toContain('oauth.token_refreshed');
+  });
+
+  it('treats a self-hosted install calling the registry as a machine, not its owner', () => {
+    // Written hourly with the key owner as actor while the install runs: it
+    // would mark every bridge account present every day.
+    expect(MACHINE_ACTIONS).toContain('bridge.key.used');
   });
 
   it('does not swallow a sign-in', () => {
@@ -181,6 +187,27 @@ describe('buildPresenceWindowPipeline', () => {
   it('still drops the excluded cohorts', () => {
     const p = buildWindows({ excludedIds: ['demo-1'] });
     expect(p[2].$match.who.$nin).toEqual(['demo-1', null]);
+  });
+});
+
+describe('buildPresenceDaysPipeline (active users)', () => {
+  const buildDays = (over = {}) => buildPresenceDaysPipeline({
+    since: new Date('2026-06-11T00:00:00Z'), excludedIds: [], ...over,
+  });
+
+  it('decides who was present exactly as the ladder does', () => {
+    // Active users and the presence ladder must never disagree about who was
+    // here on a given day; only what is done with those days differs.
+    expect(buildDays().slice(0, 3)).toEqual(build().slice(0, 3));
+  });
+
+  it('keeps every day of every account, one row per account', () => {
+    const p = buildDays();
+    expect(p[p.length - 1]).toEqual({ $group: { _id: '$who', days: { $addToSet: '$day' } } });
+  });
+
+  it('still drops the excluded cohorts', () => {
+    expect(buildDays({ excludedIds: ['admin-1'] })[2].$match.who.$nin).toEqual(['admin-1', null]);
   });
 });
 

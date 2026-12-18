@@ -40,6 +40,7 @@ jest.mock('./registryBridge', () => ({ isEnabled: () => false }));
 jest.mock('./apiDeprecationNotices', () => ({ runDeprecationReminders: jest.fn() }));
 jest.mock('./inactiveAccounts', () => ({ runInactiveAccounts: jest.fn() }));
 jest.mock('./exchangeRateBackfill', () => ({ backfillExchangeRates: jest.fn() }));
+jest.mock('./globalStatsService', () => ({ recordActiveUserWeeks: jest.fn() }));
 jest.mock('../models/DiscussionReply', () => ({}));
 
 const cron = require('node-cron');

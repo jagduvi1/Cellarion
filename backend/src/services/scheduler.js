@@ -28,6 +28,7 @@ const { runDeprecationReminders } = require('./apiDeprecationNotices');
 const { runInactiveAccounts } = require('./inactiveAccounts');
 const { backfillExchangeRates } = require('./exchangeRateBackfill');
 const { runLabelBackfill } = require('./labelCrop');
+const { recordActiveUserWeeks } = require('./globalStatsService');
 
 /**
  * Start all scheduled cron jobs.
@@ -411,7 +412,19 @@ function startScheduler() {
     }
   });
 
-  console.log('[scheduler] Cron jobs registered (wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, label-crops every 10 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
+  // Active users per week (admin stats page): Mondays at 01:23, once the week
+  // is over. Saves every completed week the audit log can still see that has
+  // no saved row, so a missed Monday is caught up on the next one.
+  cron.schedule('23 1 * * 1', async () => {
+    try {
+      const r = await recordActiveUserWeeks();
+      if (r.customers || r.withAdmins) console.log('[scheduler] Active-user weeks saved:', JSON.stringify(r));
+    } catch (err) {
+      console.error('[scheduler] Active-user weeks failed:', err);
+    }
+  });
+
+  console.log('[scheduler] Cron jobs registered (active-user-weeks weekly Mon 01:23, wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, label-crops every 10 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
 }
 
 /**

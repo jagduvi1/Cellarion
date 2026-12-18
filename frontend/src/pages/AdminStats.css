@@ -276,11 +276,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A week's label ("14 Dec") is wider than its bar on a phone: kept on one line
+   and centred on the bar, spilling evenly into the unlabelled bars beside it. */
 .admin-stats-bar-label {
   font: var(--text-label);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
 }
 
 /* ── Horizontal stacked bar (maturity, rating distribution) ── */
@@ -375,4 +379,10 @@
 }
 .admin-stats-scroll {
   overflow-x: auto;
+}
+/* The active-users table gains a row every week: it scrolls inside its panel
+   instead of growing the page without end. */
+.admin-stats-scroll--tall {
+  max-height: 28rem;
+  overflow-y: auto;
 }

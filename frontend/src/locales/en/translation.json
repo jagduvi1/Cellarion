@@ -4989,7 +4989,8 @@
       "trends": "12-month trends",
       "subscriptions": "Subscriptions",
       "maturity": "Drink-window maturity",
-      "bridge": "Self-hosted installs"
+      "bridge": "Self-hosted installs",
+      "activeUsers": "Active users"
     },
     "totalUsers": "Users",
     "withBottles": "{{count, number}} with bottles",
@@ -5118,7 +5119,19 @@
     "cohortColSignedUp": "Signed up",
     "cohortColCount": "People",
     "cohortColChanged": "Changed a cellar",
-    "cohortColPresent": "Present"
+    "cohortColPresent": "Present",
+    "activeUsersNow": "Active users",
+    "activeUsersNowSub": "of {{seen}} seen in the last 4 weeks",
+    "activeUsersNowTip": "Counted as of today, so the running week is still filling in.",
+    "activeUsersShortLog": "The activity log holds less than 4 weeks so far, so this is still filling in.",
+    "activeUsersNote": "Each person counts by how many of the last 4 weeks they were here: all 4 weeks = {{w4}}, 3 weeks = {{w3}}, 2 weeks = {{w2}}, 1 week = {{w1}}. Each weight is the share of such people who were back within the next 4 weeks. So someone who signs up, tries the app for a day or two and leaves counts as a quarter of a user, and not at all once 4 weeks have passed. \"Here\" follows the same rule as \"Signed in or acted\" below: reading pages leaves no trace, so this is a floor.",
+    "activeUsersPerWeek": "Active users per week",
+    "activeUsersHistoryNote": "Each week counts the 4 weeks that end on its Sunday. The activity log keeps {{days}} days, so it can only draw the latest weeks. Every finished week is also saved each Monday, so the line reaches back to the first saved week.",
+    "activeUsersColWeek": "Week of",
+    "activeUsersColActive": "Active users",
+    "activeUsersColSeen": "Seen in 4 weeks",
+    "activeUsersColWeeksSeen": "Here {{weeks}} of 4 weeks",
+    "activeUsersToday": "Today"
   },
   "announcement": {
     "dismiss": "Dismiss"
