@@ -21,12 +21,9 @@
 .at-actions { display: flex; gap: 6px; }
 
 .at-chip {
-  font: var(--text-ui);
   background: var(--color-surface);
   color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  padding: 5px 12px;
+  border-color: var(--color-border);
   cursor: pointer;
 }
 .at-chip:hover:not(:disabled) { border-color: var(--color-accent); }

@@ -328,9 +328,9 @@ export default function AnalyticsDashboard() {
         <div className="dash-head-actions">
           {saveState === 'saving' && <span className="dash-save-note">{t('analytics.saving', 'Saving…')}</span>}
           {saveState === 'error' && <span className="dash-save-note dash-save-error">{t('analytics.saveFailed', 'Could not save')}</span>}
-          <button className="at-chip" onClick={newBoard}>{t('analytics.newDashboard', '+ New dashboard')}</button>
+          <button className="chip at-chip" onClick={newBoard}>{t('analytics.newDashboard', '+ New dashboard')}</button>
           {active && (
-            <button className="at-chip" onClick={deleteBoard}>{t('analytics.deleteDashboard', 'Delete')}</button>
+            <button className="chip at-chip" onClick={deleteBoard}>{t('analytics.deleteDashboard', 'Delete')}</button>
           )}
         </div>
       </div>

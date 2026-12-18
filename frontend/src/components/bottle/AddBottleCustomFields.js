@@ -385,7 +385,7 @@ function AddBottleCustomFields({ apiFetch, wineId, vintage, rows, onChange, onKe
               <span className="pd-chips-label">{t('addBottle.customFieldsRegistry', 'Add:')}</span>
               <div className="pd-chips">
                 {registryChips.map((c) => (
-                  <button key={c.label} type="button" className="pd-chip" onClick={() => addRow(c.seed)}>
+                  <button key={c.label} type="button" className="chip pd-chip" onClick={() => addRow(c.seed)}>
                     + {c.label}
                   </button>
                 ))}
@@ -397,7 +397,7 @@ function AddBottleCustomFields({ apiFetch, wineId, vintage, rows, onChange, onKe
               <span className="pd-chips-label">{t('personalData.yourKeys', 'Your saved keys:')}</span>
               <div className="pd-chips">
                 {savedChips.map((c) => (
-                  <button key={c.label} type="button" className="pd-chip" onClick={() => addRow(c.seed)}>
+                  <button key={c.label} type="button" className="chip pd-chip" onClick={() => addRow(c.seed)}>
                     + {c.label}
                   </button>
                 ))}

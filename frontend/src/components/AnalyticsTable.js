@@ -481,7 +481,7 @@ export default function AnalyticsTable({ cellarId }) {
       {/* Scope pill + toolbar — the scope is ALWAYS visible */}
       <div className="at-toolbar">
         <div className="at-scope">
-          <button className="at-chip" onClick={() => setScopeOpen((o) => !o)} aria-expanded={scopeOpen}>
+          <button className="chip at-chip" onClick={() => setScopeOpen((o) => !o)} aria-expanded={scopeOpen}>
             {t(`analytics.scope.${bottleScope}`, bottleScope === 'active' ? 'Active bottles' : bottleScope === 'consumed' ? 'Consumed bottles' : 'All bottles')}
             {DOT}
             {scopeNames.length ? scopeNames.join(', ') : t('analytics.scope.allCellars', 'All cellars')}
@@ -531,7 +531,7 @@ export default function AnalyticsTable({ cellarId }) {
         </div>
         <div className="at-actions">
           <div className="at-views">
-            <button className="at-chip" onClick={() => setViewsOpen((o) => !o)} aria-expanded={viewsOpen}>
+            <button className="chip at-chip" onClick={() => setViewsOpen((o) => !o)} aria-expanded={viewsOpen}>
               {t('analytics.views', 'Views')}
             </button>
             {viewsOpen && (
@@ -579,9 +579,9 @@ export default function AnalyticsTable({ cellarId }) {
               </div>
             )}
           </div>
-          <button className="at-chip" onClick={saveCurrentView}>{t('analytics.saveView', 'Save view')}</button>
+          <button className="chip at-chip" onClick={saveCurrentView}>{t('analytics.saveView', 'Save view')}</button>
           <button
-            className={`at-chip ${grouping.on ? 'at-apply' : ''}`}
+            className={`chip at-chip ${grouping.on ? 'at-apply' : ''}`}
             onClick={async () => {
               if (editing && !(await stopEditing())) return;
               setGrouping((g) => { if (!g.on && chartType === 'table') setChartType('bar'); return { ...g, on: !g.on }; });
@@ -591,25 +591,25 @@ export default function AnalyticsTable({ cellarId }) {
             {t('analytics.summarize', 'Summarize')}
           </button>
           {!grouping.on && (
-            <button className="at-chip" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen}>
+            <button className="chip at-chip" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen}>
               {t('analytics.columns', 'Columns')} ({shownColumns.length})
             </button>
           )}
           {!grouping.on && (canEdit || editing) && (
             <button
-              className={`at-chip ${editing ? 'at-apply' : ''}`}
+              className={`chip at-chip ${editing ? 'at-apply' : ''}`}
               onClick={() => (editing ? stopEditing() : setEditing(true))}
               aria-pressed={editing}
             >
               {editing ? t('analytics.edit.done', 'Done editing') : t('analytics.edit.start', 'Edit')}
             </button>
           )}
-          <button className="at-chip" onClick={exportCsv} disabled={exporting || !data}>
+          <button className="chip at-chip" onClick={exportCsv} disabled={exporting || !data}>
             {exporting ? t('analytics.exporting', 'Exporting…') : t('analytics.exportCsv', 'Export CSV')}
           </button>
           <div className="at-pin">
             <button
-              className="at-chip"
+              className="chip at-chip"
               onClick={() => {
                 setPinTitle(grouping.on ? (byKey.get(grouping.dim1)?.label || '') : t('analytics.tableWidget', 'Bottle list'));
                 setPinDash(dashboards[0]?.id || '__new');
@@ -639,7 +639,7 @@ export default function AnalyticsTable({ cellarId }) {
                       placeholder={t('analytics.newDashboardPrompt', 'Name the new dashboard:')}
                     />
                   )}
-                  <button className="at-chip at-apply" onClick={pinToDashboard} disabled={!pinTitle.trim()}>
+                  <button className="chip at-chip at-apply" onClick={pinToDashboard} disabled={!pinTitle.trim()}>
                     {t('analytics.pin', 'Pin it')}
                   </button>
                 </div>
@@ -709,7 +709,7 @@ export default function AnalyticsTable({ cellarId }) {
                 return (
                   <button
                     key={ct}
-                    className={`at-chip ${chartType === ct ? 'at-apply' : ''}`}
+                    className={`chip at-chip ${chartType === ct ? 'at-apply' : ''}`}
                     disabled={disabled}
                     title={disabled ? t('analytics.oneDimOnly', 'One dimension only') : undefined}
                     onClick={() => setChartType(ct)}
@@ -775,15 +775,15 @@ export default function AnalyticsTable({ cellarId }) {
           );
         })}
         <div className="at-filter-actions">
-          <button className="at-chip" onClick={addDraftFilter}>{t('analytics.addFilter', '+ Filter')}</button>
+          <button className="chip at-chip" onClick={addDraftFilter}>{t('analytics.addFilter', '+ Filter')}</button>
           {draftFilters.length > 0 && (
             <>
-              <button className="at-chip at-apply" onClick={applyFilters}>{t('analytics.apply', 'Apply')}</button>
-              <button className="at-chip" onClick={clearFilters}>{t('analytics.clear', 'Clear')}</button>
+              <button className="chip at-chip at-apply" onClick={applyFilters}>{t('analytics.apply', 'Apply')}</button>
+              <button className="chip at-chip" onClick={clearFilters}>{t('analytics.clear', 'Clear')}</button>
             </>
           )}
           {filters.length > 0 && draftFilters.length === 0 && (
-            <button className="at-chip" onClick={clearFilters}>{t('analytics.clearApplied', 'Clear filters')}</button>
+            <button className="chip at-chip" onClick={clearFilters}>{t('analytics.clearApplied', 'Clear filters')}</button>
           )}
         </div>
       </div>
@@ -902,7 +902,7 @@ export default function AnalyticsTable({ cellarId }) {
                 {filters.length > 0 ? (
                   <>
                     {t('analytics.emptyFiltered', 'No bottles match these filters.')}{' '}
-                    <button className="at-chip" onClick={clearFilters}>{t('analytics.clearApplied', 'Clear filters')}</button>
+                    <button className="chip at-chip" onClick={clearFilters}>{t('analytics.clearApplied', 'Clear filters')}</button>
                   </>
                 ) : bottleScope === 'consumed' ? (
                   t('analytics.emptyConsumed', 'No consumed bottles in this scope — the history view fills as you drink.')
@@ -915,7 +915,7 @@ export default function AnalyticsTable({ cellarId }) {
 
           {data && data.mode !== 'grouped' && (
             <div className="at-pager">
-              <button className="at-chip" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+              <button className="chip at-chip" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
                 {t('analytics.prev', '‹ Previous')}
               </button>
               <span>
@@ -925,7 +925,7 @@ export default function AnalyticsTable({ cellarId }) {
                   total: data.total,
                 })}
               </span>
-              <button className="at-chip" disabled={offset + PAGE_SIZE >= data.total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+              <button className="chip at-chip" disabled={offset + PAGE_SIZE >= data.total} onClick={() => setOffset(offset + PAGE_SIZE)}>
                 {t('analytics.next', 'Next ›')}
               </button>
             </div>

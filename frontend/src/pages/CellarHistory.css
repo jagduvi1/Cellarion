@@ -111,12 +111,7 @@
 }
 
 .cellar-history-page .active-filter-chip {
-  font: var(--text-ui);
-  display: inline-flex;
-  align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-primary);
   white-space: nowrap;

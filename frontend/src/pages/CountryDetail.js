@@ -91,7 +91,7 @@ export default function CountryDetail() {
           <h2 className="taxonomy-section-title">{t('taxonomy.regions')}</h2>
           <div className="taxonomy-related-list">
             {regions.map(r => (
-              <Link key={r._id} to={`/regions/${r.slug}`} className="taxonomy-related-chip">
+              <Link key={r._id} to={`/regions/${r.slug}`} className="chip taxonomy-related-chip">
                 {taxonomyName(r, taxonomyNames)}
               </Link>
             ))}

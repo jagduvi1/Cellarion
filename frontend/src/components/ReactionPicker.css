@@ -89,15 +89,9 @@
    a row don't compete with the body text. "is-mine" gets the brand tint
    so the user's own reactions remain easy to spot. */
 .reaction-chip {
-  font: var(--text-caption);
-  display: inline-flex;
-  align-items: center;
   gap: 0.3rem;
-  padding: 0.18rem 0.55rem;
   background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  line-height: 1;
+  border-color: var(--color-border);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);

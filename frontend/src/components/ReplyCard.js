@@ -207,7 +207,7 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
               <button
                 key={r.kind}
                 type="button"
-                className={`reaction-chip ${mine ? 'is-mine' : ''}`}
+                className={`chip reaction-chip ${mine ? 'is-mine' : ''}`}
                 onClick={user ? () => handleReact(r.kind) : undefined}
                 disabled={!user}
                 title={t(r.labelKey)}

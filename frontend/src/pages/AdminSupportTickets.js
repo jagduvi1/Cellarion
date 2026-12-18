@@ -165,7 +165,7 @@ function AdminSupportTickets() {
           {CATEGORY_OPTIONS.map(c => <option key={c} value={c}>{c === 'beta' ? 'Beta feedback' : CATEGORY_LABELS[c]}</option>)}
         </select>
         {categoryFilter === 'beta' && featureFilter && (
-          <button type="button" className="admin-support-feature-chip" onClick={() => { setFeatureFilter(''); setPage(1); setSelected(null); }}>
+          <button type="button" className="chip admin-support-feature-chip" onClick={() => { setFeatureFilter(''); setPage(1); setSelected(null); }}>
             Feature: {featureFilter} <Icon icon={X} size="sm" />
           </button>
         )}

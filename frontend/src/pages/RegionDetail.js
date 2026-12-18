@@ -97,7 +97,7 @@ export default function RegionDetail() {
           <h2 className="taxonomy-section-title">{t('taxonomy.typicalGrapes')}</h2>
           <div className="taxonomy-related-list">
             {region.typicalGrapes.map(g => (
-              <Link key={g._id} to={`/grapes/${g.slug}`} className="taxonomy-related-chip">
+              <Link key={g._id} to={`/grapes/${g.slug}`} className="chip taxonomy-related-chip">
                 {g.name}
               </Link>
             ))}

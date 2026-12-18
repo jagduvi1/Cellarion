@@ -138,7 +138,7 @@ function StarterPrompts({ onSelect, disabled, showClaudeHint }) {
                 {cat.promptKeys.map((p) => (
                   <button
                     key={p}
-                    className="cellar-chat__prompt-chip"
+                    className="chip cellar-chat__prompt-chip"
                     onClick={() => { onSelect(t(`cellarChat.prompts.${p}`)); setOpenCategory(null); }}
                     disabled={disabled}
                   >

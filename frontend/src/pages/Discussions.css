@@ -63,11 +63,7 @@
    active. No solid burgundy fill — that read as a button-bar which is
    too loud for a calm filter row. */
 .discussions__cat-btn {
-  font: var(--text-ui);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  padding: 0.2rem 0.65rem;
   color: var(--color-text-muted);
   cursor: pointer;
   transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
