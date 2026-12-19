@@ -49,6 +49,9 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
       typeConfig: {
         ...newRack.typeConfig,
         shelfRows: [...p.shelfRows], twoDeep: p.twoDeep, stagger: p.stagger !== false, alternate: p.alternate === true,
+        // Always set, so a head-to-tail tick left from an earlier choice never
+        // rides along onto a two-deep preset (the server refuses that pair).
+        headToTail: p.twoDeep === false && p.headToTail === true,
         shelfCols: p.shelfCols ? [...p.shelfCols] : undefined,
         shelfAlternate: p.shelfAlternate ? [...p.shelfAlternate] : undefined,
         shelfSideways: p.shelfSideways ? [...p.shelfSideways] : undefined,
