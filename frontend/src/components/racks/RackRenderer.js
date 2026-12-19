@@ -6,19 +6,11 @@ import { computeLayout, computeModularLayout, SLOT_RADIUS, SLOT_HIT_FACTOR, minS
 import useSlotDrag from '../../hooks/useSlotDrag';
 import WallDecor from './WallDecor';
 import { isReserved } from '../../utils/reservation';
-import { swatchType } from '../../utils/wineColour';
+import { swatchType, RACK_COLOURS } from '../../utils/wineColour';
 import './RackRenderer.css';
 import { formatVintage } from '../../utils/vintage';
 
-const WINE_COLORS = {
-  red:       { fill: '#8A1028', stroke: '#6A0820' },
-  white:     { fill: '#C8B850', stroke: '#A09838' },
-  rosé:      { fill: '#D06888', stroke: '#A04868' },
-  sparkling: { fill: '#88A848', stroke: '#688830' },
-  dessert:   { fill: '#A06020', stroke: '#805018' },
-  fortified: { fill: '#7A3010', stroke: '#5A2008' },
-  other:     { fill: '#9A9A9A', stroke: '#707070' }, // not wine (cider, beer, spirits)
-};
+const WINE_COLORS = RACK_COLOURS;
 
 const EMPTY_FILL   = '#C4A478';
 const EMPTY_STROKE  = '#B09060';

@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { TYPE_COLORS } from '../charts/chartHelpers';
+import { WINE_TYPE_STRONG } from '../../utils/wineColour';
 import { appLocale } from '../../utils/appLocale';
 import { convertRating } from '../../utils/ratingUtils';
 import { GLASS, glassHalfWidth, glassLayers, monthPeak, wallPlan } from '../../utils/yearInWine';
@@ -13,8 +14,12 @@ import { GLASS, glassHalfWidth, glassLayers, monthPeak, wallPlan } from '../../u
 const BOTTLE = 'M4.5 0h3v8c0 2 3.5 3 3.5 7v15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V15c0-4 3.5-5 3.5-7z';
 const STAR = 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z';
 
-/** The colour a wine type has on the Statistics page, so the glass reads like its charts. */
-export const typeColor = (type) => TYPE_COLORS[type] || TYPE_COLORS.unknown;
+/**
+ * The colour a wine type has on the Statistics page, so the glass reads like
+ * its charts. A literal value, not the CSS token: the copy that becomes the
+ * shared image has no stylesheet.
+ */
+export const typeColor = (type) => WINE_TYPE_STRONG.light[type] || TYPE_COLORS.unknown;
 
 // Up to this many bottles the wall draws them larger.
 const FEW_BOTTLES = 24;

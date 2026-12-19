@@ -1,4 +1,7 @@
-import { swatchType, wineTypeLabel, recordedColour, isStyleType, colourLabel, WINE_COLOURS, STYLE_TYPES } from './wineColour';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { swatchType, wineTypeLabel, recordedColour, isStyleType, colourLabel, WINE_COLOURS, STYLE_TYPES, WINE_TYPE_STRONG, RACK_COLOURS } from './wineColour';
 import en from '../locales/en/translation.json';
 
 // The app's t(): the inline fallback, like every component test mocks it.
@@ -91,4 +94,31 @@ test('isStyleType and colourLabel', () => {
   expect(STYLE_TYPES.every(isStyleType)).toBe(true);
   expect(isStyleType('rosé')).toBe(false);
   expect(colourLabel('rosé', t)).toBe('Rosé');
+});
+
+describe('WINE_TYPE_STRONG', () => {
+  // The JavaScript views can't read CSS variables, so they keep a copy of the
+  // strong colours. It must match the tokens, or the racks and the dots drift.
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.css'), 'utf8');
+  const darkAt = css.indexOf('[data-theme="dark"]');
+  const tokens = (block) => Object.fromEntries(
+    [...block.matchAll(/--wine-([a-z]+)-strong:\s*(#[0-9a-fA-F]{6})/g)].map(([, type, hex]) => [type, hex.toLowerCase()]),
+  );
+  const fromTable = (set) => Object.fromEntries(
+    Object.entries(set).filter(([type]) => type !== 'other').map(([type, hex]) => [type.replace('é', 'e'), hex.toLowerCase()]),
+  );
+
+  test.each(['light', 'dark'])('the %s set matches the tokens in index.css', (theme) => {
+    const block = theme === 'light' ? css.slice(0, darkAt) : css.slice(darkAt);
+    expect(fromTable(WINE_TYPE_STRONG[theme])).toEqual(tokens(block));
+  });
+
+  test('every rack colour has a darker outline and a readable label', () => {
+    for (const { fill, stroke, text } of Object.values(RACK_COLOURS)) {
+      expect(stroke).not.toBe(fill);
+      expect(['#ffffff', '#2B2B2B']).toContain(text);
+    }
+    expect(RACK_COLOURS.red.text).toBe('#ffffff');
+    expect(RACK_COLOURS.white.text).toBe('#2B2B2B');
+  });
 });

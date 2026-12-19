@@ -16,6 +16,7 @@
  * rackLens.lightPalette.test.js fails when the two drift apart.
  */
 import { toNormalized } from './ratingUtils';
+import { RACK_COLOURS } from './wineColour';
 
 export const LENSES = ['type', 'maturity', 'age', 'rating'];
 
@@ -95,16 +96,9 @@ export function getLensStyle(lens, bottle, currentYear) {
   }
 }
 
-// Wine-type legend colors mirror RackRenderer's compact-view palette.
-export const TYPE_LEGEND = [
-  { key: 'red',       fill: '#8A1028' },
-  { key: 'white',     fill: '#C8B850' },
-  { key: 'rosé',      fill: '#D06888' },
-  { key: 'sparkling', fill: '#88A848' },
-  { key: 'dessert',   fill: '#A06020' },
-  { key: 'fortified', fill: '#7A3010' },
-  { key: 'other',     fill: '#9A9A9A' },
-];
+// Wine-type legend colours: the rack palette (RackRenderer).
+export const TYPE_LEGEND = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified', 'other']
+  .map((key) => ({ key, fill: RACK_COLOURS[key].fill }));
 
 /**
  * Legend entries for a lens: [{ tKey, fill }]. tKey is resolved against the
