@@ -47,6 +47,8 @@ export default function BottlePhotoSection({
         <ImageUpload
           wineDefinitionId={selectedWine?._id}
           onUploadComplete={(img) => setUploadedImages(prev => [...prev, img])}
+          onRemove={(imageId) => setUploadedImages(prev => prev.filter(img => img._id !== imageId))}
+          readyHint={t('addBottle.photoReadyHint')}
         />
         <p className="photo-section-notice">{t('addBottle.photosNotice')}</p>
       </div>

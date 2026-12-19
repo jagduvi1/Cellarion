@@ -10,7 +10,10 @@ import './ImageUpload.css';
 import Icon from './Icon';
 import { Camera, Upload, X } from 'lucide-react';
 
-function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onProcessingComplete }) {
+// readyHint: a line shown once a photo is ready, for a form that attaches the
+// photos only when it is saved (the add-bottle page). onRemove(imageId): the
+// parent drops a photo it was going to attach.
+function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onProcessingComplete, onRemove, readyHint }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [uploading, setUploading] = useState(false);
@@ -153,6 +156,7 @@ function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onP
       if (removed?.originalSrc) URL.revokeObjectURL(removed.originalSrc);
       return prev.filter(p => p.id !== imageId);
     });
+    if (onRemove) onRemove(imageId);
   };
 
   const retryImage = async (imageId) => {
@@ -367,6 +371,9 @@ function ImageUpload({ bottleId, wineDefinitionId, credit, onUploadComplete, onP
             </div>
           ))}
         </div>
+      )}
+      {readyHint && images.some(img => img.status === 'processed') && (
+        <p className="upload-status">{readyHint}</p>
       )}
     </div>
   );
