@@ -18,7 +18,7 @@
  * each entry is the maker's figure, shown next to the computed total so the
  * user can see the difference before they adjust.
  *
- * Shape: { key, group, shelves, cols, shelfRows, twoDeep, alternate,
+ * Shape: { key, group, shelves, cols, shelfRows, twoDeep, alternate, headToTail,
  * shelfCols, shelfAlternate, shelfSideways, capacity, feature } — see the cabinet contract in
  * rackLayouts.cabinetLayout for what each field means. `alternate` marks the
  * honeycomb shelf whose rows alternate cols / cols−1 (6 in front of 5, then 5
@@ -36,7 +36,7 @@ import { getTotalSlots } from './rackLayouts';
 
 export const CABINET_PRESET_GROUPS = [
   'liebherrGrandCru', 'liebherrVinidor', 'liebherrVinothek', 'eurocave', 'vintec',
-  'mquvee', 'dometic', 'temptech', 'boschSiemens', 'caso', 'kingsbottle', 'generic',
+  'mquvee', 'dometic', 'temptech', 'boschSiemens', 'caso', 'kingsbottle', 'lecavist', 'generic',
 ];
 
 export const CABINET_PRESETS = [
@@ -129,6 +129,52 @@ export const CABINET_PRESETS = [
     shelfSideways: ['front', 'front', 'front', 'front', 'front', 'front', 'front', '', 'front', 'front', 'front', 'front', 'front', 'front', 'all'],
     capacity: 86,
   },
+
+  // ── LeCavist ─────────────────────────────────────────────────────────────
+  // Every shape below is the maker's own loading diagram (spec sheet or
+  // manual), and each lands exactly on the maker's figure. Models whose
+  // diagram is missing, or whose sheet contradicts its own total, are left
+  // out rather than guessed.
+  // The 54.5 cm Maison cabinets lay a level as 7 bottles head to tail (4 one
+  // way, 3 the other, necks crossing) and stack levels straight on each
+  // shelf; the floor bay holds 14 as 5 / 4 / 5. Shapes are the "standard"
+  // loading the maker quotes as delivered.
+  // Maison 168 (LEK168PV / LEK168PVX): 5 / 3 / 3 / 5 / 5 levels + the floor
+  // bay = 161; with fewer shelves the maker quotes 168.
+  {
+    key: 'lecavistMaison168', group: 'lecavist', shelves: 6, cols: 7, twoDeep: false, headToTail: true,
+    shelfRows: [5, 3, 3, 5, 5, 3], shelfCols: [7, 7, 7, 7, 7, 5], shelfAlternate: [false, false, false, false, false, true], capacity: 161,
+  },
+  // Maison 140, three zones (LEK1403ZPV / ZPVX): 4 / 3 | 7 | 1 / 3 levels + the floor bay.
+  {
+    key: 'lecavistMaison140', group: 'lecavist', shelves: 6, cols: 7, twoDeep: false, headToTail: true,
+    shelfRows: [4, 3, 7, 1, 3, 3], shelfCols: [7, 7, 7, 7, 7, 5], shelfAlternate: [false, false, false, false, false, true], capacity: 140,
+  },
+  // Maison 105, two zones (LEK1052ZPV): 5 / 3 | 1 / 3 levels + the floor bay = 98; up to 105.
+  {
+    key: 'lecavistMaison105', group: 'lecavist', shelves: 5, cols: 7, twoDeep: false, headToTail: true,
+    shelfRows: [5, 3, 1, 3, 3], shelfCols: [7, 7, 7, 7, 5], shelfAlternate: [false, false, false, false, true], capacity: 98,
+  },
+  // Précision (59.5 cm, under-bench): one level of 8 head to tail per shelf,
+  // a floor of two levels of 6.
+  {
+    key: 'lecavistPrecision44', group: 'lecavist', shelves: 5, cols: 8, twoDeep: false, headToTail: true,
+    shelfRows: [1, 1, 1, 1, 2], shelfCols: [8, 8, 8, 8, 6], capacity: 44,
+  },
+  {
+    key: 'lecavistPrecision52', group: 'lecavist', shelves: 6, cols: 8, twoDeep: false, headToTail: true,
+    shelfRows: [1, 1, 1, 1, 1, 2], shelfCols: [8, 8, 8, 8, 8, 6], capacity: 52,
+  },
+  // Oenophile LCS300VN2Z1D (75 cm, two zones), the seven-shelf loading:
+  // 32 / 64 / 64 / 32 / 32 / 32 / 32 + a bottom of 15. A level is 16 (8
+  // across, two deep), so 32 is two levels; the bottom is 8 in front of 7.
+  {
+    key: 'lecavistOenophile300', group: 'lecavist', shelves: 8, cols: 8, twoDeep: true,
+    shelfRows: [4, 8, 8, 4, 4, 4, 4, 2], shelfAlternate: [false, false, false, false, false, false, false, true], capacity: 303,
+  },
+  // LCS140VN2Z2D (59.5 cm, wine above, beverage below), every section loaded
+  // with wine: 44 / 66 / 55 / 44 / 11, a level being 6 in front of 5.
+  { key: 'lecavistLcs140', group: 'lecavist', shelves: 5, cols: 6, twoDeep: true, alternate: true, shelfRows: [8, 12, 10, 8, 2], capacity: 220 },
 
   // ── Generic ──────────────────────────────────────────────────────────────
   { key: 'sliding', group: 'generic', shelves: 6, cols: 6, shelfRows: [2, 2, 2, 2, 2, 2], twoDeep: true },
