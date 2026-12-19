@@ -1,6 +1,8 @@
 import WineImage from '../WineImage';
 import { swatchType } from '../../utils/wineColour';
 import { formatVintage } from '../../utils/vintage';
+import Icon from '../Icon';
+import { Wine } from 'lucide-react';
 
 /**
  * What a label scan found, as one card: the photo beside the registry's
@@ -56,7 +58,7 @@ export default function ScanWineCard({
                 badge as the only signal there is a match at all. */}
             {scanMatchedWine && (
               <div className="ai-result-badge scan-wine-badge">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22"/><path d="M8 6a4 4 0 0 1 8 0"/><path d="M17 12H7"/></svg>
+                <Icon icon={Wine} size="sm" />
                 {t('addBottle.scanRegistryMatch', {
                   name: scanMatchedWine.name,
                   percent: Math.round((scanResult.match?.confidence || 0) * 100),

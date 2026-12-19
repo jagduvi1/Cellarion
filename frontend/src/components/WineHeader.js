@@ -6,6 +6,8 @@ import BottlePlaceholder from './BottlePlaceholder';
 import { RETURNING } from '../utils/useBackHere';
 import { backLabel as backLabelText } from '../utils/backLabel';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
+import Icon from './Icon';
+import { ChevronLeft } from 'lucide-react';
 import './WineHeader.css';
 
 /**
@@ -63,7 +65,7 @@ export default function WineHeader({
     <header className="wine-header">
       <div className="wine-header-top">
         <Link to={backTo} state={backState} className="back-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <Icon icon={ChevronLeft} />
           {backLabelText(backLabel)}
         </Link>
         {actions && <div className="wine-header-actions">{actions}</div>}

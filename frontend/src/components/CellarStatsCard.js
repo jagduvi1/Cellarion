@@ -1,6 +1,8 @@
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fromNormalized } from '../utils/ratingUtils';
+import Icon from './Icon';
+import { Wine } from 'lucide-react';
 import './CellarStatsCard.css';
 import { formatNumber } from '../utils/appLocale';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
@@ -52,9 +54,7 @@ const CellarStatsCard = forwardRef(function CellarStatsCard({ stats, username, s
       {/* Header */}
       <div className="share-card__header">
         <div className="share-card__brand">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8 2h8l4 10H4L8 2z"/><path d="M12 12v6"/><path d="M8 22h8"/>
-          </svg>
+          <Icon icon={Wine} size={20} />
           <span>Cellarion</span>
         </div>
         <span className="share-card__user">{username}</span>

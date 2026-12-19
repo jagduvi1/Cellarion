@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import Icon from './Icon';
+import { Wine } from 'lucide-react';
 import './AnnouncementBanner.css';
 import './DemoBanner.css';
 
@@ -43,7 +45,7 @@ function DemoBanner() {
 
   return (
     <div className="announcement-banner info demo-banner" role="status">
-      <span className="announcement-icon" aria-hidden="true">🍷</span>
+      <Icon icon={Wine} className="announcement-icon" />
       <span className="announcement-text">
         {remaining != null
           ? t('demo.bannerTextTimed', { minutes: remaining })

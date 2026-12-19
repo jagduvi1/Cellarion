@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import Icon from './Icon';
+import { ChevronDown } from 'lucide-react';
 import './CollapsibleBlock.css';
 
 /**
@@ -20,9 +22,7 @@ export function CollapseToggle({ collapsed, onToggle, label, controls }) {
       title={text}
       onClick={onToggle}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-        <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Icon icon={ChevronDown} size="sm" />
     </button>
   );
 }

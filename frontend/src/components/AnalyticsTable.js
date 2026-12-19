@@ -17,6 +17,8 @@ import {
   listViews, saveView, updateView, deleteView, starPreset,
 } from '../api/analytics';
 import { useFeature } from '../utils/featureFlags';
+import Icon from './Icon';
+import { Star } from 'lucide-react';
 import './AnalyticsTable.css';
 import { DOT } from '../utils/dot';
 
@@ -538,17 +540,17 @@ export default function AnalyticsTable({ cellarId }) {
               <div className="at-popover at-views-popover">
                 {(views.own.some((v) => v.starred) || views.starredPresets.length > 0) && (
                   <div className="at-popover-section">
-                    <strong>★ {t('analytics.starred', 'Starred')}</strong>
+                    <strong><Icon icon={Star} size="sm" fill="currentColor" /> {t('analytics.starred', 'Starred')}</strong>
                     {views.own.filter((v) => v.starred).map((v) => (
                       <div key={v.id} className="at-view-row">
                         <button className="at-view-name" onClick={() => applySavedView(v)}>{v.name}</button>
-                        <button className="at-star on" onClick={() => toggleOwnStar(v)} aria-label={t('analytics.unstar', 'Remove star')}>★</button>
+                        <button className="at-star on" onClick={() => toggleOwnStar(v)} aria-label={t('analytics.unstar', 'Remove star')}><Icon icon={Star} size="sm" fill="currentColor" /></button>
                       </div>
                     ))}
                     {ANALYTICS_PRESETS.filter((p) => views.starredPresets.includes(p.key)).map((p) => (
                       <div key={p.key} className="at-view-row">
                         <button className="at-view-name" onClick={() => applyPreset(p.key)}>{t(`analytics.preset.${p.key}`, p.label)}</button>
-                        <button className="at-star on" onClick={() => togglePresetStar(p.key)} aria-label={t('analytics.unstar', 'Remove star')}>★</button>
+                        <button className="at-star on" onClick={() => togglePresetStar(p.key)} aria-label={t('analytics.unstar', 'Remove star')}><Icon icon={Star} size="sm" fill="currentColor" /></button>
                       </div>
                     ))}
                   </div>
@@ -559,7 +561,7 @@ export default function AnalyticsTable({ cellarId }) {
                     {views.own.map((v) => (
                       <div key={v.id} className="at-view-row">
                         <button className="at-view-name" onClick={() => applySavedView(v)}>{v.name}</button>
-                        <button className={`at-star ${v.starred ? 'on' : ''}`} onClick={() => toggleOwnStar(v)} aria-label={t('analytics.star', 'Star')}>{v.starred ? '★' : '☆'}</button>
+                        <button className={`at-star ${v.starred ? 'on' : ''}`} onClick={() => toggleOwnStar(v)} aria-label={t('analytics.star', 'Star')}><Icon icon={Star} size="sm" fill={v.starred ? 'currentColor' : 'none'} /></button>
                         <button className="at-x" onClick={() => removeOwnView(v)} aria-label={t('analytics.deleteView', 'Delete view')}>×</button>
                       </div>
                     ))}
@@ -571,7 +573,7 @@ export default function AnalyticsTable({ cellarId }) {
                     <div key={p.key} className="at-view-row">
                       <button className="at-view-name" onClick={() => applyPreset(p.key)}>{t(`analytics.preset.${p.key}`, p.label)}</button>
                       <button className={`at-star ${views.starredPresets.includes(p.key) ? 'on' : ''}`} onClick={() => togglePresetStar(p.key)} aria-label={t('analytics.star', 'Star')}>
-                        {views.starredPresets.includes(p.key) ? '★' : '☆'}
+                        <Icon icon={Star} size="sm" fill={views.starredPresets.includes(p.key) ? 'currentColor' : 'none'} />
                       </button>
                     </div>
                   ))}

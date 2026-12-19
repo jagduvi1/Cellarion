@@ -222,6 +222,6 @@ select.at-edit-input { width: auto; }
 .at-view-row { display: flex; align-items: center; gap: 4px; }
 .at-view-name { font: var(--text-ui); flex: 1; text-align: left; background: none; border: none; color: var(--color-text); padding: 3px 4px; cursor: pointer; border-radius: 4px; }
 .at-view-name:hover { background: var(--color-surface-hover); }
-.at-star { background: none; border: none; color: var(--color-text-secondary); cursor: pointer; font-size: 0.9rem; /* type-scale: exception: icon glyph */ padding: 0 2px; }
+.at-star { background: none; border: none; color: var(--color-text-secondary); cursor: pointer; padding: 0 2px; display: inline-flex; align-items: center; }
 .at-star.on { color: var(--color-warning); }
 .at-chart-picks { display: flex; gap: 6px; flex-wrap: wrap; }

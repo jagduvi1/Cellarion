@@ -5,7 +5,7 @@ import { API_URL } from '../api/apiConstants';
 import { useTranslation } from 'react-i18next';
 import { formatVintage } from '../utils/vintage';
 import Icon from './Icon';
-import { ChevronLeft, ChevronRight, Flag, Star, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crop, Flag, Star, Trash2 } from 'lucide-react';
 
 // The owner's own photo carries its review state as a small pill, so a photo
 // still waiting is never taken for a rejected one. Other people's photos only
@@ -127,9 +127,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
               aria-label={t('imageCarousel.adjustLabel')}
               title={t('imageCarousel.adjustLabel')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" />
-              </svg>
+              <Icon icon={Crop} size={15} />
             </button>
           );
         })()}
