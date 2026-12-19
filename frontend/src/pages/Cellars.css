@@ -71,15 +71,14 @@
 }
 
 .role-badge--editor {
-  background: var(--color-accent-light);
-  color: var(--color-accent);
-  border: 1px solid rgba(var(--color-accent-rgb), 0.3);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
 }
 
 .role-badge--viewer {
-  background: var(--badge-plan-free-bg);
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border-color: var(--status-neutral-border);
 }
 
 .cellar-card .description {

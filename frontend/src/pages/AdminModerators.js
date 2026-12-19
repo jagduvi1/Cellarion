@@ -5,6 +5,9 @@ import { adminGetUsers, adminChangeUserRoles } from '../api/admin';
 import ConfirmModal from '../components/ConfirmModal';
 import './AdminModerators.css';
 
+// A role's badge: the same colour and label as in the nav.
+const ROLE_BADGES = { admin: 'admin', moderator: 'mod', somm: 'somm' };
+
 // Admin-only page for promoting / demoting forum moderators.
 //
 // Surfaces the existing PATCH /api/admin/users/:id/roles endpoint behind a
@@ -137,7 +140,7 @@ export default function AdminModerators() {
           </div>
           <div className="admin-mods__role-badges">
             {(u.roles || []).filter(r => r !== 'user').map(r => (
-              <span key={r} className={`admin-mods__role-badge admin-mods__role-badge--${r}`}>{r}</span>
+              <span key={r} className={`badge badge--${ROLE_BADGES[r]}`}>{t(`nav.badge.${ROLE_BADGES[r]}`)}</span>
             ))}
           </div>
         </div>

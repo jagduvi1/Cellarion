@@ -106,30 +106,10 @@
   flex-wrap: wrap;
 }
 
-.admin-mods__role-badge {
-  font: var(--text-badge);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.1rem 0.45rem;
-  border-radius: 4px;
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-}
-
-.admin-mods__role-badge--moderator {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-}
-
-.admin-mods__role-badge--admin {
-  background: var(--color-accent-light);
-  color: var(--color-accent-hover);
-}
-
-.admin-mods__role-badge--somm {
-  background: rgba(45, 122, 69, 0.1);
-  color: var(--color-success);
+/* The role badges take their colours from the nav (.badge--mod, --admin,
+   --somm in Layout.css); in this row the flex gap spaces them. */
+.admin-mods__role-badges .badge {
+  margin-left: 0;
 }
 
 .admin-mods__actions {
