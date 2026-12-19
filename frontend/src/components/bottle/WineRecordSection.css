@@ -109,7 +109,7 @@
   color: var(--color-text-muted);
 }
 
-/* Grapes keep the pill look they had as a section of their own. */
+/* Grapes are labels, so they take the shared badge shape (.badge). */
 .wr-pills {
   display: flex;
   flex-wrap: wrap;
@@ -117,13 +117,9 @@
 }
 
 .wr-pill {
-  font: var(--text-caption);
-  font-weight: 500;
   color: var(--color-text-muted);
   background: rgba(154, 148, 132, 0.1);
-  border: 1px solid rgba(154, 148, 132, 0.2);
-  border-radius: 10px;
-  padding: 0.1rem 0.55rem;
+  border-color: rgba(154, 148, 132, 0.2);
 }
 
 /* Per-row action: a small tinted pill — a real tap target, still quiet. Eight
