@@ -77,7 +77,7 @@ function Layout({ children }) {
   // way this half-ships — sharing the node makes them impossible to drift apart.
   const blogBadge = unreadBlog > 0 ? (
     <span
-      className="badge badge--unread"
+      className="count count--brand badge--unread"
       aria-label={t('nav.blogUnread', { count: unreadBlog })}
     >
       {/* Same 9+ cap as the notification bell, so two counters in the same bar

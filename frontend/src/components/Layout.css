@@ -183,11 +183,32 @@
 /* Unread blog posts. Deliberately the brand colour rather than the danger red
    the notification bell uses — an unread announcement is an invitation, not an
    alert, and borrowing the alert colour would train people to ignore both. */
-.badge--unread {
-  background: var(--color-primary);
-  color: #fff;
+/* ── Counters: a number in a pill (tabs, filters, unread, the bell, ×n on a
+   bottle card). One shape; the colour says what the number is: neutral for a
+   plain count, brand for something to look at, alert for something to act on. */
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.35rem;
+  min-width: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-full);
+  font: var(--text-badge);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
+
+/* On the corner of an icon button (the bell, the filter button). */
+.count--small {
+  height: 1rem;
+  min-width: 1rem;
+  padding: 0 0.25rem;
+}
+
+.count--neutral { background: var(--status-neutral-bg); color: var(--status-neutral-text); }
+.count--brand   { background: var(--count-brand-bg); color: var(--count-brand-text); }
+.count--alert   { background: var(--count-alert-bg); color: var(--count-alert-text); }
 
 .badge--plan { font-weight: 600; }
 .badge--plan-free      { background: var(--badge-plan-free-bg); color: var(--badge-plan-free-text); }

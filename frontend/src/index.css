@@ -85,6 +85,13 @@
   --status-neutral-text: var(--color-text-muted);
   --status-neutral-border: var(--color-border);
 
+  /* Counters (.count in Layout.css): the brand and alert fills, with text
+     that keeps 4.5:1 in both themes. Neutral counters use --status-neutral-*. */
+  --count-brand-bg: var(--color-primary);
+  --count-brand-text: #FFFFFF;
+  --count-alert-bg: var(--color-danger);
+  --count-alert-text: #FFFFFF;
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
@@ -279,6 +286,11 @@
   --status-neutral-bg: var(--color-surface-hover);
   --status-neutral-text: #A8A29C;
   --status-neutral-border: var(--color-border);
+
+  --count-brand-bg: var(--color-primary);
+  --count-brand-text: #17150F;
+  --count-alert-bg: var(--color-danger);
+  --count-alert-text: #1a1010;
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);

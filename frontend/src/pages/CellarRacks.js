@@ -1075,7 +1075,7 @@ function CellarRacks() {
                     onClick={() => { setSelectedRackId(r._id); setActivePopup(null); }}
                   >
                     {r.name}
-                    <span className="rack-tab-count">
+                    <span className="count count--neutral rack-tab-count">
                       {r.slots.length}/{(r.isModular && r.modules?.length > 0
                         ? getModularTotalSlots(r.modules)
                         : getTotalSlots(r.type || 'grid', r.rows, r.cols, r.typeConfig))

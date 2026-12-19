@@ -772,7 +772,7 @@ function CellarDetail() {
           onClick={() => setActiveTab('bottles')}
         >
           {t('cellarDetail.tabBottles')}
-          {statistics && <span className="tab-count">{statistics.totalBottles}</span>}
+          {statistics && <span className="count count--neutral tab-count">{statistics.totalBottles}</span>}
         </button>
         <button
           className={`cellar-nav-tab ${activeTab === 'overview' ? 'active' : ''}`}
@@ -932,7 +932,7 @@ function CellarDetail() {
                   >
                     <Icon icon={ListFilter} size={20} />
                     {activeChips.length > 0 && (
-                      <span className="filter-badge">{activeChips.length}</span>
+                      <span className="count count--small count--brand filter-badge">{activeChips.length}</span>
                     )}
                   </button>
                   <select
