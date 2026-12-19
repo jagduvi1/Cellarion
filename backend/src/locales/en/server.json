@@ -56,6 +56,28 @@
         "message_one": "{{count}} bottle on order was expected by now, including {{wine}}. Has it arrived? Mark it as arrived, or update the expected month.",
         "message_other": "{{count}} bottles on order were expected by now, including {{wine}}. Have they arrived? Mark them as arrived, or update the expected month."
       }
+    },
+    "sharing": {
+      "someone": "Someone",
+      "roles": {
+        "viewer": "viewer",
+        "editor": "editor"
+      },
+      "cellarShared": {
+        "title": "Cellar shared with you",
+        "message": "{{who}} shared their cellar \"{{cellar}}\" with you ({{role}})."
+      },
+      "ownershipReceived": {
+        "title": "You now own a cellar",
+        "message_one": "\"{{cellar}}\" has been transferred to you, with {{count}} bottle. The previous owner remains an editor.",
+        "message_other": "\"{{cellar}}\" has been transferred to you, with {{count}} bottles. The previous owner remains an editor."
+      },
+      "recommendation": {
+        "title": "Wine Recommendation",
+        "message": "{{who}} recommends \"{{wine}}\"",
+        "messageWithNote": "{{who}} recommends \"{{wine}}\": \"{{note}}\"",
+        "someWine": "a wine"
+      }
     }
   }
 }

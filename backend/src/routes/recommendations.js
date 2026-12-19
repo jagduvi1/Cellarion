@@ -6,6 +6,7 @@ const User = require('../models/User');
 const Follow = require('../models/Follow');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
+const { tFor } = require('../utils/serverI18n');
 const { sendRecommendationEmail, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
 const { parsePagination } = require('../utils/pagination');
 const { isValidId, coerceStringQuery } = require('../utils/validation');
@@ -111,7 +112,7 @@ router.post('/', requireNonDemo, async (req, res) => {
     let recipientUser = null;
 
     if (recipientId) {
-      recipientUser = await User.findById(recipientId).select('username displayName email');
+      recipientUser = await User.findById(recipientId).select('username displayName email preferences.language');
       if (!recipientUser) return res.status(404).json({ error: 'Recipient user not found' });
     } else if (recipientEmail) {
       if (typeof recipientEmail !== 'string') {
@@ -133,7 +134,7 @@ router.post('/', requireNonDemo, async (req, res) => {
       if (sentToday >= EMAIL_RECOMMENDATION_DAILY_CAP) {
         return res.status(429).json({ error: 'Daily limit for emailed recommendations reached. Try again tomorrow.' });
       }
-      recipientUser = await User.findOne({ email: emailTrimmed }).select('username displayName email');
+      recipientUser = await User.findOne({ email: emailTrimmed }).select('username displayName email preferences.language');
     }
 
     const rec = await Recommendation.create({
@@ -166,13 +167,16 @@ router.post('/', requireNonDemo, async (req, res) => {
 
     // Send in-app notification to recipient if they are a user
     if (recipientUser) {
-      const senderName = senderUser?.displayName || senderUser?.username || 'Someone';
-      const wineName = wine.name || 'a wine';
+      const t = tFor(recipientUser.preferences?.language);
+      const who = senderUser?.displayName || senderUser?.username || t('notifications.sharing.someone');
+      const wineName = wine.name || t('notifications.sharing.recommendation.someWine');
       createNotification(
         recipientUser._id,
         'wine_recommendation',
-        'Wine Recommendation',
-        `${senderName} recommends "${wineName}"${trimmedNote ? `: "${trimmedNote}"` : ''}`,
+        t('notifications.sharing.recommendation.title'),
+        trimmedNote
+          ? t('notifications.sharing.recommendation.messageWithNote', { who, wine: wineName, note: trimmedNote })
+          : t('notifications.sharing.recommendation.message', { who, wine: wineName }),
         `/recommendations`,
         undefined,
         req.user.id // actor — lets GDPR erasure remove this on the sender's deletion

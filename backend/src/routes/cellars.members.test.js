@@ -47,6 +47,23 @@ jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
 jest.mock('../models/Grape', () => ({}));
+// English as shipped, plus a test language with the sharing notifications.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = {
+    server: {
+      notifications: {
+        sharing: {
+          roles: { viewer: 'leser (test)' },
+          cellarShared: { title: 'Delt med deg (test)', message: '{{who}} delte «{{cellar}}» ({{role}}) (test)' },
+          ownershipReceived: { message_one: '«{{cellar}}», {{count}} flaske (test)', message_other: '«{{cellar}}», {{count}} flasker (test)' },
+        },
+      },
+    },
+  };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 
 const express = require('express');
 const http = require('http');
@@ -60,6 +77,7 @@ const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
 const { sendCellarInviteEmail } = require('../services/mailgun');
 const { getDataVersion } = require('../services/dataVersion');
+const { transferCellarOwnership } = require('../services/cellarTransfer');
 const cellarsRouter = require('./cellars');
 
 const OWNER_ID = '64b000000000000000000001';
@@ -208,6 +226,62 @@ describe('POST /api/cellars/:id/members — someone who has an account', () => {
     expect(status).toBe(400);
     expect(body.error).toBe('Cannot share a cellar with yourself');
     expect(cellar.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('the sharing notifications are written in the recipient\'s language', () => {
+  const NEW_ID = '64b000000000000000000009';
+
+  test('a share: the member\'s language, with the role translated', async () => {
+    User.findOne.mockResolvedValue({ _id: NEW_ID, email: 'new@example.com', preferences: { language: 'nb' } });
+
+    const { status } = await request('POST', BASE, { body: { email: 'new@example.com', role: 'viewer' } });
+
+    expect(status).toBe(201);
+    expect(createNotification).toHaveBeenCalledWith(
+      NEW_ID, 'cellar_shared', 'Delt med deg (test)', 'owner delte «Home» (leser (test)) (test)', '/cellars',
+    );
+  });
+
+  test('a role the language has not translated is English, per key', async () => {
+    User.findOne.mockResolvedValue({ _id: NEW_ID, email: 'new@example.com', preferences: { language: 'nb' } });
+
+    await request('POST', BASE, { body: { email: 'new@example.com', role: 'editor' } });
+
+    expect(createNotification.mock.calls[0][3]).toBe('owner delte «Home» (editor) (test)');
+  });
+
+  const transferred = (bottlesMoved, newOwnerLanguage) => ({
+    cellar: { _id: CELLAR_ID, name: 'Home', user: MEMBER_ID, members: [] },
+    bottlesMoved,
+    racksMoved: 0,
+    previousOwner: OWNER_ID,
+    newOwner: MEMBER_ID,
+    newOwnerName: 'member',
+    newOwnerLanguage,
+  });
+
+  test('a transfer: the new owner\'s language, with a plural for the bottles', async () => {
+    createNotification.mockResolvedValue(undefined);
+    transferCellarOwnership.mockResolvedValue(transferred(3, 'nb'));
+
+    const { status } = await request('POST', `/api/cellars/${CELLAR_ID}/transfer-ownership`, { body: { newOwnerId: MEMBER_ID } });
+
+    expect(status).toBe(200);
+    // The title is not translated in the test language: English, per key.
+    expect(createNotification).toHaveBeenCalledWith(
+      MEMBER_ID, 'cellar_ownership_received', 'You now own a cellar', '«Home», 3 flasker (test)', `/cellars/${CELLAR_ID}`,
+    );
+  });
+
+  test('a transfer in English: one bottle, in the singular', async () => {
+    createNotification.mockResolvedValue(undefined);
+    transferCellarOwnership.mockResolvedValue(transferred(1, undefined));
+
+    await request('POST', `/api/cellars/${CELLAR_ID}/transfer-ownership`, { body: { newOwnerId: MEMBER_ID } });
+
+    expect(createNotification.mock.calls[0][3])
+      .toBe('"Home" has been transferred to you, with 1 bottle. The previous owner remains an editor.');
   });
 });
 
