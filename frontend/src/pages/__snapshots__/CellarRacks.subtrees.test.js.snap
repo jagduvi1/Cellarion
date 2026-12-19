@@ -481,6 +481,45 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </option>
           </optgroup>
           <optgroup
+            label="racks.cabinetPresetGroup_lecavist"
+          >
+            <option
+              value="lecavistMaison168"
+            >
+              racks.cabinetPreset_lecavistMaison168
+            </option>
+            <option
+              value="lecavistMaison140"
+            >
+              racks.cabinetPreset_lecavistMaison140
+            </option>
+            <option
+              value="lecavistMaison105"
+            >
+              racks.cabinetPreset_lecavistMaison105
+            </option>
+            <option
+              value="lecavistPrecision44"
+            >
+              racks.cabinetPreset_lecavistPrecision44
+            </option>
+            <option
+              value="lecavistPrecision52"
+            >
+              racks.cabinetPreset_lecavistPrecision52
+            </option>
+            <option
+              value="lecavistOenophile300"
+            >
+              racks.cabinetPreset_lecavistOenophile300
+            </option>
+            <option
+              value="lecavistLcs140"
+            >
+              racks.cabinetPreset_lecavistLcs140
+            </option>
+          </optgroup>
+          <optgroup
             label="racks.cabinetPresetGroup_generic"
           >
             <option
