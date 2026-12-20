@@ -1,4 +1,5 @@
 const { CLIMATE_DEFAULTS } = require('../models/Cellar');
+const { tFor, localeFor } = require('../utils/serverI18n');
 
 // Threshold evaluation for climate readings (docs/climate-monitoring.md).
 //
@@ -37,7 +38,12 @@ function boundsFor(type, cfg) {
     : { min: cfg.rhMin, max: cfg.rhMax, unit: '%' };
 }
 
-const fmt = (v) => Number.parseFloat(Number(v).toFixed(1));
+// One decimal at most, in the locale of the sentence it goes into ("18.5",
+// "18,5"); en-GB reads as before ("18", "18.5").
+const fmt = (v, locale = 'en-GB') => Number(v).toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: false });
+
+const ALERT = 'notifications.climate.alert.message';
+const RECOVERED = 'notifications.climate.recovered.message';
 
 /**
  * Evaluate all channels of a device against its cellar's thresholds.
@@ -46,10 +52,12 @@ const fmt = (v) => Number.parseFloat(Number(v).toFixed(1));
  * @param {object} device — ClimateDevice doc (channels get mutated)
  * @param {object|null} cellar — the assigned Cellar (or null when unassigned)
  * @param {Date} [now]
+ * @param {string} [language] — the owner's preferences.language; English when unset
  * @returns {Array<{type, title, message}>} notifications for the device owner
  */
-function evaluateDeviceAlerts(device, cellar, now = new Date()) {
+function evaluateDeviceAlerts(device, cellar, now = new Date(), language) {
   const cfg = effectiveClimateConfig(cellar);
+  const t = tFor(language);
   const notifications = [];
 
   // No cellar assigned, or alerts off: clear transient state so re-enabling
@@ -88,10 +96,14 @@ function evaluateDeviceAlerts(device, cellar, now = new Date()) {
         ch.alertState = 'breached';
         if (!ch.lastAlertAt || now.getTime() - new Date(ch.lastAlertAt).getTime() >= COOLDOWN_MS) {
           ch.lastAlertAt = now;
+          const locale = localeFor(language, ALERT);
           notifications.push({
             type: 'climate_alert',
-            title: `Climate alert: ${cellar.name}`,
-            message: `"${name}" ${ch.type} is ${fmt(ch.lastValue)} ${unit} — outside the allowed ${fmt(min)}–${fmt(max)} ${unit}.`,
+            title: t('notifications.climate.alert.title', { cellar: cellar.name }),
+            message: t(ALERT, {
+              channel: name, reading: t(`notifications.climate.readings.${ch.type}`), unit,
+              value: fmt(ch.lastValue, locale), min: fmt(min, locale), max: fmt(max, locale),
+            }),
           });
         }
       }
@@ -103,8 +115,11 @@ function evaluateDeviceAlerts(device, cellar, now = new Date()) {
         if (episodeNotified) {
           notifications.push({
             type: 'climate_recovered',
-            title: `Climate recovered: ${cellar.name}`,
-            message: `"${name}" ${ch.type} is back within range (${fmt(ch.lastValue)} ${unit}).`,
+            title: t('notifications.climate.recovered.title', { cellar: cellar.name }),
+            message: t(RECOVERED, {
+              channel: name, reading: t(`notifications.climate.readings.${ch.type}`), unit,
+              value: fmt(ch.lastValue, localeFor(language, RECOVERED)),
+            }),
           });
         }
       }

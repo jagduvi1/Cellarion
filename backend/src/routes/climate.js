@@ -11,6 +11,7 @@ const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
+const { tFor } = require('../utils/serverI18n');
 const { effectiveClimateConfig, evaluateDeviceAlerts } = require('../services/climateAlerts');
 const eventBus = require('../services/eventBus');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
@@ -171,10 +172,14 @@ router.post('/ingest', requireAuth, ingestLimiter, async (req, res) => {
     const cellarPromise = device.cellar
       ? Cellar.findOne({ _id: device.cellar, deletedAt: null }).select('name climate user')
       : Promise.resolve(null);
-    const [, cellar] = await Promise.all([
+    // The owner's language, for any notification this post makes, is read
+    // alongside: no extra round trip on the ingest path.
+    const [, cellar, owner] = await Promise.all([
       docs.length > 0 ? ClimateReading.insertMany(docs, { ordered: false }) : Promise.resolve(),
       cellarPromise,
+      User.findById(device.user).select('preferences.language').lean(),
     ]);
+    const language = owner?.preferences?.language;
 
     // Update the last-value cache from GRANTED readings only.
     for (const a of granted) {
@@ -195,7 +200,7 @@ router.post('/ingest', requireAuth, ingestLimiter, async (req, res) => {
 
     // Threshold alerts against the assigned cellar (mutates channel alert state
     // in memory; persisted below).
-    const notifications = evaluateDeviceAlerts(device, cellar, now);
+    const notifications = evaluateDeviceAlerts(device, cellar, now, language);
 
     // Persist atomically: $inc the day counter (never a stale read-modify-write
     // that a concurrent post could clobber or that could throw a VersionError
@@ -224,8 +229,9 @@ router.post('/ingest', requireAuth, ingestLimiter, async (req, res) => {
 
     const link = cellar ? `/cellars/${cellar._id}` : '/settings#climate';
     if (wasOffline) {
-      createNotification(device.user, 'climate_recovered', `Sensor back online: ${device.name}`,
-        'The sensor is posting readings again.', link).catch(() => {});
+      const t = tFor(language);
+      createNotification(device.user, 'climate_recovered', t('notifications.climate.backOnline.title', { device: device.name }),
+        t('notifications.climate.backOnline.message'), link).catch(() => {});
     }
     for (const n of notifications) {
       createNotification(device.user, n.type, n.title, n.message, link).catch(() => {});
