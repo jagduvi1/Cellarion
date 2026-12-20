@@ -141,10 +141,53 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
     };
   }, [on, cellarId, apiFetch]);
 
+  // Places, not bottles (`place`, the highlight layer, shared with a tapped
+  // bottle: the newest wins). `moves` are { to: { rack, position }, from?:
+  // { rack, position } }, at most six: the place a bottle goes to pulses, the
+  // place it leaves is steady, in one hue for each move. A move to a place with
+  // no bottle yet (an empty slot just tapped, a bottle just placed) pulses
+  // white. Nothing is sent when no rack involved can light; returns whether
+  // a request was sent, so the screen can offer to end the light.
+  const places = useCallback((moves) => {
+    const racksNamed = moves.flatMap((m) => [m.from, m.to]).filter(Boolean).map((s) => s.rack);
+    if (!on || !racksNamed.some((rackId) => rackLightsReady(info, rackId))) return false;
+    const mine = ++tapped.current;
+    tapLit.current = true;
+    (async () => {
+      try {
+        const res = await setLightScene(apiFetch, cellarId, { scene: 'place', moves });
+        const data = await res.json().catch(() => null);
+        if (mine !== tapped.current) return;
+        if (!res.ok) setNote({ kind: 'error', text: messageForResponse(res, data, undefined, t) });
+        else if (data?.superseded) setNote({ kind: 'info', text: t('cellarLights.superseded', 'Someone else lit the cellar at the same moment. Try again.') });
+        else if (!(data?.lit > 0)) {
+          const left = notShownLine(data?.notShown, t);
+          if (left) setNote({ kind: 'info', text: left });
+        }
+      } catch (err) {
+        if (mine === tapped.current) setNote({ kind: 'error', text: friendlyError(err, t) });
+      }
+    })();
+    return true;
+  }, [on, info, cellarId, apiFetch, t]);
+
+  // End what a tap, a place or a move lit (the highlight layer): the person
+  // is done with it. Nothing is sent when nothing of ours is lit.
+  const clear = useCallback(() => {
+    if (!tapLit.current) return;
+    tapped.current += 1;
+    tapLit.current = false;
+    setLightScene(apiFetch, cellarId, { scene: 'off', layer: 'highlight' })
+      .catch(() => { /* it ends by itself within three minutes */ });
+  }, [apiFetch, cellarId]);
+
   // A bottle tapped in a rack whose lights can show it pulses there; the
-  // next tap moves the light.
-  const tap = useCallback(async (rackId, slot) => {
+  // next tap moves the light. A free slot tapped (`position`, given for a
+  // slot that can hold a bottle) pulses as the place to put one: the
+  // screen's slot is the physical one.
+  const tap = useCallback(async (rackId, slot, position) => {
     const bottle = slot?.bottle;
+    if (!bottle && position) { places([{ to: { rack: rackId, position } }]); return; }
     if (!on || !bottle || !rackLightsReady(info, rackId)) return;
     const mine = ++tapped.current;
     tapLit.current = true;
@@ -158,7 +201,7 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
     } catch (err) {
       if (mine === tapped.current) setNote({ kind: 'error', text: friendlyError(err, t) });
     }
-  }, [on, info, cellarId, apiFetch, t]);
+  }, [on, info, cellarId, apiFetch, t, places]);
 
   // Turned off here: a tapped bottle goes dark too (the rack view or zone
   // ends in the effect above), and no zone is picked.
@@ -184,5 +227,5 @@ export function useLightsLens({ cellarId, racks, lens, rackSearch, searchActive 
     };
   }, [on, info, zone]);
 
-  return { available, on, setOn, note, tap, zonesFor };
+  return { available, on, setOn, note, tap, places, clear, zonesFor };
 }

@@ -290,3 +290,40 @@ test('a slot whose bottle no longer exists still opens its pop-up, without a lin
   const bottleLinks = screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') || '').includes('/bottles/'));
   expect(bottleLinks).toHaveLength(0);
 });
+
+// With "Show on lights" on, the slot an Undo puts the bottle back in is lit
+// until the person says it is done on the shelf.
+test('Undo with the lights on: the restored slot is lit until Done', async () => {
+  const { setLightsFollow } = await import('../utils/lightsFollow');
+  setup();
+  const base = api.getMockImplementation();
+  api.mockImplementation(async (url, opts) => {
+    if (url === '/api/cellars/c1/lights') {
+      return ok({
+        controllers: [{ id: 'lc1', name: 'Lights', connected: true }],
+        racks: [{ id: 'r1', name: 'Left wall', state: 'usable', controller: 'lc1', connected: true }],
+        scene: { base: null, highlight: null },
+      });
+    }
+    if (url === '/api/cellars/c1/lights/scene') return ok({ layer: 'highlight', scene: 'place', lit: 1, notShown: {} });
+    return base(url, opts);
+  });
+  setLightsFollow(true);
+  try {
+    renderPage();
+    const undo = await drinkAndUndo();
+    undo();
+    await screen.findByText('slot-3');
+    const scenes = () => api.mock.calls
+      .filter(([u, o]) => u === '/api/cellars/c1/lights/scene' && o?.method === 'POST')
+      .map(([, o]) => JSON.parse(o.body));
+    await waitFor(() => expect(scenes().filter((b) => b.scene === 'place')).toEqual([
+      { scene: 'place', moves: [{ to: { rack: 'r1', position: 3 } }] },
+    ]));
+    expect(scenes().filter((b) => b.scene === 'off')).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'common.done' }));
+    await waitFor(() => expect(scenes().filter((b) => b.scene === 'off')).toEqual([{ scene: 'off', layer: 'highlight' }]));
+  } finally {
+    setLightsFollow(false);
+  }
+});

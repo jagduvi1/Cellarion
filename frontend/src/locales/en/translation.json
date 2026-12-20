@@ -1944,6 +1944,7 @@
       "otherRackHint": "for another rack, open its tab first",
       "otherRackFilled": "In another rack, choose an empty slot — bottles only swap places within one rack."
     },
+    "shelfLit": "Lit on the shelf.",
     "disabledSlotLabel": "Disabled slot {{position}}",
     "rackLabel": "{{name}} rack",
     "rackMapLabel": "{{name}} map"

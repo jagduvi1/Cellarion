@@ -50,6 +50,10 @@ import { DOT } from '../utils/dot';
 import ActionNotice from '../components/ActionNotice';
 import './CellarRacks.css';
 
+// The slots of a case placed that the lights show: a full case (the backend's
+// limit for places in one scene, services/lightSceneOps MAX_MOVES).
+const MAX_CASE_LIGHTS = 12;
+
 function CellarRacks() {
   const { t } = useTranslation();
   const { id } = useParams();
@@ -114,17 +118,39 @@ function CellarRacks() {
   // bottle should go to: { rackId, position, bottle } or null (handleMoveTap).
   const [moving, setMoving] = useState(null);
   const movingOn = !!moving;
+  // Leaving the mode without moving: the light on the bottle's slot goes too.
+  const cancelMove = () => { setMoving(null); rackLens.lights.clear(); };
   // The phone's Back and Escape leave it, as they close a pop-up. Escape with
   // a pop-up open over the page is that pop-up's.
-  useBackToClose(() => setMoving(null), movingOn);
+  useBackToClose(cancelMove, movingOn);
   useEffect(() => {
     if (!movingOn) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) setMoving(null);
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) cancelMove();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [movingOn]);
+  }, [movingOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // What the lights show of a move, an undone take-out or a case placed is
+  // lit until the person says it is done on the shelf (the notice's button),
+  // or turns to anything else on the page.
+  const [shelfLit, setShelfLit] = useState(false);
+  const shelfLitRef = useRef(false);
+  shelfLitRef.current = shelfLit;
+  const lightPlaces = (moves) => { if (rackLens.lights.places(moves)) setShelfLit(true); };
+  const lightMove = (from, to) => lightPlaces([{ from, to }]);
+  // A popup over a free slot is the person's place for a bottle: closing it
+  // (a bottle chosen, or not) puts the light out. A tap on another slot has
+  // moved the light already, so only the close to nothing counts.
+  const lastPopup = useRef(null);
+  useEffect(() => {
+    const before = lastPopup.current;
+    lastPopup.current = activePopup;
+    // A case just placed from it is lit until its own notice is done.
+    if (before && !before.slot && !activePopup && !shelfLitRef.current) rackLens.lights.clear();
+  }, [activePopup]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (activePopup || moving) setShelfLit(false); }, [activePopup, moving]);
 
   // --- post-add placing mode — HOOKS live up here, before the page's early
   // `if (error) return`: hooks declared after a conditional return crash the
@@ -383,6 +409,7 @@ function CellarRacks() {
     for (let p = startPosition; p <= total && targets.length < bottleIds.length; p++) {
       if (!occupied.has(p) && !disabled.has(p)) targets.push(p);
     }
+    const placedAt = [];
     for (let i = 0; i < targets.length; i++) {
       try {
         const res = await updateSlot(apiFetch, rackId, targets[i], { bottleId: bottleIds[i] });
@@ -392,11 +419,14 @@ function CellarRacks() {
           break;
         }
         setRacks(prev => prev.map(x => x._id === rackId ? data.rack : x));
+        placedAt.push(targets[i]);
       } catch (err) {
         setActionError(friendlyError(err, t));
         break;
       }
     }
+    // The slots the case went into, at most a full case of them.
+    if (placedAt.length) lightPlaces(placedAt.slice(0, MAX_CASE_LIGHTS).map((position) => ({ to: { rack: rackId, position } })));
     setActivePopup(null);
   });
 
@@ -499,6 +529,8 @@ function CellarRacks() {
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.rack) {
           setRacks((prev) => prev.map((r) => (r._id === slot.rackId ? data.rack : r)));
+          // The bottle is back in the cellar's data; the shelf has to follow.
+          lightPlaces([{ to: { rack: slot.rackId, position: slot.position } }]);
           return;
         }
       } catch { /* it stays unplaced */ }
@@ -514,6 +546,11 @@ function CellarRacks() {
       const data = await res.json();
       if (res.ok) {
         setRacks(prev => prev.map(r => r._id === rackId ? data.rack : r));
+        // The shelf has not moved yet: show where the bottle comes from and
+        // goes to (a swap lights its two slots as the one pair).
+        if (fromPosition !== toPosition) {
+          lightMove({ rack: rackId, position: fromPosition }, { rack: rackId, position: toPosition });
+        }
       } else {
         failed(res, data, t('racks.errors.move', 'The bottle could not be moved.'));
         // The move mode's 409: the rack is not what the page shows.
@@ -833,6 +870,7 @@ function CellarRacks() {
   const clearPlaceState = () => navigate(location.pathname + location.search, { replace: true, state: null });
 
   const finishPlacing = () => {
+    rackLens.lights.clear();
     setPlaceQueue([]);
     setPlaceNotice(null);
     clearPlaceState();
@@ -870,6 +908,9 @@ function CellarRacks() {
         return true;
       }
       setRacks(prev => prev.map(r => r._id === targetRack._id ? data.rack : r));
+      // Where the bottle in the hand goes on the shelf (not for the placement
+      // no tap asked for: the slot it was added from is already lit).
+      if (!auto) rackLens.lights.places([{ to: { rack: targetRack._id, position: pos } }]);
       const rest = placeQueue.slice(1);
       setPlaceQueue(rest);
       setPlaceNotice(rest.length === 0 ? { kind: 'done' } : null);
@@ -950,6 +991,7 @@ function CellarRacks() {
         const res = await updateSlot(apiFetch, targetRack._id, pos, { bottleId, expectOccupant: null });
         const data = await res.json();
         if (res.ok) {
+          lightMove({ rack: fromRackId, position: from }, { rack: targetRack._id, position: pos });
           // The server took the bottle out of its old rack too.
           setRacks(prev => prev.map(r => r._id === targetRack._id ? data.rack : {
             ...r,
@@ -1032,8 +1074,20 @@ function CellarRacks() {
             {racks.length > 1 && <>{DOT}{t('racks.moveMode.otherRackHint', 'for another rack, open its tab first')}</>}
           </span>
           <span className="place-queue-bar__actions">
-            <button type="button" className="btn btn-small" onClick={() => setMoving(null)}>
+            <button type="button" className="btn btn-small" onClick={cancelMove}>
               {t('common.cancel')}
+            </button>
+          </span>
+        </div>
+      )}
+
+      {/* A move, an undone take-out or a case that is lit: done on the shelf */}
+      {shelfLit && rackLens.lights.on && !loading && (
+        <div className="alert alert-info place-queue-bar" role="status">
+          <span>{t('racks.shelfLit', 'Lit on the shelf.')}</span>
+          <span className="place-queue-bar__actions">
+            <button type="button" className="btn btn-small" onClick={() => { rackLens.lights.clear(); setShelfLit(false); }}>
+              {t('common.done', 'Done')}
             </button>
           </span>
         </div>
@@ -1144,7 +1198,7 @@ function CellarRacks() {
                   setActivePopup(null);
                 } else {
                   setActivePopup({ rackId: rack._id, position: pos, slot: slotData || null });
-                  rackLens.lights.tap(rack._id, slotData);
+                  rackLens.lights.tap(rack._id, slotData, isDisabled ? undefined : pos);
                 }
               };
               const movingPos = moving?.rackId === rack._id ? moving.position : null;
@@ -1188,7 +1242,7 @@ function CellarRacks() {
                   setActivePopup(null);
                 } else {
                   setActivePopup({ rackId: rack._id, position: pos, slot: slotData || null });
-                  rackLens.lights.tap(rack._id, slotData);
+                  rackLens.lights.tap(rack._id, slotData, isDisabled ? undefined : pos);
                 }
               }}
               onDelete={() => setDeleteConfirm(rack._id)}
