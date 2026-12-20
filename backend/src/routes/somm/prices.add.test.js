@@ -13,6 +13,8 @@
 
 process.env.JWT_SECRET = 'test-secret';
 
+// The requesters' language is looked up in services/recipientLanguage, tested there and in priceOps.test.js.
+jest.mock('../../models/User', () => ({ find: () => ({ select: () => ({ lean: async () => [] }) }) }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/notifications', () => ({ createNotification: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../../services/labelScan', () => ({ suggestPrice: jest.fn() }));

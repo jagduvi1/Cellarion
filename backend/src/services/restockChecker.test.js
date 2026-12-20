@@ -24,6 +24,15 @@ jest.mock('../models/WineDefinition', () => ({ distinct: jest.fn() }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/RestockAlert', () => ({ findOne: jest.fn(), create: jest.fn(), find: jest.fn() }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn() }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { cellar: { restock: {
+    messageWithProducer: 'Siste flaske lik {{wine}} fra {{producer}} (test)',
+  } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 
 const embedding = require('./embedding');
 const vectorStore = require('./vectorStore');
@@ -80,6 +89,25 @@ test('nothing similar left → an alert with the registry\'s closest distinct wi
   expect(WineDefinition.distinct).toHaveBeenCalledWith('_id', expect.objectContaining({
     _id: { $in: ['wBarolo', 'wBarbaresco'] }, nonWine: { $ne: true }, pendingIdentity: { $ne: true }, canary: { $ne: true },
   }));
+});
+
+test('the notification is in the member\'s language, English per key where it is missing', async () => {
+  User.findById.mockReturnValue(lean({ username: 'u', preferences: { language: 'nb' } }));
+  vectorStore.search
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ wineDefinitionId: 'wBarbaresco', vintage: '2016', score: 0.86 }]);
+  await checkRestockGap('u1', 'b1', 'c1');
+  expect(createNotification).toHaveBeenCalledWith('u1', 'restock_alert', 'Restock Suggestion',
+    'Siste flaske lik Barolo fra Mascarello (test)', '/restock');
+});
+
+test('in English, the notification reads as before', async () => {
+  vectorStore.search
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ wineDefinitionId: 'wBarbaresco', vintage: '2016', score: 0.86 }]);
+  await checkRestockGap('u1', 'b1', 'c1');
+  expect(createNotification.mock.calls[0][3])
+    .toBe('You just finished your last bottle similar to Barolo by Mascarello. Time to restock?');
 });
 
 test('a quarantined non-wine among the hits is never named as a similar wine; none left → no alert', async () => {

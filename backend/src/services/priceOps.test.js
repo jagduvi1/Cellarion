@@ -6,6 +6,19 @@
  * and a reason are read, and what an undo may lift.
  */
 
+// Requester u2 reads a test language with part of the strings; everyone else English.
+jest.mock('../models/User', () => ({
+  find: jest.fn(() => ({ select: () => ({ lean: async () => [{ _id: 'u2', preferences: { language: 'nb' } }] }) })),
+}));
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { cellar: {
+    priceTracked: { message: 'Pris for {{wine}} {{vintage}}: {{currency}} {{price}} (test)' },
+    priceDeclined: { title: 'Avslått (test)', message: '{{wine}} {{vintage}} avslått: {{reason}} (test)', someWine: 'denne vinen (test)' },
+  } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/WineVintagePrice', () => {
   const M = jest.fn(function (doc) { Object.assign(this, doc); this._id = 'price-1'; this.save = jest.fn().mockResolvedValue(undefined); });
   M.aggregate = jest.fn().mockResolvedValue([]);
@@ -24,6 +37,7 @@ const PriceTrackingRequest = require('../models/PriceTrackingRequest');
 const PriceTrackingSkip = require('../models/PriceTrackingSkip');
 const WineDefinition = require('../models/WineDefinition');
 const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
+const User = require('../models/User');
 const { createNotification } = require('./notifications');
 const { logAudit, logger } = require('./audit');
 const ops = require('./priceOps');
@@ -141,6 +155,9 @@ describe('addPriceSnapshot', () => {
     expect(createNotification).toHaveBeenCalledTimes(2);
     expect(createNotification).toHaveBeenCalledWith('u1', 'price_tracked', 'Market price updated',
       'A sommelier just added a market price for Vietti — Barolo Castiglione 2019: EUR 45.', '/wines/w1');
+    // The title is not translated in the test language: English, per key.
+    expect(createNotification).toHaveBeenCalledWith('u2', 'price_tracked', 'Market price updated',
+      'Pris for Vietti — Barolo Castiglione 2019: EUR 45 (test)', '/wines/w1');
     expect(createNotification.mock.calls[0]).toHaveLength(5);
   });
 
@@ -205,6 +222,11 @@ describe('declinePriceRequest and its undo', () => {
     expect(createNotification).toHaveBeenCalledTimes(2);
     expect(createNotification).toHaveBeenCalledWith('u1', 'price_tracking_declined', 'Price tracking request declined',
       'Your request to track market price for Big Brand — Everyday Red 2018 was declined by a sommelier. Reason: No secondary market.', null);
+    // Each requester in their own language, looked up in one query.
+    expect(createNotification).toHaveBeenCalledWith('u2', 'price_tracking_declined', 'Avslått (test)',
+      'Big Brand — Everyday Red 2018 avslått: No secondary market. (test)', null);
+    expect(User.find).toHaveBeenCalledTimes(1);
+    expect(User.find).toHaveBeenCalledWith({ _id: { $in: ['u1', 'u2'] } });
     expect(logAudit).toHaveBeenCalledWith({ id: 'req' }, 'somm.price.decline', { type: 'wine', id: 'w1' },
       { vintage: '2018', reason: 'No secondary market.', requesters: 2, via: 'mcp' });
     expect(out.requestersNotified).toBe(2);
@@ -221,6 +243,8 @@ describe('declinePriceRequest and its undo', () => {
     const out = await ops.declinePriceRequest({ request, reason: 'Junk.', actorId: 'somm1', req: {} });
     expect(out.prev.skipCreated).toBe(false);
     expect(createNotification.mock.calls[0][3]).toMatch(/for this wine 2018 was declined/);
+    // The generic label is in the requester's language too.
+    expect(createNotification.mock.calls[1][3]).toBe('denne vinen (test) 2018 avslått: Junk. (test)');
   });
 
   test('a request another curator took first is gone: nobody is told a second time, nothing is audited, and the suppression stands', async () => {

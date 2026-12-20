@@ -27,6 +27,7 @@ const { isValidId } = require('../utils/validation');
 const { classifyProposal, countHoldingMembers } = require('./proposalDirectApply');
 const { checkContributionGate } = require('./contributionGate');
 const { createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
 const { bumpWineOwners } = require('./dataVersion');
 
 // The curator reads this on the proposal when too many members hold the row
@@ -168,10 +169,13 @@ async function holdingMemberIds(wineId) {
 async function notifyOtherHolders(wine, actorId) {
   try {
     const others = (await holdingMemberIds(wine._id)).filter((id) => id !== String(actorId));
-    const who = `"${wine.name}"${wine.producer ? ` by ${wine.producer}` : ''}`;
+    const tOf = await tForUsers(others);
     for (const id of others) {
-      await createNotification(id, 'wine_moved_to_other', 'A drink in your cellar moved to Other',
-        `${who} was marked as not wine by another member who holds it. Your bottles are unchanged; they now show under Other.`);
+      const t = tOf(id);
+      await createNotification(id, 'wine_moved_to_other', t('notifications.cellar.movedToOther.title'),
+        wine.producer
+          ? t('notifications.cellar.movedToOther.messageWithProducer', { wine: wine.name, producer: wine.producer })
+          : t('notifications.cellar.movedToOther.message', { wine: wine.name }));
     }
   } catch (err) {
     console.warn('[nonWine] holder notification failed:', err.message);

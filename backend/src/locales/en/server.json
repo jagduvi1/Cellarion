@@ -32,6 +32,29 @@
         "message_other": "{{wine}} and {{count}} other wines in your cellar have passed their drinking window — drink them soon if at all."
       }
     },
+    "cellar": {
+      "restock": {
+        "title": "Restock Suggestion",
+        "message": "You just finished your last bottle similar to {{wine}}. Time to restock?",
+        "messageWithProducer": "You just finished your last bottle similar to {{wine}} by {{producer}}. Time to restock?",
+        "someWine": "a wine"
+      },
+      "movedToOther": {
+        "title": "A drink in your cellar moved to Other",
+        "message": "\"{{wine}}\" was marked as not wine by another member who holds it. Your bottles are unchanged; they now show under Other.",
+        "messageWithProducer": "\"{{wine}}\" by {{producer}} was marked as not wine by another member who holds it. Your bottles are unchanged; they now show under Other."
+      },
+      "priceTracked": {
+        "title": "Market price updated",
+        "message": "A sommelier just added a market price for {{wine}} {{vintage}}: {{currency}} {{price}}.",
+        "someWine": "wine"
+      },
+      "priceDeclined": {
+        "title": "Price tracking request declined",
+        "message": "Your request to track market price for {{wine}} {{vintage}} was declined by a sommelier. Reason: {{reason}}",
+        "someWine": "this wine"
+      }
+    },
     "wineFallback": {
       "unknown": "Unknown wine",
       "someWine": "A wine"

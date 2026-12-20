@@ -70,7 +70,7 @@ jest.mock('../services/pendingWineOps', () => ({
   MAX_BOTTLE_IMAGES: 3,
 }));
 jest.mock('../services/imageProcessor', () => ({ safeUploadPath: jest.fn((p) => `/app/uploads/${p}`) }));
-jest.mock('fs', () => ({ promises: { readFile: jest.fn() } }));
+jest.mock('fs', () => ({ ...jest.requireActual('fs'), promises: { readFile: jest.fn() } }));
 // sharp is a real backend dependency (services/imageSanitizer) — mocked here so
 // the suite pins the RESIZE CONTRACT, not libvips.
 jest.mock('sharp', () => {

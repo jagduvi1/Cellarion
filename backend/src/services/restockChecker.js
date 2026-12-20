@@ -3,6 +3,7 @@ const WineDefinition = require('../models/WineDefinition');
 const RestockAlert = require('../models/RestockAlert');
 const User = require('../models/User');
 const { createNotification } = require('./notifications');
+const { tFor } = require('../utils/serverI18n');
 const { CONSUMED_STATUSES } = require('../config/constants');
 
 let embedding, vectorStore;
@@ -43,7 +44,7 @@ async function runCheck(userId, bottleId, cellarId, { storedVectorOnly = false }
     if (!embedding || !vectorStore) return;
     if (!embedding.isEmbeddingConfigured()) return;
 
-    const user = await User.findById(userId).select('username displayName preferences.restockScope').lean();
+    const user = await User.findById(userId).select('username displayName preferences.restockScope preferences.language').lean();
     if (!user) return;
 
     // Get the consumed bottle with wine definition
@@ -135,13 +136,17 @@ async function runCheck(userId, bottleId, cellarId, { storedVectorOnly = false }
       similarWineIds
     });
 
-    // Also send a notification pointing to the restock page
-    const producerSuffix = producer ? ` by ${producer}` : '';
+    // Also send a notification pointing to the restock page, in the
+    // member's language (the alert above keeps the stored name as it was).
+    const t = tFor(user.preferences?.language);
+    const name = wine.name || t('notifications.cellar.restock.someWine');
     createNotification(
       userId,
       'restock_alert',
-      'Restock Suggestion',
-      `You just finished your last bottle similar to ${wineName}${producerSuffix}. Time to restock?`,
+      t('notifications.cellar.restock.title'),
+      producer
+        ? t('notifications.cellar.restock.messageWithProducer', { wine: name, producer })
+        : t('notifications.cellar.restock.message', { wine: name }),
       '/restock'
     );
 
