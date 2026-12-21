@@ -93,6 +93,7 @@ describeWithMongo('a Champagne cru typed into the appellation, on every write pa
     world = await seedContractData();
     db = mongoose.connection.db;
     WineDefinition = require('../models/WineDefinition');
+    await WineDefinition.syncIndexes();
     Appellation = require('../models/Appellation');
     Classification = require('../models/Classification');
     ops = require('../services/classificationOps');

@@ -81,7 +81,7 @@ describeWithMongo('a sweetness style from filing to the wine (real MongoDB)', ()
     await mongoose.connection.db.dropDatabase();
     await sweetness.ensureSweetnessSeed();
     sweetness.primeSweetnessCache(null);
-    await WineCorrectionProposal.init();
+    await WineCorrectionProposal.syncIndexes();
     term = (name, scale = 'still') => SweetnessTerm.findOne({ name, scale }).lean();
     alice = await member('alice');
     bob = await member('bob');

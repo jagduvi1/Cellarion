@@ -68,7 +68,7 @@ describeWithMongo('barcodes on the registry wine (real MongoDB)', () => {
     require('../models/Country'); require('../models/Region'); require('../models/Grape');
     WineDefinition = require('../models/WineDefinition');
     Bottle = require('../models/Bottle');
-    await WineDefinition.init();
+    await WineDefinition.syncIndexes();
     await mongoose.connection.collection('users').insertMany([
       ...users.map((_id, i) => ({ _id, username: `u${i}`, email: `u${i}@example.invalid` })),
       { _id: demo, username: 'demo', email: 'demo@example.invalid', isDemo: true },

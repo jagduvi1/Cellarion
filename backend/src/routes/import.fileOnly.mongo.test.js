@@ -92,7 +92,7 @@ describeWithMongo('an import with no AI, on a server that checks imported wines 
     const Appellation = require('../models/Appellation');
     WineDefinition = require('../models/WineDefinition');
     Bottle = require('../models/Bottle');
-    await WineDefinition.init();
+    await WineDefinition.syncIndexes();
     const db = mongoose.connection;
     await db.collection('users').insertMany([ANNA, BEN, CURATOR].map((_id, i) => ({ _id, username: `u${i}`, email: `u${i}@example.invalid` })));
     await db.collection('cellars').insertMany([ANNA, BEN].map((user) => ({ _id: cellars[user], user, name: 'Cellar', members: [], deletedAt: null })));

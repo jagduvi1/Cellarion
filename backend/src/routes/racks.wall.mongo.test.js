@@ -78,7 +78,7 @@ describeWithMongo('a wall rack through the REST routes (real MongoDB)', () => {
     const Cellar = require('../models/Cellar');
     Rack = require('../models/Rack');
     Bottle = require('../models/Bottle');
-    await Rack.init();
+    await Rack.syncIndexes();
     user = await User.create({ username: 'waller', email: 'waller@contract.test', password: 'Contract-Test-Passw0rd!' });
     cellar = await Cellar.create({ name: 'Cellar', user: user._id });
     token = jwt.sign({ id: String(user._id), roles: ['user'] }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });
