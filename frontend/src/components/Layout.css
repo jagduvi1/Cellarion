@@ -176,8 +176,8 @@
 }
 
 .badge--mod {
-  background: #d1fae5;
-  color: #065f46;
+  background: var(--badge-mod-bg);
+  color: var(--badge-mod-text);
 }
 
 /* Unread blog posts. Deliberately the brand colour rather than the danger red

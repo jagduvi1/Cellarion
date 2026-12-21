@@ -226,14 +226,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Mod/Admin in card header — neutral, mostly typography. The role isn't
-   a personality, just an annotation. */
-.badge--mod,
-.badge--admin {
-  background: var(--color-surface-hover);
-  color: var(--color-text-muted);
-}
-
 /* ── Mobile (≤ 600px) ──
    Drop the side column to a horizontal row below the main content, so the
    thread title gets full width on narrow viewports and the last-poster
