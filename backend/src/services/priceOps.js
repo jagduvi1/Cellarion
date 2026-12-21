@@ -19,6 +19,8 @@ const PriceTrackingSkip = require('../models/PriceTrackingSkip');
 const WineDefinition = require('../models/WineDefinition');
 const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
 const { createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 const { logAudit, logger } = require('./audit');
 const { stripHtml } = require('../utils/sanitize');
 const { parseAndValidateVintage } = require('../utils/validation');
@@ -156,12 +158,15 @@ function notifyPriceRequesters({ wineId, vintage, entry, wine }) {
   return PriceTrackingRequest.findOne({ wineDefinition: wineId, vintage })
     .populate('wineDefinition', 'name producer')
     .lean()
-    .then((request) => {
+    .then(async (request) => {
       if (!request?.requesters?.length) return;
-      const label = wineLabel(request.wineDefinition || wine, 'wine');
-      const body = `A sommelier just added a market price for ${label} ${vintage}: ${entry.currency} ${entry.price}.`;
+      const tOf = await tForUsers(request.requesters.map((r) => r.user)).catch(() => () => tFor('en'));
       for (const r of request.requesters) {
-        createNotification(r.user, 'price_tracked', 'Market price updated', body, `/wines/${wineId}`);
+        const t = tOf(r.user);
+        const label = wineLabel(request.wineDefinition || wine, t('notifications.cellar.priceTracked.someWine'));
+        createNotification(r.user, 'price_tracked', t('notifications.cellar.priceTracked.title'),
+          t('notifications.cellar.priceTracked.message', { wine: label, vintage, currency: entry.currency, price: entry.price }),
+          `/wines/${wineId}`);
       }
     })
     .catch((err) => logger.warn({ err: err.message, wineId: String(wineId), vintage }, 'Notify price requesters failed'));
@@ -261,11 +266,16 @@ async function declinePriceRequest({ request, reason, actorId, req, via }) {
     skipCreated,
   };
 
-  const label = wineLabel(wine, 'this wine');
-  const title = 'Price tracking request declined';
-  const body = `Your request to track market price for ${label} ${request.vintage} was declined by a sommelier. Reason: ${reason}`;
+  // Each requester reads it in their own language. A failed lookup must not
+  // fail the decline: they are told in English.
+  const tOf = await tForUsers(prev.requesters.map((r) => r.user)).catch(() => () => tFor('en'));
   // Best-effort, like the "price added" notifications: delivery never blocks the decline.
-  Promise.allSettled(prev.requesters.map((r) => createNotification(r.user, 'price_tracking_declined', title, body, null)))
+  Promise.allSettled(prev.requesters.map((r) => {
+    const t = tOf(r.user);
+    const label = wineLabel(wine, t('notifications.cellar.priceDeclined.someWine'));
+    return createNotification(r.user, 'price_tracking_declined', t('notifications.cellar.priceDeclined.title'),
+      t('notifications.cellar.priceDeclined.message', { wine: label, vintage: request.vintage, reason }), null);
+  }))
     .then((results) => {
       const failed = results.filter((r) => r.status === 'rejected').length;
       if (failed) logger.warn({ failed, wineId: prev.wineDefinition, vintage: prev.vintage }, 'Notify declined price requesters failed');

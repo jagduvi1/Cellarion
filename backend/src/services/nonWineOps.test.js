@@ -9,6 +9,18 @@
  * row already in Other says so. Models, the rule and the apply are
  * mocked: the decisions are under test, not MongoDB.
  */
+// The other holder 64b…02 reads a test language; everyone else English.
+jest.mock('../models/User', () => ({
+  find: jest.fn(() => ({ select: () => ({ lean: async () => [{ _id: '64b000000000000000000002', preferences: { language: 'nb' } }] }) })),
+}));
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { cellar: { movedToOther: {
+    title: 'Flyttet til Annet (test)', messageWithProducer: '«{{wine}}» fra {{producer}} er flyttet (test)',
+  } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/Bottle', () => ({ exists: jest.fn(), distinct: jest.fn(async () => []) }));
 jest.mock('../models/Cellar', () => ({ distinct: jest.fn(), find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn() }));
@@ -227,8 +239,10 @@ describe('markNotWineByMember — gate and co-holders', () => {
 
     expect(r).toEqual({ ok: true, status: 'applied', category: 'other' });
     expect(createNotification).toHaveBeenCalledTimes(2);
-    expect(createNotification).toHaveBeenCalledWith(OTHER_USER, 'wine_moved_to_other', expect.any(String), expect.stringContaining('Vintage Cider'));
-    expect(createNotification).toHaveBeenCalledWith('64b000000000000000000003', 'wine_moved_to_other', expect.any(String), expect.any(String));
+    // Each holder in their own language, English per key where it is missing.
+    expect(createNotification).toHaveBeenCalledWith(OTHER_USER, 'wine_moved_to_other', 'Flyttet til Annet (test)', '«Vintage Cider» fra Example Orchard er flyttet (test)');
+    expect(createNotification).toHaveBeenCalledWith('64b000000000000000000003', 'wine_moved_to_other',
+      'A drink in your cellar moved to Other', expect.stringContaining('"Vintage Cider"'));
     expect(createNotification).not.toHaveBeenCalledWith(USER, expect.anything(), expect.anything(), expect.anything());
     expect(bumpWineOwners).toHaveBeenCalledWith([WINE_ID]);
   });
