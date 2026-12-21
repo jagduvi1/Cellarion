@@ -93,6 +93,41 @@ const MAX_BOTTLE_IMAGES = 3;
 const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai', 'api'];
 
 /**
+ * The order the wines waiting for a check are worked in, as one aggregation
+ * page:
+ *   1. the wines nobody has deferred (deferPendingCheck) before the deferred
+ *      ones, so a pass from the top reaches wines nobody has tried yet;
+ *   2. within each, the wines with a bottle still in a cellar first: their
+ *      owners open those bottles and wait for a profile and a drink window,
+ *      while a wine whose bottles were all drunk (a history import) needs
+ *      neither soon;
+ *   3. then oldest first (owners wait in the order they imported), the
+ *      deferred ones least recently deferred first.
+ */
+function waitingOrderPipeline(filter, offset, limit) {
+  return [
+    { $match: filter },
+    {
+      $lookup: {
+        from: Bottle.collection.name, localField: '_id', foreignField: 'wineDefinition',
+        pipeline: [{ $match: { status: 'active' } }, { $limit: 1 }, { $project: { _id: 1 } }],
+        as: 'cellarProbe',
+      },
+    },
+    {
+      $addFields: {
+        deferredRank: { $cond: [{ $ifNull: ['$checkDeferral.at', false] }, 1, 0] },
+        cellarRank: { $cond: [{ $gt: [{ $size: '$cellarProbe' }, 0] }, 0, 1] },
+      },
+    },
+    { $sort: { deferredRank: 1, cellarRank: 1, 'checkDeferral.at': 1, createdAt: 1, _id: 1 } },
+    { $skip: offset },
+    { $limit: limit },
+    { $project: { cellarProbe: 0, deferredRank: 0, cellarRank: 0 } },
+  ];
+}
+
+/**
  * One queue page, newest first.
  *
  * @param {object} [opts]
@@ -112,11 +147,9 @@ const CREATED_VIA_FILTERS = ['ui', 'import', 'mcp', 'ai', 'api'];
  *   moment an import finishes, so there would be nothing left to group by.)
  * @param {'needs_check'|'needs_identity'} [opts.kind] one half of the queue:
  *   the wines taken from a member's own data that wait for a curator's check
- *   (models/WineDefinition.uncheckedIdentity), OLDEST first, because their
- *   owners are waiting in the order they imported — the ones a curator has
- *   deferred (deferPendingCheck) after all the others, least recently
- *   deferred first, so a pass from the top reaches wines nobody has tried yet;
- *   or the rows with an incomplete identity only. Omitted: both, newest first.
+ *   (models/WineDefinition.uncheckedIdentity), in the order of
+ *   waitingOrderPipeline; or the rows with an incomplete identity only.
+ *   Omitted: both, newest first.
  * @param {boolean} [opts.deferred] true = only the waiting wines a curator
  *   has deferred, false = only the ones nobody has; omitted = both. What the
  *   curator who asks the owners works from: the wines the checking pass could
@@ -138,17 +171,20 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
   if (viaIdx !== -1) filter.createdVia = CREATED_VIA_FILTERS[viaIdx];
 
   const WAITING = { pendingIdentity: true, uncheckedIdentity: true, identityUnavailable: { $ne: true }, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED };
+  const POPULATE = [
+    { path: 'country', select: 'name' },
+    { path: 'region', select: 'name' },
+    { path: 'grapes', select: 'name' },
+  ];
   const [wines, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal] = await Promise.all([
-    WineDefinition.find(filter)
-      // An ascending sort puts a missing value before every date: the wines
-      // nobody has deferred come first.
-      .sort(needsCheck ? { 'checkDeferral.at': 1, createdAt: 1, _id: 1 } : { createdAt: -1, _id: -1 })
-      .skip(offset)
-      .limit(limit)
-      .populate('country', 'name')
-      .populate('region', 'name')
-      .populate('grapes', 'name')
-      .lean(),
+    needsCheck
+      ? WineDefinition.aggregate(waitingOrderPipeline(filter, offset, limit)).then((docs) => WineDefinition.populate(docs, POPULATE))
+      : WineDefinition.find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(offset)
+        .limit(limit)
+        .populate(POPULATE)
+        .lean(),
     WineDefinition.countDocuments(filter),
     // The WORK figure: rows still awaiting an identity, excluding the ones a
     // curator has already dispositioned. Counted separately below so the UI can
@@ -165,13 +201,15 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
   // the image, the plain AddBottle flow only links it to the bottle — because
   // a curator missing the one photo that shows the label defeats the queue.
   const bottles = ids.length
-    ? await Bottle.find({ wineDefinition: { $in: ids } }).select('_id wineDefinition').lean()
+    ? await Bottle.find({ wineDefinition: { $in: ids } }).select('_id wineDefinition status').lean()
     : [];
   const wineByBottle = new Map(bottles.map((b) => [String(b._id), String(b.wineDefinition)]));
   const countBy = new Map();
+  const inCellarBy = new Map();
   for (const b of bottles) {
     const key = String(b.wineDefinition);
     countBy.set(key, (countBy.get(key) || 0) + 1);
+    if (b.status === 'active') inCellarBy.set(key, (inCellarBy.get(key) || 0) + 1);
   }
 
   const bottleImages = ids.length
@@ -253,6 +291,9 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
       createdAt: w.createdAt,
       createdVia: w.createdVia || null,
       bottleCount: countBy.get(String(w._id)) || 0,
+      // Bottles still in a cellar (not drunk, not on order): the ones whose
+      // owners wait for this wine's profile and drink window.
+      bottlesInCellar: inCellarBy.get(String(w._id)) || 0,
       // The point of the whole feature: the label the curator has to read.
       scanImageId,
       // The optional BACK label, when the front scan came back incomplete and

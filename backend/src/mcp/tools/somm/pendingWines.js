@@ -63,7 +63,8 @@ registerTool({
     'wait for a curator\'s check (waiting_for_check: true), on a server that checks such wines before they are ' +
     'public. Those usually have a complete identity ' +
     'and no photo: the row is what the file or program said. Pass kind "needs_check" to work them, OLDEST first (their owners ' +
-    'are waiting in that order). For each: verify the wine exists as written, correct what is wrong, and publish it ' +
+    'are waiting in that order), the wines with a bottle still in a cellar before the ones whose bottles were all ' +
+    'drunk. For each: verify the wine exists as written, correct what is wrong, and publish it ' +
     'with fix_pending_wine identity_checked: true; when it is a wine the registry already holds, merge_pending_wine; ' +
     'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred.',
   scope: 'read',
@@ -73,7 +74,7 @@ registerTool({
     created_via: z.enum(CREATED_VIA_FILTERS).optional()
       .describe('Narrow to one entry surface — the practical way to work a large import burst'),
     kind: z.enum(['needs_check', 'needs_identity']).optional()
-      .describe('One half of the queue: "needs_check" = wines from a member\'s file, a program (REST API) or a connected AI (MCP) waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first); "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
+      .describe('One half of the queue: "needs_check" = wines from a member\'s file, a program (REST API) or a connected AI (MCP) waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first), and in each of the two the wines with a bottle still in a cellar first; "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
     deferred: z.boolean().optional()
       .describe('With kind "needs_check": true lists only the waiting wines a curator deferred (each with its reason and how often), false only the ones nobody has deferred. Omit for both.'),
     include_unavailable: z.boolean().optional()
@@ -102,6 +103,8 @@ registerTool({
       created_at: r.createdAt,
       created_via: r.createdVia,
       bottle_count: r.bottleCount,
+      // Of those, the ones still in a cellar (not drunk, not on order).
+      bottles_in_cellar: r.bottlesInCellar,
       identity_unavailable: r.identityUnavailable,
       // From a member's file, a program or an AI, waiting for a check: published only by
       // fix_pending_wine identity_checked (or ended by merge_pending_wine).

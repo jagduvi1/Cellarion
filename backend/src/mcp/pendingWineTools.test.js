@@ -832,7 +832,7 @@ describe('the back label reaches curation, labelled', () => {
  */
 describe('wines from a member\u2019s file, waiting for a check', () => {
   const TWIN = oid('7');
-  const waitingRow = { ...ROW, producer: 'Cave de Kaysersberg', createdVia: 'import', unchecked: true, scanImageId: null, bottleImageIds: [], imageUrls: {} };
+  const waitingRow = { ...ROW, producer: 'Cave de Kaysersberg', createdVia: 'import', unchecked: true, scanImageId: null, bottleImageIds: [], imageUrls: {}, bottleCount: 3, bottlesInCellar: 2 };
   const waitingWine = { _id: W1, name: 'Kaefferkopf', producer: 'Cave de Kaysersberg', appellation: null, type: 'white', pendingIdentity: true, uncheckedIdentity: true };
 
   test('the list marks them, counts them, and can list only them', async () => {
@@ -841,7 +841,7 @@ describe('wines from a member\u2019s file, waiting for a check', () => {
     const body = parse(await tool('list_pending_wines').handler({ kind: 'needs_check', limit: 20, offset: 0 }, SOMM_CTX));
 
     expect(queryPendingWines).toHaveBeenCalledWith(expect.objectContaining({ kind: 'needs_check' }));
-    expect(body.data[0]).toMatchObject({ wine_id: W1, waiting_for_check: true, created_via: 'import', has_images: false });
+    expect(body.data[0]).toMatchObject({ wine_id: W1, waiting_for_check: true, created_via: 'import', has_images: false, bottle_count: 3, bottles_in_cellar: 2 });
     expect(body.summary).toMatch(/9 wine\(s\) in the pending queue/);
     expect(body.summary).toMatch(/4 of them from a member's file, a program or an AI, waiting for a check/);
   });
