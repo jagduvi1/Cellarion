@@ -28,6 +28,9 @@ const FAIL_CODE = {
   in_use: 'conflict',
 };
 const svcFail = (r) => fail(FAIL_CODE[r.code] || 'invalid_input', r.message);
+const NO_SOURCE_WARNING =
+  'No source given (no evidence_url, no reason). The admin publishes only values printed on this bottle\'s label or ' +
+  'on a page for this wine; a value without a source is usually rejected.';
 
 registerTool({
   name: 'get_wine_public_data',
@@ -82,8 +85,13 @@ registerTool({
   description:
     'Files a value suggestion for an ACCEPTED public key on a registry wine (key_id from get_wine_public_data). ' +
     'The value is validated against the key\'s type; an admin publishes or rejects it — nothing auto-applies. ' +
-    'Confirm the value with the user first; evidence (a URL) speeds up review. Daily budget shared with ' +
-    'suggest_wine_correction and propose_registry_key. ' +
+    'Confirm the value with the user first. Daily budget shared with suggest_wine_correction and propose_registry_key. ' +
+    'SOURCE RULE: file only a value you can point to — printed on a photo of THIS bottle\'s label you have seen, or ' +
+    'on a page that gives it for this wine (and vintage): pass that page as evidence_url, and say in `reason` exactly ' +
+    'where it is printed ("back label photo", "producer technical sheet 2019"). Never file a value that is typical for ' +
+    'the appellation, region or style (a Bordeaux is usually cork, a Saint-Estèphe usually 13 %), a figure from ' +
+    'memory, or the user\'s own notes or another app\'s data unchecked: these are guesses, and the admin rejects ' +
+    'them. If you cannot point to the source, do not file it; the user can keep it in their personal fields. ' +
     'VINTAGE RULE: pass `vintage` whenever the figure comes from the user\'s own bottle, a label, or a retailer ' +
     'page for one year — it then applies to that vintage only, which is never wrong. Omit `vintage` ONLY for the ' +
     'producer\'s general spec that holds for every year (a technical sheet). When in doubt, pass the vintage. ' +
@@ -95,8 +103,8 @@ registerTool({
     key_id: objectId,
     value: z.union([z.string().max(500), z.number(), z.boolean()]),
     vintage: z.string().max(10).optional().describe('YYYY — the bottling this figure is true for; omit for a producer-wide spec'),
-    reason: z.string().max(1000).optional().describe('How the user knows (label, producer site …)'),
-    evidence_url: z.string().max(500).optional(),
+    reason: z.string().max(1000).optional().describe('Where the value is printed: "back label photo", "producer technical sheet 2019" … — not "verified" or "typical"'),
+    evidence_url: z.string().max(500).optional().describe('The page that prints this value for this wine (and vintage)'),
     idempotency_key: IDEMPOTENCY_KEY,
   },
   handler: async (args, ctx) => {
@@ -130,7 +138,11 @@ registerTool({
       detail: { wineId: String(args.wine_id), keyId: String(args.key_id), valueId: String(result.value._id), vintage: result.value.vintage || null },
       idempotencyKey: args.idempotency_key || null, result: envelope,
     });
-    return ok(envelope.summary, envelope.data);
+    // A suggestion that names no source at all is filed (dropping it would
+    // narrow accepted input), but the model is told at once why it will
+    // likely be rejected.
+    const noSource = !args.evidence_url && !(args.reason && args.reason.trim());
+    return ok(envelope.summary, envelope.data, noSource ? { warnings: [NO_SOURCE_WARNING] } : {});
   },
 });
 

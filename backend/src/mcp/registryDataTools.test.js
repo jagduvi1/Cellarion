@@ -83,6 +83,33 @@ test('suggest_wine_public_value delegates and maps limit → rate_limited', asyn
   expect(parse(res).error.code).toBe('rate_limited');
 });
 
+describe('suggest_wine_public_value and its source', () => {
+  const filed = { ok: true, value: { _id: oid('9'), key: { name: 'ABV', unit: '%' }, value: 13.5, vintage: '2019' } };
+
+  test('a suggestion with no source at all is filed, with a warning that it will likely be rejected', async () => {
+    ops.suggestValue.mockResolvedValue(filed);
+    const body = parse(await tool('suggest_wine_public_value').handler({ wine_id: WINE, key_id: KEY, value: 13.5, vintage: '2019', reason: '  ' }, USER_CTX));
+    expect(body.data.status).toBe('suggested');
+    expect(body.warnings).toHaveLength(1);
+    expect(body.warnings[0]).toMatch(/No source given/);
+  });
+
+  test('a reason or an evidence_url is enough to file without the warning', async () => {
+    ops.suggestValue.mockResolvedValue(filed);
+    const withReason = parse(await tool('suggest_wine_public_value').handler({ wine_id: WINE, key_id: KEY, value: 13.5, vintage: '2019', reason: 'back label photo' }, USER_CTX));
+    const withUrl = parse(await tool('suggest_wine_public_value').handler({ wine_id: WINE, key_id: KEY, value: 13.5, vintage: '2019', evidence_url: 'https://example.org/sheet-2019.pdf' }, USER_CTX));
+    expect(withReason).not.toHaveProperty('warnings');
+    expect(withUrl).not.toHaveProperty('warnings');
+  });
+
+  test('the description tells the model that a value typical for the appellation is a guess', () => {
+    const d = tool('suggest_wine_public_value').description;
+    expect(d).toMatch(/SOURCE RULE/);
+    expect(d).toMatch(/typical for\s+the appellation/);
+    expect(d).toMatch(/do not file it/);
+  });
+});
+
 test('propose_registry_key delegates with the full definition', async () => {
   ops.proposeKey.mockResolvedValue({ ok: true, key: { _id: KEY, name: 'ABV', type: 'decimal' } });
   await tool('propose_registry_key').handler({
