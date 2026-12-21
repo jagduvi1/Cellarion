@@ -834,7 +834,14 @@ router.put('/:id', async (req, res) => {
       );
     }
 
+    const wasPending = wine.pendingIdentity === true;
     await wine.save();
+    // An edit that gives a pending wine its identity promotes it (the model's
+    // pre-validate hook). It then gets what the curator's fix gives it: search,
+    // embeddings, enrichment and its rows in the maturity queue.
+    if (wasPending && wine.pendingIdentity !== true) {
+      await require('../../services/pendingWineOps').runPromotionFollowThrough(wine);
+    }
     // Compared before populate (the snapshot folds ids either way, but the
     // unpopulated doc is the apples-to-apples read).
     const profileInputsChanged = profileInputsSnapshot(wine) !== beforeProfileInputs;

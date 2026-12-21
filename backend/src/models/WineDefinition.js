@@ -1324,10 +1324,10 @@ wineDefinitionSchema.statics.promotedOnThisSave = function (doc) {
  * The one thing a pending→promoted transition must do on EVERY write path:
  * start the label scan's retention clock.
  *
- * A hook, not a line in each route, because not every promoting caller runs
- * the follow-through: the admin PUT (routes/admin/wines.js) and POST
- * /:id/strip-producer both set a producer and save(), and the pre-validate
- * hook above clears pendingIdentity. Without the stamp the scan would become
+ * A hook, not a line in each route, because any save() that completes the
+ * identity promotes (the pre-validate hook above clears pendingIdentity),
+ * whether or not its caller remembers the follow-through. Without the stamp
+ * the scan would become
  * UNREADABLE (curation access is gated on pending-or-within-grace) and
  * UNSWEEPABLE (the expiry job excludes retainUntil: null) — the file kept
  * forever with no purpose and no way to read it, the exact state the 7-day
@@ -1337,9 +1337,10 @@ wineDefinitionSchema.statics.promotedOnThisSave = function (doc) {
  * rest of the follow-through (search index, embeddings, enrichment, maturity
  * seeding, IndexNow) stays in services/pendingWineOps.runPromotionFollowThrough:
  * those are curation-queue side effects with their own budget and failure
- * semantics, and a model hook is the wrong place to fan them out. A promotion
- * through the admin PUT therefore relies on the admin route's own indexWine
- * call; the retention stamp is the one step with no other owner.
+ * semantics, and a model hook is the wrong place to fan them out. Every route
+ * that can promote calls it after its save: the curator's fix, draft publish,
+ * the admin PUT (routes/admin/wines.js) and POST /:id/strip-producer
+ * (routes/admin/wineQualityQueues.js).
  *
  * Non-fatal by construction: stampPromotedScanRetention swallows its own
  * errors, and the flag is cleared first so a re-save cannot re-run it.

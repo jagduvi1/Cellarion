@@ -685,9 +685,8 @@ async function runPromotionFollowThrough(wine) {
   // scan would be kept indefinitely, reachable by nobody.
   //
   // The stamp itself lives on the TRANSITION — a post('save') hook on
-  // WineDefinition — because not every promoting caller runs this
-  // follow-through: the admin PUT and /strip-producer promote by setting a
-  // producer and saving. Kept here as well, deliberately: the update matches
+  // WineDefinition — so a save that promotes stamps even if its caller forgot
+  // this follow-through. Kept here as well, deliberately: the update matches
   // `retainUntil: null` and so cannot extend a live deadline, and this call is
   // what the curation path's own test asserts.
   await stampPromotedScanRetention(wine);
