@@ -93,7 +93,7 @@ async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
     throw fail(400, 'The new owner must already be a member of this cellar');
   }
 
-  const newOwner = await User.findById(newOwnerId).select('_id username email isDemo').lean();
+  const newOwner = await User.findById(newOwnerId).select('_id username email isDemo preferences.language').lean();
   if (!newOwner) throw fail(404, 'New owner account not found');
   // A demo account is hard-deleted within hours, taking everything just
   // transferred into it. Refuse rather than let a mistaken click (or a
@@ -202,6 +202,8 @@ async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
     previousOwner: currentOwner,
     newOwner: String(newOwner._id),
     newOwnerName: newOwner.username,
+    // For the notification the route writes in their language.
+    newOwnerLanguage: newOwner.preferences?.language,
   };
 }
 

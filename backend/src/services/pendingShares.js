@@ -1,6 +1,7 @@
 const PendingShare = require('../models/PendingShare');
 const Cellar = require('../models/Cellar');
 const { createNotification } = require('./notifications');
+const { tFor } = require('../utils/serverI18n');
 // Nothing here is audited (logAudit would bump it), so the data version moves
 // by hand: the owner's cached token list carries the members.
 const { bumpDataVersion } = require('./dataVersion');
@@ -17,6 +18,7 @@ async function resolvePendingShares(user) {
   try {
     const pending = await PendingShare.find({ email: user.email }).populate('invitedBy', 'username').populate('cellar', 'name');
     if (!pending.length) return;
+    const t = tFor(user.preferences?.language);
 
     for (const invite of pending) {
       // Skip if cellar was deleted or user is already a member
@@ -34,8 +36,12 @@ async function resolvePendingShares(user) {
       createNotification(
         user._id,
         'cellar_shared',
-        'Cellar shared with you',
-        `${invite.invitedBy?.username ?? 'Someone'} shared their cellar "${invite.cellar.name}" with you (${invite.role}).`,
+        t('notifications.sharing.cellarShared.title'),
+        t('notifications.sharing.cellarShared.message', {
+          who: invite.invitedBy?.username ?? t('notifications.sharing.someone'),
+          cellar: invite.cellar.name,
+          role: t(`notifications.sharing.roles.${invite.role}`),
+        }),
         '/cellars'
       );
     }

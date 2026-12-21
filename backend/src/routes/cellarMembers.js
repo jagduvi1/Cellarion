@@ -16,6 +16,7 @@ const ClimateDevice = require('../models/ClimateDevice');
 const { logAudit } = require('../services/audit');
 const { detachFromCellar } = require('../services/lightControllerOps');
 const { createNotification } = require('../services/notifications');
+const { tFor } = require('../utils/serverI18n');
 const { sendCellarInviteEmail } = require('../services/mailgun');
 const { bumpDataVersion } = require('../services/dataVersion');
 const { isValidId } = require('../utils/validation');
@@ -133,11 +134,16 @@ router.post('/:id/members', requireNonDemo, async (req, res) => {
     bumpDataVersion(userToAdd._id);
 
     const sharingUser = await User.findById(req.user.id).select('username').lean();
+    const t = tFor(userToAdd.preferences?.language);
     createNotification(
       userToAdd._id,
       'cellar_shared',
-      'Cellar shared with you',
-      `${sharingUser?.username ?? 'Someone'} shared their cellar "${cellar.name}" with you (${role}).`,
+      t('notifications.sharing.cellarShared.title'),
+      t('notifications.sharing.cellarShared.message', {
+        who: sharingUser?.username ?? t('notifications.sharing.someone'),
+        cellar: cellar.name,
+        role: t(`notifications.sharing.roles.${role}`),
+      }),
       '/cellars'
     );
 

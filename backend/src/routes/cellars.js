@@ -11,6 +11,7 @@ const { logAudit } = require('../services/audit');
 const { createCellar } = require('../services/rackOps');
 const { listOpenBottles } = require('../services/openBottleList');
 const { createNotification } = require('../services/notifications');
+const { tFor } = require('../utils/serverI18n');
 const { transferCellarOwnership } = require('../services/cellarTransfer');
 const { filterByRating } = require('../utils/ratingUtils');
 const { drunkRatingsFor, drunkRatingForNewBottle, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating } = require('../services/drunkRatings');
@@ -1255,11 +1256,12 @@ router.post('/:id/transfer-ownership', requireNonDemo, async (req, res) => {
 
     // The recipient did not ask for this at the moment it happened, so tell
     // them plainly what they now hold and what it cost the other party.
+    const t = tFor(result.newOwnerLanguage);
     createNotification(
       result.newOwner,
       'cellar_ownership_received',
-      'You now own a cellar',
-      `"${result.cellar.name}" has been transferred to you, with ${result.bottlesMoved} bottle(s). The previous owner remains an editor.`,
+      t('notifications.sharing.ownershipReceived.title'),
+      t('notifications.sharing.ownershipReceived.message', { cellar: result.cellar.name, count: result.bottlesMoved }),
       `/cellars/${result.cellar._id}`,
     ).catch((err) => console.error('[cellars] transfer notification failed:', err.message));
 
