@@ -93,6 +93,10 @@ export const getCellarLights = (apiFetch, cellarId) => apiFetch(`/api/cellars/${
 
 // POST /api/cellars/:id/lights/scene — any member. The body is
 // { scene: 'locate', bottles: [ids] } (they pulse, 3 minutes), { scene:
+// 'place', moves: [{ to: { rack, position }, from?: { rack, position } }] }
+// (at most 12, at most 6 of them with a from; the place a bottle goes to
+// pulses and the place it leaves is steady, in one hue for each move with a
+// from, 3 minutes; a `to` with no from pulses white), { scene:
 // 'lens', lens: 'type' | 'maturity' | 'age' | 'rating', bottles?: [ids] }
 // (the rack view, 5 minutes), { scene: 'zone', rack: id, zone: name } (a
 // rack zone's places in its colour, in the rack view's place, 5 minutes) or

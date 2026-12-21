@@ -9,6 +9,14 @@
  *   lens   — every placed bottle of the cellar, or only the ones named (what
  *            the rack search found), in its colour in one of the four
  *            "Color by" views, dim: the BASE layer, 5 minutes;
+ *   place  — places, not bottles: where a bottle is about to go (an empty
+ *            slot, a white pulse; up to twelve, a full case) or up to six
+ *            moves, each the place a bottle leaves (steady) and the place it
+ *            goes to (pulsing) in one hue, so the two ends can be told from
+ *            the other moves'. A place is
+ *            named by its rack and position, so it lights whatever the
+ *            database holds there (the screen may have moved on before the
+ *            shelf did): the HIGHLIGHT layer, 3 minutes;
  *   zone   — every place of one zone of a rack, filled or empty, in the
  *            zone's own colour, dim: the BASE layer (it takes the rack
  *            view's place), 5 minutes;
@@ -48,7 +56,7 @@ const { drunkRatingsFor } = require('./drunkRatings');
 const { classifyMaturity, buildProfileMap } = require('../utils/maturityUtils');
 const { mergeRanges } = require('../utils/lightFrames');
 const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
-const { LENSES, typeTone, maturityTone, ageTone, ratingTone, ledStyle, zoneStyle } = require('../config/lightPalette');
+const { LENSES, MAX_MOVES, MAX_PAIRED_MOVES, moveStyle, typeTone, maturityTone, ageTone, ratingTone, ledStyle, zoneStyle } = require('../config/lightPalette');
 const { errorBody } = require('../config/errorCodes');
 const { mapState, ledsOfMap, placedHere } = require('./lightMapOps');
 const { logger, onCellarChange } = require('./audit');
@@ -56,8 +64,8 @@ const lightBus = require('./lightBus');
 
 // How long a scene lights: finding a bottle three minutes, a rack view or a
 // zone five.
-const SCENE_TTL_S = Object.freeze({ locate: 180, lens: 300, zone: 300 });
-const LAYER_OF = Object.freeze({ locate: 'highlight', lens: 'base', zone: 'base' });
+const SCENE_TTL_S = Object.freeze({ locate: 180, place: 180, lens: 300, zone: 300 });
+const LAYER_OF = Object.freeze({ locate: 'highlight', place: 'highlight', lens: 'base', zone: 'base' });
 const LAYERS = Object.freeze(['base', 'highlight']);
 const MAX_SCENE_BOTTLES = 500;
 // The cellars one lightBottles call may light: each is a scene worked out on
@@ -141,6 +149,41 @@ function scheduleEnd(cellarId, state, layer, scene) {
 
 // ── What a request says ──────────────────────────────────────────────────
 
+// A place is { rack, position }, the position a whole number from 1.
+const parseSpot = (v) => (isObject(v) && isValidId(v.rack) && Number.isInteger(v.position) && v.position >= 1
+  ? { rack: idKey(v.rack), position: v.position }
+  : null);
+
+/**
+ * A place scene's moves, checked: [{ from: spot | null, to: spot }]. A slot is
+ * one LED and so one colour: it may be named once in all.
+ */
+function parsePlace(body) {
+  const { moves } = body;
+  const shape = `moves must be a list of 1 to ${MAX_MOVES} { to: { rack, position }, from?: { rack, position } }: a rack id and a position from 1`;
+  if (!Array.isArray(moves) || !moves.length || moves.length > MAX_MOVES) return { spec: null, problems: [shape] };
+  if (moves.filter((m) => isObject(m) && m.from !== undefined).length > MAX_PAIRED_MOVES) {
+    return { spec: null, problems: [`at most ${MAX_PAIRED_MOVES} moves may name a from: each has a colour of its own`] };
+  }
+  const seen = new Set();
+  const out = [];
+  for (const m of moves) {
+    const to = isObject(m) ? parseSpot(m.to) : null;
+    const from = isObject(m) && m.from !== undefined ? parseSpot(m.from) : null;
+    if (!to || (isObject(m) && m.from !== undefined && !from)) return { spec: null, problems: [shape] };
+    for (const spot of [from, to]) {
+      if (!spot) continue;
+      const key = `${spot.rack}:${spot.position}`;
+      if (seen.has(key)) {
+        return { spec: null, problems: ['a place may be named once: it is one LED, one colour (light a move that needs it in a step of its own)'] };
+      }
+      seen.add(key);
+    }
+    out.push({ from, to });
+  }
+  return { spec: { scene: 'place', lens: null, bottles: null, moves: out }, problems: [] };
+}
+
 /** The scene a request asks for, checked: { spec, problems }. */
 function parseScene(body) {
   if (!isObject(body)) return { spec: null, problems: ['The scene must be a JSON object'] };
@@ -157,7 +200,8 @@ function parseScene(body) {
     if (problems.length) return { spec: null, problems };
     return { spec: { scene, lens: null, bottles: null, rack: idKey(body.rack), zone: name }, problems };
   }
-  if (scene !== 'locate' && scene !== 'lens') return { spec: null, problems: ['scene must be locate, lens, zone or off'] };
+  if (scene === 'place') return parsePlace(body);
+  if (scene !== 'locate' && scene !== 'lens') return { spec: null, problems: ['scene must be locate, place, lens, zone or off'] };
 
   const problems = [];
   let bottles = null;
@@ -302,6 +346,7 @@ async function tonesOf(lens, ids, cellarId) {
  */
 async function render(cellarId, scene, layer) {
   if (scene.scene === 'zone') return renderZone(cellarId, scene, layer);
+  if (scene.scene === 'place') return renderPlace(cellarId, scene);
   const { rackLights, controllerById, mapped } = await loadLights(cellarId, scene.controllers);
   const placed = placesOf(rackLights);
   const named = scene.bottles;
@@ -395,6 +440,50 @@ async function renderZone(cellarId, scene, layer) {
     taken = 0;
   }
   return answer(layers.length ? new Map([[controllerId, layers]]) : new Map(), taken);
+}
+
+// The moves of a place scene, worked out like a zone: places, not bottles, so
+// what cannot light is counted by place in `notShown`. Each end of each move
+// is looked up in its own rack (the moves may span racks and controllers).
+async function renderPlace(cellarId, scene) {
+  const { rackLights, controllerById } = await loadLights(cellarId, scene.controllers);
+  const notShown = {};
+  const count = (reason, n = 1) => { notShown[reason] = (notShown[reason] || 0) + n; };
+  const groups = new Map(); // controllerId → "hue|end|behind" → { hue, end, behind, ranges }
+  const taken = new Map(); // controllerId → places lit
+  let paired = 0;
+  scene.moves.forEach(({ from, to }) => {
+    // A move with a place to leave has a hue of its own; one without is white.
+    const hue = from ? paired++ : null;
+    for (const [end, spot] of [['from', from], ['to', to]]) {
+      if (!spot) continue;
+      const rackLight = rackLights.find((r) => sameId(r.rack._id, spot.rack));
+      if (rackLight && rackLight.state === 'stale') { count(REASON.mapStale); continue; }
+      if (!rackLight || rackLight.state !== 'usable') { count(REASON.rackWithoutLights); continue; }
+      const leds = rackLight.ledsOf(spot.position);
+      if (!leds) { count(REASON.placeWithoutLight); continue; }
+      const controllerId = String(rackLight.controller._id);
+      const behind = !!leds.behind;
+      const key = `${hue}|${end}|${behind ? 1 : 0}`;
+      if (!groups.has(controllerId)) groups.set(controllerId, new Map());
+      const byStyle = groups.get(controllerId);
+      if (!byStyle.has(key)) byStyle.set(key, { hue, end, behind, ranges: [] });
+      byStyle.get(key).ranges.push([leds.output, leds.first, leds.count]);
+      taken.set(controllerId, (taken.get(controllerId) || 0) + 1);
+    }
+  });
+  const frames = new Map();
+  let lit = 0;
+  for (const [controllerId, byStyle] of groups) {
+    frames.set(controllerId, [...byStyle.values()].map(({ hue, end, behind, ranges }) => ({
+      ...moveStyle(hue, end, { behind }),
+      leds: mergeRanges(ranges),
+    })));
+    // Still sent: a controller that connects within the scene's time shows it.
+    if (lightBus.isConnected(controllerId)) lit += taken.get(controllerId);
+    else count(REASON.controllerAway, taken.get(controllerId));
+  }
+  return { frames, controllerById, lit, notShown, notShownBottles: [] };
 }
 
 // A controller a scene of this cellar lit may be made dark by it: it is still
@@ -502,12 +591,13 @@ async function getCellarLights(_ctx, userId, cellarId) {
 /**
  * Light a scene in a cellar, or end one. The body is
  *   { scene: 'locate', bottles: [ids] }
+ *   { scene: 'place', moves: [{ to: { rack: id, position: n }, from?: { rack, position } }] }
  *   { scene: 'lens', lens: type | maturity | age | rating, bottles?: [ids] }
  *   { scene: 'zone', rack: id, zone: the zone's name }
  *   { scene: 'off', layer?: 'highlight' | 'base' }
- * with at most 500 bottles. Any member. Nothing is stored and no audit row
+ * with at most 500 bottles and at most twelve moves, six of them with a from. Any member. Nothing is stored and no audit row
  * is written (see the top of this file).
- * REST: POST /api/cellars/:id/lights/scene. Returns for locate, lens and
+ * REST: POST /api/cellars/:id/lights/scene. Returns for locate, place, lens and
  * zone { layer, scene, lens, secondsLeft, lit, notShown: { reason: count },
  * notShownBottles: [{ id, reason }], superseded? } — `lit` counts the places
  * lit on a connected controller (a zone's empty places too; a zone counts
@@ -538,6 +628,7 @@ async function setScene(_ctx, userId, cellarId, body) {
     lens: spec.lens,
     bottles: spec.bottles,
     ...(spec.scene === 'zone' ? { rack: spec.rack, zone: spec.zone } : {}),
+    ...(spec.scene === 'place' ? { moves: spec.moves } : {}),
     until: Date.now() + SCENE_TTL_S[spec.scene] * 1000,
     // What the scene before lit, so a controller it no longer needs is cleared.
     controllers: new Set(before ? before.controllers : []),

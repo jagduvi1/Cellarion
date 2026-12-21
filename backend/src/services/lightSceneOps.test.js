@@ -285,6 +285,152 @@ describe('finding a bottle (locate)', () => {
   });
 });
 
+describe('places, not bottles (place)', () => {
+  beforeEach(() => connect(LC1));
+  const spot = (rack, position) => ({ rack, position });
+  const move = (from, to) => ({ ...(from ? { from } : {}), to });
+  const place = (...moves) => ({ scene: 'place', moves });
+  // Rack A: place 1 is LED 125, place 2 LED 128, place 7 LED 143, place 25 LED 72.
+
+  test('a place with nothing to leave pulses white like a located bottle, for three minutes', async () => {
+    const result = await setScene(OWNER, place(move(null, spot(RACK_A, 2))));
+    expect(result).toEqual({
+      layer: 'highlight', scene: 'place', lens: null, secondsLeft: 180, lit: 1, notShown: {}, notShownBottles: [],
+    });
+    expect(lightBus.getFrame(LC1)).toEqual({
+      rev: 1, ttl: 180, layers: [{ color: 'FFFFFF', effect: 'pulse', level: 100, leds: [[0, 128, 1]] }],
+    });
+  });
+
+  test('a move: the place it leaves steady, the place it goes to pulsing, in one hue', async () => {
+    const result = await setScene(OWNER, place(move(spot(RACK_A, 1), spot(RACK_A, 2))));
+    expect(result.lit).toBe(2);
+    expect(ledsLit(LC1)).toEqual([
+      ['FF0000', 'steady', 100, [[0, 125, 1]]],
+      ['FF0000', 'pulse', 100, [[0, 128, 1]]],
+    ]);
+  });
+
+  test('each move has its own hue, so the two ends of a move can be matched', async () => {
+    await setScene(OWNER, place(
+      move(spot(RACK_A, 1), spot(RACK_A, 2)),
+      move(spot(RACK_A, 7), spot(RACK_A, 25)),
+    ));
+    expect(ledsLit(LC1)).toEqual([
+      ['FF0000', 'steady', 100, [[0, 125, 1]]],
+      ['FF0000', 'pulse', 100, [[0, 128, 1]]],
+      ['00FF20', 'steady', 100, [[0, 143, 1]]],
+      ['00FF20', 'pulse', 100, [[0, 72, 1]]],
+    ]);
+  });
+
+  test('a move between racks with their own controllers: each controller shows its end in the move\'s hue', async () => {
+    const rackC = gridRack(RACK_C, 'Rack C', 7, 7, []);
+    world.racks.push(rackC);
+    world.maps.push(mapOf(rackC, LC2, RACK_A_ROWS));
+    connect(LC2);
+    await setScene(OWNER, place(move(spot(RACK_A, 1), spot(RACK_C, 2))));
+    expect(ledsLit(LC1)).toEqual([['FF0000', 'steady', 100, [[0, 125, 1]]]]);
+    expect(ledsLit(LC2)).toEqual([['FF0000', 'pulse', 100, [[0, 128, 1]]]]);
+  });
+
+  test('it lights the place named, whatever the database holds there', async () => {
+    // Place 1 holds a bottle, place 2 none: both light.
+    const result = await setScene(OWNER, place(move(spot(RACK_A, 1), spot(RACK_A, 2))));
+    expect(result.notShownBottles).toEqual([]);
+    expect(Bottle.find).not.toHaveBeenCalled();
+  });
+
+  test('what cannot be shown is counted by place', async () => {
+    const result = await setScene(OWNER, place(
+      move(spot(RACK_A, 99), spot(RACK_B, 2)),
+      move(spot(id(999), 1), spot(RACK_A, 2)),
+    ));
+    expect(result.lit).toBe(1);
+    expect(result.notShown).toEqual({ place_without_light: 1, rack_without_lights: 2 });
+    world.racks[0].rows = 8;
+    expect((await setScene(OWNER, place(move(null, spot(RACK_A, 2))))).notShown).toEqual({ map_stale: 1 });
+  });
+
+  test('a controller that is not connected: its places are counted, and the frame waits for it', async () => {
+    lightBus.dropController(LC1);
+    const result = await setScene(OWNER, place(move(spot(RACK_A, 1), spot(RACK_A, 2))));
+    expect(result.lit).toBe(0);
+    expect(result.notShown).toEqual({ controller_away: 2 });
+    connect(LC1);
+    expect(ledsLit(LC1)).toHaveLength(2);
+  });
+
+  test.each([
+    ['no moves', { scene: 'place' }],
+    ['an empty list', { scene: 'place', moves: [] }],
+    ['thirteen moves', { scene: 'place', moves: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((n) => ({ to: { rack: RACK_A, position: n } })) }],
+    ['seven moves with a from (six colours)', { scene: 'place', moves: [1, 7, 25, 43, 49, 3, 4].map((n, i) => ({ from: { rack: RACK_A, position: n }, to: { rack: RACK_A, position: 10 + i } })) }],
+    ['a move without its to', { scene: 'place', moves: [{ from: { rack: RACK_A, position: 1 } }] }],
+    ['a rack that is not an id', { scene: 'place', moves: [{ to: { rack: 'x', position: 2 } }] }],
+    ['a position of 0', { scene: 'place', moves: [{ to: { rack: RACK_A, position: 0 } }] }],
+    ['a position as a string', { scene: 'place', moves: [{ to: { rack: RACK_A, position: '2' } }] }],
+    ['a from that is not a place', { scene: 'place', moves: [{ from: 3, to: { rack: RACK_A, position: 2 } }] }],
+    ['a place that is its own move\'s both ends', { scene: 'place', moves: [{ from: { rack: RACK_A, position: 2 }, to: { rack: RACK_A, position: 2 } }] }],
+    ['a place named by two moves (a swap or a chain)', { scene: 'place', moves: [
+      { from: { rack: RACK_A, position: 1 }, to: { rack: RACK_A, position: 2 } },
+      { from: { rack: RACK_A, position: 2 }, to: { rack: RACK_A, position: 3 } },
+    ] }],
+  ])('%s is refused before anything is read or lit', async (_, body) => {
+    expect(codeOf(await setScene(OWNER, body))).toEqual([400, 'lights_scene_invalid']);
+    expect(Cellar.findOne).not.toHaveBeenCalled();
+    expect(lightBus.getFrame(LC1).layers).toEqual([]);
+  });
+
+  test('six moves are lit, each in its own hue', async () => {
+    const moves = [1, 7, 25, 43, 49, 2].map((from, i) => move(spot(RACK_A, from), spot(RACK_A, 10 + i)));
+    const result = await setScene(OWNER, { scene: 'place', moves });
+    expect(result.lit).toBe(12);
+    expect(new Set(lightBus.getFrame(LC1).layers.map((l) => l.color)).size).toBe(6);
+  });
+
+  test('twelve places for a full case: all white pulses, no colours to tell apart', async () => {
+    const moves = Array.from({ length: 12 }, (_, i) => move(null, spot(RACK_A, 10 + i)));
+    const result = await setScene(OWNER, { scene: 'place', moves });
+    expect(result.lit).toBe(12);
+    const layers = lightBus.getFrame(LC1).layers;
+    expect(layers.map((l) => [l.color, l.effect, l.level])).toEqual([['FFFFFF', 'pulse', 100]]);
+  });
+
+  test('moves with nothing to leave are white while those with a from take the hues in order', async () => {
+    await setScene(OWNER, place(
+      move(null, spot(RACK_A, 2)),
+      move(spot(RACK_A, 1), spot(RACK_A, 3)),
+      move(spot(RACK_A, 7), spot(RACK_A, 25)),
+    ));
+    expect(ledsLit(LC1)).toEqual([
+      ['FFFFFF', 'pulse', 100, [[0, 128, 1]]],
+      ['FF0000', 'steady', 100, [[0, 125, 1]]],
+      ['FF0000', 'pulse', 100, [[0, 131, 1]]],
+      ['00FF20', 'steady', 100, [[0, 143, 1]]],
+      ['00FF20', 'pulse', 100, [[0, 72, 1]]],
+    ]);
+  });
+
+  test('it lights over the rack view without ending it, and the GET says what is lit', async () => {
+    await setScene(OWNER, { scene: 'lens', lens: 'type' });
+    await setScene(OWNER, place(move(null, spot(RACK_A, 2))));
+    const layers = lightBus.getFrame(LC1).layers;
+    expect(layers.some((l) => l.effect === 'steady')).toBe(true); // the rack view is still there
+    expect(layers[layers.length - 1]).toMatchObject({ effect: 'pulse', leds: [[0, 128, 1]] });
+    const lights = await ops.getCellarLights({}, OWNER, CELLAR);
+    expect(lights.scene.highlight).toMatchObject({ scene: 'place', secondsLeft: 180 });
+    expect(lights.scene.base).toMatchObject({ scene: 'lens' });
+  });
+
+  test('a place at the back of a two-deep shelf blinks, in its move\'s hue', () => {
+    const { moveStyle } = require('../config/lightPalette');
+    expect(moveStyle(1, 'from', { behind: true })).toEqual({ color: '00FF20', level: 100, effect: 'blink' });
+    expect(moveStyle(1, 'to', { behind: true })).toEqual({ color: '00FF20', level: 100, effect: 'blink' });
+    expect(moveStyle(null, 'to', { behind: true })).toEqual({ color: 'FFFFFF', level: 100, effect: 'blink' });
+  });
+});
+
 describe('a rack view (lens)', () => {
   beforeEach(() => connect(LC1));
 
@@ -847,7 +993,7 @@ describe('lighting bottles wherever they are (the AI connector)', () => {
 describe('what a request may ask', () => {
   test.each([
     ['no object', null, 'must be a JSON object'],
-    ['an unknown scene', { scene: 'party' }, 'scene must be locate, lens, zone or off'],
+    ['an unknown scene', { scene: 'party' }, 'scene must be locate, place, lens, zone or off'],
     ['a zone without a rack', { scene: 'zone', zone: 'Drink soon' }, 'rack must be a rack id'],
     ['a zone without its name', { scene: 'zone', rack: RACK_A }, 'zone must be the name of a zone'],
     ['a zone name no zone can have', { scene: 'zone', rack: RACK_A, zone: 'x'.repeat(41) }, 'at most 40 characters'],

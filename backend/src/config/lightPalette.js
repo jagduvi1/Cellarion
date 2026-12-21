@@ -149,7 +149,34 @@ function zoneStyle(hex, { behind = false } = {}) {
   return { color, level: LENS_LEVEL, effect };
 }
 
+// The colours of a move's two ends, one hue for each move that has a place to
+// leave, so a bottle's place and the place it goes to can be told from the
+// others'. Six hues that stay apart on an LED (saturated, one step of hue
+// each): at most six such pairs in a scene. A scene may hold twelve places in
+// all (a full case put in a rack): those with nothing to leave are all white.
+const MOVE_HUES = Object.freeze(['FF0000', '00FF20', '0080FF', 'FFB000', 'FF00FF', '00FFFF']);
+const MAX_PAIRED_MOVES = MOVE_HUES.length;
+const MAX_MOVES = 12;
+
+/**
+ * How one end of a move lights: { color, level, effect }. The place a bottle
+ * leaves is steady and the place it goes to pulses, both in the move's hue
+ * (`hue`, from 0). A move with no place to leave (`hue` null: a bottle about
+ * to be put in a rack) is the located bottle's white pulse. A place `behind`
+ * another blinks, as in ledStyle: the hue still pairs the two ends.
+ */
+function moveStyle(hue, end, { behind = false } = {}) {
+  if (hue === null) return ledStyle('locate', { behind });
+  const color = MOVE_HUES[hue % MOVE_HUES.length];
+  const effect = behind ? 'blink' : (end === 'to' ? 'pulse' : 'steady');
+  return { color, level: 100, effect };
+}
+
 module.exports = {
+  MOVE_HUES,
+  MAX_PAIRED_MOVES,
+  MAX_MOVES,
+  moveStyle,
   LENSES,
   AGE_BANDS,
   OLDEST_VINTAGE,
