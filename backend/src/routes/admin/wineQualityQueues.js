@@ -261,7 +261,13 @@ router.post('/:id/strip-producer', async (req, res) => {
     // outgoing one in previousSlugs, so no slug states a name the wine no
     // longer has and no existing URL breaks.
     wine.normalizedKey = generateWineKey(wine.name, wine.producer, wine.appellation);
+    const wasPending = wine.pendingIdentity === true;
     await wine.save();
+    // A rename can promote a pending wine (the model's pre-validate hook); it
+    // then gets the same follow-through as the curator's fix.
+    if (wasPending && wine.pendingIdentity !== true) {
+      await require('../../services/pendingWineOps').runPromotionFollowThrough(wine);
+    }
     await wine.populate(['country', 'region', 'grapes', { path: 'classifications', select: 'name kind' }]);
 
     // Sync to search index (fire-and-forget)
