@@ -38,6 +38,9 @@ const KNOWN_SAFE = {
   'mcp/mintWine.js': ['pendingIdentity: true } : {}'],          // audit detail, not a gate
   'mcp/tools/publicContent.js': ['wine.pendingIdentity === true'], // skip guard: hides drafts too
   'routes/import.js': ['pendingIdentity: true } : {}'],          // audit detail
+  // promotion check before the save; both routes answer 404 for a draft before it
+  'routes/admin/wines.js': ['const wasPending = wine.pendingIdentity === true'],
+  'routes/admin/wineQualityQueues.js': ['const wasPending = wine.pendingIdentity === true'],
   'routes/somm/pendingWines.js': ['pendingIdentity: wine.pendingIdentity === true'], // response flag on a queue-loaded row
   'services/embeddingJob.js': ['wine.pendingIdentity === true'],  // skip guard
   'services/enrichmentJob.js': ['wine.pendingIdentity === true'], // skip guard
