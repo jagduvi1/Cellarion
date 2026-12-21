@@ -270,6 +270,45 @@ test('with the switch off, a move has no notice', async () => {
   expect(screen.queryByText('racks.shelfLit')).not.toBeInTheDocument();
 });
 
+// One bottle picked in the popup: its slot stays lit while the bottle goes to the shelf.
+describe('a bottle picked in the popup of a free slot', () => {
+  const q1 = () => ({ ...bottle('q1'), wineDefinition: { _id: 'w-one', name: 'Lone wine', producer: 'P', type: 'red' } });
+  const mockAssign = (assign) => {
+    const original = api.getMockImplementation();
+    api.mockImplementation(async (url, opts = {}) => {
+      if (url.startsWith('/api/cellars/c1?') && url.includes('excludePlaced')) return ok({ bottles: { items: [q1()] } });
+      if (url === '/api/racks/r1/slots/1' && opts.method === 'PUT') return assign();
+      return original(url, opts);
+    });
+  };
+
+  test('its slot stays lit after the popup closes, until Done', async () => {
+    setup();
+    mockAssign(() => ok({ rack: { ...rackA(), slots: [...rackA().slots, { position: 1, bottle: q1() }] } }));
+    renderPage();
+    await lightsKnown();
+    fireEvent.click(await slot('A-slot-1:empty'));
+    fireEvent.click(await screen.findByText('Lone wine'));
+    await screen.findByRole('button', { name: 'A-slot-1:q1' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(offScenes()).toEqual([]);
+    expect(placeScenes().at(-1)).toEqual({ scene: 'place', moves: [{ to: { rack: 'r1', position: 1 } }] });
+    fireEvent.click(await screen.findByRole('button', { name: 'common.done' }));
+    await waitFor(() => expect(offScenes()).toEqual([HIGHLIGHT_OFF]));
+  });
+
+  test('a refused assignment leaves no notice and puts the light out', async () => {
+    setup();
+    mockAssign(() => ({ ok: false, status: 409, json: async () => ({ error: 'taken' }) }));
+    renderPage();
+    await lightsKnown();
+    fireEvent.click(await slot('A-slot-1:empty'));
+    fireEvent.click(await screen.findByText('Lone wine'));
+    await waitFor(() => expect(offScenes()).toEqual([HIGHLIGHT_OFF]));
+    expect(screen.queryByRole('button', { name: 'common.done' })).not.toBeInTheDocument();
+  });
+});
+
 // A case placed from the popup: every slot it filled, up to a full case, until Done.
 test('placing several bottles lights each slot they went into, and the popup closing does not put it out', async () => {
   setup();

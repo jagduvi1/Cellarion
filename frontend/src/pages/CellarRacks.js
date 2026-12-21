@@ -385,6 +385,9 @@ function CellarRacks() {
       const data = await res.json();
       if (res.ok) {
         setRacks(prev => prev.map(r => r._id === rackId ? data.rack : r));
+        // The bottle is in the data; the shelf has to follow, so the slot
+        // stays lit until Done rather than going out with the popup.
+        lightPlaces([{ to: { rack: rackId, position } }]);
       } else {
         failed(res, data, t('racks.errors.assign', 'The bottle could not be placed.'));
       }
