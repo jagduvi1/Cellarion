@@ -64,6 +64,31 @@
       "messageEndsToday": "{{wine}} is open and its freshness window ends today — finish it while it's still good.",
       "messagePassed": "{{wine}} was opened and its freshness window has passed — drink it now if at all."
     },
+    "climate": {
+      "readings": {
+        "temperature": "temperature",
+        "humidity": "humidity"
+      },
+      "offline": {
+        "title": "Sensor offline: {{device}}",
+        "message_one": "No readings for {{count}} minute. Check power and Wi-Fi.",
+        "message_other": "No readings for {{count}} minutes. Check power and Wi-Fi.",
+        "messageInCellar_one": "No readings for {{count}} minute from the sensor in \"{{cellar}}\". Check power and Wi-Fi.",
+        "messageInCellar_other": "No readings for {{count}} minutes from the sensor in \"{{cellar}}\". Check power and Wi-Fi."
+      },
+      "backOnline": {
+        "title": "Sensor back online: {{device}}",
+        "message": "The sensor is posting readings again."
+      },
+      "alert": {
+        "title": "Climate alert: {{cellar}}",
+        "message": "\"{{channel}}\" {{reading}} is {{value}} {{unit}} — outside the allowed {{min}}–{{max}} {{unit}}."
+      },
+      "recovered": {
+        "title": "Climate recovered: {{cellar}}",
+        "message": "\"{{channel}}\" {{reading}} is back within range ({{value}} {{unit}})."
+      }
+    },
     "reservation": {
       "title": "Reserved bottle — the year has arrived",
       "message": "{{wine}} was reserved until {{year}} — that year is here. Time to enjoy it (or update the reservation).",

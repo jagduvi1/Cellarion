@@ -1,6 +1,7 @@
 const ClimateDevice = require('../models/ClimateDevice');
 const { createNotification } = require('./notifications');
 const { effectiveClimateConfig } = require('./climateAlerts');
+const { tFor } = require('../utils/serverI18n');
 
 // Smallest offlineAfterMin any cellar can configure (Cellar schema min). A
 // device silent for less than this can't be offline under ANY config, so the
@@ -24,7 +25,7 @@ async function runClimateOfflineCheck(now = new Date()) {
   const devices = await ClimateDevice.find({
     lastSeenAt: { $lte: silentBefore },
     offlineNotifiedAt: null,
-  }).populate('cellar', 'name climate deletedAt');
+  }).populate('cellar', 'name climate deletedAt').populate('user', 'preferences.language');
 
   let notified = 0;
   for (const device of devices) {
@@ -37,11 +38,17 @@ async function runClimateOfflineCheck(now = new Date()) {
 
     device.offlineNotifiedAt = now;
     await device.save();
+    // The owner is populated for their language only; the notification takes the id.
+    const owner = device.user;
+    const t = tFor(owner?.preferences?.language);
+    const count = Math.round(silentMs / 60000);
     await createNotification(
-      device.user,
+      owner?._id ?? owner,
       'climate_offline',
-      `Sensor offline: ${device.name}`,
-      `No readings for ${Math.round(silentMs / 60000)} minutes${cellar ? ` from the sensor in "${cellar.name}"` : ''}. Check power and Wi-Fi.`,
+      t('notifications.climate.offline.title', { device: device.name }),
+      cellar
+        ? t('notifications.climate.offline.messageInCellar', { count, cellar: cellar.name })
+        : t('notifications.climate.offline.message', { count }),
       cellar ? `/cellars/${cellar._id}` : '/settings#climate'
     );
     notified++;
