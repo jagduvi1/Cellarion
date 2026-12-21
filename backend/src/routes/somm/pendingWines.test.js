@@ -17,13 +17,15 @@ jest.mock('../../models/WineDefinition', () => ({
   findById: jest.fn(),
   findOne: jest.fn(),
   countDocuments: jest.fn(),
+  aggregate: jest.fn(),
+  populate: jest.fn(async (docs) => docs),
 }));
 // The merge of a queue row into a published wine re-points every model that
 // references a wine; its own behaviour is pinned in
 // services/uncheckedWines.mongo.test.js against a real database.
 jest.mock('../../services/wineMergeOps', () => ({ performWineMerge: jest.fn() }));
 jest.mock('../../models/BottleImage', () => ({ find: jest.fn() }));
-jest.mock('../../models/Bottle', () => ({ find: jest.fn(), distinct: jest.fn() }));
+jest.mock('../../models/Bottle', () => ({ find: jest.fn(), distinct: jest.fn(), collection: { name: 'bottles' } }));
 jest.mock('../../models/Country', () => ({ findOne: jest.fn() }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/search', () => ({
@@ -389,14 +391,17 @@ describe('wines waiting for a check', () => {
   });
   const leanDoc = (doc) => ({ select: () => ({ lean: async () => doc }) });
 
-  test('?kind=needs_check lists only them, oldest first with the deferred ones last, and the envelope counts them', async () => {
-    const chain = leanChain([{ ...WINE_ROW, producer: 'Cave de Kaysersberg', uncheckedIdentity: true, createdVia: 'import' }]);
-    WineDefinition.find.mockReturnValue(chain);
+  test('?kind=needs_check lists only them, the deferred ones last and bottles in a cellar first in each, and the envelope counts them', async () => {
+    WineDefinition.aggregate.mockResolvedValue([{ ...WINE_ROW, producer: 'Cave de Kaysersberg', uncheckedIdentity: true, createdVia: 'import' }]);
 
     const body = await (await get(tokenFor(['somm']), '?kind=needs_check')).json();
 
-    expect(WineDefinition.find.mock.calls[0][0]).toMatchObject({ pendingIdentity: true, uncheckedIdentity: true });
-    expect(chain.sort).toHaveBeenCalledWith({ 'checkDeferral.at': 1, createdAt: 1, _id: 1 });
+    // The order itself is pinned against a real database in
+    // services/pendingWineCellarOrder.mongo.test.js.
+    const pipeline = WineDefinition.aggregate.mock.calls[0][0];
+    expect(pipeline[0].$match).toMatchObject({ pendingIdentity: true, uncheckedIdentity: true });
+    expect(pipeline.find((st) => st.$sort).$sort).toEqual({ deferredRank: 1, cellarRank: 1, 'checkDeferral.at': 1, createdAt: 1, _id: 1 });
+    expect(WineDefinition.find).not.toHaveBeenCalled();
     expect(body.wines[0]).toMatchObject({ unchecked: true, producer: 'Cave de Kaysersberg' });
     expect(body.uncheckedTotal).toBe(1);
   });
