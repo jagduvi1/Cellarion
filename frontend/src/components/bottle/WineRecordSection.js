@@ -487,7 +487,7 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
           {wineGrapes.map((g) => (
             // displayName = regionally correct label ("Tinta Roriz" on a
             // Douro Port); name stays the canonical variety.
-            <span key={g._id || g.name} className="wr-pill">{g.displayName || g.name}</span>
+            <span key={g._id || g.name} className="badge wr-pill">{g.displayName || g.name}</span>
           ))}
         </span>
       );
