@@ -87,6 +87,19 @@ async function inviteMembers({ req, via }, id, userIds) {
 }
 
 /**
+ * The members behind a list of usernames, for a caller that knows people by
+ * name and not by id (MCP update_tasting). A username is matched whole.
+ * → { ids, unknown: [usernames nobody has] }
+ */
+async function memberIdsByUsername(usernames) {
+  const wanted = [...new Set((usernames || []).filter((u) => typeof u === 'string').map((u) => u.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
+  if (!wanted.length) return { ids: [], unknown: [] };
+  const users = await User.find({ username: { $in: wanted } }).select('username').lean();
+  const found = new Set(users.map((u) => u.username));
+  return { ids: users.map((u) => String(u._id)), unknown: wanted.filter((u) => !found.has(u)) };
+}
+
+/**
  * Accept or decline an invitation. Declining takes the member out of the
  * tasting; the host can share the link if they change their mind.
  * REST POST /api/tastings/:id/respond and MCP respond_to_tasting.
@@ -339,6 +352,6 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
 }
 
 module.exports = {
-  inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
+  inviteMembers, memberIdsByUsername, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, peekJoinLink, joinAsMember, joinAsGuest, claimGuestSeat,
 };

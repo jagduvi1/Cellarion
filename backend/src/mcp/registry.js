@@ -11,7 +11,19 @@
 // …). This mirrors the default-deny philosophy of middleware/apiTokenAuth.js —
 // the tool surface a caller sees is exactly the powers they granted.
 
+const featureFlags = require('../config/featureFlags');
+
 const tools = [];
+
+// A tool may belong to a flagged feature (`feature: '<key>'`, config/
+// featureFlags). While that flag is off the tool is not there: not listed,
+// not callable, like a tool the token's scopes do not reach. From beta on it
+// is there for every caller; who sees the feature's screens is the app's
+// question, and an assistant acts for the member either way.
+const featureOpen = (key) => {
+  const feature = featureFlags.get(key);
+  return Boolean(feature && feature.state !== 'off');
+};
 
 /**
  * Deprecation marker (docs/mcp-versioning.md): a deprecated tool/resource/
@@ -38,6 +50,7 @@ function applyDeprecation(def) {
  * @param {object}   [def.inputSchema] zod raw shape ({} = no params)
  * @param {object}   [def.annotations] MCP hints (readOnlyHint, destructiveHint, …)
  * @param {string}   [def.deprecated]  migration message — see docs/mcp-versioning.md
+ * @param {string}   [def.feature]     feature flag key; the tool is absent while that flag is off
  * @param {Function} def.handler       async (args, ctx) => ({ content: [...] })
  */
 function registerTool(def) {
@@ -59,6 +72,11 @@ function registerTool(def) {
     if (!rolesOk) {
       throw new Error(`registerTool(${def.name}): requireRole, when given, is a non-empty string[]`);
     }
+  }
+  // A flag that is named must be one the code knows: a typo would hide the
+  // tool for good, or (read as "no flag") show it before its feature is on.
+  if ('feature' in def && !featureFlags.FEATURE_KEYS.includes(def.feature)) {
+    throw new Error(`registerTool(${def.name}): feature "${def.feature}" is not a flag in config/featureFlags`);
   }
   if (tools.some((t) => t.name === def.name)) {
     throw new Error(`registerTool: duplicate tool name "${def.name}"`);
@@ -83,7 +101,8 @@ function scopeSatisfies(tokenScopes, required) {
  * The subset of registered tools a caller may see and call. Filtered by token
  * scope AND, when a tool declares `requireRole: ['somm', 'admin']`, by the
  * caller's roles — role-gated tools are structurally INVISIBLE to callers
- * without the role, not merely rejected. Roles come from the auth layer:
+ * without the role, not merely rejected. A tool of a flagged feature is
+ * invisible the same way while its flag is off. Roles come from the auth layer:
  * fresh from the User document on every `cel_` token request; from the JWT
  * claims for browser sessions (bounded by the 15-minute access-token
  * lifetime, same as REST). Stateful MCP sessions freeze the role set at
@@ -95,6 +114,7 @@ function toolsForScopes(tokenScopes, roles = []) {
   return tools.filter((t) => {
     if (!scopeSatisfies(tokenScopes, t.scope)) return false;
     if (t.requireRole && !t.requireRole.some((r) => roles.includes(r))) return false;
+    if (t.feature && !featureOpen(t.feature)) return false;
     return true;
   });
 }
