@@ -273,7 +273,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
           {' '}{t('racks.cabinetTwoDeepLabel', 'Two deep (neck to neck)')}
         </label>
         <small className="rack-field-hint">
-          {t('racks.cabinetTwoDeepHelp', 'Bottles lie neck to neck, two rows per level. This changes how the cabinet is drawn, not how many bottles it holds.')}
+          {t('racks.cabinetTwoDeepWhat', 'Bottles lie neck to neck, two rows per level. On most shelves this changes only how the cabinet is drawn. On a shelf whose rows alternate, or with a bottle across the front of a stacked shelf, it also changes how many bottles the shelf holds.')}
           {` ${t('racks.cabinetTwoDeepEveryShelf', 'Sets every shelf at once; change single shelves above.')}`}
         </small>
       </div>

@@ -1799,7 +1799,6 @@
     "cabinetShelfAlternateShort": "6 / 5 en alternance",
     "cabinetShelfN": "Étagère {{n}}",
     "cabinetTwoDeepLabel": "Sur deux rangs (col contre col)",
-    "cabinetTwoDeepHelp": "Les bouteilles sont couchées col contre col, deux rangées par niveau. Cela change le dessin de l'armoire, pas le nombre de bouteilles qu'elle contient.",
     "cabinetStaggerLabel": "Rangées empilées imbriquées (en quinconce)",
     "cabinetStaggerHelp": "Chaque rangée empilée repose dans les creux de la rangée du dessous, décalée d'une demi-bouteille, comme les bouteilles s'empilent réellement sur une étagère. Désactivez l'option pour des rangées empilées bien droites les unes sur les autres. Dessin uniquement — le nombre de bouteilles reste le même.",
     "cabinetHeadToTailLabel": "Bouteilles couchées tête-bêche",

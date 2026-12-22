@@ -1768,7 +1768,6 @@
     "cabinetShelfAlternateShort": "6 / 5 abwechselnd",
     "cabinetShelfN": "Boden {{n}}",
     "cabinetTwoDeepLabel": "Zwei hintereinander (Hals an Hals)",
-    "cabinetTwoDeepHelp": "Die Flaschen liegen Hals an Hals, zwei Reihen pro Lage. Das ändert, wie der Schrank gezeichnet wird, nicht wie viele Flaschen er fasst.",
     "cabinetStaggerLabel": "Gestapelte Reihen greifen ineinander (versetzt)",
     "cabinetStaggerHelp": "Jede gestapelte Reihe liegt in den Mulden der Reihe darunter, um eine halbe Flasche versetzt, so wie Flaschen auf einem Boden tatsächlich gestapelt werden. Schalte es aus für Reihen, die genau übereinander gestapelt sind. Nur die Darstellung – die Zahl der Flaschen bleibt gleich.",
     "cabinetHeadToTailLabel": "Flaschen liegen Kopf an Fuß",

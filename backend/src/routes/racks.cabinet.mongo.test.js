@@ -182,7 +182,8 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     // The bottom shelf goes to the top, a new one-row shelf comes under it,
     // the old top shelf goes to the bottom and the old middle shelf is taken
     // out. New numbering: 1–15, 16–20, 21–30.
-    const rebuilt = await call('PUT', `/${rack._id}`, { rows: 3, typeConfig: { shelfRows: [3, 1, 2] }, shelfOrigins: [3, null, 1] });
+    const read = async () => { const at = (await stored(rack._id)).renumberedAt; return at ? at.toISOString() : null; };
+    const rebuilt = await call('PUT', `/${rack._id}`, { rows: 3, typeConfig: { shelfRows: [3, 1, 2] }, shelfOrigins: [3, null, 1], expectRenumberedAt: await read() });
     expect(rebuilt.status).toBe(200);
     expect(await placed(rack._id)).toEqual({ [String(atTheBottom._id)]: 7, [String(onTop._id)]: 23 });
     expect((await stored(rack._id)).typeConfig.shelfRows).toEqual([3, 1, 2]);
@@ -196,23 +197,55 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     expect(audited.detail.shelfOrigins).toEqual([3, null, 1]);
 
     // A shelf that holds a bottle cannot be taken out, named or not.
-    const named = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 1] }, shelfOrigins: [1, 2] });
+    const named = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 1] }, shelfOrigins: [1, 2], expectRenumberedAt: await read() });
     expect(named).toMatchObject({ status: 400, body: { code: 'cabinet_edit_bottles_without_place', count: 1, shelves: '3' } });
     const unnamed = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 1] } });
     expect(unnamed).toMatchObject({ status: 400, body: { code: 'cabinet_edit_bottles_without_place', count: 1, shelves: '3' } });
     // The empty middle shelf can.
-    const dropped = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 2] }, shelfOrigins: [1, 3] });
+    const dropped = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 2] }, shelfOrigins: [1, 3], expectRenumberedAt: await read() });
     expect(dropped.status).toBe(200);
     expect(await placed(rack._id)).toEqual({ [String(atTheBottom._id)]: 7, [String(onTop._id)]: 18 });
 
     // The list is checked against the cabinet as it is, and goes with a change of the shelves only.
-    const twice = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 2] }, shelfOrigins: [1, 1] });
+    const twice = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 2] }, shelfOrigins: [1, 1], expectRenumberedAt: await read() });
     expect(twice).toMatchObject({ status: 400, body: { error: 'shelfOrigins names shelf 1 more than once' } });
-    const unknown = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 2] }, shelfOrigins: [1, 3] });
+    const unknown = await call('PUT', `/${rack._id}`, { rows: 2, typeConfig: { shelfRows: [3, 2] }, shelfOrigins: [1, 3], expectRenumberedAt: await read() });
     expect(unknown.body.error).toMatch(/the number of a shelf the cabinet has now, 1 to 2/);
-    const alone = await call('PUT', `/${rack._id}`, { name: 'Renamed', shelfOrigins: [2, 1] });
+    const alone = await call('PUT', `/${rack._id}`, { name: 'Renamed', shelfOrigins: [2, 1], expectRenumberedAt: await read() });
     expect(alone.body.error).toMatch(/shelfOrigins goes with a change of the shelves/);
     expect((await stored(rack._id)).name).toBe('Rebuilt cabinet');
+  });
+
+  // The answer to a shelf move is lost and the same request goes out again;
+  // or a page opened before the move saves its own, older, copy of the shelves.
+  test('a shelf move sent twice, or a shape from a copy read before the move, is refused and moves nothing', async () => {
+    // One deep, 6 across: shelf 1 holds 1–6, shelf 2 (two rows) 7–18, shelf 3 19–24.
+    const res = await call('POST', '', { cellar: String(cellar._id), name: 'Moved twice', type: 'cabinet', rows: 3, cols: 6, typeConfig: { shelfRows: [1, 2, 1], twoDeep: false } });
+    const rack = res.body.rack;
+    const three = await Promise.all(['2001', '2002', '2003'].map(bottle));
+    for (const [i, b] of three.entries()) await put(rack, 7 + i, b);
+    const where = async () => Object.values(await placed(rack._id)).sort((a, b) => a - b);
+
+    // The two-row shelf moves to the bottom: its bottles go to 13–15.
+    const move = { typeConfig: { shelfRows: [1, 1, 2], twoDeep: false }, shelfOrigins: [1, 3, 2], expectRenumberedAt: null };
+    expect((await call('PUT', `/${rack._id}`, move)).status).toBe(200);
+    expect(await where()).toEqual([13, 14, 15]);
+
+    const again = await call('PUT', `/${rack._id}`, move);
+    expect(again).toMatchObject({ status: 409, body: { code: 'rack_renumbered_since_read' } });
+    expect(await where()).toEqual([13, 14, 15]);
+
+    // The older copy, saved from a page that read the rack before the move.
+    const stale = await call('PUT', `/${rack._id}`, { name: 'Renamed elsewhere', typeConfig: { shelfRows: [1, 2, 1], twoDeep: false }, expectRenumberedAt: null });
+    expect(stale.status).toBe(409);
+    const now = await stored(rack._id);
+    expect(now.name).toBe('Moved twice');
+    expect(now.typeConfig.shelfRows).toEqual([1, 1, 2]);
+    expect(await where()).toEqual([13, 14, 15]);
+
+    // A rename that sends no shape needs no such statement and moves nothing.
+    expect((await call('PUT', `/${rack._id}`, { name: 'Renamed' })).status).toBe(200);
+    expect(await where()).toEqual([13, 14, 15]);
   });
 
   test('an edit that gives slots new numbers is stamped on the rack; a rename, a change of the drawing and rows added at the end are not', async () => {

@@ -1843,7 +1843,6 @@
     "cabinetShelfAlternateShort": "6 / 5 vekslende",
     "cabinetShelfN": "Hylle {{n}}",
     "cabinetTwoDeepLabel": "To i dybden (hals mot hals)",
-    "cabinetTwoDeepHelp": "Flaskene ligger hals mot hals, to rader per nivå. Dette endrer hvordan vinskapet tegnes, ikke hvor mange flasker det har plass til.",
     "cabinetStaggerLabel": "Stablede rader ligger i hverandre (forskjøvet)",
     "cabinetStaggerHelp": "Hver stablet rad ligger i forsenkningene i raden under, forskjøvet en halv flaske, slik flasker faktisk ligger på en hylle. Slå det av hvis radene ligger rett oppå hverandre. Bare tegningen endres, antallet flasker er det samme.",
     "cabinetHeadToTailLabel": "Flaskene ligger annenhver vei",

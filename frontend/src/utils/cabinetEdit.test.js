@@ -10,7 +10,7 @@
  * are the ones the backend test pins, so the two cannot drift apart unseen.
  */
 import {
-  cabinetFormFromRack, moveShelf, removeShelf, addShelf, shelfOriginsOf, cabinetEditUsage, CABINET_MAX_SHELVES,
+  cabinetFormFromRack, moveShelf, removeShelf, addShelf, shelfOriginsOf, cabinetEditUsage, cabinetShapeChanged, CABINET_MAX_SHELVES,
 } from './cabinetEdit';
 import { cabinetBays } from './rackLayouts';
 
@@ -96,6 +96,38 @@ describe('the shelves of the form', () => {
     // Every shelf as wide as the cabinet: they follow its width.
     expect(alternating.typeConfig.shelfCols).toBeUndefined();
     expect(baysOf({ ...alternating, cols: 5 })[0].cols).toBe(5);
+  });
+});
+
+// The dialog sends the shelves only when this says so: a rename from a page
+// that holds an old copy of the rack must not re-send that copy's shelves.
+describe('cabinetShapeChanged', () => {
+  const plain = (typeConfig) => rack(3, 5, typeConfig);
+
+  test('a form nobody touched is no change, however the stored shape is spelled', () => {
+    for (const r of [MIXED, plain({ shelfRows: [2, 2, 2] }), plain({ shelfRows: [2, 2, 2], twoDeep: true, shelfTwoDeep: [false, false, false] }),
+      plain({ shelfRows: [2, 2, 2], alternate: true, shelfAlternate: [true, true, true], headToTail: true }), plain({ shelfRows: [2, 2, 2], shelfCols: [5, 5, 5], hexFlip: false })]) {
+      expect(cabinetShapeChanged(r, cabinetFormFromRack(r))).toBe(false);
+    }
+  });
+
+  test('any change of the shelves is one: a setting, the width, a shelf moved, added or taken out', () => {
+    const r = plain({ shelfRows: [2, 2, 2], twoDeep: true });
+    const form = cabinetFormFromRack(r);
+    expect(cabinetShapeChanged(r, { ...form, typeConfig: { ...form.typeConfig, shelfRows: [2, 2, 3] } })).toBe(true);
+    expect(cabinetShapeChanged(r, { ...form, typeConfig: { ...form.typeConfig, stagger: false } })).toBe(true);
+    expect(cabinetShapeChanged(r, { ...form, cols: 6 })).toBe(true);
+    expect(cabinetShapeChanged(r, addShelf(form))).toBe(true);
+    expect(cabinetShapeChanged(r, removeShelf(form, 2))).toBe(true);
+    // Two shelves alike change place: the stored shape reads the same, the bottles do not.
+    expect(cabinetShapeChanged(r, moveShelf(form, 0, 1))).toBe(true);
+  });
+
+  test('a change made and undone again is none', () => {
+    const r = plain({ shelfRows: [2, 2, 2], twoDeep: true });
+    const form = cabinetFormFromRack(r);
+    expect(cabinetShapeChanged(r, moveShelf(moveShelf(form, 0, 1), 1, -1))).toBe(false);
+    expect(cabinetShapeChanged(r, removeShelf(addShelf(form), 3))).toBe(false);
   });
 });
 

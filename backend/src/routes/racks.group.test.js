@@ -311,21 +311,21 @@ describe('PUT /api/racks/:id changing the shelves of a cabinet in use', () => {
     // Shelves 1 and 2 change place.
     let doc = cabinet({ slots: [{ position: 7, bottle: B1 }, { position: 24, bottle: B3 }] });
     Rack.findOne.mockResolvedValue(doc);
-    expect((await put({ typeConfig: { ...SHAPE }, shelfOrigins: [2, 1, 3] })).status).toBe(200);
+    expect((await put({ typeConfig: { ...SHAPE }, shelfOrigins: [2, 1, 3], expectRenumberedAt: null })).status).toBe(200);
     expect(positions(doc)).toEqual([15, 24]);
     expect(doc.renumberedAt).toBeInstanceOf(Date);
 
     // The empty middle shelf goes: the bottom shelf moves up.
     doc = cabinet({ slots: [{ position: 7, bottle: B1 }, { position: 24, bottle: B3 }] });
     Rack.findOne.mockResolvedValue(doc);
-    expect((await put({ rows: 2, typeConfig: { ...SHAPE, shelfRows: [2, 2] }, shelfOrigins: [1, 3] })).status).toBe(200);
+    expect((await put({ rows: 2, typeConfig: { ...SHAPE, shelfRows: [2, 2] }, shelfOrigins: [1, 3], expectRenumberedAt: null })).status).toBe(200);
     expect(positions(doc)).toEqual([7, 16]);
     expect(doc.rows).toBe(2);
 
     // A shelf that holds a bottle cannot go.
     doc = cabinet({ slots: [{ position: 7, bottle: B1 }, { position: 24, bottle: B3 }] });
     Rack.findOne.mockResolvedValue(doc);
-    const refused = await put({ rows: 2, typeConfig: { ...SHAPE, shelfRows: [2, 2] }, shelfOrigins: [2, 3] });
+    const refused = await put({ rows: 2, typeConfig: { ...SHAPE, shelfRows: [2, 2] }, shelfOrigins: [2, 3], expectRenumberedAt: null });
     expect(refused.status).toBe(400);
     expect(refused.body).toMatchObject({ code: 'cabinet_edit_bottles_without_place', count: 1, shelves: '1' });
     expect(doc.rows).toBe(3);
@@ -334,16 +334,16 @@ describe('PUT /api/racks/:id changing the shelves of a cabinet in use', () => {
     // A new one-row shelf at the top pushes everything four numbers on.
     doc = cabinet({ slots: [{ position: 7, bottle: B1 }, { position: 24, bottle: B3 }] });
     Rack.findOne.mockResolvedValue(doc);
-    expect((await put({ rows: 4, typeConfig: { ...SHAPE, shelfRows: [1, 2, 2, 2] }, shelfOrigins: [null, 1, 2, 3] })).status).toBe(200);
+    expect((await put({ rows: 4, typeConfig: { ...SHAPE, shelfRows: [1, 2, 2, 2] }, shelfOrigins: [null, 1, 2, 3], expectRenumberedAt: null })).status).toBe(200);
     expect(positions(doc)).toEqual([11, 28]);
   });
 
   test('shelfOrigins is checked, and belongs to a change of a cabinet\'s shelves only', async () => {
     const tries = [
-      [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 1, 3] }, /names shelf 1 more than once/],
-      [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 2] }, /one entry per shelf of the new shape/],
-      [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 2, 4] }, /1 to 3/],
-      [{ name: 'Fridge', shelfOrigins: [1, 2, 3] }, /goes with a change of the shelves of a cabinet rack/],
+      [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 1, 3], expectRenumberedAt: null }, /names shelf 1 more than once/],
+      [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 2], expectRenumberedAt: null }, /one entry per shelf of the new shape/],
+      [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 2, 4], expectRenumberedAt: null }, /1 to 3/],
+      [{ name: 'Fridge', shelfOrigins: [1, 2, 3], expectRenumberedAt: null }, /goes with a change of the shelves of a cabinet rack/],
     ];
     for (const [body, message] of tries) {
       const doc = cabinet({ slots: [{ position: 7, bottle: B1 }] });
@@ -355,9 +355,68 @@ describe('PUT /api/racks/:id changing the shelves of a cabinet in use', () => {
     }
     const grid = rackDoc();
     Rack.findOne.mockResolvedValue(grid);
-    const onGrid = await put({ rows: 4, shelfOrigins: [1, 2, 3, 4] });
+    const onGrid = await put({ rows: 4, shelfOrigins: [1, 2, 3, 4], expectRenumberedAt: null });
     expect(onGrid.status).toBe(400);
     expect(onGrid.body.error).toMatch(/goes with a change of the shelves of a cabinet rack/);
+  });
+
+  // shelfOrigins counts the shelves as the rack is now, so the same request
+  // sent twice would move them twice: a retry after a lost answer put the
+  // bottles of a moved shelf on another shelf, with a 200.
+  describe('what the client read (expectRenumberedAt)', () => {
+    const MOVED = { typeConfig: { ...SHAPE }, shelfOrigins: [2, 1, 3] };
+
+    test('shelfOrigins without it is refused', async () => {
+      const doc = cabinet({ slots: [{ position: 7, bottle: B1 }] });
+      Rack.findOne.mockResolvedValue(doc);
+      const res = await put(MOVED);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/shelfOrigins needs expectRenumberedAt/);
+      expect(doc.save).not.toHaveBeenCalled();
+    });
+
+    test('the same shelf move sent a second time is a 409, and the bottles stay where the first one put them', async () => {
+      const doc = cabinet({ slots: [{ position: 7, bottle: B1 }] });
+      Rack.findOne.mockResolvedValue(doc);
+      expect((await put({ ...MOVED, expectRenumberedAt: null })).status).toBe(200);
+      expect(positions(doc)).toEqual([15]);
+      doc.save.mockClear();
+
+      const again = await put({ ...MOVED, expectRenumberedAt: null });
+      expect(again.status).toBe(409);
+      expect(again.body).toMatchObject({ code: 'rack_renumbered_since_read' });
+      expect(positions(doc)).toEqual([15]);
+      expect(doc.save).not.toHaveBeenCalled();
+      // With what the rack says now, the move is a new one and goes through.
+      expect((await put({ ...MOVED, expectRenumberedAt: doc.renumberedAt.toISOString() })).status).toBe(200);
+      expect(positions(doc)).toEqual([7]);
+    });
+
+    test('a copy read before somebody else renumbered the rack cannot change it, not even its name', async () => {
+      const doc = cabinet({ slots: [{ position: 7, bottle: B1 }], renumberedAt: new Date('2026-12-20T10:00:00Z') });
+      Rack.findOne.mockResolvedValue(doc);
+      for (const seen of [null, '2026-12-19T10:00:00.000Z']) {
+        const res = await put({ name: 'Renamed', typeConfig: { ...SHAPE, shelfRows: [3, 2, 2] }, expectRenumberedAt: seen });
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('rack_renumbered_since_read');
+      }
+      expect(doc.name).not.toBe('Renamed');
+      expect(doc.save).not.toHaveBeenCalled();
+      expect((await put({ typeConfig: { ...SHAPE, shelfRows: [3, 2, 2] }, expectRenumberedAt: '2026-12-20T10:00:00.000Z' })).status).toBe(200);
+    });
+
+    test('it must be a date or null; a request that does not state it is not held to anything', async () => {
+      for (const bad of ['yesterday', 12, true, {}]) {
+        const doc = cabinet();
+        Rack.findOne.mockResolvedValue(doc);
+        const res = await put({ typeConfig: { ...SHAPE }, expectRenumberedAt: bad });
+        expect(res.status).toBe(400);
+        expect(res.body.error).toMatch(/expectRenumberedAt must be/);
+      }
+      const doc = cabinet({ renumberedAt: new Date('2026-12-20T10:00:00Z') });
+      Rack.findOne.mockResolvedValue(doc);
+      expect((await put({ typeConfig: { ...SHAPE, stagger: false } })).status).toBe(200);
+    });
   });
 
   // Two deep decides which rows of an alternating shelf are the narrow ones,

@@ -16,6 +16,7 @@ import {
   cabinetBays, cabinetBayOpts, cabinetRowWidth, cabinetShelfRows,
   cabinetShelfCols, cabinetShelfAlternate, cabinetShelfTwoDeep, cabinetShelfSideways,
 } from './rackLayouts';
+import { createRackTypeConfig } from './rackTypeConfig';
 
 // The server's bound for the shelves of a cabinet (a rack's rows, backend models/Rack.js).
 export const CABINET_MAX_SHELVES = 20;
@@ -120,6 +121,28 @@ export function shelfOriginsOf(form, shelvesBefore) {
   const origins = shelvesOf(form).map((s) => s.origin);
   const unchanged = origins.length === shelvesBefore && origins.every((o, i) => o === i);
   return unchanged ? undefined : origins.map((o) => (o === null ? null : o + 1));
+}
+
+const sortedKeys = (v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortedKeys(v[k])]))
+  : v);
+// The shape a form would store, in one spelling whatever order its keys are in.
+const storedShape = (form) => JSON.stringify(sortedKeys({
+  rows: form.rows,
+  cols: form.cols,
+  typeConfig: createRackTypeConfig({ type: 'cabinet', rows: form.rows, cols: form.cols, typeConfig: form.typeConfig }),
+}));
+
+/**
+ * Whether the form states another shape than the rack has: a shelf moved,
+ * added or taken out, or any setting changed. The dialog sends the shape only
+ * then. A save that changes nothing about the shelves (a rename) must not
+ * send one: the page may hold an old copy of the rack, and a shape re-sent
+ * from it would undo what was changed elsewhere since.
+ */
+export function cabinetShapeChanged(rack, form) {
+  const opened = cabinetFormFromRack(rack);
+  return shelfOriginsOf(form, opened.rows) !== undefined || storedShape(form) !== storedShape(opened);
 }
 
 // Every bottle row of a cabinet in position order, as { shelfIndex, row,

@@ -1782,7 +1782,6 @@
     "cabinetShelfAlternateShort": "6 / 5 växlande",
     "cabinetShelfN": "Hylla {{n}}",
     "cabinetTwoDeepLabel": "Två på djupet (hals mot hals)",
-    "cabinetTwoDeepHelp": "Flaskorna ligger hals mot hals, två rader per nivå. Detta ändrar hur skåpet ritas, inte hur många flaskor det rymmer.",
     "cabinetStaggerLabel": "Staplande rader ligger i skarv (förskjutna)",
     "cabinetStaggerHelp": "Varje staplad rad ligger i skårorna i raden under, förskjuten en halv flaska, som flaskor faktiskt staplas på en hylla. Stäng av för rader som ligger rakt ovanpå varandra. Endast ritningen ändras – antalet flaskor är detsamma.",
     "cabinetHeadToTailLabel": "Flaskorna ligger växelvis vända",

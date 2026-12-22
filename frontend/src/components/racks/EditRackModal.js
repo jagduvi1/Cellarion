@@ -4,7 +4,7 @@ import Modal from '../Modal';
 import IntegerField from '../IntegerField';
 import { getTotalSlots } from '../../utils/rackLayouts';
 import { wallFromRack, toTypeConfig, usageByBox } from '../../utils/wallEdit';
-import { cabinetFormFromRack, cabinetEditUsage, shelfOriginsOf } from '../../utils/cabinetEdit';
+import { cabinetFormFromRack, cabinetEditUsage, cabinetShapeChanged, shelfOriginsOf } from '../../utils/cabinetEdit';
 import { createRackTypeConfig } from '../../utils/rackTypeConfig';
 import WallBuilder from './WallBuilder';
 import CabinetShapeFields from './CabinetShapeFields';
@@ -31,6 +31,10 @@ const CABINET_BOX = { maxWidth: 'min(96vw, 880px)' };
  * that would leave a bottle without a place is refused (backend
  * utils/rackGeometry planCabinetEdit). The fields say which bottles those
  * are before the save is tried; the server's answer is the one that counts.
+ * The shelves are sent only when the form changed them, and then with the
+ * rack's `renumberedAt` as this page holds it (`expectRenumberedAt`): the server
+ * refuses a change made on a copy whose slot numbers have moved since, so a
+ * save repeated after a lost answer cannot move the shelves twice.
  *
  * A wall: its boxes are numbered one after the other, and the server keeps
  * every bottle in its box when the wall changes (backend utils/wallGeometry
@@ -64,20 +68,25 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
     if (wallTotal > WALL_MAX_SLOTS) return;
     setSaving(true);
     setError('');
-    // A cabinet is sent whole, as the new-rack form sends one, with the shelf
-    // each shelf was when shelves were moved, added or taken out.
-    const shelfOrigins = isCabinet ? shelfOriginsOf(cabinet, rack.rows) : undefined;
+    // A cabinet whose shelves the form changed is sent whole, as the new-rack
+    // form sends one, with the shelf each shelf was when shelves were moved,
+    // added or taken out. A rename sends no shape at all.
+    const reshaped = isCabinet && cabinetShapeChanged(rack, cabinet);
+    const shelfOrigins = reshaped ? shelfOriginsOf(cabinet, rack.rows) : undefined;
     const result = await onSave({
       name: trimmed,
       group: group.trim(),
-      ...(isCabinet ? {
+      ...(reshaped ? {
         rows: cabinet.rows,
         cols: cabinet.cols,
         typeConfig: createRackTypeConfig({ type: 'cabinet', rows: cabinet.rows, cols: cabinet.cols, typeConfig: cabinet.typeConfig }),
         ...(shelfOrigins ? { shelfOrigins } : {}),
+        expectRenumberedAt: rack.renumberedAt || null,
       } : {}),
       ...(isWall ? { rows: wall.rows, cols: wall.cols, typeConfig: toTypeConfig(wall) } : {}),
     });
+    // The page closed the dialog itself (the rack had changed underneath it).
+    if (result?.closed) return;
     if (result?.ok) {
       onClose();
     } else {

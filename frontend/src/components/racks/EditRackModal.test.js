@@ -23,17 +23,54 @@ const sentBy = async (onSave) => {
   return onSave.mock.calls[0][0];
 };
 
-test('a cabinet is saved whole: a rename sends its shape as it is, and no shelfOrigins', async () => {
+// The page may hold an old copy of the rack. A rename that re-sent the shelves
+// from it would undo a change made elsewhere, and move bottles with it.
+test('a rename sends the name and the group only: no shelves, whatever the stored shape looks like', async () => {
+  for (const typeConfig of [{ shelfRows: [2, 2, 2], twoDeep: true }, { shelfRows: [2, 2, 2] }, { shelfRows: [2, 2, 2], twoDeep: true, shelfTwoDeep: [false, false, false], hexFlip: false }]) {
+    const onSave = vi.fn(async () => ({ ok: true }));
+    const onClose = vi.fn();
+    const { unmount } = render(<EditRackModal rack={cabinet(typeConfig, [1, 12])} onSave={onSave} onClose={onClose} />);
+    expect(screen.getByText('Cabinet: name, group and shelves')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue('Fridge'), { target: { value: 'Kitchen fridge' } });
+    expect(await sentBy(onSave)).toEqual({ name: 'Kitchen fridge', group: '' });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    unmount();
+  }
+});
+
+test('a change that is undone again is no change: no shelves are sent', async () => {
   const onSave = vi.fn(async () => ({ ok: true }));
+  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={vi.fn()} />);
+  fireEvent.change(rowsInputs()[0], { target: { value: '3' } });
+  fireEvent.click(shelfBoxes('two deep')[1]);
+  fireEvent.change(rowsInputs()[0], { target: { value: '2' } });
+  fireEvent.click(shelfBoxes('two deep')[1]);
+  expect(await sentBy(onSave)).toEqual({ name: 'Fridge', group: '' });
+});
+
+// The server holds a change of the shelves to what the page read: sent twice
+// (a retry after a lost answer), a shelf move would otherwise be made twice.
+test('changed shelves are sent with the renumberedAt the page holds, null when the rack has none', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  const { unmount } = render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={vi.fn()} />);
+  fireEvent.change(rowsInputs()[2], { target: { value: '3' } });
+  expect(await sentBy(onSave)).toMatchObject({ rows: 3, cols: 5, typeConfig: { shelfRows: [2, 2, 3] }, expectRenumberedAt: null });
+  unmount();
+
+  const again = vi.fn(async () => ({ ok: true }));
+  render(<EditRackModal rack={{ ...cabinet({ shelfRows: [2, 2, 2], twoDeep: true }), renumberedAt: '2026-12-20T10:00:00.000Z' }} onSave={again} onClose={vi.fn()} />);
+  fireEvent.click(screen.getAllByRole('button', { name: 'racks.cabinetShelfMoveDown' })[0]);
+  expect(await sentBy(again)).toMatchObject({ shelfOrigins: [2, 1, 3], expectRenumberedAt: '2026-12-20T10:00:00.000Z' });
+});
+
+test('when the page closes the dialog itself (the rack changed underneath it), the dialog adds no error and does not close twice', async () => {
+  const onSave = vi.fn(async () => ({ ok: false, closed: true }));
   const onClose = vi.fn();
   render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={onClose} />);
-  expect(screen.getByText('Cabinet: name, group and shelves')).toBeInTheDocument();
-  fireEvent.change(screen.getByDisplayValue('Fridge'), { target: { value: 'Kitchen fridge' } });
-  const sent = await sentBy(onSave);
-  expect(sent).toMatchObject({ name: 'Kitchen fridge', rows: 3, cols: 5, typeConfig: { shelfRows: [2, 2, 2], twoDeep: true } });
-  expect(sent).not.toHaveProperty('shelfOrigins');
-  expect(sent.typeConfig.shelfTwoDeep).toBeUndefined();
-  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  fireEvent.change(rowsInputs()[2], { target: { value: '3' } });
+  await sentBy(onSave);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 test('the shelves of a cabinet in use can be changed: rows, alternating rows and two deep, shelf by shelf', async () => {
@@ -55,7 +92,7 @@ test('a narrower or wider cabinet is sent with its bottles across', async () => 
   render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={vi.fn()} />);
   fireEvent.change(screen.getByLabelText('Bottles across'), { target: { value: '6' } });
   const sent = await sentBy(onSave);
-  expect(sent).toMatchObject({ rows: 3, cols: 6 });
+  expect(sent).toMatchObject({ rows: 3, cols: 6, expectRenumberedAt: null });
   expect(sent.typeConfig.shelfCols).toBeUndefined();
 });
 
@@ -68,7 +105,7 @@ test('shelves moved, added and taken out are sent with the shelf each one was', 
   fireEvent.click(screen.getAllByRole('button', { name: 'racks.cabinetShelfRemove' })[2]);
   fireEvent.click(screen.getByRole('button', { name: 'Add a shelf' }));
   const sent = await sentBy(onSave);
-  expect(sent).toMatchObject({ rows: 3, cols: 5, shelfOrigins: [3, 1, null], typeConfig: { shelfRows: [3, 1, 1] } });
+  expect(sent).toMatchObject({ rows: 3, cols: 5, shelfOrigins: [3, 1, null], expectRenumberedAt: null, typeConfig: { shelfRows: [3, 1, 1] } });
 });
 
 test('a change that would leave a bottle without a place is named at its shelf; the save is tried and the answer shown', async () => {

@@ -267,7 +267,20 @@ router.put('/:id', async (req, res) => {
 
     if (!(await rackAccess(req, res, rack, 'editor', 'Not authorized to modify this rack'))) return;
 
-    const { name, type, rows, cols, typeConfig, isModular, modules, rfidTag, zones, group, shelfOrigins } = req.body;
+    const { name, type, rows, cols, typeConfig, isModular, modules, rfidTag, zones, group, shelfOrigins, expectRenumberedAt } = req.body;
+
+    // What the client based its request on, like the slot routes'
+    // expectOccupant: the rack's renumberedAt as it read it (null when the
+    // rack had none). A request that states it is held to it, before anything
+    // else is looked at: a change made on a copy whose slot numbers have moved
+    // since is refused, never applied to the new numbering. Not sent
+    // (undefined) → not checked.
+    if (expectRenumberedAt !== undefined) {
+      const seen = expectRenumberedAt === null ? null : (typeof expectRenumberedAt === 'string' ? new Date(expectRenumberedAt).getTime() : NaN);
+      if (Number.isNaN(seen)) return res.status(400).json({ error: 'expectRenumberedAt must be the renumberedAt of the rack as you read it (an ISO date), or null when it had none' });
+      const stored = rack.renumberedAt ? new Date(rack.renumberedAt).getTime() : null;
+      if (seen !== stored) return res.status(409).json(errorBody('rack_renumbered_since_read'));
+    }
 
     // The checks below read it as sent and Mongoose stores it cast: only a
     // real boolean means the same to both.
@@ -423,6 +436,12 @@ router.put('/:id', async (req, res) => {
     if (shelfOrigins !== undefined && shelfOrigins !== null && !(shapeSent && wasCabinet && willBeCabinet)) {
       return res.status(400).json({ error: 'shelfOrigins goes with a change of the shelves of a cabinet rack (rows, cols or typeConfig)' });
     }
+    // shelfOrigins counts the shelves as the rack is NOW, so the same request
+    // sent twice (a retry after a lost answer) would move the shelves twice.
+    // The precondition above is what makes the second one a 409.
+    if (shelfOrigins !== undefined && shelfOrigins !== null && expectRenumberedAt === undefined) {
+      return res.status(400).json({ error: 'shelfOrigins needs expectRenumberedAt: the renumberedAt of the rack as you read it (null when it had none)' });
+    }
     if (shapeSent && wasCabinet && willBeCabinet) {
       const after = {
         rows: rows !== undefined ? rows : rack.rows,
@@ -509,8 +528,9 @@ router.put('/:id', async (req, res) => {
 
     await rack.save();
     if (wallPlan || cabinetPlan) await renumberOpenedFromSlots(rack, wallPlan || cabinetPlan);
-    await rack.populate(SLOT_BOTTLES);
 
+    // The audit row is written before the answer is built: the change is
+    // stored, whatever happens to the answer.
     // cellarId so the update shows on the cellar's audit page like rack.create.
     const shapeAfter = shapeOf(rack);
     // Only a change of shape is recorded as one. The two hex flags have a
@@ -535,6 +555,7 @@ router.put('/:id', async (req, res) => {
       // the only trace that they changed places.
       ...(cabinetPlan && Array.isArray(shelfOrigins) ? { shelfOrigins } : {}),
     });
+    await rack.populate(SLOT_BOTTLES);
     res.json({ rack: await withSlotDetails(rack, req.user.id) });
   } catch (err) {
     if (err.code === 11000) {
