@@ -726,6 +726,14 @@ function CellarRacks() {
     }
   };
 
+  // A rack whose slots got new numbers: the move in progress, the drunk
+  // notice's "put it back" slot and the arrange undo all name old ones.
+  const forgetSlotNumbers = (rackId) => {
+    setMoving(m => (m?.rackId === rackId ? null : m));
+    setDrunkNotice(n => (n?.slot?.rackId === rackId ? { ...n, slot: null } : n));
+    clearArrangeRecord(rackId);
+  };
+
   // Rename / regroup: PUT name + group and adopt
   // the returned values. An empty group clears it.
   const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols, shelfOrigins, expectRenumberedAt }) => {
@@ -738,9 +746,11 @@ function CellarRacks() {
       // The rack got new slot numbers after this page read it: the dialog's
       // copy is no base for a change. Show the rack as it is and say so.
       if (res.status === 409 && data.code === 'rack_renumbered_since_read') {
-        await reloadRacks();
+        // Closed before the reload: it would sit on "Saving…" for as long.
         setEditRack(null);
+        forgetSlotNumbers(rackId);
         failed(res, data, t('racks.editFailed', 'Could not save the rack.'));
+        await reloadRacks();
         return { ok: false, closed: true };
       }
       if (!res.ok) return { ok: false, error: messageForResponse(res, data, t('racks.editFailed', 'Could not save the rack.'), t) };
@@ -755,11 +765,7 @@ function CellarRacks() {
       } : r));
       // New numbers (the server stamps them; a rename has none):
       // nothing on the page may go on naming an old one.
-      if (data.rack.renumberedAt !== racks.find(r => r._id === rackId)?.renumberedAt) {
-        setMoving(m => (m?.rackId === rackId ? null : m));
-        setDrunkNotice(n => (n?.slot?.rackId === rackId ? { ...n, slot: null } : n));
-        clearArrangeRecord(rackId);
-      }
+      if (data.rack.renumberedAt !== racks.find(r => r._id === rackId)?.renumberedAt) forgetSlotNumbers(rackId);
       return { ok: true };
     } catch {
       return { ok: false };

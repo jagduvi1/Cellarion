@@ -89,7 +89,7 @@ const ERROR_CODES = {
   rack_not_found: 'Rack not found',
   // Changing the shelves of a wine cabinet that holds bottles (PUT /api/racks/:id)
   cabinet_edit_bottles_without_place: 'This change would leave {{count}} bottle(s) without a place, on shelf {{shelves}} (counted from the top, as the cabinet is now). Move them first, then change the shelves.',
-  rack_renumbered_since_read: 'The slots of this rack got new numbers after you read it, so nothing was changed. Read the rack again and make the change on what it shows now.',
+  rack_renumbered_since_read: 'The slots of this rack got new numbers after you read it, so this request changed nothing. Read the rack again before you change it: it may already hold a change you sent earlier.',
   // Cellar lights: a rack's light map and its set-up (/api/racks/:id/light-map)
   lights_rack_not_supported: 'Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.',
   lights_map_edit_denied: 'Only an owner or an editor of the cellar can set up its lights.',

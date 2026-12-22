@@ -118,6 +118,11 @@ async function withSlotDetails(rackOrRacks, viewerId) {
 // (validateDoubleHeightRows) — shared with services/rackOps.createGridRack so
 // the create path and the update route below can't drift.
 
+// The stamp for a rack whose slots get new numbers now: always later than the
+// one it carries, also inside the same millisecond, so a request that states
+// the old stamp (expectRenumberedAt) can never match the new one.
+const nextRenumberStamp = (rack) => new Date(Math.max(Date.now(), (rack.renumberedAt ? new Date(rack.renumberedAt).getTime() : 0) + 1));
+
 // The routes under /:id reach the cellar through the rack, so they answer the
 // way requireCellarAccess does: a missing or soft-deleted cellar, and a caller
 // with no role on it, read exactly like a rack that does not exist (no
@@ -460,6 +465,13 @@ router.put('/:id', async (req, res) => {
         }
         return res.status(400).json(errorBody('cabinet_edit_bottles_without_place', { count, shelves: shelves.join(', ') }));
       }
+      // New numbers are only given on the word of a client that says which
+      // numbering it read. A page that sends the whole shape with every save,
+      // a rename included, would otherwise put the shape it once read back
+      // over a newer one, and the bottles would be renumbered to it.
+      if (cabinetPlan.renumbers && expectRenumberedAt === undefined) {
+        return res.status(400).json({ error: 'This change gives slots of the cabinet new numbers, so it needs expectRenumberedAt: the renumberedAt of the rack as you read it (null when it had none). In the app: reload the page, then make the change again.' });
+      }
       // As for a wall: zones sent along could be in either numbering.
       if (zones !== undefined && cabinetPlan.renumbers) {
         return res.status(400).json({ error: 'This change gives slots of the cabinet new numbers. Send the zones in a request of their own, before or after it.' });
@@ -497,11 +509,11 @@ router.put('/:id', async (req, res) => {
 
     if (wallPlan) {
       renumberRack(rack, wallPlan, { zonesSent: zones !== undefined });
-      if (wallNumbering(rack.rows, rack.cols, rack.typeConfig) !== numberingBefore) rack.renumberedAt = new Date();
+      if (wallNumbering(rack.rows, rack.cols, rack.typeConfig) !== numberingBefore) rack.renumberedAt = nextRenumberStamp(rack);
     }
     if (cabinetPlan) {
       renumberRack(rack, cabinetPlan, { zonesSent: zones !== undefined });
-      if (cabinetPlan.renumbers) rack.renumberedAt = new Date();
+      if (cabinetPlan.renumbers) rack.renumberedAt = nextRenumberStamp(rack);
     }
 
     // Validate that existing slots still fit within new dimensions

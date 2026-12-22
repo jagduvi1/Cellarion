@@ -63,6 +63,21 @@ test('changed shelves are sent with the renumberedAt the page holds, null when t
   expect(await sentBy(again)).toMatchObject({ shelfOrigins: [2, 1, 3], expectRenumberedAt: '2026-12-20T10:00:00.000Z' });
 });
 
+// An answer from the server can hand the dialog a newer copy of the rack while
+// it is open. The form still shows the copy it was built from, so that copy is
+// what the change is made on and what it says it read: the server then refuses
+// it, where the old shelves with the new stamp would have been taken.
+test('a newer copy of the rack arriving while the dialog is open changes neither what is sent nor what it says it read', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  const { rerender } = render(<EditRackModal rack={cabinet({ shelfRows: [1, 2, 3], twoDeep: true })} onSave={onSave} onClose={vi.fn()} />);
+  fireEvent.change(rowsInputs()[2], { target: { value: '4' } });
+  // Somebody else moved the top shelf down meanwhile.
+  rerender(<EditRackModal rack={{ ...cabinet({ shelfRows: [2, 1, 3], twoDeep: true }), renumberedAt: '2026-12-22T12:00:00.000Z' }} onSave={onSave} onClose={vi.fn()} />);
+  const sent = await sentBy(onSave);
+  expect(sent).toMatchObject({ typeConfig: { shelfRows: [1, 2, 4] }, expectRenumberedAt: null });
+  expect(sent).not.toHaveProperty('shelfOrigins');
+});
+
 test('when the page closes the dialog itself (the rack changed underneath it), the dialog adds no error and does not close twice', async () => {
   const onSave = vi.fn(async () => ({ ok: false, closed: true }));
   const onClose = vi.fn();

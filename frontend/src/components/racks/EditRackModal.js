@@ -50,6 +50,11 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
   const [wall, setWall] = useState(() => (isWall ? wallFromRack(rack) : null));
   const wallUsage = useMemo(() => (isWall ? usageByBox(rack) : null), [isWall, rack]);
   const [cabinet, setCabinet] = useState(() => (isCabinet ? cabinetFormFromRack(rack) : null));
+  // The rack as the form was built from it. The page hands over a newer copy
+  // when an answer from the server lands while the dialog is open; what is
+  // sent, and the numbering it says it read, are those of the copy the form
+  // shows.
+  const [formed] = useState(rack);
   const cabinetUsage = useMemo(() => (isCabinet ? cabinetEditUsage(rack, cabinet) : null), [isCabinet, rack, cabinet]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -71,8 +76,8 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
     // A cabinet whose shelves the form changed is sent whole, as the new-rack
     // form sends one, with the shelf each shelf was when shelves were moved,
     // added or taken out. A rename sends no shape at all.
-    const reshaped = isCabinet && cabinetShapeChanged(rack, cabinet);
-    const shelfOrigins = reshaped ? shelfOriginsOf(cabinet, rack.rows) : undefined;
+    const reshaped = isCabinet && cabinetShapeChanged(formed, cabinet);
+    const shelfOrigins = reshaped ? shelfOriginsOf(cabinet, formed.rows) : undefined;
     const result = await onSave({
       name: trimmed,
       group: group.trim(),
@@ -81,7 +86,7 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
         cols: cabinet.cols,
         typeConfig: createRackTypeConfig({ type: 'cabinet', rows: cabinet.rows, cols: cabinet.cols, typeConfig: cabinet.typeConfig }),
         ...(shelfOrigins ? { shelfOrigins } : {}),
-        expectRenumberedAt: rack.renumberedAt || null,
+        expectRenumberedAt: formed.renumberedAt || null,
       } : {}),
       ...(isWall ? { rows: wall.rows, cols: wall.cols, typeConfig: toTypeConfig(wall) } : {}),
     });

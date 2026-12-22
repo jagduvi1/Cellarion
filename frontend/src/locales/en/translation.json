@@ -185,7 +185,7 @@
       "rack_not_found": "This rack is no longer there.",
       "cabinet_edit_bottles_without_place_one": "This change would leave a bottle without a place, on shelf {{shelves}} (counted from the top, as the cabinet is now). Move it first, then change the shelves.",
       "cabinet_edit_bottles_without_place_other": "This change would leave {{count}} bottles without a place, on shelf {{shelves}} (counted from the top, as the cabinet is now). Move them first, then change the shelves.",
-      "rack_renumbered_since_read": "This rack was changed after you opened it, so nothing was saved. It is shown as it is now: make your change again.",
+      "rack_renumbered_since_read": "This rack got new slot numbers after you opened it, so this save was not applied. The rack is shown as it is now. It may already have your change: check before you make it again.",
       "lights_rack_not_supported": "Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.",
       "lights_map_edit_denied": "Only an owner or an editor of this cellar can set up its lights.",
       "lights_controller_not_here": "That light controller is not placed in this rack's cellar. Place it there in Settings → Light controllers.",

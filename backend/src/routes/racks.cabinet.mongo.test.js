@@ -114,7 +114,7 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     // Shelf 1 gets two more rows and the rows of shelf 2 start to alternate
     // (5 in front of 4). New numbering: shelf 1 rows at 1, 6, 11, 16; shelf 2
     // at 21–25 and 26–29; shelf 3 at 30–34, 35–39 and 40–44.
-    const grown = await call('PUT', `/${rack._id}`, { typeConfig: { shelfRows: [4, 2, 3], shelfAlternate: [false, true, false] } });
+    const grown = await call('PUT', `/${rack._id}`, { typeConfig: { shelfRows: [4, 2, 3], shelfAlternate: [false, true, false] }, expectRenumberedAt: null });
     expect(grown.status).toBe(200);
     let after = await stored(rack._id);
     expect(await placed(rack._id)).toEqual({ [String(top._id)]: 3, [String(middle._id)]: 24, [String(bottom._id)]: 36 });
@@ -129,7 +129,7 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     // everything else moves back up.
     expect((await call('POST', `/${rack._id}/slots/12/disable`)).status).toBe(200);
     await Bottle.updateOne({ _id: openedHigh._id }, { $set: { openedFromSlot: { rack: rack._id, position: 17 } } });
-    const shrunk = await call('PUT', `/${rack._id}`, { typeConfig: { shelfRows: [2, 2, 3], shelfAlternate: [false, true, false] } });
+    const shrunk = await call('PUT', `/${rack._id}`, { typeConfig: { shelfRows: [2, 2, 3], shelfAlternate: [false, true, false] }, expectRenumberedAt: after.renumberedAt.toISOString() });
     expect(shrunk.status).toBe(200);
     after = await stored(rack._id);
     expect(await placed(rack._id)).toEqual({ [String(top._id)]: 3, [String(middle._id)]: 14, [String(bottom._id)]: 26 });
@@ -168,7 +168,7 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     // the third row now starts one number earlier.
     expect((await call('DELETE', `/${rack._id}/slots/30`)).status).toBe(200);
     await put(rack, 29, atTheEnd);
-    expect((await call('PUT', `/${rack._id}`, oneDeepBottom)).status).toBe(200);
+    expect((await call('PUT', `/${rack._id}`, { ...oneDeepBottom, expectRenumberedAt: null })).status).toBe(200);
     expect(await placed(rack._id)).toEqual({ [String(atTheEnd._id)]: 29, [String(inTheMiddle._id)]: 32 });
     expect((await stored(rack._id)).typeConfig).toMatchObject({ shelfTwoDeep: [true, true, false], shelfAlternate: [false, false, true] });
   });
@@ -243,6 +243,19 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     expect(now.typeConfig.shelfRows).toEqual([1, 1, 2]);
     expect(await where()).toEqual([13, 14, 15]);
 
+    // The same older copy from a page that sends the shelves with every save
+    // and never says what it read: a rename there must not put the old shelves
+    // back and renumber the bottles to them.
+    const unstated = await call('PUT', `/${rack._id}`, { name: 'Renamed elsewhere', typeConfig: { shelfRows: [1, 2, 1], twoDeep: false } });
+    expect(unstated.status).toBe(400);
+    expect(unstated.body.error).toMatch(/needs expectRenumberedAt/);
+    expect((await stored(rack._id)).name).toBe('Moved twice');
+    expect((await stored(rack._id)).typeConfig.shelfRows).toEqual([1, 1, 2]);
+    expect(await where()).toEqual([13, 14, 15]);
+    // With the shelves as they are stored, that page's rename goes through.
+    expect((await call('PUT', `/${rack._id}`, { name: 'Renamed by an older page', typeConfig: { shelfRows: [1, 1, 2], twoDeep: false } })).status).toBe(200);
+    expect(await where()).toEqual([13, 14, 15]);
+
     // A rename that sends no shape needs no such statement and moves nothing.
     expect((await call('PUT', `/${rack._id}`, { name: 'Renamed' })).status).toBe(200);
     expect(await where()).toEqual([13, 14, 15]);
@@ -262,7 +275,7 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
     expect(await stamp()).toBeUndefined();
 
     const before = Date.now();
-    expect((await call('PUT', `/${rack._id}`, { typeConfig: { shelfRows: [3, 2, 4], stagger: false } })).status).toBe(200);
+    expect((await call('PUT', `/${rack._id}`, { typeConfig: { shelfRows: [3, 2, 4], stagger: false }, expectRenumberedAt: null })).status).toBe(200);
     const at = await stamp();
     expect(at).toBeInstanceOf(Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before - 1000);
@@ -285,7 +298,7 @@ describeWithMongo('the shelves of a cabinet rack edited through the REST routes 
 
     // Shelf 1 grows a row: 11 and 12 become 16 and 17. Zones sent with it
     // could be in either numbering.
-    const grown = { typeConfig: { shelfRows: [3, 2, 3] } };
+    const grown = { typeConfig: { shelfRows: [3, 2, 3] }, expectRenumberedAt: null };
     const both = await call('PUT', `/${rack._id}`, { ...grown, zones: [{ name: 'Whites', positions: [11, 12] }] });
     expect(both).toMatchObject({ status: 400, body: { error: expect.stringMatching(/new numbers. Send the zones in a request of their own/) } });
     expect((await stored(rack._id)).zones.map((z) => z.positions)).toEqual([[11, 12]]);

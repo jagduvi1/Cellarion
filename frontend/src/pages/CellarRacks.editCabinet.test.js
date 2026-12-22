@@ -26,6 +26,11 @@ vi.mock('../components/racks/RackRenderer', () => ({
 
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
+// The real functions, with the clearing of an arrange undo watched.
+vi.mock('../utils/rackArrange', async (original) => {
+  const actual = await original();
+  return { ...actual, clearArrangeRecord: vi.fn(actual.clearArrangeRecord) };
+});
 
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 const b1 = { _id: 'b1', vintage: '2015', status: 'active', wineDefinition: { _id: 'w1', name: 'Wine', producer: 'House', type: 'red' } };
@@ -37,13 +42,18 @@ const fridge = (over = {}) => ({
 // The two-row shelf moved to the bottom, as the server stores it.
 const MOVED = fridge({ typeConfig: { shelfRows: [1, 1, 2], twoDeep: false }, slots: [{ position: 9, bottle: b1 }], renumberedAt: '2026-12-22T12:00:00.000Z' });
 
-let api; let stored; let putAnswers;
+let api; let stored; let putAnswers; let readGate;
 const setup = () => {
   stored = fridge();
   putAnswers = [];
+  readGate = null;
   api = vi.fn(async (url, opts = {}) => {
     if (url === '/api/cellars/c1') return ok({ cellar: { _id: 'c1', name: 'Home', userRole: 'owner' } });
-    if (url === '/api/racks?cellar=c1') return ok({ racks: [stored] });
+    if (url === '/api/racks?cellar=c1') {
+      // A test holds the read back to see what the page does meanwhile.
+      if (readGate) await readGate;
+      return ok({ racks: [stored] });
+    }
     if (url === '/api/racks/r1' && opts.method === 'PUT') return putAnswers.shift()();
     return ok({});
   });
@@ -53,6 +63,12 @@ const puts = () => api.mock.calls.filter(([url, o]) => url === '/api/racks/r1' &
 const reads = () => api.mock.calls.filter(([url]) => url === '/api/racks?cellar=c1').length;
 
 const { default: CellarRacks } = await import('./CellarRacks');
+const { clearArrangeRecord } = await import('../utils/rackArrange');
+const refusedAsRenumbered = () => ({
+  ok: false,
+  status: 409,
+  json: async () => ({ error: 'The slots of this rack got new numbers after you read it, so this request changed nothing.', code: 'rack_renumbered_since_read' }),
+});
 
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/cellars/c1/racks']}>
@@ -93,7 +109,7 @@ test('refused because the rack was renumbered meanwhile: the rack is read again,
   // Another tab moved the shelf after this page read the rack.
   putAnswers.push(() => {
     stored = MOVED;
-    return { ok: false, status: 409, json: async () => ({ error: 'The slots of this rack got new numbers after you read it, so nothing was changed.', code: 'rack_renumbered_since_read' }) };
+    return refusedAsRenumbered();
   });
   renderPage();
   await openDialog();
@@ -104,9 +120,30 @@ test('refused because the rack was renumbered meanwhile: the rack is read again,
   await waitFor(() => expect(screen.queryByText('Cabinet: name, group and shelves')).not.toBeInTheDocument());
   expect(reads()).toBe(2);
   expect(await screen.findByText('Fridge shelves [1,1,2] bottles at 9')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent(/new numbers after you read it|errors\.codes\.rack_renumbered_since_read|changed after you opened it/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/new numbers after you read it|errors\.codes\.rack_renumbered_since_read|new slot numbers after you opened it/);
   // Nothing was sent a second time.
   expect(puts()).toHaveLength(1);
+});
+
+test('that refusal closes the dialog and says why before the rack has been read again, and forgets the old slot numbers', async () => {
+  putAnswers.push(() => { stored = MOVED; return refusedAsRenumbered(); });
+  renderPage();
+  await openDialog();
+  moveShelfTwoDown();
+  let release;
+  readGate = new Promise((resolve) => { release = resolve; });
+  clearArrangeRecord.mockClear();
+  save();
+
+  // The read is still out: the dialog is gone all the same, with the reason.
+  await waitFor(() => expect(screen.queryByText('Cabinet: name, group and shelves')).not.toBeInTheDocument());
+  expect(screen.getByRole('alert')).toHaveTextContent(/new numbers after you read it|errors\.codes\.rack_renumbered_since_read|new slot numbers after you opened it/);
+  expect(screen.getByText('Fridge shelves [1,2,1] bottles at 5')).toBeInTheDocument();
+  // An arrange undo recorded for this rack names slots of the old numbering.
+  expect(clearArrangeRecord).toHaveBeenCalledWith('r1');
+
+  release();
+  expect(await screen.findByText('Fridge shelves [1,1,2] bottles at 9')).toBeInTheDocument();
 });
 
 test('a rename of a cabinet sends no shelves, so it is held to nothing and moves nothing', async () => {
