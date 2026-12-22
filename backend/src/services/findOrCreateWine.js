@@ -159,8 +159,10 @@ async function findOrCreateRegion(rawName, countryId, userId) {
   // null region is the honest state — the schema allows it, and an admin can
   // add real taxonomy deliberately. (Cost: a US wine can't auto-mint a
   // "Georgia" region — the one state that collides with a country name; an
-  // existing doc still matches above.)
-  if (String(name).includes(',') || isRecognizedCountry(name)) return null;
+  // existing doc still matches above.) Only the hand-kept country names count
+  // (`intl: false`): this is a region field, and Moldavia is a region of
+  // Romania before it is another language's name for Moldova.
+  if (String(name).includes(',') || isRecognizedCountry(name, { intl: false })) return null;
   // createdByUser records WHERE this came from: a permanent fact, visible to
   // admins and never blocking the user. Whether a human has reviewed it
   // is a separate field — see models/Region.

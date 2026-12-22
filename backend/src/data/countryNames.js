@@ -17,9 +17,10 @@
  * NOT a list of wine countries — a full country list on purpose. The gate's
  * job is rejecting non-countries ("Espalda", "Back label", "Red"), not
  * editorializing about where wine may come from; an Indian or Thai wine must
- * import cleanly. Localized names ("Tyskland") belong in COUNTRY_ALIASES,
- * which resolves BEFORE this list is consulted — an unlisted foreign-language
- * spelling is rejected with a "use the English name" error rather than minted.
+ * import cleanly. Names in other languages ("Tyskland") resolve BEFORE this
+ * list is consulted: first through COUNTRY_ALIASES, then through the names
+ * ICU holds for the country (utils/intlCountryLookup). A spelling neither
+ * knows is rejected with a "use the English name" error rather than minted.
  */
 const RECOGNIZED_COUNTRY_NAMES = [
   'Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola',

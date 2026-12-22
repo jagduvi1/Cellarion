@@ -28,7 +28,10 @@ jest.mock('../services/labelScan', () => ({ identifyWineFromText: jest.fn() }));
 jest.mock('../services/findOrCreateWine', () => ({ findOrCreateWine: jest.fn() }));
 // A row with no AI to ask is identified from its file; the registry look-up
 // of a missing country is its own unit (services/importCountry.test.js).
-jest.mock('../services/importCountry', () => ({ withDerivedCountry: jest.fn(async (identity) => identity) }));
+jest.mock('../services/importCountry', () => ({
+  withDerivedCountry: jest.fn(async (identity) => identity),
+  readCountryColumns: jest.fn(async () => {}),
+}));
 jest.mock('../middleware/aiBurstLimiter', () => jest.fn((req, res, next) => next()));
 jest.mock('../middleware/importValidateLimiter', () => jest.fn((req, res, next) => next()));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
@@ -307,6 +310,28 @@ describe('a row the registry does not know is identified from its file', () => {
     const [row] = res.body.results;
     expect(row.status).toBe('ai_new');
     expect(row.aiProposed.country).toBe('United States');
+  });
+
+  test('a country column that names a region is settled before any row is matched, and the row is offered with its country', async () => {
+    const { readCountryColumns } = require('../services/importCountry');
+    readCountryColumns.mockImplementationOnce(async (items) => {
+      for (const item of items) if (item.country === 'BORDEAUX') Object.assign(item, { country: 'France', region: 'Bordeaux' });
+    });
+    const res = await validate([
+      { wineName: 'Château Exemple', producer: 'Château Exemple', country: 'BORDEAUX', type: 'red', vintage: '2016' },
+      { producer: '', wineName: '' },
+    ]);
+
+    // Every row that can be matched is handed over, in one call; a row with an error is not.
+    expect(readCountryColumns).toHaveBeenCalledTimes(1);
+    expect(readCountryColumns.mock.calls[0][0]).toHaveLength(1);
+    const [row] = res.body.results;
+    expect(row.status).toBe('ai_new');
+    expect(row.aiProposed).toMatchObject({ country: 'France', region: 'Bordeaux' });
+    // The row the review screen sends back to /confirm carries the settled values.
+    expect(row.item).toMatchObject({ country: 'France', region: 'Bordeaux' });
+    // The file states the country now: the registry is not asked to derive one.
+    expect(withDerivedCountry).not.toHaveBeenCalled();
   });
 
   test('a country the registry derived for one wine is not moved by another wine of the same producer', async () => {

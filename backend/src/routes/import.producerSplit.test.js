@@ -27,7 +27,10 @@ jest.mock('../services/labelScan', () => ({ identifyWineFromText: jest.fn() }));
 jest.mock('../services/findOrCreateWine', () => ({ findOrCreateWine: jest.fn() }));
 // A row with no AI to ask is identified from its file; the registry look-up
 // of a missing country is its own unit (services/importCountry.test.js).
-jest.mock('../services/importCountry', () => ({ withDerivedCountry: jest.fn(async (identity) => identity) }));
+jest.mock('../services/importCountry', () => ({
+  withDerivedCountry: jest.fn(async (identity) => identity),
+  readCountryColumns: jest.fn(async () => {}),
+}));
 jest.mock('../middleware/aiBurstLimiter', () => (req, res, next) => next());
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({

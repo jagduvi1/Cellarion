@@ -52,7 +52,7 @@ const {
 const {
   AI_GEOGRAPHY_MIN_CONFIDENCE, buildProposedWine, computeIdentityProvenance, fileCompleteIdentity, fileStatedIdentity,
 } = require('../services/importIdentity');
-const { withDerivedCountry } = require('../services/importCountry');
+const { withDerivedCountry, readCountryColumns } = require('../services/importCountry');
 // The failure reasons grouped for the audit row, and the archive of the
 // file's identity columns.
 const { summariseReasons, writeImportArchive } = require('../services/importArchive');
@@ -148,6 +148,8 @@ router.post('/validate', validateLimiter, async (req, res) => {
         preResults.push({ index: i, item, matches: [], forceAi: forceAi === true });
       }
     }
+    // A country column that names a region ("Bordeaux") becomes its country.
+    await readCountryColumns(preResults.filter((pr) => !pr.errorMsg).map((pr) => pr.item));
 
     // Pass 1: AI identification for all valid items (deduplicated), preceded
     // by a registry-first cascade. AI is better at distinguishing similar
@@ -288,9 +290,8 @@ router.post('/validate', validateLimiter, async (req, res) => {
         continue;
       }
       // (c) the complete-row bypass. Needs the colour map only when the row
-      // has grapes but no type, so the taxonomy read is lazy.
-      // The colour map is only consulted when the row has grapes and no type
-      // of its own; loading it is one taxonomy read for the whole request.
+      // has grapes but no type of its own, so the taxonomy read is lazy: one
+      // read for the whole request.
       const needsColourMap = !pr.item.type
         && Array.isArray(pr.item.grapes) && pr.item.grapes.length > 0;
       // A producer the REGISTRY supplied (splitKnownProducerPrefix) is not a

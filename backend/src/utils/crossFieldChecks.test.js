@@ -128,6 +128,12 @@ describe('producer-is-country.v1', () => {
   test('a place-flavoured estate passes (full-string only)', () => {
     expect(detect({ producer: 'Bodegas España Real' }, refs)).toBeNull();
   });
+
+  // A country FIELD also reads the names ICU holds; a producer is not one.
+  test('a producer spelled like a country in another language passes: only the hand-kept names count', () => {
+    expect(detect({ producer: 'Indie' }, refs)).toBeNull();   // pl/cs for India
+    expect(detect({ producer: 'Polonia' }, refs)).toBeNull(); // it/es for Poland
+  });
 });
 
 describe('producer-is-grape.v1', () => {
@@ -266,6 +272,10 @@ describe('region-is-country.v1', () => {
   test('a real region passes; no region never flags', () => {
     expect(detect({ region: 'Barossa Valley' }, refs)).toBeNull();
     expect(detect({ region: null }, refs)).toBeNull();
+  });
+
+  test('a region another language uses as a country name passes: Moldavia is a region of Romania', () => {
+    expect(detect({ region: 'Moldavia' }, refs)).toBeNull();
   });
 });
 

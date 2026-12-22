@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { sanitizeTranslations } = require('../utils/localizedName');
-const { namesFromFiles } = require('../utils/nameFiles');
+const { namesFromFiles, canonicalNameFromFiles } = require('../utils/nameFiles');
 
 const DIR = __dirname;
 const read = (lang) => JSON.parse(fs.readFileSync(path.join(DIR, lang, 'regions.json'), 'utf8'));
@@ -50,5 +50,37 @@ describe('namesFromFiles', () => {
     expect(namesFromFiles('regions', 'en')).toEqual({});
     expect(namesFromFiles('regions', 'qq')).toEqual({});
     expect(namesFromFiles('nothing-by-this-name', 'fr')).toEqual({});
+  });
+});
+
+describe('canonicalNameFromFiles', () => {
+  test('reads a name in any of the languages back to the canonical name', () => {
+    expect(canonicalNameFromFiles('regions', 'Burgund')).toBe('Burgundy');
+    expect(canonicalNameFromFiles('regions', 'Bourgogne')).toBe('Burgundy');
+    expect(canonicalNameFromFiles('regions', 'Sizilien')).toBe('Sicily');
+  });
+
+  test('case and accents do not matter', () => {
+    expect(canonicalNameFromFiles('regions', 'SIZILIEN')).toBe('Sicily');
+    expect(canonicalNameFromFiles('regions', 'Sudliche Rhone')).toBe('Southern Rhône');
+  });
+
+  test('a canonical name, an unknown name and no name give nothing', () => {
+    expect(canonicalNameFromFiles('regions', 'Bordeaux')).toBeNull();
+    expect(canonicalNameFromFiles('regions', 'Nowhere')).toBeNull();
+    expect(canonicalNameFromFiles('regions', '')).toBeNull();
+    expect(canonicalNameFromFiles('regions', null)).toBeNull();
+    expect(canonicalNameFromFiles('nothing-by-this-name', 'Burgund')).toBeNull();
+  });
+
+  test('no name in the files stands for two regions', () => {
+    const owners = new Map();
+    for (const lang of langs.filter((l) => l !== 'en')) {
+      for (const [canonical, value] of Object.entries(namesFromFiles('regions', lang))) {
+        const key = value.toLowerCase();
+        owners.set(key, (owners.get(key) || new Set()).add(canonical));
+      }
+    }
+    expect([...owners].filter(([, set]) => set.size > 1).map(([key]) => key)).toEqual([]);
   });
 });
