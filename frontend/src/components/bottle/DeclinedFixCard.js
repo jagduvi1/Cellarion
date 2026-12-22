@@ -8,7 +8,9 @@ const VISIBLE_MS = 30 * 24 * 60 * 60 * 1000;
  * curator named the wine their bottle belongs to instead; else null. A newer
  * suggestion of theirs (waiting, or decided) is the live one, and an old
  * rejection stops being news. `proposals` is the caller's own list for the
- * wine, newest first (GET /api/wine-proposals/mine).
+ * wine, newest first (GET /api/wine-proposals/mine). MCP get_bottle applies
+ * the same rule on the server (backend services/wineProposalOps
+ * declinedFixWithOtherWine): keep the two alike.
  */
 export function declinedWithOtherWine(proposals, now = Date.now()) {
   const newest = Array.isArray(proposals) ? proposals[0] : null;
