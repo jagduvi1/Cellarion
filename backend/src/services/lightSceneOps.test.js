@@ -295,7 +295,7 @@ describe('places, not bottles (place)', () => {
   test('a place with nothing to leave pulses white like a located bottle, for three minutes', async () => {
     const result = await setScene(OWNER, place(move(null, spot(RACK_A, 2))));
     expect(result).toEqual({
-      layer: 'highlight', scene: 'place', lens: null, secondsLeft: 180, lit: 1, notShown: {}, notShownBottles: [],
+      layer: 'highlight', scene: 'place', lens: null, secondsLeft: 180, lit: 1, notShown: {}, notShownBottles: [], notShownPlaces: [],
     });
     expect(lightBus.getFrame(LC1)).toEqual({
       rev: 1, ttl: 180, layers: [{ color: 'FFFFFF', effect: 'pulse', level: 100, leds: [[0, 128, 1]] }],
@@ -341,15 +341,22 @@ describe('places, not bottles (place)', () => {
     expect(Bottle.find).not.toHaveBeenCalled();
   });
 
-  test('what cannot be shown is counted by place', async () => {
+  test('what cannot be shown is counted by place, and each such place is named with its reason', async () => {
     const result = await setScene(OWNER, place(
       move(spot(RACK_A, 99), spot(RACK_B, 2)),
       move(spot(id(999), 1), spot(RACK_A, 2)),
     ));
     expect(result.lit).toBe(1);
     expect(result.notShown).toEqual({ place_without_light: 1, rack_without_lights: 2 });
+    expect(result.notShownPlaces).toEqual([
+      { rack: RACK_A, position: 99, reason: 'place_without_light' },
+      { rack: RACK_B, position: 2, reason: 'rack_without_lights' },
+      { rack: id(999), position: 1, reason: 'rack_without_lights' },
+    ]);
     world.racks[0].rows = 8;
-    expect((await setScene(OWNER, place(move(null, spot(RACK_A, 2))))).notShown).toEqual({ map_stale: 1 });
+    const stale = await setScene(OWNER, place(move(null, spot(RACK_A, 2))));
+    expect(stale.notShown).toEqual({ map_stale: 1 });
+    expect(stale.notShownPlaces).toEqual([{ rack: RACK_A, position: 2, reason: 'map_stale' }]);
   });
 
   test('a controller that is not connected: its places are counted, and the frame waits for it', async () => {
@@ -357,6 +364,10 @@ describe('places, not bottles (place)', () => {
     const result = await setScene(OWNER, place(move(spot(RACK_A, 1), spot(RACK_A, 2))));
     expect(result.lit).toBe(0);
     expect(result.notShown).toEqual({ controller_away: 2 });
+    expect(result.notShownPlaces).toEqual([
+      { rack: RACK_A, position: 1, reason: 'controller_away' },
+      { rack: RACK_A, position: 2, reason: 'controller_away' },
+    ]);
     connect(LC1);
     expect(ledsLit(LC1)).toHaveLength(2);
   });

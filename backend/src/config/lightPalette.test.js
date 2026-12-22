@@ -12,6 +12,7 @@
 const {
   LENSES, AGE_BANDS, RATING_BANDS, MATURITY_TONES, TYPE_TONES, TONES,
   typeTone, maturityTone, ageTone, ratingTone, ledStyle, zoneStyle,
+  MOVE_HUES, MOVE_HUE_NAMES, UNPAIRED_MOVE_NAME, MAX_PAIRED_MOVES, moveStyle,
 } = require('./lightPalette');
 const { validateFrame } = require('../utils/lightFrames');
 
@@ -35,6 +36,18 @@ test('a rack view is dim and steady, a found bottle bright and pulsing, a place 
   expect(ledStyle('peak', { behind: true }).effect).toBe('blink');
   expect(ledStyle('locate', { behind: true }).effect).toBe('blink');
   expect(ledStyle('no-such-tone')).toEqual(ledStyle('none'));
+});
+
+test('each hue of a move has the name it is told by, and a move with no place to leave is a found bottle\'s white', () => {
+  expect(MOVE_HUES.map((hex, i) => [hex, MOVE_HUE_NAMES[i]])).toEqual([
+    ['FF0000', 'red'], ['00FF20', 'green'], ['0080FF', 'blue'], ['FFB000', 'amber'], ['FF00FF', 'magenta'], ['00FFFF', 'cyan'],
+  ]);
+  expect(MOVE_HUE_NAMES).toHaveLength(MAX_PAIRED_MOVES);
+  expect(moveStyle(0, 'from')).toEqual({ color: 'FF0000', level: 100, effect: 'steady' });
+  expect(moveStyle(0, 'to')).toEqual({ color: 'FF0000', level: 100, effect: 'pulse' });
+  expect(moveStyle(null, 'to')).toEqual(ledStyle('locate'));
+  expect(ledStyle('locate').color).toBe('FFFFFF');
+  expect(UNPAIRED_MOVE_NAME).toBe('white');
 });
 
 test('the start colours of the drink window: violet, blue, green, amber, red, and dim white for no data', () => {

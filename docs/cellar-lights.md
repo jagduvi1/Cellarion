@@ -181,7 +181,7 @@ Once a rack's lights are set up, the app lights bottles. Cellarion works out eve
 
 The app's routes are `GET /api/cellars/{id}/lights` (what the lights can do now) and `POST /api/cellars/{id}/lights/scene`. They take a signed-in session only; no API token reaches them.
 
-An AI assistant connected through Cellarion's MCP server lights the same scenes with the same rules: `get_cellar_lights` (what the lights can do and show now), `light_bottles` (bottles by id in whatever cellars they are: pulsing, or in a *Color by* view's colours), `light_cellar` (a whole cellar in one *Color by* view, or one zone) and `turn_off_lights`. Its requests and the app's share each cellar's two layers, so the newest wins whichever sent it.
+An AI assistant connected through Cellarion's MCP server lights the same scenes with the same rules: `get_cellar_lights` (what the lights can do and show now), `light_bottles` (bottles by id in whatever cellars they are: pulsing, or in a *Color by* view's colours), `light_cellar` (a whole cellar in one *Color by* view, or one zone), `light_places` (places by rack and position: where a bottle goes and, for a move, the place it leaves, each move in a colour of its own) and `turn_off_lights`. Its requests and the app's share each cellar's two layers, so the newest wins whichever sent it.
 
 ## What Cellarion keeps
 

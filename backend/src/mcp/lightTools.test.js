@@ -1,18 +1,20 @@
 /**
  * MCP cellar-lights tools: the wiring onto services/lightSceneOps (whose rules
  * are covered in services/lightSceneOps.test.js): scopes, the request each
- * tool makes of the service, snake_case answers that name every bottle not
- * lit with its reason, the error-code mapping, and the server instructions
- * naming every tool.
+ * tool makes of the service, snake_case answers that name every bottle and
+ * every place of a move not lit with its reason, the error-code mapping, and
+ * the server instructions naming every tool.
  */
 jest.mock('../services/lightSceneOps', () => ({
   getCellarLights: jest.fn(), setScene: jest.fn(), lightBottles: jest.fn(), lightZone: jest.fn(),
 }));
 
+const { z } = require('zod');
 const ops = require('../services/lightSceneOps');
 require('./tools/lights');
 const { allTools } = require('./registry');
 const { INSTRUCTIONS } = require('./instructions');
+const { MAX_MOVES, MAX_PAIRED_MOVES, MOVE_HUE_NAMES, UNPAIRED_MOVE_NAME } = require('../config/lightPalette');
 
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
@@ -21,15 +23,16 @@ const VIA = { req: CTX.req, via: 'mcp' };
 const C1 = 'cccccccccccccccccccccc01';
 const C2 = 'cccccccccccccccccccccc02';
 const R1 = 'dddddddddddddddddddddd01';
+const R2 = 'dddddddddddddddddddddd02';
 const B = (n) => `aaaaaaaaaaaaaaaaaaaaaa0${n}`;
-const TOOLS = ['get_cellar_lights', 'light_bottles', 'light_cellar', 'turn_off_lights'];
+const TOOLS = ['get_cellar_lights', 'light_bottles', 'light_cellar', 'light_places', 'turn_off_lights'];
 
 beforeEach(() => jest.clearAllMocks());
 
 test('reading the lights is read-scoped; lighting and turning off are write-scoped', () => {
   expect(tool('get_cellar_lights').scope).toBe('read');
   expect(tool('get_cellar_lights').annotations.readOnlyHint).toBe(true);
-  for (const n of ['light_bottles', 'light_cellar', 'turn_off_lights']) {
+  for (const n of ['light_bottles', 'light_cellar', 'light_places', 'turn_off_lights']) {
     expect(tool(n).scope).toBe('write');
     expect(tool(n).annotations.readOnlyHint).toBe(false);
   }
@@ -151,6 +154,102 @@ describe('light_cellar', () => {
     const res = parse(await tool('light_cellar').handler({ cellar_id: C1, color_by: 'age' }, CTX));
     expect(res.error.code).toBe('not_found');
     expect(res.error.message).toMatch(/list_cellars/);
+  });
+});
+
+describe('light_places', () => {
+  const at = (rack_id, position) => ({ rack_id, position });
+  const placeAnswer = (more) => ({
+    layer: 'highlight', scene: 'place', lens: null, secondsLeft: 180, lit: 0, notShown: {}, notShownBottles: [], notShownPlaces: [], ...more,
+  });
+  const input = () => z.object(tool('light_places').inputSchema);
+
+  test('asks for a place scene of the moves, and answers each move with its colour and whether each end lit', async () => {
+    ops.setScene.mockResolvedValue(placeAnswer({
+      lit: 4, notShown: { rack_without_lights: 1 }, notShownPlaces: [{ rack: R2, position: 9, reason: 'rack_without_lights' }],
+    }));
+    const res = parse(await tool('light_places').handler({
+      cellar_id: C1,
+      moves: [
+        { from: at(R1, 4), to: at(R1, 12) },
+        { to: at(R1, 20) },
+        { from: at(R1, 7), to: at(R2.toUpperCase(), 9) },
+      ],
+    }, CTX));
+    expect(ops.setScene).toHaveBeenCalledWith(VIA, 'u1', C1, {
+      scene: 'place',
+      moves: [
+        { from: { rack: R1, position: 4 }, to: { rack: R1, position: 12 } },
+        { to: { rack: R1, position: 20 } },
+        { from: { rack: R1, position: 7 }, to: { rack: R2.toUpperCase(), position: 9 } },
+      ],
+    });
+    expect(res.summary).toBe('4 of 5 place(s) lit for 3 minutes');
+    expect(res.data).toEqual({
+      layer: 'highlight', scene: 'place', color_by: null, seconds_left: 180, lit: 4, not_shown: { rack_without_lights: 1 },
+      places: 5,
+      moves: [
+        { color: 'red', from: { rack_id: R1, position: 4, lit: true }, to: { rack_id: R1, position: 12, lit: true } },
+        // A move with no place to leave is white and takes no colour from the moves that have one.
+        { color: 'white', to: { rack_id: R1, position: 20, lit: true } },
+        { color: 'green', from: { rack_id: R1, position: 7, lit: true }, to: { rack_id: R2, position: 9, lit: false, reason: 'rack_without_lights' } },
+      ],
+    });
+  });
+
+  test('nothing lit says so', async () => {
+    ops.setScene.mockResolvedValue(placeAnswer({
+      notShown: { controller_away: 1 }, notShownPlaces: [{ rack: R1, position: 3, reason: 'controller_away' }],
+    }));
+    const res = parse(await tool('light_places').handler({ cellar_id: C1, moves: [{ to: at(R1, 3) }] }, CTX));
+    expect(res.summary).toBe('None of 1 place(s) could be lit');
+    expect(res.data.moves).toEqual([{ color: 'white', to: { rack_id: R1, position: 3, lit: false, reason: 'controller_away' } }]);
+  });
+
+  test('a newer request for the lights came first: no place of this one shows, and one that could not light keeps its reason', async () => {
+    ops.setScene.mockResolvedValue(placeAnswer({
+      lit: 1, notShown: { map_stale: 1 }, notShownPlaces: [{ rack: R2, position: 2, reason: 'map_stale' }], superseded: true,
+    }));
+    const res = parse(await tool('light_places').handler({ cellar_id: C1, moves: [{ from: at(R1, 1), to: at(R2, 2) }] }, CTX));
+    expect(res.summary).toBe('A newer request for these lights came first; it is shown instead');
+    expect(res.data.superseded).toBe(true);
+    expect(res.data.moves).toEqual([{
+      color: 'red',
+      from: { rack_id: R1, position: 1, lit: false, reason: 'superseded' },
+      to: { rack_id: R2, position: 2, lit: false, reason: 'map_stale' },
+    }]);
+  });
+
+  test('moves the service refuses are invalid_input, with its problems', async () => {
+    ops.setScene.mockResolvedValue({ error: { status: 400, message: 'The lights cannot show that.', problems: ['a place may be named once: it is one LED, one colour (light a move that needs it in a step of its own)'] } });
+    const res = parse(await tool('light_places').handler({ cellar_id: C1, moves: [{ from: at(R1, 1), to: at(R1, 2) }, { from: at(R1, 2), to: at(R1, 3) }] }, CTX));
+    expect(res.error.code).toBe('invalid_input');
+    expect(res.error.message).toMatch(/a place may be named once/);
+  });
+
+  test('a cellar the user is no member of is not_found, with the canonical hint', async () => {
+    ops.setScene.mockResolvedValue({ error: { status: 404, message: 'Cellar not found', code: 'cellar_not_found' } });
+    const res = parse(await tool('light_places').handler({ cellar_id: C1, moves: [{ to: at(R1, 1) }] }, CTX));
+    expect(res.error.code).toBe('not_found');
+    expect(res.error.message).toMatch(/list_cellars/);
+  });
+
+  test('the input takes as many moves as a place scene, each a rack id and a position from 1', () => {
+    const moves = (n) => Array.from({ length: n }, (_, i) => ({ to: at(R1, i + 1) }));
+    expect(input().safeParse({ cellar_id: C1, moves: moves(MAX_MOVES) }).success).toBe(true);
+    expect(input().safeParse({ cellar_id: C1, moves: moves(MAX_MOVES + 1) }).success).toBe(false);
+    expect(input().safeParse({ cellar_id: C1, moves: [] }).success).toBe(false);
+    expect(input().safeParse({ cellar_id: C1, moves: [{ to: at(R1, 0) }] }).success).toBe(false);
+    expect(input().safeParse({ cellar_id: C1, moves: [{ to: at('x', 1) }] }).success).toBe(false);
+    expect(input().safeParse({ cellar_id: C1, moves: [{ from: at(R1, 1) }] }).success).toBe(false);
+    expect(input().safeParse({ cellar_id: C1, moves: [{ from: at(R1, 1), to: at(R1, 2) }] }).success).toBe(true);
+  });
+
+  test('its description names every colour a move can have and both limits', () => {
+    const { description } = tool('light_places');
+    for (const name of [...MOVE_HUE_NAMES, UNPAIRED_MOVE_NAME]) expect(description).toContain(name);
+    expect(description).toContain(`at most ${MAX_PAIRED_MOVES} such moves`);
+    expect(description).toContain(`at most ${MAX_MOVES} moves`);
   });
 });
 

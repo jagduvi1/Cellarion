@@ -4,13 +4,15 @@
 // POST /api/cellars/:id/lights/scene), so a bottle lit here pulses exactly as
 // one lit from its page, and the newest request for a cellar's layer wins
 // whichever surface sent it. Nothing is stored: what is lit ends by itself
-// (3 minutes for found bottles, 5 for a colour view or a zone), undo_last has
-// nothing to undo, and turn_off_lights ends it early. Any member of a cellar
-// may light it, as in the app.
+// (3 minutes for found bottles and for places, 5 for a colour view or a
+// zone), undo_last has nothing to undo, and turn_off_lights ends it early. Any
+// member of a cellar may light it, as in the app.
 const { z } = require('zod');
 const { registerTool } = require('../registry');
 const { ok, fail, objectId, MSG_CELLAR_NOT_FOUND } = require('../toolUtil');
-const { LENSES } = require('../../config/lightPalette');
+const {
+  LENSES, MAX_MOVES, MAX_PAIRED_MOVES, MOVE_HUE_NAMES, UNPAIRED_MOVE_NAME,
+} = require('../../config/lightPalette');
 
 // The scene service is required when a tool runs, not when the tools load: it
 // joins the audit funnel at load (onCellarChange), which the other tool
@@ -32,6 +34,11 @@ const REASONS = 'Reasons: not_in_cellar (no such bottle in a cellar of the user,
   'controller_away (its controller is not connected now; the light is sent and shows if it connects before the time ' +
   'is up), frame_full, superseded (a newer request for the same lights came first and is shown instead), failed ' +
   '(lighting that cellar failed; try again).';
+
+const PLACE_REASONS = 'Reasons: rack_without_lights (the rack has no lights set up, or is not in this cellar), map_stale ' +
+  '(the rack changed since its lights were set up), place_without_light (no LED behind that place), controller_away ' +
+  '(its controller is not connected now; the light is sent and shows if it connects before the time is up), ' +
+  'superseded (a newer request for the same lights came first and is shown instead).';
 
 // What a cellar's lights now show for one request.
 const sceneOut = (r) => ({
@@ -61,8 +68,8 @@ registerTool({
     'The lights of one cellar: its light controllers and whether each is connected, the racks with lights set up and ' +
     'whether each may light (state usable; stale = the rack changed since its lights were set up, which is done again ' +
     'in the app; controller_away = its controller left the cellar), and what is lit now on each layer (highlight = ' +
-    'found bottles pulsing, with the bottles asked for; base = a colour view or a zone), with the seconds left. A ' +
-    'cellar with no lights answers empty lists.',
+    'found bottles pulsing, with the bottles asked for, or places lit as scene place; base = a colour view or a ' +
+    'zone), with the seconds left. A cellar with no lights answers empty lists.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: { cellar_id: objectId.describe('From list_cellars') },
@@ -86,8 +93,8 @@ registerTool({
   description:
     'Lights bottles (ids from search_bottles, get_pick_list, …) in their racks, in whatever cellars they are: without ' +
     'color_by their places pulse bright for 3 minutes (finding them); with color_by each glows dim in its colour of ' +
-    'that view for 5 minutes. In each cellar this replaces what the same layer showed (found bottles, or the colour ' +
-    'view). The answer lists the bottles lit and every bottle not lit with its reason: tell the user what lit. ' +
+    'that view for 5 minutes. In each cellar this replaces what the same layer showed (found bottles or places, or ' +
+    'the colour view). The answer lists the bottles lit and every bottle not lit with its reason: tell the user what lit. ' +
     REASONS,
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -148,12 +155,71 @@ registerTool({
   },
 });
 
+// A place as the tools name it, and as the scene service takes it.
+const spotIn = z.object({
+  rack_id: objectId.describe('The rack, from list_racks'),
+  position: z.number().int().min(1).describe('The place in that rack, as get_rack numbers it'),
+});
+const toSpot = (s) => ({ rack: s.rack_id, position: s.position });
+const spotKey = (rack, position) => `${String(rack).toLowerCase()}:${position}`;
+
+registerTool({
+  name: 'light_places',
+  title: 'Light the places a bottle moves from and to',
+  description:
+    'Lights places of racks, not bottles, so the user can carry moves out on the shelf: after place_bottle or ' +
+    'auto_arrange, or before a bottle is put in a free slot. Each move is { to, from? }, a place being a rack_id and a ' +
+    'position (get_rack numbers them). With a from, the place the bottle leaves glows steady and the place it goes to ' +
+    `pulses, both in the move's own colour (${MOVE_HUE_NAMES.join(', ')}, in the order the moves are given; at most ` +
+    `${MAX_PAIRED_MOVES} such moves a call). Without a from, the place pulses ${UNPAIRED_MOVE_NAME}: a bottle that comes ` +
+    `from outside the rack (at most ${MAX_MOVES} moves a call in all). 3 minutes, on the highlight layer: it replaces ` +
+    'found bottles or places lit before, so light a longer list a few moves at a time, the next when the user says they ' +
+    'are done. A place may be named once in a call (it is one LED, one colour): when one bottle goes to the place ' +
+    'another leaves, light those moves one after another. A place lights whether a bottle lies in it or not. The ' +
+    'answer gives each move with its colour and whether each end lit, with the reason when not: tell the user which ' +
+    `colour is which bottle, and only what lit. ${PLACE_REASONS}`,
+  scope: 'write',
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  inputSchema: {
+    cellar_id: objectId.describe('From list_cellars: the cellar of the racks'),
+    moves: z.array(z.object({
+      to: spotIn.describe('The place the bottle goes to (it pulses)'),
+      from: spotIn.optional().describe('The place the bottle leaves (steady, in the same colour). Leave out for a bottle that is in no rack yet'),
+    })).min(1).max(MAX_MOVES),
+  },
+  handler: async (args, ctx) => {
+    const moves = args.moves.map((m) => ({ ...(m.from ? { from: toSpot(m.from) } : {}), to: toSpot(m.to) }));
+    const res = await scenes().setScene(via(ctx), ctx.user.id, args.cellar_id, { scene: 'place', moves });
+    if (res.error) return failFrom(res.error);
+    const whyNot = new Map((res.notShownPlaces || []).map((p) => [spotKey(p.rack, p.position), p.reason]));
+    const end = (s) => {
+      // Overtaken: no place of this request shows; one that could not light anyway keeps its own reason.
+      const reason = whyNot.get(spotKey(s.rack_id, s.position)) || (res.superseded ? 'superseded' : null);
+      return { rack_id: s.rack_id.toLowerCase(), position: s.position, lit: !reason, ...(reason ? { reason } : {}) };
+    };
+    let paired = 0;
+    const out = args.moves.map((m) => ({
+      // The scene service gives the hues in the same order: one for each move with a from.
+      color: m.from ? MOVE_HUE_NAMES[paired++] : UNPAIRED_MOVE_NAME,
+      ...(m.from ? { from: end(m.from) } : {}),
+      to: end(m.to),
+    }));
+    const ends = out.flatMap((m) => (m.from ? [m.from, m.to] : [m.to]));
+    const lit = ends.filter((e) => e.lit).length;
+    let summary = `None of ${ends.length} place(s) could be lit`;
+    if (res.superseded) summary = 'A newer request for these lights came first; it is shown instead';
+    else if (lit) summary = `${lit} of ${ends.length} place(s) lit for ${Math.round(res.secondsLeft / 60)} minutes`;
+    return ok(summary, { ...sceneOut(res), places: ends.length, moves: out });
+  },
+});
+
 registerTool({
   name: 'turn_off_lights',
   title: 'Turn a cellar\'s lights off',
   description:
     'Ends what a cellar\'s lights show before its time is up. layer highlight = found bottles (light_bottles without ' +
-    'color_by), base = a colour view or a zone (light_cellar, light_bottles with color_by); leave it out to end both. ' +
+    'color_by) or places (light_places), base = a colour view or a zone (light_cellar, light_bottles with color_by); ' +
+    'leave it out to end both. ' +
     'Ends it for everyone looking at the cellar, also what the app lit.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

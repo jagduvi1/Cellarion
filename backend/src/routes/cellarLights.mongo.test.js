@@ -10,7 +10,8 @@
  * bottle, and when that bottle is drunk through the ordinary route its place
  * goes dark within about a second: the audit funnel tells the scenes, no
  * client asks again. Someone who is no member is told the cellar is not
- * found. Nothing a scene does is stored.
+ * found. An assistant lights a move with the MCP tool light_places, on the
+ * same lights. Nothing a scene does is stored.
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_lights`, dropped before and after. Skipped without it.
@@ -156,6 +157,31 @@ describeWithMongo('a cellar\'s light scenes (real MongoDB)', () => {
       const res = await call(`/api/cellars/${cellarId}/lights${path}`, { token: tokens.bob, method, body });
       expect([res.status, res.body.code]).toEqual([404, 'cellar_not_found']);
     }
+  });
+
+  test('an assistant lights a move with light_places: the place it leaves steady, the place it goes to pulsing, in red', async () => {
+    require('../mcp/tools/lights');
+    const lightPlaces = require('../mcp/registry').allTools().find((t) => t.name === 'light_places');
+    const user = { id: String(world.users.alice._id) };
+    const answer = await lightPlaces.handler({
+      cellar_id: cellarId,
+      moves: [
+        { from: { rack_id: rackId, position: 2 }, to: { rack_id: rackId, position: 3 } },
+        { to: { rack_id: rackId, position: 99 } }, // the rack has 49 places
+      ],
+    }, { user, req: { user } });
+    const { summary, data } = JSON.parse(answer.content[0].text);
+    expect(summary).toBe('2 of 3 place(s) lit for 3 minutes');
+    expect(data.moves).toEqual([
+      { color: 'red', from: { rack_id: rackId, position: 2, lit: true }, to: { rack_id: rackId, position: 3, lit: true } },
+      { color: 'white', to: { rack_id: rackId, position: 99, lit: false, reason: 'place_without_light' } },
+    ]);
+    // Over the rack view, which still shows the white at place 25.
+    expect(frame().layers).toEqual([
+      { color: 'FFD060', effect: 'steady', level: 35, leds: [[0, 72, 1]] },
+      { color: 'FF0000', effect: 'steady', level: 100, leds: [[0, 128, 1]] }, // place 2
+      { color: 'FF0000', effect: 'pulse', level: 100, leds: [[0, 131, 1]] }, // place 3
+    ]);
   });
 
   test('off makes it dark, and nothing of the scenes was stored', async () => {

@@ -2,7 +2,8 @@
  * Cellar lights: scenes — the ONE implementation behind REST
  * GET /api/cellars/:id/lights and POST /api/cellars/:id/lights/scene
  * (routes/cellarLights.js) and the MCP tools get_cellar_lights,
- * light_bottles, light_cellar and turn_off_lights (mcp/tools/lights.js).
+ * light_bottles, light_cellar, light_places and turn_off_lights
+ * (mcp/tools/lights.js).
  *
  * A scene is what someone asked a cellar's lights to show:
  *   locate — these bottles pulse, bright: the HIGHLIGHT layer, 3 minutes;
@@ -342,7 +343,8 @@ async function tonesOf(lens, ids, cellarId) {
  * each controller, and what could not be shown. Changes nothing.
  * Returns { frames: Map(controllerId → layers), controllerById, lit (places
  * lit on a connected controller), notShown: { reason: count }, notShownBottles:
- * [{ id, reason }] (only for bottles the scene names) }.
+ * [{ id, reason }] (only for bottles the scene names), and for a place scene
+ * notShownPlaces: [{ rack, position, reason }] }.
  */
 async function render(cellarId, scene, layer) {
   if (scene.scene === 'zone') return renderZone(cellarId, scene, layer);
@@ -443,14 +445,19 @@ async function renderZone(cellarId, scene, layer) {
 }
 
 // The moves of a place scene, worked out like a zone: places, not bottles, so
-// what cannot light is counted by place in `notShown`. Each end of each move
-// is looked up in its own rack (the moves may span racks and controllers).
+// what cannot light is counted by place in `notShown`, and each such place is
+// named with its reason in `notShownPlaces`. Each end of each move is looked
+// up in its own rack (the moves may span racks and controllers).
 async function renderPlace(cellarId, scene) {
   const { rackLights, controllerById } = await loadLights(cellarId, scene.controllers);
   const notShown = {};
-  const count = (reason, n = 1) => { notShown[reason] = (notShown[reason] || 0) + n; };
+  const notShownPlaces = [];
+  const count = (reason, spot) => {
+    notShown[reason] = (notShown[reason] || 0) + 1;
+    notShownPlaces.push({ rack: spot.rack, position: spot.position, reason });
+  };
   const groups = new Map(); // controllerId → "hue|end|behind" → { hue, end, behind, ranges }
-  const taken = new Map(); // controllerId → places lit
+  const taken = new Map(); // controllerId → the places it lights
   let paired = 0;
   scene.moves.forEach(({ from, to }) => {
     // A move with a place to leave has a hue of its own; one without is white.
@@ -458,10 +465,10 @@ async function renderPlace(cellarId, scene) {
     for (const [end, spot] of [['from', from], ['to', to]]) {
       if (!spot) continue;
       const rackLight = rackLights.find((r) => sameId(r.rack._id, spot.rack));
-      if (rackLight && rackLight.state === 'stale') { count(REASON.mapStale); continue; }
-      if (!rackLight || rackLight.state !== 'usable') { count(REASON.rackWithoutLights); continue; }
+      if (rackLight && rackLight.state === 'stale') { count(REASON.mapStale, spot); continue; }
+      if (!rackLight || rackLight.state !== 'usable') { count(REASON.rackWithoutLights, spot); continue; }
       const leds = rackLight.ledsOf(spot.position);
-      if (!leds) { count(REASON.placeWithoutLight); continue; }
+      if (!leds) { count(REASON.placeWithoutLight, spot); continue; }
       const controllerId = String(rackLight.controller._id);
       const behind = !!leds.behind;
       const key = `${hue}|${end}|${behind ? 1 : 0}`;
@@ -469,7 +476,8 @@ async function renderPlace(cellarId, scene) {
       const byStyle = groups.get(controllerId);
       if (!byStyle.has(key)) byStyle.set(key, { hue, end, behind, ranges: [] });
       byStyle.get(key).ranges.push([leds.output, leds.first, leds.count]);
-      taken.set(controllerId, (taken.get(controllerId) || 0) + 1);
+      if (!taken.has(controllerId)) taken.set(controllerId, []);
+      taken.get(controllerId).push(spot);
     }
   });
   const frames = new Map();
@@ -480,10 +488,10 @@ async function renderPlace(cellarId, scene) {
       leds: mergeRanges(ranges),
     })));
     // Still sent: a controller that connects within the scene's time shows it.
-    if (lightBus.isConnected(controllerId)) lit += taken.get(controllerId);
-    else count(REASON.controllerAway, taken.get(controllerId));
+    if (lightBus.isConnected(controllerId)) lit += taken.get(controllerId).length;
+    else for (const spot of taken.get(controllerId)) count(REASON.controllerAway, spot);
   }
-  return { frames, controllerById, lit, notShown, notShownBottles: [] };
+  return { frames, controllerById, lit, notShown, notShownBottles: [], notShownPlaces };
 }
 
 // A controller a scene of this cellar lit may be made dark by it: it is still
@@ -597,13 +605,15 @@ async function getCellarLights(_ctx, userId, cellarId) {
  *   { scene: 'off', layer?: 'highlight' | 'base' }
  * with at most 500 bottles and at most twelve moves, six of them with a from. Any member. Nothing is stored and no audit row
  * is written (see the top of this file).
- * REST: POST /api/cellars/:id/lights/scene. Returns for locate, place, lens and
- * zone { layer, scene, lens, secondsLeft, lit, notShown: { reason: count },
+ * REST: POST /api/cellars/:id/lights/scene. MCP: light_cellar (lens),
+ * light_places (place), turn_off_lights (off). Returns for locate, place, lens
+ * and zone { layer, scene, lens, secondsLeft, lit, notShown: { reason: count },
  * notShownBottles: [{ id, reason }], superseded? } — `lit` counts the places
- * lit on a connected controller (a zone's empty places too; a zone counts
- * `notShown` by place and names no bottle), `superseded` says a newer
- * request for the same layer came first and this one is not shown — and for
- * off { off: [layers] }.
+ * lit on a connected controller (a zone's empty places too; a zone and a
+ * place scene count `notShown` by place and name no bottle), `superseded`
+ * says a newer request for the same layer came first and this one is not
+ * shown; a place scene adds notShownPlaces: [{ rack, position, reason }],
+ * every place of its moves that did not light — and for off { off: [layers] }.
  */
 async function setScene(_ctx, userId, cellarId, body) {
   const { spec, problems } = parseScene(body);
@@ -643,6 +653,7 @@ async function setScene(_ctx, userId, cellarId, body) {
     lit: result.lit,
     notShown: result.notShown,
     notShownBottles: result.notShownBottles,
+    ...(result.notShownPlaces ? { notShownPlaces: result.notShownPlaces } : {}),
   };
   if (state.seq[layer] !== seq) return { ...answer, superseded: true };
 
