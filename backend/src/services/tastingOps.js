@@ -25,6 +25,8 @@ const { findVisibleWine } = require('./wineVisibility');
 const { logAudit } = require('./audit');
 const { tallyWines } = require('./tastingTally');
 const { notifyResults } = require('./tastingNotify');
+const { parseGuessFields, parseAnswer } = require('./tastingGuess');
+const { vocabulary } = require('./tastingVocabulary');
 const {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, LIMITS, letterAt,
 } = require('../config/tastings');
@@ -72,7 +74,31 @@ function parseSettings(body = {}, { creating = false } = {}) {
     if (typeof body.ownScale !== 'boolean') return invalid('ownScale must be true or false');
     settings.ownScale = body.ownScale;
   }
+  if (body.guessFields !== undefined) {
+    const parsed = parseGuessFields(body.guessFields);
+    if (parsed.error) return invalid(parsed.error);
+    settings.guessFields = parsed.guessFields;
+  }
+  if (body.currency !== undefined) {
+    if (body.currency !== null && !(typeof body.currency === 'string' && /^[A-Za-z]{3}$/.test(body.currency))) {
+      return invalid('currency must be a three-letter code, such as EUR');
+    }
+    settings.currency = body.currency ? body.currency.toUpperCase() : null;
+  }
   return { settings };
+}
+
+/**
+ * "Which wine of the line-up is this?" can only be asked where the tasters
+ * know the line-up. Asked for elsewhere it is an error; left over when the
+ * mode changes it is dropped.
+ */
+function fitGuessFields(settings, current = {}) {
+  const mode = settings.mode ?? current.mode ?? 'open';
+  const fields = settings.guessFields ?? current.guessFields ?? [];
+  if (mode === 'semi_blind' || !fields.some((f) => f.field === 'wine')) return {};
+  if (settings.guessFields !== undefined) return invalid('The guess field "wine" needs a semi_blind tasting: the tasters pick from the line-up.');
+  return { guessFields: fields.filter((f) => f.field !== 'wine') };
 }
 
 /**
@@ -158,7 +184,7 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
   // Bottles in one read, with the cellars that say whether the member may see them.
   const bottleIds = parsed.filter((p) => p.kind === 'bottle').map((p) => p.id);
   const bottles = bottleIds.length
-    ? await Bottle.find({ _id: { $in: bottleIds } }).select('cellar vintage wineDefinition pendingWineRequest').lean()
+    ? await Bottle.find({ _id: { $in: bottleIds } }).select('cellar vintage wineDefinition pendingWineRequest price currency').lean()
     : [];
   const cellars = bottles.length
     ? await Cellar.find({ _id: { $in: [...new Set(bottles.map((b) => String(b.cellar)))] }, deletedAt: null }).select('user members').lean()
@@ -168,7 +194,7 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
 
   const [bottleWines, requests] = await Promise.all([
     WineDefinition.find({ _id: { $in: [...bottleById.values()].map((b) => b.wineDefinition).filter(Boolean) } })
-      .select('name producer type').lean(),
+      .select(ANSWER_FIELDS).populate(ANSWER_POPULATE).lean(),
     WineRequest.find({ _id: { $in: [...bottleById.values()].map((b) => b.pendingWineRequest).filter(Boolean) } })
       .select('wineName producer').lean(),
   ]);
@@ -180,16 +206,20 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
   const skipped = [];
   for (const [index, p] of parsed.entries()) {
     if (p.kind === 'typed') {
-      wines.push({ flight: p.flight, addedBy: req.user.id, label: { ...p.label, type: null } });
+      wines.push({
+        flight: p.flight, addedBy: req.user.id, label: { ...p.label, type: null },
+        answer: answerFrom(null, { producer: p.label.producer, vintage: p.label.vintage }),
+      });
     } else if (p.kind === 'wine') {
       // noDrafts: a private draft cannot be shown to a table of other people.
       const wine = await findVisibleWine(p.id, {
-        userId: req.user.id, roles: req.user.roles, noDrafts: true, select: 'name producer type', lean: true,
+        userId: req.user.id, roles: req.user.roles, noDrafts: true, select: ANSWER_FIELDS, populate: ANSWER_POPULATE, lean: true,
       });
       if (!wine) { skipped.push({ index, reason: 'not_found' }); continue; }
       wines.push({
         flight: p.flight, addedBy: req.user.id, wineDefinition: wine._id,
         label: { name: wine.name || '', producer: wine.producer || '', vintage: p.vintage, type: wine.type || null },
+        answer: answerFrom(wine, { vintage: p.vintage }),
       });
     } else {
       const bottle = bottleById.get(p.id);
@@ -206,10 +236,32 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
           vintage: bottle.vintage || '',
           type: wine?.type || null,
         },
+        answer: answerFrom(wine, {
+          producer: request?.producer, vintage: bottle.vintage, price: bottle.price, currency: bottle.currency,
+        }),
       });
     }
   }
   return { wines, skipped };
+}
+
+// What a registry wine says a wine is, for the guessing (models/Tasting
+// answerSchema). `more` adds what the registry does not hold: the vintage,
+// and the price of the bottle that is poured.
+const ANSWER_FIELDS = 'name producer type country region appellation grapes';
+const ANSWER_POPULATE = [{ path: 'country', select: 'name' }, { path: 'region', select: 'name country' }, { path: 'grapes', select: 'name' }];
+function answerFrom(wine, more = {}) {
+  const w = wine || {};
+  return {
+    country: w.country && w.country.name ? { id: w.country._id, name: w.country.name } : null,
+    region: w.region && w.region.name ? { id: w.region._id, name: w.region.name, country: w.region.country || null } : null,
+    appellation: w.appellation || '',
+    grapes: (w.grapes || []).filter((g) => g && g.name).map((g) => ({ id: g._id, name: g.name })),
+    producer: w.producer || more.producer || '',
+    vintage: more.vintage && more.vintage !== 'Unknown' ? more.vintage : '',
+    price: typeof more.price === 'number' && more.price > 0 ? more.price : null,
+    currency: typeof more.price === 'number' && more.price > 0 ? more.currency || null : null,
+  };
 }
 
 function shuffled(items) {
@@ -253,6 +305,8 @@ async function createTasting({ req, via }, body = {}) {
   if (parsed.error) return parsed;
   const key = fitKeyHolder(parsed.settings);
   if (key.error) return key;
+  const guessing = fitGuessFields(parsed.settings);
+  if (guessing.error) return guessing;
 
   const hosted = await Tasting.find({ host: req.user.id }).select('status').lean();
   const open = hosted.filter((t) => t.status !== 'closed').length;
@@ -293,11 +347,20 @@ async function updateTasting({ req, via }, id, body = {}) {
   if (parsed.error) return parsed;
   const { settings } = parsed;
   const structural = ['mode', 'keyHolder', 'scale', 'ownScale'].filter((k) => settings[k] !== undefined && settings[k] !== tasting[k]);
+  // What is guessed, and for how many points, is part of the rules too.
+  if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify((tasting.guessFields || []).map(({ field, points }) => ({ field, points })))) {
+    structural.push('guessFields');
+  }
   if (structural.length && tasting.status !== 'planned') return REFUSE.notPlanned();
   if (settings.mode !== undefined || settings.keyHolder !== undefined) {
     const key = fitKeyHolder(settings, tasting);
     if (key.error) return key;
     settings.keyHolder = key.keyHolder;
+  }
+  if (settings.mode !== undefined || settings.guessFields !== undefined) {
+    const guessing = fitGuessFields(settings, tasting);
+    if (guessing.error) return guessing;
+    Object.assign(settings, guessing);
   }
   if (!Object.keys(settings).length) return invalid('Nothing to change');
 
@@ -377,6 +440,37 @@ async function removeWine({ req, via }, id, wineId) {
   ).lean();
   if (!updated) return tasting.status === 'running' ? invalid('Somebody has scored this wine already, so it stays in the flight.') : REFUSE.changed();
   audit(req, 'tasting.wines.remove', updated, auditDetail(via));
+  return { tasting: updated };
+}
+
+/**
+ * Correct what a wine IS, for the guessing: the answer the registry gave it
+ * may lack a region or name a grape too few, and a wine that was typed in
+ * has none. Only the fields sent change. Until that wine is revealed: from
+ * then on its guesses have been judged against it.
+ * REST PATCH /api/tastings/:id/wines/:wineId and MCP update_tasting.
+ */
+async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
+  const loaded = await loadForHost(req.user.id, id);
+  if (loaded.error) return loaded;
+  const { tasting } = loaded;
+  const wine = isValidId(String(wineId)) ? tasting.wines.find((w) => String(w._id) === String(wineId).toLowerCase()) : null;
+  if (!wine) return REFUSE.notFound();
+  if (tasting.status === 'closed') return REFUSE.closed();
+  if (wine.revealedAt) return REFUSE.wineRevealed();
+  const parsed = parseAnswer(rawAnswer, await vocabulary());
+  if (parsed.error) return invalid(parsed.error);
+  const fields = Object.keys(parsed.answer);
+  if (!fields.length) return invalid('Nothing to change');
+  const $set = {};
+  for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } },
+    { $set, $inc: { version: 1 } },
+    { new: true, arrayFilters: [{ 'w._id': wine._id }] },
+  ).lean();
+  if (!updated) return REFUSE.wineRevealed();
+  audit(req, 'tasting.wines.answer', updated, auditDetail(via, { fields }));
   return { tasting: updated };
 }
 
@@ -605,7 +699,7 @@ async function deleteTasting({ req, via }, id) {
 }
 
 module.exports = {
-  createTasting, updateTasting, addWines, removeWine, arrangeWines,
+  createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
   startTasting, revealWines, closeTasting, closeAsSystem, freezeResults, deleteTasting,
   parseSettings, dealLetters,
 };

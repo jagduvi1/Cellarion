@@ -25,6 +25,7 @@ const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { GUEST_RETENTION_DAYS } = require('../config/tastings');
 const { tallyWines, scoreOn } = require('./tastingTally');
+const { scoreGuess, isDone } = require('./tastingGuess');
 const { REFUSE, meIn, loadFor, displayNames } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -50,6 +51,36 @@ function identityOf(wine, me, ctx) {
     // A link to the wine's page, only for a wine anyone may open.
     wineId: live ? live._id : null,
     mine: Boolean(me.user && wine.addedBy && sameId(wine.addedBy, me.user)),
+  };
+}
+
+/** What a wine is, for the guessing, as the asker may read it (models/Tasting answerSchema). */
+function answerOut(answer) {
+  const a = answer || {};
+  return {
+    country: a.country && a.country.name ? { id: a.country.id, name: a.country.name } : null,
+    region: a.region && a.region.name ? { id: a.region.id, name: a.region.name } : null,
+    appellation: a.appellation || '',
+    grapes: (a.grapes || []).map((g) => ({ id: g.id, name: g.name })),
+    producer: a.producer || '',
+    vintage: a.vintage || '',
+    price: a.price ?? null,
+    currency: a.currency || null,
+  };
+}
+
+/** A guess as its own taster, or everyone after the reveal, reads it. */
+function guessOut(guess) {
+  if (!guess) return null;
+  return {
+    wine: guess.wine || null,
+    grapes: (guess.grapes || []).map((g) => ({ id: g.id, name: g.name })),
+    country: guess.country ? { id: guess.country.id, name: guess.country.name } : null,
+    region: guess.region ? { id: guess.region.id, name: guess.region.name } : null,
+    appellation: guess.appellation || '',
+    vintage: guess.vintage || '',
+    producer: guess.producer || '',
+    price: guess.price ?? null,
   };
 }
 
@@ -79,6 +110,10 @@ function buildView(tasting, me, ctx) {
   const entries = tasting.entries || [];
   const mayKnow = (wine) => tasting.mode === 'open' || Boolean(wine.revealedAt) || closed || (started && key);
 
+  const guessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
+  const guessing = guessFields.length > 0;
+  const matching = guessFields.some((f) => f.field === 'wine');
+
   const nameOf = (taster) => (taster.user ? ctx.names.get(String(taster.user)) || '' : taster.guestName || '');
   const visibleTasters = (tasting.tasters || []).filter((t) => {
     if (isHost) return true;
@@ -97,14 +132,18 @@ function buildView(tasting, me, ctx) {
       hasBottle: Boolean(wine.bottle),
       letter: wine.letter && (mayKnow(wine)) ? wine.letter : null,
       revealed: Boolean(wine.revealedAt),
+      // What the guesses are judged against: the host's to check and correct.
+      answer: answerOut(wine.answer),
     }));
   } else if (tasting.mode === 'open' && !started) {
     flight = wines.map((wine) => ({ flight: wine.flight, wine: identityOf(wine, me, ctx) }));
   } else if (tasting.mode === 'semi_blind' && tasting.status !== 'revealed' && !closed) {
     // The line-up: which wines are in the tasting, in an order that says
     // nothing about the glasses.
+    // A row carries its id only where a glass can be matched to it; no glass
+    // ever carries one, so the id says nothing about the letters.
     flight = wines
-      .map((wine) => ({ wine: identityOf(wine, me, ctx) }))
+      .map((wine) => ({ ...(matching ? { id: wine._id } : {}), wine: identityOf(wine, me, ctx) }))
       .sort((a, b) => `${a.wine.producer} ${a.wine.name} ${a.wine.vintage}`.localeCompare(`${b.wine.producer} ${b.wine.name} ${b.wine.vintage}`));
   }
 
@@ -123,17 +162,21 @@ function buildView(tasting, me, ctx) {
         revealed,
         revealedAt: wine.revealedAt,
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
-        my: mine ? { score: mine.score, scale: mine.scale, note: mine.note, updatedAt: mine.updatedAt } : null,
+        my: mine
+          ? { score: mine.score, scale: mine.scale, note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess) } : {}) }
+          : null,
       };
       if (revealed) {
         glass.result = resultOut(tally.get(String(wine._id)), scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, note: e.note,
+          ...(guessing ? { guess: guessOut(e.guess), points: scoreGuess(guessFields, wine, e.guess) } : {}),
         }));
+        if (guessing) glass.answer = answerOut(wine.answer);
         glass.askDrunk = Boolean(wine.bottle && !wine.drunkAnsweredAt && ctx.askDrunk.has(String(wine.bottle)));
       } else if (isHost) {
-        // Who has scored it, never what they scored.
-        glass.scoredBy = forWine.filter((e) => e.score !== null).map((e) => e.taster);
+        // Who is done with it (a score or a guess), never what they entered.
+        glass.scoredBy = forWine.filter(isDone).map((e) => e.taster);
       }
       return glass;
     }).sort(byLetter);
@@ -143,6 +186,28 @@ function buildView(tasting, me, ctx) {
   let card = null;
   if (started && !closed && tasting.keyHolder === 'split' && me.role === 'helper') {
     card = wines.map((wine, i) => ({ bag: i + 1, letter: wine.letter })).filter((row) => row.letter);
+  }
+
+  // The guessing game's table: each taster's points over the revealed wines,
+  // all out of the same total (a glass nobody guessed at still counts), for
+  // everyone who entered anything in the tasting.
+  let leaderboard = null;
+  if (guessing && started && joined) {
+    const revealedWines = wines.filter((w) => w.revealedAt);
+    const of = Math.round(revealedWines.reduce((sum, wine) => sum + scoreGuess(guessFields, wine, null).of, 0) * 100) / 100;
+    const rows = new Map();
+    if (revealedWines.length) {
+      for (const e of entries) {
+        if (!rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of });
+      }
+    }
+    for (const wine of revealedWines) {
+      for (const e of entries.filter((entry) => sameId(entry.wine, wine._id))) {
+        const row = rows.get(String(e.taster));
+        row.points = Math.round((row.points + scoreGuess(guessFields, wine, e.guess).points) * 100) / 100;
+      }
+    }
+    leaderboard = [...rows.values()].sort((a, b) => b.points - a.points);
   }
 
   const myEntries = entries.filter((e) => sameId(e.taster, me._id));
@@ -160,6 +225,8 @@ function buildView(tasting, me, ctx) {
     scale: tasting.scale,
     ownScale: tasting.ownScale,
     revealStep: tasting.revealStep,
+    guessFields,
+    currency: tasting.currency || null,
     status: tasting.status,
     version: tasting.version,
     startedAt: tasting.startedAt,
@@ -201,6 +268,7 @@ function buildView(tasting, me, ctx) {
     })),
     flight,
     glasses,
+    leaderboard,
     card,
     join: isHost ? { open: Boolean(tasting.joinOpen && tasting.joinCode), code: tasting.joinCode || null } : null,
     prompts: {

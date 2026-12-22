@@ -14,7 +14,7 @@ const { siteBaseUrl } = require('../../utils/siteUrl');
 const { asMember, wineLine } = require('../../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../../services/tastingView');
 const {
-  createTasting, updateTasting, addWines, removeWine, arrangeWines,
+  createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
   startTasting, revealWines, closeTasting, deleteTasting,
 } = require('../../services/tastingOps');
 const {
@@ -22,7 +22,7 @@ const {
   setJoinLink, joinAsMember,
 } = require('../../services/tastingPeopleOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../../services/tastingEntryOps');
-const { MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, LIMITS } = require('../../config/tastings');
+const { MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../../config/tastings');
 
 const FEATURE = 'tastings';
 const CODE = { 400: 'invalid_input', 403: 'invalid_input', 404: 'not_found', 409: 'conflict' };
@@ -33,10 +33,40 @@ const who = (ctx) => asMember(ctx.user.id);
 const wineText = (wine) => (wine ? wineLine(wine) : null);
 const joinUrl = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
 
+// What a wine is, or what a taster guessed, in plain names.
+const factsOut = (facts) => (facts ? {
+  ...(facts.wine ? { lineup_id: facts.wine } : {}),
+  ...(facts.grapes && facts.grapes.length ? { grapes: facts.grapes.map((g) => g.name) } : {}),
+  ...(facts.country ? { country: facts.country.name } : {}),
+  ...(facts.region ? { region: facts.region.name } : {}),
+  ...(facts.appellation ? { appellation: facts.appellation } : {}),
+  ...(facts.vintage ? { vintage: facts.vintage } : {}),
+  ...(facts.producer ? { producer: facts.producer } : {}),
+  ...(facts.price !== null && facts.price !== undefined ? { price: facts.price } : {}),
+  ...(facts.currency ? { currency: facts.currency } : {}),
+} : null);
+
+const FACTS_INPUT = {
+  grapes: z.array(z.string().min(1).max(100)).max(20).optional().describe('Grape varieties by name (a synonym such as Shiraz is read as its variety)'),
+  country: z.string().max(100).nullable().optional(),
+  region: z.string().max(100).nullable().optional(),
+  appellation: z.string().max(LIMITS.labelText).nullable().optional(),
+  vintage: z.union([z.string().max(12), z.number()]).nullable().optional(),
+  producer: z.string().max(LIMITS.labelText).nullable().optional(),
+  price: z.number().min(0).nullable().optional(),
+};
+// The services take a country and a region as { name } (or null to clear).
+const factsFrom = (args) => {
+  const out = {};
+  for (const key of ['grapes', 'appellation', 'vintage', 'producer', 'price']) if (args[key] !== undefined) out[key] = args[key];
+  for (const key of ['country', 'region']) if (args[key] !== undefined) out[key] = args[key] ? { name: args[key] } : null;
+  return out;
+};
+
 // Text in a tasting that someone other than the caller may have written:
 // the host's name for it, the tasters' names and notes, the wines' names.
 const OTHERS_IN_TASTING = writtenByOthers('name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'glasses.wine');
-const OTHERS_IN_RESULTS = writtenByOthers('name', 'wines.wine', 'wines.scores.taster', 'wines.scores.note');
+const OTHERS_IN_RESULTS = writtenByOthers('name', 'wines.wine', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess', 'guess_leaderboard.taster');
 
 /** The tasting as the caller may see it (services/tastingView), in the tools' own names. */
 function tastingOut(view) {
@@ -53,6 +83,9 @@ function tastingOut(view) {
     scale: view.scale,
     own_scale: view.ownScale,
     reveal_step: view.revealStep,
+    // What the tasters guess about each glass, with the points of each; empty = scores only.
+    guess_fields: view.guessFields,
+    currency: view.currency,
     host: view.host.name,
     me: { role: view.me.role, state: view.me.state, scale: view.me.scale, holds_key: view.me.holdsKey },
     // What the caller may do now.
@@ -62,7 +95,10 @@ function tastingOut(view) {
     // The wines by what they are, where the caller may know: null in a blind tasting.
     flight: view.flight
       ? view.flight.map((row) => ({
-          ...(row.id ? { wine_entry_id: row.id, bag: row.bag, has_bottle: row.hasBottle, revealed: row.revealed } : {}),
+          ...(row.bag ? { wine_entry_id: row.id, bag: row.bag, has_bottle: row.hasBottle, revealed: row.revealed } : {}),
+          // A wine of the line-up a glass can be matched to (score_wine guess.lineup_id).
+          ...(row.id && !row.bag ? { lineup_id: row.id } : {}),
+          ...(row.answer && view.guessFields.length ? { answer: factsOut(row.answer) } : {}),
           ...(row.flight ? { flight: row.flight } : {}),
           ...(row.letter ? { letter: row.letter } : {}),
           wine: wineText(row.wine),
@@ -80,6 +116,7 @@ function tastingOut(view) {
           my_score: g.my ? g.my.score : null,
           my_scale: g.my ? g.my.scale : null,
           my_note: g.my ? g.my.note || null : null,
+          ...(view.guessFields.length ? { my_guess: g.my ? factsOut(g.my.guess) : null } : {}),
           ...(g.scoredBy ? { scored_by: g.scoredBy.map((id) => nameOf.get(String(id)) || 'a taster') } : {}),
           ...(g.askDrunk ? { ask_mark_drunk: true } : {}),
         }))
@@ -105,12 +142,16 @@ const settingsShape = {
   key_holder: z.enum(KEY_HOLDERS).optional().describe('Who may know which letter is which wine before the reveal. host for open, semi_blind and blind. In a double_blind tasting: helper (one taster bags the bottles and gets the key) or split (the host numbers the bags, the helper gets a card from bag number to letter, nobody has both)'),
   scale: z.enum(SCALES).optional().describe('The scale the group scores on: 100, 20 or 5'),
   own_scale: z.boolean().optional().describe('true lets each taster score on the scale they are used to; the tally converts to the tasting scale'),
+  guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
+    .describe('What the tasters guess about each glass, each with its points (10 when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match'),
+  currency: z.string().length(3).nullable().optional().describe('The currency of the wines\' prices, for a price guess (EUR, SEK …)'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect'),
 };
 const settingsFrom = (args) => {
   const body = {};
   for (const [arg, field] of [['name', 'name'], ['date', 'date'], ['place', 'place'], ['theme', 'theme'], ['mode', 'mode'],
-    ['key_holder', 'keyHolder'], ['scale', 'scale'], ['own_scale', 'ownScale'], ['reveal_step', 'revealStep']]) {
+    ['key_holder', 'keyHolder'], ['scale', 'scale'], ['own_scale', 'ownScale'], ['reveal_step', 'revealStep'],
+    ['guess_fields', 'guessFields'], ['currency', 'currency']]) {
     if (args[arg] !== undefined) body[field] = args[arg];
   }
   return body;
@@ -202,11 +243,17 @@ registerTool({
       most_divisive: g.result.mostDivisive,
       my_score: g.my ? g.my.score : null,
       my_delta: g.result.myDelta,
-      scores: g.scores.map((s) => ({ taster: nameOf.get(String(s.taster)) || 'a taster', score: s.score, scale: s.scale, note: s.note || null })),
+      ...(g.answer ? { answer: factsOut(g.answer) } : {}),
+      scores: g.scores.map((s) => ({
+        taster: nameOf.get(String(s.taster)) || 'a taster', score: s.score, scale: s.scale, note: s.note || null,
+        ...(s.points ? { guess: factsOut(s.guess), guess_points: s.points.points, guess_points_of: s.points.of } : {}),
+      })),
     })).sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
     return ok(`"${view.name}" — ${wines.length} of ${view.counts.wines} wine(s) revealed`, {
       tasting_id: view.id, name: view.name, status: view.status, scale: view.scale, wines,
       not_revealed: glasses.filter((g) => !g.revealed).map((g) => g.letter),
+      // The guessing game: each taster's points over the revealed wines, all out of the same total.
+      ...(view.leaderboard ? { guess_leaderboard: view.leaderboard.map((row) => ({ taster: nameOf.get(String(row.taster)) || 'a taster', points: row.points, of: row.of })) } : {}),
     }, OTHERS_IN_RESULTS);
   },
 });
@@ -237,8 +284,8 @@ registerTool({
   name: 'update_tasting',
   title: 'Change a tasting',
   description:
-    'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines; a new '
-    + 'flight order; invite members by username; remove tasters; choose the helper; the join link; start; close; delete. Before the start the '
+    'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines; the '
+    + 'wines\' answers; a new flight order; invite members by username; remove tasters; choose the helper; the join link; start; close; delete. Before the start the '
     + 'mode, key holder and scales can still change; start:true deals each wine one letter and lets the tasters score (a double_blind tasting '
     + 'needs its helper first). join_link "open" gives a link (join_link.url) for the USER to pass on — people without an account join as guests '
     + 'with a name; never post the link anywhere yourself. close:true ends it for good (every wine is revealed, the figures are frozen, guests\' '
@@ -251,6 +298,8 @@ registerTool({
     ...settingsShape,
     remove_wine_entry_ids: z.array(objectId).max(LIMITS.wines).optional().describe('wine_entry_id values from get_tasting → flight'),
     add_wines: z.array(WINE_INPUT).max(LIMITS.wines).optional(),
+    answers: z.array(z.object({ wine_entry_id: objectId, ...FACTS_INPUT })).max(LIMITS.wines).optional()
+      .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change; until that wine is revealed'),
     order: z.array(z.object({ wine_entry_id: objectId, flight: z.number().int().min(1).max(LIMITS.flights).optional() })).max(LIMITS.wines).optional()
       .describe('Every wine of the flight once, in pouring order (the order the bags are numbered in), each with its flight'),
     invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe('Cellarion usernames to invite; each gets a notification and may accept or decline'),
@@ -292,6 +341,10 @@ registerTool({
     if (args.add_wines?.length) {
       const failed = await step('wines_added', await addWines(op(ctx), id, winesFrom(args.add_wines)),
         (r) => ({ added: r.added, ...(r.skipped.length ? { skipped: r.skipped } : {}) }));
+      if (failed) return failed;
+    }
+    for (const { wine_entry_id: wineId, ...facts } of args.answers || []) {
+      const failed = await step('answers_set', await setWineAnswer(op(ctx), id, wineId, factsFrom(facts)), () => (done.answers_set || 0) + 1);
       if (failed) return failed;
     }
     if (args.order?.length) {
@@ -346,8 +399,8 @@ registerTool({
   name: 'score_wine',
   title: 'Score a wine in a tasting',
   description:
-    'The user\'s own score and note for one glass of a running tasting, by its letter. Only what is sent changes: score null clears the score, '
-    + 'note "" the note. The scale is the tasting\'s, or the user\'s own where the tasting allows it (own_scale). A score can change until the host '
+    'The user\'s own score, note and guess for one glass of a running tasting, by its letter. Only what is sent changes: score null clears the '
+    + 'score, note "" the note; a guess is sent whole (null clears it) and holds only what the tasting asks for (get_tasting → guess_fields). The scale is the tasting\'s, or the user\'s own where the tasting allows it (own_scale). A score can change until the host '
     + 'reveals that wine, never after. Send what the user said: never a score or a note of your own making.',
   scope: 'write',
   feature: FEATURE,
@@ -358,10 +411,15 @@ registerTool({
     score: z.number().nullable().optional(),
     scale: z.enum(SCALES).optional().describe('Only where the tasting lets each taster choose (own_scale)'),
     note: z.string().max(LIMITS.note).nullable().optional(),
+    guess: z.object({ ...FACTS_INPUT, lineup_id: objectId.optional().describe('In a semi_blind tasting: the wine of the line-up this glass is (get_tasting → flight → lineup_id)') }).nullable().optional()
+      .describe('What the user thinks the wine is. Send what the USER said: you may know the wine from their cellar, they are the one guessing'),
   },
   handler: async (args, ctx) => {
     const fields = {};
     for (const key of ['score', 'scale', 'note']) if (args[key] !== undefined) fields[key] = args[key];
+    if (args.guess !== undefined) {
+      fields.guess = args.guess === null ? null : { ...factsFrom(args.guess), ...(args.guess.lineup_id ? { wine: args.guess.lineup_id } : {}) };
+    }
     const res = await saveEntry(op(ctx), who(ctx), args.tasting_id, args.letter, fields);
     if (res.error) return failFrom(res.error);
     const { entry } = res;
@@ -371,6 +429,7 @@ registerTool({
       score: entry ? entry.score : null,
       scale: entry ? entry.scale : null,
       note: entry ? entry.note || null : null,
+      ...(entry && entry.guess ? { guess: factsOut(entry.guess) } : {}),
     });
   },
 });

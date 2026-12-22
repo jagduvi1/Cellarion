@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const {
-  MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, LIMITS,
+  MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
 } = require('../config/tastings');
 
 // A tasting: an evening with a host, a flight of wines and a group of
@@ -26,6 +26,53 @@ const labelSchema = new mongoose.Schema({
   type: { type: String, trim: true, maxlength: 20, default: null },
 }, { _id: false });
 
+// A country, region or grape as a tasting holds it: the taxonomy row's id and
+// its name as it was. Deliberately not a reference: a tasting is a record of
+// one evening, and a variety merged into another next year does not change
+// what was poured or guessed. An id is compared first, the name otherwise.
+const namedSchema = new mongoose.Schema({
+  id: { type: ObjectId, default: null },
+  name: { type: String, trim: true, maxlength: 100, default: '' },
+}, { _id: false });
+const regionSchema = new mongoose.Schema({
+  id: { type: ObjectId, default: null },
+  name: { type: String, trim: true, maxlength: 100, default: '' },
+  // The country the region lies in: half the points go to a wrong region of the right country.
+  country: { type: ObjectId, default: null },
+}, { _id: false });
+
+// What a wine IS, for the guessing: taken from the registry and the bottle
+// when the wine joins the flight, and the host's to correct before the
+// reveal (the registry does not know every wine's region or grapes).
+const answerSchema = new mongoose.Schema({
+  country: { type: namedSchema, default: null },
+  region: { type: regionSchema, default: null },
+  appellation: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  grapes: { type: [namedSchema], default: [] },
+  producer: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  vintage: { type: String, trim: true, maxlength: 12, default: '' },
+  price: { type: Number, min: 0, default: null },
+  currency: { type: String, trim: true, maxlength: 3, default: null },
+}, { _id: false });
+
+// A taster's guess for one glass: the same shapes, plus the wine of the
+// line-up they think it is (a wine's _id in this tasting).
+const guessSchema = new mongoose.Schema({
+  wine: { type: ObjectId, default: null },
+  grapes: { type: [namedSchema], default: [] },
+  country: { type: namedSchema, default: null },
+  region: { type: regionSchema, default: null },
+  appellation: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  vintage: { type: String, trim: true, maxlength: 12, default: '' },
+  producer: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  price: { type: Number, min: 0, default: null },
+}, { _id: false });
+
+const guessFieldSchema = new mongoose.Schema({
+  field: { type: String, enum: GUESS_FIELDS, required: true },
+  points: { type: Number, min: 0, max: GUESS_POINTS.max, default: GUESS_POINTS.standard },
+}, { _id: false });
+
 // The group's figures for one wine, frozen when the tasting closes: the
 // record of the evening stays as it was when a guest's entries are deleted
 // later, or a taster's account is.
@@ -48,6 +95,7 @@ const wineSchema = new mongoose.Schema({
   // whether their bottle should be marked as drunk.
   addedBy: { type: ObjectId, ref: 'User', default: null },
   label: { type: labelSchema, default: () => ({}) },
+  answer: { type: answerSchema, default: () => ({}) },
   revealedAt: { type: Date, default: null },
   drunkAnsweredAt: { type: Date, default: null },
   result: { type: resultSchema, default: null },
@@ -80,6 +128,7 @@ const entrySchema = new mongoose.Schema({
   // given on one scale is read on another.
   normalized: { type: Number, default: null },
   note: { type: String, maxlength: LIMITS.note, default: '' },
+  guess: { type: guessSchema, default: null },
   updatedAt: { type: Date, default: Date.now },
 }, { _id: false });
 
@@ -100,6 +149,11 @@ const tastingSchema = new mongoose.Schema({
   // Each taster may score on the scale they are used to; the tally converts.
   ownScale: { type: Boolean, default: false },
   revealStep: { type: String, enum: REVEAL_STEPS, default: 'end' },
+  // What the tasters are asked to guess about each glass, with the points of
+  // each. Empty: a tasting that only scores.
+  guessFields: { type: [guessFieldSchema], default: [] },
+  // The currency the wines' prices are in, for a price guess and for value.
+  currency: { type: String, trim: true, maxlength: 3, default: null },
   status: { type: String, enum: STATUSES, default: 'planned' },
   // Counts every change another taster's screen has to show; a poll that
   // sends the number it holds gets the tasting back only when it moved.

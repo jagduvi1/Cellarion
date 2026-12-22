@@ -2,10 +2,11 @@ const express = require('express');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, joinLimiter, personLimiters } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
-const { asGuest } = require('../services/tastingShared');
+const { asGuest, loadFor } = require('../services/tastingShared');
 const { getView, viewOf } = require('../services/tastingView');
 const { peekJoinLink, joinAsGuest, leaveTasting } = require('../services/tastingPeopleOps');
 const { saveEntry } = require('../services/tastingEntryOps');
+const { vocabulary } = require('../services/tastingVocabulary');
 
 // Tastings, for guests: /api/tasting-guest. A guest is a person without an
 // account who joined a tasting by its link. They can read that one tasting,
@@ -66,7 +67,16 @@ router.get('/:id', asThisGuest, asyncHandler(async (req, res) => {
   return res.json(result.unchanged ? result : { tasting: result.view });
 }));
 
-// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note? } → { entry, version }
+// GET /api/tasting-guest/:id/vocabulary — the countries, regions and grapes a
+// guess is picked from, for a guest of this tasting.
+router.get('/:id/vocabulary', asThisGuest, asyncHandler(async (req, res) => {
+  const loaded = await loadFor(req.guest, req.params.id);
+  if (loaded.error) return sendError(res, loaded.error);
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  return res.json((await vocabulary()).body);
+}));
+
+// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess? } → { entry, version }
 router.put('/:id/entries/:letter', asThisGuest, asyncHandler(async (req, res) => {
   const result = await saveEntry({ req, via: 'guest' }, req.guest, req.params.id, req.params.letter, req.body || {});
   if (result.error) return sendError(res, result.error);

@@ -55,6 +55,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   const FOREIGN_CELLAR = oid();
   const [BAROLO, CHABLIS] = [oid(), oid()];
   const [BOTTLE, FOREIGN_BOTTLE] = [oid(), oid()];
+  const [ITALY, FRANCE, PIEDMONT, TUSCANY, NEBBIOLO, CHARDONNAY] = [oid(), oid(), oid(), oid(), oid(), oid()];
 
   let Tasting; let Bottle; let JournalEntry; let featureFlags; let notifications; let audit;
   let server; let baseUrl;
@@ -111,12 +112,26 @@ describeWithMongo('tastings (real MongoDB)', () => {
       { _id: CELLAR, user: HOST, name: 'Home', members: [], deletedAt: null },
       { _id: FOREIGN_CELLAR, user: OUTSIDER, name: 'Elsewhere', members: [], deletedAt: null },
     ]);
+    await db.collection('countries').insertMany([
+      { _id: ITALY, name: 'Italy', code: 'IT', normalizedName: 'italy' },
+      { _id: FRANCE, name: 'France', code: 'FR', normalizedName: 'france' },
+    ]);
+    await db.collection('regions').insertMany([
+      { _id: PIEDMONT, name: 'Piedmont', country: ITALY, normalizedName: 'piedmont' },
+      { _id: TUSCANY, name: 'Tuscany', country: ITALY, normalizedName: 'tuscany' },
+      // Minted by a member's add and never reviewed: not offered as a guess.
+      { _id: oid(), name: 'Piemonte typo', country: ITALY, normalizedName: 'piemonte typo', createdByUser: true, reviewedAt: null },
+    ]);
+    await db.collection('grapes').insertMany([
+      { _id: NEBBIOLO, name: 'Nebbiolo', normalizedName: 'nebbiolo', synonyms: ['Spanna'] },
+      { _id: CHARDONNAY, name: 'Chardonnay', normalizedName: 'chardonnay', synonyms: [] },
+    ]);
     await db.collection('winedefinitions').insertMany([
-      { _id: BAROLO, name: 'Barolo Cannubi', producer: 'Brovia', type: 'red' },
-      { _id: CHABLIS, name: 'Chablis Les Clos', producer: 'Dauvissat', type: 'white' },
+      { _id: BAROLO, name: 'Barolo Cannubi', producer: 'Brovia', type: 'red', country: ITALY, region: PIEDMONT, appellation: 'Barolo', grapes: [NEBBIOLO] },
+      { _id: CHABLIS, name: 'Chablis Les Clos', producer: 'Dauvissat', type: 'white', country: FRANCE, grapes: [CHARDONNAY] },
     ]);
     await db.collection('bottles').insertMany([
-      { _id: BOTTLE, user: HOST, cellar: CELLAR, wineDefinition: BAROLO, vintage: '2016', status: 'active', bottleSize: '750ml' },
+      { _id: BOTTLE, user: HOST, cellar: CELLAR, wineDefinition: BAROLO, vintage: '2016', status: 'active', bottleSize: '750ml', price: 600, currency: 'SEK' },
       { _id: FOREIGN_BOTTLE, user: OUTSIDER, cellar: FOREIGN_CELLAR, wineDefinition: CHABLIS, vintage: '2019', status: 'active', bottleSize: '750ml' },
     ]);
 
@@ -137,12 +152,16 @@ describeWithMongo('tastings (real MongoDB)', () => {
     await mongoose.disconnect();
   });
 
+  // A host may keep only so many tastings open: each group of cases leaves none behind.
+  const clearTastings = () => Tasting.deleteMany({});
+
   beforeEach(() => {
     featureFlags.set({ tastings: { state: 'beta' } });
     jest.clearAllMocks();
   });
 
   describe('the flag', () => {
+    afterAll(clearTastings);
     test('while it is off, both routers answer the ordinary 404', async () => {
       featureFlags.set({});
       expect(await api('GET', '', HOST)).toEqual({ status: 404, body: { error: 'Route not found' } });
@@ -156,6 +175,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('setting one up', () => {
+    afterAll(clearTastings);
     test('a bottle, a registry wine and a typed wine make a flight; a stranger\'s bottle is skipped', async () => {
       const res = await api('POST', '', HOST, {
         name: '  Nebbiolo <b>night</b> ',
@@ -216,6 +236,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('people', () => {
+    afterAll(clearTastings);
     test('an invited member is notified, sees little until they accept, and may decline', async () => {
       const id = await newTasting();
       const invited = await api('POST', `/${id}/invitations`, HOST, { userIds: [String(ANNA), String(BEN), String(HOST), String(oid())] });
@@ -348,6 +369,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('a blind evening', () => {
+    afterAll(clearTastings);
     let id; let code; let guestKey; let letterOf;
 
     beforeAll(async () => {
@@ -528,6 +550,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('scoring at once', () => {
+    afterAll(clearTastings);
     test('a table scoring the same glass in the same second: every score lands, once', async () => {
       const id = await newTasting({ mode: 'open' });
       const code = await openLink(id);
@@ -562,6 +585,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('each on their own scale', () => {
+    afterAll(clearTastings);
     test('a five-star taster and a 100-point taster land in one table, on the tasting\'s scale', async () => {
       const id = await newTasting({ mode: 'open', ownScale: true, scale: '100' });
       await api('POST', '/join', ANNA, { code: await openLink(id) });
@@ -576,7 +600,118 @@ describeWithMongo('tastings (real MongoDB)', () => {
     });
   });
 
+  describe('the guessing game', () => {
+    afterAll(clearTastings);
+    const FIELDS = [{ field: 'grape', points: 10 }, { field: 'region', points: 10 }, { field: 'vintage', points: 10 }, { field: 'price', points: 10 }];
+
+    test('the words to guess from come through the tasting routers, without what nobody reviewed', async () => {
+      const id = await newTasting({ guessFields: FIELDS });
+      const { guestKey } = await joinGuest(await openLink(id), 'Carla');
+      for (const res of [await api('GET', '/vocabulary', ANNA), await guestApi('GET', `/${id}/vocabulary`, guestKey)]) {
+        expect(res.status).toBe(200);
+        expect(res.body.countries.map((c) => [c.name, c.code])).toEqual([['France', 'FR'], ['Italy', 'IT']]);
+        expect(res.body.regions.map((r) => r.name)).toEqual(['Piedmont', 'Tuscany']);
+        expect(res.body.grapes.find((g) => g.name === 'Nebbiolo').synonyms).toEqual(['Spanna']);
+      }
+      expect((await guestApi('GET', `/${oid()}/vocabulary`, guestKey)).status).toBe(404);
+    });
+
+    test('a wine brings its answer from the registry and the bottle; the host fills in what is missing', async () => {
+      const id = await newTasting({ guessFields: FIELDS });
+      const { flight, guessFields } = (await api('GET', `/${id}`, HOST)).body.tasting;
+      expect(guessFields).toEqual(FIELDS);
+      expect(flight[0].answer).toMatchObject({
+        country: { name: 'Italy' }, region: { name: 'Piedmont' }, appellation: 'Barolo', grapes: [{ name: 'Nebbiolo' }],
+        producer: 'Brovia', vintage: '2016', price: 600, currency: 'SEK',
+      });
+      expect(flight[2].answer).toMatchObject({ country: null, region: null, grapes: [], producer: 'Unknown bodega', vintage: '', price: null });
+
+      const fixed = await api('PATCH', `/${id}/wines/${flight[2].id}`, HOST, { answer: { region: { name: 'tuscany' }, grapes: ['Spanna'], vintage: '2011' } });
+      expect(fixed.body.tasting.flight[2].answer).toMatchObject({ region: { name: 'Tuscany' }, grapes: [{ name: 'Nebbiolo' }], vintage: '2011', producer: 'Unknown bodega' });
+      expect((await api('PATCH', `/${id}/wines/${flight[2].id}`, ANNA, { answer: { vintage: '2012' } })).status).toBe(404);
+      expect((await api('PATCH', `/${id}/wines/${flight[2].id}`, HOST, { answer: { vintage: 'old' } })).status).toBe(400);
+    });
+
+    test('guesses are kept hidden, judged at the reveal with partial credit, and add up to a leaderboard', async () => {
+      const id = await newTasting({ guessFields: FIELDS });
+      const code = await openLink(id);
+      await api('POST', '/join', ANNA, { code });
+      const { guestKey } = await joinGuest(code, 'Carla');
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const letter = started.flight.find((row) => row.wine.name === 'Barolo Cannubi').letter;
+
+      // The right grape (by a synonym), a wrong region of the right country, two years off, 17% off the price.
+      const saved = await api('PUT', `/${id}/entries/${letter}`, ANNA, {
+        guess: { grapes: [{ name: 'Spanna' }], region: { id: String(TUSCANY) }, vintage: '2014', price: 500, producer: 'not asked for' },
+      });
+      expect(saved.body.entry.guess).toMatchObject({ grapes: [{ name: 'Nebbiolo' }], region: { name: 'Tuscany' }, vintage: '2014', price: 500, producer: '' });
+      await guestApi('PUT', `/${id}/entries/${letter}`, guestKey, { score: 90, guess: { grapes: [{ id: String(CHARDONNAY) }] } });
+      expect((await api('PUT', `/${id}/entries/${letter}`, ANNA, { guess: { grapes: 'Nebbiolo' } })).status).toBe(400);
+
+      // A guess alone counts as done for the host's progress; nobody sees an answer or another's guess yet.
+      const host = (await api('GET', `/${id}`, HOST)).body.tasting;
+      expect(host.glasses.find((g) => g.letter === letter).scoredBy).toHaveLength(2);
+      const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      const before = anna.glasses.find((g) => g.letter === letter);
+      expect(before.my.guess.vintage).toBe('2014');
+      expect(before.answer).toBeUndefined();
+      expect(anna.leaderboard).toEqual([]);
+      expect(JSON.stringify(anna)).not.toMatch(/Piedmont|Chardonnay|Brovia/);
+
+      // The rules of the game do not change once it is under way.
+      expect((await api('PATCH', `/${id}`, HOST, { guessFields: [{ field: 'grape', points: 50 }] })).body.code).toBe('tasting_not_planned');
+
+      const revealed = (await api('POST', `/${id}/reveal`, HOST, { letters: [letter] })).body.tasting;
+      const glass = revealed.glasses.find((g) => g.letter === letter);
+      expect(glass.answer).toMatchObject({ region: { name: 'Piedmont' }, grapes: [{ name: 'Nebbiolo' }], vintage: '2016', price: 600 });
+      const annaRow = revealed.tasters.find((t) => t.name === 'Anna');
+      const carlaRow = revealed.tasters.find((t) => t.name === 'Carla');
+      expect(glass.scores.find((s) => s.taster === annaRow.id).points).toEqual({
+        points: 25,
+        of: 40,
+        fields: {
+          grape: { points: 10, of: 10, known: true }, region: { points: 5, of: 10, known: true },
+          vintage: { points: 5, of: 10, known: true }, price: { points: 5, of: 10, known: true },
+        },
+      });
+      expect(revealed.leaderboard).toEqual([{ taster: annaRow.id, points: 25, of: 40 }, { taster: carlaRow.id, points: 0, of: 40 }]);
+      // Judged: the answer and the guesses are fixed.
+      const row = revealed.flight.find((r) => r.letter === letter);
+      expect((await api('PATCH', `/${id}/wines/${row.id}`, HOST, { answer: { vintage: '2014' } })).body.code).toBe('tasting_wine_revealed');
+    });
+
+    test('a tasting without guessing takes no guess', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await api('PUT', `/${id}/entries/A`, HOST, { guess: { vintage: '2016' } })).status).toBe(400);
+    });
+
+    test('"which wine is this?" belongs to a semi-blind tasting: the line-up can be picked from, and a right match earns its points', async () => {
+      expect((await api('POST', '', HOST, { name: 'x', mode: 'blind', guessFields: ['wine'] })).status).toBe(400);
+      const id = await newTasting({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 20 }] });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(anna.flight.every((row) => row.id && row.wine.name)).toBe(true);
+      // No glass carries an id that would give the match away.
+      const lineupIds = anna.flight.map((row) => row.id);
+      expect(lineupIds.some((wineId) => JSON.stringify(anna.glasses).includes(wineId))).toBe(false);
+
+      const barolo = started.flight.find((row) => row.wine.name === 'Barolo Cannubi');
+      const other = started.flight.find((row) => row.wine.name === 'Chablis Les Clos');
+      await api('PUT', `/${id}/entries/${barolo.letter}`, ANNA, { guess: { wine: barolo.id } });
+      await api('PUT', `/${id}/entries/${other.letter}`, ANNA, { guess: { wine: barolo.id } });
+      expect((await api('PUT', `/${id}/entries/${other.letter}`, ANNA, { guess: { wine: String(oid()) } })).status).toBe(400);
+      const done = (await api('POST', `/${id}/reveal`, HOST, { all: true })).body.tasting;
+      expect(done.leaderboard[0]).toMatchObject({ points: 20, of: 60 });
+      // Leaving the mode drops the field with it.
+      const next = await newTasting({ mode: 'semi_blind', guessFields: ['wine', 'grape'] });
+      expect((await api('PATCH', `/${next}`, HOST, { mode: 'blind' })).body.tasting.guessFields).toEqual([{ field: 'grape', points: 10 }]);
+    });
+  });
+
   describe('double blind', () => {
+    afterAll(clearTastings);
     test('it starts only with a helper, and the helper, not the host, gets the key', async () => {
       const id = await newTasting({ mode: 'double_blind' });
       await api('POST', '/join', ANNA, { code: await openLink(id) });
@@ -612,6 +747,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('a late bottle', () => {
+    afterAll(clearTastings);
     test('a wine added to a running tasting gets the next letter; one nobody scored can be taken out', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', `/${id}/start`, HOST);
@@ -628,6 +764,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('retention', () => {
+    afterAll(clearTastings);
     test('guests are deleted 30 days after the tasting closed, and the figures stay', async () => {
       const { runTastingRetention } = require('../services/tastingRetentionJob');
       const id = await newTasting({ mode: 'open' });
@@ -670,6 +807,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('account erasure and export', () => {
+    afterAll(clearTastings);
     test('a taster\'s row and entries go and the others stay; a host\'s tasting passes on, or goes when no member is left', async () => {
       const { eraseMemberFromTastings, tastingExportRow } = require('../services/tastingErasure');
       const TEMP_HOST = oid();
@@ -712,6 +850,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
   });
 
   describe('deleting', () => {
+    afterAll(clearTastings);
     test('the host deletes a tasting and it is gone for everyone', async () => {
       const id = await newTasting();
       const code = await openLink(id);

@@ -7,9 +7,10 @@ const { siteBaseUrl } = require('../utils/siteUrl');
 const { asMember, loadForHost } = require('../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../services/tastingView');
 const {
-  createTasting, updateTasting, addWines, removeWine, arrangeWines,
+  createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
   startTasting, revealWines, closeTasting, deleteTasting,
 } = require('../services/tastingOps');
+const { vocabulary } = require('../services/tastingVocabulary');
 const {
   inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember, claimGuestSeat,
@@ -56,6 +57,13 @@ router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 // POST /api/tastings/join { code } — a member joins by link.
 router.post('/join', handle((req) => joinAsMember(ctx(req), req.body?.code)));
 
+// GET /api/tastings/vocabulary — the countries, regions and grapes a guess
+// (or a wine's answer) is picked from.
+router.get('/vocabulary', asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.json((await vocabulary()).body);
+}));
+
 // GET /api/tastings/:id[?v=<version>] — the tasting as this member may see
 // it; { unchanged, version } when ?v= is still its version.
 router.get('/:id', asyncHandler(async (req, res) => {
@@ -75,6 +83,9 @@ router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.
 
 // PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
 router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
+
+// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing.
+router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.params.id, req.params.wineId, req.body?.answer)));
 
 // DELETE /api/tastings/:id/wines/:wineId
 router.delete('/:id/wines/:wineId', handle((req) => removeWine(ctx(req), req.params.id, req.params.wineId)));

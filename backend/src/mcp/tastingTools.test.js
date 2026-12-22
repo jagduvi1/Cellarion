@@ -5,7 +5,7 @@
  * update_tasting doing several changes in one call, and the confirms.
  */
 jest.mock('../services/tastingOps', () => ({
-  createTasting: jest.fn(), updateTasting: jest.fn(), addWines: jest.fn(), removeWine: jest.fn(), arrangeWines: jest.fn(),
+  createTasting: jest.fn(), updateTasting: jest.fn(), addWines: jest.fn(), removeWine: jest.fn(), arrangeWines: jest.fn(), setWineAnswer: jest.fn(),
   startTasting: jest.fn(), revealWines: jest.fn(), closeTasting: jest.fn(), deleteTasting: jest.fn(),
 }));
 jest.mock('../services/tastingPeopleOps', () => ({
@@ -43,7 +43,7 @@ const NOT_FOUND = { error: { status: 404, message: 'Tasting not found' } };
 /** A tasting as services/tastingView hands it out; a blind taster's by default. */
 const view = (extra = {}) => ({
   id: T, name: 'Friday flight', date: null, place: '', theme: '', mode: 'blind', keyHolder: 'host', scale: '100', ownScale: false,
-  revealStep: 'end', status: 'running', version: 4, host: { name: 'Hanna' },
+  revealStep: 'end', guessFields: [], currency: null, leaderboard: null, status: 'running', version: 4, host: { name: 'Hanna' },
   me: { tasterId: TASTER_ME, role: 'taster', state: 'joined', guest: false, name: 'Me', scale: '100', holdsKey: false },
   can: { edit: false, score: true, leave: true, reveal: false },
   counts: { wines: 2, flights: 1, tasters: 2, revealed: 1 },
@@ -226,6 +226,60 @@ describe('score_wine and reveal_tasting', () => {
     const res = parse(await tool('reveal_tasting').handler({ tasting_id: T, next: true, confirm: true }, CTX));
     expect(ops.revealWines).toHaveBeenCalledWith(expect.anything(), T, { next: true });
     expect(res.data).toMatchObject({ revealed: ['B'], complete: true, status: 'revealed' });
+  });
+});
+
+describe('the guessing game', () => {
+  const guessing = () => view({
+    guessFields: [{ field: 'grape', points: 10 }, { field: 'vintage', points: 10 }],
+    leaderboard: [{ taster: TASTER_ME, points: 15, of: 20 }, { taster: TASTER_ANNA, points: 0, of: 20 }],
+    glasses: [{
+      ...view().glasses[0],
+      my: { score: 90, scale: '100', note: 'tar', guess: { wine: null, grapes: [{ id: 'g1', name: 'Nebbiolo' }], country: null, region: null, appellation: '', vintage: '2014', producer: '', price: null } },
+      answer: { country: null, region: null, appellation: '', grapes: [{ id: 'g1', name: 'Nebbiolo' }], producer: '', vintage: '2016', price: null, currency: null },
+      scores: [{
+        taster: TASTER_ME, score: 90, scale: '100', note: 'tar',
+        guess: { wine: null, grapes: [{ id: 'g1', name: 'Nebbiolo' }], country: null, region: null, appellation: '', vintage: '2014', producer: '', price: null },
+        points: { points: 15, of: 20, fields: {} },
+      }],
+    }],
+  });
+
+  test('settings carry the fields and their points; a guess goes in by plain names', async () => {
+    ops.createTasting.mockResolvedValue({ tasting: { _id: T }, skipped: [] });
+    views.viewOf.mockResolvedValue(guessing());
+    await tool('create_tasting').handler({ name: 'Guess night', guess_fields: [{ field: 'grape' }, { field: 'vintage', points: 5 }], currency: 'SEK' }, CTX);
+    expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'Guess night', guessFields: [{ field: 'grape' }, { field: 'vintage', points: 5 }], currency: 'SEK' });
+
+    entries.saveEntry.mockResolvedValue({ entry: { letter: 'B', score: null, scale: '100', note: '', guess: { grapes: [{ id: 'g1', name: 'Nebbiolo' }], region: { id: 'r1', name: 'Piedmont' }, vintage: '2016', price: 400 } }, version: 5 });
+    const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'B', guess: { grapes: ['Spanna'], region: 'Piedmont', country: null, vintage: 2016, price: 400, lineup_id: W1 } }, CTX));
+    expect(entries.saveEntry).toHaveBeenCalledWith(expect.anything(), { userId: 'u1' }, T, 'B', {
+      guess: { grapes: ['Spanna'], region: { name: 'Piedmont' }, country: null, vintage: 2016, price: 400, wine: W1 },
+    });
+    expect(res.data.guess).toEqual({ grapes: ['Nebbiolo'], region: 'Piedmont', vintage: '2016', price: 400 });
+    await tool('score_wine').handler({ tasting_id: T, letter: 'B', guess: null }, CTX);
+    expect(entries.saveEntry).toHaveBeenLastCalledWith(expect.anything(), { userId: 'u1' }, T, 'B', { guess: null });
+  });
+
+  test('the host corrects a wine\'s answer through update_tasting', async () => {
+    ops.setWineAnswer.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(guessing());
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, answers: [{ wine_entry_id: W1, region: 'Tuscany', grapes: ['Sangiovese'], price: null }] }, CTX));
+    expect(ops.setWineAnswer).toHaveBeenCalledWith(expect.anything(), T, W1, { grapes: ['Sangiovese'], price: null, region: { name: 'Tuscany' } });
+    expect(res.data.applied).toEqual({ answers_set: 1 });
+  });
+
+  test('get_tasting shows the user their own guess; the results give the answer, each guess its points, and the leaderboard', async () => {
+    views.getView.mockResolvedValue({ view: guessing() });
+    const shown = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data;
+    expect(shown.guess_fields).toEqual([{ field: 'grape', points: 10 }, { field: 'vintage', points: 10 }]);
+    expect(shown.glasses[0].my_guess).toEqual({ grapes: ['Nebbiolo'], vintage: '2014' });
+
+    const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
+    expect(res.data.wines[0].answer).toEqual({ grapes: ['Nebbiolo'], vintage: '2016' });
+    expect(res.data.wines[0].scores[0]).toMatchObject({ guess: { grapes: ['Nebbiolo'], vintage: '2014' }, guess_points: 15, guess_points_of: 20 });
+    expect(res.data.guess_leaderboard).toEqual([{ taster: 'Me', points: 15, of: 20 }, { taster: 'Anna', points: 0, of: 20 }]);
+    expect(res.written_by_others).toEqual(expect.arrayContaining(['wines.scores.guess']));
   });
 });
 

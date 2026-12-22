@@ -31,6 +31,13 @@ const SCALES = Object.freeze(['5', '20', '100']);
 // and tells the tasters what to expect; the reveal itself names its wines.
 const REVEAL_STEPS = Object.freeze(['wine', 'flight', 'end']);
 
+// What a taster may be asked to guess about a glass. Each field the host
+// turns on has its points; services/tastingGuess says how a guess earns
+// them. 'wine' is "which wine of the line-up is in this glass", so it only
+// exists where the tasters know the line-up: a semi-blind tasting.
+const GUESS_FIELDS = Object.freeze(['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price']);
+const GUESS_POINTS = Object.freeze({ standard: 10, max: 100 });
+
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
 const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
@@ -51,6 +58,8 @@ const LIMITS = Object.freeze({
   note: 480,
   guestName: 40,
   labelText: 200,
+  // Grape varieties one guess may name: enough for a blend, too few to list them all.
+  guessGrapes: 3,
 });
 
 // A guest is a person without an account: only a display name and their
@@ -88,5 +97,5 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

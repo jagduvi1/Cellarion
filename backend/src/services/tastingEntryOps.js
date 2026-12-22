@@ -23,6 +23,8 @@ const { createEntry: createJournalEntry, MAX_PAIRINGS } = require('./journalOps'
 const { consumeBottle, updateBottleFields } = require('./bottleOps');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS } = require('../config/tastings');
+const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
+const { vocabulary } = require('./tastingVocabulary');
 const {
   REFUSE, invalid, asMember, loadFor, auditDetail, wineByLetter, wineLine,
 } = require('./tastingShared');
@@ -40,13 +42,14 @@ function scoringRefusal(tasting, wine) {
 }
 
 /**
- * Save the asker's score and note for the glass with this letter. Only the
- * fields sent change: `score` null clears the score, `note` '' the note, and
- * an entry left with neither is removed. Where the host lets each taster
- * score on their own scale, `scale` chooses it (and is remembered).
+ * Save the asker's score, note and guess for the glass with this letter. Only
+ * the fields sent change: `score` null clears the score, `note` '' the note,
+ * `guess` null the guess (a guess is sent whole), and an entry left with
+ * none of them is removed. Where the host lets each taster score on their
+ * own scale, `scale` chooses it (and is remembered).
  * REST PUT /api/tastings/:id/entries/:letter, PUT /api/tasting-guest/:id/
  * entries/:letter and MCP score_wine.
- * → { entry: { letter, score, scale, note, updatedAt } | null, version } | { error }
+ * → { entry: { letter, score, scale, note, guess, updatedAt } | null, version } | { error }
  */
 async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   const loaded = await loadFor(who, id);
@@ -66,10 +69,20 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   } else if (fields.scale !== undefined && fields.scale !== tasting.scale) {
     return invalid(`This tasting is scored on the ${tasting.scale}-point scale.`);
   }
-  if (fields.score === undefined && fields.note === undefined) return invalid('Send a score, a note, or both');
+  if (fields.score === undefined && fields.note === undefined && fields.guess === undefined) return invalid('Send a score, a note or a guess');
 
   const before = entryOf(tasting, me, wine);
-  const next = { score: before?.score ?? null, scale: before?.scale ?? scale, normalized: before?.normalized ?? null, note: before?.note ?? '' };
+  const next = {
+    score: before?.score ?? null, scale: before?.scale ?? scale, normalized: before?.normalized ?? null,
+    note: before?.note ?? '', guess: before?.guess ?? null,
+  };
+  if (fields.guess !== undefined) {
+    const asked = (tasting.guessFields || []).map((f) => f.field);
+    if (!asked.length) return invalid('This tasting has no guessing.');
+    const parsed = parseGuess(fields.guess, await vocabulary(), tasting.wines.map((w) => w._id));
+    if (parsed.error) return invalid(parsed.error);
+    next.guess = parsed.guess && onlyAsked(parsed.guess, asked);
+  }
   if (fields.score !== undefined) {
     if (fields.score === null || fields.score === '') {
       Object.assign(next, { score: null, normalized: null, scale });
@@ -85,8 +98,9 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     if (note.length > LIMITS.note) return invalid(`note too long (max ${LIMITS.note} characters)`);
     next.note = note;
   }
-  const empty = next.score === null && !next.note;
-  if (before && before.score === next.score && before.scale === next.scale && before.note === next.note) {
+  const empty = next.score === null && !next.note && isEmptyGuess(next.guess);
+  if (before && before.score === next.score && before.scale === next.scale && before.note === next.note
+    && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null)) {
     return { entry: entryOut(wine, before), version: tasting.version };
   }
   if (!before && empty) return { entry: null, version: tasting.version };
@@ -101,9 +115,10 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   };
   const mine = { taster: me._id, wine: wine._id };
   const now = new Date();
-  // The others' screens show who has scored what, not the scores: only a
-  // score appearing or going away is a change for them.
-  const bump = (before?.score ?? null) === null ? next.score !== null : next.score === null;
+  // The others' screens show who is done with a glass, not what they
+  // entered: only a first score or guess, or the last one going away, is a
+  // change for them.
+  const bump = isDone(before) !== isDone(next);
   const rememberScale = tasting.ownScale && me.scale !== scale;
   const extra = {
     ...(bump ? { $inc: { version: 1 } } : {}),
@@ -128,7 +143,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
       {
         $set: {
           'entries.$[e].score': next.score, 'entries.$[e].scale': next.scale, 'entries.$[e].normalized': next.normalized,
-          'entries.$[e].note': next.note, 'entries.$[e].updatedAt': now, ...scaleSet,
+          'entries.$[e].note': next.note, 'entries.$[e].guess': next.guess, 'entries.$[e].updatedAt': now, ...scaleSet,
         },
         ...extra,
       },
@@ -153,8 +168,25 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
 }
 
 const entryOut = (wine, entry) => ({
-  letter: wine.letter, score: entry.score, scale: entry.scale, note: entry.note, updatedAt: entry.updatedAt,
+  letter: wine.letter, score: entry.score, scale: entry.scale, note: entry.note, guess: entry.guess || null, updatedAt: entry.updatedAt,
 });
+
+// A guess keeps only what the tasting asks for: a field nobody is asked
+// about is not stored.
+function onlyAsked(guess, asked) {
+  const has = (field) => asked.includes(field);
+  const kept = {
+    wine: has('wine') ? guess.wine : null,
+    grapes: has('grape') ? guess.grapes : [],
+    country: has('country') ? guess.country : null,
+    region: has('region') ? guess.region : null,
+    appellation: has('appellation') ? guess.appellation : '',
+    vintage: has('vintage') ? guess.vintage : '',
+    producer: has('producer') ? guess.producer : '',
+    price: has('price') ? guess.price : null,
+  };
+  return isEmptyGuess(kept) ? null : kept;
+}
 
 /** "92/100", "17.5/20", "4.5/5": a score as a journal line can carry it in any language. */
 const scoreText = (entry) => (entry.score === null ? '' : `${entry.score}/${entry.scale}`);
