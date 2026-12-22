@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { updateSommWineProfile } from '../api/somm';
 import { structureLabels } from '../utils/structureLabels';
-import { AXES, LEVEL_AXES, shownLevel, stepKey, wordOfLevel } from '../utils/profileLevels';
+import { AXES, LEVEL_AXES, shownLevel, stepKey, wordBesideLevel } from '../utils/profileLevels';
 import { DOT } from '../utils/dot';
 
 // Two decimals in the app's language ("0,87" in Bokmål), not the "0.87" toFixed
@@ -72,14 +72,15 @@ function SommWineProfilePanel({ wine, onSaved }) {
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }));
   // One axis of the save. A picker left where it started sends the word as
   // stored, so saving a wine's prose does not mark its structure as assessed
-  // on five steps. One the curator moved sends the step with its word (the
-  // word makes the save a correction of the profile, as picking a word always
-  // was), and one they emptied clears the axis.
+  // on five steps. One the curator moved sends the step with the word beside
+  // it: the stored word where the step fits it, else the word the step reads
+  // as (the word makes the save a correction of the profile, as picking a
+  // word always was). One they emptied clears the axis.
   const structurePatch = (axis) => {
     if (form[axis] === picksOf(profile)[axis]) return { [axis]: profile?.[axis] || null };
     if (!form[axis]) return { [axis]: null };
     const level = Number(form[axis]);
-    return { [axis]: wordOfLevel(axis, level), [AXES[axis].field]: level };
+    return { [axis]: wordBesideLevel(axis, level, profile?.[axis]), [AXES[axis].field]: level };
   };
 
   const isCurator = profile?.source === 'curator';

@@ -47,10 +47,19 @@ test('a wine assessed on five steps reads as its step, where the word alone woul
   expect(structureLabels({ sweetness: 'off-dry', sweetnessLevel: 3 }, t)).toEqual(['[somm.profile.value.mediumdry]']);
 });
 
-test('a level that does not read as the word beside it is ignored: the word stands', () => {
-  expect(structureLabels({ tannin: 'high', tanninLevel: 4, body: 'full', bodyLevel: 9 }, t)).toEqual([
+test('a step two words share reads as that step under either word', () => {
+  expect(structureLabels({ body: 'full', bodyLevel: 4, tannin: 'low', tanninLevel: 2, acidity: 'high', acidityLevel: 4 }, t)).toEqual([
+    '[somm.profile.structure.body.mediumPlus]',
+    '[somm.profile.structure.tannin.mediumMinus]',
+    '[somm.profile.structure.acidity.mediumPlus]',
+  ]);
+});
+
+test('a level that does not fit the word beside it is ignored: the word stands', () => {
+  expect(structureLabels({ tannin: 'high', tanninLevel: 3, body: 'full', bodyLevel: 9, sweetness: 'dry', sweetnessLevel: 2 }, t)).toEqual([
     '[somm.profile.structure.body.full]',
     '[somm.profile.structure.tannin.high]',
+    '[somm.profile.value.dry]',
   ]);
 });
 

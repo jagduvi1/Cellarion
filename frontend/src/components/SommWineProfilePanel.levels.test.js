@@ -1,9 +1,11 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 // The sommelier's structure pickers on five steps: where each starts, and
-// what a save sends. A picker the curator moved is saved as its step with its
-// word; one left where it started sends its word as it is, so saving the
-// prose of a wine does not mark its structure as assessed on five steps.
+// what a save sends. A picker the curator moved is saved as its step with the
+// word beside it (the stored word where the step fits it, else the word the
+// step reads as); one left where it started sends its word as it is, so
+// saving the prose of a wine does not mark its structure as assessed on five
+// steps.
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -61,6 +63,23 @@ test('a picker the curator moved is saved as its step with its word; the others 
   expect(sent()).not.toHaveProperty('sweetnessLevel');
 });
 
+test('a step the stored word covers keeps that word; one it does not cover brings its own', async () => {
+  updateSommWineProfile.mockResolvedValue(answer({ ...PROFILE, bodyLevel: 4, acidityLevel: 2, tannin: 'high', tanninLevel: 5 }));
+  open();
+  fireEvent.change(picker('body'), { target: { value: '4' } }); // full covers medium(+)
+  fireEvent.change(picker('acidity'), { target: { value: '2' } }); // medium covers medium(-)
+  fireEvent.change(picker('tannin'), { target: { value: '5' } }); // medium does not cover high
+  fireEvent.change(picker('sweetness'), { target: { value: '1' } }); // off-dry does not cover dry
+  save();
+  await waitFor(() => expect(updateSommWineProfile).toHaveBeenCalledTimes(1));
+  expect(sent()).toMatchObject({
+    body: 'full', bodyLevel: 4,
+    acidity: 'medium', acidityLevel: 2,
+    tannin: 'high', tanninLevel: 5,
+    sweetness: 'dry', sweetnessLevel: 1,
+  });
+});
+
 test('a picker moved away and back is where it started: no level is sent for it', async () => {
   updateSommWineProfile.mockResolvedValue(answer(PROFILE));
   open();
@@ -107,7 +126,7 @@ test('a wine with no profile sends nothing for an axis left unset', async () => 
 });
 
 test('after a save the pickers follow the stored profile, and a second save sends words again', async () => {
-  updateSommWineProfile.mockResolvedValue(answer({ ...PROFILE, body: 'medium', bodyLevel: 4 }));
+  updateSommWineProfile.mockResolvedValue(answer({ ...PROFILE, body: 'full', bodyLevel: 4 }));
   open();
   fireEvent.change(picker('body'), { target: { value: '4' } });
   save();
@@ -117,6 +136,6 @@ test('after a save the pickers follow the stored profile, and a second save send
   expect(picker('body').value).toBe('4');
   save();
   await waitFor(() => expect(updateSommWineProfile).toHaveBeenCalledTimes(2));
-  expect(sent()).toMatchObject({ body: 'medium' });
+  expect(sent()).toMatchObject({ body: 'full' });
   expect(sent()).not.toHaveProperty('bodyLevel');
 });

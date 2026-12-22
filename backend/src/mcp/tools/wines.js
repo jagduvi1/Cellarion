@@ -134,7 +134,8 @@ registerTool({
     'Full registry record for one wine: producer, region, appellation, classification, grapes, community rating, ' +
     'the AI tasting profile when the wine has been enriched (for signed-in callers with body, tannin, acidity and ' +
     'sweetness as words; where a wine is assessed more closely, bodyLevel, tanninLevel, acidityLevel and ' +
-    'sweetnessLevel place each on five steps, 1 = light, low or dry to 5 = full, high or sweet), and the registry ' +
+    'sweetnessLevel place each on five steps, 1 = light, low or dry to 5 = full, high or sweet; the level is the ' +
+    'closer reading, so a wine called full may sit at 4), and the registry ' +
     'image (url + credit) when one is ' +
     'published — null means the wine has no public picture yet; to see the picture yourself, call get_photo with ' +
     'the wine_id. Vintage-neutral (bottles carry the vintage). For signed-in callers, pending_correction says ' +

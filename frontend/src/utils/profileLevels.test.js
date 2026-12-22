@@ -1,8 +1,10 @@
 import { storedLevel, shownLevel, stepKey, AXES, LEVEL_AXES } from './profileLevels';
 
 describe('storedLevel: the level a wine was assessed at', () => {
-  test('a level beside its word', () => {
+  test('a level beside a word it fits, also at a step two words share', () => {
     expect(storedLevel({ tannin: 'medium', tanninLevel: 4 }, 'tannin')).toBe(4);
+    expect(storedLevel({ tannin: 'high', tanninLevel: 4 }, 'tannin')).toBe(4);
+    expect(storedLevel({ body: 'light', bodyLevel: 2 }, 'body')).toBe(2);
     expect(storedLevel({ sweetness: 'dry', sweetnessLevel: 1 }, 'sweetness')).toBe(1);
   });
 
@@ -14,14 +16,17 @@ describe('storedLevel: the level a wine was assessed at', () => {
     expect(storedLevel(null, 'tannin')).toBeNull();
   });
 
-  test('a level that reads as another word than the one beside it is not shown', () => {
-    expect(storedLevel({ tannin: 'high', tanninLevel: 4 }, 'tannin')).toBeNull();
+  test('a level that does not fit the word beside it is not shown', () => {
+    expect(storedLevel({ tannin: 'high', tanninLevel: 3 }, 'tannin')).toBeNull();
+    expect(storedLevel({ body: 'light', bodyLevel: 4 }, 'body')).toBeNull();
+    expect(storedLevel({ sweetness: 'dry', sweetnessLevel: 2 }, 'sweetness')).toBeNull();
   });
 });
 
 describe('shownLevel: the step an axis shows', () => {
   test('the stored level first', () => {
     expect(shownLevel({ body: 'medium', bodyLevel: 2 }, 'body')).toBe(2);
+    expect(shownLevel({ body: 'full', bodyLevel: 4 }, 'body')).toBe(4);
   });
 
   test('else the step named like the word: medium 3, off-dry 2, full, high and sweet 5', () => {

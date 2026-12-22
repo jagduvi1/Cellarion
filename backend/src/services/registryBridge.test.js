@@ -187,15 +187,16 @@ describe('adoptWine', () => {
   });
 
   // The structure on five steps (config/profileLevels) travels beside the words.
-  test('the registry\'s levels are copied where each reads as the word beside it, and no other', async () => {
+  test('the registry\'s levels are copied where each fits the word beside it, and no other', async () => {
     const english = registryWine().profile; // body full, tannin high, acidity medium, sweetness dry
     client.fetchWine.mockResolvedValue(registryWine({
-      profile: { ...english, bodyLevel: 5, tanninLevel: 4, acidityLevel: 2, sweetnessLevel: 9 },
+      profile: { ...english, bodyLevel: 4, tanninLevel: 3, acidityLevel: 2, sweetnessLevel: 9 },
     }));
     await bridge.adoptWine(RID, USER);
     const { aiProfile } = WineDefinition.mock.calls[0][0];
-    expect(aiProfile).toMatchObject({ body: 'full', bodyLevel: 5, acidity: 'medium', acidityLevel: 2 });
-    expect(aiProfile).not.toHaveProperty('tanninLevel'); // 4 reads as medium, the word is high
+    // medium+ stands beside "full": the step the two words share.
+    expect(aiProfile).toMatchObject({ body: 'full', bodyLevel: 4, acidity: 'medium', acidityLevel: 2 });
+    expect(aiProfile).not.toHaveProperty('tanninLevel'); // 3 is medium, the word is high
     expect(aiProfile).not.toHaveProperty('sweetnessLevel'); // off the scale
   });
 

@@ -33,7 +33,8 @@ router.get('/schema', requireSommOrAdmin, (req, res) => {
   res.json({
     enums: PROFILE_ENUMS,
     // The same structure on five steps (config/profileLevels): for each axis
-    // its level field, the name of each step and the word each reads as.
+    // its level field, the name of each step, the word each reads as and the
+    // steps each word covers.
     levels: { min: LEVEL_MIN, max: LEVEL_MAX, axes: AXES },
     lists: LIST_FIELDS,
     editableFields: EDITABLE_FIELDS,
@@ -66,10 +67,11 @@ router.get('/schema', requireSommOrAdmin, (req, res) => {
  * profile's provenance; grape names resolve against the taxonomy match-only.
  *
  * bodyLevel, tanninLevel, acidityLevel and sweetnessLevel place the structure
- * on five steps (config/profileLevels). A level sets its word; a word sent
- * with it must be that word. A level that changes the stored word is a
- * correction like the word itself; one that reads as the stored word only
- * refines it and leaves the provenance alone.
+ * on five steps (config/profileLevels). A level keeps a stored word it fits
+ * and otherwise sets the word its step reads as; a word sent with it must be
+ * one it fits. A level that changes the stored word is a correction like the
+ * word itself; one that fits the stored word only refines it and leaves the
+ * provenance alone.
  */
 router.put('/:wineId', requireSommOrAdmin, async (req, res) => {
   try {

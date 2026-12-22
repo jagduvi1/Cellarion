@@ -24,7 +24,7 @@ const { stripMarkdown } = require('../utils/stripMarkdown');
 const { WINE_COLOURS, stateColour } = require('../utils/wineColour');
 const { proseSignature, dropLocalizedIfProseChanged } = require('../utils/profileLanguage');
 const {
-  LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, LEVEL_FIELDS, levelField, isLevel, wordOfLevel, stepName,
+  LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, LEVEL_FIELDS, levelField, isLevel, levelFitsWord, wordsOfLevel, wordBesideLevel, stepName,
 } = require('../config/profileLevels');
 
 // Mirrors the value sets the enrichment prompt is told to emit
@@ -70,7 +70,7 @@ const EDITABLE_FIELDS = [
 
 // The fields that say what the wine tastes like in words: writing one is a
 // verdict on the profile (see applyProfilePatch). The serving trait is not,
-// and neither is a 1–5 level that reads as the word already stored: it only
+// and neither is a 1–5 level that fits the word already stored: it only
 // places the wine more closely on that word's scale. A level that changes
 // the word is a verdict like the word itself (patchIsVerdict).
 const VERDICT_FIELDS = EDITABLE_FIELDS.filter((f) => !SERVING_TRAIT_FIELDS.includes(f) && !LEVEL_FIELDS.includes(f));
@@ -236,16 +236,16 @@ function validateProfilePatch(patch) {
     return { ok: false, error: `${lo} must not be above ${hi}` };
   }
 
-  // A level sets its word (applyProfilePatch), so a word sent with it must be
-  // that word: the two are one statement, never two that disagree.
+  // A level and its word are one statement, never two that disagree: a word
+  // sent with a level must be one the level fits (config/profileLevels).
   for (const axis of LEVEL_AXES) {
     const field = levelField(axis);
     if (!isLevel(clean[field]) || !(axis in clean)) continue;
-    const word = wordOfLevel(axis, clean[field]);
-    if (clean[axis] !== word) {
+    if (!levelFitsWord(axis, clean[field], clean[axis])) {
+      const words = wordsOfLevel(axis, clean[field]).map((word) => `"${word}"`).join(' or ');
       return {
         ok: false,
-        error: `${field} ${clean[field]} is "${stepName(axis, clean[field])}", which reads as ${axis} "${word}": leave ${axis} out, or send "${word}"`,
+        error: `${field} ${clean[field]} is "${stepName(axis, clean[field])}", which goes with ${axis} ${words}: leave ${axis} out, or send ${words}`,
       };
     }
   }
@@ -253,12 +253,17 @@ function validateProfilePatch(patch) {
   return { ok: true, clean };
 }
 
-/** The axes whose word a patch's level changes on this wine, also from no word: ['tannin']. */
+/**
+ * The axes whose word a patch's level changes on this wine, also from no
+ * word: ['tannin']. A level the stored word fits changes nothing.
+ */
 function wordsChangedByLevel(wine, clean) {
   const ap = wine.aiProfile || {};
   return LEVEL_AXES.filter((axis) => {
     const level = clean[levelField(axis)];
-    return isLevel(level) && wordOfLevel(axis, level) !== (ap[axis] ?? null);
+    if (!isLevel(level)) return false;
+    const after = axis in clean ? clean[axis] : wordBesideLevel(axis, level, ap[axis]);
+    return after !== (ap[axis] ?? null);
   });
 }
 
@@ -266,7 +271,7 @@ function wordsChangedByLevel(wine, clean) {
  * Whether a validated patch says something about what the wine tastes like:
  * it writes a word, the flavours, the pairings or the prose (a clear counts),
  * or a level that changes its axis's word. Such a write is a curation
- * (applyProfilePatch stamps it); levels that read as the words already stored
+ * (applyProfilePatch stamps it); levels that fit the words already stored
  * and the serving trait are not. Ask BEFORE applying the patch: it compares
  * with the wine as stored.
  * Callers: applyProfilePatch, and MCP set_wine_profile for what it reports.
@@ -366,8 +371,8 @@ function snapshotProfile(wine) {
  *
  * Provenance (the part that controls enrichment):
  *   - A 1–5 level counts by what it does to its word: one that changes the
- *     word (also from none) is a set like the word itself; one that reads as
- *     the stored word is no verdict at all, like the serving trait.
+ *     word (also from none) is a set like the word itself; one that fits the
+ *     stored word is no verdict at all, like the serving trait.
  *   - A write that SETS at least one profile value is a curation — it stamps
  *     source='curator' + verifiedBy/At, which permanently exempts the wine
  *     from enrichmentJob, and profileReviewedAt, which clears it from the
@@ -392,16 +397,17 @@ function applyProfilePatch(wine, clean, userId, { now = new Date() } = {}) {
   for (const [field, value] of profileEntries) {
     wine.aiProfile[field] = value;
   }
-  // The word is the level read coarsely (config/profileLevels): a level
-  // written sets its word, and a word written without a level drops a stored
-  // level that reads as another word.
+  // A level and a word that do not fit are never stored together
+  // (config/profileLevels): a level written keeps the word beside it where it
+  // fits that word and otherwise sets the word its step reads as, and a word
+  // written without a level drops a stored level that does not fit it.
   for (const axis of LEVEL_AXES) {
     const field = levelField(axis);
     if (isLevel(clean[field])) {
-      wine.aiProfile[axis] = wordOfLevel(axis, clean[field]);
+      wine.aiProfile[axis] = wordBesideLevel(axis, clean[field], wine.aiProfile[axis]);
     } else if (clean[axis] !== undefined && clean[field] === undefined) {
       const stored = wine.aiProfile[field];
-      if (isLevel(stored) && wordOfLevel(axis, stored) !== clean[axis]) wine.aiProfile[field] = null;
+      if (isLevel(stored) && !levelFitsWord(axis, stored, clean[axis])) wine.aiProfile[field] = null;
     }
   }
   // A curator write keeps generatedAt, so a translated copy of the old prose
@@ -413,8 +419,8 @@ function applyProfilePatch(wine, clean, userId, { now = new Date() } = {}) {
   if (clean.colour !== undefined) stateColour(wine, clean.colour);
   if (clean.grapes !== undefined) wine.grapes = clean.grapes;
 
-  // The serving trait says how the wine is served, and a level that reads as
-  // the stored word where on that word's scale the wine sits, not whether the
+  // The serving trait says how the wine is served, and a level that fits the
+  // stored word where on that word's scale the wine sits, not whether the
   // tasting profile is right: written on their own they must not stamp the
   // profile curator-verified, end a hold or freeze regeneration. Only the
   // descriptors below carry that meaning, and a level that changed its word,

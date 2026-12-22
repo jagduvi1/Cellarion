@@ -9,7 +9,7 @@
  * cannot be right in both.
  *
  * A wine assessed on five steps (utils/profileLevels) reads as its step:
- * "medium(+) tannin" where the word alone would say "medium".
+ * "medium(+) tannin" where the word alone would say "medium" or "high".
  *
  * A value outside the known scale (a hand-edited record) reads as the English
  * phrase the pages built before, so nothing goes blank.
