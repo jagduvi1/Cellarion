@@ -34,7 +34,7 @@ export const setTastingWineAnswer = (apiFetch, id, wineId, answer) =>
   apiFetch(`/api/tastings/${id}/wines/${wineId}`, json('PATCH', { answer }));
 
 /** The countries, regions and grapes a guess is picked from. */
-export const getTastingVocabulary = (apiFetch) => apiFetch('/api/tastings/vocabulary');
+export const getTastingVocabulary = (apiFetch, { signal } = {}) => apiFetch('/api/tastings/vocabulary', { signal });
 
 export const removeTastingWine = (apiFetch, id, wineId) => apiFetch(`/api/tastings/${id}/wines/${wineId}`, { method: 'DELETE' });
 
@@ -46,7 +46,7 @@ export const setTastingHelper = (apiFetch, id, tasterId) => apiFetch(`/api/tasti
 
 export const removeTaster = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/tasters/${tasterId}`, { method: 'DELETE' });
 
-export const leaveTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/me`, { method: 'DELETE' });
+export const leaveTasting = (apiFetch, id, { signal } = {}) => apiFetch(`/api/tastings/${id}/me`, { method: 'DELETE', signal });
 
 export const setTastingJoinLink = (apiFetch, id, { open, reset = false }) =>
   apiFetch(`/api/tastings/${id}/join-link`, json('PUT', { open, reset }));
@@ -66,8 +66,12 @@ export const revealTasting = (apiFetch, id, what) => apiFetch(`/api/tastings/${i
 
 export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/close`, { method: 'POST' });
 
-export const saveTastingEntry = (apiFetch, id, letter, fields) =>
-  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}`, json('PUT', fields));
+/**
+ * Only the fields sent change: { score?, scale?, note?, guess? }. `options` are
+ * the request's own: `signal`, and `keepalive` for a send on the way out of the page.
+ */
+export const saveTastingEntry = (apiFetch, id, letter, fields, options = {}) =>
+  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}`, { ...json('PUT', fields), ...options });
 
 export const answerTastingNotes = (apiFetch, id, save) => apiFetch(`/api/tastings/${id}/notes`, json('POST', { save }));
 
@@ -89,9 +93,9 @@ export const joinTastingAsGuest = (code, name) => guestFetch('/join', json('POST
 
 export const getGuestTasting = (guestKey, id, { version, signal } = {}) => guestFetch(`/${id}${since(version)}`, { guestKey, signal });
 
-export const saveGuestEntry = (guestKey, id, letter, fields) =>
-  guestFetch(`/${id}/entries/${encodeURIComponent(letter)}`, { guestKey, ...json('PUT', fields) });
+export const saveGuestEntry = (guestKey, id, letter, fields, options = {}) =>
+  guestFetch(`/${id}/entries/${encodeURIComponent(letter)}`, { guestKey, ...json('PUT', fields), ...options });
 
-export const getGuestVocabulary = (guestKey, id) => guestFetch(`/${id}/vocabulary`, { guestKey });
+export const getGuestVocabulary = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/vocabulary`, { guestKey, signal });
 
-export const leaveTastingAsGuest = (guestKey, id) => guestFetch(`/${id}/me`, { guestKey, method: 'DELETE' });
+export const leaveTastingAsGuest = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/me`, { guestKey, method: 'DELETE', signal });

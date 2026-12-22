@@ -68,7 +68,9 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
 export default function HostPanel({ tasting, act, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
-  const [reveal, setReveal] = useState(null);
+  // Which reveal the host is being asked to confirm, by its key: what it
+  // would reveal and who has not scored are read from the tasting as it is now.
+  const [asking, setAsking] = useState(null);
   const [closing, setClosing] = useState(false);
   const glasses = tasting.glasses || [];
   const hidden = glasses.filter((g) => !g.revealed);
@@ -91,6 +93,7 @@ export default function HostPanel({ tasting, act, vocabulary }) {
   // The step the host chose when setting up leads; the others stay within reach.
   const main = options.find((o) => o.key === tasting.revealStep) || options[options.length - 1];
   const others = options.filter((o) => o !== main);
+  const reveal = (tasting.can.reveal && options.find((o) => o.key === asking)) || null;
 
   const stillToScore = (list) => list
     .map((g) => ({ letter: g.letter, names: waitingFor(g) }))
@@ -119,10 +122,10 @@ export default function HostPanel({ tasting, act, vocabulary }) {
               })}
             </ul>
           )}
-          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => setReveal(main)}>{main.label}</button>}
+          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => setAsking(main.key)}>{main.label}</button>}
           {others.length > 0 && (
             <div className="tasting-reveal-others">
-              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => setReveal(o)}>{o.label}</button>)}
+              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => setAsking(o.key)}>{o.label}</button>)}
             </div>
           )}
           <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and everyone\'s scores, and locks those scores.')}</p>
@@ -168,8 +171,8 @@ export default function HostPanel({ tasting, act, vocabulary }) {
           )}
           confirmLabel={t('tastings.reveal.yes', 'Reveal')}
           confirmClass="btn btn-primary btn-small"
-          onConfirm={async () => { await act(revealTasting(apiFetch, tasting.id, reveal.what)); setReveal(null); }}
-          onCancel={() => setReveal(null)}
+          onConfirm={async () => { await act(revealTasting(apiFetch, tasting.id, reveal.what)); setAsking(null); }}
+          onCancel={() => setAsking(null)}
         />
       )}
       {closing && (

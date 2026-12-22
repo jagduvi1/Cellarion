@@ -21,7 +21,9 @@ export const GUESS_POINTS = { standard: 10, max: 100 };
 
 // The steps a score moves in when it is dragged or nudged. Finer values can
 // still be typed where the scale has them (utils/ratingUtils SCALE_META).
-export const SCORE_STEP = { 100: 1, 20: 0.5, 5: 0.25 };
+// Stars move in tenths, as everywhere else in the app, so the score shown is
+// the score stored.
+export const SCORE_STEP = { 100: 1, 20: 0.5, 5: 0.1 };
 
 /** What a mode is called and what it means for the people at the table. */
 export function modeText(t, mode) {

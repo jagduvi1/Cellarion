@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Check, CloudOff, Lock } from 'lucide-react';
@@ -15,29 +15,39 @@ const SWIPE_PX = 60;
  * writes a line if they want, and swipes on. What they enter is kept on the
  * phone first (hooks/useTastingEntries), so the page never waits for the
  * network. A revealed glass shows its wine and is locked.
+ *
+ * The glass on screen is followed by its letter, and everything typed for it
+ * belongs to it: the fields start afresh with each glass, and one still
+ * being typed in is finished for its own glass before the next is shown.
  */
 export default function TastingTable({ tasting, entries, vocabulary, onShowResults }) {
   const { t } = useTranslation();
   const glasses = tasting.glasses || [];
   // Open on the first glass still to do, not on glass A every time.
-  const firstOpen = useMemo(() => {
-    const at = glasses.findIndex((g) => !g.revealed && !(g.my && g.my.score !== null));
-    return at === -1 ? 0 : at;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- where to open is decided once
-  const [index, setIndex] = useState(firstOpen);
+  const [where, setWhere] = useState(() => {
+    const open = glasses.findIndex((g) => !g.revealed && !(g.my && g.my.score !== null));
+    const index = open === -1 ? 0 : open;
+    return { letter: glasses[index] ? glasses[index].letter : null, index };
+  });
   const touch = useRef(null);
-  const at = Math.min(index, Math.max(0, glasses.length - 1));
+  const table = useRef(null);
+  // A wine taken out ahead of this one moves its place, not the taster; one
+  // taken out from under them leaves them on the glass that took its place.
+  const found = glasses.findIndex((g) => g.letter === where.letter);
+  const at = found !== -1 ? found : Math.min(where.index, Math.max(0, glasses.length - 1));
   const glass = glasses[at];
-
-  // A glass taken out of the flight (the host removed a late wine) can leave the index past the end.
-  useEffect(() => { if (index !== at) setIndex(at); }, [index, at]);
+  if (glass && (glass.letter !== where.letter || at !== where.index)) setWhere({ letter: glass.letter, index: at });
 
   if (!glass) return <p className="empty-state">{t('tastings.table.noWines', 'No wines in this tasting yet.')}</p>;
 
   const go = (to) => {
     if (to < 0 || to >= glasses.length || to === at) return;
+    // A field still being typed in belongs to the glass on screen: leaving
+    // it hands its text to that glass before the next one is shown.
+    const typingIn = document.activeElement;
+    if (typingIn && table.current && table.current.contains(typingIn) && typingIn.matches('input, textarea')) typingIn.blur();
     entries.flush();
-    setIndex(to);
+    setWhere({ letter: glasses[to].letter, index: to });
   };
   const onTouchStart = (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
   const onTouchEnd = (e) => {
@@ -59,7 +69,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const asked = tasting.guessFields.map((f) => f.field);
 
   return (
-    <section className="tasting-table" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} aria-live="polite">
+    <section className="tasting-table" ref={table} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="tasting-glass-nav">
         <button type="button" className="tasting-glass-step" onClick={() => go(at - 1)} disabled={at === 0} aria-label={t('tastings.table.previous', 'Previous wine')}>
           <Icon icon={ChevronLeft} size={22} />
@@ -98,7 +108,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
           <button type="button" className="btn btn-secondary" onClick={onShowResults}>{t('tastings.table.seeResults', 'See the results')}</button>
         </div>
       ) : canScore ? (
-        <div className="tasting-glass-entry">
+        <div className="tasting-glass-entry" key={glass.letter}>
           {tasting.ownScale && (
             <label className="tasting-scale-pick">
               <span>{t('tastings.table.yourScale', 'Your scale')}</span>
@@ -153,6 +163,12 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
         {glasses.map((g, i) => {
           const scored = entries.entryOf(g.letter).score !== null;
           const kind = g.revealed ? 'revealed' : scored ? 'scored' : 'open';
+          // The state is in the name, not in the colour alone.
+          const name = g.revealed
+            ? t('tastings.table.wineRevealed', { letter: g.letter, defaultValue: 'Wine {{letter}}, revealed' })
+            : scored
+              ? t('tastings.table.wineScored', { letter: g.letter, defaultValue: 'Wine {{letter}}, scored' })
+              : t('tastings.table.wine', { letter: g.letter, defaultValue: 'Wine {{letter}}' });
           return (
             <li key={g.letter}>
               <button
@@ -160,7 +176,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
                 className={`tasting-dot tasting-dot--${kind}${i === at ? ' tasting-dot--current' : ''}`}
                 onClick={() => go(i)}
                 aria-current={i === at ? 'true' : undefined}
-                aria-label={t('tastings.table.wine', { letter: g.letter, defaultValue: 'Wine {{letter}}' })}
+                aria-label={name}
               >
                 {g.letter}
               </button>

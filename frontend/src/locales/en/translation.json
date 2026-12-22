@@ -7487,7 +7487,7 @@
       "haveAccount": "Have a Cellarion account?",
       "join": "Join the tasting",
       "name": "Your name, as the others will see it",
-      "privacy": "No account needed. Your name, scores and notes are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
+      "privacy": "No account needed. Your score and note for a wine are shown to everyone in the tasting when the host reveals it. Your name, scores and notes are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
       "privacyLink": "Privacy Policy",
       "signIn": "Sign in to join with it"
     },
@@ -7525,8 +7525,8 @@
       "modeBlind": "A blind tasting: you see only letters until the host reveals the wines.",
       "modeOpen": "An open tasting: you see which wine is in each glass.",
       "modeSemi": "A semi-blind tasting: you know which wines are poured, not which glass is which.",
-      "ownScale": "Score on the scale you are used to.",
-      "scale": "Scored on: {{scale}}.",
+      "ownScale": "Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.",
+      "scale": "Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.",
       "waiting": "The host has not started yet. This page updates by itself when they do."
     },
     "mode": {
@@ -7569,6 +7569,7 @@
       "title": "People"
     },
     "refused": "Wine {{letters}} was revealed before your score for it arrived, so it was not counted.",
+    "refusedGone": "Wine {{letters}} was taken out of the tasting, so what you entered for it was not kept.",
     "refusedInvalid": "What you entered for wine {{letters}} was not accepted. Enter it again.",
     "results": {
       "above": "{{n}} above the group",
@@ -7662,6 +7663,8 @@
       "saved": "Saved",
       "seeResults": "See the results",
       "wine": "Wine {{letter}}",
+      "wineRevealed": "Wine {{letter}}, revealed",
+      "wineScored": "Wine {{letter}}, scored",
       "yourScale": "Your scale"
     },
     "title": "Tastings",

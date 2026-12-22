@@ -61,8 +61,47 @@ export function tastingView(over = {}) {
   };
 }
 
+const NO_ANSWER = { country: null, region: null, appellation: '', grapes: [], producer: '', vintage: '', price: null, currency: null };
+const flightRow = (id, bag, producer, name, vintage) => ({
+  id, bag, flight: 1, wine: { name, producer, vintage }, hasBottle: false, letter: null, revealed: false,
+  answer: { ...NO_ANSWER, producer, vintage },
+});
+
+/** A planned tasting seen by its host: three wines in the flight, nobody invited by link yet. */
+export function plannedHostView(over = {}) {
+  return tastingView({
+    status: 'planned',
+    me: { tasterId: 't-host', role: 'host', state: 'joined', guest: false, name: 'Hanna', scale: '100', holdsKey: false },
+    can: { edit: true, arrange: true, addWines: true, invite: true, start: true, reveal: false, close: true, delete: true, score: false, respond: false, leave: false },
+    tasters: TASTERS.map((taster) => ({ ...taster, me: taster.id === 't-host' })),
+    counts: { wines: 3, flights: 1, tasters: 3, revealed: 0 },
+    flight: [
+      flightRow('w-a', 1, 'Brovia', 'Barolo Cannubi', '2016'),
+      flightRow('w-b', 2, 'Dauvissat', 'Chablis Les Clos', '2020'),
+      flightRow('w-c', 3, 'Tondonia', 'Rioja', '2011'),
+    ],
+    glasses: null,
+    join: { open: false, code: null },
+    ...over,
+  });
+}
+
 /** A Response stand-in. */
 export const answer = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, headers: { get: () => null }, json: async () => body });
+
+/** A promise a test settles when it chooses to: a request still on its way. */
+export function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
+/** The storage of a browser that blocks site data: every call throws. */
+export function blockedStorage() {
+  const refuse = () => { throw new DOMException('The operation is insecure.', 'SecurityError'); };
+  return { getItem: refuse, setItem: refuse, removeItem: refuse, clear: refuse };
+}
 
 export function memoryStorage() {
   const map = new Map();

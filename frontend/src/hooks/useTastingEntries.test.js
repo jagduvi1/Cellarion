@@ -1,21 +1,25 @@
 import { renderHook, act } from '@testing-library/react';
-import { tastingView, answer, memoryStorage } from '../components/tastings/__fixtures__/tasting';
+import { tastingView, answer, memoryStorage, blockedStorage, deferred } from '../components/tastings/__fixtures__/tasting';
 
 // A taster's entries, local first: what is entered is on the phone before it
 // is on the server, survives a reload and a dead connection, and is dropped
 // (and named) only when the server refuses it for good.
 
 const { default: useTastingEntries } = await import('./useTastingEntries');
-const { readDrafts } = await import('../utils/tastingStore');
+const { readDrafts, writeDrafts } = await import('../utils/tastingStore');
 
 let saveEntry;
 let onSaved;
-const setup = (tasting = tastingView()) => renderHook(
-  ({ view }) => useTastingEntries({ session: { saveEntry }, tasting: view, onSaved }),
+const setup = (tasting = tastingView(), session = {}) => renderHook(
+  ({ view }) => useTastingEntries({ session: { guest: false, ...session, saveEntry }, tasting: view, onSaved }),
   { initialProps: { view: tasting } },
 );
 const stored = () => readDrafts('tasting1', 't-me');
 const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+// The tasting with the taster's own entry for one glass replaced: what the page shows once the server stored it.
+const withMy = (view, letter, my, over = {}) => ({ ...view, ...over, glasses: view.glasses.map((g) => (g.letter === letter ? { ...g, my } : g)) });
+const withGlass = (view, letter, change) => ({ ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.letter === letter ? { ...g, ...change } : g)) });
+const GUESS = { wine: null, grapes: [], country: null, region: null, appellation: '', vintage: '', producer: '', price: null };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -41,8 +45,9 @@ test('an edit is on the phone at once, and on the server a moment after the tast
   const { result } = setup();
   act(() => { result.current.edit('C', { score: 90 }); });
   expect(result.current.entryOf('C').score).toBe(90);
-  expect(result.current.stateOf('C')).toBe('waiting');
-  expect(stored().C).toMatchObject({ score: 90, note: '' });
+  // On its way, not "kept for want of a connection": that is said only after a send failed.
+  expect(result.current.stateOf('C')).toBe('saving');
+  expect(stored().C).toMatchObject({ score: 90 });
   expect(saveEntry).not.toHaveBeenCalled();
 
   act(() => { result.current.edit('C', { note: 'bright' }); });
@@ -60,13 +65,12 @@ test('with no connection the score is kept, shown as kept, and sent when the con
   await tick(900);
   expect(saveEntry).toHaveBeenCalledTimes(1);
   expect(result.current.stateOf('C')).toBe('waiting');
-  expect(result.current.unsent).toBe(1);
   expect(stored().C.score).toBe(91);
 
   await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
   expect(saveEntry).toHaveBeenCalledTimes(2);
   expect(stored()).toEqual({});
-  expect(result.current.unsent).toBe(0);
+  expect(result.current.stateOf('C')).not.toBe('waiting');
 });
 
 test('a score left unsent is still there after the page was closed and opened again', async () => {
@@ -118,7 +122,7 @@ test('a change made while the last one was on its way goes out too', async () =>
   await act(async () => { release(); await vi.advanceTimersByTimeAsync(0); });
   expect(stored().C.score).toBe(82);
   await tick(900);
-  expect(saveEntry).toHaveBeenLastCalledWith('tasting1', 'C', { score: 82, note: '' });
+  expect(saveEntry).toHaveBeenLastCalledWith('tasting1', 'C', { score: 82 });
   expect(stored()).toEqual({});
 });
 
@@ -128,7 +132,7 @@ test('where each taster chooses a scale, the scale travels with the score', asyn
   act(() => { result.current.edit('C', { scale: '5', score: null }); });
   act(() => { result.current.edit('C', { score: 4.5 }); });
   await tick(900);
-  expect(saveEntry).toHaveBeenLastCalledWith('tasting1', 'C', { score: 4.5, note: '', scale: '5' });
+  expect(saveEntry).toHaveBeenLastCalledWith('tasting1', 'C', { score: 4.5, scale: '5' });
 });
 
 test('a draft whose wine the host revealed meanwhile has nothing left to send', async () => {
@@ -138,5 +142,277 @@ test('a draft whose wine the host revealed meanwhile has nothing left to send', 
   act(() => { result.current.edit('C', { score: 90 }); });
   const revealed = { ...view, version: 6, glasses: view.glasses.map((g) => (g.letter === 'C' ? { ...g, revealed: true } : g)) };
   rerender({ view: revealed });
+  expect(stored()).toEqual({});
+});
+
+describe('what a taster types is never replaced under their hands', () => {
+  test('a note the server trimmed keeps showing as it was typed, trailing space included', async () => {
+    saveEntry = vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, scale: '100', note: fields.note.trim(), guess: null }, version: 5 }));
+    const view = tastingView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { note: 'Great nose. ' }); });
+    await tick(900);
+    const saved = onSaved.mock.calls[0][1];
+    expect(saved.note).toBe('Great nose.');
+    // The page puts what the server stored into the tasting, and the next poll brings it again.
+    rerender({ view: withMy(view, 'C', saved) });
+    expect(result.current.entryOf('C').note).toBe('Great nose. ');
+    rerender({ view: withMy(view, 'C', { ...saved }, { version: 6 }) });
+    expect(result.current.entryOf('C').note).toBe('Great nose. ');
+    // A change to something else on the glass leaves the note as typed.
+    act(() => { result.current.edit('C', { score: 90 }); });
+    expect(result.current.entryOf('C').note).toBe('Great nose. ');
+  });
+
+  test('a note the server truly holds otherwise is shown as the server has it', async () => {
+    saveEntry = vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, scale: '100', note: fields.note.trim(), guess: null }, version: 5 }));
+    const view = tastingView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { note: 'Great nose. ' }); });
+    await tick(900);
+    rerender({ view: withMy(view, 'C', { score: null, scale: '100', note: 'Closed at first' }, { version: 6 }) });
+    expect(result.current.entryOf('C').note).toBe('Closed at first');
+  });
+
+  test('the text of a guess is kept as typed the same way', async () => {
+    const view = tastingView({ guessFields: [{ field: 'appellation', points: 10 }, { field: 'producer', points: 10 }] });
+    saveEntry = vi.fn(async (id, letter, fields) => answer({
+      entry: { letter, score: null, scale: '100', note: '', guess: { ...fields.guess, appellation: fields.guess.appellation.trim(), producer: fields.guess.producer.trim() } },
+      version: 5,
+    }));
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { guess: { ...GUESS, appellation: 'Côte ' } }); });
+    await tick(900);
+    const saved = onSaved.mock.calls[0][1];
+    expect(saved.guess.appellation).toBe('Côte');
+    rerender({ view: withMy(view, 'C', saved) });
+    expect(result.current.entryOf('C').guess.appellation).toBe('Côte ');
+  });
+
+  test('a poll that finds the server holding the same text, trimmed, has nothing left to send and changes nothing on screen', async () => {
+    const view = withMy(tastingView(), 'C', { score: null, scale: '100', note: 'Great nose.' });
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { note: 'Great nose. ' }); });
+    rerender({ view: { ...view, version: 6 } });
+    expect(result.current.entryOf('C').note).toBe('Great nose. ');
+    expect(stored()).toEqual({});
+    await tick(900);
+    expect(saveEntry).not.toHaveBeenCalled();
+  });
+});
+
+test('a draft sends only what the taster changed, so a screen that is behind writes no old score back', async () => {
+  // This screen still shows 87 for B: the taster corrected it on another one, which this one has not heard of.
+  const { result } = setup();
+  act(() => { result.current.edit('B', { note: 'Lifted' }); });
+  expect(result.current.entryOf('B')).toMatchObject({ score: 87, note: 'Lifted' });
+  expect(stored().B).not.toHaveProperty('score');
+  await tick(900);
+  expect(saveEntry).toHaveBeenCalledTimes(1);
+  expect(saveEntry).toHaveBeenCalledWith('tasting1', 'B', { note: 'Lifted' });
+});
+
+describe('where each taster chooses their scale', () => {
+  const ownScales = () => tastingView({
+    ownScale: true,
+    glasses: [...tastingView().glasses, { letter: 'D', flight: 1, revealed: false, wine: null, my: null }],
+  });
+
+  test('a scale picked sticks at once: it is sent alone, a poll does not take it back, and every unscored glass shows it', async () => {
+    // The server remembers a scale sent with no score; no entry comes back.
+    saveEntry = vi.fn(async () => answer({ entry: null, version: 6 }));
+    const view = ownScales();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { scale: '20', score: null }); });
+    // A poll brings the tasting again before the scale has been sent.
+    rerender({ view: { ...view, tasters: [...view.tasters] } });
+    expect(result.current.entryOf('C').scale).toBe('20');
+    expect(stored().C).toMatchObject({ scale: '20', score: null });
+
+    await tick(900);
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    expect(saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: null, scale: '20' });
+    expect(stored()).toEqual({});
+    // The tasting on screen still says 100 until the next poll; the taster's choice shows already.
+    expect(result.current.entryOf('C').scale).toBe('20');
+    expect(result.current.entryOf('D').scale).toBe('20');
+    // A score given earlier stays on the scale it was given on.
+    expect(result.current.entryOf('B')).toMatchObject({ score: 87, scale: '100' });
+
+    rerender({ view: { ...view, version: 6, me: { ...view.me, scale: '20' } } });
+    expect(result.current.entryOf('D').scale).toBe('20');
+  });
+
+  test('a score is sent with the scale the glass shows', async () => {
+    saveEntry = vi.fn(async () => answer({ entry: null, version: 6 }));
+    const view = ownScales();
+    const { result } = setup(view);
+    act(() => { result.current.edit('C', { scale: '20', score: null }); });
+    await tick(900);
+    saveEntry.mockImplementation(async (id, letter, fields) => answer({ entry: { letter, note: '', guess: null, ...fields }, version: 7 }));
+    act(() => { result.current.edit('D', { score: 16.5 }); });
+    await tick(900);
+    expect(saveEntry).toHaveBeenLastCalledWith('tasting1', 'D', { score: 16.5, scale: '20' });
+  });
+
+  test('where the host set one scale, no scale is sent', async () => {
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 90 }); });
+    await tick(900);
+    expect(saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 90 });
+  });
+});
+
+describe('a score that did not get there is named, never dropped silently', () => {
+  test('a kept score whose wine was revealed before it could be sent', async () => {
+    saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+    const view = tastingView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { score: 90 }); });
+    await tick(900);
+    expect(result.current.stateOf('C')).toBe('waiting');
+    rerender({ view: withGlass(view, 'C', { revealed: true }) });
+    expect(result.current.refused).toEqual([{ letter: 'C', why: 'late' }]);
+    expect(stored()).toEqual({});
+  });
+
+  test('nothing is said about a draft the server already has', async () => {
+    saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+    const view = tastingView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('B', { score: 87 }); });
+    rerender({ view: withGlass(view, 'B', { revealed: true }) });
+    expect(result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+  });
+
+  test('a wine the host took out is named as taken out, not as revealed', async () => {
+    saveEntry.mockResolvedValue(answer({ error: 'This tasting has no wine C.', code: 'tasting_no_such_glass', letter: 'C' }, 404));
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 88 }); });
+    await tick(900);
+    expect(result.current.refused).toEqual([{ letter: 'C', why: 'gone' }]);
+    expect(stored()).toEqual({});
+  });
+
+  test('and so it is when the poll says the wine is gone before the send does', async () => {
+    saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+    const view = tastingView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.edit('C', { score: 88 }); });
+    rerender({ view: { ...view, version: 6, glasses: view.glasses.filter((g) => g.letter !== 'C') } });
+    expect(result.current.refused).toEqual([{ letter: 'C', why: 'gone' }]);
+  });
+
+  test('a score that was not accepted as it was is named as that', async () => {
+    saveEntry.mockResolvedValue(answer({ error: 'That score does not fit the 100-point scale.', code: 'tasting_score_invalid', scale: '100' }, 400));
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 12 }); });
+    await tick(900);
+    expect(result.current.refused).toEqual([{ letter: 'C', why: 'invalid' }]);
+  });
+});
+
+describe('a seat that is no longer reached this way', () => {
+  test('keeps what was entered on the phone, says nothing, and sends nothing more from here', async () => {
+    // The answer a guest's old key gets once the seat went to an account.
+    saveEntry.mockResolvedValue(answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
+    const { result, unmount } = setup(tastingView(), { guest: true });
+    act(() => { result.current.edit('C', { score: 91 }); });
+    await tick(900);
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    expect(result.current.refused).toEqual([]);
+    expect(stored().C.score).toBe(91);
+    await tick(6000);
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    unmount();
+    await tick(0);
+    expect(stored().C.score).toBe(91);
+  });
+
+  test('a page that was left takes out of the phone only what it got through itself', async () => {
+    const onItsWay = deferred();
+    saveEntry.mockImplementationOnce(() => onItsWay.promise);
+    const first = setup();
+    act(() => { first.result.current.edit('C', { score: 80 }); });
+    first.unmount(); // sends on the way out
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    // The page opened next holds a newer score for C and one for B.
+    writeDrafts('tasting1', 't-me', { B: { score: 70, at: 1 }, C: { score: 85, at: Date.now() + 5000 } });
+    await act(async () => {
+      onItsWay.resolve(answer({ entry: { letter: 'C', score: 80, note: '', scale: '100' }, version: 6 }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(stored()).toMatchObject({ B: { score: 70 }, C: { score: 85 } });
+  });
+
+  test('a member whose session ran out keeps the score and tries again', async () => {
+    saveEntry.mockResolvedValueOnce(answer({ error: 'Unauthorized' }, 401));
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 88 }); });
+    await tick(900);
+    expect(result.current.refused).toEqual([]);
+    expect(stored().C.score).toBe(88);
+    await tick(6000);
+    expect(saveEntry).toHaveBeenCalledTimes(2);
+    expect(stored()).toEqual({});
+  });
+});
+
+test('flush answers when everything on its way has an answer, also what an earlier flush sent', async () => {
+  const onItsWay = deferred();
+  saveEntry.mockImplementationOnce(() => onItsWay.promise);
+  const { result } = setup();
+  act(() => { result.current.edit('C', { score: 80 }); });
+  await tick(900);
+  let done = false;
+  act(() => { result.current.flush().then(() => { done = true; }); });
+  await tick(0);
+  expect(done).toBe(false);
+  await act(async () => {
+    onItsWay.resolve(answer({ entry: { letter: 'C', score: 80, note: '', scale: '100' }, version: 6 }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(done).toBe(true);
+  expect(saveEntry).toHaveBeenCalledTimes(1);
+});
+
+test('on the way out the send is one the browser may finish after the page is gone', async () => {
+  const { result } = setup();
+  act(() => { result.current.edit('C', { score: 90 }); });
+  await act(async () => { window.dispatchEvent(new Event('pagehide')); await vi.advanceTimersByTimeAsync(0); });
+  expect(saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 90 }, { keepalive: true });
+});
+
+test('with site storage blocked, what is entered is still kept for as long as the page is open', async () => {
+  vi.stubGlobal('localStorage', blockedStorage());
+  saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+  const first = setup();
+  act(() => { first.result.current.edit('C', { score: 93 }); });
+  await tick(900);
+  first.unmount();
+  await tick(0);
+
+  saveEntry.mockReset();
+  saveEntry.mockImplementation(async (id, letter, fields) => answer({ entry: { letter, note: '', ...fields, scale: '100' }, version: 7 }));
+  const second = setup();
+  expect(second.result.current.entryOf('C').score).toBe(93);
+  await tick(0);
+  expect(saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 93 });
+  expect(stored()).toEqual({});
+});
+
+test('a taster who leaves the tasting leaves nothing they entered on the phone', async () => {
+  saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+  const { result, unmount } = setup();
+  act(() => { result.current.edit('C', { score: 90, note: 'mine' }); });
+  await tick(900);
+  expect(stored().C.note).toBe('mine');
+  act(() => { result.current.discard(); });
+  expect(stored()).toEqual({});
+  saveEntry.mockClear();
+  unmount();
+  await tick(0);
+  expect(saveEntry).not.toHaveBeenCalled();
   expect(stored()).toEqual({});
 });

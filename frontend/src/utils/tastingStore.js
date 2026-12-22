@@ -3,32 +3,67 @@ import { readStored, writeStored, removeStored } from './safeStorage';
 // What a tasting keeps on this device, all through the guarded storage
 // helpers (a blocked storage reads as empty and never throws):
 //
-//   the guest's key   one per tasting, the only thing that makes this browser
-//                     that guest. It is kept in localStorage, not in the
-//                     session: a phone that locks at the table must still be
-//                     the same guest when it wakes.
-//   where a join link led   so opening the same link again goes back to the
-//                     tasting instead of offering to join twice
-//   unsent scores     a score is written here the moment it is entered and
-//                     taken out when the server has it, so a cellar with no
-//                     signal, a reload or a closed tab loses nothing
+//   a guest's seat    the key, one per tasting, the only thing that makes this
+//                     browser that guest. It is kept in localStorage, not in
+//                     the session: a phone that locks at the table must still
+//                     be the same guest when it wakes. With it, where the join
+//                     link led, so opening the same link again goes back to
+//                     the tasting instead of offering to join twice. That note
+//                     is kept from both ends (by the link's code and by the
+//                     tasting), so a seat that is gone can be forgotten whole.
+//   unsent entries    what a taster enters is written here the moment it is
+//                     entered and taken out when the server has it, so a
+//                     cellar with no signal, a reload or a closed tab loses
+//                     nothing
+//
+// A browser that blocks site storage can still take part for as long as the
+// page stays open: what storage did not take is held in memory, and memory is
+// read first. Where storage holds a value there is no second copy, so a page
+// never reads an older one of its own over what another tab stored since.
 
 const guestKeyName = (tastingId) => `cellarion.tasting.guest.${tastingId}`;
 const joinedName = (code) => `cellarion.tasting.joined.${code}`;
+const linkName = (tastingId) => `cellarion.tasting.link.${tastingId}`;
 const draftsName = (tastingId, tasterId) => `cellarion.tasting.drafts.${tastingId}.${tasterId}`;
 
-export const readGuestKey = (tastingId) => readStored(guestKeyName(tastingId)) || null;
-export const writeGuestKey = (tastingId, key) => writeStored(guestKeyName(tastingId), key);
-export const forgetGuestKey = (tastingId) => removeStored(guestKeyName(tastingId));
+const held = new Map();
+const read = (name) => (held.has(name) ? held.get(name) : readStored(name));
+const keep = (name, value) => {
+  writeStored(name, value);
+  if (readStored(name) === value) held.delete(name);
+  else held.set(name, value);
+};
+const forget = (name) => {
+  held.delete(name);
+  removeStored(name);
+};
 
-export const readJoinedTasting = (code) => readStored(joinedName(code)) || null;
-export const writeJoinedTasting = (code, tastingId) => writeStored(joinedName(code), tastingId);
-export const forgetJoinedTasting = (code) => removeStored(joinedName(code));
+export const readGuestKey = (tastingId) => read(guestKeyName(tastingId)) || null;
+export const writeGuestKey = (tastingId, key) => keep(guestKeyName(tastingId), key);
 
-/** The unsent entries of one taster in one tasting: { [letter]: { score, scale, note, at } }. */
+/** The tasting the join link with this code led this browser to, or null. */
+export const readJoinedTasting = (code) => read(joinedName(code)) || null;
+export function writeJoinedTasting(code, tastingId) {
+  keep(joinedName(code), tastingId);
+  keep(linkName(tastingId), code);
+}
+
+/**
+ * This browser's seat in a tasting is gone (the guest left, was removed, or
+ * took the seat to an account): forget the key and the note of the link that
+ * led here, so the same link offers to join again.
+ */
+export function forgetGuestSeat(tastingId) {
+  const code = read(linkName(tastingId));
+  if (code) forget(joinedName(code));
+  forget(linkName(tastingId));
+  forget(guestKeyName(tastingId));
+}
+
+/** The unsent entries of one taster in one tasting: { [letter]: { score?, scale?, note?, guess?, at } }. */
 export function readDrafts(tastingId, tasterId) {
   try {
-    const parsed = JSON.parse(readStored(draftsName(tastingId, tasterId)) || '{}');
+    const parsed = JSON.parse(read(draftsName(tastingId, tasterId)) || '{}');
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
@@ -36,6 +71,6 @@ export function readDrafts(tastingId, tasterId) {
 }
 
 export function writeDrafts(tastingId, tasterId, drafts) {
-  if (!drafts || !Object.keys(drafts).length) removeStored(draftsName(tastingId, tasterId));
-  else writeStored(draftsName(tastingId, tasterId), JSON.stringify(drafts));
+  if (!drafts || !Object.keys(drafts).length) forget(draftsName(tastingId, tasterId));
+  else keep(draftsName(tastingId, tasterId), JSON.stringify(drafts));
 }

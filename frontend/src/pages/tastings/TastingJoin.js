@@ -15,8 +15,10 @@ import './Tastings.css';
  * hosts it, and lets the visitor in: a member with their account, anyone
  * else as a guest with just a name — no account, no install.
  *
- * A guest is a person whose data we hold, so the page says what is stored
- * and for how long before they join, with the Privacy Policy one tap away.
+ * A guest is a person whose data we hold, so the page says before they join
+ * what is stored and for how long, and that what they score and note is
+ * shown to the whole table at the reveal, with the Privacy Policy one tap
+ * away.
  */
 export default function TastingJoin() {
   const { t } = useTranslation();
@@ -108,7 +110,7 @@ export default function TastingJoin() {
                 </label>
                 <button type="submit" className="btn btn-primary tasting-wide-btn" disabled={!name.trim() || joining}>{t('tastings.join.join', 'Join the tasting')}</button>
                 <p className="help-text">
-                  {t('tastings.join.privacy', 'No account needed. Your name, scores and notes are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.')}
+                  {t('tastings.join.privacy', 'No account needed. Your score and note for a wine are shown to everyone in the tasting when the host reveals it. Your name, scores and notes are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.')}
                   {' '}<Link to="/privacy">{t('tastings.join.privacyLink', 'Privacy Policy')}</Link>
                 </p>
               </form>

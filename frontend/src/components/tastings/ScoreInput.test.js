@@ -17,7 +17,7 @@ function Harness({ scale = '100', start = null, onChange }) {
   return <ScoreInput value={value} scale={scale} onChange={(next) => { setValue(next); onChange?.(next); }} />;
 }
 
-const readout = () => screen.getByRole('button', { name: 'Type a score' });
+const readout = () => screen.getByRole('button', { name: /Type a score$/ });
 const type = (text) => {
   fireEvent.click(readout());
   const field = screen.getByRole('textbox');
@@ -85,9 +85,35 @@ test('emptying the field clears the score', () => {
   expect(onChange).toHaveBeenLastCalledWith(null);
 });
 
-test('the slider moves in quarter stars on the five-star scale', () => {
+test('stars move in tenths, as everywhere else in the app, so what is shown is what is stored', () => {
   const onChange = vi.fn();
   render(<Harness scale="5" onChange={onChange} />);
+  expect(screen.getByRole('slider').getAttribute('step')).toBe('0.1');
+  fireEvent.change(screen.getByRole('slider'), { target: { value: '4.3' } });
+  expect(onChange).toHaveBeenLastCalledWith(4.3);
+  expect(readout().textContent).toBe('4.3★');
+  fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+  expect(onChange).toHaveBeenLastCalledWith(4.4);
+  expect(readout().textContent).toBe('4.4★');
+  // A drag cannot land between two tenths.
   fireEvent.change(screen.getByRole('slider'), { target: { value: '4.25' } });
-  expect(onChange).toHaveBeenLastCalledWith(4.25);
+  expect(String(onChange.mock.lastCall[0])).toMatch(/^4\.[23]$/);
+});
+
+test('tapping the number and tapping away changes nothing, also for a score finer than the field shows', () => {
+  const onChange = vi.fn();
+  render(<Harness scale="5" start={4.25} onChange={onChange} />);
+  fireEvent.click(readout());
+  fireEvent.blur(screen.getByRole('textbox'));
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test('the number that is tapped to type says the score it shows', () => {
+  render(<Harness start={90} />);
+  expect(screen.getByRole('button', { name: '90 pts. Type a score' })).toBeTruthy();
+});
+
+test('with no score yet, the number is named by what tapping it does', () => {
+  render(<Harness />);
+  expect(screen.getByRole('button', { name: 'Type a score' })).toBeTruthy();
 });

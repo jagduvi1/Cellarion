@@ -15,7 +15,8 @@ function modeForTaster(t, mode) {
 /**
  * Before the tasting starts, for everyone but the host: an invitation to
  * answer, then what to expect and who is coming. The page updates by itself
- * when the host starts.
+ * when the host starts. It says before anyone writes that a score and a note
+ * are shown to the whole table at the reveal.
  */
 export default function TastingLobby({ tasting, act, onDeclined }) {
   const { t } = useTranslation();
@@ -46,8 +47,8 @@ export default function TastingLobby({ tasting, act, onDeclined }) {
         <p>{modeForTaster(t, tasting.mode)}</p>
         <p className="help-text">
           {tasting.ownScale
-            ? t('tastings.lobby.ownScale', 'Score on the scale you are used to.')
-            : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}.' })}
+            ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
+            : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
         {tasting.flight ? (
           <>

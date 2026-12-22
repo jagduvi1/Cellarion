@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
@@ -12,14 +12,20 @@ import {
   guessFieldText, keyHolderText, modeText, revealStepText,
 } from '../../config/tastings';
 
-const pad = (n) => String(n).padStart(2, '0');
-// A datetime-local field speaks the device's own time, without a zone.
+const pad = (n, width = 2) => String(n).padStart(width, '0');
+// A datetime-local field speaks the device's own time, without a zone, and
+// takes a year only with its four digits.
 const toLocalInput = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (Number.isNaN(d.getTime())) return '';
+  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null);
+const fromLocalInput = (value) => {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
 
 /** A text field that saves when the host leaves it, and follows the tasting while they are elsewhere. */
 function SavedField({ label, value, maxLength, onSave, multiline = false, placeholder }) {
@@ -45,6 +51,47 @@ SavedField.propTypes = {
   label: PropTypes.string.isRequired, value: PropTypes.string, maxLength: PropTypes.number, onSave: PropTypes.func.isRequired,
   multiline: PropTypes.bool, placeholder: PropTypes.string,
 };
+
+/**
+ * The date and time, saved when the host leaves the field: while a year is
+ * being typed the field holds a whole date after every digit, and none of
+ * those is the date meant. A date picked without the field ever having the
+ * focus (a picker some browsers open beside it) is saved at once, and one
+ * still in the field when the page is put away is saved then.
+ */
+function SavedDate({ label, value, onSave }) {
+  const [text, setText] = useState(toLocalInput(value));
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (!editing) setText(toLocalInput(value)); }, [value, editing]);
+  const save = (next) => { if (next !== toLocalInput(value)) onSave(fromLocalInput(next)); };
+  const saveShown = useRef(() => {});
+  saveShown.current = () => save(text);
+  useEffect(() => {
+    const onHide = () => { if (document.hidden) saveShown.current(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      saveShown.current();
+    };
+  }, []);
+  return (
+    <label className="tasting-field">
+      <span>{label}</span>
+      <input
+        className="input"
+        type="datetime-local"
+        value={text}
+        onFocus={() => setEditing(true)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (document.activeElement !== e.target) save(e.target.value);
+        }}
+        onBlur={() => { setEditing(false); save(text); }}
+      />
+    </label>
+  );
+}
+SavedDate.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string, onSave: PropTypes.func.isRequired };
 
 /** One of a few choices, as buttons in a row. */
 function Choice({ legend, options, value, onChange }) {
@@ -168,10 +215,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
       <div className="tasting-card">
         <h2>{t('tastings.setup.details', 'The evening')}</h2>
         <SavedField label={t('tastings.setup.name', 'Name')} value={tasting.name} maxLength={LIMITS.name} onSave={(name) => name && save({ name })} />
-        <label className="tasting-field">
-          <span>{t('tastings.setup.when', 'When')}</span>
-          <input className="input" type="datetime-local" value={toLocalInput(tasting.date)} onChange={(e) => save({ date: fromLocalInput(e.target.value) })} />
-        </label>
+        <SavedDate label={t('tastings.setup.when', 'When')} value={tasting.date} onSave={(date) => save({ date })} />
         <SavedField label={t('tastings.setup.place', 'Where')} value={tasting.place} maxLength={LIMITS.place} onSave={(place) => save({ place })} />
         <SavedField
           label={t('tastings.setup.theme', 'Theme')}

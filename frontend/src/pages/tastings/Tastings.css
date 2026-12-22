@@ -194,7 +194,7 @@
 .tasting-link-btn {
   background: none;
   border: 0;
-  padding: 0.25rem 0;
+  padding: 0.5rem 0;
   font: var(--text-ui);
   color: var(--color-primary);
   text-decoration: underline;
@@ -656,6 +656,11 @@
 .tasting-ranked--first .tasting-ranked-rank {
   background: var(--color-accent);
   color: var(--color-text);
+}
+
+/* The dark theme's text is light, which the accent does not carry. */
+[data-theme="dark"] .tasting-ranked--first .tasting-ranked-rank {
+  color: var(--color-text-inverse);
 }
 
 .tasting-ranked-name {
@@ -1145,21 +1150,24 @@
   box-shadow: var(--shadow-md);
 }
 
-.tasting-pick-found button {
-  display: block;
-  width: 100%;
+.tasting-pick-found li {
+  display: flex;
+  align-items: center;
   min-height: 2.5rem;
   padding: 0.4rem 0.75rem;
-  border: 0;
-  background: none;
   color: var(--color-text);
   font: var(--text-body);
-  text-align: left;
   cursor: pointer;
 }
 
-.tasting-pick-found button:hover {
+/* `.on` is the suggestion the arrow keys are on. */
+.tasting-pick-found li:hover,
+.tasting-pick-found li.on {
   background: var(--color-surface-hover);
+}
+
+.tasting-pick-found li.on {
+  box-shadow: inset 3px 0 0 var(--color-border-focus);
 }
 
 .tasting-chosen {
@@ -1174,20 +1182,21 @@
 .tasting-chosen li {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.35rem 0.25rem 0.7rem;
+  gap: 0.1rem;
+  padding: 0 0.1rem 0 0.7rem;
   border-radius: var(--radius-full);
   background: var(--color-primary-light);
   color: var(--color-text);
   font: var(--text-ui);
 }
 
+/* Large enough to hit with a thumb at a table. */
 .tasting-chosen button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 2rem;
+  height: 2rem;
   border: 0;
   border-radius: var(--radius-full);
   background: none;

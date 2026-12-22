@@ -33,6 +33,8 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
   const step = SCORE_STEP[scale] || 1;
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
+  // What the field held when it opened: leaving it untouched changes nothing.
+  const opened = useRef('');
   const field = useRef(null);
 
   useEffect(() => { if (typing && field.current) { field.current.focus(); field.current.select(); } }, [typing]);
@@ -44,8 +46,14 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
   const empty = value === null || value === undefined;
   const nudge = (by) => set(empty ? start : value + by);
 
+  const open = () => {
+    opened.current = scoreText(value, scale);
+    setText(opened.current);
+    setTyping(true);
+  };
   const commit = () => {
     setTyping(false);
+    if (text === opened.current) return;
     const raw = text.trim().replace(',', '.');
     if (!raw) { if (!empty) onChange(null); return; }
     const typed = Number(raw);
@@ -78,8 +86,11 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
             type="button"
             className="tasting-score-value"
             disabled={disabled}
-            onClick={() => { setText(scoreText(value, scale)); setTyping(true); }}
-            aria-label={t('tastings.score.type', 'Type a score')}
+            onClick={open}
+            // The name says the score the button shows, then what tapping it does.
+            aria-label={empty
+              ? t('tastings.score.type', 'Type a score')
+              : `${scoreText(value, scale)} ${meta.suffix}. ${t('tastings.score.type', 'Type a score')}`}
           >
             <span className="tasting-score-number">{empty ? '–' : scoreText(value, scale)}</span>
             <span className="tasting-score-suffix">{meta.suffix}</span>

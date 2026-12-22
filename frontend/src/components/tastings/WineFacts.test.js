@@ -23,7 +23,9 @@ function Harness({ fields, start = null, lineup, maxGrapes }) {
   last = value;
   return <WineFacts fields={fields} value={value} onChange={(next) => { last = next; setValue(next); }} vocabulary={VOCAB} lineup={lineup} currency="SEK" maxGrapes={maxGrapes} />;
 }
-const typeInto = (label, text) => fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value: text } });
+// A type-to-search field is a combobox, and what it suggests are the options of its list.
+const pickField = (label) => screen.getByRole('combobox', { name: label });
+const typeInto = (label, text) => fireEvent.change(pickField(label), { target: { value: text } });
 
 test('only the fields asked for are shown', () => {
   render(<Harness fields={['grape', 'vintage']} />);
@@ -36,43 +38,43 @@ test('only the fields asked for are shown', () => {
 test('a grape is found as it is typed, by its name or a synonym, without minding accents', () => {
   render(<Harness fields={['grape']} />);
   typeInto('Grape', 'shir');
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Syrah' }));
+  fireEvent.pointerDown(screen.getByRole('option', { name: 'Syrah' }));
   expect(last.grapes).toEqual([{ id: 'g-sy', name: 'Syrah' }]);
   typeInto('Grape', 'mourve');
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Mourvèdre' }));
+  fireEvent.pointerDown(screen.getByRole('option', { name: 'Mourvèdre' }));
   expect(last.grapes.map((g) => g.name)).toEqual(['Syrah', 'Mourvèdre']);
   // A chosen grape is not offered again.
   typeInto('Grape', 'syr');
-  expect(screen.queryByRole('button', { name: 'Syrah' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Syrah' })).toBeNull();
 });
 
 test('a grape the lists lack is kept as typed; a typed synonym becomes its variety', () => {
   render(<Harness fields={['grape']} />);
   typeInto('Grape', 'Rotgipfler');
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Grape' }), { key: 'Enter' });
+  fireEvent.keyDown(pickField('Grape'), { key: 'Enter' });
   expect(last.grapes).toEqual([{ id: null, name: 'Rotgipfler' }]);
   typeInto('Grape', 'spanna');
-  fireEvent.blur(screen.getByRole('textbox', { name: 'Grape' }));
+  fireEvent.blur(pickField('Grape'));
   expect(last.grapes[1]).toEqual({ id: 'g-ne', name: 'Nebbiolo' });
 });
 
 test('a guess takes three grapes at most; a grape can be taken off again', () => {
   render(<Harness fields={['grape']} start={{ grapes: [{ id: 'g-ne', name: 'Nebbiolo' }, { id: 'g-sy', name: 'Syrah' }, { id: 'g-mo', name: 'Mourvèdre' }] }} />);
-  expect(screen.queryByRole('textbox', { name: 'Grape' })).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Grape' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Remove Syrah' }));
   expect(last.grapes.map((g) => g.name)).toEqual(['Nebbiolo', 'Mourvèdre']);
-  expect(screen.getByRole('textbox', { name: 'Grape' })).toBeTruthy();
+  expect(pickField('Grape')).toBeTruthy();
 });
 
 test('a chosen country narrows the regions offered', () => {
   render(<Harness fields={['country', 'region']} />);
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'c-fr' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Country' }), { target: { value: 'c-fr' } });
   expect(last.country).toEqual({ id: 'c-fr', name: 'France' });
   typeInto('Region', 'u');
   typeInto('Region', 'us');
-  expect(screen.queryByRole('button', { name: 'Tuscany' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Tuscany' })).toBeNull();
   typeInto('Region', 'bur');
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Burgundy' }));
+  fireEvent.pointerDown(screen.getByRole('option', { name: 'Burgundy' }));
   expect(last.region).toEqual({ id: 'r-bu', name: 'Burgundy' });
 });
 
@@ -125,4 +127,123 @@ test('a guess on one line, in the order of the fields asked', () => {
   expect(factsLine(guess, ['grape', 'country', 'region', 'vintage', 'price'], { currency: 'SEK' })).toBe('Nebbiolo · Italy · Piedmont · 2016 · 600 SEK');
   expect(factsLine(guess, ['vintage'])).toBe('2016');
   expect(factsLine(null, ['vintage'])).toBe('');
+});
+
+describe('the price field takes decimals as they are typed', () => {
+  const typeKeys = (field, keys) => {
+    let text = field.value;
+    for (const key of keys) { text += key; fireEvent.change(field, { target: { value: text } }); }
+  };
+
+  test('"12.5" typed key by key is 12.5, and the field keeps the point', () => {
+    render(<Harness fields={['price']} />);
+    const field = screen.getByRole('textbox');
+    typeKeys(field, ['1', '2', '.']);
+    expect(field.value).toBe('12.');
+    expect(last.price).toBe(12);
+    typeKeys(field, ['5']);
+    expect(field.value).toBe('12.5');
+    expect(last.price).toBe(12.5);
+  });
+
+  test('a comma is a decimal sign too', () => {
+    render(<Harness fields={['price']} />);
+    const field = screen.getByRole('textbox');
+    typeKeys(field, ['1', '2', ',', '5', '0']);
+    expect(field.value).toBe('12,50');
+    expect(last.price).toBe(12.5);
+  });
+
+  test('a price that changes from outside is shown', () => {
+    function Outside() {
+      const [value, setValue] = useState({ price: 24.9 });
+      return (
+        <>
+          <button type="button" onClick={() => setValue({ price: 31 })}>another</button>
+          <WineFacts fields={['price']} value={value} onChange={setValue} vocabulary={VOCAB} />
+        </>
+      );
+    }
+    render(<Outside />);
+    expect(screen.getByRole('textbox').value).toBe('24.9');
+    fireEvent.click(screen.getByRole('button', { name: 'another' }));
+    expect(screen.getByRole('textbox').value).toBe('31');
+  });
+});
+
+describe('the suggestions can be reached and chosen with the keyboard', () => {
+  const field = () => pickField('Grape');
+  const active = () => document.getElementById(field().getAttribute('aria-activedescendant'));
+
+  test('the field says it has a list, and which suggestion the arrow keys are on', () => {
+    render(<Harness fields={['grape']} />);
+    expect(field().getAttribute('aria-expanded')).toBe('false');
+    typeInto('Grape', 'sy');
+    expect(field().getAttribute('aria-expanded')).toBe('true');
+    const list = screen.getByRole('listbox');
+    expect(field().getAttribute('aria-controls')).toBe(list.id);
+    expect(field().getAttribute('aria-activedescendant')).toBeNull();
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(active().textContent).toBe('Syrah');
+    expect(active().getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('arrow keys and Enter choose a suggestion, not the letters typed', () => {
+    render(<Harness fields={['grape']} />);
+    typeInto('Grape', 'syr');
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(last.grapes).toEqual([{ id: 'g-sy', name: 'Syrah' }]);
+    expect(field().value).toBe('');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  test('the arrows go round the list', () => {
+    const grapes = [{ id: 'g-me', name: 'Merlot', synonyms: [] }, { id: 'g-mu', name: 'Meunier', synonyms: [] }];
+    function Two() {
+      const [value, setValue] = useState(null);
+      return <WineFacts fields={['grape']} value={value} onChange={setValue} vocabulary={{ ...VOCAB, grapes }} />;
+    }
+    render(<Two />);
+    typeInto('Grape', 'me');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Merlot', 'Meunier']);
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(active().textContent).toBe('Merlot');
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(active().textContent).toBe('Meunier');
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(active().textContent).toBe('Merlot');
+    fireEvent.keyDown(field(), { key: 'ArrowUp' });
+    expect(active().textContent).toBe('Meunier');
+    expect(screen.getAllByRole('option').filter((option) => option.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+  });
+
+  test('Tab on a suggestion chooses it, and the letters typed are not stored beside it', () => {
+    render(<Harness fields={['grape']} />);
+    typeInto('Grape', 'syr');
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    fireEvent.keyDown(field(), { key: 'Tab' });
+    fireEvent.blur(field());
+    expect(last.grapes).toEqual([{ id: 'g-sy', name: 'Syrah' }]);
+  });
+
+  test('Escape closes the list and keeps what was typed', () => {
+    render(<Harness fields={['grape']} />);
+    typeInto('Grape', 'syr');
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(field().getAttribute('aria-expanded')).toBe('false');
+    expect(field().value).toBe('syr');
+    // Enter then takes the letters as typed: nothing is highlighted any more.
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(last.grapes).toEqual([{ id: null, name: 'syr' }]);
+  });
+
+  test('a suggestion can be chosen by a click that comes without a pointer, as a screen reader sends it', () => {
+    render(<Harness fields={['grape']} />);
+    typeInto('Grape', 'neb');
+    fireEvent.click(screen.getByRole('option', { name: 'Nebbiolo' }));
+    expect(last.grapes).toEqual([{ id: 'g-ne', name: 'Nebbiolo' }]);
+  });
 });

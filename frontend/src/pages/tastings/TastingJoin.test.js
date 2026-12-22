@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import { answer, memoryStorage } from '../../components/tastings/__fixtures__/tasting';
+import { answer, memoryStorage, blockedStorage } from '../../components/tastings/__fixtures__/tasting';
 
 // Where a join link leads: a member joins with their account, anyone else as
 // a guest with a name. The guest's key is kept on the device, and the page
@@ -16,7 +16,7 @@ let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
 const { default: TastingJoin } = await import('./TastingJoin');
-const { readGuestKey, readJoinedTasting, writeGuestKey, writeJoinedTasting } = await import('../../utils/tastingStore');
+const { readGuestKey, readJoinedTasting, writeGuestKey, writeJoinedTasting, forgetGuestSeat } = await import('../../utils/tastingStore');
 
 const CODE = 'JOINCODEJOINCODEJOINCO';
 const KEY = `ctg_${'a'.repeat(64)}`;
@@ -55,6 +55,8 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   expect(await screen.findByRole('heading', { name: 'Friday flight' })).toBeTruthy();
   expect(screen.getByText('Hosted by Hanna')).toBeTruthy();
   expect(screen.getByText(/deleted 30 days after it closes/)).toBeTruthy();
+  // Told before they write: what they score and note is shown to the whole table at the reveal.
+  expect(screen.getByText(/Your score and note for a wine are shown to everyone in the tasting when the host reveals it/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('/privacy');
 
   const join = screen.getByRole('button', { name: 'Join the tasting' });
@@ -107,4 +109,30 @@ test('a device that joined through this link before goes straight back to its se
   writeJoinedTasting(CODE, 'tasting1');
   renderPage();
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/guest/tasting1'));
+});
+
+test('a seat that is gone is forgotten whole: the same link offers to join again', async () => {
+  writeGuestKey('tasting1', KEY);
+  writeJoinedTasting(CODE, 'tasting1');
+  // What the guest's page does when the server says the seat is gone.
+  forgetGuestSeat('tasting1');
+  expect(readGuestKey('tasting1')).toBeNull();
+  expect(readJoinedTasting(CODE)).toBeNull();
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Join the tasting' })).toBeTruthy();
+  expect(screen.getByRole('textbox')).toBeTruthy();
+  expect(screen.queryByTestId('where')).toBeNull();
+});
+
+test('a guest whose browser blocks site storage still gets a seat they can use, for as long as the page stays open', async () => {
+  vi.stubGlobal('localStorage', blockedStorage());
+  renderPage();
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Anna' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Join the tasting' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/guest/tasting1'));
+  // The guest's page reads the key from the same place.
+  expect(readGuestKey('tasting1')).toBe(KEY);
+  expect(readJoinedTasting(CODE)).toBe('tasting1');
+  forgetGuestSeat('tasting1');
+  expect(readGuestKey('tasting1')).toBeNull();
 });

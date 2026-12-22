@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { tastingView, answer, memoryStorage } from './__fixtures__/tasting';
+import { tastingView, answer, memoryStorage, deferred } from './__fixtures__/tasting';
 
 // One tasting on screen, stage by stage: what a blind taster sees at the
 // table, the results once a wine is revealed, the host's setup and reveal,
@@ -23,11 +23,16 @@ const { default: TastingRoom } = await import('./TastingRoom');
 let view;
 let session;
 let onGone;
+let onSeatGone;
 const renderRoom = () => render(
   <MemoryRouter>
-    <TastingRoom session={session} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} />
+    <TastingRoom session={session} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} onSeatGone={onSeatGone} />
   </MemoryRouter>,
 );
+// The server for a poll: the whole tasting, or "nothing moved" for a screen that holds the version it has.
+const serve = async (id, { version } = {}) => (version === view.version ? answer({ unchanged: true, version }) : answer({ tasting: view }));
+const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+const readout = () => screen.getByRole('button', { name: /Type a score$/ });
 const hostView = (over = {}) => tastingView({
   me: { tasterId: 't-host', role: 'host', state: 'joined', guest: false, name: 'Hanna', scale: '100', holdsKey: true },
   can: { edit: true, arrange: false, addWines: true, invite: true, start: false, reveal: true, close: true, delete: true, score: true, respond: false, leave: false },
@@ -50,6 +55,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
   view = tastingView();
   onGone = vi.fn();
+  onSeatGone = vi.fn();
   auth = { user: { id: 'u1' }, apiFetch: vi.fn(async () => answer({})) };
   session = {
     guest: false,
@@ -73,7 +79,7 @@ describe('a blind taster at the table', () => {
     // What a hidden wine is, the server keeps to itself (backend services/tastingView.test.js). What the page
     // can get wrong is which glass a name belongs to: glass A is revealed, and its name is not on glass C.
     expect(document.body.textContent).not.toMatch(/Barolo|Brovia/);
-    fireEvent.click(screen.getByRole('button', { name: 'Wine A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wine A, revealed' }));
     await waitFor(() => expect(document.body.textContent).toMatch(/Barolo Cannubi/));
     fireEvent.click(screen.getByRole('button', { name: 'Wine C' }));
     await waitFor(() => expect(document.body.textContent).not.toMatch(/Barolo|Brovia/));
@@ -85,15 +91,15 @@ describe('a blind taster at the table', () => {
     renderRoom();
     await screen.findByText('Wine C');
     fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
-    expect(screen.getByRole('button', { name: 'Type a score' }).textContent).toBe('85pts');
-    await waitFor(() => expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 85, note: '' }), { timeout: 3000 });
+    expect(readout().textContent).toBe('85pts');
+    await waitFor(() => expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 85 }), { timeout: 3000 });
     expect(await screen.findByText('Saved')).toBeTruthy();
   });
 
   test('a revealed glass is named, shows the group and the taster side by side, and takes no score', async () => {
     renderRoom();
     await screen.findByText('Wine C');
-    fireEvent.click(screen.getByRole('button', { name: 'Wine A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wine A, revealed' }));
     expect(screen.getByText('Brovia — Barolo Cannubi 2016')).toBeTruthy();
     expect(screen.getByText('Revealed. Scores are locked.')).toBeTruthy();
     expect(screen.queryByRole('slider')).toBeNull();
@@ -219,5 +225,188 @@ describe('when things go away', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     await waitFor(() => expect(onGone).toHaveBeenCalled());
     expect(session.leave).toHaveBeenCalledWith('tasting1');
+  });
+});
+
+describe('nothing typed for one glass lands on another', () => {
+  test('a score still being typed when the taster moves on goes to the glass it was typed for', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    fireEvent.click(readout());
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your score' }), { target: { value: '92' } });
+    // On to another glass with the field still open, as a swipe leaves it.
+    fireEvent.click(screen.getByRole('button', { name: 'Wine B, scored' }));
+    expect(screen.getByText('Wine B')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Your score' })).toBeNull();
+    expect(readout().textContent).toBe('87pts');
+    await waitFor(() => expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 92 }));
+    expect(session.saveEntry.mock.calls.filter(([, letter]) => letter === 'B')).toEqual([]);
+  });
+
+  test('a wine taken out ahead of the taster\'s glass leaves them on their glass', async () => {
+    vi.useFakeTimers();
+    view = tastingView({ glasses: [...tastingView().glasses, { letter: 'D', flight: 1, revealed: false, wine: null, my: null }] });
+    session.load = vi.fn(serve);
+    renderRoom();
+    await tick(0);
+    expect(screen.getByText('Wine C')).toBeTruthy();
+    view = { ...view, version: 6, glasses: view.glasses.filter((g) => g.letter !== 'B') };
+    await tick(4100);
+    expect(screen.queryByRole('button', { name: /^Wine B/ })).toBeNull();
+    expect(screen.getByText('Wine C')).toBeTruthy();
+    expect(screen.getByText('2 of 3')).toBeTruthy();
+  });
+});
+
+describe('what a screen reader is told', () => {
+  test('the row of letters says which glasses are scored and which revealed, not by colour alone', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    expect(screen.getByRole('button', { name: 'Wine A, revealed' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Wine B, scored' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Wine C' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  test('the line that says whether a score is saved is announced on its own, not the whole table with it', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    expect(screen.getByRole('status').textContent).toMatch(/Drag, tap/);
+    expect(document.querySelector('.tasting-table').closest('[aria-live]')).toBeNull();
+  });
+
+  test('the number a taster taps to type a score says the score it shows', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    fireEvent.click(screen.getByRole('button', { name: 'Wine B, scored' }));
+    expect(screen.getByRole('button', { name: '87 pts. Type a score' })).toBeTruthy();
+  });
+
+  test('the tabs are tied to their panels, and the arrow keys move between them', async () => {
+    view = hostView();
+    renderRoom();
+    const score = await screen.findByRole('tab', { name: 'Score' });
+    expect(score.getAttribute('aria-selected')).toBe('true');
+    expect(score.getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel').id);
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(score.id);
+
+    fireEvent.keyDown(score, { key: 'ArrowRight' });
+    const results = screen.getByRole('tab', { name: 'Results' });
+    expect(results.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(results);
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(results.id);
+    fireEvent.keyDown(results, { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: 'Score' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  test('results with no tabs above them are no tab panel', async () => {
+    view = tastingView({ status: 'revealed', can: { ...tastingView().can, score: false } });
+    renderRoom();
+    await screen.findByText('Brovia — Barolo Cannubi 2016');
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+  });
+});
+
+describe('what cannot be sent goes back to what the server has', () => {
+  const planned = () => hostView({ status: 'planned', mode: 'open', glasses: null, can: { ...hostView().can, arrange: true, start: true, reveal: false, score: false } });
+
+  test('a setting chosen while the connection is gone does not stay shown as chosen, and the next poll asks for the whole tasting', async () => {
+    vi.useFakeTimers();
+    view = planned();
+    session.load = vi.fn(serve);
+    auth.apiFetch = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    renderRoom();
+    await tick(0);
+    // No connection: the change is not sent, and the reload after it fails too.
+    session.load = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    fireEvent.click(screen.getByRole('radio', { name: /^Blind/ }));
+    await tick(0);
+    expect(screen.getByRole('radio', { name: /^Blind/ }).checked).toBe(false);
+    expect(screen.getByRole('radio', { name: /^Open/ }).checked).toBe(true);
+    expect(screen.getByRole('alert').textContent).toMatch(/could not be reached/);
+
+    session.load = vi.fn(serve);
+    await tick(6100);
+    expect(session.load).toHaveBeenCalledTimes(1);
+    expect(session.load.mock.calls[0][1].version).toBeUndefined();
+    await tick(6100);
+    expect(session.load).toHaveBeenLastCalledWith('tasting1', expect.objectContaining({ version: 5 }));
+  });
+
+  test('a setting the server refused goes back at once', async () => {
+    view = planned();
+    const refusal = deferred();
+    auth.apiFetch = vi.fn(() => refusal.promise);
+    renderRoom();
+    fireEvent.click(await screen.findByRole('radio', { name: /^Blind/ }));
+    // Shown as chosen while the request is on its way.
+    expect(screen.getByRole('radio', { name: /^Blind/ }).checked).toBe(true);
+    await act(async () => { refusal.resolve(answer({ error: 'That can only be changed before the tasting starts.', code: 'tasting_not_planned' }, 409)); });
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Blind/ }).checked).toBe(false));
+    expect(screen.getByRole('alert').textContent).toContain('before the tasting starts');
+  });
+});
+
+describe('a session that ran out, and a seat that is gone', () => {
+  test('a member whose session ran out is shown the ordinary error with Retry, not that the tasting is gone', async () => {
+    session.load = vi.fn(async () => answer({ error: 'Unauthorized' }, 401));
+    renderRoom();
+    expect((await screen.findByRole('alert')).textContent).toBe('Unauthorized');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.queryByText(/not here any more/)).toBeNull();
+    expect(onSeatGone).not.toHaveBeenCalled();
+  });
+
+  test('a guest whose seat is gone is told, and so is the page that keeps their key', async () => {
+    session.guest = true;
+    session.load = vi.fn(async () => answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
+    renderRoom();
+    expect(await screen.findByText(/not here any more/)).toBeTruthy();
+    await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('what a taster is told', () => {
+  test('before anyone writes, the lobby says that scores and notes are shown to everyone at the reveal', async () => {
+    view = tastingView({ status: 'planned', glasses: null, me: { ...tastingView().me, state: 'invited' }, can: { ...tastingView().can, score: false, respond: true } });
+    renderRoom();
+    expect(await screen.findByText(/Your score and note for a wine are shown to everyone in the tasting when the host reveals it/)).toBeTruthy();
+  });
+
+  test('while an edit is on its way the glass says saving, never that there is no connection', async () => {
+    vi.useFakeTimers();
+    session.load = vi.fn(serve);
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    expect(screen.queryByText(/Kept on this phone/)).toBeNull();
+  });
+
+  test('a score for a wine the host took out is named as taken out', async () => {
+    session.saveEntry = vi.fn(async () => answer({ error: 'This tasting has no wine C.', code: 'tasting_no_such_glass', letter: 'C' }, 404));
+    renderRoom();
+    await screen.findByText('Wine C');
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    expect(await screen.findByText(/Wine C was taken out of the tasting/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(/was revealed before your score/)).toBeNull();
+  });
+});
+
+describe('the page around a tasting', () => {
+  test('is handed a way to send what is still kept on the phone', async () => {
+    let handed = null;
+    render(
+      <MemoryRouter>
+        <TastingRoom session={session} id="tasting1" backTo="/" backLabel="Back" onGone={onGone}>
+          {(room) => { handed = room; return <p>from the page</p>; }}
+        </TastingRoom>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('from the page')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    expect(session.saveEntry).not.toHaveBeenCalled();
+    await act(async () => { await handed.flushEntries(); });
+    expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 85 });
   });
 });

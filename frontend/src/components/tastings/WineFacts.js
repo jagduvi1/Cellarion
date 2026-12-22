@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -22,10 +22,20 @@ function countryName(country, locale) {
  * Type to find a region or a grape: the taxonomy's names are offered as you
  * type, a synonym finds its variety ("Shiraz" finds Syrah), and what is not
  * on the list can still be entered as typed.
+ *
+ * The field is a combobox and the suggestions its list: the arrow keys move
+ * over them, Enter or Tab chooses the one they are on, Escape closes the
+ * list. With no suggestion chosen, Enter and leaving the field take what was
+ * typed.
  */
 function NamedPick({ label, options, onPick, placeholder }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
+  // The suggestion the arrow keys are on, or -1.
+  const [at, setAt] = useState(-1);
+  // What is in the field now, for the blur that follows a choice in the same breath.
+  const current = useRef('');
+  const listId = useId();
   const found = useMemo(() => {
     const q = fold(text);
     if (q.length < 2) return [];
@@ -34,13 +44,38 @@ function NamedPick({ label, options, onPick, placeholder }) {
     const holds = options.filter((o) => !starts.includes(o) && hit(o).some((name) => name.includes(q)));
     return [...starts, ...holds].slice(0, SUGGESTIONS);
   }, [text, options]);
+  const showing = open && found.length > 0;
+  const on = showing && at >= 0 && at < found.length ? found[at] : null;
+  const optionId = (i) => `${listId}-${i}`;
 
-  const pick = (option) => { onPick(option); setText(''); setOpen(false); };
+  const write = (next) => { current.current = next; setText(next); setAt(-1); };
+  const close = () => { setOpen(false); setAt(-1); };
+  const pick = (option) => { onPick(option); write(''); close(); };
   const typed = () => {
-    const name = text.trim();
+    const name = current.current.trim();
     if (!name) return;
     const exact = options.find((o) => [o.name, ...(o.synonyms || [])].some((n) => fold(n) === fold(name)));
     pick(exact || { id: null, name });
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const n = found.length;
+      if (!n) return;
+      e.preventDefault();
+      const down = e.key === 'ArrowDown';
+      setOpen(true);
+      // From the field onto the first (or last) suggestion, then round the list.
+      setAt((was) => (!showing || was < 0 ? (down ? 0 : n - 1) : (was + (down ? 1 : -1) + n) % n));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (on) pick(on); else typed();
+    } else if (e.key === 'Tab') {
+      // Focus moves on as it would; the suggestion goes with it.
+      if (on) pick(on);
+    } else if (e.key === 'Escape' && showing) {
+      e.preventDefault();
+      close();
+    }
   };
 
   return (
@@ -48,19 +83,35 @@ function NamedPick({ label, options, onPick, placeholder }) {
       <input
         className="input"
         type="text"
+        role="combobox"
         value={text}
         placeholder={placeholder}
         aria-label={label}
+        aria-autocomplete="list"
+        aria-expanded={showing}
+        aria-controls={listId}
+        aria-activedescendant={on ? optionId(at) : undefined}
         autoComplete="off"
-        onChange={(e) => { setText(e.target.value); setOpen(true); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); typed(); } }}
-        onBlur={() => { typed(); setOpen(false); }}
+        onChange={(e) => { write(e.target.value); setOpen(true); }}
+        onKeyDown={onKeyDown}
+        onBlur={() => { typed(); close(); }}
       />
-      {open && found.length > 0 && (
-        <ul className="tasting-pick-found">
-          {found.map((option) => (
-            // Chosen on pointer down: the field's blur would take the typed text first.
-            <li key={option.id}><button type="button" onPointerDown={(e) => { e.preventDefault(); pick(option); }}>{option.name}</button></li>
+      {showing && (
+        <ul className="tasting-pick-found" role="listbox" id={listId} aria-label={label}>
+          {found.map((option, i) => (
+            <li
+              key={option.id}
+              id={optionId(i)}
+              role="option"
+              aria-selected={i === at}
+              className={i === at ? 'on' : undefined}
+              // Chosen on pointer down: the field's blur would take the typed text first.
+              onPointerDown={(e) => { e.preventDefault(); pick(option); }}
+              // A click that comes without a pointer, as a screen reader sends it.
+              onClick={() => pick(option)}
+            >
+              {option.name}
+            </li>
           ))}
         </ul>
       )}
@@ -96,6 +147,39 @@ function VintageField({ value, onChange }) {
   );
 }
 VintageField.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
+
+// A price, with a point or a comma for its decimals. The field keeps the
+// text being typed ("12." on the way to "12.5") and hands on the number, or
+// nothing while the text is not one.
+const priceText = (value) => (value === null || value === undefined ? '' : String(value));
+const priceOf = (text) => {
+  const number = Number(text.replace(',', '.'));
+  return text === '' || !Number.isFinite(number) ? null : number;
+};
+function PriceField({ value, onChange }) {
+  const [text, setText] = useState(priceText(value));
+  const [shown, setShown] = useState(value);
+  // The value changed from outside (another wine, the server's answer): show that.
+  if (value !== shown) { setShown(value); setText(priceText(value)); }
+  return (
+    <input
+      className="input"
+      type="text"
+      inputMode="decimal"
+      maxLength={9}
+      value={text}
+      autoComplete="off"
+      onChange={(e) => {
+        const next = e.target.value.replace(/[^0-9.,]/g, '');
+        setText(next);
+        const price = priceOf(next);
+        setShown(price);
+        if (price !== value) onChange(price);
+      }}
+    />
+  );
+}
+PriceField.propTypes = { value: PropTypes.number, onChange: PropTypes.func.isRequired };
 
 // The key a "which wine" guess names a row of the line-up by: a taster's row
 // has it as its id; the host's flight row, whose id is the wine's own, as `pick`.
@@ -219,18 +303,7 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
       {fields.includes('price') && (
         <label className="tasting-field">
           <span>{currency ? `${label('price')} (${currency})` : label('price')}</span>
-          <input
-            className="input"
-            type="text"
-            inputMode="decimal"
-            maxLength={9}
-            value={v.price ?? ''}
-            onChange={(e) => {
-              const raw = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
-              set({ price: raw === '' || Number.isNaN(Number(raw)) ? null : Number(raw) });
-            }}
-            autoComplete="off"
-          />
+          <PriceField value={v.price ?? null} onChange={(price) => set({ price })} />
         </label>
       )}
     </div>

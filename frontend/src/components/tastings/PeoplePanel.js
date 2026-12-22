@@ -23,13 +23,18 @@ function JoinLink({ tasting, act }) {
   const { open, code } = tasting.join;
   const url = open && code ? `${window.location.origin}/tastings/join/${code}` : '';
 
-  // A QR code is of one link: a new or closed link empties it.
+  // A QR code is of one link: a new or closed link empties it, and one that
+  // was asked for of the link before never lands under this one.
+  const linkNow = useRef(url);
+  linkNow.current = url;
   useEffect(() => { setQr(null); setCopied(false); }, [url]);
 
   const showQr = async () => {
+    const asked = url;
     try {
       const res = await getTastingJoinQr(apiFetch, tasting.id);
-      if (res.ok) setQr((await res.json()).dataUrl);
+      const body = res.ok ? await res.json() : null;
+      if (body && linkNow.current === asked) setQr(body.dataUrl);
     } catch { /* the link itself is still on screen */ }
   };
   const copy = async () => {
@@ -106,7 +111,8 @@ function InviteMember({ tasting, act }) {
         if (mine === seq.current) setFound([]);
       }
     }, SEARCH_AFTER_MS);
-    return () => clearTimeout(timer);
+    // An answer still on its way when the query changes or the panel goes is dropped.
+    return () => { clearTimeout(timer); seq.current += 1; };
   }, [query, apiFetch]);
 
   const invite = async (user) => {
@@ -140,7 +146,9 @@ InviteMember.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.
 /**
  * Who is in the tasting, for the host: the join link, inviting a member, and
  * the list with each person's state. In a double-blind tasting the list is
- * also where the helper is chosen, before the start.
+ * also where the helper is chosen, before the start. The join link is
+ * offered while the tasting is planned or running: once every wine is
+ * revealed the server lets nobody in by it.
  */
 export default function PeoplePanel({ tasting, act }) {
   const { t } = useTranslation();
@@ -151,7 +159,7 @@ export default function PeoplePanel({ tasting, act }) {
 
   return (
     <div className="tasting-people">
-      {tasting.can.invite && <JoinLink tasting={tasting} act={act} />}
+      {tasting.can.invite && (tasting.status === 'planned' || tasting.status === 'running') && <JoinLink tasting={tasting} act={act} />}
       {tasting.can.invite && <InviteMember tasting={tasting} act={act} />}
 
       <ul className="tasting-people-list">
@@ -172,7 +180,8 @@ export default function PeoplePanel({ tasting, act }) {
                 {taster.role === 'helper' ? t('tastings.people.notHelper', 'Not the helper') : t('tastings.people.makeHelper', 'Make helper')}
               </button>
             )}
-            {taster.role !== 'host' && tasting.can.invite && (
+            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row. */}
+            {taster.role !== 'host' && taster.state !== 'declined' && tasting.can.invite && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>
