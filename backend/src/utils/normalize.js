@@ -2,6 +2,7 @@
 
 const { RECOGNIZED_COUNTRY_NAMES } = require('../data/countryNames');
 const { withoutChampagneCru } = require('./champagneCru');
+const { intlCountryLookup } = require('./intlCountryLookup');
 
 /**
  * Wine-domain stop words that don't add meaningful distinction
@@ -915,7 +916,7 @@ const resolveGrapeName = (name) => {
     .replace(/^\d{1,3}\s{0,3}%\s{0,3}/, '')
     .replace(/\s{0,3}\d{1,3}\s{0,3}%$/, '');
   const key = normalizeString(stripped);
-  return GRAPE_SYNONYMS[key] || stripped;
+  return Object.hasOwn(GRAPE_SYNONYMS, key) ? GRAPE_SYNONYMS[key] : stripped;
 };
 
 /**
@@ -929,8 +930,11 @@ const resolveGrapeName = (name) => {
  * document for each spelling (USA / United States Of America / Tyskland /
  * Italie / New Zeeland as separate countries).
  * Covers Swedish, German, French, Spanish, Italian and Dutch names for the
- * wine countries plus common English variants; anything unmapped passes
- * through unchanged and still dedupes by normalizedName.
+ * wine countries plus common English variants and the informal names no
+ * reference lists ("Holland", "Amerika"). A name this map does not hold is
+ * looked up among the names ICU has for each country (resolveCountryName);
+ * anything neither knows passes through unchanged and still dedupes by
+ * normalizedName.
  */
 const COUNTRY_ALIASES = {
   // United States
@@ -938,6 +942,7 @@ const COUNTRY_ALIASES = {
   'us':                       'United States',
   'united states of america': 'United States',
   'america':                  'United States',
+  'amerika':                  'United States', // de/nl/sv/nb, as a file's country column says it
   'estados unidos':           'United States',
   'etatsunis':                'United States', // États-Unis (hyphen deleted by normalizeString)
   'vereinigte staaten':       'United States',
@@ -1103,6 +1108,7 @@ const COUNTRY_ALIASES = {
   'indien':                   'India',     // de + sv
   'vereinigtes konigreich':   'England',   // de (Vereinigtes Königreich)
   'vereinigte staaten von amerika': 'United States', // de
+  'bosnia herzegovina':       'Bosnia and Herzegovina', // "Bosnia & Herzegovina", as ICU writes it
 
   // South America
   'argentine':                'Argentina', // fr
@@ -1161,18 +1167,32 @@ const COUNTRY_ALIASES = {
   'th': 'Thailand',          'vn': 'Vietnam',
 };
 
+// A country's name in the other languages ICU knows ("Østerrike", "Stati
+// Uniti", "Oesterreich"), for what COUNTRY_ALIASES does not carry.
+const countryFromIntlName = intlCountryLookup({
+  normalizeString, countryNames: RECOGNIZED_COUNTRY_NAMES, aliases: COUNTRY_ALIASES,
+});
+
 /**
  * Resolve a country name to its canonical English form.
- * If the name (after normalization) matches a known alias, the canonical
- * name is returned. Otherwise the original trimmed name is returned unchanged.
+ * If the name (after normalization) matches a known alias, or is the country's
+ * name in another language (utils/intlCountryLookup), the canonical name is
+ * returned. Otherwise the original trimmed name is returned unchanged.
+ *
+ * `intl: false` keeps to the aliases. It is for a value that does NOT sit in a
+ * country field, where the question is "is this producer or region really a
+ * country?": there the wider reading would take the producer "Indie" for
+ * India and the Romanian region Moldavia for Moldova.
  *
  * @param {string} name  Raw country name from label scan, AI lookup or import
+ * @param {{intl?: boolean}} [options]
  * @returns {string}     Canonical country name for storage
  */
-const resolveCountryName = (name) => {
+const resolveCountryName = (name, { intl = true } = {}) => {
   if (!name || !name.trim()) return name;
   const key = normalizeString(name);
-  return COUNTRY_ALIASES[key] || name.trim();
+  if (Object.hasOwn(COUNTRY_ALIASES, key)) return COUNTRY_ALIASES[key];
+  return (intl && countryFromIntlName(key)) || name.trim();
 };
 
 // Built once at load; both sides go through normalizeString so case,
@@ -1187,11 +1207,12 @@ const RECOGNIZED_COUNTRY_SET = new Set(RECOGNIZED_COUNTRY_NAMES.map(normalizeStr
  * See data/countryNames.js for what "recognized" means.
  *
  * @param {string} name  Raw country name from label scan, AI lookup or import
+ * @param {{intl?: boolean}} [options]  as resolveCountryName
  * @returns {boolean}
  */
-const isRecognizedCountry = (name) => {
+const isRecognizedCountry = (name, options) => {
   if (!name || !name.trim()) return false;
-  return RECOGNIZED_COUNTRY_SET.has(normalizeString(resolveCountryName(name)));
+  return RECOGNIZED_COUNTRY_SET.has(normalizeString(resolveCountryName(name, options)));
 };
 
 /**

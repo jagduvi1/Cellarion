@@ -15,9 +15,11 @@
 const fs = require('fs');
 const path = require('path');
 const { baseLanguage } = require('./localizedName');
+const { normalizeString } = require('./normalize');
 
 const LOCALES = path.join(__dirname, '..', 'locales');
 const loaded = new Map(); // kind -> { lang: { name: value } }
+const canonicalByKey = new Map(); // kind -> Map(folded name -> canonical name, or null when two share it)
 
 function readKind(kind) {
   const byLang = {};
@@ -53,4 +55,32 @@ function namesFromFiles(kind, lang) {
   return loaded.get(kind)[lang] || {};
 }
 
-module.exports = { namesFromFiles };
+/**
+ * The other direction: the canonical name behind a name in any of the files'
+ * languages. A reader who is shown "Sizilien" may type "Sizilien", so what
+ * the files give out is also accepted on the way in (services/importCountry).
+ * Case and accents do not matter. A name two canonical names share in
+ * different languages answers nothing.
+ *
+ * @param {string} kind e.g. "regions"
+ * @param {string} name as typed, e.g. "SIZILIEN"
+ * @returns {string|null} the canonical name, e.g. "Sicily"
+ */
+function canonicalNameFromFiles(kind, name) {
+  if (!canonicalByKey.has(kind)) {
+    if (!loaded.has(kind)) loaded.set(kind, readKind(kind));
+    const index = new Map();
+    for (const names of Object.values(loaded.get(kind))) {
+      for (const [canonical, value] of Object.entries(names)) {
+        const key = normalizeString(value);
+        if (!key) continue;
+        index.set(key, index.has(key) && index.get(key) !== canonical ? null : canonical);
+      }
+    }
+    canonicalByKey.set(kind, index);
+  }
+  const key = typeof name === 'string' ? normalizeString(name) : '';
+  return (key && canonicalByKey.get(kind).get(key)) || null;
+}
+
+module.exports = { namesFromFiles, canonicalNameFromFiles };

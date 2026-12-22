@@ -51,12 +51,20 @@
 const {
   normalizeString,
   normalizeAppellationKey,
-  resolveCountryName,
+  resolveCountryName: resolveCountryField,
   resolveGrapeName,
-  isRecognizedCountry,
+  isRecognizedCountry: isRecognizedCountryField,
   isUnknownName,
   tokenize,
 } = require('./normalize');
+
+// The rules below ask whether a PRODUCER or a REGION is really a country.
+// Neither value sits in a country field, so only the hand-kept country names
+// count: with the names ICU adds, the producer "Indie" would be India and the
+// Romanian region Moldavia would be Moldova. Bound under the names the detect
+// bodies use, so no rule's source (and no rule id) changes.
+const resolveCountryName = (name) => resolveCountryField(name, { intl: false });
+const isRecognizedCountry = (name) => isRecognizedCountryField(name, { intl: false });
 // Shared with the enrichment hold (services/enrichmentJob) so the review queue
 // and the publication gate can never disagree about what a colour clash is.
 const { findGrapeColourConflict } = require('./grapeColourCheck');

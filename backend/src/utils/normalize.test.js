@@ -708,6 +708,21 @@ describe('resolveCountryName', () => {
     expect(resolveCountryName('  Uzbekistan  ')).toBe('Uzbekistan');
     expect(resolveCountryName('Atlantis')).toBe('Atlantis');
   });
+
+  // A list kept by hand writes the country the way its owner says it.
+  test('reads the informal and transliterated names a file uses', () => {
+    expect(resolveCountryName('AMERIKA')).toBe('United States');
+    expect(resolveCountryName('OESTERREICH')).toBe('Austria');
+    expect(resolveCountryName('Bosnia & Herzegovina')).toBe('Bosnia and Herzegovina');
+  });
+
+  test('a value named like a built-in property is a name like any other, not the built-in', () => {
+    for (const value of ['constructor', '__proto__', 'hasOwnProperty']) {
+      expect(resolveCountryName(value)).toBe(value);
+      expect(isRecognizedCountry(value)).toBe(false);
+      expect(resolveGrapeName(value)).toBe(value);
+    }
+  });
 });
 
 // ─── isRecognizedCountry ─────────────────────────────────────────────────────
