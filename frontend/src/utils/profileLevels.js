@@ -64,15 +64,15 @@ export function storedLevel(ap, axis) {
 
 /**
  * The step an axis shows: its stored level, else the step named like its
- * word. Null when the axis is not set, or its word is none of the scale's.
+ * word. Null when the axis is not set, or its word is none of the profile's
+ * three ("medium+" or "medium-sweet" are steps, not words a profile stores).
  */
 export function shownLevel(ap, axis) {
   const stored = storedLevel(ap, axis);
   if (stored) return stored;
   const word = ap && typeof ap[axis] === 'string' ? ap[axis].trim().toLowerCase() : null;
-  if (!word) return null;
-  const at = AXES[axis].steps.indexOf(word);
-  return at === -1 ? null : at + 1;
+  if (!word || !AXES[axis].words.includes(word)) return null;
+  return AXES[axis].steps.indexOf(word) + 1;
 }
 
 /** The translation key part of a step: 'medium+' → 'mediumPlus', 'off-dry' → 'offdry'. */

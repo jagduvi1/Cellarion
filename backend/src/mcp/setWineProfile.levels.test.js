@@ -61,31 +61,47 @@ test('each axis has a level parameter: a whole number from 1 to 5, or null', () 
   expect(tool().description).toMatch(/body_level, tannin_level, acidity_level and sweetness_level/);
 });
 
-test('levels alone refine a published profile: the words follow, the provenance stays', async () => {
+test('levels that read as the stored words refine the profile: the provenance stays', async () => {
   const w = wine(aiProfile());
-  const res = await call({ body_level: 5, tannin_level: 4, acidity_level: 4, sweetness_level: 1 });
+  const res = await call({ body_level: 5, acidity_level: 4, sweetness_level: 1 });
 
   expect(res.error).toBeUndefined();
   expect(w.aiProfile).toMatchObject({
-    body: 'full', bodyLevel: 5, tannin: 'medium', tanninLevel: 4, acidity: 'medium', acidityLevel: 4, sweetness: 'dry', sweetnessLevel: 1,
+    body: 'full', bodyLevel: 5, tannin: 'high', acidity: 'medium', acidityLevel: 4, sweetness: 'dry', sweetnessLevel: 1,
     source: 'ai',
   });
   expect(w.save).toHaveBeenCalledTimes(1);
   expect(res.summary).toBe('Example Estate — Cannubi updated (levels or serving trait changed — provenance unchanged)');
-  expect(res.data.updated_fields).toEqual(['bodyLevel', 'tanninLevel', 'acidityLevel', 'sweetnessLevel']);
+  expect(res.data.updated_fields).toEqual(['bodyLevel', 'acidityLevel', 'sweetnessLevel']);
   expect(res.data.profile).toMatchObject({
-    body: 'full', tannin: 'medium', acidity: 'medium', sweetness: 'dry',
-    body_level: 5, tannin_level: 4, acidity_level: 4, sweetness_level: 1,
+    body: 'full', tannin: 'high', acidity: 'medium', sweetness: 'dry',
+    body_level: 5, tannin_level: null, acidity_level: 4, sweetness_level: 1,
     source: 'ai',
   });
   expect(res.data.note).toMatch(/do not verify the profile/);
   // Audited and undoable like every other profile write.
   expect(logAudit).toHaveBeenCalledWith(SOMM_CTX.req, 'somm.wineProfile.update', { type: 'wine', id: WINE_ID },
-    expect.objectContaining({ fields: ['bodyLevel', 'tanninLevel', 'acidityLevel', 'sweetnessLevel'], previousSource: 'ai', via: 'mcp' }));
+    expect.objectContaining({ fields: ['bodyLevel', 'acidityLevel', 'sweetnessLevel'], previousSource: 'ai', via: 'mcp' }));
   expect(logAction).toHaveBeenCalledWith(SOMM_CTX, expect.objectContaining({
     tool: 'set_wine_profile',
-    prev: expect.objectContaining({ tannin: 'high', tanninLevel: null }),
+    prev: expect.objectContaining({ body: 'full', bodyLevel: null }),
   }));
+});
+
+test('a level that changes the word is a correction: the word follows and the profile is curator-verified', async () => {
+  const w = wine(aiProfile());
+  const res = await call({ tannin_level: 4 });
+  expect(res.error).toBeUndefined();
+  expect(w.aiProfile).toMatchObject({ tannin: 'medium', tanninLevel: 4, source: 'curator', verifiedBy: ME });
+  expect(res.summary).toBe('Example Estate — Cannubi updated (now curator-verified)');
+  expect(res.data.profile).toMatchObject({ tannin: 'medium', tannin_level: 4, source: 'curator' });
+  expect(res.data.note).toBe('The AI enrichment job will no longer overwrite this wine.');
+});
+
+test('a type correction beside refining levels says both', async () => {
+  wine(aiProfile());
+  const res = await call({ type: 'red', body_level: 5 });
+  expect(res.summary).toBe('Example Estate — Cannubi updated (record fields corrected; levels or serving trait changed — provenance unchanged)');
 });
 
 test('levels written with the profile are part of the curation', async () => {
@@ -112,15 +128,14 @@ test('a word that disagrees with its level is refused and nothing is saved', asy
 });
 
 test.each([
-  ['no profile yet', {}, /no tasting profile yet/],
-  ['a withheld profile', { heldAt: new Date(), heldReason: 'low_confidence', source: 'ai' }, /withheld/],
-])('levels alone on a wine with %s are refused and nothing is saved', async (_, profile, message) => {
+  ['no profile yet', {}],
+  ['a withheld profile', { heldAt: new Date(), heldReason: 'low_confidence', source: 'ai' }],
+])('a level on a wine with %s sets its word, which is a curation', async (_, profile) => {
   const w = wine(profile);
   const res = await call({ tannin_level: 4 });
-  expect(res.error.code).toBe('invalid_input');
-  expect(res.error.message).toMatch(message);
-  expect(w.save).not.toHaveBeenCalled();
-  expect(logAudit).not.toHaveBeenCalled();
+  expect(res.error).toBeUndefined();
+  expect(w.aiProfile).toMatchObject({ tannin: 'medium', tanninLevel: 4, source: 'curator', heldAt: null });
+  expect(res.summary).toMatch(/now curator-verified/);
 });
 
 test('the serving trait alone also leaves the provenance, and says so', async () => {

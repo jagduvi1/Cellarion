@@ -14,7 +14,6 @@ const {
   GRAPE_NAME_MAX,
   DESCRIPTION_MAX,
   validateProfilePatch,
-  levelsOnlyRefusal,
   resolveGrapeIdsStrict,
   applyProfilePatch,
   snapshotProfile,
@@ -68,8 +67,9 @@ router.get('/schema', requireSommOrAdmin, (req, res) => {
  *
  * bodyLevel, tanninLevel, acidityLevel and sweetnessLevel place the structure
  * on five steps (config/profileLevels). A level sets its word; a word sent
- * with it must be that word. Levels written on their own leave the
- * provenance alone, and need a published profile to refine.
+ * with it must be that word. A level that changes the stored word is a
+ * correction like the word itself; one that reads as the stored word only
+ * refines it and leaves the provenance alone.
  */
 router.put('/:wineId', requireSommOrAdmin, async (req, res) => {
   try {
@@ -96,9 +96,6 @@ router.put('/:wineId', requireSommOrAdmin, async (req, res) => {
     // accepted and silently dropped by the model hook.
     const colourErr = colourTypeConflict(check.clean.type || wine.type, check.clean.colour);
     if (colourErr) return res.status(400).json({ error: colourErr });
-
-    const levelsErr = levelsOnlyRefusal(wine, check.clean);
-    if (levelsErr) return res.status(400).json({ error: levelsErr });
 
     const before = snapshotProfile(wine);
     applyProfilePatch(wine, check.clean, req.user.id);

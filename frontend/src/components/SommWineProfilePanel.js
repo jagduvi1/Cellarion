@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { updateSommWineProfile } from '../api/somm';
 import { structureLabels } from '../utils/structureLabels';
-import { AXES, LEVEL_AXES, shownLevel, stepKey } from '../utils/profileLevels';
+import { AXES, LEVEL_AXES, shownLevel, stepKey, wordOfLevel } from '../utils/profileLevels';
 import { DOT } from '../utils/dot';
 
 // Two decimals in the app's language ("0,87" in Bokmål), not the "0.87" toFixed
@@ -25,6 +25,19 @@ const picksOf = (ap) => Object.fromEntries(LEVEL_AXES.map((axis) => {
 }));
 
 const listToText = (arr) => (Array.isArray(arr) ? arr.join(', ') : '');
+// The whole edit form as a profile fills it.
+const formOf = (ap) => ({
+  ...picksOf(ap),
+  flavors:      listToText(ap?.flavors),
+  foodPairings: listToText(ap?.foodPairings),
+  description:  ap?.description || '',
+  // The serving trait: a temperature range (°C) and whether the wine needs
+  // air when young. Blank = the style's default; the page composes the
+  // advice from the trait and the vintage's phase on the day it is read.
+  servingTempMin: ap?.servingTempMin ?? '',
+  servingTempMax: ap?.servingTempMax ?? '',
+  needsAir:       ap?.needsAir || '',
+});
 const textToList = (text) =>
   text.split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean);
 
@@ -54,34 +67,19 @@ function SommWineProfilePanel({ wine, onSaved }) {
   const [err, setErr]         = useState(null);
   const [profile, setProfile] = useState(ap);
 
-  // The structure pickers a curator moved. Only those are saved as levels:
-  // an untouched axis sends its word as it is, so a wine that was never
-  // assessed on five steps is not marked as assessed by a save of its prose.
-  const [touched, setTouched] = useState({});
-
-  const [form, setForm] = useState({
-    ...picksOf(ap),
-    flavors:      listToText(ap?.flavors),
-    foodPairings: listToText(ap?.foodPairings),
-    description:  ap?.description || '',
-    // The serving trait: a temperature range (°C) and whether the wine needs
-    // air when young. Blank = the style's default; the page composes the
-    // advice from the trait and the vintage's phase on the day it is read.
-    servingTempMin: ap?.servingTempMin ?? '',
-    servingTempMax: ap?.servingTempMax ?? '',
-    needsAir:       ap?.needsAir || '',
-  });
+  const [form, setForm] = useState(() => formOf(ap));
 
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }));
-  const pick = (axis) => (e) => {
-    setForm(f => ({ ...f, [axis]: e.target.value }));
-    setTouched(m => ({ ...m, [axis]: true }));
-  };
-  // One axis of the save: the level a curator picked (the server sets its
-  // word), null for one they emptied, else the word as stored.
+  // One axis of the save. A picker left where it started sends the word as
+  // stored, so saving a wine's prose does not mark its structure as assessed
+  // on five steps. One the curator moved sends the step with its word (the
+  // word makes the save a correction of the profile, as picking a word always
+  // was), and one they emptied clears the axis.
   const structurePatch = (axis) => {
-    if (!touched[axis]) return { [axis]: profile?.[axis] || null };
-    return form[axis] ? { [AXES[axis].field]: Number(form[axis]) } : { [axis]: null };
+    if (form[axis] === picksOf(profile)[axis]) return { [axis]: profile?.[axis] || null };
+    if (!form[axis]) return { [axis]: null };
+    const level = Number(form[axis]);
+    return { [axis]: wordOfLevel(axis, level), [AXES[axis].field]: level };
   };
 
   const isCurator = profile?.source === 'curator';
@@ -110,8 +108,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
         return;
       }
       setProfile(data.aiProfile);
-      setForm(f => ({ ...f, ...picksOf(data.aiProfile) }));
-      setTouched({});
+      setForm(formOf(data.aiProfile));
       setEditing(false);
       onSaved?.(data.aiProfile);
     } catch {
@@ -179,7 +176,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
         {LEVEL_AXES.map(axis => (
           <label key={axis} className="somm-profile-field">
             <span>{t(`somm.profile.${axis}`)}</span>
-            <select value={form[axis]} onChange={pick(axis)} disabled={saving}>
+            <select value={form[axis]} onChange={set(axis)} disabled={saving}>
               <option value="">{t('somm.profile.unset')}</option>
               {AXES[axis].steps.map((name, i) => (
                 <option key={name} value={String(i + 1)}>{t(`somm.profile.value.${stepKey(name)}`, name)}</option>
@@ -236,7 +233,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
           {saving ? t('common.saving') : t('somm.profile.saveBtn')}
         </button>
         <button type="button" className="btn btn-secondary btn-small" disabled={saving}
-          onClick={() => { setEditing(false); setErr(null); }}>
+          onClick={() => { setEditing(false); setErr(null); setForm(formOf(profile)); }}>
           {t('common.cancel')}
         </button>
       </div>

@@ -40,6 +40,13 @@ describe('shownLevel: the step an axis shows', () => {
     expect(shownLevel(null, 'tannin')).toBeNull();
     expect(shownLevel({ tannin: 'firm' }, 'tannin')).toBeNull();
   });
+
+  test('a step\'s name stored as the word is not one of the profile\'s words: nothing', () => {
+    // The server would refuse it, so a picker must not start on it as if it were stored.
+    expect(shownLevel({ tannin: 'medium+' }, 'tannin')).toBeNull();
+    expect(shownLevel({ body: 'medium-' }, 'body')).toBeNull();
+    expect(shownLevel({ sweetness: 'medium-sweet' }, 'sweetness')).toBeNull();
+  });
 });
 
 test('every step has a translation key of its own on its axis', () => {

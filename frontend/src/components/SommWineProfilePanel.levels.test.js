@@ -1,9 +1,9 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 // The sommelier's structure pickers on five steps: where each starts, and
-// what a save sends. A picker the curator moved is saved as a level; one left
-// alone sends its word as it is, so saving the prose of a wine does not mark
-// its structure as assessed on five steps.
+// what a save sends. A picker the curator moved is saved as its step with its
+// word; one left where it started sends its word as it is, so saving the
+// prose of a wine does not mark its structure as assessed on five steps.
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -46,18 +46,43 @@ test('each picker offers the five steps and starts on the wine\'s level, or the 
   expect([...picker('sweetness').options].map((o) => o.value)).toEqual(['', '1', '2', '3', '4', '5']);
 });
 
-test('a picker the curator moved is saved as a level; the others send their words', async () => {
-  updateSommWineProfile.mockResolvedValue(answer({ ...PROFILE, acidity: 'medium', acidityLevel: 2 }));
+test('a picker the curator moved is saved as its step with its word; the others send their words', async () => {
+  updateSommWineProfile.mockResolvedValue(answer({ ...PROFILE, acidity: 'high', acidityLevel: 5 }));
   open();
-  fireEvent.change(picker('acidity'), { target: { value: '2' } });
+  fireEvent.change(picker('acidity'), { target: { value: '5' } });
   save();
   await waitFor(() => expect(updateSommWineProfile).toHaveBeenCalledTimes(1));
   expect(updateSommWineProfile).toHaveBeenCalledWith('apiFetch', 'w1', expect.any(Object));
-  expect(sent()).toMatchObject({ acidityLevel: 2, body: 'full', tannin: 'medium', sweetness: 'off-dry' });
-  // Neither the moved axis's word nor a level nobody picked is sent.
-  expect(sent()).not.toHaveProperty('acidity');
+  // The word travels with the step: the server reads a picked structure as a correction, as it always did.
+  expect(sent()).toMatchObject({ acidity: 'high', acidityLevel: 5, body: 'full', tannin: 'medium', sweetness: 'off-dry' });
+  // No level is sent for a picker nobody moved.
   expect(sent()).not.toHaveProperty('bodyLevel');
   expect(sent()).not.toHaveProperty('tanninLevel');
+  expect(sent()).not.toHaveProperty('sweetnessLevel');
+});
+
+test('a picker moved away and back is where it started: no level is sent for it', async () => {
+  updateSommWineProfile.mockResolvedValue(answer(PROFILE));
+  open();
+  fireEvent.change(picker('body'), { target: { value: '3' } });
+  fireEvent.change(picker('body'), { target: { value: '5' } });
+  save();
+  await waitFor(() => expect(updateSommWineProfile).toHaveBeenCalledTimes(1));
+  expect(sent()).toMatchObject({ body: 'full' });
+  expect(sent()).not.toHaveProperty('bodyLevel');
+});
+
+test('Cancel puts the form back: a picker moved before it is not sent by a later save', async () => {
+  updateSommWineProfile.mockResolvedValue(answer(PROFILE));
+  open();
+  fireEvent.change(picker('body'), { target: { value: '2' } });
+  fireEvent.click(screen.getByText('common.cancel'));
+  fireEvent.click(screen.getByText('somm.profile.correctBtn'));
+  expect(picker('body').value).toBe('5');
+  save();
+  await waitFor(() => expect(updateSommWineProfile).toHaveBeenCalledTimes(1));
+  expect(sent()).toMatchObject({ body: 'full' });
+  expect(sent()).not.toHaveProperty('bodyLevel');
 });
 
 test('a picker emptied clears the axis', async () => {
@@ -78,7 +103,7 @@ test('a wine with no profile sends nothing for an axis left unset', async () => 
   fireEvent.change(picker('body'), { target: { value: '1' } });
   save();
   await waitFor(() => expect(updateSommWineProfile).toHaveBeenCalledTimes(1));
-  expect(sent()).toMatchObject({ bodyLevel: 1, tannin: null, acidity: null, sweetness: null });
+  expect(sent()).toMatchObject({ body: 'light', bodyLevel: 1, tannin: null, acidity: null, sweetness: null });
 });
 
 test('after a save the pickers follow the stored profile, and a second save sends words again', async () => {

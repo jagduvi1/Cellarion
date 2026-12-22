@@ -6,15 +6,16 @@
  * read the word must never get one that disagrees with it. The write keeps
  * them in step: a level sets its word, a word written alone drops a level
  * that reads as another word, and a patch naming both must agree. A level
- * says where on the scale a wine sits, not that its prose was checked, so on
- * its own it leaves the provenance and a hold alone, and it needs a published
- * profile to refine.
+ * that reads as the stored word only says where on that word's scale the wine
+ * sits, so on its own it leaves the provenance and a hold alone. A level that
+ * changes the word corrects the profile as surely as writing the word would,
+ * and counts the same.
  */
 jest.mock('../models/Grape', () => ({ findOne: jest.fn() }));
 
 const {
   EDITABLE_FIELDS, VERDICT_FIELDS,
-  validateProfilePatch, levelsOnlyRefusal, applyProfilePatch, snapshotProfile, restoreProfile,
+  validateProfilePatch, patchIsVerdict, applyProfilePatch, snapshotProfile, restoreProfile,
 } = require('./wineProfileOps');
 
 // A stand-in for a mongoose doc: only markModified is behaviour we rely on.
@@ -35,7 +36,7 @@ const clean = (patch) => {
   return check.clean;
 };
 
-test('the four levels are editable, and none of them is a verdict on the profile', () => {
+test('the four levels are editable, and none of them is a verdict field in itself', () => {
   for (const f of ['bodyLevel', 'tanninLevel', 'acidityLevel', 'sweetnessLevel']) {
     expect(EDITABLE_FIELDS).toContain(f);
     expect(VERDICT_FIELDS).not.toContain(f);
@@ -120,75 +121,93 @@ describe('applyProfilePatch keeps the word and the level in step', () => {
   });
 });
 
-describe('levels on their own are not a verdict on the profile', () => {
-  test('they leave an AI profile AI: no curator stamp, no review stamp', () => {
+describe('a level that reads as the stored word only refines it', () => {
+  // The profile says full, high, medium, dry: these three levels read as the same words.
+  const refine = { bodyLevel: 5, acidityLevel: 4, sweetnessLevel: 1 };
+
+  test('it is no verdict, and leaves an AI profile AI: no curator stamp, no review stamp', () => {
     const wine = fakeWine(published());
-    applyProfilePatch(wine, clean({ bodyLevel: 5, tanninLevel: 4, acidityLevel: 3, sweetnessLevel: 1 }), 'u1');
+    expect(patchIsVerdict(wine, clean(refine))).toBe(false);
+    applyProfilePatch(wine, clean(refine), 'u1');
+    expect(wine.aiProfile).toMatchObject({ body: 'full', bodyLevel: 5, acidity: 'medium', acidityLevel: 4, sweetness: 'dry', sweetnessLevel: 1 });
     expect(wine.aiProfile.source).toBe('ai');
     expect(wine.aiProfile.verifiedBy).toBeUndefined();
     expect(wine.aiProfile.verifiedAt).toBeUndefined();
     expect(wine.profileReviewedAt).toBeNull();
   });
 
-  test('they leave a curator profile with the curator who verified it', () => {
+  test('it leaves a curator profile with the curator who verified it', () => {
     const verifiedAt = new Date('2026-09-01T08:00:00Z');
     const wine = fakeWine(published({ source: 'curator', verifiedBy: 'somm-1', verifiedAt }), verifiedAt);
     applyProfilePatch(wine, clean({ tanninLevel: 5 }), 'somm-2', { now: new Date('2026-12-01T08:00:00Z') });
-    expect(wine.aiProfile).toMatchObject({ source: 'curator', verifiedBy: 'somm-1', verifiedAt });
+    expect(wine.aiProfile).toMatchObject({ source: 'curator', verifiedBy: 'somm-1', verifiedAt, tanninLevel: 5 });
     expect(wine.profileReviewedAt).toBe(verifiedAt);
   });
 
-  test('written with a word or the prose they ride along with the curation', () => {
-    const now = new Date('2026-12-01T08:00:00Z');
-    const wine = fakeWine(published());
-    applyProfilePatch(wine, clean({ description: 'Checked against the estate\'s sheet.', tanninLevel: 4 }), 'u1', { now });
-    expect(wine.aiProfile).toMatchObject({ source: 'curator', verifiedBy: 'u1', verifiedAt: now, tannin: 'medium', tanninLevel: 4 });
-    expect(wine.profileReviewedAt).toBe(now);
-  });
-
-  test('they do not end a hold', () => {
+  test('it does not end a hold, and neither does clearing a level', () => {
     const heldAt = new Date('2026-08-18T09:00:00Z');
     const wine = fakeWine(published({ heldAt, heldReason: 'low_confidence' }));
+    applyProfilePatch(wine, clean({ bodyLevel: 5 }), 'u1');
     applyProfilePatch(wine, clean({ tanninLevel: null }), 'u1');
     expect(wine.aiProfile.heldAt).toBe(heldAt);
+    expect(patchIsVerdict(wine, clean({ tanninLevel: null }))).toBe(false);
   });
 });
 
-describe('levelsOnlyRefusal: levels alone need a published profile', () => {
-  const levels = { tanninLevel: 4 };
+describe('a level that changes the word is a correction, like writing the word', () => {
+  const now = new Date('2026-12-01T08:00:00Z');
 
-  test('a published profile takes them', () => {
-    expect(levelsOnlyRefusal(fakeWine(published()), clean(levels))).toBeNull();
-    // A curator's structure without prose is a profile too.
-    expect(levelsOnlyRefusal(fakeWine({ body: 'full', source: 'curator' }), clean(levels))).toBeNull();
+  test('high to medium(+): the profile is curator-verified from then on', () => {
+    const wine = fakeWine(published());
+    expect(patchIsVerdict(wine, clean({ tanninLevel: 4 }))).toBe(true);
+    applyProfilePatch(wine, clean({ tanninLevel: 4 }), 'u1', { now });
+    expect(wine.aiProfile).toMatchObject({ tannin: 'medium', tanninLevel: 4, source: 'curator', verifiedBy: 'u1', verifiedAt: now });
+    expect(wine.profileReviewedAt).toBe(now);
   });
 
-  test('a wine with no profile refuses them', () => {
-    expect(levelsOnlyRefusal(fakeWine({}), clean(levels))).toMatch(/no tasting profile yet/);
-    expect(levelsOnlyRefusal({ markModified: jest.fn() }, clean(levels))).toMatch(/no tasting profile yet/);
-    // Flavours or tannin alone are not a profile (utils/profileReview).
-    expect(levelsOnlyRefusal(fakeWine({ tannin: 'high', flavors: ['plum'] }), clean(levels))).toMatch(/no tasting profile yet/);
+  test('one changed word among refined ones is enough', () => {
+    const wine = fakeWine(published());
+    const patch = clean({ bodyLevel: 5, tanninLevel: 1, acidityLevel: 3 });
+    expect(patchIsVerdict(wine, patch)).toBe(true);
+    applyProfilePatch(wine, patch, 'u1', { now });
+    expect(wine.aiProfile).toMatchObject({ source: 'curator', tannin: 'low', tanninLevel: 1 });
   });
 
-  test('a withheld profile refuses them', () => {
-    const wine = fakeWine({ heldAt: new Date(), heldReason: 'low_confidence', generatedAt: new Date() });
-    expect(levelsOnlyRefusal(wine, clean(levels))).toMatch(/withheld/);
+  test('a level on an axis with no word sets the word: on a wine with no profile that is a curator\'s structure', () => {
+    const wine = fakeWine({});
+    expect(patchIsVerdict(wine, clean({ bodyLevel: 5 }))).toBe(true);
+    applyProfilePatch(wine, clean({ bodyLevel: 5 }), 'u1', { now });
+    expect(wine.aiProfile).toMatchObject({ body: 'full', bodyLevel: 5, source: 'curator', verifiedBy: 'u1' });
+    // A wine with no aiProfile at all behaves the same.
+    expect(patchIsVerdict({ markModified: jest.fn() }, clean({ bodyLevel: 5 }))).toBe(true);
   });
 
-  test('written with the profile they pass on any wine', () => {
-    const patch = clean({ description: 'Authored from the estate\'s notes.', body: 'full', bodyLevel: 5 });
-    expect(levelsOnlyRefusal(fakeWine({}), patch)).toBeNull();
-    expect(levelsOnlyRefusal(fakeWine({ heldAt: new Date() }), patch)).toBeNull();
+  test('it ends a hold, as the word would', () => {
+    const wine = fakeWine({ heldAt: new Date('2026-08-18T09:00:00Z'), heldReason: 'low_confidence', source: 'ai', generatedAt: new Date() });
+    applyProfilePatch(wine, clean({ bodyLevel: 3 }), 'u1', { now });
+    expect(wine.aiProfile).toMatchObject({ body: 'medium', bodyLevel: 3, heldAt: null, source: 'curator' });
   });
 
-  test('a clear beside the levels is not the profile: still refused', () => {
-    expect(levelsOnlyRefusal(fakeWine({}), clean({ description: null, flavors: [], tanninLevel: 4 }))).toMatch(/no tasting profile yet/);
+  test('cleared prose beside it is not a pure clear: the correction keeps the profile from being regenerated', () => {
+    const wine = fakeWine(published());
+    applyProfilePatch(wine, clean({ description: null, flavors: [], foodPairings: [], tanninLevel: 4 }), 'u1', { now });
+    expect(wine.aiProfile).toMatchObject({ description: null, tannin: 'medium', tanninLevel: 4, source: 'curator' });
+  });
+});
+
+describe('patchIsVerdict: what a patch says about the profile', () => {
+  test('a word, the prose, the lists, also when cleared, are a verdict', () => {
+    const wine = fakeWine(published());
+    for (const patch of [{ tannin: 'high' }, { description: 'New.' }, { description: null }, { flavors: [] }, { foodPairings: ['lamb'] }]) {
+      expect(patchIsVerdict(wine, clean(patch))).toBe(true);
+    }
   });
 
-  test('a patch that sets no level is never refused here', () => {
-    expect(levelsOnlyRefusal(fakeWine({}), clean({ tanninLevel: null }))).toBeNull();
-    expect(levelsOnlyRefusal(fakeWine({}), clean({ servingTempMin: 16, servingTempMax: 18 }))).toBeNull();
-    expect(levelsOnlyRefusal(fakeWine({}), clean({ type: 'red' }))).toBeNull();
+  test('the serving trait, a type correction and a cleared level are not', () => {
+    const wine = fakeWine(published({ tanninLevel: 5 }));
+    for (const patch of [{ servingTempMin: 16, servingTempMax: 18 }, { needsAir: 'long' }, { type: 'red' }, { tanninLevel: null }]) {
+      expect(patchIsVerdict(wine, clean(patch))).toBe(false);
+    }
   });
 });
 
