@@ -132,22 +132,22 @@ function CellarRacks() {
     return () => document.removeEventListener('keydown', onKey);
   }, [movingOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // What the lights show of a move, an undone take-out or a case placed is
-  // lit until the person says it is done on the shelf (the notice's button),
-  // or turns to anything else on the page.
+  // What the lights show of a move, an undone take-out, or a bottle or a case
+  // placed is lit until the person says it is done on the shelf (the notice's
+  // button), or turns to anything else on the page.
   const [shelfLit, setShelfLit] = useState(false);
   const shelfLitRef = useRef(false);
   shelfLitRef.current = shelfLit;
   const lightPlaces = (moves) => { if (rackLens.lights.places(moves)) setShelfLit(true); };
   const lightMove = (from, to) => lightPlaces([{ from, to }]);
   // A popup over a free slot is the person's place for a bottle: closing it
-  // (a bottle chosen, or not) puts the light out. A tap on another slot has
+  // with no bottle placed puts the light out. A tap on another slot has
   // moved the light already, so only the close to nothing counts.
   const lastPopup = useRef(null);
   useEffect(() => {
     const before = lastPopup.current;
     lastPopup.current = activePopup;
-    // A case just placed from it is lit until its own notice is done.
+    // A bottle or a case just placed from it is lit until its own notice is done.
     if (before && !before.slot && !activePopup && !shelfLitRef.current) rackLens.lights.clear();
   }, [activePopup]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (activePopup || moving) setShelfLit(false); }, [activePopup, moving]);
