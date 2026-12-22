@@ -6,6 +6,7 @@
 const aiConfig = require('../../../config/aiConfig');
 const { labelSweetnessFields, sweetnessStyleFields } = require('../../toolUtil');
 const { hasProfileContent } = require('../../../utils/profileReview');
+const { levelsForTools } = require('../../../config/profileLevels');
 
 /**
  * Which identity fields a MODEL supplied rather than a person.
@@ -153,6 +154,8 @@ const profileLite = (ap, wine) => {
     tannin: ap.tannin || null,
     acidity: ap.acidity || null,
     sweetness: ap.sweetness || null,
+    // The structure on five steps, null where the wine is not assessed that closely.
+    ...levelsForTools(ap),
     flavors: ap.flavors || [],
     food_pairings: ap.foodPairings || [],
     description: ap.description || null,

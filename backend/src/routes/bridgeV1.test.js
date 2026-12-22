@@ -194,6 +194,16 @@ describe('GET /wines/:id', () => {
     expect(createNotifications).not.toHaveBeenCalled();
   });
 
+  test('the profile carries the structure levels the wine has', async () => {
+    const base = wine().aiProfile;
+    findVisibleWine.mockResolvedValue(wine({ aiProfile: { ...base, bodyLevel: 5, acidityLevel: 4 } }));
+    WineVintageProfile.find.mockReturnValue(chain([]));
+    dataForWine.mockResolvedValue({ ok: true, fields: [] });
+    const { wine: w } = await (await call('GET', `/api/bridge/v1/wines/${ID}`)).json();
+    expect(w.profile).toMatchObject({ body: 'full', bodyLevel: 5, acidity: 'medium', acidityLevel: 4 });
+    expect(w.profile).not.toHaveProperty('tanninLevel');
+  });
+
   // The translated copy of the prose (utils/profileLanguage) belongs to the
   // member screens of the instance that wrote it: the Bridge sends the
   // English profile only, even while the copy is fresh there.

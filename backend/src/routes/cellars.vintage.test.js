@@ -282,7 +282,7 @@ describe('the vintage page and the translated copy of the prose', () => {
   test('off: the select is the display fields only, as before, and no copy is sent', async () => {
     serve({ ...ENGLISH, localized: COPY });
     const { body } = await request(url());
-    expect(profileSelect.mock.calls[0][0]).toBe('aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.flavors aiProfile.foodPairings aiProfile.source');
+    expect(profileSelect.mock.calls[0][0]).toBe('aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.bodyLevel aiProfile.tanninLevel aiProfile.acidityLevel aiProfile.sweetnessLevel aiProfile.flavors aiProfile.foodPairings aiProfile.source');
     expect(body.wine.aiProfile).not.toHaveProperty('localized');
   });
 

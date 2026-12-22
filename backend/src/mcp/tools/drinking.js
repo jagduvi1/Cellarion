@@ -121,7 +121,9 @@ registerTool({
     'and flavour data (keyword evidence, listed per match) and returns ready-to-drink candidates with full taste ' +
     'profiles, plus a style spread of other ready bottles so every style is on the table, and cellar_composition ' +
     '(every bottle counted by type and grape). Near-ready bottles (within 2 years of their window) are included as ' +
-    'readiness "approaching"; taste.source/confidence say whether a profile is a sommelier\'s or an AI estimate. ' +
+    'readiness "approaching"; taste.source/confidence say whether a profile is a sommelier\'s or an AI estimate, and ' +
+    'taste.body_level, tannin_level, acidity_level and sweetness_level place a wine on five steps (1 lowest, 5 ' +
+    'highest) where it is assessed that closely. ' +
     'Call for "what goes with X", menu planning, or dinner-party picks. The keyword matches are HINTS — apply real pairing judgement over ' +
     'the taste profiles yourself. For buying ideas outside the cellar use semantic_search_wines instead.',
   scope: 'read',

@@ -14,11 +14,13 @@ const {
   GRAPE_NAME_MAX,
   DESCRIPTION_MAX,
   validateProfilePatch,
+  levelsOnlyRefusal,
   resolveGrapeIdsStrict,
   applyProfilePatch,
   snapshotProfile,
 } = require('../../services/wineProfileOps');
 const { WINE_COLOURS, colourTypeConflict } = require('../../utils/wineColour');
+const { LEVEL_MIN, LEVEL_MAX, AXES } = require('../../config/profileLevels');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -31,6 +33,9 @@ router.use(requireAuth);
 router.get('/schema', requireSommOrAdmin, (req, res) => {
   res.json({
     enums: PROFILE_ENUMS,
+    // The same structure on five steps (config/profileLevels): for each axis
+    // its level field, the name of each step and the word each reads as.
+    levels: { min: LEVEL_MIN, max: LEVEL_MAX, axes: AXES },
     lists: LIST_FIELDS,
     editableFields: EDITABLE_FIELDS,
     // Structural wine-record fields the same PUT can correct (type/grapes).
@@ -60,6 +65,11 @@ router.get('/schema', requireSommOrAdmin, (req, res) => {
  * queue. A write that ONLY clears does neither — the wine stays eligible for
  * re-enrichment. Type/grape corrections never touch the
  * profile's provenance; grape names resolve against the taxonomy match-only.
+ *
+ * bodyLevel, tanninLevel, acidityLevel and sweetnessLevel place the structure
+ * on five steps (config/profileLevels). A level sets its word; a word sent
+ * with it must be that word. Levels written on their own leave the
+ * provenance alone, and need a published profile to refine.
  */
 router.put('/:wineId', requireSommOrAdmin, async (req, res) => {
   try {
@@ -86,6 +96,9 @@ router.put('/:wineId', requireSommOrAdmin, async (req, res) => {
     // accepted and silently dropped by the model hook.
     const colourErr = colourTypeConflict(check.clean.type || wine.type, check.clean.colour);
     if (colourErr) return res.status(400).json({ error: colourErr });
+
+    const levelsErr = levelsOnlyRefusal(wine, check.clean);
+    if (levelsErr) return res.status(400).json({ error: levelsErr });
 
     const before = snapshotProfile(wine);
     applyProfilePatch(wine, check.clean, req.user.id);

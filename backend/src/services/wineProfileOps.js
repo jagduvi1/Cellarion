@@ -23,6 +23,9 @@
 const { stripMarkdown } = require('../utils/stripMarkdown');
 const { WINE_COLOURS, stateColour } = require('../utils/wineColour');
 const { proseSignature, dropLocalizedIfProseChanged } = require('../utils/profileLanguage');
+const {
+  LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, LEVEL_FIELDS, levelField, isLevel, wordOfLevel, stepName,
+} = require('../config/profileLevels');
 
 // Mirrors the value sets the enrichment prompt is told to emit
 // (config/aiConfig.js) — an editable field must not accept a value the
@@ -62,7 +65,14 @@ const EDITABLE_FIELDS = [
   ...Object.keys(LIST_FIELDS),
   'description',
   ...SERVING_FIELDS,
+  ...LEVEL_FIELDS,
 ];
+
+// The fields that say what the wine tastes like in words: writing one is a
+// verdict on the profile (see applyProfilePatch). The serving trait and the
+// 1–5 levels are not: a level places a wine on its word's scale, it does not
+// say the prose was checked.
+const VERDICT_FIELDS = EDITABLE_FIELDS.filter((f) => !SERVING_TRAIT_FIELDS.includes(f) && !LEVEL_FIELDS.includes(f));
 
 // Structural RECORD fields a curator may also correct (a vin jaune typed
 // "fortified" is a serving/storage hazard, and the prose alone cannot fix
@@ -172,6 +182,14 @@ function validateProfilePatch(patch) {
       continue;
     }
 
+    if (LEVEL_FIELDS.includes(field)) {
+      if (!isLevel(value)) {
+        return { ok: false, error: `${field} must be a whole number from ${LEVEL_MIN} to ${LEVEL_MAX} (or null to clear)` };
+      }
+      clean[field] = value;
+      continue;
+    }
+
     if (field in LIST_FIELDS) {
       const list = normalizeList(value, LIST_FIELDS[field]);
       if (list === null) {
@@ -217,7 +235,44 @@ function validateProfilePatch(patch) {
     return { ok: false, error: `${lo} must not be above ${hi}` };
   }
 
+  // A level sets its word (applyProfilePatch), so a word sent with it must be
+  // that word: the two are one statement, never two that disagree.
+  for (const axis of LEVEL_AXES) {
+    const field = levelField(axis);
+    if (!isLevel(clean[field]) || !(axis in clean)) continue;
+    const word = wordOfLevel(axis, clean[field]);
+    if (clean[axis] !== word) {
+      return {
+        ok: false,
+        error: `${field} ${clean[field]} is "${stepName(axis, clean[field])}", which reads as ${axis} "${word}": leave ${axis} out, or send "${word}"`,
+      };
+    }
+  }
+
   return { ok: true, clean };
+}
+
+/**
+ * Why a patch that only places levels cannot be applied to this wine, or
+ * null. A level sets its word, and on a wine with no published profile (none
+ * yet, or a withheld one) that word would be the whole profile: it would look
+ * assessed to the worklists and stay without prose. Levels written together
+ * with the profile's words or prose are a curation and always pass.
+ * Callers: REST PUT /api/somm/wine-profile/:wineId and MCP set_wine_profile,
+ * after loading the wine. Returns the refusal as a sentence, or null.
+ */
+function levelsOnlyRefusal(wine, clean) {
+  if (!LEVEL_FIELDS.some((f) => isLevel(clean[f]))) return null;
+  const isClear = (v) => v === null || (Array.isArray(v) && v.length === 0);
+  if (VERDICT_FIELDS.some((f) => clean[f] !== undefined && !isClear(clean[f]))) return null;
+  const ap = wine.aiProfile || {};
+  if (ap.heldAt) {
+    return 'This wine\'s tasting profile is withheld: a level cannot be set on its own. Write the profile (description, body …) with the levels, or decide the held profile first.';
+  }
+  if (!(ap.description || ap.body)) {
+    return 'This wine has no tasting profile yet: a level cannot be set on its own. Write the profile (description, body …) with the levels.';
+  }
+  return null;
 }
 
 /**
@@ -331,6 +386,18 @@ function applyProfilePatch(wine, clean, userId, { now = new Date() } = {}) {
   for (const [field, value] of profileEntries) {
     wine.aiProfile[field] = value;
   }
+  // The word is the level read coarsely (config/profileLevels): a level
+  // written sets its word, and a word written without a level drops a stored
+  // level that reads as another word.
+  for (const axis of LEVEL_AXES) {
+    const field = levelField(axis);
+    if (isLevel(clean[field])) {
+      wine.aiProfile[axis] = wordOfLevel(axis, clean[field]);
+    } else if (clean[axis] !== undefined && clean[field] === undefined) {
+      const stored = wine.aiProfile[field];
+      if (isLevel(stored) && wordOfLevel(axis, stored) !== clean[axis]) wine.aiProfile[field] = null;
+    }
+  }
   // A curator write keeps generatedAt, so a translated copy of the old prose
   // would still look fresh: it goes when the prose changed.
   dropLocalizedIfProseChanged(wine.aiProfile, proseBefore);
@@ -340,11 +407,12 @@ function applyProfilePatch(wine, clean, userId, { now = new Date() } = {}) {
   if (clean.colour !== undefined) stateColour(wine, clean.colour);
   if (clean.grapes !== undefined) wine.grapes = clean.grapes;
 
-  // The serving trait says how the wine is served, not whether the tasting
-  // prose is right: written on its own it must not stamp the profile
-  // curator-verified, end a hold or freeze regeneration. Only the descriptors
-  // below carry that meaning.
-  const descriptorEntries = profileEntries.filter(([f]) => !SERVING_TRAIT_FIELDS.includes(f));
+  // The serving trait says how the wine is served, and a level where on its
+  // word's scale the wine sits, not whether the tasting prose is right:
+  // written on their own they must not stamp the profile curator-verified,
+  // end a hold or freeze regeneration. Only the descriptors below carry that
+  // meaning.
+  const descriptorEntries = profileEntries.filter(([f]) => VERDICT_FIELDS.includes(f));
   const isClear = (v) => v === null || (Array.isArray(v) && v.length === 0);
   const pureClear = descriptorEntries.length > 0 && descriptorEntries.every(([, v]) => isClear(v));
   if (descriptorEntries.length > 0) {
@@ -399,12 +467,14 @@ module.exports = {
   LIST_FIELDS,
   SERVING_FIELDS,
   EDITABLE_FIELDS,
+  VERDICT_FIELDS,
   RECORD_FIELDS,
   WINE_TYPES,
   GRAPES_MAX,
   GRAPE_NAME_MAX,
   DESCRIPTION_MAX,
   validateProfilePatch,
+  levelsOnlyRefusal,
   resolveGrapeIdsStrict,
   applyProfilePatch,
   snapshotProfile,

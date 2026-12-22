@@ -9,6 +9,9 @@ const { isStyleType, inferColourFromName } = require('../utils/wineColour');
 const { SWEETNESS_STYLE_SOURCES, STYLE_URL_MAX, isStoredStyleUrl, styleShape } = require('../utils/sweetnessStyle');
 const { dropStaleLocalized } = require('../utils/profileLanguage');
 
+// A tasting-profile level is a whole number; min and max on the field bound it.
+const wholeLevel = { validator: (v) => v == null || Number.isInteger(v), message: '{PATH} must be a whole number' };
+
 // The sweetness style: the term a wine is KNOWN by when its label prints none
 // ("feinherb" for a wine whose label says nothing), named by the producer or
 // the trade, with the http(s) page that names it. DESCRIPTIVE, never identity:
@@ -228,6 +231,14 @@ const wineDefinitionSchema = new mongoose.Schema({
     tannin:       { type: String, default: null, trim: true },  // low | medium | high (reds)
     acidity:      { type: String, default: null, trim: true },  // low | medium | high
     sweetness:    { type: String, default: null, trim: true },  // dry | off-dry | sweet
+    // The same four on five steps, 1 to 5, once a wine is assessed that
+    // closely (config/profileLevels): the word above is the level read
+    // coarsely, kept in step by the curator write (services/wineProfileOps).
+    // Null = not assessed; the word alone stands.
+    bodyLevel:      { type: Number, default: null, min: 1, max: 5, validate: wholeLevel },
+    tanninLevel:    { type: Number, default: null, min: 1, max: 5, validate: wholeLevel },
+    acidityLevel:   { type: Number, default: null, min: 1, max: 5, validate: wholeLevel },
+    sweetnessLevel: { type: Number, default: null, min: 1, max: 5, validate: wholeLevel },
     flavors:      { type: [String], default: [] },              // e.g. ['dark cherry', 'tar']
     foodPairings: { type: [String], default: [] },              // e.g. ['braised beef']
     description:  { type: String, default: null, trim: true },  // short PLAIN-TEXT prose; markdown stripped at write (enrichmentJob)

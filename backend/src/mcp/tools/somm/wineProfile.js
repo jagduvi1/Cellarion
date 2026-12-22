@@ -9,7 +9,25 @@ const { ok, fail, objectId, SOMM_ROLES, requireSomm } = require('../../toolUtil'
 const { logAudit } = require('../../../services/audit');
 const { logAction } = require('../../actionLedger');
 const { WINE_COLOURS, colourTypeConflict } = require('../../../utils/wineColour');
-const { PROFILE_ENUMS, WINE_TYPES, GRAPES_MAX, GRAPE_NAME_MAX, validateProfilePatch, resolveGrapeIdsStrict, applyProfilePatch, snapshotProfile } = require('../../../services/wineProfileOps');
+const { PROFILE_ENUMS, VERDICT_FIELDS, WINE_TYPES, GRAPES_MAX, GRAPE_NAME_MAX, validateProfilePatch, levelsOnlyRefusal, resolveGrapeIdsStrict, applyProfilePatch, snapshotProfile } = require('../../../services/wineProfileOps');
+const { LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, levelField, levelParam, levelsForTools, stepsLine } = require('../../../config/profileLevels');
+
+// One level parameter of an axis: body_level, tannin_level, …
+const levelIn = (axis) => z.number().int().min(LEVEL_MIN).max(LEVEL_MAX).nullable().optional()
+  .describe(`${axis} on five steps: ${stepsLine(axis)}. Sets ${axis} to the word that step reads as. null clears the level and keeps the word.`);
+
+// What a write did to the profile's provenance, as the answer's note.
+function profileNote({ profileTouched, verdictTouched, curatorNow }) {
+  if (!profileTouched) return 'Type/colour/grape corrections do not claim the tasting profile was verified.';
+  if (!verdictTouched) {
+    return curatorNow
+      ? 'Levels and the serving trait do not change who verified the profile.'
+      : 'Levels and the serving trait do not verify the profile — the AI enrichment job may still regenerate it, which drops the levels.';
+  }
+  return curatorNow
+    ? 'The AI enrichment job will no longer overwrite this wine.'
+    : 'Cleared without verifying — the AI enrichment job may regenerate this profile.';
+}
 
 registerTool({
   name: 'set_wine_profile',
@@ -27,7 +45,13 @@ registerTool({
     'see is the one you write here — and writing it during the maturity pass costs one extra step on research you ' +
     'have already done. A write that sets profile values marks the profile curator-verified, which permanently ' +
     'stops the AI regenerating over it; a write that ONLY clears does NOT verify — the wine stays eligible for ' +
-    'enrichment, so clearing fiction you cannot replace is still better than leaving it. This is SHARED data shown ' +
+    'enrichment, so clearing fiction you cannot replace is still better than leaving it. STRUCTURE ON FIVE STEPS: ' +
+    'body_level, tannin_level, acidity_level and sweetness_level (1 to 5) place the wine more closely than the ' +
+    'three words can; give them whenever you write a profile. A level sets its word (tannin_level 4, medium+, reads ' +
+    'as tannin "medium"), so send the level alone or with that same word. A wine with no level reads as the step ' +
+    'named like its word (medium 3, off-dry 2, full, high and sweet 5). Levels sent on their own refine a published ' +
+    'profile and leave its provenance alone: they neither verify it nor stop regeneration, and a wine with no ' +
+    'profile, or a withheld one, refuses them. This is SHARED data shown ' +
     'to every owner of the wine — confirm the values with the somm first. Reversible via undo_last.',
   scope: 'write',
   requireRole: SOMM_ROLES,
@@ -38,6 +62,7 @@ registerTool({
     tannin: z.enum(PROFILE_ENUMS.tannin).nullable().optional(),
     acidity: z.enum(PROFILE_ENUMS.acidity).nullable().optional(),
     sweetness: z.enum(PROFILE_ENUMS.sweetness).nullable().optional(),
+    ...Object.fromEntries(LEVEL_AXES.map((axis) => [levelParam(axis), levelIn(axis)])),
     flavors: z.array(z.string().max(40)).max(10).nullable().optional()
       .describe('Concrete aromas, e.g. ["dried fig","walnut"]. Replaces the whole list.'),
     food_pairings: z.array(z.string().max(60)).max(8).nullable().optional()
@@ -66,6 +91,9 @@ registerTool({
       if (args[f] !== undefined) patch[f] = args[f];
     }
     if (args.food_pairings !== undefined) patch.foodPairings = args.food_pairings;
+    for (const axis of LEVEL_AXES) {
+      if (args[levelParam(axis)] !== undefined) patch[levelField(axis)] = args[levelParam(axis)];
+    }
     if (args.needs_air !== undefined) patch.needsAir = args.needs_air;
     if (args.serving_temperature_c !== undefined) {
       const r = args.serving_temperature_c;
@@ -103,6 +131,9 @@ registerTool({
     const colourErr = colourTypeConflict(check.clean.type || wine.type, check.clean.colour);
     if (colourErr) return fail('invalid_input', colourErr);
 
+    const levelsErr = levelsOnlyRefusal(wine, check.clean);
+    if (levelsErr) return fail('invalid_input', levelsErr);
+
     const prev = snapshotProfile(wine);
     applyProfilePatch(wine, check.clean, ctx.user.id);
     try {
@@ -126,13 +157,15 @@ registerTool({
     });
 
     // Say what actually happened to provenance: a pure-clear on an AI profile
-    // deliberately does NOT verify (the wine stays enrichment-eligible), and a
-    // type/grapes-only write never touches the tasting profile's provenance.
+    // deliberately does NOT verify (the wine stays enrichment-eligible), a
+    // type/grapes-only write never touches the tasting profile's provenance,
+    // and neither do levels or the serving trait written on their own.
     const profileTouched = Object.keys(check.clean).some((f) => !['type', 'colour', 'grapes'].includes(f));
+    const verdictTouched = Object.keys(check.clean).some((f) => VERDICT_FIELDS.includes(f));
     const curatorNow = wine.aiProfile?.source === 'curator';
-    const outcome = !profileTouched
-      ? 'record fields corrected'
-      : curatorNow ? 'now curator-verified' : 'cleared — still eligible for AI enrichment';
+    let outcome = 'record fields corrected';
+    if (profileTouched && !verdictTouched) outcome = 'levels or serving trait changed — provenance unchanged';
+    else if (profileTouched) outcome = curatorNow ? 'now curator-verified' : 'cleared — still eligible for AI enrichment';
     // The write path must SAY when it stores something other than what the
     // curator sent (e.g. "Tinta Roriz" stored as Tempranillo) — surfaced in
     // the summary, the record, AND the note so no reading depth misses it.
@@ -149,6 +182,7 @@ registerTool({
           tannin: wine.aiProfile.tannin,
           acidity: wine.aiProfile.acidity,
           sweetness: wine.aiProfile.sweetness,
+          ...levelsForTools(wine.aiProfile),
           flavors: wine.aiProfile.flavors,
           food_pairings: wine.aiProfile.foodPairings,
           description: wine.aiProfile.description,
@@ -164,11 +198,7 @@ registerTool({
           ...(grapeNames !== null ? { grapes: grapeNames } : {}),
           ...(grapeSubs.length ? { grape_substitutions: grapeSubs.map((s) => `${s.from} → ${s.to}`) } : {}),
         },
-        note: (profileTouched
-          ? (curatorNow
-            ? 'The AI enrichment job will no longer overwrite this wine.'
-            : 'Cleared without verifying — the AI enrichment job may regenerate this profile.')
-          : 'Type/colour/grape corrections do not claim the tasting profile was verified.')
+        note: (profileNote({ profileTouched, verdictTouched, curatorNow }))
           + (grapeSubs.length
             ? ' Grape names are stored under their canonical variety doc (same variety, canonical display) — see grape_substitutions.'
             : ''),

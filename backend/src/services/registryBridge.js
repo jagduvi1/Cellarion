@@ -38,6 +38,7 @@ const searchService = () => require('./search');
 const POPULATE = ['country', 'region', 'grapes'];
 const WINE_TYPES = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'];
 const { WINE_COLOURS, stateColour } = require('../utils/wineColour');
+const { consistentLevels } = require('../config/profileLevels');
 const PROFILE_FIELDS = ['body', 'tannin', 'acidity', 'sweetness', 'flavors', 'foodPairings', 'description', 'servingTempMin', 'servingTempMax', 'needsAir', 'source', 'generatedAt', 'verifiedAt'];
 const REGISTRY_NOTE = 'From the shared registry (cellarion.app)';
 const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ''));
@@ -179,6 +180,9 @@ function profileFrom(p) {
   if (!p || typeof p !== 'object') return null;
   const out = {};
   for (const f of PROFILE_FIELDS) if (p[f] !== undefined && p[f] !== null) out[f] = p[f];
+  // The registry's levels, each kept only where it reads as the word copied
+  // beside it; a registry that sends none leaves the words to stand alone.
+  Object.assign(out, consistentLevels(p));
   if (!out.description && !out.body) return null;
   out.source = p.source === 'curator' ? 'curator' : 'ai';
   return out;

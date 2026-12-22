@@ -12,6 +12,7 @@ const { registerTool } = require('../../registry');
 const { ok, writtenByOthers, fail, SOMM_ROLES, requireSomm, proposalFieldName, proposalFieldsOut } = require('../../toolUtil');
 const { logAudit } = require('../../../services/audit');
 const { isValidId } = require('../../../utils/validation');
+const { LEVEL_FIELDS, levelsForTools } = require('../../../config/profileLevels');
 const { stripHtml } = require('../../../utils/sanitize');
 
 // The weekly spot-check: regional-prior
@@ -49,6 +50,7 @@ registerTool({
         name: 1, producer: 1, appellation: 1, classification: 1, type: 1, grapes: 1, region: 1,
         'aiProfile.body': 1, 'aiProfile.tannin': 1, 'aiProfile.acidity': 1,
         'aiProfile.sweetness': 1, 'aiProfile.flavors': 1, 'aiProfile.description': 1,
+        ...Object.fromEntries(LEVEL_FIELDS.map((f) => [`aiProfile.${f}`, 1])),
         'aiProfile.confidence': 1, 'aiProfile.producerUnknown': 1, 'aiProfile.searchUsed': 1,
       } },
     ]);
@@ -67,6 +69,7 @@ registerTool({
         tannin: w.aiProfile?.tannin || null,
         acidity: w.aiProfile?.acidity || null,
         sweetness: w.aiProfile?.sweetness || null,
+        ...levelsForTools(w.aiProfile),
         flavors: w.aiProfile?.flavors || [],
         description: w.aiProfile?.description || null,
       },
@@ -118,7 +121,7 @@ registerTool({
       _id: { $in: owned.map((o) => o._id) },
       nonWine: { $ne: true }, pendingIdentity: { $ne: true },
       'aiProfile.source': { $ne: 'curator' },
-    }).select('name producer appellation region type aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.flavors aiProfile.foodPairings aiProfile.heldAt aiProfile.heldReason aiProfile.confidence')
+    }).select('name producer appellation region type aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.flavors aiProfile.foodPairings aiProfile.heldAt aiProfile.heldReason aiProfile.confidence ' + LEVEL_FIELDS.map((f) => `aiProfile.${f}`).join(' '))
       .populate('region', 'name')
       .lean();
     const byId = new Map(wines.map((w) => [String(w._id), w]));
@@ -145,7 +148,7 @@ registerTool({
         // row stores no content by design.
         profile: ap.description ? {
           body: ap.body || null, tannin: ap.tannin || null, acidity: ap.acidity || null,
-          sweetness: ap.sweetness || null, flavors: ap.flavors || [],
+          sweetness: ap.sweetness || null, ...levelsForTools(ap), flavors: ap.flavors || [],
           food_pairings: ap.foodPairings || [], description: ap.description,
         } : null,
       });
