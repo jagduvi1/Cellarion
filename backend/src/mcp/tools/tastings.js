@@ -626,8 +626,8 @@ registerTool({
     + 'drunk:true marks it as drunk on the day of the tasting with their score and note, as consume_bottle does, and frees its rack slot; '
     + `false leaves it. A bottle marked as drunk comes back with restore_bottle within ${RESTORE_WINDOW_DAYS} days (undo_last does not cover it). Nothing in the cellar `
     + 'changes without that yes, and neither question is asked twice: an answer cannot be changed afterwards. Scopes: save needs the write '
-    + 'scope and bottles needs the consume scope (marking a bottle as drunk is consuming); a call that asks for one this connection lacks is '
-    + 'refused whole.',
+    + 'scope and a bottle answered drunk:true needs the consume scope (marking a bottle as drunk is consuming; a no needs no more than '
+    + 'reaching this tool); a call that asks for one this connection lacks is refused whole.',
   // Either scope reaches the tool; each question checks its own in the handler.
   scope: ['write', 'consume'],
   feature: FEATURE,
@@ -636,7 +636,7 @@ registerTool({
     tasting_id: objectId.describe('From list_tastings'),
     save: z.boolean().optional().describe('The answer to "save your notes to your cellar?" (write scope)'),
     bottles: z.array(z.object({ letter: z.string().min(1).max(3), drunk: z.boolean() })).max(LIMITS.wines).optional()
-      .describe('The answer to "mark it as drunk?" for each of the user\'s own bottles, by the letter of its glass (consume scope)'),
+      .describe('The answer to "mark it as drunk?" for each of the user\'s own bottles, by the letter of its glass (drunk:true needs the consume scope)'),
   },
   handler: async (args, ctx) => {
     if (args.save === undefined && !args.bottles?.length) return fail('invalid_input', 'Pass save (true or false), bottles, or both.');
@@ -645,8 +645,9 @@ registerTool({
     if (args.save !== undefined && !scopes.includes('write')) {
       return fail('forbidden_scope', 'save needs the write scope: it writes to the journal and to the user\'s bottles, and this connection was not given that. Nothing of this call was applied.');
     }
-    if (args.bottles?.length && !scopes.includes('consume')) {
-      return fail('forbidden_scope', 'bottles needs the consume scope: marking a bottle as drunk is consuming, and this connection was not given that. Nothing of this call was applied.');
+    // A no changes no bottle, so it asks for no more than reaching the tool.
+    if (args.bottles?.some((bottle) => bottle.drunk === true) && !scopes.includes('consume')) {
+      return fail('forbidden_scope', 'drunk:true needs the consume scope: marking a bottle as drunk is consuming, and this connection was not given that. Nothing of this call was applied.');
     }
     const data = { tasting_id: args.tasting_id };
     if (args.save !== undefined) {

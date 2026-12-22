@@ -690,12 +690,21 @@ describe('save_tasting_notes and what a connection may do', () => {
   });
 
   test('marking a bottle as drunk is consuming: without the consume scope it is refused, and nothing of the call is applied', async () => {
-    for (const drunk of [true, false]) {
-      const res = parse(await tool('save_tasting_notes').handler({ tasting_id: T, save: true, bottles: [{ letter: 'A', drunk }] }, WRITE_ONLY));
+    // One yes among the answers is enough to refuse them all.
+    for (const bottles of [[{ letter: 'A', drunk: true }], [{ letter: 'A', drunk: false }, { letter: 'B', drunk: true }]]) {
+      const res = parse(await tool('save_tasting_notes').handler({ tasting_id: T, save: true, bottles }, WRITE_ONLY));
       expect(res.error.code).toBe('forbidden_scope');
-      expect(res.error.message).toMatch(/bottles needs the consume scope/);
+      expect(res.error.message).toMatch(/drunk:true needs the consume scope/);
     }
     noServiceRan();
+  });
+
+  test('a no to "mark it as drunk?" changes no bottle, so a connection without the consume scope can give it', async () => {
+    entries.answerDrunk.mockResolvedValue({ drunk: false, bottleId: W1 });
+    const res = parse(await tool('save_tasting_notes').handler({ tasting_id: T, bottles: [{ letter: 'A', drunk: false }] }, WRITE_ONLY));
+    expect(res.data.bottles).toEqual([{ letter: 'A', marked_drunk: false, bottle_id: W1 }]);
+    expect(entries.answerDrunk).toHaveBeenCalledTimes(1);
+    expect(entries.answerDrunk.mock.calls[0].slice(1)).toEqual([T, 'A', false]);
   });
 
   test('saving the notes writes to the journal and the bottles: without the write scope it is refused, and nothing of the call is applied', async () => {
@@ -738,7 +747,8 @@ describe('save_tasting_notes and what a connection may do', () => {
   test('its description says which scope each question needs, and how a bottle marked as drunk comes back', () => {
     const { description, annotations } = tool('save_tasting_notes');
     expect(description).toMatch(/save needs the write scope/);
-    expect(description).toMatch(/bottles needs the consume scope/);
+    expect(description).toMatch(/drunk:true needs the consume scope/);
+    expect(description).toMatch(/a no needs no more than reaching this tool/);
     expect(description).toMatch(/restore_bottle within 2 days/);
     expect(annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });

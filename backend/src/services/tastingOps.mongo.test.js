@@ -135,6 +135,23 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       expect(await api('DELETE', `/${id}/wines/${wineAt('C')}`, HOST)).toMatchObject({ status: 400, body: { code: 'tasting_wine_scored' } });
       expect((await Tasting.findById(id).lean()).wines).toHaveLength(3);
     });
+
+    test('a flight put in order from a screen that is behind: the answer says the tasting changed; what is no order at all is a wrong value', async () => {
+      const id = await newTasting();
+      const ids = (await Tasting.findById(id).lean()).wines.map((w) => String(w._id));
+      const order = (list) => list.map((wineId) => ({ id: wineId }));
+      const stale = { status: 409, body: { code: 'tasting_changed' } };
+      // One wine short of the flight as it is now, and one the flight no longer holds.
+      expect(await api('PUT', `/${id}/wines`, HOST, { order: order(ids.slice(1)) })).toMatchObject(stale);
+      expect(await api('PUT', `/${id}/wines`, HOST, { order: order([...ids.slice(1), String(oid())]) })).toMatchObject(stale);
+      for (const wrong of ['A', [{ id: 'nope' }], order([ids[0], ids[0], ids[1]])]) {
+        expect([wrong, (await api('PUT', `/${id}/wines`, HOST, { order: wrong })).status]).toEqual([wrong, 400]);
+      }
+      expect((await Tasting.findById(id).lean()).wines.map((w) => String(w._id))).toEqual(ids);
+      // The whole flight, turned round, lands.
+      expect((await api('PUT', `/${id}/wines`, HOST, { order: order(ids.slice().reverse()) })).status).toBe(200);
+      expect((await Tasting.findById(id).lean()).wines.map((w) => String(w._id))).toEqual(ids.slice().reverse());
+    });
   });
 
   describe('two settings saved at once', () => {
@@ -225,6 +242,10 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       });
       await api('POST', '/join', ANNA, { code: await openLink(id) });
       await api('POST', `/${id}/start`, HOST);
+
+      // A flight sent as null names none: it is not read as the first.
+      expect((await api('POST', `/${id}/reveal`, HOST, { flight: null })).status).toBe(400);
+      expect((await Tasting.findById(id).lean()).wines.every((w) => !w.revealedAt)).toBe(true);
 
       const first = await api('POST', `/${id}/reveal`, HOST, { flight: 1 });
       expect(first.body.complete).toBe(false);

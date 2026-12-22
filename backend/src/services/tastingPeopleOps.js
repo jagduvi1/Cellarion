@@ -150,7 +150,8 @@ async function respondToInvitation({ req, via }, id, accept) {
   const loaded = await loadFor(asMember(req.user.id), id);
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
-  if (me.state !== 'invited') return accept ? { tasting } : invalid('You have joined this tasting already; leave it instead.');
+  // A no from a member who has joined is a screen that is behind: leaving is its own action.
+  if (me.state !== 'invited') return accept ? { tasting } : REFUSE.alreadyIn();
   if (accept && tasting.status === 'closed') return REFUSE.closed();
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, state: 'invited' } } },

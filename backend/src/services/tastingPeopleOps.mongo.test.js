@@ -441,12 +441,14 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
 
   describe('what is kept about a guest', () => {
     test('a guest\'s own actions are logged without the address and the browser they came from; a member\'s keep both', async () => {
-      const id = await newTasting({ mode: 'open' });
+      const id = await newTasting({ mode: 'open', ownScale: true, scale: '100' });
       const code = await openLink(id);
       await api('POST', '/join', ANNA, { code });
       const { guestKey } = await joinGuest(code, 'Carla');
       await api('POST', `/${id}/start`, HOST);
-      await guestApi('PUT', `/${id}/entries/A`, guestKey, { score: 88, note: 'lovely' });
+      // A scale chosen before anything is scored is a row of its own.
+      await guestApi('PUT', `/${id}/entries/A`, guestKey, { scale: '20' });
+      await guestApi('PUT', `/${id}/entries/A`, guestKey, { score: 17, note: 'lovely' });
       await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
       await guestApi('DELETE', `/${id}/me`, guestKey);
 
@@ -457,7 +459,7 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       });
       const rows = audit.logAudit.mock.calls.map(kept);
       const ofGuest = rows.filter((row) => row.guest);
-      expect(ofGuest.map((row) => row.action)).toEqual(['tasting.guest.join', 'tasting.score', 'tasting.leave']);
+      expect(ofGuest.map((row) => row.action)).toEqual(['tasting.guest.join', 'tasting.scale', 'tasting.score', 'tasting.leave']);
       for (const row of ofGuest) expect(row).toMatchObject({ user: null, address: null, browser: null });
       const ofAnna = rows.filter((row) => row.user === String(ANNA));
       expect(ofAnna.map((row) => row.action)).toEqual(['tasting.join', 'tasting.score']);
@@ -518,6 +520,24 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
         expect(await api('PUT', `/${id}/helper`, HOST, { tasterId })).toMatchObject(stale);
       }
       expect((await api('GET', `/${id}`, HOST)).status).toBe(200);
+    });
+
+    test('a no from a member who has joined meanwhile: the answer says they are in, and they stay', async () => {
+      const id = await newTasting();
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      await api('POST', `/${id}/respond`, BEN, { accept: true });
+      expect(await api('POST', `/${id}/respond`, BEN, { accept: false })).toMatchObject({ status: 409, body: { code: 'tasting_already_in' } });
+      const row = (await Tasting.findById(id).lean()).tasters.find((t) => String(t.user) === String(BEN));
+      expect(row.state).toBe('joined');
+    });
+
+    test('a link opened in the moment the last wine is revealed does not stay open behind the reveal', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/reveal`, HOST, { all: true }));
+      expect(await api('PUT', `/${id}/join-link`, HOST, { open: true })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      const stored = await Tasting.findById(id).lean();
+      expect([stored.status, stored.joinOpen]).toEqual(['revealed', false]);
     });
   });
 });

@@ -239,6 +239,23 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
       expect((await api('PUT', `/${id}/entries/A`, ANNA, {})).status).toBe(400);
     });
 
+    test('a scale chosen together with a note is remembered too, and the taster\'s own screens are told', async () => {
+      const id = await newTasting({ mode: 'open', ownScale: true, scale: '100' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      // The first thing saved remembers the scale it was given on.
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tight' })).status).toBe(200);
+      const { version } = (await api('GET', `/${id}`, ANNA)).body.tasting;
+
+      // A note alone tells the others nothing; with a new scale the taster's own screens must read it.
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tight, closed' })).status).toBe(200);
+      expect((await api('GET', `/${id}?v=${version}`, ANNA)).body).toMatchObject({ unchanged: true });
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tight, young', scale: '20' })).status).toBe(200);
+      const told = await api('GET', `/${id}?v=${version}`, ANNA);
+      expect(told.body.tasting.me.scale).toBe('20');
+      expect(told.body.tasting.version).toBeGreaterThan(version);
+    });
+
     test('where the tasting has one scale, a scale alone is nothing to save', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', `/${id}/start`, HOST);

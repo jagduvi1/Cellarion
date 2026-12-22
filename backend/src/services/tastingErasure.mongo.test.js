@@ -44,7 +44,7 @@ if (!suite.uri) console.warn('services/tastingErasure.mongo.test.js skipped: set
 
 describeWithMongo('erasing a host (real MongoDB)', () => {
   const {
-    oid, api, guestApi, ANNA, BEN, CARL, CHABLIS, newBottle, joinGuest, beforeNextWrite, clearTastings,
+    oid, api, guestApi, HOST, ANNA, BEN, CARL, CHABLIS, newBottle, newTasting, joinGuest, beforeNextWrite, clearTastings,
   } = suite;
 
   let Tasting; let eraseMemberFromTastings;
@@ -125,6 +125,19 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(anna.can).toMatchObject({ reveal: true, close: true, delete: true });
     expect(JSON.stringify(anna)).not.toMatch(/"price":\s*450/);
     expect((await api('POST', `/${id}/reveal`, ANNA, { all: true })).body.tasting.status).toBe('revealed');
+  });
+
+  test('a wine the member put in a flight that is somebody else\'s stays, without their name on it or what it cost them', async () => {
+    const leaving = await leavingHost();
+    const id = await newTasting({ mode: 'open' });
+    await Tasting.updateOne({ _id: id }, { $set: { 'wines.0.addedBy': leaving.user, 'wines.0.answer.price': 450, 'wines.0.answer.currency': 'SEK' } });
+
+    expect(await eraseMemberFromTastings(leaving.user)).toEqual({ handedOver: 0, deleted: 0, left: 0 });
+    const stored = await Tasting.findById(id).lean();
+    expect(stored.wines).toHaveLength(3);
+    expect([stored.wines[0].addedBy, stored.wines[0].answer.price, stored.wines[0].answer.currency]).toEqual([null, null, null]);
+    expect(String(stored.wines[1].addedBy)).toBe(String(HOST));
+    expect(String(stored.host)).toBe(String(HOST));
   });
 
   test('when the heir leaves in the same moment, the next member gets it', async () => {

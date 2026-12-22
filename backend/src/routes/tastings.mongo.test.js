@@ -121,7 +121,8 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(res.body.tasting.flight.map((row) => [row.wine.name, row.flight])).toEqual([
         ['Mystery Rioja', 1], ['Barolo Cannubi', 2], ['Chablis Les Clos', 2],
       ]);
-      expect((await api('PUT', `/${id}/wines`, HOST, { order: order.slice(1) })).status).toBe(400);
+      // An order one wine short is a screen that is behind the flight.
+      expect(await api('PUT', `/${id}/wines`, HOST, { order: order.slice(1) })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
     });
 
     test('nobody but the host changes it, and to a stranger it does not exist', async () => {

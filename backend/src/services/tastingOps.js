@@ -563,21 +563,24 @@ async function arrangeWines({ req, via }, id, order) {
   if (loaded.error) return loaded;
   const { tasting } = loaded;
   if (tasting.status !== 'planned') return REFUSE.notPlanned();
-  if (!Array.isArray(order) || order.length !== tasting.wines.length) {
-    return invalid('order must name every wine of the flight once');
-  }
+  if (!Array.isArray(order)) return invalid('order must name every wine of the flight once');
   const byId = new Map(tasting.wines.map((w) => [String(w._id), w]));
   const seen = new Set();
   const wines = [];
   for (const item of order) {
     const wineId = item && typeof item === 'object' && isValidId(item.id) ? item.id.toLowerCase() : null;
-    const wine = wineId ? byId.get(wineId) : null;
-    if (!wine || seen.has(wineId)) return invalid('order must name every wine of the flight once');
+    if (!wineId || seen.has(wineId)) return invalid('order must name every wine of the flight once');
     seen.add(wineId);
+    const wine = byId.get(wineId);
+    // A well-formed order that names a wine the flight does not hold comes
+    // from a screen that is behind another change to the flight.
+    if (!wine) return REFUSE.changed();
     const flight = item.flight === undefined ? { flight: wine.flight } : parseFlight(item.flight);
     if (flight.error) return flight;
     wines.push({ ...wine, flight: flight.flight });
   }
+  // And so does one that leaves out a wine the flight has gained.
+  if (wines.length !== tasting.wines.length) return REFUSE.changed();
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'planned', version: tasting.version },
     { $set: { wines }, $inc: { version: 1 } },
@@ -628,7 +631,8 @@ function winesToReveal(tasting, what = {}) {
     .sort((a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter));
   if (what.all === true) return { wines: hidden };
   if (what.next === true) return { wines: inLetterOrder(hidden).slice(0, 1) };
-  if (what.flight !== undefined) {
+  // A flight sent as null names no flight (parseFlight would read it as the first).
+  if (what.flight !== undefined && what.flight !== null) {
     const flight = parseFlight(what.flight);
     if (flight.error) return flight;
     return { wines: hidden.filter((w) => w.flight === flight.flight) };
