@@ -21,13 +21,17 @@ import { getMyOwnerInquiries, respondToOwnerInquiry } from '../../api/ownerInqui
  * them. Replies are transient by design: the server stops returning them 30
  * days after resolution.
  */
-function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = null, headingLevel = 2, onAnswered = null }) {
+function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = null, headingLevel = 2, onAnswered = null, onChangeWine = null }) {
   const { t } = useTranslation();
   // `inquiry` given (the question page, the list): show THAT
   // question, not whichever one the wine has, and skip the lookup. `intro`
   // replaces the "you own a bottle of it" line when the member has none left.
   // The list nests the card under its own headings (`headingLevel`) and moves
   // an answered question out of its waiting section (`onAnswered`).
+  // `onChangeWine` (a bottle page whose bottle the viewer may move) puts
+  // "Change wine" under the question and under the reply: many questions are
+  // about a bottle filed under another wine, and the action itself sits in
+  // the page's overflow menu.
   const [inquiry, setInquiry] = useState(given);
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
@@ -110,6 +114,15 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
     </p>
   );
 
+  const changeWineLine = onChangeWine ? (
+    <p style={{ margin: '0.6rem 0 0', fontSize: '0.85rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+      <span>{t('bottleDetail.ownerInquiry.otherWine', 'Is this bottle another wine than this page says?')}</span>
+      <button type="button" className="btn btn-secondary btn-small" onClick={onChangeWine}>
+        {t('changeWine.action', 'Change wine…')}
+      </button>
+    </p>
+  ) : null;
+
   if (isReply) {
     return (
       <div className="card oi-card" style={{ padding: '1rem 1.25rem', borderLeft: '3px solid var(--color-primary, #7c2d3a)' }}>
@@ -130,6 +143,7 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
         <blockquote style={{ ...quoteStyle, margin: 0, borderLeft: '2px solid var(--color-primary, #7c2d3a)' }}>
           {inquiry.curatorReply}
         </blockquote>
+        {changeWineLine}
         {listLink}
       </div>
     );
@@ -178,6 +192,7 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
           </div>
         </form>
       )}
+      {changeWineLine}
       {listLink}
     </div>
   );

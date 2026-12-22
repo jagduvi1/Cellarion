@@ -30,6 +30,9 @@ jest.mock('../../models/Country', () => ({ findOne: jest.fn() }));
 // Read by the list only, to flag a proposed variety the taxonomy lacks.
 jest.mock('../../models/Grape', () => ({ find: jest.fn() }));
 jest.mock('../../services/notifications', () => ({ createNotification: jest.fn().mockResolvedValue(undefined) }));
+// A refusal's notification looks up the submitter's own bottle of the wine
+// (services/wineCorrectionNotify); here they have none.
+jest.mock('../../services/ownerInquiryOps', () => ({ liveBottleLink: jest.fn().mockResolvedValue(null) }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../../services/search', () => ({ indexWine: jest.fn() }));
@@ -334,9 +337,19 @@ describe('telling the submitter', () => {
     WineDefinition.findById.mockReturnValue({ select: () => ({ lean: async () => ({ _id: W1, name: 'Barolo', producer: 'Pira' }) }) });
 
     expect((await post(`/${P1}/reject`, { reason: 'The estate site still says Pira.' })).status).toBe(200);
-    const [to, type, title, message] = createNotification.mock.calls[0];
+    const [to, type, title, message, link] = createNotification.mock.calls[0];
     expect([to, type, title]).toEqual([USER_ID, 'wine_correction_decided', 'Wine correction not applied']);
     expect(message).toMatch(/Pira — Barolo \(producer, grapes\) was not applied\.\n\nThe estate site still says Pira\./);
+    expect(link).toBe(`/wines/${W1}`);
+  });
+
+  test('a rejection opens the submitter\'s own bottle of the wine, where the fix form and "Change wine" are', async () => {
+    require('../../services/ownerInquiryOps').liveBottleLink.mockResolvedValueOnce('/cellars/c1/bottles/b1');
+    WineCorrectionProposal.findOneAndUpdate.mockResolvedValue(userProposal());
+    WineDefinition.findById.mockReturnValue({ select: () => ({ lean: async () => ({ _id: W1, name: 'Barolo', producer: 'Pira' }) }) });
+
+    expect((await post(`/${P1}/reject`, { reason: 'This record is the white; your bottle is the red.' })).status).toBe(200);
+    expect(createNotification.mock.calls[0][4]).toBe('/cellars/c1/bottles/b1');
   });
 
   test('a sommelier\'s own proposal (filed without an origin) notifies nobody — batches of a hundred would bury the inbox', async () => {

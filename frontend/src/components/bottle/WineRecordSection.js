@@ -39,6 +39,10 @@ const RECORD_FIELDS = ['producer', 'name', 'type', 'grapes', 'appellation', 'reg
 // classification to record: those rows are not shown for it.
 const NOT_WINE_HIDDEN = new Set(['grapes', 'appellation', 'classification']);
 const WINE_TYPES = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'fortified'];
+// The fields a member reaches for when their own bottle is another wine than
+// the record (the red filed under the white, another cuvée): there the form
+// points at "Change wine" before a correction is filed.
+const OTHER_WINE_FIELDS = new Set(['type', 'name', 'producer']);
 const GRAPES_MAX = 12;
 const REASON_MIN = 10;
 // The proposal route's limit for one field (FIELD_MAX in services/wineProposalOps).
@@ -66,7 +70,7 @@ const sameGrapes = (a, b) => {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
 
-function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingGrapes = false, suggestSignal = 0, onWineChanged }) {
+function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingGrapes = false, suggestSignal = 0, onWineChanged, onChangeWine = null }) {
   const { t, i18n } = useTranslation();
   // The reader's language rides along on the fetch, and a key comes back
   // with a displayName in it when a translation exists. `name` stays the
@@ -718,6 +722,18 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
         <Modal trapFocus title={t('wineRecord.modalTitle', 'Suggest a fix: {{field}}', { field: fieldLabel(modal.field) })} onClose={() => !busy && setModal(null)}>
           <form onSubmit={submit} className="pd-form" ref={formRef}>
             {error && <div className="alert alert-error" style={{ marginBottom: 8 }}>{error}</div>}
+
+            {/* Only on a bottle page whose bottle the viewer may move
+                (`onChangeWine`): a fix changes the record for everyone who has
+                the wine, which is not what a mis-filed bottle needs. */}
+            {onChangeWine && OTHER_WINE_FIELDS.has(modal.field) && (
+              <div className="wr-redirect">
+                <p>{t('wineRecord.otherWineHint', 'Is your own bottle another wine than this one, such as the red when this record is the white, or another cuvée? Then leave this record as it is: other members have this wine too. Move your bottle to the right wine instead.')}</p>
+                <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => { setModal(null); onChangeWine(); }}>
+                  {t('changeWine.action', 'Change wine…')}
+                </button>
+              </div>
+            )}
 
             {modal.field === 'grapes' ? (
               <div className="form-group">

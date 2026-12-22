@@ -826,6 +826,23 @@ describe('owner side', () => {
       expect(await liveBottleLink(ME, WINE, oid('5'))).toBe(`/cellars/${C1}/bottles/${oid('7')}`);
     });
 
+    // A message that sends the member to "Change wine" needs a bottle the
+    // page offers it for: a drunk one is not looked for at all.
+    test('notConsumed: drunk, gifted and sold bottles are left out of both look-ups; one on order counts', async () => {
+      cellars([C1]);
+      original(null);
+      bottles([{ _id: oid('6'), cellar: C1, status: 'ordered' }]);
+      expect(await liveBottleLink(ME, WINE, oid('5'), { notConsumed: true })).toBe(`/cellars/${C1}/bottles/${oid('6')}`);
+      const stillTheirs = { wineDefinition: WINE, cellar: { $in: [C1] }, status: { $nin: ['drank', 'gifted', 'sold', 'other'] } };
+      expect(Bottle.findOne).toHaveBeenCalledWith({ _id: oid('5'), ...stillTheirs });
+      expect(Bottle.find).toHaveBeenCalledWith(stillTheirs);
+
+      bottles([{ _id: oid('6'), cellar: C1, status: 'ordered' }, { _id: oid('8'), cellar: C1, status: 'active' }]);
+      expect(await liveBottleLink(ME, WINE, null, { notConsumed: true })).toBe(`/cellars/${C1}/bottles/${oid('8')}`);
+      bottles([]);
+      expect(await liveBottleLink(ME, WINE, null, { notConsumed: true })).toBeNull();
+    });
+
     test('no live cellar, or no bottle of the wine left → null, without a bottle query when there is no cellar', async () => {
       cellars([]);
       expect(await liveBottleLink(ME, WINE, oid('5'))).toBeNull();
