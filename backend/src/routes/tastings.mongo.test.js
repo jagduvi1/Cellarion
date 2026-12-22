@@ -1,0 +1,722 @@
+/**
+ * Tastings end to end — both routers against a REAL MongoDB.
+ *
+ * WHY THIS TEST EXISTS:
+ * What a tasting promises lives in the stored document and in the guarded
+ * updates that change it: a score cannot land on a revealed wine, two phones
+ * scoring at once both land, a blind taster's answer never names a wine, a
+ * guest's key works for one tasting only, a closed tasting keeps its figures
+ * when its guests are deleted. Mocked models can show none of that.
+ *
+ * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
+ * `cellarion_contract_tastings`, dropped before and after. Skipped without it.
+ */
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'tastings-suite-secret-'.repeat(3);
+process.env.MEILI_MASTER_KEY = process.env.MEILI_MASTER_KEY || 'tastings-meili-key-0123456789abcdef';
+process.env.MEILI_URL = 'http://127.0.0.1:1';
+delete process.env.ANTHROPIC_API_KEY;
+delete process.env.VOYAGE_API_KEY;
+
+// The Meilisearch client is ESM-only (Jest cannot load it); nothing here searches.
+jest.mock('meilisearch', () => ({
+  Meilisearch: class {
+    index() { return {}; }
+    health() { return Promise.reject(new Error('no search in this test')); }
+  },
+}));
+jest.mock('../services/notifications', () => ({
+  createNotification: jest.fn(async () => {}),
+  createNotifications: jest.fn(async () => {}),
+}));
+jest.mock('../services/audit', () => ({
+  logAudit: jest.fn(),
+  logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
+  onCellarChange: jest.fn(),
+}));
+jest.mock('../services/restockChecker', () => ({ checkRestockGap: jest.fn(async () => {}) }));
+
+const express = require('express');
+const http = require('http');
+const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+
+jest.setTimeout(120000);
+
+const BASE_URI = process.env.CONTRACT_MONGO_URI;
+const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_tastings'; return u.toString(); })() : null;
+const describeWithMongo = URI ? describe : describe.skip;
+if (!URI) console.warn('routes/tastings.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+
+describeWithMongo('tastings (real MongoDB)', () => {
+  const oid = () => new mongoose.Types.ObjectId();
+  const [HOST, ANNA, BEN, CARL, OUTSIDER] = [oid(), oid(), oid(), oid(), oid()];
+  const NAME = { [HOST]: 'Hanna Host', [ANNA]: 'Anna', [BEN]: 'Ben', [CARL]: 'Carl', [OUTSIDER]: 'Olle' };
+  const CELLAR = oid();
+  const FOREIGN_CELLAR = oid();
+  const [BAROLO, CHABLIS] = [oid(), oid()];
+  const [BOTTLE, FOREIGN_BOTTLE] = [oid(), oid()];
+
+  let Tasting; let Bottle; let JournalEntry; let featureFlags; let notifications; let audit;
+  let server; let baseUrl;
+
+  const token = (user) => jwt.sign({ id: String(user), roles: ['user'] }, process.env.JWT_SECRET);
+  const call = async (method, path, { as, guestKey, body } = {}) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (as) headers.Authorization = `Bearer ${token(as)}`;
+    if (guestKey) headers.Authorization = `Bearer ${guestKey}`;
+    const res = await fetch(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  const api = (method, path, as, body) => call(method, `/api/tastings${path}`, { as, body });
+  const guestApi = (method, path, guestKey, body) => call(method, `/api/tasting-guest${path}`, { guestKey, body });
+
+  /** A tasting hosted by HOST with three wines; returns its id. */
+  const newTasting = async (settings = {}) => {
+    const res = await api('POST', '', HOST, {
+      name: 'Friday flight',
+      mode: 'blind',
+      wines: [{ bottleId: String(BOTTLE) }, { wineId: String(CHABLIS), vintage: '2020' }, { name: 'Mystery Rioja', producer: 'Unknown bodega' }],
+      ...settings,
+    });
+    expect(res.status).toBe(201);
+    return res.body.tasting.id;
+  };
+  // Notifications are sent after the answer, not before it.
+  const sentNotifications = async () => {
+    for (let i = 0; i < 100 && !notifications.createNotifications.mock.calls.length; i++) {
+      await new Promise((resolve) => { setTimeout(resolve, 20); });
+    }
+    return notifications.createNotifications.mock.calls[0][0];
+  };
+  const openLink = async (id) => (await api('PUT', `/${id}/join-link`, HOST, { open: true })).body.tasting.join.code;
+  const joinGuest = async (code, name) => (await guestApi('POST', '/join', null, { code, name })).body;
+
+  beforeAll(async () => {
+    expect(new URL(URI).pathname).toBe('/cellarion_contract_tastings');
+    await mongoose.connect(URI);
+    await mongoose.connection.dropDatabase();
+    Tasting = require('../models/Tasting');
+    Bottle = require('../models/Bottle');
+    JournalEntry = require('../models/JournalEntry');
+    await Tasting.syncIndexes();
+    featureFlags = require('../config/featureFlags');
+    notifications = require('../services/notifications');
+    audit = require('../services/audit');
+
+    const db = mongoose.connection;
+    await db.collection('users').insertMany([HOST, ANNA, BEN, CARL, OUTSIDER].map((_id, i) => ({
+      _id, username: `user${i}`, displayName: NAME[_id], email: `user${i}@example.invalid`,
+    })));
+    await db.collection('cellars').insertMany([
+      { _id: CELLAR, user: HOST, name: 'Home', members: [], deletedAt: null },
+      { _id: FOREIGN_CELLAR, user: OUTSIDER, name: 'Elsewhere', members: [], deletedAt: null },
+    ]);
+    await db.collection('winedefinitions').insertMany([
+      { _id: BAROLO, name: 'Barolo Cannubi', producer: 'Brovia', type: 'red' },
+      { _id: CHABLIS, name: 'Chablis Les Clos', producer: 'Dauvissat', type: 'white' },
+    ]);
+    await db.collection('bottles').insertMany([
+      { _id: BOTTLE, user: HOST, cellar: CELLAR, wineDefinition: BAROLO, vintage: '2016', status: 'active', bottleSize: '750ml' },
+      { _id: FOREIGN_BOTTLE, user: OUTSIDER, cellar: FOREIGN_CELLAR, wineDefinition: CHABLIS, vintage: '2019', status: 'active', bottleSize: '750ml' },
+    ]);
+
+    const app = express();
+    app.use(express.json());
+    app.use('/api/tastings', require('./tastings'));
+    app.use('/api/tasting-guest', require('./tastingGuest'));
+    // eslint-disable-next-line no-unused-vars
+    app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
+    server = http.createServer(app);
+    await new Promise((resolve) => { server.listen(0, resolve); });
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterAll(async () => {
+    if (server) { server.closeAllConnections(); await new Promise((resolve) => { server.close(resolve); }); }
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+
+  beforeEach(() => {
+    featureFlags.set({ tastings: { state: 'beta' } });
+    jest.clearAllMocks();
+  });
+
+  describe('the flag', () => {
+    test('while it is off, both routers answer the ordinary 404', async () => {
+      featureFlags.set({});
+      expect(await api('GET', '', HOST)).toEqual({ status: 404, body: { error: 'Route not found' } });
+      expect(await api('POST', '', HOST, { name: 'x' })).toMatchObject({ status: 404 });
+      expect(await guestApi('POST', '/join', null, { code: 'x'.repeat(22), name: 'Carla' })).toMatchObject({ status: 404 });
+    });
+
+    test('from beta on, a member without early access is answered like anyone', async () => {
+      expect((await api('GET', '', OUTSIDER)).status).toBe(200);
+    });
+  });
+
+  describe('setting one up', () => {
+    test('a bottle, a registry wine and a typed wine make a flight; a stranger\'s bottle is skipped', async () => {
+      const res = await api('POST', '', HOST, {
+        name: '  Nebbiolo <b>night</b> ',
+        date: '2027-01-15T19:00:00Z',
+        place: 'At home',
+        wines: [
+          { bottleId: String(BOTTLE) },
+          { wineId: String(CHABLIS), vintage: '2020', flight: 2 },
+          { name: 'Mystery Rioja', producer: 'Unknown bodega', vintage: '2011' },
+          { bottleId: String(FOREIGN_BOTTLE) },
+          { bottleId: String(BOTTLE) },
+        ],
+      });
+      expect(res.status).toBe(201);
+      const { tasting, skipped } = res.body;
+      expect(tasting.name).toBe('Nebbiolo night');
+      expect(skipped).toEqual([{ index: 3, reason: 'not_found' }, { index: 4, reason: 'already_in_flight' }]);
+      expect(tasting.flight.map((row) => [row.bag, row.flight, row.wine.producer, row.wine.name, row.wine.vintage, row.hasBottle])).toEqual([
+        [1, 1, 'Brovia', 'Barolo Cannubi', '2016', true],
+        [2, 2, 'Dauvissat', 'Chablis Les Clos', '2020', false],
+        [3, 1, 'Unknown bodega', 'Mystery Rioja', '2011', false],
+      ]);
+      expect(tasting).toMatchObject({ status: 'planned', mode: 'open', keyHolder: 'host', scale: '100' });
+      expect(tasting.me).toMatchObject({ role: 'host', state: 'joined', name: 'Hanna Host' });
+    });
+
+    test('settings are checked, and the key holder follows the mode', async () => {
+      expect((await api('POST', '', HOST, { name: '   ' })).status).toBe(400);
+      expect((await api('POST', '', HOST, { name: 'x', mode: 'blindfolded' })).status).toBe(400);
+      expect((await api('POST', '', HOST, { name: 'x', mode: 'blind', keyHolder: 'helper' })).status).toBe(400);
+      const res = await api('POST', '', HOST, { name: 'x', mode: 'double_blind' });
+      expect(res.body.tasting.keyHolder).toBe('helper');
+      const back = await api('PATCH', `/${res.body.tasting.id}`, HOST, { mode: 'open' });
+      expect(back.body.tasting).toMatchObject({ mode: 'open', keyHolder: 'host' });
+    });
+
+    test('the flight can be reordered and split into flights before the start', async () => {
+      const id = await newTasting();
+      const { flight } = (await api('GET', `/${id}`, HOST)).body.tasting;
+      const order = [{ id: flight[2].id, flight: 1 }, { id: flight[0].id, flight: 2 }, { id: flight[1].id, flight: 2 }];
+      const res = await api('PUT', `/${id}/wines`, HOST, { order });
+      expect(res.body.tasting.flight.map((row) => [row.wine.name, row.flight])).toEqual([
+        ['Mystery Rioja', 1], ['Barolo Cannubi', 2], ['Chablis Les Clos', 2],
+      ]);
+      expect((await api('PUT', `/${id}/wines`, HOST, { order: order.slice(1) })).status).toBe(400);
+    });
+
+    test('nobody but the host changes it, and to a stranger it does not exist', async () => {
+      const id = await newTasting();
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(ANNA)] });
+      await api('POST', `/${id}/respond`, ANNA, { accept: true });
+      expect(await api('PATCH', `/${id}`, ANNA, { name: 'Mine now' })).toMatchObject({ status: 403, body: { code: 'tasting_host_only' } });
+      expect(await api('POST', `/${id}/start`, ANNA)).toMatchObject({ status: 403 });
+      expect(await api('GET', `/${id}`, OUTSIDER)).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
+      expect(await api('GET', `/${oid()}`, HOST)).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
+      expect(await api('DELETE', `/${id}`, ANNA)).toMatchObject({ status: 403 });
+    });
+  });
+
+  describe('people', () => {
+    test('an invited member is notified, sees little until they accept, and may decline', async () => {
+      const id = await newTasting();
+      const invited = await api('POST', `/${id}/invitations`, HOST, { userIds: [String(ANNA), String(BEN), String(HOST), String(oid())] });
+      expect(invited.body.invited).toBe(2);
+      expect(invited.body.skipped.map((s) => s.reason).sort()).toEqual(['not_found', 'self']);
+      const sent = await sentNotifications();
+      expect(sent.map((n) => [String(n.userId), n.type, n.link, String(n.actor)]).sort()).toEqual([
+        [String(ANNA), 'tasting_invitation', `/tastings/${id}`, String(HOST)],
+        [String(BEN), 'tasting_invitation', `/tastings/${id}`, String(HOST)],
+      ].sort());
+      expect(sent[0].message).toContain('Hanna Host');
+
+      const before = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(before.me.state).toBe('invited');
+      expect(before.tasters.map((t) => t.name).sort()).toEqual(['Anna', 'Hanna Host']);
+      expect((await api('GET', '', ANNA)).body.tastings.map((t) => [t.id, t.state])).toContainEqual([id, 'invited']);
+
+      const accepted = await api('POST', `/${id}/respond`, ANNA, { accept: true });
+      expect(accepted.body.tasting.me.state).toBe('joined');
+      expect(await api('POST', `/${id}/respond`, BEN, { accept: false })).toEqual({ status: 200, body: { declined: true } });
+      expect((await api('GET', `/${id}`, BEN)).status).toBe(404);
+      expect((await api('GET', '', BEN)).body.tastings.map((t) => t.id)).not.toContain(id);
+      // Declined is declined: the host cannot invite again, only share the link.
+      const again = await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      expect(again.body).toMatchObject({ invited: 0, skipped: [{ id: String(BEN), reason: 'declined' }] });
+    });
+
+    test('the join link: a guest joins with a name and gets a key that works for this tasting only', async () => {
+      const id = await newTasting();
+      const other = await newTasting();
+      expect((await guestApi('GET', `/invite/${'x'.repeat(22)}`)).body.code).toBe('tasting_join_closed');
+      const code = await openLink(id);
+      expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
+
+      const invite = await guestApi('GET', `/invite/${code}`);
+      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false } });
+
+      expect((await guestApi('POST', '/join', null, { code, name: '   ' })).body.code).toBe('tasting_guest_name_needed');
+      const joined = await guestApi('POST', '/join', null, { code, name: ' Carla <i>B</i> ' });
+      expect(joined.status).toBe(201);
+      expect(joined.body.guestKey).toMatch(/^ctg_[a-f0-9]{64}$/);
+      expect(joined.body.tasting.me).toMatchObject({ guest: true, name: 'Carla B', role: 'taster' });
+
+      const { guestKey } = joined.body;
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(200);
+      expect((await guestApi('GET', `/${other}`, guestKey)).status).toBe(404);
+      expect((await guestApi('GET', `/${id}`, `ctg_${'0'.repeat(64)}`)).status).toBe(404);
+      expect((await guestApi('GET', `/${id}`, 'not-a-key')).status).toBe(401);
+      // A guest key opens nothing on the member router, and a member's session nothing here.
+      expect((await call('GET', `/api/tastings/${id}`, { guestKey })).status).toBe(401);
+      expect((await call('GET', `/api/tasting-guest/${id}`, { as: HOST })).status).toBe(401);
+
+      // Only its hash is stored, and no audit row carries the name.
+      const stored = await Tasting.findById(id).lean();
+      const row = stored.tasters.find((t) => !t.user);
+      expect(row.guestName).toBe('Carla B');
+      expect(JSON.stringify(stored)).not.toContain(guestKey);
+      expect(JSON.stringify(audit.logAudit.mock.calls.map((c) => [c[1], c[2], c[3]]))).not.toContain('Carla');
+
+      // A second Carla is told apart.
+      expect((await joinGuest(code, 'carla b')).tasting.me.name).toBe('carla b 2');
+    });
+
+    test('a member joins by the same link, also one who had declined', async () => {
+      const id = await newTasting();
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      await api('POST', `/${id}/respond`, BEN, { accept: false });
+      const code = await openLink(id);
+      expect((await api('POST', '/join', BEN, { code })).body.tasting.me).toMatchObject({ state: 'joined', role: 'taster' });
+      expect((await api('POST', '/join', ANNA, { code })).body.tasting.me.state).toBe('joined');
+      // Twice is once.
+      await api('POST', '/join', ANNA, { code });
+      expect((await Tasting.findById(id).lean()).tasters.filter((t) => String(t.user) === String(ANNA))).toHaveLength(1);
+    });
+
+    test('closing the link, or resetting it, shuts out whoever holds the old one', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      const reset = (await api('PUT', `/${id}/join-link`, HOST, { open: true, reset: true })).body.tasting.join.code;
+      expect(reset).not.toBe(code);
+      expect((await guestApi('POST', '/join', null, { code, name: 'Late' })).body.code).toBe('tasting_join_closed');
+      await api('PUT', `/${id}/join-link`, HOST, { open: false });
+      expect((await guestApi('POST', '/join', null, { code: reset, name: 'Late' })).body.code).toBe('tasting_join_closed');
+      expect((await api('POST', '/join', ANNA, { code: reset })).body.code).toBe('tasting_join_closed');
+    });
+
+    test('a guest who leaves takes their name, scores and notes along', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      const { guestKey } = await joinGuest(code, 'Carla');
+      await api('POST', `/${id}/start`, HOST);
+      await guestApi('PUT', `/${id}/entries/A`, guestKey, { score: 88, note: 'lovely' });
+      expect(await guestApi('DELETE', `/${id}/me`, guestKey)).toEqual({ status: 200, body: { left: true } });
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters.every((t) => t.user)).toBe(true);
+      expect(stored.entries).toEqual([]);
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
+    });
+
+    test('a guest who signs in takes the seat along, scores included', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      const { guestKey } = await joinGuest(code, 'Carl at the table');
+      await api('POST', `/${id}/start`, HOST);
+      await guestApi('PUT', `/${id}/entries/B`, guestKey, { score: 91 });
+
+      const claimed = await api('POST', `/${id}/claim`, CARL, { guestKey });
+      expect(claimed.body.tasting.me).toMatchObject({ guest: false, name: 'Carl' });
+      expect(claimed.body.tasting.glasses.find((g) => g.letter === 'B').my.score).toBe(91);
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters.filter((t) => !t.user)).toEqual([]);
+      expect(stored.entries).toHaveLength(1);
+      // The host already has a seat: a guest key does not give them a second one.
+      const { guestKey: second } = await joinGuest(code, 'Second');
+      expect((await api('POST', `/${id}/claim`, HOST, { guestKey: second })).body.code).toBe('tasting_already_in');
+    });
+
+    test('the host removes a taster, with what they scored', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, ANNA, { score: 80 });
+      const anna = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name === 'Anna');
+      const res = await api('DELETE', `/${id}/tasters/${anna.id}`, HOST);
+      expect(res.body.tasting.tasters.map((t) => t.name)).toEqual(['Hanna Host']);
+      expect((await Tasting.findById(id).lean()).entries).toEqual([]);
+      expect((await api('GET', `/${id}`, ANNA)).status).toBe(404);
+    });
+  });
+
+  describe('a blind evening', () => {
+    let id; let code; let guestKey; let letterOf;
+
+    beforeAll(async () => {
+      featureFlags.set({ tastings: { state: 'beta' } });
+      id = await newTasting({ mode: 'blind', revealStep: 'wine' });
+      code = await openLink(id);
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', '/join', BEN, { code });
+      ({ guestKey } = await joinGuest(code, 'Carla'));
+    });
+
+    test('nobody scores before the start', async () => {
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 })).body.code).toBe('tasting_not_running');
+    });
+
+    test('the start deals each wine one letter; the host holds the key and the tasters get letters only', async () => {
+      const started = await api('POST', `/${id}/start`, HOST);
+      expect(started.body.tasting.status).toBe('running');
+      const flight = started.body.tasting.flight;
+      expect(flight.map((row) => row.letter).sort()).toEqual(['A', 'B', 'C']);
+      letterOf = Object.fromEntries(flight.map((row) => [row.wine.name, row.letter]));
+
+      for (const view of [(await api('GET', `/${id}`, ANNA)).body.tasting, (await guestApi('GET', `/${id}`, guestKey)).body.tasting]) {
+        expect(view.glasses.map((g) => g.letter)).toEqual(['A', 'B', 'C']);
+        expect(view.glasses.every((g) => g.wine === null)).toBe(true);
+        expect(view.flight).toBeNull();
+        const text = JSON.stringify(view);
+        for (const secret of ['Barolo', 'Brovia', 'Chablis', 'Dauvissat', 'Rioja', 'bodega', String(BAROLO), String(CHABLIS), String(BOTTLE)]) {
+          expect(text).not.toContain(secret);
+        }
+      }
+      expect((await api('POST', `/${id}/start`, HOST)).body.code).toBe('tasting_not_planned');
+    });
+
+    test('each taster scores a glass by its letter; a score off the scale is refused', async () => {
+      const a = letterOf['Barolo Cannubi'];
+      expect(await api('PUT', `/${id}/entries/${a}`, ANNA, { score: 92, note: ' tar and <b>roses</b> ' })).toMatchObject({
+        status: 200, body: { entry: { letter: a, score: 92, scale: '100', note: 'tar and roses' } },
+      });
+      expect((await api('PUT', `/${id}/entries/${a.toLowerCase()}`, BEN, { score: 84 })).status).toBe(200);
+      expect((await guestApi('PUT', `/${id}/entries/${a}`, guestKey, { score: 88, note: 'good' })).status).toBe(200);
+      expect((await api('PUT', `/${id}/entries/${a}`, HOST, { score: 90 })).status).toBe(200);
+
+      expect(await api('PUT', `/${id}/entries/${a}`, ANNA, { score: 120 })).toMatchObject({ status: 400, body: { code: 'tasting_score_invalid', scale: '100' } });
+      expect(await api('PUT', `/${id}/entries/Q`, ANNA, { score: 90 })).toMatchObject({ status: 404, body: { code: 'tasting_no_such_glass', letter: 'Q' } });
+      expect((await api('PUT', `/${id}/entries/${a}`, ANNA, { scale: '5', score: 4 })).status).toBe(400);
+      expect((await api('PUT', `/${id}/entries/${a}`, OUTSIDER, { score: 90 })).status).toBe(404);
+
+      // A note alone keeps the score; a score alone keeps the note.
+      const noted = await api('PUT', `/${id}/entries/${a}`, ANNA, { note: 'tar, roses, long' });
+      expect(noted.body.entry).toMatchObject({ score: 92, note: 'tar, roses, long' });
+    });
+
+    test('until the reveal a taster sees their own entry only; the host sees who has scored, not what', async () => {
+      const a = letterOf['Barolo Cannubi'];
+      const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      const glass = anna.glasses.find((g) => g.letter === a);
+      expect(glass.my).toMatchObject({ score: 92, note: 'tar, roses, long' });
+      expect(glass.scores).toBeUndefined();
+      expect(JSON.stringify(anna)).not.toContain('good');
+
+      const host = (await api('GET', `/${id}`, HOST)).body.tasting;
+      const hostGlass = host.glasses.find((g) => g.letter === a);
+      expect(hostGlass.scoredBy).toHaveLength(4);
+      expect(hostGlass.scores).toBeUndefined();
+      expect(JSON.stringify(host)).not.toContain('tar, roses');
+    });
+
+    test('a poll that holds the current version gets "unchanged"; a score moves the version for the others', async () => {
+      const { version } = (await api('GET', `/${id}`, BEN)).body.tasting;
+      expect(await api('GET', `/${id}?v=${version}`, BEN)).toEqual({ status: 200, body: { unchanged: true, version } });
+      expect(await guestApi('GET', `/${id}?v=${version}`, guestKey)).toEqual({ status: 200, body: { unchanged: true, version } });
+
+      const b = letterOf['Chablis Les Clos'];
+      await api('PUT', `/${id}/entries/${b}`, BEN, { score: 87 });
+      const moved = await api('GET', `/${id}?v=${version}`, HOST);
+      expect(moved.body.tasting.version).toBeGreaterThan(version);
+      // Changing a score that is already there is nobody else's news.
+      const after = moved.body.tasting.version;
+      await api('PUT', `/${id}/entries/${b}`, BEN, { score: 89 });
+      expect((await api('GET', `/${id}?v=${after}`, HOST)).body).toEqual({ unchanged: true, version: after });
+    });
+
+    test('a revealed wine is named with the group\'s figures, and its scores are locked', async () => {
+      const a = letterOf['Barolo Cannubi'];
+      const revealed = await api('POST', `/${id}/reveal`, HOST, { letters: [a] });
+      expect(revealed.body).toMatchObject({ revealed: [a], complete: false });
+
+      const view = (await guestApi('GET', `/${id}`, guestKey)).body.tasting;
+      const glass = view.glasses.find((g) => g.letter === a);
+      expect(glass.wine).toMatchObject({ name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' });
+      expect(glass.result).toMatchObject({ average: 88.5, count: 4, low: 84, high: 92, rank: 1, myDelta: -0.5 });
+      expect(glass.scores.map((s) => s.score).sort()).toEqual([84, 88, 90, 92]);
+      // The others stay hidden.
+      expect(view.glasses.filter((g) => g.letter !== a).every((g) => g.wine === null && !g.scores)).toBe(true);
+
+      expect(await api('PUT', `/${id}/entries/${a}`, ANNA, { score: 99 })).toMatchObject({ status: 409, body: { code: 'tasting_wine_revealed' } });
+      expect((await guestApi('PUT', `/${id}/entries/${a}`, guestKey, { note: 'changed my mind' })).body.code).toBe('tasting_wine_revealed');
+      expect((await Tasting.findById(id).lean()).entries.find((e) => e.score === 92)).toBeTruthy();
+      expect((await api('POST', `/${id}/reveal`, ANNA, { all: true })).status).toBe(403);
+    });
+
+    test('"next" reveals the next hidden glass in letter order; the last one makes the tasting revealed and tells the members', async () => {
+      const hidden = ['A', 'B', 'C'].filter((l) => l !== letterOf['Barolo Cannubi']);
+      expect((await api('POST', `/${id}/reveal`, HOST, { next: true })).body).toMatchObject({ revealed: [hidden[0]], complete: false });
+      expect(notifications.createNotifications).not.toHaveBeenCalled();
+      const last = await api('POST', `/${id}/reveal`, HOST, { next: true });
+      expect(last.body).toMatchObject({ revealed: [hidden[1]], complete: true });
+      expect(last.body.tasting.status).toBe('revealed');
+
+      const told = await sentNotifications();
+      expect(told.map((n) => [String(n.userId), n.type]).sort()).toEqual([[String(ANNA), 'tasting_results'], [String(BEN), 'tasting_results']].sort());
+      expect((await api('PUT', `/${id}/entries/${hidden[1]}`, ANNA, { score: 80 })).body.code).toBe('tasting_wine_revealed');
+    });
+
+    test('"save your notes": one private journal entry for the evening, and the member\'s score on their own bottle; asked once', async () => {
+      const view = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(view.prompts.notes).toBe(true);
+      const saved = await api('POST', `/${id}/notes`, ANNA, { save: true });
+      expect(saved.body).toMatchObject({ saved: true, bottlesRated: 0 });
+      expect(saved.body.journalEntries).toHaveLength(1);
+
+      const entry = await JournalEntry.findById(saved.body.journalEntries[0]).lean();
+      expect(entry).toMatchObject({ title: 'Friday flight', occasion: 'tasting', visibility: 'private' });
+      expect(String(entry.user)).toBe(String(ANNA));
+      expect(entry.pairings).toHaveLength(1);
+      expect(entry.pairings[0]).toMatchObject({ wineName: 'Brovia Barolo Cannubi', vintage: '2016', notes: '92/100 — tar, roses, long' });
+      expect(String(entry.pairings[0].wine)).toBe(String(BAROLO));
+      // Anna cannot open the host's bottle, so her entry does not point at it.
+      expect(entry.pairings[0].bottle).toBeNull();
+
+      expect((await api('POST', `/${id}/notes`, ANNA, { save: true })).body).toMatchObject({ already: true, journalEntries: [] });
+      expect(await JournalEntry.countDocuments({ user: ANNA })).toBe(1);
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting.prompts).toEqual({ notes: false, notesSaved: true });
+
+      // The host scored their own bottle: saving puts that score on it.
+      const hostSaved = await api('POST', `/${id}/notes`, HOST, { save: true });
+      expect(hostSaved.body).toMatchObject({ saved: true, bottlesRated: 1 });
+      expect(await Bottle.findById(BOTTLE).lean()).toMatchObject({ rating: 90, ratingScale: '100', status: 'active' });
+      // "No" writes nothing and is not asked again.
+      await api('PUT', `/${id}/entries/A`, BEN, { score: 1 });
+      expect((await api('POST', `/${id}/notes`, BEN, { save: false })).body).toMatchObject({ saved: false });
+      expect(await JournalEntry.countDocuments({ user: BEN })).toBe(0);
+    });
+
+    test('"mark it as drunk?" is the bottle owner\'s question alone, and yes marks it drunk with their score', async () => {
+      const a = letterOf['Barolo Cannubi'];
+      const hostGlass = (await api('GET', `/${id}`, HOST)).body.tasting.glasses.find((g) => g.letter === a);
+      expect(hostGlass.askDrunk).toBe(true);
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting.glasses.find((g) => g.letter === a).askDrunk).toBe(false);
+      expect((await api('POST', `/${id}/bottles/${a}`, ANNA, { drunk: true })).status).toBe(404);
+
+      expect((await api('POST', `/${id}/bottles/${a}`, HOST, { drunk: true })).body).toMatchObject({ drunk: true, bottleId: String(BOTTLE) });
+      const bottle = await Bottle.findById(BOTTLE).lean();
+      expect(bottle).toMatchObject({ status: 'drank', consumedRating: 90, consumedRatingScale: '100' });
+      expect((await api('GET', `/${id}`, HOST)).body.tasting.glasses.find((g) => g.letter === a).askDrunk).toBe(false);
+      expect((await api('POST', `/${id}/bottles/${a}`, HOST, { drunk: true })).body).toMatchObject({ already: true });
+    });
+
+    test('closing freezes the figures: they read the same after a guest leaves, and nothing more is scored or joined', async () => {
+      const a = letterOf['Barolo Cannubi'];
+      const closed = await api('POST', `/${id}/close`, HOST);
+      expect(closed.body.tasting).toMatchObject({ status: 'closed', join: { open: false } });
+      expect(closed.body.tasting.guestsDeletedAt).toBeTruthy();
+      const before = closed.body.tasting.glasses.find((g) => g.letter === a).result;
+      expect(before).toMatchObject({ average: 88.5, count: 4 });
+
+      await guestApi('DELETE', `/${id}/me`, guestKey);
+      const after = (await api('GET', `/${id}`, HOST)).body.tasting;
+      expect(after.glasses.find((g) => g.letter === a).result).toMatchObject({ average: 88.5, count: 4, rank: before.rank });
+      expect(after.glasses.find((g) => g.letter === a).scores).toHaveLength(3);
+
+      expect((await api('PUT', `/${id}/entries/${a}`, BEN, { score: 70 })).body.code).toBe('tasting_closed');
+      expect((await guestApi('POST', '/join', null, { code, name: 'Too late' })).body.code).toBe('tasting_join_closed');
+      expect((await api('POST', `/${id}/close`, HOST)).body.code).toBe('tasting_closed');
+      expect((await api('PATCH', `/${id}`, HOST, { name: 'Renamed' })).body.code).toBe('tasting_closed');
+    });
+  });
+
+  describe('scoring at once', () => {
+    test('a table scoring the same glass in the same second: every score lands, once', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      const keys = [];
+      for (let i = 0; i < 8; i++) keys.push((await joinGuest(code, `Guest ${i}`)).guestKey);
+      await api('POST', `/${id}/start`, HOST);
+
+      const results = await Promise.all(keys.map((key, i) => guestApi('PUT', `/${id}/entries/A`, key, { score: 80 + i })));
+      expect(results.map((r) => r.status)).toEqual(keys.map(() => 200));
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.entries.map((e) => e.score).sort()).toEqual([80, 81, 82, 83, 84, 85, 86, 87]);
+    });
+
+    test('one taster saving twice at once (two taps, two devices) leaves one entry', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      await Promise.all([85, 86, 87, 88].map((score) => api('PUT', `/${id}/entries/B`, HOST, { score })));
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.entries).toHaveLength(1);
+      expect([85, 86, 87, 88]).toContain(stored.entries[0].score);
+    });
+
+    test('clearing the score and the note removes the entry', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 85, note: 'ok' });
+      await api('PUT', `/${id}/entries/A`, HOST, { score: null });
+      expect((await Tasting.findById(id).lean()).entries[0]).toMatchObject({ score: null, normalized: null, note: 'ok' });
+      expect((await api('PUT', `/${id}/entries/A`, HOST, { note: '' })).body.entry).toBeNull();
+      expect((await Tasting.findById(id).lean()).entries).toEqual([]);
+    });
+  });
+
+  describe('each on their own scale', () => {
+    test('a five-star taster and a 100-point taster land in one table, on the tasting\'s scale', async () => {
+      const id = await newTasting({ mode: 'open', ownScale: true, scale: '100' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { score: 4, scale: '5' })).body.entry).toMatchObject({ score: 4, scale: '5' });
+      // The scale is remembered for the next glass.
+      expect((await api('PUT', `/${id}/entries/B`, ANNA, { score: 5 })).body.entry).toMatchObject({ score: 5, scale: '5' });
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 95 });
+      const view = (await api('POST', `/${id}/reveal`, HOST, { all: true })).body.tasting;
+      expect(view.glasses.find((g) => g.letter === 'A').result).toMatchObject({ average: 93, count: 2, low: 91, high: 95 });
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting.me.scale).toBe('5');
+    });
+  });
+
+  describe('double blind', () => {
+    test('it starts only with a helper, and the helper, not the host, gets the key', async () => {
+      const id = await newTasting({ mode: 'double_blind' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      expect((await api('POST', `/${id}/start`, HOST)).body.code).toBe('tasting_helper_needed');
+
+      const anna = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name === 'Anna');
+      const hostRow = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.role === 'host');
+      expect((await api('PUT', `/${id}/helper`, HOST, { tasterId: hostRow.id })).status).toBe(400);
+      expect((await api('PUT', `/${id}/helper`, HOST, { tasterId: anna.id })).body.tasting.tasters.find((t) => t.name === 'Anna').role).toBe('helper');
+
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      expect(started.flight.every((row) => row.letter === null)).toBe(true);
+      expect(started.glasses.every((g) => g.wine === null)).toBe(true);
+      const helper = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(helper.glasses.every((g) => g.wine && g.wine.name)).toBe(true);
+      // The helper is fixed once it has started.
+      expect((await api('PUT', `/${id}/helper`, HOST, { tasterId: null })).body.code).toBe('tasting_not_planned');
+    });
+
+    test('split: the helper gets a card from bag number to letter and no names', async () => {
+      const id = await newTasting({ mode: 'double_blind', keyHolder: 'split' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const anna = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name === 'Anna');
+      await api('PUT', `/${id}/helper`, HOST, { tasterId: anna.id });
+      const host = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      expect(host.card).toBeNull();
+      expect(host.flight.map((row) => row.bag)).toEqual([1, 2, 3]);
+      const helper = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(helper.card.map((row) => row.bag)).toEqual([1, 2, 3]);
+      expect(helper.card.map((row) => row.letter).sort()).toEqual(['A', 'B', 'C']);
+      expect(JSON.stringify(helper)).not.toContain('Barolo');
+    });
+  });
+
+  describe('a late bottle', () => {
+    test('a wine added to a running tasting gets the next letter; one nobody scored can be taken out', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      const added = await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'The late bottle' }] });
+      expect(added.body).toMatchObject({ added: 1 });
+      const late = added.body.tasting.flight.find((row) => row.wine.name === 'The late bottle');
+      expect(late.letter).toBe('D');
+
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 85 });
+      const scored = added.body.tasting.flight.find((row) => row.letter === 'A');
+      expect((await api('DELETE', `/${id}/wines/${scored.id}`, HOST)).status).toBe(400);
+      expect((await api('DELETE', `/${id}/wines/${late.id}`, HOST)).body.tasting.flight).toHaveLength(3);
+    });
+  });
+
+  describe('retention', () => {
+    test('guests are deleted 30 days after the tasting closed, and the figures stay', async () => {
+      const { runTastingRetention } = require('../services/tastingRetentionJob');
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      const { guestKey } = await joinGuest(code, 'Carla');
+      await api('POST', `/${id}/start`, HOST);
+      await guestApi('PUT', `/${id}/entries/A`, guestKey, { score: 90 });
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 80 });
+      await api('POST', `/${id}/close`, HOST);
+
+      const day = 24 * 60 * 60 * 1000;
+      expect((await runTastingRetention({ now: Date.now() + 29 * day })).guests).toBe(0);
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(200);
+
+      const pass = await runTastingRetention({ now: Date.now() + 31 * day });
+      expect(pass.guests).toBeGreaterThanOrEqual(1);
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters.every((t) => t.user)).toBe(true);
+      expect(stored.entries).toHaveLength(1);
+      expect(stored.guestsPurgedAt).toBeTruthy();
+      const view = (await api('GET', `/${id}`, HOST)).body.tasting;
+      expect(view.glasses.find((g) => g.letter === 'A').result).toMatchObject({ average: 85, count: 2 });
+      expect(view.guestsDeletedAt).toBeNull();
+    });
+
+    test('a revealed tasting nobody closes is closed a week later; one of members only that never finished is left alone', async () => {
+      const { runTastingRetention } = require('../services/tastingRetentionJob');
+      const revealed = await newTasting({ mode: 'open' });
+      await api('POST', `/${revealed}/start`, HOST);
+      await api('POST', `/${revealed}/reveal`, HOST, { all: true });
+      const unfinished = await newTasting({ mode: 'open' });
+
+      const day = 24 * 60 * 60 * 1000;
+      await runTastingRetention({ now: Date.now() + 8 * day });
+      expect((await Tasting.findById(revealed).lean()).status).toBe('closed');
+      await runTastingRetention({ now: Date.now() + 400 * day });
+      expect((await Tasting.findById(unfinished).lean()).status).toBe('planned');
+    });
+  });
+
+  describe('account erasure and export', () => {
+    test('a taster\'s row and entries go and the others stay; a host\'s tasting passes on, or goes when no member is left', async () => {
+      const { eraseMemberFromTastings, tastingExportRow } = require('../services/tastingErasure');
+      const TEMP_HOST = oid();
+      const TEMP_TASTER = oid();
+      await mongoose.connection.collection('users').insertMany([
+        { _id: TEMP_HOST, username: 'temphost', displayName: 'Temp Host', email: 'temphost@example.invalid' },
+        { _id: TEMP_TASTER, username: 'temptaster', displayName: 'Temp Taster', email: 'temptaster@example.invalid' },
+      ]);
+      const shared = (await api('POST', '', TEMP_HOST, { name: 'Shared', mode: 'open', wines: [{ name: 'One' }] })).body.tasting.id;
+      const alone = (await api('POST', '', TEMP_HOST, { name: 'Alone', wines: [{ name: 'One' }] })).body.tasting.id;
+      const code = (await api('PUT', `/${shared}/join-link`, TEMP_HOST, { open: true })).body.tasting.join.code;
+      await api('POST', '/join', TEMP_TASTER, { code });
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', `/${shared}/start`, TEMP_HOST);
+      await api('PUT', `/${shared}/entries/A`, TEMP_TASTER, { score: 77, note: 'mine' });
+      await api('PUT', `/${shared}/entries/A`, ANNA, { score: 88, note: 'hers' });
+      await api('PUT', `/${shared}/entries/A`, TEMP_HOST, { score: 66 });
+
+      // The export of one member holds their own entry and nobody else's.
+      const row = tastingExportRow(await Tasting.findById(shared).lean(), String(TEMP_TASTER));
+      expect(row.myEntries).toEqual([expect.objectContaining({ letter: 'A', score: 77, note: 'mine' })]);
+      expect(JSON.stringify(row)).not.toMatch(/hers|88|66|Anna|Temp Host/);
+
+      expect(await eraseMemberFromTastings(TEMP_TASTER)).toMatchObject({ left: 1 });
+      let stored = await Tasting.findById(shared).lean();
+      expect(stored.tasters.map((t) => String(t.user)).sort()).toEqual([String(TEMP_HOST), String(ANNA)].sort());
+      expect(stored.entries.map((e) => e.score).sort()).toEqual([66, 88]);
+
+      expect(await eraseMemberFromTastings(TEMP_HOST)).toMatchObject({ handedOver: 1, deleted: 1 });
+      stored = await Tasting.findById(shared).lean();
+      expect(String(stored.host)).toBe(String(ANNA));
+      expect(stored.tasters.map((t) => [String(t.user), t.role])).toEqual([[String(ANNA), 'host']]);
+      expect(stored.entries.map((e) => e.score)).toEqual([88]);
+      expect(stored.wines.every((w) => w.addedBy === null)).toBe(true);
+      expect(await Tasting.findById(alone).lean()).toBeNull();
+      expect((await api('GET', `/${shared}`, ANNA)).body.tasting.can.reveal).toBe(true);
+    });
+  });
+
+  describe('deleting', () => {
+    test('the host deletes a tasting and it is gone for everyone', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      const { guestKey } = await joinGuest(code, 'Carla');
+      expect(await api('DELETE', `/${id}`, HOST)).toEqual({ status: 200, body: { deleted: true } });
+      expect((await api('GET', `/${id}`, HOST)).status).toBe(404);
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
+    });
+  });
+});

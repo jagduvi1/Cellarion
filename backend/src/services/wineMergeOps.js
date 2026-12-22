@@ -38,6 +38,7 @@ const RestockAlert = require('../models/RestockAlert');
 const WineRequest = require('../models/WineRequest');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const RegistryDataValue = require('../models/RegistryDataValue');
+const Tasting = require('../models/Tasting');
 const { bumpDataVersion } = require('./dataVersion');
 // Pending correction proposals close with their wine THROUGH this service, so
 // a user who filed one is told what happened (it owns the model access).
@@ -425,6 +426,13 @@ async function reassignWineRefs(sourceId, keeperId) {
       { 'pairings.wine': sourceId },
       { $set: { 'pairings.$[e].wine': keeperId } },
       { arrayFilters: [{ 'e.wine': sourceId }] }
+    ),
+    // A tasting holds the wine ref nested in wines[].wineDefinition, like a
+    // journal pairing; the label kept beside it is what the flight said.
+    Tasting.updateMany(
+      { 'wines.wineDefinition': sourceId },
+      { $set: { 'wines.$[e].wineDefinition': keeperId } },
+      { arrayFilters: [{ 'e.wineDefinition': sourceId }] }
     ),
     Recommendation.updateMany({ wine: sourceId }, { $set: { wine: keeperId } }),
     RestockAlert.updateMany({ wine: sourceId }, { $set: { wine: keeperId } }),

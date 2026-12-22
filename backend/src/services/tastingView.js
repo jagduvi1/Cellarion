@@ -1,0 +1,319 @@
+/**
+ * What one person may see of a tasting. Every screen and every MCP result
+ * that shows a tasting is built here, so the rule "the server never sends a
+ * blind wine's identity to someone who should not have it yet" has one
+ * owner. REST GET /api/tastings[/:id], GET /api/tasting-guest/:id and the MCP
+ * tools get_tasting, list_tastings and tasting_results read it.
+ *
+ * Two lists carry the wines, and they never share an id:
+ *   flight   wines by what they ARE — for the host, who put them there; for
+ *            everyone in an open tasting before it starts; as an unlettered
+ *            line-up in a semi-blind one
+ *   glasses  wines by their LETTER, once the tasting has started: the asker's
+ *            own score and note, and after the host revealed a wine its
+ *            name, the group's figures (on the tasting's scale) and
+ *            everybody's scores
+ * A glass names its wine only when the asker may know it: the tasting is
+ * open, the wine is revealed, or they hold the key.
+ */
+const WineDefinition = require('../models/WineDefinition');
+const Bottle = require('../models/Bottle');
+const Cellar = require('../models/Cellar');
+const Tasting = require('../models/Tasting');
+const { getCellarRole } = require('../utils/cellarAccess');
+const { isValidId } = require('../utils/validation');
+const { CONSUMED_STATUSES } = require('../config/constants');
+const { GUEST_RETENTION_DAYS } = require('../config/tastings');
+const { tallyWines, scoreOn } = require('./tastingTally');
+const { REFUSE, meIn, loadFor, displayNames } = require('./tastingShared');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const sameId = (a, b) => String(a) === String(b);
+const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
+
+/** Does this taster hold the key: may they know which letter is which wine before the reveal? */
+function holdsKey(tasting, me) {
+  if (tasting.keyHolder === 'host') return me.role === 'host';
+  if (tasting.keyHolder === 'helper') return me.role === 'helper';
+  return false; // split: the host knows the bags, the helper the card, nobody both
+}
+
+/** What a wine is, as the asker may read it. */
+function identityOf(wine, me, ctx) {
+  const live = wine.wineDefinition ? ctx.wines.get(String(wine.wineDefinition)) : null;
+  const label = wine.label || {};
+  return {
+    name: (live ? live.name : label.name) || '',
+    producer: (live ? live.producer : label.producer) || '',
+    vintage: label.vintage || '',
+    type: (live ? live.type : label.type) || null,
+    // A link to the wine's page, only for a wine anyone may open.
+    wineId: live ? live._id : null,
+    mine: Boolean(me.user && wine.addedBy && sameId(wine.addedBy, me.user)),
+  };
+}
+
+// A wine's figures (services/tastingTally, on the tasting's scale) with how
+// far the asker's own score sits from the group's average.
+function resultOut(figures, mine) {
+  if (!figures) return null;
+  return {
+    ...figures,
+    myDelta: figures.average === null || mine === null ? null : Math.round((mine - figures.average) * 100) / 100,
+  };
+}
+
+/**
+ * The tasting as `me` (their own taster row) may see it. Pure: `ctx` holds
+ * what had to be looked up — names: Map(user id → name), wines: Map(registry
+ * wine id → { _id, name, producer, type }) for wines anyone may open, and
+ * askDrunk: Set(bottle id) of the asker's own bottles still to be answered.
+ */
+function buildView(tasting, me, ctx) {
+  const isHost = me.role === 'host';
+  const joined = me.state === 'joined';
+  const started = tasting.status !== 'planned';
+  const closed = tasting.status === 'closed';
+  const key = holdsKey(tasting, me);
+  const wines = tasting.wines || [];
+  const entries = tasting.entries || [];
+  const mayKnow = (wine) => tasting.mode === 'open' || Boolean(wine.revealedAt) || closed || (started && key);
+
+  const nameOf = (taster) => (taster.user ? ctx.names.get(String(taster.user)) || '' : taster.guestName || '');
+  const visibleTasters = (tasting.tasters || []).filter((t) => {
+    if (isHost) return true;
+    if (!joined) return t.role === 'host' || sameId(t._id, me._id);
+    return t.state === 'joined';
+  });
+
+  // ── flight ──
+  let flight = null;
+  if (isHost) {
+    flight = wines.map((wine, i) => ({
+      id: wine._id,
+      bag: i + 1,
+      flight: wine.flight,
+      wine: identityOf(wine, me, ctx),
+      hasBottle: Boolean(wine.bottle),
+      letter: wine.letter && (mayKnow(wine)) ? wine.letter : null,
+      revealed: Boolean(wine.revealedAt),
+    }));
+  } else if (tasting.mode === 'open' && !started) {
+    flight = wines.map((wine) => ({ flight: wine.flight, wine: identityOf(wine, me, ctx) }));
+  } else if (tasting.mode === 'semi_blind' && tasting.status !== 'revealed' && !closed) {
+    // The line-up: which wines are in the tasting, in an order that says
+    // nothing about the glasses.
+    flight = wines
+      .map((wine) => ({ wine: identityOf(wine, me, ctx) }))
+      .sort((a, b) => `${a.wine.producer} ${a.wine.name} ${a.wine.vintage}`.localeCompare(`${b.wine.producer} ${b.wine.name} ${b.wine.vintage}`));
+  }
+
+  // ── glasses ──
+  let glasses = null;
+  if (started && joined) {
+    const revealedWines = wines.filter((w) => w.revealedAt);
+    const tally = tallyWines(revealedWines, entries, tasting.scale);
+    glasses = wines.filter((w) => w.letter).map((wine) => {
+      const forWine = entries.filter((e) => sameId(e.wine, wine._id));
+      const mine = forWine.find((e) => sameId(e.taster, me._id)) || null;
+      const revealed = Boolean(wine.revealedAt);
+      const glass = {
+        letter: wine.letter,
+        flight: wine.flight,
+        revealed,
+        revealedAt: wine.revealedAt,
+        wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
+        my: mine ? { score: mine.score, scale: mine.scale, note: mine.note, updatedAt: mine.updatedAt } : null,
+      };
+      if (revealed) {
+        glass.result = resultOut(tally.get(String(wine._id)), scoreOn(mine, tasting.scale));
+        glass.scores = forWine.map((e) => ({
+          taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, note: e.note,
+        }));
+        glass.askDrunk = Boolean(wine.bottle && !wine.drunkAnsweredAt && ctx.askDrunk.has(String(wine.bottle)));
+      } else if (isHost) {
+        // Who has scored it, never what they scored.
+        glass.scoredBy = forWine.filter((e) => e.score !== null).map((e) => e.taster);
+      }
+      return glass;
+    }).sort(byLetter);
+  }
+
+  // The helper's card in a split tasting: what to write on each numbered bag.
+  let card = null;
+  if (started && !closed && tasting.keyHolder === 'split' && me.role === 'helper') {
+    card = wines.map((wine, i) => ({ bag: i + 1, letter: wine.letter })).filter((row) => row.letter);
+  }
+
+  const myEntries = entries.filter((e) => sameId(e.taster, me._id));
+  const resultsOut = tasting.status === 'revealed' || closed;
+  const hasGuests = (tasting.tasters || []).some((t) => !t.user);
+
+  return {
+    id: tasting._id,
+    name: tasting.name,
+    date: tasting.date,
+    place: tasting.place,
+    theme: tasting.theme,
+    mode: tasting.mode,
+    keyHolder: tasting.keyHolder,
+    scale: tasting.scale,
+    ownScale: tasting.ownScale,
+    revealStep: tasting.revealStep,
+    status: tasting.status,
+    version: tasting.version,
+    startedAt: tasting.startedAt,
+    revealedAt: tasting.revealedAt,
+    closedAt: tasting.closedAt,
+    host: { name: ctx.names.get(String(tasting.host)) || '' },
+    me: {
+      tasterId: me._id,
+      role: me.role,
+      state: me.state,
+      guest: !me.user,
+      name: nameOf(me),
+      scale: (tasting.ownScale && me.scale) || tasting.scale,
+      holdsKey: started && key,
+    },
+    can: {
+      edit: isHost && !closed,
+      arrange: isHost && tasting.status === 'planned',
+      addWines: isHost && (tasting.status === 'planned' || tasting.status === 'running'),
+      invite: isHost && !closed,
+      start: isHost && tasting.status === 'planned',
+      reveal: isHost && tasting.status === 'running',
+      close: isHost && !closed,
+      delete: isHost,
+      score: joined && tasting.status === 'running',
+      respond: me.state === 'invited',
+      leave: !isHost,
+    },
+    counts: {
+      wines: wines.length,
+      flights: new Set(wines.map((w) => w.flight)).size,
+      tasters: (tasting.tasters || []).filter((t) => t.state === 'joined').length,
+      revealed: wines.filter((w) => w.revealedAt).length,
+    },
+    tasters: visibleTasters.map((t) => ({
+      id: t._id, name: nameOf(t), role: t.role, state: t.state, guest: !t.user, me: sameId(t._id, me._id),
+    })),
+    flight,
+    glasses,
+    card,
+    join: isHost ? { open: Boolean(tasting.joinOpen && tasting.joinCode), code: tasting.joinCode || null } : null,
+    prompts: {
+      // "Save your notes to your cellar?" — a member, once, when the results are out.
+      notes: Boolean(me.user && joined && resultsOut && !me.notesAnsweredAt && myEntries.length),
+      notesSaved: Boolean(me.notesSaved),
+    },
+    // When the guests' names and entries are deleted: so the host and the
+    // guests can be told. Null while the tasting is open or holds no guest.
+    guestsDeletedAt: closed && hasGuests && tasting.closedAt
+      ? new Date(new Date(tasting.closedAt).getTime() + GUEST_RETENTION_DAYS * DAY_MS)
+      : null,
+  };
+}
+
+/** Look up what buildView needs for this tasting and this asker. */
+async function contextFor(tasting, me) {
+  const memberIds = [tasting.host, ...(tasting.tasters || []).map((t) => t.user)].filter(Boolean);
+  const wineIds = (tasting.wines || []).map((w) => w.wineDefinition).filter(Boolean);
+  // The asker's own bottles that wait for "mark as drunk?": revealed, not
+  // answered, still in a cellar they may change, not drunk already.
+  const waiting = me.user
+    ? (tasting.wines || []).filter((w) => w.bottle && w.revealedAt && !w.drunkAnsweredAt && w.addedBy && sameId(w.addedBy, me.user))
+    : [];
+  const [names, wines, bottles] = await Promise.all([
+    displayNames(memberIds),
+    wineIds.length
+      // Not a wine still waiting for its identity (a private draft is one too):
+      // such a wine reads from the label kept with the tasting and gets no link.
+      ? WineDefinition.find({ _id: { $in: wineIds }, pendingIdentity: { $ne: true } }).select('name producer type').lean()
+      : [],
+    waiting.length ? Bottle.find({ _id: { $in: waiting.map((w) => w.bottle) } }).select('cellar status').lean() : [],
+  ]);
+  const askDrunk = new Set();
+  if (bottles.length) {
+    const cellars = await Cellar.find({ _id: { $in: bottles.map((b) => b.cellar) }, deletedAt: null }).select('user members').lean();
+    const editable = new Set(cellars
+      .filter((c) => ['owner', 'editor'].includes(getCellarRole(c, me.user)))
+      .map((c) => String(c._id)));
+    for (const b of bottles) {
+      if (editable.has(String(b.cellar)) && !CONSUMED_STATUSES.includes(b.status)) askDrunk.add(String(b._id));
+    }
+  }
+  return { names, wines: new Map(wines.map((w) => [String(w._id), w])), askDrunk };
+}
+
+/** The view of a tasting already in hand, for the one asking; null when they are not in it. */
+async function viewOf(tasting, who) {
+  const me = meIn(tasting, who);
+  if (!tasting || !me) return null;
+  return buildView(tasting, me, await contextFor(tasting, me));
+}
+
+/**
+ * The tasting for the one asking. `since` is the version their screen holds:
+ * when nothing moved they get { unchanged: true, version } and no tasting.
+ * → { view } | { unchanged, version } | { error }
+ */
+async function getView(who, id, { since } = {}) {
+  if (since !== undefined && Number.isInteger(since)) {
+    const probe = await loadForProbe(who, id);
+    if (probe.error) return probe;
+    if (probe.version === since) return { unchanged: true, version: since };
+  }
+  const loaded = await loadFor(who, id);
+  if (loaded.error) return loaded;
+  return { view: buildView(loaded.tasting, loaded.me, await contextFor(loaded.tasting, loaded.me)) };
+}
+
+// The poll's cheap read: only what says "is it theirs" and "did it move".
+async function loadForProbe(who, id) {
+  if (!who || !isValidId(String(id))) return REFUSE.notFound();
+  const tasting = await Tasting.findById(String(id))
+    .select('version tasters._id tasters.user tasters.state tasters.guestKeyHash').lean();
+  if (!tasting || !meIn(tasting, who)) return REFUSE.notFound();
+  return { version: tasting.version };
+}
+
+const STATUS_ORDER = { running: 0, planned: 1, revealed: 2, closed: 3 };
+
+/**
+ * The member's tastings: the ones they host and the ones they are in or
+ * invited to, running first, then planned by date, then the past, newest
+ * first. REST GET /api/tastings and MCP list_tastings. → { tastings: [...] }
+ */
+async function listTastings(userId) {
+  const rows = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
+    .select('name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
+    .sort({ updatedAt: -1 })
+    .limit(600)
+    .lean();
+  const names = await displayNames(rows.map((r) => r.host));
+  const tastings = rows.map((r) => {
+    const me = (r.tasters || []).find((t) => t.user && sameId(t.user, userId));
+    return {
+      id: r._id,
+      name: r.name,
+      date: r.date,
+      place: r.place,
+      status: r.status,
+      mode: r.mode,
+      host: { name: names.get(String(r.host)) || '' },
+      role: me.role,
+      state: me.state,
+      wines: (r.wines || []).length,
+      tasters: (r.tasters || []).filter((t) => t.state === 'joined').length,
+      updatedAt: r.updatedAt,
+    };
+  });
+  const when = (t) => new Date(t.date || t.updatedAt).getTime();
+  tastings.sort((a, b) => {
+    if (STATUS_ORDER[a.status] !== STATUS_ORDER[b.status]) return STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+    return a.status === 'planned' ? when(a) - when(b) : when(b) - when(a);
+  });
+  return { tastings };
+}
+
+module.exports = { buildView, viewOf, getView, listTastings, holdsKey };

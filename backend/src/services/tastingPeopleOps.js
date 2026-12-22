@@ -1,0 +1,344 @@
+/**
+ * Who is in a tasting — the ONE implementation behind REST /api/tastings,
+ * the guest router /api/tasting-guest and the MCP tasting tools: inviting
+ * members, answering an invitation, the join link, guests, the helper, and
+ * leaving or being removed.
+ *
+ * A guest is a person without an account who joined by link: a display name
+ * and the hash of the key their browser holds. Their key is returned once,
+ * by joinAsGuest. Audit rows about a guest name the taster row, never the
+ * display name.
+ *
+ * Functions take { req, via } first and return { tasting } (lean, as stored)
+ * with whatever else they say, or { error }.
+ */
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const Tasting = require('../models/Tasting');
+const User = require('../models/User');
+const { isValidId } = require('../utils/validation');
+const { stripHtml } = require('../utils/sanitize');
+const { logAudit } = require('./audit');
+const { LIMITS } = require('../config/tastings');
+const { notifyInvited } = require('./tastingNotify');
+const {
+  REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
+  tasterMatch, loadFor, loadForHost, auditDetail, displayNames,
+} = require('./tastingShared');
+
+const oid = (id) => new mongoose.Types.ObjectId(String(id));
+const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
+
+// A demo account is thrown away within the hour: it may taste alone, but it
+// reaches nobody else, by notification or by link.
+const DEMO_REFUSAL = () => refuse(403, { error: 'This action is not available in the demo. Create a free account to use it.' });
+
+const JOIN_CODE = /^[A-Za-z0-9_-]{22}$/;
+const mintJoinCode = () => crypto.randomBytes(16).toString('base64url');
+/** The tasting a join link leads to while it lets people in, or null. */
+const findByJoinCode = (code) => (typeof code === 'string' && JOIN_CODE.test(code)
+  ? Tasting.findOne({ joinCode: code, joinOpen: true, status: { $ne: 'closed' } }).lean()
+  : null);
+
+// No taster row at this index yet: the cap holds against a concurrent join.
+const roomFor = (n) => ({ [`tasters.${LIMITS.tasters - n}`]: { $exists: false } });
+
+/**
+ * Invite members by id. Each gets a notification and can accept or decline;
+ * until they accept they see what the tasting is, not who else is coming.
+ * A member already in it, or one who declined, is skipped with the reason.
+ * REST POST /api/tastings/:id/invitations and MCP update_tasting.
+ * → { tasting, invited, skipped: [{ id, reason }] } | { error }
+ */
+async function inviteMembers({ req, via }, id, userIds) {
+  if (req.user.isDemo) return DEMO_REFUSAL();
+  if (!Array.isArray(userIds) || !userIds.length || userIds.length > LIMITS.tasters || !userIds.every(isValidId)) {
+    return invalid('userIds must be a list of member ids');
+  }
+  const loaded = await loadForHost(req.user.id, id);
+  if (loaded.error) return loaded;
+  const { tasting } = loaded;
+  if (tasting.status === 'closed') return REFUSE.closed();
+
+  const wanted = [...new Set(userIds.map((u) => u.toLowerCase()))];
+  const existing = new Map(tasting.tasters.filter((t) => t.user).map((t) => [String(t.user), t]));
+  const known = new Set((await User.find({ _id: { $in: wanted } }).select('_id').lean()).map((u) => String(u._id)));
+  const skipped = [];
+  const fresh = [];
+  for (const userId of wanted) {
+    if (userId === String(req.user.id)) skipped.push({ id: userId, reason: 'self' });
+    else if (!known.has(userId)) skipped.push({ id: userId, reason: 'not_found' });
+    else if (existing.has(userId)) skipped.push({ id: userId, reason: existing.get(userId).state === 'declined' ? 'declined' : 'already_in' });
+    else fresh.push(userId);
+  }
+  if (!fresh.length) return { tasting, invited: 0, skipped };
+  if (tasting.tasters.length + fresh.length > LIMITS.tasters) return REFUSE.full();
+
+  const now = new Date();
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, status: { $ne: 'closed' }, 'tasters.user': { $nin: fresh.map(oid) }, ...roomFor(fresh.length) },
+    { $push: { tasters: { $each: fresh.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })) } }, $inc: { version: 1 } },
+    { new: true },
+  ).lean();
+  if (!updated) return REFUSE.changed();
+  audit(req, 'tasting.invite', updated, auditDetail(via, { members: fresh.length }));
+  notifyInvited(updated, fresh);
+  return { tasting: updated, invited: fresh.length, skipped };
+}
+
+/**
+ * Accept or decline an invitation. Declining takes the member out of the
+ * tasting; the host can share the link if they change their mind.
+ * REST POST /api/tastings/:id/respond and MCP respond_to_tasting.
+ * → { tasting } | { declined: true } | { error }
+ */
+async function respondToInvitation({ req, via }, id, accept) {
+  if (typeof accept !== 'boolean') return invalid('accept must be true or false');
+  const loaded = await loadFor(asMember(req.user.id), id);
+  if (loaded.error) return loaded;
+  const { tasting, me } = loaded;
+  if (me.state !== 'invited') return accept ? { tasting } : invalid('You have joined this tasting already; leave it instead.');
+  if (accept && tasting.status === 'closed') return REFUSE.closed();
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, state: 'invited' } } },
+    {
+      $set: { 'tasters.$.state': accept ? 'joined' : 'declined', 'tasters.$.joinedAt': accept ? new Date() : null },
+      $inc: { version: 1 },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) return REFUSE.changed();
+  audit(req, accept ? 'tasting.accept' : 'tasting.decline', updated, auditDetail(via));
+  return accept ? { tasting: updated } : { declined: true };
+}
+
+/**
+ * Choose the helper: the one taster who, in a double-blind tasting, gets the
+ * key (or the card that turns bag numbers into letters). One at a time; null
+ * takes the role away. Only before the start: a second person learning the
+ * key mid-tasting is what double blind rules out.
+ * REST PUT /api/tastings/:id/helper and MCP update_tasting.
+ */
+async function setHelper({ req, via }, id, tasterId) {
+  const loaded = await loadForHost(req.user.id, id);
+  if (loaded.error) return loaded;
+  const { tasting } = loaded;
+  if (tasting.status !== 'planned') return REFUSE.notPlanned();
+  let target = null;
+  if (tasterId !== null && tasterId !== undefined) {
+    target = isValidId(String(tasterId)) ? tasting.tasters.find((t) => String(t._id) === String(tasterId).toLowerCase()) : null;
+    if (!target || target.state === 'declined') return REFUSE.notFound();
+    if (target.role === 'host') return invalid('The host cannot be the helper: the helper is the one who knows what the host does not.');
+  }
+  const $set = { 'tasters.$[old].role': 'taster' };
+  const arrayFilters = [{ 'old.role': 'helper', ...(target ? { 'old._id': { $ne: target._id } } : {}) }];
+  if (target) {
+    $set['tasters.$[next].role'] = 'helper';
+    arrayFilters.push({ 'next._id': target._id });
+  }
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, status: 'planned' },
+    { $set, $inc: { version: 1 } },
+    { new: true, arrayFilters },
+  ).lean();
+  if (!updated) return REFUSE.changed();
+  audit(req, 'tasting.helper', updated, auditDetail(via, { taster: target ? String(target._id) : null }));
+  return { tasting: updated };
+}
+
+// Take one taster row out with the entries that are theirs.
+const pullTaster = (tastingId, tasterId) => Tasting.findOneAndUpdate(
+  { _id: tastingId, 'tasters._id': tasterId },
+  { $pull: { tasters: { _id: tasterId }, entries: { taster: tasterId } }, $inc: { version: 1 } },
+  { new: true },
+).lean();
+
+/**
+ * The host takes someone out of the tasting, with their scores and notes.
+ * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
+ */
+async function removeTaster({ req, via }, id, tasterId) {
+  const loaded = await loadForHost(req.user.id, id);
+  if (loaded.error) return loaded;
+  const { tasting } = loaded;
+  const target = isValidId(String(tasterId)) ? tasting.tasters.find((t) => String(t._id) === String(tasterId).toLowerCase()) : null;
+  if (!target) return REFUSE.notFound();
+  if (target.role === 'host') return invalid('The host cannot be removed; delete the tasting instead.');
+  const updated = await pullTaster(tasting._id, target._id);
+  if (!updated) return REFUSE.changed();
+  audit(req, 'tasting.taster.remove', updated, auditDetail(via, { taster: String(target._id), guest: !target.user }));
+  return { tasting: updated };
+}
+
+/**
+ * Leave a tasting, taking one's own scores and notes along. For a guest this
+ * is also how they erase what we hold about them. The host cannot leave.
+ * REST DELETE /api/tastings/:id/me, DELETE /api/tasting-guest/:id/me and MCP
+ * respond_to_tasting. → { left: true } | { error }
+ */
+async function leaveTasting({ req, via }, who, id) {
+  const loaded = await loadFor(who, id);
+  if (loaded.error) return loaded;
+  const { tasting, me } = loaded;
+  if (me.role === 'host') return invalid('The host cannot leave; delete the tasting instead.');
+  const updated = await pullTaster(tasting._id, me._id);
+  if (!updated) return REFUSE.notFound();
+  audit(req, 'tasting.leave', updated, auditDetail(via, { taster: String(me._id), guest: !me.user }));
+  return { left: true };
+}
+
+/**
+ * Open or close the join link, or replace it (`reset`), which cuts off
+ * whoever holds the old one but has not joined yet.
+ * REST PUT /api/tastings/:id/join-link and MCP update_tasting.
+ */
+async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
+  if (req.user.isDemo) return DEMO_REFUSAL();
+  if (typeof open !== 'boolean') return invalid('open must be true or false');
+  const loaded = await loadForHost(req.user.id, id);
+  if (loaded.error) return loaded;
+  const { tasting } = loaded;
+  if (tasting.status === 'closed') return REFUSE.closed();
+  const $set = { joinOpen: open };
+  if (open && (reset === true || !tasting.joinCode)) $set.joinCode = mintJoinCode();
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, status: { $ne: 'closed' } },
+    { $set, $inc: { version: 1 } },
+    { new: true },
+  ).lean();
+  if (!updated) return REFUSE.changed();
+  audit(req, 'tasting.join_link', updated, auditDetail(via, { open, reset: Boolean($set.joinCode) }));
+  return { tasting: updated };
+}
+
+/**
+ * What someone holding a join link may know before they join: what the
+ * tasting is called, who hosts it, when and where. Nothing about its wines
+ * or its other tasters. GET /api/tasting-guest/invite/:code.
+ * → { invite: { name, host, date, place, started } } | { error }
+ */
+async function peekJoinLink(code) {
+  const tasting = await findByJoinCode(code);
+  if (!tasting) return REFUSE.joinClosed();
+  const names = await displayNames([tasting.host]);
+  return {
+    invite: {
+      name: tasting.name,
+      host: names.get(String(tasting.host)) || '',
+      date: tasting.date,
+      place: tasting.place,
+      started: tasting.status !== 'planned',
+    },
+  };
+}
+
+/**
+ * A member joins by link: no invitation needed, and an invitation they had
+ * (or had declined) becomes a seat. REST POST /api/tastings/join and MCP
+ * respond_to_tasting. → { tasting } | { error }
+ */
+async function joinAsMember({ req, via }, code) {
+  const tasting = await findByJoinCode(code);
+  if (!tasting) return REFUSE.joinClosed();
+  const userId = String(req.user.id);
+  const row = tasting.tasters.find((t) => t.user && String(t.user) === userId);
+  if (row && row.state === 'joined') return { tasting };
+  const now = new Date();
+  const updated = row
+    ? await Tasting.findOneAndUpdate(
+      { _id: tasting._id, status: { $ne: 'closed' }, 'tasters._id': row._id },
+      { $set: { 'tasters.$.state': 'joined', 'tasters.$.joinedAt': now }, $inc: { version: 1 } },
+      { new: true },
+    ).lean()
+    : await Tasting.findOneAndUpdate(
+      { _id: tasting._id, status: { $ne: 'closed' }, joinOpen: true, 'tasters.user': { $ne: oid(userId) }, ...roomFor(1) },
+      { $push: { tasters: { user: userId, role: 'taster', state: 'joined', joinedAt: now } }, $inc: { version: 1 } },
+      { new: true },
+    ).lean();
+  if (!updated) return tasting.tasters.length >= LIMITS.tasters ? REFUSE.full() : REFUSE.changed();
+  audit(req, 'tasting.join', updated, auditDetail(via, { by: 'link' }));
+  return { tasting: updated };
+}
+
+// Two guests called Anna at one table: the second is "Anna 2", so the tally
+// can tell them apart.
+function freeGuestName(tasting, name) {
+  const taken = new Set(tasting.tasters.filter((t) => !t.user).map((t) => (t.guestName || '').toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  for (let n = 2; n <= LIMITS.tasters + 1; n++) {
+    const candidate = `${name.slice(0, LIMITS.guestName - String(n).length - 1)} ${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return name;
+}
+
+/**
+ * Someone without an account joins by link, under the name they typed. The
+ * key that makes their browser this guest is returned here and never again.
+ * POST /api/tasting-guest/join. → { tasting, tasterId, guestKey } | { error }
+ */
+async function joinAsGuest({ req }, code, rawName) {
+  const name = typeof rawName === 'string' ? stripHtml(rawName).trim().replace(/\s+/g, ' ') : '';
+  if (!name || name.length > LIMITS.guestName) return REFUSE.guestNameNeeded();
+  // Twice at most: a join landing between the read and the write makes the
+  // guarded push miss, and the second pass counts again.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const tasting = await findByJoinCode(code);
+    if (!tasting) return REFUSE.joinClosed();
+    const guests = tasting.tasters.filter((t) => !t.user).length;
+    if (guests >= LIMITS.guests || tasting.tasters.length >= LIMITS.tasters) return REFUSE.full();
+    const guestKey = mintGuestKey();
+    const tasterId = new mongoose.Types.ObjectId();
+    const updated = await Tasting.findOneAndUpdate(
+      { _id: tasting._id, status: { $ne: 'closed' }, joinOpen: true, joinCode: code, tasters: { $size: tasting.tasters.length } },
+      {
+        $push: {
+          tasters: {
+            _id: tasterId, user: null, guestName: freeGuestName(tasting, name), guestKeyHash: hashGuestKey(guestKey),
+            role: 'taster', state: 'joined', joinedAt: new Date(),
+          },
+        },
+        $inc: { version: 1 },
+      },
+      { new: true },
+    ).lean();
+    if (updated) {
+      audit(req, 'tasting.guest.join', updated, { via: 'guest', taster: String(tasterId) });
+      return { tasting: updated, tasterId, guestKey };
+    }
+  }
+  return REFUSE.changed();
+}
+
+/**
+ * A guest who has signed in since takes their seat along: the guest row
+ * becomes the member's, with its scores and notes, and is no longer deleted
+ * with the guests. An invitation the member had not answered gives way to
+ * it; a seat they already score from does not.
+ * REST POST /api/tastings/:id/claim. → { tasting } | { error }
+ */
+async function claimGuestSeat({ req, via }, id, guestKey) {
+  const who = asGuest(guestKey);
+  const loaded = who ? await loadFor(who, id) : REFUSE.notFound();
+  if (loaded.error) return loaded;
+  const { tasting, me: guest } = loaded;
+  const userId = String(req.user.id);
+  const own = tasting.tasters.find((t) => t.user && String(t.user) === userId);
+  if (own) {
+    if (own.state === 'joined') return REFUSE.alreadyIn();
+    await Tasting.updateOne({ _id: tasting._id }, { $pull: { tasters: { _id: own._id } } });
+  }
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, 'tasters.user': { $ne: oid(userId) }, tasters: { $elemMatch: { _id: guest._id, ...tasterMatch(who) } } },
+    { $set: { 'tasters.$[seat].user': oid(userId), 'tasters.$[seat].guestName': null, 'tasters.$[seat].guestKeyHash': null }, $inc: { version: 1 } },
+    { new: true, arrayFilters: [{ 'seat._id': guest._id }] },
+  ).lean();
+  if (!updated) return REFUSE.changed();
+  audit(req, 'tasting.guest.claim', updated, auditDetail(via, { taster: String(guest._id) }));
+  return { tasting: updated };
+}
+
+module.exports = {
+  inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
+  setJoinLink, peekJoinLink, joinAsMember, joinAsGuest, claimGuestSeat,
+};

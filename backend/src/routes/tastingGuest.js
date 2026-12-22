@@ -1,0 +1,83 @@
+const express = require('express');
+const { requireFeatureOpen } = require('../middleware/featureOpen');
+const { addressLimiter, joinLimiter, personLimiters } = require('../middleware/tastingLimits');
+const asyncHandler = require('../utils/asyncHandler');
+const { asGuest } = require('../services/tastingShared');
+const { getView, viewOf } = require('../services/tastingView');
+const { peekJoinLink, joinAsGuest, leaveTasting } = require('../services/tastingPeopleOps');
+const { saveEntry } = require('../services/tastingEntryOps');
+
+// Tastings, for guests: /api/tasting-guest. A guest is a person without an
+// account who joined a tasting by its link. They can read that one tasting,
+// score its wines and leave it (which deletes what we hold about them) — the
+// same services as the member router (routes/tastings.js), nothing more.
+//
+// A guest proves who they are with the key their browser got when they
+// joined, sent as `Authorization: Bearer ctg_…`. No route here takes a
+// member's session.
+//
+// Closed while the `tastings` flag is off. Mounted ahead of the app's
+// per-address limiters, with its own (middleware/tastingLimits).
+
+const router = express.Router();
+router.use(requireFeatureOpen('tastings'));
+router.use(addressLimiter);
+
+const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
+
+// GET /api/tasting-guest/invite/:code — what a join link leads to: the
+// tasting's name, host, date and place, before anyone joins.
+router.get('/invite/:code', joinLimiter, asyncHandler(async (req, res) => {
+  const result = await peekJoinLink(req.params.code);
+  if (result.error) return sendError(res, result.error);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(result);
+}));
+
+// POST /api/tasting-guest/join { code, name } → 201 { tastingId, guestKey, tasting }
+// The key is in this answer and nowhere else.
+router.post('/join', joinLimiter, asyncHandler(async (req, res) => {
+  const result = await joinAsGuest({ req }, req.body?.code, req.body?.name);
+  if (result.error) return sendError(res, result.error);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(201).json({
+    tastingId: result.tasting._id,
+    guestKey: result.guestKey,
+    tasting: await viewOf(result.tasting, asGuest(result.guestKey)),
+  });
+}));
+
+// Everything below is one guest's own tasting.
+const guestOnly = (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const guest = header.startsWith('Bearer ') ? asGuest(header.slice(7)) : null;
+  if (!guest) return res.status(401).json({ error: 'A guest key is required' });
+  req.guest = guest;
+  return next();
+};
+const asThisGuest = [guestOnly, ...personLimiters((req) => `g:${req.guest.guestKeyHash}`)];
+const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(req.query.v) ? Number(req.query.v) : undefined);
+
+// GET /api/tasting-guest/:id[?v=<version>] — the tasting as this guest may see it.
+router.get('/:id', asThisGuest, asyncHandler(async (req, res) => {
+  const result = await getView(req.guest, req.params.id, { since: sinceOf(req) });
+  if (result.error) return sendError(res, result.error);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(result.unchanged ? result : { tasting: result.view });
+}));
+
+// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note? } → { entry, version }
+router.put('/:id/entries/:letter', asThisGuest, asyncHandler(async (req, res) => {
+  const result = await saveEntry({ req, via: 'guest' }, req.guest, req.params.id, req.params.letter, req.body || {});
+  if (result.error) return sendError(res, result.error);
+  return res.json(result);
+}));
+
+// DELETE /api/tasting-guest/:id/me — leave: the guest's name, scores and notes are deleted.
+router.delete('/:id/me', asThisGuest, asyncHandler(async (req, res) => {
+  const result = await leaveTasting({ req, via: 'guest' }, req.guest, req.params.id);
+  if (result.error) return sendError(res, result.error);
+  return res.json(result);
+}));
+
+module.exports = router;

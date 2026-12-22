@@ -107,6 +107,24 @@ const ERROR_CODES = {
   lights_probe_place_not_mapped: 'Place {{place}} is not in a row whose LEDs are marked yet.',
   // Cellar lights: what a cellar's lights show (/api/cellars/:id/lights/scene)
   lights_scene_invalid: 'The lights cannot show that. Check what was asked for and try again.',
+  // Tastings (/api/tastings, /api/tasting-guest; services/tastingShared.js)
+  tasting_not_found: 'Tasting not found',
+  tasting_host_only: 'Only the host of the tasting can do that.',
+  tasting_closed: 'This tasting is closed.',
+  tasting_not_planned: 'That can only be changed before the tasting starts.',
+  tasting_not_running: 'The tasting is not running.',
+  tasting_wine_revealed: 'This wine has been revealed, so its scores can no longer change.',
+  tasting_no_wines: 'Add at least one wine before you start.',
+  tasting_helper_needed: 'Choose a helper first: in a double-blind tasting someone other than the host holds the key.',
+  tasting_full: 'This tasting is full.',
+  tasting_wines_full: 'A tasting holds at most {{max}} wines.',
+  tasting_too_many_open: 'You have {{max}} tastings that are not closed yet. Close or delete one first.',
+  tasting_join_closed: 'This link no longer lets people join.',
+  tasting_guest_name_needed: 'Enter the name the others will see.',
+  tasting_already_in: 'You are already in this tasting.',
+  tasting_no_such_glass: 'This tasting has no wine {{letter}}.',
+  tasting_score_invalid: 'That score does not fit the {{scale}}-point scale.',
+  tasting_changed: 'The tasting changed while you were working. Look again, then try once more.',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

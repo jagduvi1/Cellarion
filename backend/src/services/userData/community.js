@@ -19,6 +19,8 @@ const Recommendation = require('../../models/Recommendation');
 const RestockAlert = require('../../models/RestockAlert');
 const Review = require('../../models/Review');
 const ReviewVote = require('../../models/ReviewVote');
+const Tasting = require('../../models/Tasting');
+const { eraseMemberFromTastings, tastingExportRow } = require('../tastingErasure');
 const searchService = require('../search');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
@@ -251,6 +253,18 @@ module.exports = [
         .map(j => ({ date: j.date, title: j.title, occasion: j.occasion, people: j.people?.map(p => p.name),
           pairings: j.pairings?.map(p => ({ dish: p.dish, wineName: p.wineName, notes: p.notes })),
           mood: j.mood, notes: j.notes, visibility: j.visibility, createdAt: j.createdAt })),
+    }),
+  },
+  {
+    // Tastings: one document for a whole group. The member's own row, scores
+    // and notes go and everybody else's stay; a tasting they hosted passes to
+    // another member or is deleted (services/tastingErasure). The export has
+    // the member's own entries only, never another taster's.
+    model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy'],
+    purge: (ctx) => eraseMemberFromTastings(ctx.userId),
+    exportFragment: async (ctx) => ({
+      tastings: markTrunc(ctx, 'tastings', await Tasting.find({ 'tasters.user': ctx.userId }).limit(EXPORT_MAX).lean())
+        .map((tasting) => tastingExportRow(tasting, ctx.userId)),
     }),
   },
   {

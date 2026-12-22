@@ -4,7 +4,7 @@
  *
  * A wine can be held by no bottle and still be in use: a wishlist item (an
  * import to the wishlist creates the wine and no bottle), a review, a journal
- * pairing, a wine-list entry, a recommendation, a member's own data entry on
+ * pairing, a wine in a tasting, a wine-list entry, a recommendation, a member's own data entry on
  * the wine, a value suggested for it, a correction waiting on it, a curator's
  * question to its owners or one that names it as where their bottles belong, a
  * forum thread about it. services/registryGc asks
@@ -18,6 +18,7 @@ const REFERENCES = [
   ['WishlistItem', (id) => ({ wineDefinition: id })],
   ['Review', (id) => ({ wineDefinition: id })],
   ['JournalEntry', (id) => ({ 'pairings.wine': id })],
+  ['Tasting', (id) => ({ 'wines.wineDefinition': id })],
   ['WineList', (id) => ({ $or: [{ 'sections.entries.wine': id }, { 'autoGroupEntries.wine': id }] })],
   ['Recommendation', (id) => ({ wine: id })],
   ['PersonalDataEntry', (id) => ({ wineDefinition: id })],

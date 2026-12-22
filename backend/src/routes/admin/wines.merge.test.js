@@ -39,6 +39,7 @@ jest.mock('../../models/PriceTrackingRequest', () => mockModel('find', 'findOne'
 jest.mock('../../models/PriceTrackingSkip', () => mockModel('find', 'updateOne', 'deleteOne', 'deleteMany'));
 jest.mock('../../models/CommunityWinePrice', () => mockModel('deleteMany'));
 jest.mock('../../models/JournalEntry', () => mockModel('updateMany', 'countDocuments'));
+jest.mock('../../models/Tasting', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/Recommendation', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/RestockAlert', () => mockModel('updateMany', 'deleteMany'));
 jest.mock('../../models/WineRequest', () => mockModel('updateMany'));
@@ -84,6 +85,7 @@ const MODELS = {
   PriceTrackingSkip: require('../../models/PriceTrackingSkip'),
   CommunityWinePrice: require('../../models/CommunityWinePrice'),
   JournalEntry: require('../../models/JournalEntry'),
+  Tasting: require('../../models/Tasting'),
   Recommendation: require('../../models/Recommendation'),
   RestockAlert: require('../../models/RestockAlert'),
   WineRequest: require('../../models/WineRequest'),
@@ -94,7 +96,7 @@ const {
   WineDefinition, Bottle, DeletedBottle, BottleImage, WineVintageProfile, WineVintagePrice, WineReport,
   Review, Discussion, DiscussionReply, WineEmbedding, WineNotDuplicate, WineList, WishlistItem,
   PriceTrackingRequest, PriceTrackingSkip, CommunityWinePrice, JournalEntry, Recommendation, RestockAlert, WineRequest,
-  PersonalDataEntry, RegistryDataValue,
+  PersonalDataEntry, RegistryDataValue, Tasting,
 } = MODELS;
 const { bumpDataVersion } = require('../../services/dataVersion');
 const { closePendingForWine } = require('../../services/wineCorrectionNotify');
@@ -190,7 +192,7 @@ const REASSIGN_WRITES = [
   'WineReport.updateMany', 'Discussion.updateMany', 'DiscussionReply.updateMany', 'WineEmbedding.deleteMany',
   'WineNotDuplicate.deleteMany', 'Review.updateMany', 'WishlistItem.updateMany', 'CommunityWinePrice.deleteMany',
   'JournalEntry.updateMany', 'Recommendation.updateMany', 'RestockAlert.updateMany', 'WineRequest.updateMany',
-  'WineList.updateMany',
+  'WineList.updateMany', 'Tasting.updateMany',
 ];
 
 // ── HTTP harness ────────────────────────────────────────────────────────────
@@ -249,6 +251,8 @@ describe('reassignWineRefs', () => {
     expect(WineRequest.updateMany).toHaveBeenCalledWith({ linkedWineDefinition: S }, { $set: { linkedWineDefinition: K } });
     expect(JournalEntry.updateMany).toHaveBeenCalledWith(
       { 'pairings.wine': S }, { $set: { 'pairings.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
+    expect(Tasting.updateMany).toHaveBeenCalledWith(
+      { 'wines.wineDefinition': S }, { $set: { 'wines.$[e].wineDefinition': K } }, { arrayFilters: [{ 'e.wineDefinition': S }] });
     expect(WineList.updateMany).toHaveBeenCalledWith(
       { 'autoGroupEntries.wine': S }, { $set: { 'autoGroupEntries.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
     expect(WineList.updateMany).toHaveBeenCalledWith(
@@ -580,7 +584,7 @@ describe('DELETE /api/admin/wines/:id', () => {
       error: 'Cannot delete wine. User content references it (2 bottles, 1 reviews, 1 wineLists). Merge it into another wine instead.',
       references: {
         bottles: 2, recentlyDeletedBottles: 0, wishlistItems: 0, reviews: 1, discussions: 0,
-        discussionReplies: 0, journalEntries: 0, wineLists: 1, recommendations: 0, personalDataEntries: 0,
+        discussionReplies: 0, journalEntries: 0, tastings: 0, wineLists: 1, recommendations: 0, personalDataEntries: 0,
       },
       bottleCount: 2,
     });
