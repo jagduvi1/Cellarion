@@ -44,6 +44,7 @@ const User = require('../models/User');
 const { createNotifications, createNotification } = require('./notifications');
 const { logAudit } = require('./audit');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES } = require('../config/constants');
+const { ANSWER_WINDOW_DAYS, ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
 const {
   RECIPIENT_CAP,
   EXPIRY_NOTE,
@@ -51,6 +52,7 @@ const {
   createOwnerInquiry,
   resolveOwnerInquiry,
   sweepExpiredInquiries,
+  extendAnswerWindows,
   queryInquiryPage,
   repointInquiriesForWineMerge,
   closeInquiriesForWineDelete,
@@ -409,6 +411,32 @@ describe('sweepExpiredInquiries', () => {
   test('a no-op sweep does not audit', async () => {
     WineOwnerInquiry.updateMany.mockResolvedValue({ modifiedCount: 0 });
     expect(await sweepExpiredInquiries()).toBe(0);
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  test('the closing note names the answer window', () => {
+    expect(EXPIRY_NOTE).toContain(`expired after ${ANSWER_WINDOW_DAYS} days`);
+  });
+});
+
+describe('extendAnswerWindows', () => {
+  test('moves a waiting inquiry out to its asked day plus the window, and only one that ends sooner', async () => {
+    WineOwnerInquiry.updateMany.mockResolvedValue({ modifiedCount: 4 });
+    expect(await extendAnswerWindows()).toBe(4);
+
+    const [filter, update] = WineOwnerInquiry.updateMany.mock.calls[0];
+    const wholeWindow = { $add: ['$createdAt', ANSWER_WINDOW_MS] };
+    // Closed and resolved inquiries are never reopened or moved.
+    expect(filter.status).toEqual({ $in: ['open', 'answered'] });
+    expect(filter.$expr).toEqual({ $lt: ['$expiresAt', wholeWindow] });
+    expect(update).toEqual([{ $set: { expiresAt: wholeWindow } }]);
+    expect(logAudit).toHaveBeenCalledWith(null, 'admin.wine.ownerInquiry.extend', {},
+      { reason: 'answer_window', days: ANSWER_WINDOW_DAYS, count: 4 });
+  });
+
+  test('a run that extends nothing does not audit', async () => {
+    WineOwnerInquiry.updateMany.mockResolvedValue({ modifiedCount: 0 });
+    expect(await extendAnswerWindows()).toBe(0);
     expect(logAudit).not.toHaveBeenCalled();
   });
 });

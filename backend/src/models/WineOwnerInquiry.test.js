@@ -23,11 +23,11 @@ describe('WineOwnerInquiry schema', () => {
     expect(doc.resolvedAt).toBeNull();
   });
 
-  test('expiresAt defaults to ~60 days out (the answer window)', () => {
+  test('expiresAt defaults to ~180 days out (the answer window)', () => {
     const doc = new WineOwnerInquiry({ wineDefinition: oid(), question: QUESTION });
     const days = (doc.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000);
-    expect(days).toBeGreaterThan(59.9);
-    expect(days).toBeLessThan(60.1);
+    expect(days).toBeGreaterThan(179.9);
+    expect(days).toBeLessThan(180.1);
   });
 
   test('wineDefinition and question are required; askedBy is NULLABLE (GDPR erasure nulls it)', () => {

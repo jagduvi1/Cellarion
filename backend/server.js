@@ -149,6 +149,18 @@ connectDB().then(async () => {
     console.error('[migration] Owner-question opt-out backfill failed (will retry next boot):', err.message);
   }
 
+  // Migration: a curator's question still waiting for its owners gets the
+  // whole answer window (config/ownerInquiries.js) from the day it was asked;
+  // one stored with an earlier end is moved out to it. Runs before the server
+  // listens, so no queue read can close such a question first. Idempotent.
+  try {
+    const { extendAnswerWindows } = require('./src/services/ownerInquiryOps');
+    const n = await extendAnswerWindows();
+    if (n > 0) console.log(`[migration] Answer window extended on ${n} owner question(s)`);
+  } catch (err) {
+    console.error('[migration] Owner-question answer window failed (will retry next boot):', err.message);
+  }
+
   // Migration: new accounts get drink-window email and push on by default.
   // Older accounts with nothing stored for them get it stored off, so the new
   // default never switches anyone on. Idempotent.

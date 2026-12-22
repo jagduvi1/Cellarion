@@ -76,6 +76,7 @@ const {
   sweepExpiredInquiries,
   queryInquiryPage,
 } = require('../services/ownerInquiryOps');
+const { ANSWER_WINDOW_DAYS } = require('../config/ownerInquiries');
 const { allTools, toolsForScopes } = require('./registry');
 require('./tools');
 
@@ -145,6 +146,7 @@ describe('ask_bottle_owner', () => {
     expect(body.data.recipients_notified).toBe(4);
     expect(body.data.status).toBe('open');
     expect(body.data.note).toMatch(/Not undoable/);
+    expect(body.data.note).toContain(`expires after ${ANSWER_WINDOW_DAYS} days`);
   });
 
   test('the consumed-owner fallback is SAID, not silent', async () => {

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
 
 /**
  * A curator's question to the OWNERS of a shared registry wine — the one
@@ -17,9 +18,11 @@ const mongoose = require('mongoose');
  * GDPR: registered in services/userDataRegistry.js — a recipient's entry
  * (and their answer) is pulled on account erasure, askedBy is nulled on the
  * asker's erasure, and both sides are exported. Retention (also enforced
- * below): an OPEN inquiry expires 60 days after it is asked (lazy sweep →
- * status 'closed'); RESOLVED/CLOSED inquiries are hard-deleted by TTL 180
- * days after resolution — answers are correspondence, not a permanent record.
+ * below): an OPEN inquiry expires when its answer window ends
+ * (ANSWER_WINDOW_DAYS in config/ownerInquiries.js, counted from the day it is
+ * asked; lazy sweep → status 'closed'); RESOLVED/CLOSED inquiries are
+ * hard-deleted by TTL 180 days after resolution — answers are correspondence,
+ * not a permanent record.
  */
 
 const RESPONSE_MAX = 1000;
@@ -78,7 +81,7 @@ const wineOwnerInquirySchema = new mongoose.Schema({
     default: [],
   },
   // open → answered (first owner response) → resolved (admin, with note).
-  // 'closed' is lifecycle-only: wine merge/delete or the 60-day expiry sweep.
+  // 'closed' is lifecycle-only: wine merge/delete or the expiry sweep.
   status: {
     type: String,
     enum: ['open', 'answered', 'resolved', 'closed'],
@@ -98,12 +101,12 @@ const wineOwnerInquirySchema = new mongoose.Schema({
   // internal wording at real users. The split is the contract: anything
   // written HERE is user-facing, anything in resolutionNote is not.
   ownerReply: { type: String, trim: true, maxlength: RESPONSE_MAX, default: null },
-  // Answer window: an open inquiry unanswered for 60 days is marked 'closed'
-  // by the lazy sweep in services/ownerInquiryOps.js (no cron needed — the
-  // sweep runs ahead of every queue read).
+  // End of the answer window: an open inquiry still unanswered then is marked
+  // 'closed' by the lazy sweep in services/ownerInquiryOps.js (no cron needed —
+  // the sweep runs ahead of every queue read).
   expiresAt: {
     type: Date,
-    default: () => new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
+    default: () => new Date(Date.now() + ANSWER_WINDOW_MS),
   },
 }, { timestamps: true });
 
