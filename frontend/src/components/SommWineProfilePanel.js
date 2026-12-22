@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { updateSommWineProfile } from '../api/somm';
 import { structureLabels } from '../utils/structureLabels';
+import { AXES, LEVEL_AXES, shownLevel, stepKey } from '../utils/profileLevels';
 import { DOT } from '../utils/dot';
 
 // Two decimals in the app's language ("0,87" in Bokmål), not the "0.87" toFixed
@@ -15,14 +16,13 @@ const formatConfidence = (value, locale) => {
   }
 };
 
-// Mirrors PROFILE_ENUMS in backend/src/services/wineProfileOps.js — the
-// validator rejects anything else, so these pickers and that list must agree.
-const ENUMS = {
-  body:      ['light', 'medium', 'full'],
-  tannin:    ['low', 'medium', 'high'],
-  acidity:   ['low', 'medium', 'high'],
-  sweetness: ['dry', 'off-dry', 'sweet'],
-};
+// The step each structure picker starts on, '1' to '5', or '' for an axis
+// that is not set: the wine's level, else the step named like its word
+// (utils/profileLevels).
+const picksOf = (ap) => Object.fromEntries(LEVEL_AXES.map((axis) => {
+  const level = shownLevel(ap, axis);
+  return [axis, level ? String(level) : ''];
+}));
 
 const listToText = (arr) => (Array.isArray(arr) ? arr.join(', ') : '');
 const textToList = (text) =>
@@ -54,11 +54,13 @@ function SommWineProfilePanel({ wine, onSaved }) {
   const [err, setErr]         = useState(null);
   const [profile, setProfile] = useState(ap);
 
+  // The structure pickers a curator moved. Only those are saved as levels:
+  // an untouched axis sends its word as it is, so a wine that was never
+  // assessed on five steps is not marked as assessed by a save of its prose.
+  const [touched, setTouched] = useState({});
+
   const [form, setForm] = useState({
-    body:         ap?.body || '',
-    tannin:       ap?.tannin || '',
-    acidity:      ap?.acidity || '',
-    sweetness:    ap?.sweetness || '',
+    ...picksOf(ap),
     flavors:      listToText(ap?.flavors),
     foodPairings: listToText(ap?.foodPairings),
     description:  ap?.description || '',
@@ -71,6 +73,16 @@ function SommWineProfilePanel({ wine, onSaved }) {
   });
 
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }));
+  const pick = (axis) => (e) => {
+    setForm(f => ({ ...f, [axis]: e.target.value }));
+    setTouched(m => ({ ...m, [axis]: true }));
+  };
+  // One axis of the save: the level a curator picked (the server sets its
+  // word), null for one they emptied, else the word as stored.
+  const structurePatch = (axis) => {
+    if (!touched[axis]) return { [axis]: profile?.[axis] || null };
+    return form[axis] ? { [AXES[axis].field]: Number(form[axis]) } : { [axis]: null };
+  };
 
   const isCurator = profile?.source === 'curator';
 
@@ -83,10 +95,7 @@ function SommWineProfilePanel({ wine, onSaved }) {
       // a field-level abstention: a curator can drop
       // prose they don't trust without touching the descriptors that are right.
       const payload = {
-        body:         form.body || null,
-        tannin:       form.tannin || null,
-        acidity:      form.acidity || null,
-        sweetness:    form.sweetness || null,
+        ...Object.assign({}, ...LEVEL_AXES.map(structurePatch)),
         flavors:      textToList(form.flavors),
         foodPairings: textToList(form.foodPairings),
         description:  form.description.trim() || null,
@@ -101,6 +110,8 @@ function SommWineProfilePanel({ wine, onSaved }) {
         return;
       }
       setProfile(data.aiProfile);
+      setForm(f => ({ ...f, ...picksOf(data.aiProfile) }));
+      setTouched({});
       setEditing(false);
       onSaved?.(data.aiProfile);
     } catch {
@@ -165,13 +176,13 @@ function SommWineProfilePanel({ wine, onSaved }) {
       <p className="somm-profile-hint">{t('somm.profile.editHint')}</p>
 
       <div className="somm-profile-grid">
-        {Object.keys(ENUMS).map(field => (
-          <label key={field} className="somm-profile-field">
-            <span>{t(`somm.profile.${field}`)}</span>
-            <select value={form[field]} onChange={set(field)} disabled={saving}>
+        {LEVEL_AXES.map(axis => (
+          <label key={axis} className="somm-profile-field">
+            <span>{t(`somm.profile.${axis}`)}</span>
+            <select value={form[axis]} onChange={pick(axis)} disabled={saving}>
               <option value="">{t('somm.profile.unset')}</option>
-              {ENUMS[field].map(v => (
-                <option key={v} value={v}>{t(`somm.profile.value.${v.replace('-', '')}`, v)}</option>
+              {AXES[axis].steps.map((name, i) => (
+                <option key={name} value={String(i + 1)}>{t(`somm.profile.value.${stepKey(name)}`, name)}</option>
               ))}
             </select>
           </label>

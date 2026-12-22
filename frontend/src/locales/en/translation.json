@@ -3232,27 +3232,37 @@
       "value": {
         "light": "Light",
         "medium": "Medium",
+        "mediumMinus": "Medium(−)",
+        "mediumPlus": "Medium(+)",
         "full": "Full",
         "low": "Low",
         "high": "High",
         "dry": "Dry",
         "offdry": "Off-dry",
+        "mediumdry": "Medium-dry",
+        "mediumsweet": "Medium-sweet",
         "sweet": "Sweet"
       },
       "structure": {
         "body": {
           "light": "Light-bodied",
           "medium": "Medium-bodied",
+          "mediumMinus": "Medium(−) body",
+          "mediumPlus": "Medium(+) body",
           "full": "Full-bodied"
         },
         "tannin": {
           "low": "Low tannin",
           "medium": "Medium tannin",
+          "mediumMinus": "Medium(−) tannin",
+          "mediumPlus": "Medium(+) tannin",
           "high": "High tannin"
         },
         "acidity": {
           "low": "Low acidity",
           "medium": "Medium acidity",
+          "mediumMinus": "Medium(−) acidity",
+          "mediumPlus": "Medium(+) acidity",
           "high": "High acidity"
         }
       }

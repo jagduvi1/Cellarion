@@ -8,9 +8,13 @@
  * Norwegian writes "høyt garvestoff" but "høy syre", so one shared "High"
  * cannot be right in both.
  *
+ * A wine assessed on five steps (utils/profileLevels) reads as its step:
+ * "medium(+) tannin" where the word alone would say "medium".
+ *
  * A value outside the known scale (a hand-edited record) reads as the English
  * phrase the pages built before, so nothing goes blank.
  */
+import { storedLevel, stepName, stepKey } from './profileLevels';
 
 const LEVELS = {
   body: ['light', 'medium', 'full'],
@@ -38,15 +42,17 @@ export function structureLabels(ap, t) {
   const labels = [];
   for (const field of ['body', 'tannin', 'acidity']) {
     if (!ap[field]) continue;
-    const v = code(ap[field]);
-    labels.push(LEVELS[field].includes(v)
-      ? t(`somm.profile.structure.${field}.${v}`)
+    const level = storedLevel(ap, field);
+    const v = level ? stepName(field, level) : code(ap[field]);
+    labels.push(level || LEVELS[field].includes(v)
+      ? t(`somm.profile.structure.${field}.${stepKey(v)}`)
       : FALLBACK[field](ap[field]));
   }
   if (ap.sweetness) {
-    const v = code(ap.sweetness);
-    labels.push(SWEETNESS.includes(v)
-      ? t(`somm.profile.value.${v.replace('-', '')}`)
+    const level = storedLevel(ap, 'sweetness');
+    const v = level ? stepName('sweetness', level) : code(ap.sweetness);
+    labels.push(level || SWEETNESS.includes(v)
+      ? t(`somm.profile.value.${stepKey(v)}`)
       : String(ap.sweetness));
   }
   return labels;
