@@ -5,6 +5,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
 const { getCellarLights, setScene } = require('../services/lightSceneOps');
+const { SCENE_WINDOW_MS, SCENES_PER_PERSON } = require('../config/lightLimits');
 
 // Cellar lights: what a cellar's lights show, mounted at
 // /api/cellars/:id/lights (app.js, before the cellar routes). Each route is a
@@ -31,7 +32,7 @@ const send = (res, result, okStatus = 200) => {
 // session is read, and for each person after.
 function sceneLimiter(name, max, keyGenerator) {
   return rateLimit({
-    windowMs: 15 * 60 * 1000,
+    windowMs: SCENE_WINDOW_MS,
     max,
     keyGenerator,
     standardHeaders: true,
@@ -43,7 +44,7 @@ function sceneLimiter(name, max, keyGenerator) {
   });
 }
 const sceneAddressLimiter = sceneLimiter('lights_scene_address', 900, (req) => rateLimitKey(req));
-const scenePersonLimiter = sceneLimiter('lights_scene', 300, (req) => `lightscene:${req.user.id}`);
+const scenePersonLimiter = sceneLimiter('lights_scene', SCENES_PER_PERSON, (req) => `lightscene:${req.user.id}`);
 
 // GET /api/cellars/:id/lights → { controllers, racks, scene }. Any member.
 router.get('/', requireAuth, asyncHandler(async (req, res) => {

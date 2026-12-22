@@ -8,9 +8,11 @@
 jest.mock('../services/lightSceneOps', () => ({
   getCellarLights: jest.fn(), setScene: jest.fn(), lightBottles: jest.fn(), lightZone: jest.fn(),
 }));
+jest.mock('./lightBudget', () => ({ takeLightSlot: jest.fn(() => true) }));
 
 const { z } = require('zod');
 const ops = require('../services/lightSceneOps');
+const { takeLightSlot } = require('./lightBudget');
 require('./tools/lights');
 const { allTools } = require('./registry');
 const { INSTRUCTIONS } = require('./instructions');
@@ -27,7 +29,10 @@ const R2 = 'dddddddddddddddddddddd02';
 const B = (n) => `aaaaaaaaaaaaaaaaaaaaaa0${n}`;
 const TOOLS = ['get_cellar_lights', 'light_bottles', 'light_cellar', 'light_places', 'turn_off_lights'];
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  takeLightSlot.mockReturnValue(true);
+});
 
 test('reading the lights is read-scoped; lighting and turning off are write-scoped', () => {
   expect(tool('get_cellar_lights').scope).toBe('read');
@@ -40,6 +45,36 @@ test('reading the lights is read-scoped; lighting and turning off are write-scop
 
 test('the server instructions name every lights tool', () => {
   for (const n of TOOLS) expect(INSTRUCTIONS).toContain(n);
+});
+
+describe('the lights budget', () => {
+  const WRITES = [
+    ['light_bottles', { bottle_ids: [B(1)] }],
+    ['light_cellar', { cellar_id: C1, color_by: 'type' }],
+    ['light_places', { cellar_id: C1, moves: [{ to: { rack_id: R1, position: 1 } }] }],
+    ['turn_off_lights', { cellar_id: C1 }],
+  ];
+
+  test('lighting is not a cellar change: the tools keep off the write budget and count on their own', () => {
+    for (const [name] of WRITES) expect(tool(name).selfBudgeted).toBe(true);
+    expect(tool('get_cellar_lights').selfBudgeted).toBeFalsy();
+  });
+
+  test.each(WRITES)('%s takes one lights call for the caller', async (name, args) => {
+    ops.lightBottles.mockResolvedValue({ cellars: [], notShownBottles: [] });
+    ops.setScene.mockResolvedValue({ layer: 'base', scene: 'lens', lens: 'type', secondsLeft: 300, lit: 0, notShown: {}, notShownBottles: [], notShownPlaces: [], off: [] });
+    await tool(name).handler(args, CTX);
+    expect(takeLightSlot).toHaveBeenCalledTimes(1);
+    expect(takeLightSlot).toHaveBeenCalledWith('u1');
+  });
+
+  test.each(WRITES)('%s past the budget is rate_limited and lights nothing', async (name, args) => {
+    takeLightSlot.mockReturnValue(false);
+    const res = parse(await tool(name).handler(args, CTX));
+    expect(res.error.code).toBe('rate_limited');
+    expect(res.error.message).toMatch(/Changes to the cellar still work/);
+    for (const fn of Object.values(ops)) expect(fn).not.toHaveBeenCalled();
+  });
 });
 
 test('get_cellar_lights: controllers, racks and what is lit now, in snake_case', async () => {
@@ -213,6 +248,8 @@ describe('light_places', () => {
     const res = parse(await tool('light_places').handler({ cellar_id: C1, moves: [{ from: at(R1, 1), to: at(R2, 2) }] }, CTX));
     expect(res.summary).toBe('A newer request for these lights came first; it is shown instead');
     expect(res.data.superseded).toBe(true);
+    // Overtaken means nothing of it lit, whatever the service had worked out.
+    expect(res.data.lit).toBe(0);
     expect(res.data.moves).toEqual([{
       color: 'red',
       from: { rack_id: R1, position: 1, lit: false, reason: 'superseded' },
@@ -243,6 +280,10 @@ describe('light_places', () => {
     expect(input().safeParse({ cellar_id: C1, moves: [{ to: at('x', 1) }] }).success).toBe(false);
     expect(input().safeParse({ cellar_id: C1, moves: [{ from: at(R1, 1) }] }).success).toBe(false);
     expect(input().safeParse({ cellar_id: C1, moves: [{ from: at(R1, 1), to: at(R1, 2) }] }).success).toBe(true);
+  });
+
+  test('the instructions send the assistant to get_cellar_lights for whether a rack has lights', () => {
+    expect(INSTRUCTIONS).toMatch(/offer it when get_cellar_lights lists the rack among those with lights/);
   });
 
   test('its description names every colour a move can have and both limits', () => {
