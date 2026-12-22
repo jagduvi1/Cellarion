@@ -253,7 +253,7 @@ describe('rackGeometry', () => {
 // ── Cabinet (wine fridge) ───────────────────────────────────────────────────
 // Position contract: shelves top to bottom; inside a bay row 1 rests on the
 // plank; position = cols × Σ shelfRows[k<i] + (row − 1) × cols + slot.
-const { cabinetShelfRows, cabinetPosition, validateCabinetConfig, cabinetRowWidth, cabinetBayCapacity, cabinetRows, cabinetBays, cabinetShelfSideways, fitCabinetTypeConfig } = require('./rackGeometry');
+const { cabinetShelfRows, cabinetPosition, validateCabinetConfig, cabinetRowWidth, cabinetBayCapacity, cabinetRows, cabinetBays, cabinetShelfSideways, cabinetShelfTwoDeep, fitCabinetTypeConfig } = require('./rackGeometry');
 
 describe('cabinet rack geometry', () => {
   test('capacity is cols × Σ shelfRows; missing entries count as 1', () => {
@@ -315,8 +315,8 @@ describe('cabinet rack geometry', () => {
     expect(validateCabinetConfig({ shelfRows: [2, 2], twoDeep: true, headToTail: false }, 'cabinet', 2, false)).toBeNull();
     expect(validateCabinetConfig({ shelfRows: [2, 2], twoDeep: false, headToTail: 'yes' }, 'cabinet', 2, false)).toMatch(/headToTail must be a boolean/);
     // Neck to neck and head to tail are two ways of lying: never both (twoDeep defaults on).
-    expect(validateCabinetConfig({ shelfRows: [2, 2], twoDeep: true, headToTail: true }, 'cabinet', 2, false)).toMatch(/needs twoDeep off/);
-    expect(validateCabinetConfig({ shelfRows: [2, 2], headToTail: true }, 'cabinet', 2, false)).toMatch(/needs twoDeep off/);
+    expect(validateCabinetConfig({ shelfRows: [2, 2], twoDeep: true, headToTail: true }, 'cabinet', 2, false)).toMatch(/needs a one-deep shelf/);
+    expect(validateCabinetConfig({ shelfRows: [2, 2], headToTail: true }, 'cabinet', 2, false)).toMatch(/needs a one-deep shelf/);
     expect(validateCabinetConfig({ headToTail: true }, 'grid', 2, false)).toMatch(/cabinet racks only/);
     expect(totalSlots('cabinet', 3, 6, { shelfRows: [1, 3, 2], twoDeep: false, headToTail: true }))
       .toBe(totalSlots('cabinet', 3, 6, { shelfRows: [1, 3, 2], twoDeep: false }));
@@ -388,8 +388,8 @@ describe('cabinet rack geometry', () => {
     test('per-shelf width and pattern: the GrandCru 5001 loading diagram is one cabinet of 196', () => {
       const tc = { shelfRows: [8, 8, 8, 8, 8], shelfCols: [4, 6, 6, 6, 4], shelfAlternate: [false, true, true, true, false], twoDeep: true };
       expect(cabinetBays(5, 6, tc)).toEqual([
-        { rows: 8, cols: 4, alternate: false, sideways: '' }, { rows: 8, cols: 6, alternate: true, sideways: '' }, { rows: 8, cols: 6, alternate: true, sideways: '' },
-        { rows: 8, cols: 6, alternate: true, sideways: '' }, { rows: 8, cols: 4, alternate: false, sideways: '' },
+        { rows: 8, cols: 4, alternate: false, sideways: '', twoDeep: true }, { rows: 8, cols: 6, alternate: true, sideways: '', twoDeep: true }, { rows: 8, cols: 6, alternate: true, sideways: '', twoDeep: true },
+        { rows: 8, cols: 6, alternate: true, sideways: '', twoDeep: true }, { rows: 8, cols: 4, alternate: false, sideways: '', twoDeep: true },
       ]);
       expect(totalSlots('cabinet', 5, 6, tc)).toBe(2 * 32 + 3 * 44);
       // Top bay: 8 rows of 4 → 1..32; the honeycomb bay below starts at 33.
@@ -403,7 +403,7 @@ describe('cabinet rack geometry', () => {
       // Missing entries mean the cabinet's own width / pattern; a width past
       // the cabinet is clamped on read.
       expect(cabinetBays(3, 6, { shelfRows: [1, 1, 1], shelfCols: [4], shelfAlternate: [true], alternate: false }))
-        .toEqual([{ rows: 1, cols: 4, alternate: true, sideways: '' }, { rows: 1, cols: 6, alternate: false, sideways: '' }, { rows: 1, cols: 6, alternate: false, sideways: '' }]);
+        .toEqual([{ rows: 1, cols: 4, alternate: true, sideways: '', twoDeep: true }, { rows: 1, cols: 6, alternate: false, sideways: '', twoDeep: true }, { rows: 1, cols: 6, alternate: false, sideways: '', twoDeep: true }]);
       expect(cabinetBays(1, 6, { shelfRows: [1], shelfCols: [9] })[0].cols).toBe(6);
       expect(totalSlots('cabinet', 2, 6, { shelfRows: [2, 2], shelfCols: [3, 6] })).toBe(6 + 12);
     });
@@ -508,6 +508,86 @@ describe('cabinet rack geometry', () => {
       expect(validateCabinetConfig({ shelfRows: [2, 2], alternate: 'yes' }, 'cabinet', 2, false)).toMatch(/alternate must be a boolean/);
       expect(validateCabinetConfig({ alternate: true }, 'cabinet', 2, false)).toMatch(/required/);
       expect(validateCabinetConfig({ alternate: true }, 'grid', 2, false)).toMatch(/cabinet racks only/);
+    });
+  });
+
+  // ── Two deep per shelf ──────────────────────────────────────────────────────
+  // A fridge may hold neck-to-neck shelves over a one-deep one. The cabinet's
+  // twoDeep is what a shelf follows until shelfTwoDeep gives it its own.
+  describe('shelfTwoDeep', () => {
+    test('a shelf follows its own entry, and the cabinet where it has none', () => {
+      expect(cabinetShelfTwoDeep(3, { twoDeep: true, shelfTwoDeep: [true, false] })).toEqual([true, false, true]);
+      expect(cabinetShelfTwoDeep(3, { twoDeep: false, shelfTwoDeep: [true] })).toEqual([true, false, false]);
+      expect(cabinetShelfTwoDeep(2, {})).toEqual([true, true]);
+      expect(cabinetShelfTwoDeep(2, { twoDeep: false })).toEqual([false, false]);
+      // Anything but a boolean reads as no entry.
+      expect(cabinetShelfTwoDeep(2, { shelfTwoDeep: ['yes', 0] })).toEqual([true, true]);
+      expect(cabinetShelfTwoDeep(0, { shelfTwoDeep: [false] })).toEqual([]);
+      expect(cabinetBays(2, 6, { shelfRows: [2, 3], shelfTwoDeep: [true, false] }).map((b) => b.twoDeep)).toEqual([true, false]);
+    });
+
+    test('a cabinet without the list keeps its numbering, and a list that repeats the cabinet changes nothing', () => {
+      for (const tc of [
+        { shelfRows: [4, 3, 2], twoDeep: true, alternate: true },
+        { shelfRows: [4, 3, 2], twoDeep: false, alternate: true },
+        { shelfRows: [3, 1, 2], twoDeep: false, shelfSideways: ['front', '', 'front'] },
+        { shelfRows: [2, 2, 2] },
+      ]) {
+        const deep = tc.twoDeep !== false;
+        const same = { ...tc, shelfTwoDeep: [deep, deep, deep] };
+        expect(cabinetRows(3, 6, same)).toEqual(cabinetRows(3, 6, tc));
+        expect(totalSlots('cabinet', 3, 6, same)).toBe(totalSlots('cabinet', 3, 6, tc));
+      }
+    });
+
+    test('an alternating shelf counts its rows by its own depth: one deep 5 / 4 / 5, two deep 5 in front of 4, then 4', () => {
+      const tc = { shelfRows: [4, 3], shelfCols: [4, 5], shelfAlternate: [false, true], twoDeep: true, shelfTwoDeep: [true, false] };
+      expect(cabinetRows(2, 5, tc).map((r) => r.width)).toEqual([4, 4, 4, 4, 5, 4, 5]);
+      expect(totalSlots('cabinet', 2, 5, tc)).toBe(16 + 14);
+      expect(cabinetPosition({ cols: 5, ...tc, shelfIndex: 1, row: 3, slot: 5 })).toBe(30);
+      const allDeep = { ...tc, shelfTwoDeep: [true, true] };
+      expect(cabinetRows(2, 5, allDeep).map((r) => r.width)).toEqual([4, 4, 4, 4, 5, 4, 4]);
+      expect(totalSlots('cabinet', 2, 5, allDeep)).toBe(16 + 13);
+      expect(cabinetPosition({ cols: 5, ...allDeep, shelfIndex: 1, row: 3, slot: 5 })).toBeNull();
+      // The plain shelf above holds the same either way.
+      expect(totalSlots('cabinet', 2, 5, { ...tc, shelfTwoDeep: [false, false] })).toBe(16 + 14);
+    });
+
+    test('a bottle across a stacked shelf leaves one fewer above only where that shelf lies one deep', () => {
+      const oneDeepBelow = { shelfRows: [2, 3], twoDeep: true, shelfTwoDeep: [true, false], shelfSideways: ['', 'front'] };
+      expect(cabinetRows(2, 5, oneDeepBelow).map((r) => r.width)).toEqual([5, 5, 5, 4, 4]);
+      const twoDeepBelow = { shelfRows: [3, 3], twoDeep: false, shelfTwoDeep: [false, true], shelfSideways: ['front', 'front'] };
+      expect(cabinetRows(2, 5, twoDeepBelow).map((r) => r.width)).toEqual([5, 4, 4, 5, 5, 5]);
+    });
+
+    test('validateCabinetConfig: booleans, one per shelf, cabinet only', () => {
+      expect(validateCabinetConfig({ shelfRows: [2, 2], shelfTwoDeep: [true, false] }, 'cabinet', 2, false, 6)).toBeNull();
+      expect(validateCabinetConfig({ shelfRows: [2, 2], shelfTwoDeep: [true] }, 'cabinet', 2, false, 6)).toMatch(/shelfTwoDeep must list one entry per shelf/);
+      expect(validateCabinetConfig({ shelfRows: [2, 2], shelfTwoDeep: true }, 'cabinet', 2, false, 6)).toMatch(/shelfTwoDeep must list one entry per shelf/);
+      expect(validateCabinetConfig({ shelfRows: [2, 2], shelfTwoDeep: [true, 'no'] }, 'cabinet', 2, false, 6)).toMatch(/shelfTwoDeep entry must be a boolean/);
+      expect(validateCabinetConfig({ shelfTwoDeep: [true, false] }, 'cabinet', 2, false, 6)).toMatch(/shelfRows is required/);
+      expect(validateCabinetConfig({ shelfTwoDeep: [true, false] }, 'grid', 2, false, 6)).toMatch(/cabinet racks only/);
+    });
+
+    test('head to tail needs a shelf that lies one deep, by the cabinet or by the list', () => {
+      const shape = { shelfRows: [2, 2], headToTail: true };
+      expect(validateCabinetConfig({ ...shape, twoDeep: true, shelfTwoDeep: [true, false] }, 'cabinet', 2, false)).toBeNull();
+      expect(validateCabinetConfig({ ...shape, shelfTwoDeep: [false, true] }, 'cabinet', 2, false)).toBeNull();
+      // Every shelf two deep by the list: refused, whatever the cabinet's own flag says.
+      expect(validateCabinetConfig({ ...shape, twoDeep: false, shelfTwoDeep: [true, true] }, 'cabinet', 2, false)).toMatch(/needs a one-deep shelf/);
+      // A list of the wrong length is named first.
+      expect(validateCabinetConfig({ ...shape, shelfTwoDeep: [false] }, 'cabinet', 2, false)).toMatch(/one entry per shelf/);
+    });
+
+    test('fitCabinetTypeConfig fits the list, drops what is not a list, and keeps head to tail only with a one-deep shelf', () => {
+      const fitted = fitCabinetTypeConfig(3, 6, { shelfRows: [2, 2, 2], twoDeep: true, shelfTwoDeep: [false], headToTail: true });
+      expect(fitted.shelfTwoDeep).toEqual([false, true, true]);
+      expect(fitted.headToTail).toBe(true);
+      expect(validateCabinetConfig(fitted, 'cabinet', 3, false, 6)).toBeNull();
+      expect(fitCabinetTypeConfig(2, 6, { shelfRows: [1, 1], shelfTwoDeep: 'no' }).shelfTwoDeep).toBeUndefined();
+      const allDeep = fitCabinetTypeConfig(2, 6, { shelfRows: [1, 1], twoDeep: false, shelfTwoDeep: [true, true], headToTail: true });
+      expect(allDeep.headToTail).toBe(false);
+      expect(validateCabinetConfig(allDeep, 'cabinet', 2, false, 6)).toBeNull();
     });
   });
 });

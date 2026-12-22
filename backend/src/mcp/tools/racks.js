@@ -64,11 +64,12 @@ registerTool({
         rows: r.isModular ? null : r.rows ?? null,
         cols: r.isModular ? null : r.cols ?? null,
         // Cabinet (wine fridge): rows = shelves, cols = bottles across; the
-        // per-shelf row list + two-deep flag complete the shape.
+        // per-shelf lists and the cabinet's own flags complete the shape.
         ...(r.type === 'cabinet' && !r.isModular
           ? {
             shelf_rows: r.typeConfig?.shelfRows || null, two_deep: r.typeConfig?.twoDeep !== false, stagger: r.typeConfig?.stagger !== false, head_to_tail: r.typeConfig?.headToTail === true, alternate: r.typeConfig?.alternate === true,
             shelf_cols: r.typeConfig?.shelfCols || null, shelf_alternate: r.typeConfig?.shelfAlternate || null, shelf_sideways: r.typeConfig?.shelfSideways || null,
+            shelf_two_deep: r.typeConfig?.shelfTwoDeep || null,
           }
           : {}),
         modules: r.isModular ? (r.modules || []).length : undefined,
@@ -148,6 +149,7 @@ registerTool({
         ? {
           shelf_rows: rack.typeConfig?.shelfRows || null, two_deep: rack.typeConfig?.twoDeep !== false, stagger: rack.typeConfig?.stagger !== false, head_to_tail: rack.typeConfig?.headToTail === true, alternate: rack.typeConfig?.alternate === true,
           shelf_cols: rack.typeConfig?.shelfCols || null, shelf_alternate: rack.typeConfig?.shelfAlternate || null, shelf_sideways: rack.typeConfig?.shelfSideways || null,
+          shelf_two_deep: rack.typeConfig?.shelfTwoDeep || null,
         }
         : {}),
       modules: rack.isModular

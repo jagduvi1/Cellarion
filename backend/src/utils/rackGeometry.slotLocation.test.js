@@ -24,6 +24,7 @@ function expectRoundTrip(rack) {
       shelfIndex: loc.shelf - 1, row: loc.row, slot: loc.col, cols: rack.cols,
       shelfRows: tc.shelfRows || cabinetShelfRows(rack.rows, tc), twoDeep: tc.twoDeep, alternate: tc.alternate,
       shelfCols: tc.shelfCols, shelfAlternate: tc.shelfAlternate, shelfSideways: tc.shelfSideways,
+      shelfTwoDeep: tc.shelfTwoDeep,
     });
     expect(back).toBe(p);
   }
@@ -80,6 +81,20 @@ describe('slotLocation — cabinet', () => {
     expect(slotLocation(rack, 5)).toEqual({ shelf: 1, row: 1, col: 5 });
     expect(slotLocation(rack, 6)).toEqual({ shelf: 1, row: 2, col: 1 });
     expect(slotLocation(rack, 13)).toEqual({ shelf: 1, row: 3, col: 4 });
+    expectRoundTrip(rack);
+  });
+
+  test('a one-deep alternating shelf under a two-deep one: each shelf counted by its own depth', () => {
+    const rack = {
+      type: 'cabinet', rows: 2, cols: 5,
+      typeConfig: { shelfRows: [4, 3], shelfCols: [4, 5], shelfAlternate: [false, true], twoDeep: true, shelfTwoDeep: [true, false] },
+    };
+    // 4 rows of 4 above; below 5, then 4, then 5.
+    expect(slotLocation(rack, 16)).toEqual({ shelf: 1, row: 4, col: 4 });
+    expect(slotLocation(rack, 25)).toEqual({ shelf: 2, row: 2, col: 4 });
+    expect(slotLocation(rack, 26)).toEqual({ shelf: 2, row: 3, col: 1 });
+    expect(slotLocation(rack, 30)).toEqual({ shelf: 2, row: 3, col: 5 });
+    expect(slotLocation(rack, 31)).toEqual({ shelf: null, row: null, col: null });
     expectRoundTrip(rack);
   });
 

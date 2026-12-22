@@ -824,6 +824,29 @@ describe('cabinet racks: shelf + layer + slotInLayer land in the exact cell', ()
     expect(placements.map(p => [p.bottle, p.position])).toEqual([['b', 19]]);
   });
 
+  test('a shelf with its own depth: a one-deep honeycomb shelf (5 / 4 / 5) under a two-deep one', () => {
+    const mixed = {
+      rackType: 'cabinet', rackRows: 2, rackCols: 5, shelfRows: [2, 3],
+      shelfAlternate: [false, true], twoDeep: true, shelfTwoDeep: [true, false],
+    }; // top bay 5 + 5 = 10, bottom bay 5 + 4 + 5 = 14
+    expect(computeRackPosition({ ...mixed, position: 2, layer: 3, slotInLayer: 5 })).toEqual({ position: 24 });
+    expect(computeRackPosition({ ...mixed, position: 2, layer: 2, slotInLayer: 5 }).error).toMatch(/slot 5 exceeds shelf width 4/);
+    // Row/col input walks the same rows.
+    expect(computeRackPosition({ ...mixed, row: 5, col: 5 })).toEqual({ position: 24 });
+    // Without the list the bottom shelf is two deep as well: its third row holds 4.
+    expect(computeRackPosition({ ...mixed, shelfTwoDeep: undefined, position: 2, layer: 3, slotInLayer: 5 }).error).toMatch(/slot 5 exceeds shelf width 4/);
+    // placeBottlesInRack threads the list from the rack's typeConfig.
+    const rack = {
+      type: 'cabinet', rows: 2, cols: 5, slots: [], maxPosition: 24,
+      typeConfig: { shelfRows: [2, 3], shelfAlternate: [false, true], twoDeep: true, shelfTwoDeep: [true, false] },
+    };
+    const { placements, unplaced } = placeBottlesInRack(rack, [
+      { item: { rackPosition: 2, layer: 3, slotInLayer: 5 }, bottleId: 'a', sourceIndex: 0 },
+    ], 'top-left');
+    expect(unplaced).toEqual([]);
+    expect(placements.map((p) => [p.bottle, p.position])).toEqual([['a', 24]]);
+  });
+
   test('without layer/slot the bottle takes the bay\'s first cell and overflow fans the rest out', () => {
     expect(computeRackPosition({ ...cab, position: 2 })).toEqual({ position: 7 });
     const rack = { type: 'cabinet', rows: 3, cols: 6, typeConfig: { shelfRows: [1, 3, 2], twoDeep: true }, slots: [], maxPosition: 36 };
@@ -896,10 +919,21 @@ describe('sanitizeRackConfigs', () => {
     expect(none).not.toHaveProperty('shelfCols');
     expect(none).not.toHaveProperty('shelfAlternate');
     expect(none).not.toHaveProperty('shelfSideways');
-    const some = clean({ Cab: { rows: 3, cols: 6, type: 'cabinet', typeConfig: { shelfCols: [4], shelfAlternate: [true], shelfSideways: [true] } } }).Cab.typeConfig;
+    expect(none).not.toHaveProperty('shelfTwoDeep');
+    const some = clean({ Cab: { rows: 3, cols: 6, type: 'cabinet', typeConfig: { shelfCols: [4], shelfAlternate: [true], shelfSideways: [true], shelfTwoDeep: [false] } } }).Cab.typeConfig;
     expect(some.shelfCols).toHaveLength(3);
     expect(some.shelfAlternate).toHaveLength(3);
     expect(some.shelfSideways).toHaveLength(3);
+    expect(some.shelfTwoDeep).toEqual([false, true, true]);
+  });
+
+  test('a shelf\'s own depth: a short list grows at the end the shelves grow, and head to tail needs a one-deep shelf', () => {
+    const cab = (typeConfig, anchor) => clean({ Cab: { rows: 3, cols: 6, type: 'cabinet', typeConfig } }, anchor).Cab.typeConfig;
+    // Bottom-anchored: the file's entries are the bottom shelves.
+    expect(cab({ shelfRows: [2, 2], shelfTwoDeep: [false, true] }, 'bottom-left').shelfTwoDeep).toEqual([true, false, true]);
+    expect(cab({ shelfRows: [2, 2], twoDeep: false, shelfTwoDeep: [true] }).shelfTwoDeep).toEqual([true, false, false]);
+    expect(cab({ shelfRows: [2, 2, 2], shelfTwoDeep: [true, true, false], headToTail: true }).headToTail).toBe(true);
+    expect(cab({ shelfRows: [2, 2, 2], twoDeep: false, shelfTwoDeep: [true, true, true], headToTail: true }).headToTail).toBe(false);
   });
 
   test('disabled positions are whole numbers from 1, each once; none left means no list', () => {

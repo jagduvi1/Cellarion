@@ -76,11 +76,12 @@ registerTool({
     'fridge — rows = shelves, cols = bottles across, shelf_rows = rows of bottles each shelf holds top to bottom ' +
     '(1 = a sliding shelf with one row, more = a stacking bay; one entry per shelf), two_deep = bottles lie neck to ' +
     'neck two rows deep (default true), stagger = stacked rows nest in the grooves of the row below (default true, ' +
-    'drawing only), head_to_tail = a one-deep row lies head to tail, every other bottle neck forward (needs two_deep ' +
-    'false; drawing only), alternate = rows alternate cols / cols−1 like a honeycomb (6 in front of 5, then 5 in front of 6; ' +
+    'drawing only), head_to_tail = a one-deep row lies head to tail, every other bottle neck forward (needs a shelf ' +
+    'that lies one deep; drawing only), alternate = rows alternate cols / cols−1 like a honeycomb (6 in front of 5, then 5 in front of 6; ' +
     'default false, changes capacity); shelf_cols / shelf_alternate override width and pattern per shelf (a Liebherr ' +
     'GrandCru 5001: 5 shelves 6 across, shelf_rows [8,8,8,8,8], shelf_cols [4,6,6,6,4], shelf_alternate ' +
-    '[false,true,true,true,false] = 196); shelf_sideways sets how each shelf\'s bottles lie — "front" = the first bottle of the ' +
+    '[false,true,true,true,false] = 196); shelf_two_deep says per shelf whether its bottles lie two deep, where the ' +
+    'shelves differ (neck-to-neck shelves over a one-deep bottom shelf: [true,true,false]); shelf_sideways sets how each shelf\'s bottles lie — "front" = the first bottle of the ' +
     'shelf\'s bottom row lies across the front of the others (a slim fridge), "all" = every bottle lies across (a bottom bin), ' +
     '"" = front to back (drawing only, except "front" on a stacked one-deep shelf — see shelf_sideways). ' +
     'type "wall": one rack built from boxes, for shelving made of wine cubes, diagonal bins, shelves and cupboards — rows × cols ' +
@@ -109,16 +110,18 @@ registerTool({
       .describe('Wall only: the boxes on the wall\'s grid of rows × cols cells. A box covers one cell or a rectangle of cells; boxes must not overlap, and a cell no box covers is empty wall. A wine cube with an X holding six bottles a triangle: { x: 0, y: 0, kind: "x", per_pile: 6 }. Required for type "wall".'),
     shelf_rows: z.array(z.number().int().min(1).max(12)).min(1).max(20).optional()
       .describe('Cabinet only: rows of bottles per shelf, top shelf first, one entry per shelf (must equal rows). Required for type "cabinet".'),
-    two_deep: z.boolean().optional().describe('Cabinet only: bottles lie neck to neck, two rows deep per level (default true)'),
+    two_deep: z.boolean().optional().describe('Cabinet only: bottles lie neck to neck, two rows deep per level (default true). The whole cabinet\'s setting; shelf_two_deep sets single shelves.'),
     stagger: z.boolean().optional().describe('Cabinet only: stacked rows nest in the grooves of the row below, offset half a bottle (default true). Drawing only — capacity is unchanged.'),
-    head_to_tail: z.boolean().optional().describe('Cabinet only, with two_deep false: the bottles of a row lie head to tail, every other one neck forward (default false). Drawing only — capacity and numbering are unchanged.'),
+    head_to_tail: z.boolean().optional().describe('Cabinet only, where a shelf lies one deep (two_deep false, or false in shelf_two_deep): the bottles of a one-deep row lie head to tail, every other one neck forward (default false). Drawing only — capacity and numbering are unchanged.'),
     alternate: z.boolean().optional().describe('Cabinet only: rows alternate in width like a honeycomb — the first level holds cols bottles in front of cols−1, the level above cols−1 in front of cols, and so on (a Liebherr GrandCru shelf: 6 / 5 then 5 / 6). Default false. CHANGES capacity, so pass it only when the cabinet really stacks that way.'),
     shelf_cols: z.array(z.number().int().min(1).max(20)).min(1).max(20).optional()
       .describe('Cabinet only: bottles across per shelf, top shelf first, one entry per shelf (must equal rows), each 1..cols — for shelves narrower than the cabinet. Omit when every shelf is cols wide.'),
     shelf_alternate: z.array(z.boolean()).min(1).max(20).optional()
       .describe('Cabinet only: whether each shelf alternates (see alternate), top shelf first, one entry per shelf (must equal rows). Omit when every shelf follows the cabinet-wide alternate flag.'),
     shelf_sideways: z.array(z.enum(['', 'front', 'all'])).min(1).max(20).optional()
-      .describe('Cabinet only: how each shelf\'s bottles lie, top shelf first, one entry per shelf (must equal rows): "" front to back, "front" = the first bottle of the bottom row lies across the front of the others, "all" = every bottle lies across (a bottom bin). Drawing only, except on a stacked shelf (shelf_rows > 1) of a one-deep cabinet: there "front" leaves one bottle fewer on each level above the first, as they rest on the bottles behind the one across (shelf_cols 5 + shelf_alternate true + "front" = 1 across + 4, with 3 on top). Omit when every shelf lies front to back.'),
+      .describe('Cabinet only: how each shelf\'s bottles lie, top shelf first, one entry per shelf (must equal rows): "" front to back, "front" = the first bottle of the bottom row lies across the front of the others, "all" = every bottle lies across (a bottom bin). Drawing only, except on a stacked shelf (shelf_rows > 1) that lies one deep: there "front" leaves one bottle fewer on each level above the first, as they rest on the bottles behind the one across (shelf_cols 5 + shelf_alternate true + "front" = 1 across + 4, with 3 on top). Omit when every shelf lies front to back.'),
+    shelf_two_deep: z.array(z.boolean()).min(1).max(20).optional()
+      .describe('Cabinet only: whether each shelf\'s bottles lie two deep, neck to neck (see two_deep), top shelf first, one entry per shelf (must equal rows). On a two-deep shelf row 1 is the bottom front row, row 2 the row behind it, row 3 the next level\'s front; on a one-deep shelf every row is a level. Omit when every shelf follows two_deep.'),
     group: z.string().max(40).optional().describe('Optional group label (room or appliance), e.g. "Basement"'),
     idempotency_key: z.string().max(100).optional(),
   },
@@ -145,9 +148,10 @@ registerTool({
         ...(args.shelf_cols ? { shelfCols: args.shelf_cols } : {}),
         ...(args.shelf_alternate ? { shelfAlternate: args.shelf_alternate } : {}),
         ...(args.shelf_sideways ? { shelfSideways: args.shelf_sideways } : {}),
+        ...(args.shelf_two_deep ? { shelfTwoDeep: args.shelf_two_deep } : {}),
       };
-    } else if (['shelf_rows', 'two_deep', 'stagger', 'head_to_tail', 'alternate', 'shelf_cols', 'shelf_alternate', 'shelf_sideways'].some((k) => args[k] !== undefined)) {
-      return fail('invalid_input', 'shelf_rows, two_deep, stagger, head_to_tail, alternate, shelf_cols, shelf_alternate and shelf_sideways apply to type "cabinet" only');
+    } else if (['shelf_rows', 'two_deep', 'stagger', 'head_to_tail', 'alternate', 'shelf_cols', 'shelf_alternate', 'shelf_sideways', 'shelf_two_deep'].some((k) => args[k] !== undefined)) {
+      return fail('invalid_input', 'shelf_rows, two_deep, stagger, head_to_tail, alternate, shelf_cols, shelf_alternate, shelf_sideways and shelf_two_deep apply to type "cabinet" only');
     }
     if (type === 'wall') {
       if (!Array.isArray(args.boxes)) {
@@ -195,6 +199,7 @@ registerTool({
           shelf_rows: args.shelf_rows, two_deep: args.two_deep !== false, stagger: args.stagger !== false, alternate: args.alternate === true,
           head_to_tail: args.head_to_tail === true,
           shelf_cols: args.shelf_cols || null, shelf_alternate: args.shelf_alternate || null, shelf_sideways: args.shelf_sideways || null,
+          shelf_two_deep: args.shelf_two_deep || null,
         } : {}),
         ...(type === 'wall' ? { boxes: typeConfig.boxes.length } : {}),
         group: result.rack.group || null, undo: 'undo_last deletes it while still empty',

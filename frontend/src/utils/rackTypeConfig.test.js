@@ -65,7 +65,7 @@ describe('createRackTypeConfig', () => {
       const typeConfig = {
         bottlesPerSection: 10,
         shelfRows: [2, 2], twoDeep: true, stagger: true, headToTail: true, alternate: false,
-        shelfCols: [3, 3], shelfAlternate: [true, false], shelfSideways: ['front', ''],
+        shelfCols: [3, 3], shelfAlternate: [true, false], shelfSideways: ['front', ''], shelfTwoDeep: [true, false],
       };
       expect(createRackTypeConfig(form({ type: 'x-rack', typeConfig }))).toEqual({ bottlesPerSection: 10 });
     });
@@ -107,6 +107,32 @@ describe('createRackTypeConfig', () => {
 
       const same = createRackTypeConfig(cabinet({}, { shelfRows: [1, 1, 1], alternate: true, shelfAlternate: [true, true, true] }));
       expect(same).not.toHaveProperty('shelfAlternate');
+    });
+
+    test('two deep per shelf is fitted and sent only when the shelves differ from each other', () => {
+      const differs = createRackTypeConfig(cabinet({}, { shelfRows: [1, 1, 1], twoDeep: true, shelfTwoDeep: [false] }));
+      expect(differs.shelfTwoDeep).toEqual([false, true, true]);
+      expect(differs.twoDeep).toBe(true);
+
+      const same = createRackTypeConfig(cabinet({}, { shelfRows: [1, 1, 1], twoDeep: false, shelfTwoDeep: [false, false, false] }));
+      expect(same).not.toHaveProperty('shelfTwoDeep');
+      // A list left from more shelves than the cabinet ends with is cut to it.
+      expect(createRackTypeConfig(cabinet({ rows: 2 }, { shelfRows: [1, 1, 1], shelfTwoDeep: [true, true, false] }))).not.toHaveProperty('shelfTwoDeep');
+    });
+
+    test('shelves that all agree are the cabinet\'s own setting, whatever its flag said', () => {
+      const allOneDeep = createRackTypeConfig(cabinet({}, { shelfRows: [1, 1, 1], twoDeep: true, shelfTwoDeep: [false, false, false] }));
+      expect(allOneDeep.twoDeep).toBe(false);
+      expect(allOneDeep).not.toHaveProperty('shelfTwoDeep');
+      const allTwoDeep = createRackTypeConfig(cabinet({}, { shelfRows: [1, 1, 1], twoDeep: false, shelfTwoDeep: [true, true, true] }));
+      expect(allTwoDeep.twoDeep).toBe(true);
+      expect(allTwoDeep).not.toHaveProperty('shelfTwoDeep');
+    });
+
+    test('head to tail is kept where the list leaves a shelf one deep, and dropped where it leaves none', () => {
+      const base = { shelfRows: [1, 1, 1], headToTail: true };
+      expect(createRackTypeConfig(cabinet({}, { ...base, twoDeep: true, shelfTwoDeep: [true, true, false] })).headToTail).toBe(true);
+      expect(createRackTypeConfig(cabinet({}, { ...base, twoDeep: false, shelfTwoDeep: [true, true, true] }))).not.toHaveProperty('headToTail');
     });
 
     test('how the shelves lie is fitted and sent only when some shelf lies sideways', () => {

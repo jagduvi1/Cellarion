@@ -61,8 +61,8 @@ describe('cabinetPresets', () => {
     const m = lecavist[0];
     expect(m).toMatchObject({ twoDeep: false, headToTail: true, cols: 7, shelfRows: [5, 3, 3, 5, 5, 3] });
     expect(cabinetCapacity(5, [3], { twoDeep: false, alternate: true })).toBe(14);
-    // Head to tail is only for one-deep cabinets (the server refuses it with two deep).
-    CABINET_PRESETS.filter((x) => x.headToTail).forEach((x) => expect(x.twoDeep).toBe(false));
+    // Head to tail needs a shelf that lies one deep (the server refuses it when every shelf lies two deep).
+    CABINET_PRESETS.filter((x) => x.headToTail).forEach((x) => expect(x.twoDeep === false || (x.shelfTwoDeep || []).includes(false)).toBe(true));
   });
 
   it('a maker figure is within a couple of bottles of its starting shape', () => {

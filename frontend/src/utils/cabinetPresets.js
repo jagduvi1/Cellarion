@@ -19,12 +19,13 @@
  * user can see the difference before they adjust.
  *
  * Shape: { key, group, shelves, cols, shelfRows, twoDeep, alternate, headToTail,
- * shelfCols, shelfAlternate, shelfSideways, capacity, feature } — see the cabinet contract in
+ * shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep, capacity, feature } — see the cabinet contract in
  * rackLayouts.cabinetLayout for what each field means. `alternate` marks the
  * honeycomb shelf whose rows alternate cols / cols−1 (6 in front of 5, then 5
  * in front of 6); it changes capacity, so a preset carrying it is one whose
  * maker stacks that way. `shelfCols` / `shelfAlternate` give a shelf its own
- * width and pattern where the maker's layout is not uniform. `shelfSideways`
+ * width and pattern where the maker's layout is not uniform, and
+ * `shelfTwoDeep` says which shelves lie two deep where they differ. `shelfSideways`
  * says how a shelf's bottles lie (drawing only, except a bottle across the
  * front of a stacked one-deep shelf: rackLayouts.cabinetRowWidth); `feature` names the early
  * access flag a preset needs to be listed (the create form hides it

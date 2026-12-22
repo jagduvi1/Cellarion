@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
-import { cabinetShelfAlternate, cabinetShelfSideways, cabinetBays, getTotalSlots } from '../../utils/rackLayouts';
+import { cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep, cabinetBays, getTotalSlots } from '../../utils/rackLayouts';
 import { wallFromRack, toTypeConfig, usageByBox } from '../../utils/wallEdit';
 import WallBuilder from './WallBuilder';
 import { WALL_MAX_SLOTS } from '../../utils/wallLayout';
@@ -15,19 +15,21 @@ import { WALL_MAX_SLOTS } from '../../utils/wallLayout';
  * For a wine cabinet it also edits the two DRAWING-ONLY options, two-deep and
  * nesting: both change how the cabinet is drawn and neither changes its
  * capacity or where a bottle sits, so they are safe to flip on a loaded rack —
- * except two-deep on a cabinet whose rows alternate, where it decides which
+ * except two-deep on a shelf whose rows alternate, where it decides which
  * rows are the narrow ones (6/5 vs 5/6) and so is part of the shape.
+ * Two deep is set for the whole cabinet or shelf by shelf: the cabinet's box
+ * sets every shelf, and stays as created while any shelf is locked.
  * The shape itself (shelves, bottles across, rows per shelf, and whether the
  * rows alternate in width) stays creation-only, because changing it would
  * renumber the slots and move every bottle — same reason the honeycomb
  * options are creation-only. On a cabinet whose rows alternate, nesting is
  * implied (a narrow row lies in the grooves of the wide row below), so the
  * nesting box is shown ticked and locked.
- * Head to tail is drawing only too, and only for a one-deep cabinet:
- * ticking Two deep clears it.
+ * Head to tail is drawing only too, and only for shelves that lie one deep:
+ * with every shelf two deep it is off.
  * How each shelf's bottles lie (front to back, one across the front, all
  * across) is mostly drawing as well, so it is edited here on a loaded
- * cabinet. The exception: on a stacked shelf of a one-deep cabinet a bottle across the front leaves one
+ * cabinet. The exception: on a stacked one-deep shelf a bottle across the front leaves one
  * fewer on the level above, so there Two deep stays as created and the
  * route refuses switching that bottle on a loaded cabinet.
  *
@@ -50,7 +52,7 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
   const altList = isCabinet ? cabinetShelfAlternate(rack.rows, rack.typeConfig) : [];
   const alternate = isCabinet && altList.every(Boolean);
   // Two-deep decides which rows of an alternating bay are the narrow ones, so
-  // on such a cabinet it stays as created; the route refuses the flip on a
+  // on such a shelf it stays as created; the route refuses the flip on a
   // loaded rack.
   const anyAlternate = altList.some(Boolean);
   const storedSide = isCabinet ? cabinetShelfSideways(rack.rows, rack.typeConfig) : [];
@@ -59,16 +61,30 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
   // whether the levels above hold one fewer. Read from the dialog's own lie
   // list, so switching a shelf back to front to back frees Two deep at once
   // (the route still refuses the flip on a loaded rack).
-  const stackedAcross = isCabinet && cabinetBays(rack.rows, rack.cols, {
-    ...(rack.typeConfig || {}), shelfSideways: sideways.some(Boolean) ? sideways : undefined,
-  }).some((b) => b.sideways === 'front' && b.rows > 1);
+  const bays = isCabinet
+    ? cabinetBays(rack.rows, rack.cols, { ...(rack.typeConfig || {}), shelfSideways: sideways.some(Boolean) ? sideways : undefined })
+    : [];
+  const stackedAcross = bays.some((b) => b.sideways === 'front' && b.rows > 1);
+  const shelfLocked = bays.map((b) => b.alternate || (b.sideways === 'front' && b.rows > 1));
   const twoDeepLocked = anyAlternate || stackedAcross;
-  const [twoDeep, setTwoDeep] = useState(rack.typeConfig?.twoDeep !== false);
+  // Each shelf's setting and the cabinet's own: the cabinet's box sets every
+  // shelf, and follows them when they all agree.
+  const [deep, setDeep] = useState(() => (isCabinet ? cabinetShelfTwoDeep(rack.rows, rack.typeConfig) : []));
+  const [twoDeep, setTwoDeep] = useState(() => (
+    deep.length > 0 && deep.every((d) => d === deep[0]) ? deep[0] : rack.typeConfig?.twoDeep !== false
+  ));
+  const anyOneDeep = deep.some((d) => !d);
   const [stagger, setStagger] = useState(alternate || rack.typeConfig?.stagger !== false);
   const [headToTail, setHeadToTail] = useState(rack.typeConfig?.headToTail === true);
-  // Not where Two deep is locked on: it could never be ticked there.
-  const showHeadToTail = !(twoDeepLocked && twoDeep);
+  // Not where every shelf is locked two deep: it could never be ticked there.
+  const showHeadToTail = deep.some((d, i) => !d || !shelfLocked[i]);
   const setSide = (i, value) => setSideways((prev) => prev.map((v, k) => (k === i ? value : v)));
+  const setEveryShelfDeep = (value) => { setTwoDeep(value); setDeep((prev) => prev.map(() => value)); };
+  const setShelfDeep = (i, value) => {
+    const next = deep.map((d, k) => (k === i ? value : d));
+    setDeep(next);
+    if (next.every((d) => d === value)) setTwoDeep(value);
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -88,12 +104,14 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
     setError('');
     // A cabinet's typeConfig is replaced wholesale by the route, so send the
     // stored shape back untouched alongside the flags being changed. The lie
-    // list is stored only while some shelf lies sideways.
+    // list is stored only while some shelf lies sideways, the two-deep list
+    // only where the shelves differ from each other.
     const shelfSideways = sideways.some(Boolean) ? sideways : undefined;
+    const shelfTwoDeep = deep.some((d) => d !== deep[0]) ? deep : undefined;
     const result = await onSave({
       name: trimmed,
       group: group.trim(),
-      ...(isCabinet ? { typeConfig: { ...(rack.typeConfig || {}), twoDeep, stagger, headToTail: !twoDeep && headToTail, shelfSideways } } : {}),
+      ...(isCabinet ? { typeConfig: { ...(rack.typeConfig || {}), twoDeep, shelfTwoDeep, stagger, headToTail: anyOneDeep && headToTail, shelfSideways } } : {}),
       ...(isWall ? { rows: wall.rows, cols: wall.cols, typeConfig: toTypeConfig(wall) } : {}),
     });
     if (result?.ok) {
@@ -143,7 +161,7 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
           <>
             <label className="form-group">
               <span>
-                <input type="checkbox" checked={twoDeep} onChange={(e) => setTwoDeep(e.target.checked)} disabled={saving || twoDeepLocked} />
+                <input type="checkbox" checked={twoDeep} onChange={(e) => setEveryShelfDeep(e.target.checked)} disabled={saving || twoDeepLocked} />
                 {' '}{t('racks.cabinetTwoDeepLabel', 'Two deep (neck to neck)')}
               </span>
             </label>
@@ -157,12 +175,12 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
               <>
                 <label className="form-group">
                   <span>
-                    <input type="checkbox" checked={!twoDeep && headToTail} onChange={(e) => setHeadToTail(e.target.checked)} disabled={saving || twoDeep} aria-describedby="edit-rack-h2t-help" />
+                    <input type="checkbox" checked={anyOneDeep && headToTail} onChange={(e) => setHeadToTail(e.target.checked)} disabled={saving || !anyOneDeep} aria-describedby="edit-rack-h2t-help" />
                     {' '}{t('racks.cabinetHeadToTailLabel', 'Bottles lie head to tail')}
                   </span>
                 </label>
                 <small className="help-text edit-rack-option-help" id="edit-rack-h2t-help">
-                  {twoDeep
+                  {!anyOneDeep
                     ? t('racks.cabinetHeadToTailNeedsSingle', 'Head to tail is for bottles that lie one deep: untick Two deep first.')
                     : t('racks.cabinetHeadToTailHelp', 'For bottles that lie one deep, base forward and neck forward in turn, so a row fits more. Every other bottle is drawn neck forward. Drawing only — the number of bottles and the slot numbers stay the same.')}
                 </small>
@@ -172,23 +190,41 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
               {/* Top shelf first, as in the create form (the shelf view
                   numbers from the bottom, so say which end is 1). */}
               <legend>{t('racks.cabinetSidewaysEditLabel', 'How each shelf\'s bottles lie, top shelf first')}</legend>
-              {sideways.map((v, i) => (
-                <label key={i} className="edit-rack-sideways-row">
-                  <span>{t('racks.cabinetShelfN', { n: i + 1 })}</span>
-                  <select value={v} onChange={(e) => setSide(i, e.target.value)} disabled={saving}>
-                    <option value="">{t('racks.cabinetSidewaysNone', 'front to back')}</option>
-                    <option value="front">{t('racks.cabinetSidewaysFront', 'one across the front')}</option>
-                    <option value="all">{t('racks.cabinetSidewaysAll', 'all across')}</option>
-                  </select>
-                </label>
-              ))}
+              {sideways.map((v, i) => {
+                const shelf = t('racks.cabinetShelfN', { n: i + 1 });
+                return (
+                  <div key={i} className="edit-rack-sideways-row">
+                    <span>{shelf}</span>
+                    <label className="edit-rack-shelf-deep">
+                      <input
+                        type="checkbox"
+                        checked={!!deep[i]}
+                        onChange={(e) => setShelfDeep(i, e.target.checked)}
+                        disabled={saving || shelfLocked[i]}
+                        aria-label={`${shelf} ${t('racks.cabinetShelfTwoDeepShort', 'two deep')}`}
+                      />
+                      <span>{t('racks.cabinetShelfTwoDeepShort', 'two deep')}</span>
+                    </label>
+                    <select
+                      value={v}
+                      onChange={(e) => setSide(i, e.target.value)}
+                      disabled={saving}
+                      aria-label={`${shelf} ${t('racks.cabinetShelfSidewaysShort', 'bottles lie')}`}
+                    >
+                      <option value="">{t('racks.cabinetSidewaysNone', 'front to back')}</option>
+                      <option value="front">{t('racks.cabinetSidewaysFront', 'one across the front')}</option>
+                      <option value="all">{t('racks.cabinetSidewaysAll', 'all across')}</option>
+                    </select>
+                  </div>
+                );
+              })}
               <small className="help-text edit-rack-option-help">
-                {t('racks.cabinetSidewaysHelp', 'Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a shelf stacked in levels of a one-deep cabinet, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.')}
+                {t('racks.cabinetSidewaysHelp', 'Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a one-deep shelf stacked in levels, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.')}
               </small>
             </fieldset>
             <small className="help-text">
-              {anyAlternate ? `${t('racks.cabinetTwoDeepLocked', 'Two deep is part of the shape on a cabinet whose rows alternate — it sets which rows are the narrow ones — so it stays as created.')} ` : ''}
-              {!anyAlternate && stackedAcross ? `${t('racks.cabinetTwoDeepLockedAcross', 'Two deep is part of the shape here: with a bottle lying across the front of a stacked shelf, it decides how many bottles the levels above hold, so it stays as created.')} ` : ''}
+              {anyAlternate ? `${t('racks.cabinetTwoDeepLocked', 'Two deep is part of the shape on a shelf whose rows alternate — it sets which rows are the narrow ones — so it stays as created there.')} ` : ''}
+              {stackedAcross ? `${t('racks.cabinetTwoDeepLockedAcross', 'On a stacked shelf with a bottle lying across the front, two deep is part of the shape: it decides how many bottles the levels above hold, so it stays as created there.')} ` : ''}
               {alternate ? `${t('racks.cabinetAlternateNests', 'Rows that alternate in width always nest: each narrow row lies in the grooves of the wide row below it.')} ` : ''}
               {t('racks.cabinetEditHint', 'These options only change how the cabinet is drawn — the number of bottles it holds and where each bottle sits stay the same. To change the shelves themselves, create a new cabinet.')}
             </small>

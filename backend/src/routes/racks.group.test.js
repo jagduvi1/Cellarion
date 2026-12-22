@@ -20,6 +20,7 @@ jest.mock('../services/rackOps', () => ({
 }));
 jest.mock('../utils/rackGeometry', () => ({
   cabinetShelfAlternate: jest.requireActual('../utils/rackGeometry').cabinetShelfAlternate,
+  cabinetShelfTwoDeep: jest.requireActual('../utils/rackGeometry').cabinetShelfTwoDeep,
   cabinetRows: jest.requireActual('../utils/rackGeometry').cabinetRows,
   getMaxPosition: jest.fn(() => 32),
   validateDoubleHeightRows: jest.fn(() => null),
@@ -241,6 +242,47 @@ describe('PUT /api/racks/:id cabinet options', () => {
     // A plain cabinet (no alternating bay) keeps two-deep drawing-only.
     Rack.findOne.mockResolvedValue(cabinet());
     expect((await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { shelfRows: [2, 2, 2], twoDeep: false, stagger: true } })).status).toBe(200);
+  });
+
+  // A shelf's own two deep follows the cabinet's rule shelf by shelf: free
+  // where it only changes the drawing, fixed where it sets a row's width.
+  test('two deep per shelf on a LOADED cabinet: a plain shelf may switch, a shelf whose rows alternate may not', async () => {
+    const shape = { shelfRows: [2, 2, 2], twoDeep: true, stagger: true, shelfAlternate: [false, false, true] };
+    const loaded = cabinet({ typeConfig: { ...shape } });
+    Rack.findOne.mockResolvedValue(loaded);
+    const plain = await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape, shelfTwoDeep: [false, true, true] } });
+    expect(plain.status).toBe(200);
+    expect(loaded.typeConfig.shelfTwoDeep).toEqual([false, true, true]);
+    expect(loaded.slots).toEqual([{ position: 7, bottle: '64b0000000000000000000cc' }]);
+    // The alternating shelf: refused, and nothing saved.
+    const fixed = cabinet({ typeConfig: { ...shape } });
+    Rack.findOne.mockResolvedValue(fixed);
+    const refused = await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape, shelfTwoDeep: [true, true, false] } });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/Two deep cannot change on a loaded shelf whose rows alternate/);
+    expect(fixed.save).not.toHaveBeenCalled();
+    // The cabinet's own flag flipped while the list keeps every shelf as it was is no change.
+    Rack.findOne.mockResolvedValue(cabinet({ typeConfig: { ...shape, shelfTwoDeep: [true, true, true] } }));
+    expect((await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape, twoDeep: false, shelfTwoDeep: [true, true, true] } })).status).toBe(200);
+    // Dropping the list hands every shelf back to the cabinet's flag: a change for the alternating shelf.
+    Rack.findOne.mockResolvedValue(cabinet({ typeConfig: { ...shape, shelfTwoDeep: [true, true, false] } }));
+    expect((await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape } })).status).toBe(400);
+    // An EMPTY cabinet may switch any shelf.
+    Rack.findOne.mockResolvedValue(cabinet({ typeConfig: { ...shape }, slots: [] }));
+    expect((await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape, shelfTwoDeep: [true, true, false] } })).status).toBe(200);
+  });
+
+  test('two deep per shelf is fixed on a loaded cabinet where a bottle lies across the front of that stacked shelf', async () => {
+    const shape = { shelfRows: [3, 1, 1], twoDeep: false, stagger: true, shelfSideways: ['front', '', ''] };
+    const loaded = cabinet({ typeConfig: { ...shape } });
+    Rack.findOne.mockResolvedValue(loaded);
+    const flip = await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape, shelfTwoDeep: [true, false, false] } });
+    expect(flip.status).toBe(400);
+    expect(flip.body.error).toMatch(/Two deep cannot change on this loaded cabinet/);
+    expect(loaded.save).not.toHaveBeenCalled();
+    // The one-row shelves beside it only change how they are drawn.
+    Rack.findOne.mockResolvedValue(cabinet({ typeConfig: { ...shape } }));
+    expect((await request(buildApp(), 'PUT', `/api/racks/${RACK_ID}`, { typeConfig: { ...shape, shelfTwoDeep: [false, true, true] } })).status).toBe(200);
   });
 
   // A bottle across the front of a stacked one-deep shelf

@@ -1832,11 +1832,14 @@
     "cabinetShelfRowsShort": "rows",
     "cabinetShelfAcrossShort": "across",
     "cabinetShelfAlternateShort": "6 / 5 alternating",
+    "cabinetShelfTwoDeepShort": "two deep",
+    "cabinetShelfTwoDeepHelp": "Two deep: the bottles of that shelf lie neck to neck, two rows per level. Untick it for a shelf that holds one row per level.",
     "cabinetShelfN": "Shelf {{n}}",
     "cabinetTwoDeepLabel": "Two deep (neck to neck)",
-    "cabinetTwoDeepLocked": "Two deep is part of the shape on a cabinet whose rows alternate — it sets which rows are the narrow ones — so it stays as created.",
-    "cabinetTwoDeepLockedAcross": "Two deep is part of the shape here: with a bottle lying across the front of a stacked shelf, it decides how many bottles the levels above hold, so it stays as created.",
+    "cabinetTwoDeepLocked": "Two deep is part of the shape on a shelf whose rows alternate — it sets which rows are the narrow ones — so it stays as created there.",
+    "cabinetTwoDeepLockedAcross": "On a stacked shelf with a bottle lying across the front, two deep is part of the shape: it decides how many bottles the levels above hold, so it stays as created there.",
     "cabinetTwoDeepHelp": "Bottles lie neck to neck, two rows per level. This changes how the cabinet is drawn, not how many bottles it holds.",
+    "cabinetTwoDeepEveryShelf": "Sets every shelf at once; change single shelves above.",
     "cabinetStaggerLabel": "Stacked rows nest (staggered)",
     "cabinetEditHint": "These options only change how the cabinet is drawn — the number of bottles it holds and where each bottle sits stay the same. To change the shelves themselves, create a new cabinet.",
     "cabinetStaggerHelp": "Each stacked row sits in the grooves of the row below, offset half a bottle, the way bottles actually stack on a shelf. Turn it off for rows stacked squarely on top of each other. Drawing only — the number of bottles is the same.",
@@ -1847,7 +1850,7 @@
     "cabinetSidewaysNone": "front to back",
     "cabinetSidewaysFront": "one across the front",
     "cabinetSidewaysAll": "all across",
-    "cabinetSidewaysHelp": "Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a shelf stacked in levels of a one-deep cabinet, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.",
+    "cabinetSidewaysHelp": "Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a one-deep shelf stacked in levels, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.",
     "cabinetSidewaysEditLabel": "How each shelf's bottles lie, top shelf first",
     "cabinetAlternateLabel": "Rows alternate in width on every shelf (6 / 5 / 6 …)",
     "cabinetAlternateHelp": "The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds, so it is set when the cabinet is created.",
@@ -6088,7 +6091,8 @@
   "rackView": {
     "reservedAria": "reserved",
     "neckForwardAria": "neck forward",
-    "sidewaysAria": "lying across"
+    "sidewaysAria": "lying across",
+    "noBackRow": "One deep: no back row"
   },
   "followButton": {
     "follow": "Follow",

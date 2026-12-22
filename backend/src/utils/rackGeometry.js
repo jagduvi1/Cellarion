@@ -146,11 +146,10 @@ function totalSlots(type, rows, cols, typeConfig) {
 
     case 'cabinet': {
       // Wine cabinet: `rows` shelves, shelf i holds shelfRows[i] rows of
-      // `cols` bottles — or, when the cabinet alternates, of cols and cols−1
-      // in turn (cabinetRowWidth). See cabinetPosition for the contract.
-      const { twoDeep } = cabinetOptions(typeConfig);
+      // its own width — or, when the shelf alternates, of that width and one
+      // fewer in turn (cabinetRowWidth). See cabinetPosition for the contract.
       return cabinetBays(rows, cols, typeConfig)
-        .reduce((sum, bay) => sum + cabinetBayCapacity(bay.rows, bay.cols, cabinetBayOpts(bay, twoDeep)), 0);
+        .reduce((sum, bay) => sum + cabinetBayCapacity(bay.rows, bay.cols, cabinetBayOpts(bay)), 0);
     }
 
     case 'wall':
@@ -187,7 +186,12 @@ function totalSlots(type, rows, cols, typeConfig) {
 // (typeConfig.shelfAlternate[i]); cabinetBays resolves every bay's rows,
 // width and pattern, and the walk above simply uses the bay's own width. So a
 // Liebherr GrandCru 5001 is one cabinet: three honeycomb shelves 6 wide
-// between two staggered shelves 4 wide. Mirrored
+// between two staggered shelves 4 wide.
+// A shelf may also lie two deep or one deep on its own
+// (typeConfig.shelfTwoDeep[i]; a shelf without an entry follows the cabinet's
+// twoDeep), so a fridge with neck-to-neck shelves over a one-deep bottom
+// shelf is one cabinet too. Like the cabinet's flag it moves a number only
+// where it changes a row's width (cabinetRowWidth). Mirrored
 // in frontend/src/utils/rackLayouts.cabinetLayout.
 
 const CABINET_MAX_ROWS_PER_SHELF = 12;
@@ -210,9 +214,11 @@ function cabinetShelfRows(rows, typeConfig) {
 }
 
 /**
- * The shape flags of a cabinet's typeConfig with their defaults: twoDeep is
- * on unless switched off, alternate is off unless switched on. (stagger is
- * drawing only and never reaches the geometry.)
+ * The cabinet-wide shape flags of a typeConfig with their defaults: twoDeep
+ * is on unless switched off, alternate is off unless switched on. They are
+ * what a shelf without an entry of its own follows (cabinetShelfTwoDeep,
+ * cabinetShelfAlternate); the geometry reads the resolved bays, never these.
+ * (stagger is drawing only and never reaches the geometry.)
  */
 function cabinetOptions(typeConfig) {
   return { twoDeep: typeConfig?.twoDeep !== false, alternate: typeConfig?.alternate === true };
@@ -248,6 +254,20 @@ function cabinetShelfAlternate(rows, typeConfig) {
   return out;
 }
 
+/**
+ * Per-shelf two-deep list fitted to `rows`: typeConfig.shelfTwoDeep, a
+ * missing entry meaning the cabinet's own `twoDeep` flag (on unless switched
+ * off).
+ */
+function cabinetShelfTwoDeep(rows, typeConfig) {
+  const n = Number.isFinite(rows) && rows > 0 ? Math.min(20, Math.floor(rows)) : 0;
+  const fallback = cabinetOptions(typeConfig).twoDeep;
+  const src = Array.isArray(typeConfig?.shelfTwoDeep) ? typeConfig.shelfTwoDeep : [];
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(typeof src[i] === 'boolean' ? src[i] : fallback);
+  return out;
+}
+
 // How a shelf's bottles lie: '' front to back, 'front' the first bottle of
 // the bottom row across the front, 'all' every bottle across (a bottom bin).
 const CABINET_SIDEWAYS = ['', 'front', 'all'];
@@ -255,8 +275,8 @@ const CABINET_SIDEWAYS = ['', 'front', 'all'];
 /**
  * Per-shelf lie list fitted to `rows` (typeConfig.shelfSideways; a missing or
  * unknown entry means front to back). Mostly drawing: the one place it counts
- * is a stacked shelf of a one-deep cabinet with a bottle across the front,
- * whose levels above the first hold one bottle fewer (cabinetRowWidth).
+ * is a stacked one-deep shelf with a bottle across the front, whose levels
+ * above the first hold one bottle fewer (cabinetRowWidth).
  * Tolerant on READ like cabinetShelfRows.
  */
 function cabinetShelfSideways(rows, typeConfig) {
@@ -269,22 +289,25 @@ function cabinetShelfSideways(rows, typeConfig) {
 
 /**
  * Every bay of a cabinet, top first, with its resolved shape:
- * { rows, cols, alternate, sideways } — the row count, the bay's own width
- * (≤ the cabinet's), whether its rows alternate, and how its bottles lie
- * (see cabinetShelfSideways). The one place the per-shelf lists are combined;
- * everything else reads bays.
+ * { rows, cols, alternate, sideways, twoDeep } — the row count, the bay's own
+ * width (≤ the cabinet's), whether its rows alternate, how its bottles lie
+ * (see cabinetShelfSideways) and whether they lie two deep, neck to neck. The
+ * one place the per-shelf lists are combined; everything else reads bays.
  */
 function cabinetBays(rows, cols, typeConfig) {
   const rowList = cabinetShelfRows(rows, typeConfig);
   const colList = cabinetShelfCols(rows, cols, typeConfig);
   const altList = cabinetShelfAlternate(rows, typeConfig);
   const sideList = cabinetShelfSideways(rows, typeConfig);
-  return rowList.map((r, i) => ({ rows: r, cols: colList[i], alternate: altList[i], sideways: sideList[i] }));
+  const deepList = cabinetShelfTwoDeep(rows, typeConfig);
+  return rowList.map((r, i) => ({
+    rows: r, cols: colList[i], alternate: altList[i], sideways: sideList[i], twoDeep: deepList[i],
+  }));
 }
 
 /**
  * Bottles in row `row` (1-based, from the plank) of a cabinet bay. Every row
- * holds `cols` unless the cabinet ALTERNATES (typeConfig.alternate): then the
+ * holds `cols` unless the bay ALTERNATES (cabinetBays): then the
  * bay is a honeycomb — the first level's front row holds cols, its back row
  * lies in the gaps between those bottles and holds one fewer, the level
  * above nests in the grooves of the first so its front row holds one fewer
@@ -316,9 +339,12 @@ function cabinetBayCapacity(rowCount, cols, opts) {
   return n;
 }
 
-/** The options cabinetRowWidth needs for one bay of a cabinet. */
-function cabinetBayOpts(bay, twoDeep) {
-  return { twoDeep, alternate: bay.alternate, sideways: bay.sideways };
+/**
+ * The options cabinetRowWidth needs for one bay of a cabinet (cabinetBays).
+ * A bay that does not say lies two deep, like a cabinet that does not.
+ */
+function cabinetBayOpts(bay) {
+  return { twoDeep: bay.twoDeep !== false, alternate: bay.alternate, sideways: bay.sideways };
 }
 
 /**
@@ -328,11 +354,10 @@ function cabinetBayOpts(bay, twoDeep) {
  * The one walk importers and the row/col mapping share.
  */
 function cabinetRows(rows, cols, typeConfig) {
-  const { twoDeep } = cabinetOptions(typeConfig);
   const out = [];
   let start = 0;
   cabinetBays(rows, cols, typeConfig).forEach((bay, shelfIndex) => {
-    const opts = cabinetBayOpts(bay, twoDeep);
+    const opts = cabinetBayOpts(bay);
     for (let row = 1; row <= bay.rows; row++) {
       const width = cabinetRowWidth(row, bay.cols, opts);
       out.push({ shelfIndex, row, start, width });
@@ -345,22 +370,22 @@ function cabinetRows(rows, cols, typeConfig) {
 /**
  * Global position of one cabinet cell, or null when the cell doesn't exist.
  * @param {{ shelfIndex: number, row: number, slot: number, cols: number, shelfRows: number[],
- *   twoDeep?: boolean, alternate?: boolean, shelfCols?: number[], shelfAlternate?: boolean[] }} c
+ *   twoDeep?: boolean, alternate?: boolean, shelfCols?: number[], shelfAlternate?: boolean[],
+ *   shelfSideways?: string[], shelfTwoDeep?: boolean[] }} c
  *   shelfIndex 0-based from the TOP; row and slot 1-based (see contract).
  *   The rest is the cabinet's typeConfig (defaults as stored: twoDeep on,
  *   alternate off, every shelf the cabinet's width).
  */
-function cabinetPosition({ shelfIndex, row, slot, cols, shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways }) {
+function cabinetPosition({ shelfIndex, row, slot, cols, shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep }) {
   if (!Array.isArray(shelfRows) || shelfIndex < 0 || shelfIndex >= shelfRows.length) return null;
-  const typeConfig = { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways };
+  const typeConfig = { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep };
   const bays = cabinetBays(shelfRows.length, cols, typeConfig);
   const bay = bays[shelfIndex];
   if (!Number.isInteger(row) || row < 1 || row > bay.rows) return null;
-  const deep = cabinetOptions(typeConfig).twoDeep;
-  if (!Number.isInteger(slot) || slot < 1 || slot > cabinetRowWidth(row, bay.cols, cabinetBayOpts(bay, deep))) return null;
+  if (!Number.isInteger(slot) || slot < 1 || slot > cabinetRowWidth(row, bay.cols, cabinetBayOpts(bay))) return null;
   let base = 0;
-  for (let k = 0; k < shelfIndex; k++) base += cabinetBayCapacity(bays[k].rows, bays[k].cols, cabinetBayOpts(bays[k], deep));
-  for (let r = 1; r < row; r++) base += cabinetRowWidth(r, bay.cols, cabinetBayOpts(bay, deep));
+  for (let k = 0; k < shelfIndex; k++) base += cabinetBayCapacity(bays[k].rows, bays[k].cols, cabinetBayOpts(bays[k]));
+  for (let r = 1; r < row; r++) base += cabinetRowWidth(r, bay.cols, cabinetBayOpts(bay));
   return base + slot;
 }
 
@@ -368,12 +393,13 @@ function cabinetPosition({ shelfIndex, row, slot, cols, shelfRows, twoDeep, alte
  * Request-time gate for a cabinet's typeConfig (create + update routes, MCP):
  * returns an error string or null. shelfRows must be an array of whole
  * numbers 1..12 whose length equals the shelf count; twoDeep, stagger,
- * headToTail and alternate booleans (headToTail only with twoDeep off: a
- * row lies head to tail one deep, never neck to neck); the optional
- * per-shelf lists shelfCols (whole numbers 1..cols, one per shelf),
- * shelfAlternate (booleans, one per shelf) and shelfSideways ('', 'front' or
- * 'all', one per shelf — mostly drawing; where it changes a width, on a
- * stacked one-deep shelf, the update route refuses it on a loaded cabinet).
+ * headToTail and alternate booleans (headToTail only where some shelf lies
+ * one deep: a row lies head to tail one deep, never neck to neck); the
+ * optional per-shelf lists shelfCols (whole numbers 1..cols, one per shelf),
+ * shelfAlternate and shelfTwoDeep (booleans, one per shelf) and
+ * shelfSideways ('', 'front' or 'all', one per shelf — mostly drawing; where
+ * it changes a width, on a stacked one-deep shelf, the update route refuses
+ * it on a loaded cabinet).
  * Non-cabinet racks may not carry any of them (a stale shelfRows on a grid
  * would be silently ignored by the geometry but is a client bug).
  * `effectiveCols` bounds shelfCols; when the caller has none, that bound
@@ -382,18 +408,15 @@ function cabinetPosition({ shelfIndex, row, slot, cols, shelfRows, twoDeep, alte
 function validateCabinetConfig(typeConfig, effectiveType, effectiveRows, effectiveModular, effectiveCols) {
   if (!typeConfig || typeof typeConfig !== 'object') return null;
   const present = (k) => typeConfig[k] !== undefined && typeConfig[k] !== null;
-  const keys = ['shelfRows', 'twoDeep', 'stagger', 'headToTail', 'alternate', 'shelfCols', 'shelfAlternate', 'shelfSideways'];
+  const keys = ['shelfRows', 'twoDeep', 'stagger', 'headToTail', 'alternate', 'shelfCols', 'shelfAlternate', 'shelfSideways', 'shelfTwoDeep'];
   if (!keys.some(present)) return null;
   if (effectiveModular || effectiveType !== 'cabinet') {
-    return 'shelfRows, twoDeep, stagger, headToTail, alternate, shelfCols, shelfAlternate and shelfSideways apply to cabinet racks only';
+    return 'shelfRows, twoDeep, stagger, headToTail, alternate, shelfCols, shelfAlternate, shelfSideways and shelfTwoDeep apply to cabinet racks only';
   }
   if (present('twoDeep') && typeof typeConfig.twoDeep !== 'boolean') return 'twoDeep must be a boolean';
   if (present('stagger') && typeof typeConfig.stagger !== 'boolean') return 'stagger must be a boolean';
   if (present('alternate') && typeof typeConfig.alternate !== 'boolean') return 'alternate must be a boolean';
   if (present('headToTail') && typeof typeConfig.headToTail !== 'boolean') return 'headToTail must be a boolean';
-  if (typeConfig.headToTail === true && typeConfig.twoDeep !== false) {
-    return 'headToTail needs twoDeep off: bottles head to tail lie one deep, not neck to neck';
-  }
   if (!present('shelfRows')) return 'shelfRows is required for a cabinet rack';
   const list = typeConfig.shelfRows;
   const rows = parseInt(effectiveRows, 10);
@@ -434,12 +457,23 @@ function validateCabinetConfig(typeConfig, effectiveType, effectiveRows, effecti
       return 'Each shelfSideways entry must be "" (front to back), "front" (one bottle across the front) or "all" (every bottle across)';
     }
   }
+  if (present('shelfTwoDeep')) {
+    const deep = typeConfig.shelfTwoDeep;
+    if (!Array.isArray(deep) || deep.length !== rows) {
+      return 'shelfTwoDeep must list one entry per shelf (its length must equal rows)';
+    }
+    if (deep.some((v) => typeof v !== 'boolean')) return 'Each shelfTwoDeep entry must be a boolean';
+  }
+  if (typeConfig.headToTail === true && cabinetShelfTwoDeep(rows, typeConfig).every(Boolean)) {
+    return 'headToTail needs a one-deep shelf (twoDeep off, or false in shelfTwoDeep): bottles head to tail lie one deep, not neck to neck';
+  }
   return null;
 }
 
 /**
  * The cabinet typeConfig an import stores: every list fitted to the shelf
- * count, every flag a real boolean (headToTail only one deep), and a per-shelf
+ * count, every flag a real boolean (headToTail only where a shelf lies one
+ * deep), and a per-shelf
  * key that is not a list DROPPED — a hand-edited file's `"shelfSideways":
  * "front"`, stored as a one-entry list on a 3-shelf cabinet, would get every
  * later edit of the rack refused. Other keys pass through untouched.
@@ -449,16 +483,18 @@ function fitCabinetTypeConfig(rows, cols, typeConfig) {
   // A grid-only key in a hand-edited export would make every later edit of
   // the cabinet a 400 ("only supported on grid racks").
   delete tc.doubleHeightRows;
+  const deep = cabinetShelfTwoDeep(rows, tc);
   return {
     ...tc,
     shelfRows: cabinetShelfRows(rows, tc),
     twoDeep: tc.twoDeep !== false,
     stagger: tc.stagger !== false,
-    headToTail: tc.twoDeep === false && tc.headToTail === true,
+    headToTail: tc.headToTail === true && deep.some((d) => !d),
     alternate: tc.alternate === true,
     shelfCols: Array.isArray(tc.shelfCols) ? cabinetShelfCols(rows, cols, tc) : undefined,
     shelfAlternate: Array.isArray(tc.shelfAlternate) ? cabinetShelfAlternate(rows, tc) : undefined,
     shelfSideways: Array.isArray(tc.shelfSideways) ? cabinetShelfSideways(rows, tc) : undefined,
+    shelfTwoDeep: Array.isArray(tc.shelfTwoDeep) ? deep : undefined,
   };
 }
 
@@ -489,8 +525,9 @@ function getMaxPosition(rack) {
  * Where a slot position is, in the words someone at the rack uses — the
  * reverse of the POSITION NUMBERING CONTRACTS above:
  *   cabinet — shelf (1 = the top bay), row within that shelf (1 = resting on
- *             the plank, counting up; two deep: 1 front, 2 back, 3 the next
- *             level's front, …) and col (the slot in that row, left to right).
+ *             the plank, counting up; on a two-deep shelf: 1 front, 2 back, 3
+ *             the next level's front, …) and col (the slot in that row, left
+ *             to right).
  *             The walk is cabinetRows, so alternating, narrower and stacked
  *             one-deep-with-a-bottle-across shelves land in their real cell.
  *   grid    — row and col of the row-major base grid (the cellar export's
@@ -572,6 +609,6 @@ module.exports = {
   totalSlots, modularTotalSlots, getMaxPosition, validDoubleHeightRows, validateDoubleHeightRows,
   cabinetShelfRows, cabinetPosition, validateCabinetConfig, CABINET_MAX_ROWS_PER_SHELF,
   cabinetOptions, cabinetRowWidth, cabinetBayCapacity, cabinetBayOpts, cabinetRows,
-  cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetBays, CABINET_SIDEWAYS,
+  cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep, cabinetBays, CABINET_SIDEWAYS,
   fitCabinetTypeConfig,
 };

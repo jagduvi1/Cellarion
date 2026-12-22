@@ -8,6 +8,7 @@ import {
   validDoubleHeightRows, DOUBLE_ROW_HEADROOM, cabinetShelfRows, cabinetBays, cabinetHeadToTail,
   cabinetRowWidth, cabinetBayUnits, cabinetNeckForward,
   cabinetBayOpts, cabinetRestsBehindAcross, cabinetRowOffset,
+  cabinetRowLevel, cabinetRowIsBack, cabinetBayLevels,
 } from './rackLayouts';
 
 // ── Rack physical dimensions (metres) ────────────────────
@@ -34,28 +35,29 @@ export const CABINET_DEPTH_SINGLE = 0.42;
 /**
  * Bay-by-bay geometry of a cabinet rack in rack-local metres (rack centred
  * at y = 0, top at +height/2). Shelf i (from the top) is a bay of
- * shelfRows[i] rows; with twoDeep two rows share one level, so the bay is
- * ceil(rows / 2) levels tall. Every renderer (RackMesh body, bays, bottles,
+ * shelfRows[i] rows; on a two-deep bay two rows share one level, so the bay
+ * is ceil(rows / 2) levels tall. `twoDeep` here = some bay is: the body is
+ * then built deep enough for it, and a one-deep bay lies at its front. Every
+ * renderer (RackMesh body, bays, bottles,
  * ShelfView3D camera, RoomScene stacking) reads this one function so they
  * agree on where each plank and bottle is.
  */
 export function getCabinetGeometry(rack) {
   const shelfRows = cabinetShelfRows(rack.rows || 1, rack.typeConfig);
   const shapes = cabinetBays(rack.rows || 1, rack.cols || 1, rack.typeConfig);
-  const twoDeep = rack.typeConfig?.twoDeep !== false;
+  const twoDeep = shapes.some((b) => b.twoDeep);
   const stagger = rack.typeConfig?.stagger !== false;
-  const headToTail = cabinetHeadToTail(rack.typeConfig);
+  const headToTail = shapes.some((b) => cabinetHeadToTail(rack.typeConfig, b));
   // Alternating rows always nest (a narrow row lies in the grooves of the
   // wide row below), so a bay that alternates nests whatever stagger says —
   // as in rackLayouts. `alternate` here = every bay does.
   const alternate = shapes.length > 0 && shapes.every((b) => b.alternate);
   const pitchOf = (bay) => ((bay.alternate || stagger) ? CABINET_LEVEL_H * CABINET_NEST_RATIO : CABINET_LEVEL_H);
   const levelPitch = (alternate || stagger) ? CABINET_LEVEL_H * CABINET_NEST_RATIO : CABINET_LEVEL_H;
-  const levelsOf = (rows) => (twoDeep ? Math.ceil(rows / 2) : rows);
   // The first level rests on the plank; only the levels ABOVE it are nested.
   const bayHeights = shapes.map((b) => Math.max(
     CELL_H,
-    CABINET_LEVEL_H + Math.max(0, levelsOf(b.rows) - 1) * pitchOf(b) + CABINET_BAY_HEADROOM
+    CABINET_LEVEL_H + Math.max(0, cabinetBayLevels(b) - 1) * pitchOf(b) + CABINET_BAY_HEADROOM
   ));
   const n = shelfRows.length;
   const innerH = CABINET_TOP_STRIP
@@ -69,10 +71,12 @@ export function getCabinetGeometry(rack) {
     const bottom = y - bayHeights[i];
     y = bottom - WOOD_THICK;
     return {
-      index: i, rows, levels: levelsOf(rows), height: bayHeights[i], top, bottom,
-      // The bay's own width and pattern, how its bottles lie ('' / 'front' /
-      // 'all' — drawing only), and the pitch its levels stack at.
-      cols: shapes[i].cols, alternate: shapes[i].alternate, sideways: shapes[i].sideways, levelPitch: pitchOf(shapes[i]),
+      index: i, rows, levels: cabinetBayLevels(shapes[i]), height: bayHeights[i], top, bottom,
+      // The bay's own width, pattern and depth, how its bottles lie ('' /
+      // 'front' / 'all' — drawing only), whether they lie head to tail, and
+      // the pitch its levels stack at.
+      cols: shapes[i].cols, alternate: shapes[i].alternate, sideways: shapes[i].sideways, twoDeep: shapes[i].twoDeep,
+      headToTail: cabinetHeadToTail(rack.typeConfig, shapes[i]), levelPitch: pitchOf(shapes[i]),
       // The beech plank under this bay (the bottom bay rests on the cabinet floor).
       plankY: i < n - 1 ? bottom - WOOD_THICK / 2 : null,
     };
@@ -257,7 +261,7 @@ export function clampToRoom(x, z, rack, placement, roomDims) {
 }
 
 // Cabinet (wine fridge): each bay stacks its rows in Y (real stacking, not
-// the shelf type's z-stagger). Row 1 rests on the plank; with twoDeep, odd
+// the shelf type's z-stagger). Row 1 rests on the plank; on a two-deep bay, odd
 // rows are the front row of a level (base toward the viewer, neck pointing
 // in) and even rows the back row (neck-to-neck behind them). Geometry comes
 // from roomConstants.getCabinetGeometry so body, planks and bottles agree.
@@ -266,7 +270,7 @@ export function clampToRoom(x, z, rack, placement, roomDims) {
 // in the grooves of the wide row below — the shelf is exactly cols wide. A
 // bay narrower than the cabinet (its own cols) sits centred in the body.
 // `row` carries the BAY index so PullOutShelfRow can slide a whole bay.
-// Head to tail (one deep only): every other bottle of a row is turned round,
+// Head to tail (a one-deep bay only): every other bottle of a row is turned round,
 // neck toward the viewer, its base a bottle length further in so it fills
 // the same depth as its neighbours.
 export function computeCabinetSlotPositions(cab, width, depth) {
@@ -276,7 +280,7 @@ export function computeCabinetSlotPositions(cab, width, depth) {
   // lands inside the frame instead of through the side panel. (Not for an
   // alternating bay: there the offset rows are the narrow ones and never
   // poke out.)
-  const drawOpts = { twoDeep: cab.twoDeep, stagger: cab.stagger, backOffset: false };
+  const drawOpts = { stagger: cab.stagger, backOffset: false };
   const units = Math.max(1, ...cab.bays.map((b) => cabinetBayUnits(b, drawOpts)));
   const cW = width / units;
   const halfD = depth / 2;
@@ -311,27 +315,27 @@ export function computeCabinetSlotPositions(cab, width, depth) {
     const levelCount = {};
     if (bay.sideways === 'all') {
       for (let r = 1; r <= bay.rows; r++) {
-        const level = cab.twoDeep ? Math.ceil(r / 2) : r;
-        levelCount[level] = (levelCount[level] || 0) + cabinetRowWidth(r, cols, cabinetBayOpts(bay, cab.twoDeep));
+        const level = cabinetRowLevel(bay, r);
+        levelCount[level] = (levelCount[level] || 0) + cabinetRowWidth(r, cols, cabinetBayOpts(bay));
       }
     }
     const levelUsed = {};
     for (let r = 1; r <= bay.rows; r++) {
-      const level = cab.twoDeep ? Math.ceil(r / 2) : r;
-      const isBack = cab.twoDeep && r % 2 === 0;
+      const level = cabinetRowLevel(bay, r);
+      const isBack = cabinetRowIsBack(bay, r);
       const y = bay.bottom + BOTTLE_RADIUS + 0.003 + (level - 1) * bay.levelPitch;
       // Nested levels alternate half a bottle left and right (see
       // roomConstants.getCabinetGeometry): the shelf is half a bottle wider
       // than its bottle count, exactly like a real fridge's staggered shelf.
       // Alternating rows: the narrow rows are the offset ones instead.
-      const rowWidth = cabinetRowWidth(r, cols, cabinetBayOpts(bay, cab.twoDeep));
+      const rowWidth = cabinetRowWidth(r, cols, cabinetBayOpts(bay));
       // A level resting behind a bottle across the front (a stacked one-deep
       // shelf) lies over the bottles behind that one, which sit half a bottle
       // in from the first row's cells: there the slot is drawn and clicked
       // where it lies (rackLayouts.cabinetRowOffset).
-      const behind = cabinetRestsBehindAcross(bay, r, cab.twoDeep);
+      const behind = cabinetRestsBehindAcross(bay, r);
       const nudge = behind
-        ? cabinetRowOffset(bay, r, { twoDeep: cab.twoDeep, stagger: cab.stagger }) * cW - cW / 2
+        ? cabinetRowOffset(bay, r, { stagger: cab.stagger }) * cW - cW / 2
         : (bay.alternate
           ? (rowWidth < cols ? cW / 2 : 0)
           : (nest && cols > 1 && level % 2 === 0 ? cW / 2 : 0));
@@ -377,7 +381,7 @@ export function computeCabinetSlotPositions(cab, width, depth) {
         // the front rows interleave with the back rows instead of meeting
         // them neck to neck.
         const frontSide = bay.sideways === 'front' && !isBack;
-        const neckForward = cab.headToTail && !isBack
+        const neckForward = bay.headToTail
           && cabinetNeckForward(bay.sideways === 'front' && r === 1 ? c - 1 : c);
         const push = frontSide ? frontPush : 0;
         positions.push({
