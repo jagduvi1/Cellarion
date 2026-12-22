@@ -45,6 +45,8 @@ const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
 const LIMITS = Object.freeze({
   wines: 40,
   flights: 10,
+  // Seats at the table: everyone who joined or is invited and still to
+  // answer, guests included. A member who declined holds none.
   tasters: 60,
   guests: 40,
   // Tastings one member may host that are not closed yet, and in all.
@@ -55,7 +57,8 @@ const LIMITS = Object.freeze({
   listed: 600,
   // Members one host may invite in any 24 hours, over all their tastings:
   // enough to fill the largest table once. Each invitation is a notification
-  // carrying the host's own words, so it has a budget; the join link has none.
+  // carrying the host's own words, so it has a budget, taken before the
+  // invitation is written (services/tastingInviteBudget); the join link has none.
   invitesPerDay: 60,
   name: 120,
   place: 120,

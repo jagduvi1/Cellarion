@@ -163,9 +163,11 @@ function tastingSuite(database) {
       Tasting: require('../models/Tasting'),
       Bottle: require('../models/Bottle'),
       JournalEntry: require('../models/JournalEntry'),
-      AuditLog: require('../models/AuditLog'),
+      TastingInviteBudget: require('../models/TastingInviteBudget'),
     });
     await models.Tasting.syncIndexes();
+    // One budget document per host is what its unique index says.
+    await models.TastingInviteBudget.syncIndexes();
 
     const db = mongoose.connection;
     await db.collection('users').insertMany([HOST, ANNA, BEN, CARL, OUTSIDER].map((_id, i) => ({
@@ -215,10 +217,11 @@ function tastingSuite(database) {
     await mongoose.disconnect();
   }
 
-  /** Before each case: the flag open, the mocks empty. */
-  function reset() {
+  /** Before each case: the flag open, the mocks empty, and every host's invitations of the day still to send. */
+  async function reset() {
     require('../config/featureFlags').set({ tastings: { state: 'beta' } });
     jest.clearAllMocks();
+    await models.TastingInviteBudget.deleteMany({});
   }
 
   /** After each case: no send of its own is left for the next one to find, and no write is still waylaid. */

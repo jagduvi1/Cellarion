@@ -165,6 +165,58 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('the currency a price is guessed in', () => {
+    const PRICE = [{ field: 'price', points: 10 }];
+
+    test('is fixed at the start where the price is guessed: points already judged stay as they were', async () => {
+      const id = await newTasting({ guessFields: PRICE, currency: 'SEK' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      // Before the start it is the host's to change.
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).status).toBe(200);
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'SEK' })).status).toBe(200);
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const letter = started.flight.find((row) => row.wine.name === 'Barolo Cannubi').letter;
+      await api('PUT', `/${id}/entries/${letter}`, ANNA, { guess: { price: 600 } });
+
+      const notNow = { status: 409, body: { code: 'tasting_not_planned' } };
+      expect(await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).toMatchObject(notNow);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).toMatchObject(notNow);
+      expect(await api('PATCH', `/${id}`, HOST, { currency: null })).toMatchObject(notNow);
+      const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(anna.currency).toBe('SEK');
+      expect(anna.leaderboard).toEqual([{ taster: anna.me.tasterId, points: 10, of: 10 }]);
+      // The currency it has, sent along with something else, is no change to the rules.
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'sek', place: 'At home' })).body.tasting).toMatchObject({ currency: 'SEK', place: 'At home' });
+    });
+
+    test('is not part of the rules where no price is guessed, and can change while the tasting runs', async () => {
+      const id = await newTasting({ mode: 'open', guessFields: [{ field: 'grape', points: 10 }], currency: 'SEK' });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).body.tasting.currency).toBe('EUR');
+    });
+
+    test('a tasting that asks for the price does not start before it says in which currency', async () => {
+      const id = await newTasting({ guessFields: PRICE });
+      const needed = await api('POST', `/${id}/start`, HOST);
+      expect(needed).toMatchObject({ status: 400, body: { code: 'tasting_currency_needed' } });
+      expect(needed.body.error).toBe('Say which currency the prices are in before you start: the price is one of the things guessed.');
+      expect((await Tasting.findById(id).lean()).status).toBe('planned');
+      await api('PATCH', `/${id}`, HOST, { currency: 'sek' });
+      expect((await api('POST', `/${id}/start`, HOST)).body.tasting).toMatchObject({ status: 'running', currency: 'SEK' });
+      // Without a price to guess no currency is asked for.
+      const scoresOnly = await newTasting({ mode: 'open' });
+      expect((await api('POST', `/${scoresOnly}/start`, HOST)).body.tasting.status).toBe('running');
+    });
+
+    test('a change of currency read before the start does not land once the tasting has started', async () => {
+      const id = await newTasting({ guessFields: PRICE, currency: 'SEK' });
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/start`, HOST));
+      expect(await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(await Tasting.findById(id).lean()).toMatchObject({ status: 'running', currency: 'SEK' });
+    });
+  });
+
   describe('revealing', () => {
     test('a flight at a time: its wines are named, the next flight stays hidden', async () => {
       const id = await newTasting({

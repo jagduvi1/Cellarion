@@ -53,19 +53,17 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
   const DAY = 24 * 60 * 60 * 1000;
   const DEMO_SENTENCE = 'This action is not available in the demo. Create a free account to use it.';
 
-  let Tasting; let AuditLog; let audit;
+  let Tasting; let TastingInviteBudget; let audit;
 
   beforeAll(async () => {
     await suite.start();
-    ({ Tasting, AuditLog } = suite.models);
+    ({ Tasting, TastingInviteBudget } = suite.models);
     audit = require('./audit');
   });
   afterAll(suite.stop);
   beforeEach(suite.reset);
   afterEach(suite.tidy);
   afterEach(clearTastings);
-  // A case that let the audit log write for real leaves the next one its silent stand-in.
-  afterEach(() => audit.logAudit.mockReset());
 
   const tasterOf = async (id, name) => (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name === name);
   /** New members, as many as asked for; returns their ids. */
@@ -120,21 +118,11 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
 
     test('a host sends at most 60 invitations in a day, across tastings, and deleting a tasting gives none back', async () => {
-      // The budget is counted from the audit rows of earlier invitations, so here they are written for real.
-      const written = [];
-      const { logAudit } = jest.requireActual('./audit');
-      audit.logAudit.mockImplementation((...args) => {
-        const row = logAudit(...args);
-        written.push(row);
-        return row;
-      });
-      const rowsWritten = async () => { await Promise.all(written.splice(0)); };
       const members = (await newMembers(LIMITS.invitesPerDay + 6, 'invitee')).map(String);
 
       const first = await newTasting();
       const most = await api('POST', `/${first}/invitations`, HOST, { userIds: members.slice(0, 55) });
       expect(most.body).toMatchObject({ invited: 55, skipped: [] });
-      await rowsWritten();
       expect(await api('DELETE', `/${first}`, HOST)).toMatchObject({ status: 200, body: { deleted: true } });
 
       // Five are left: the first five asked for get them, and the others are told why not.
@@ -144,7 +132,6 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       expect(partly.body.invited).toBe(5);
       expect(partly.body.skipped).toEqual(members.slice(60, 62).map((id) => ({ id, reason: 'invites_spent' })));
       expect((await Tasting.findById(second).lean()).tasters.filter((t) => t.state === 'invited')).toHaveLength(5);
-      await rowsWritten();
 
       const spent = await api('POST', `/${second}/invitations`, HOST, { userIds: members.slice(60, 62) });
       expect(spent).toMatchObject({ status: 429, body: { code: 'tasting_invites_spent', max: LIMITS.invitesPerDay } });
@@ -153,12 +140,57 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       // Somebody else's budget is their own.
       const other = (await api('POST', '', ANNA, { name: 'Anna\'s own' })).body.tasting.id;
       expect((await api('POST', `/${other}/invitations`, ANNA, { userIds: [members[61]] })).body.invited).toBe(1);
-      await rowsWritten();
 
       // A day later the budget is there again.
-      await AuditLog.updateMany({ 'actor.userId': HOST, action: 'tasting.invite' }, { $set: { timestamp: new Date(Date.now() - DAY - 60 * 1000) } });
+      await TastingInviteBudget.updateMany({ user: HOST }, { $set: { 'batches.$[].at': new Date(Date.now() - DAY - 60 * 1000) } });
       expect((await api('POST', `/${second}/invitations`, HOST, { userIds: members.slice(60, 62) })).body.invited).toBe(2);
-      await rowsWritten();
+      // What is kept of it: when and to how many, and only of the last day.
+      const kept = await TastingInviteBudget.find({ user: HOST }).lean();
+      expect(kept).toHaveLength(1);
+      expect(kept[0].batches.map((batch) => batch.members)).toEqual([2]);
+    });
+
+    test('invitations sent in the same moment share the one budget: together they stay within the day\'s 60', async () => {
+      const members = (await newMembers(8 * 20, 'burst')).map(String);
+      const tastings = [];
+      for (let i = 0; i < 8; i++) tastings.push(await newTasting());
+      jest.clearAllMocks();
+
+      const answers = await Promise.all(tastings.map((id, i) => api('POST', `/${id}/invitations`, HOST, { userIds: members.slice(i * 20, (i + 1) * 20) })));
+
+      expect(answers.reduce((sum, res) => sum + (res.body.invited || 0), 0)).toBe(LIMITS.invitesPerDay);
+      for (const res of answers.filter((one) => one.status !== 200)) {
+        expect(res).toMatchObject({ status: 429, body: { code: 'tasting_invites_spent', max: LIMITS.invitesPerDay } });
+      }
+      const stored = await Tasting.find({ _id: { $in: tastings } }).lean();
+      expect(stored.flatMap((t) => t.tasters).filter((t) => t.state === 'invited')).toHaveLength(LIMITS.invitesPerDay);
+      await settle();
+      const notified = require('./notifications').createNotifications.mock.calls.flatMap(([rows]) => rows);
+      expect(notified).toHaveLength(LIMITS.invitesPerDay);
+    });
+
+    test('an invitation that does not land takes nothing from the budget', async () => {
+      const members = (await newMembers(LIMITS.invitesPerDay, 'kept')).map(String);
+      // The host closes the tasting on another screen just as the invitations are written.
+      const closing = await newTasting();
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${closing}/close`, HOST),
+        (filter) => JSON.stringify(filter).includes('$nin'));
+      expect(await api('POST', `/${closing}/invitations`, HOST, { userIds: members.slice(0, 30) })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(waylaid.used).toBe(true);
+      // A table with no room for them takes none of them.
+      const crowded = await newTasting();
+      await Tasting.updateOne({ _id: crowded }, {
+        $push: { tasters: { $each: Array.from({ length: LIMITS.tasters - 3 }, () => ({ _id: oid(), user: oid(), role: 'taster', state: 'joined', joinedAt: new Date() })) } },
+      });
+      expect(await api('POST', `/${crowded}/invitations`, HOST, { userIds: members.slice(0, 5) })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
+
+      // The whole day's budget is still to send.
+      const [large, small] = [await newTasting(), await newTasting()];
+      expect((await api('POST', `/${large}/invitations`, HOST, { userIds: members.slice(0, 59) })).body.invited).toBe(59);
+      expect((await api('POST', `/${small}/invitations`, HOST, { userIds: members.slice(58, 60) })).body).toMatchObject({
+        invited: 1, skipped: [{ id: members[59], reason: 'invites_spent' }],
+      });
+      expect(await api('POST', `/${small}/invitations`, HOST, { userIds: [members[59]] })).toMatchObject({ status: 429, body: { code: 'tasting_invites_spent' } });
     });
   });
 
@@ -188,6 +220,56 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       expect(await guestApi('POST', '/join', null, { code, name: 'Carla' })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
       expect(await api('POST', `/${id}/invitations`, HOST, { userIds: [String(CARL)] })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
       expect((await Tasting.findById(id).lean()).tasters).toHaveLength(LIMITS.tasters);
+    });
+
+    test('a member who declined holds no seat: a table of fifteen with forty-five declines still takes a guest, a member by the link and an invitation', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      const saidNo = Array.from({ length: 45 }, () => ({ _id: oid(), user: oid(), role: 'taster', state: 'declined', invitedAt: new Date() }));
+      await Tasting.updateOne({ _id: id }, { $push: { tasters: { $each: [...seats(14, false), ...saidNo] } } });
+      expect((await Tasting.findById(id).lean()).tasters).toHaveLength(LIMITS.tasters);
+
+      expect((await guestApi('POST', '/join', null, { code, name: 'Carla' })).status).toBe(201);
+      expect((await api('POST', '/join', ANNA, { code })).body.tasting.me.state).toBe('joined');
+      expect((await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] })).body).toMatchObject({ invited: 1, skipped: [] });
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters.filter((t) => t.state !== 'declined')).toHaveLength(18);
+      expect(stored.tasters.filter((t) => t.state === 'declined')).toHaveLength(45);
+    });
+
+    test('a member who declined comes back by the link only while a seat is free', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      await api('POST', `/${id}/respond`, BEN, { accept: false });
+      // The table fills up after Ben said no.
+      const others = seats(LIMITS.tasters - 1, false);
+      await Tasting.updateOne({ _id: id }, { $push: { tasters: { $each: others } } });
+      const bens = async () => (await Tasting.findById(id).lean()).tasters.find((t) => String(t.user) === String(BEN)).state;
+
+      expect(await api('POST', '/join', BEN, { code })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
+      expect(await bens()).toBe('declined');
+      // Somebody leaves: the seat is Ben's to take.
+      expect((await api('DELETE', `/${id}/tasters/${others[0]._id}`, HOST)).status).toBe(200);
+      expect((await api('POST', '/join', BEN, { code })).body.tasting.me.state).toBe('joined');
+      expect((await Tasting.findById(id).lean()).tasters.filter((t) => t.state !== 'declined')).toHaveLength(LIMITS.tasters);
+    });
+
+    test('the last seat goes to one of two who reach for it in the same moment, also when one of them takes it without a new row', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      await api('POST', `/${id}/respond`, BEN, { accept: false });
+      await Tasting.updateOne({ _id: id }, { $push: { tasters: { $each: seats(LIMITS.tasters - 2, false) } } });
+      // One seat is free. Ben, who had declined, comes back by the link after the guest was counted in and before the guest is written.
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', '/join', BEN, { code }));
+
+      expect(await guestApi('POST', '/join', null, { code, name: 'Carla' })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
+      expect(waylaid.used).toBe(true);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters.filter((t) => t.state !== 'declined')).toHaveLength(LIMITS.tasters);
+      expect(stored.tasters.filter((t) => !t.user)).toEqual([]);
+      expect(stored.tasters.find((t) => String(t.user) === String(BEN)).state).toBe('joined');
     });
   });
 
@@ -329,6 +411,31 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       expect(waylaid.used).toBe(true);
       const stored = await Tasting.findById(id).lean();
       expect(stored.tasters.map((t) => [String(t.user), t.state])).toEqual([[String(HOST), 'joined'], [String(CARL), 'invited']]);
+    });
+
+    test('a member who accepts their invitation in the same moment keeps that seat: the claim is refused and takes nothing away', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(CARL)] });
+      const { guestKey } = await joinGuest(code, 'Carl at the table');
+      await api('POST', `/${id}/start`, HOST);
+      await guestApi('PUT', `/${id}/entries/A`, guestKey, { score: 80 });
+      // On a laptop Carl accepts the invitation and scores, after the phone's claim read the tasting and before it writes.
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => {
+        await api('POST', `/${id}/respond`, CARL, { accept: true });
+        await api('PUT', `/${id}/entries/B`, CARL, { score: 91 });
+      }, (filter) => JSON.stringify(filter).includes('guestKeyHash'));
+
+      expect(await api('POST', `/${id}/claim`, CARL, { guestKey })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(waylaid.used).toBe(true);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters.map((t) => [t.user ? String(t.user) : t.guestName, t.state])).toEqual([
+        [String(HOST), 'joined'], [String(CARL), 'joined'], ['Carl at the table', 'joined'],
+      ]);
+      // Both seats keep what was scored from them.
+      const scoreOf = (row) => stored.entries.filter((e) => String(e.taster) === String(row._id)).map((e) => e.score);
+      expect(stored.tasters.slice(1).map(scoreOf)).toEqual([[91], [80]]);
+      expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(200);
     });
   });
 

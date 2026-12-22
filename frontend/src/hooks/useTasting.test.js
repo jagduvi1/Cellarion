@@ -95,6 +95,26 @@ describe('one loop', () => {
     expect(result.current.offline).toBe(false);
   });
 
+  test('an answer whose body never arrives is given up the same way: the page says so, and the loop goes on', async () => {
+    const apiFetch = vi.fn(async () => answer({ tasting: view }));
+    session = memberSession(apiFetch);
+    const { result } = setup();
+    await tick(0);
+    expect(result.current.tasting).not.toBeNull();
+    // The headers are in; the signal drops before the body.
+    apiFetch.mockImplementation(async () => ({ ...answer({}), json: () => new Promise(() => {}) }));
+    await tick(4000);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    await tick(14000);
+    expect(result.current.offline).toBe(false);
+    await tick(1100);
+    expect(result.current.offline).toBe(true);
+    apiFetch.mockImplementation(async () => answer({ unchanged: true, version: 5 }));
+    await tick(4000);
+    expect(apiFetch).toHaveBeenCalledTimes(3);
+    expect(result.current.offline).toBe(false);
+  });
+
   test('a first load that hangs ends in the ordinary error, to try again', async () => {
     const apiFetch = vi.fn(() => new Promise(() => {}));
     session = memberSession(apiFetch);

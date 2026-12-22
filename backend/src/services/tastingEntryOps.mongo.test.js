@@ -59,11 +59,11 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
   afterEach(suite.tidy);
   afterEach(clearTastings);
 
-  /** A cellar of `owner`'s that `editor` may change too; returns its id. */
+  /** A cellar of `owner`'s that `editor` may change too, under a name of its own; returns its id. */
   const sharedCellar = async (owner, editor) => {
     const _id = oid();
     await mongoose.connection.collection('cellars').insertOne({
-      _id, user: owner, name: 'Shared', members: [{ user: editor, role: 'editor' }], deletedAt: null,
+      _id, user: owner, name: `Shared ${_id}`, members: [{ user: editor, role: 'editor' }], deletedAt: null,
     });
     return _id;
   };
@@ -105,6 +105,22 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
       expect(stored.rating ?? null).toBeNull();
       // The host poured it and may change it: marking it as drunk is still theirs to answer.
       expect((await glassOf(id, HOST, 'A')).askDrunk).toBe(true);
+    });
+
+    test('a bottle the member owns but did not put in the flight is not rated by their yes', async () => {
+      // Anna's bottle, in a cellar of hers the host may see: the host is the one who put it in the flight.
+      const annasCellar = await sharedCellar(ANNA, HOST);
+      const bottle = await newBottle({ user: ANNA, cellar: annasCellar });
+      const id = await newTasting({ mode: 'open', wines: [{ bottleId: String(bottle) }] });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, ANNA, { score: 85 });
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+
+      const annas = await api('POST', `/${id}/notes`, ANNA, { save: true });
+      expect(annas.body).toMatchObject({ saved: true, bottlesRated: 0 });
+      expect(annas.body.journalEntries).toHaveLength(1);
+      expect((await Bottle.findById(bottle).lean()).rating ?? null).toBeNull();
     });
 
     test('a flight longer than a journal entry holds becomes two entries', async () => {
@@ -249,7 +265,7 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
 
   describe('a body that is not what it should be', () => {
     test('a value that cannot be turned into text is refused like any wrong value, for a member and for a guest', async () => {
-      const id = await newTasting({ mode: 'open', guessFields: ['grape', 'country', 'vintage', 'price'] });
+      const id = await newTasting({ mode: 'open', guessFields: ['grape', 'country', 'vintage', 'price'], currency: 'SEK' });
       const { guestKey } = await joinGuest(await openLink(id), 'Carla');
       await api('POST', `/${id}/start`, HOST);
       // JSON can carry an object whose toString is not a function: String() of it throws.

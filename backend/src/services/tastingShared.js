@@ -42,6 +42,7 @@ const REFUSE = {
   wineLocked: () => refuse(409, errorBody('tasting_wine_locked')),
   noWines: () => refuse(400, errorBody('tasting_no_wines')),
   helperNeeded: () => refuse(400, errorBody('tasting_helper_needed')),
+  currencyNeeded: () => refuse(400, errorBody('tasting_currency_needed')),
   full: () => refuse(409, errorBody('tasting_full')),
   winesFull: () => refuse(400, errorBody('tasting_wines_full', { max: LIMITS.wines })),
   tooManyOpen: () => refuse(400, errorBody('tasting_too_many_open', { max: LIMITS.openPerHost })),

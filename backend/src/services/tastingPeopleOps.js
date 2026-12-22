@@ -17,18 +17,17 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const User = require('../models/User');
-const AuditLog = require('../models/AuditLog');
 const { isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { notifyInvited } = require('./tastingNotify');
+const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const {
   REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
   tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, JOIN_CODE, displayNames,
 } = require('./tastingShared');
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
 
@@ -45,22 +44,22 @@ const findByJoinCode = (code) => (typeof code === 'string' && JOIN_CODE.test(cod
   ? Tasting.findOne({ joinCode: code, joinOpen: true, status: { $in: LINK_STAGES } }).lean()
   : null);
 
-// No taster row at this index yet: the cap holds against a concurrent join.
-const roomFor = (n) => ({ [`tasters.${LIMITS.tasters - n}`]: { $exists: false } });
+// A seat is a taster row that has not declined: joined, or invited and still
+// to answer. The row of a member who declined stays as the record of their
+// answer and takes no place at the table.
+const seatsIn = (tasting) => (tasting.tasters || []).filter((t) => t.state !== 'declined').length;
+// The Mongo clause for "`n` more seats fit", counted by the write itself, so
+// the cap holds against a join that lands in the same moment.
+const roomFor = (n) => ({
+  $expr: {
+    $lte: [
+      { $size: { $filter: { input: '$tasters', as: 'row', cond: { $ne: ['$$row.state', 'declined'] } } } },
+      LIMITS.tasters - n,
+    ],
+  },
+});
 // The Mongo clause for "this row is among the tasters, and has not declined".
 const stillIn = (tasterId) => ({ $elemMatch: { _id: tasterId, state: { $ne: 'declined' } } });
-
-/**
- * How many members this host has invited in the last 24 hours, over all their
- * tastings. Counted from the audit rows of those invitations, which a deleted
- * tasting leaves behind; a row is written just after its invitation, so two
- * sent in the same instant may each miss the other's.
- */
-async function invitedLately(userId, now) {
-  const rows = await AuditLog.find({ 'actor.userId': userId, action: 'tasting.invite', timestamp: { $gt: new Date(now - DAY_MS) } })
-    .select('detail.members').lean();
-  return rows.reduce((sum, row) => sum + (Number(row.detail && row.detail.members) || 0), 0);
-}
 
 /**
  * Invite members by id. Each gets a notification and can accept or decline;
@@ -68,6 +67,8 @@ async function invitedLately(userId, now) {
  * A member already in it, or one who declined, is skipped with the reason,
  * and so are those past what is left of the host's invitations for the day
  * (LIMITS.invitesPerDay, reason invites_spent); with none left it is refused.
+ * The day's budget is taken before the invitations are written
+ * (services/tastingInviteBudget) and given back when they do not land.
  * REST POST /api/tastings/:id/invitations and MCP update_tasting.
  * → { tasting, invited, skipped: [{ id, reason }] } | { error }
  */
@@ -93,18 +94,27 @@ async function inviteMembers({ req, via }, id, userIds) {
     else fresh.push(userId);
   }
   if (!fresh.length) return { tasting, invited: 0, skipped };
-  const left = LIMITS.invitesPerDay - await invitedLately(req.user.id, Date.now());
-  if (left <= 0) return REFUSE.invitesSpent();
-  for (const userId of fresh.splice(left)) skipped.push({ id: userId, reason: 'invites_spent' });
-  if (tasting.tasters.length + fresh.length > LIMITS.tasters) return REFUSE.full();
-
   const now = new Date();
-  const updated = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, status: { $ne: 'closed' }, 'tasters.user': { $nin: fresh.map(oid) }, ...roomFor(fresh.length) },
-    { $push: { tasters: { $each: fresh.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })) } }, $inc: { version: 1 } },
-    { new: true },
-  ).lean();
-  if (!updated) return REFUSE.changed();
+  const granted = await reserveInvitations(req.user.id, fresh.length, now);
+  if (!granted) return REFUSE.invitesSpent();
+  for (const userId of fresh.splice(granted.members)) skipped.push({ id: userId, reason: 'invites_spent' });
+
+  // From here on the budget holds these invitations: an ending that does
+  // not write them gives them back.
+  let updated = null;
+  const fits = seatsIn(tasting) + fresh.length <= LIMITS.tasters;
+  try {
+    if (fits) {
+      updated = await Tasting.findOneAndUpdate(
+        { _id: tasting._id, status: { $ne: 'closed' }, 'tasters.user': { $nin: fresh.map(oid) }, ...roomFor(fresh.length) },
+        { $push: { tasters: { $each: fresh.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })) } }, $inc: { version: 1 } },
+        { new: true },
+      ).lean();
+    }
+  } finally {
+    if (!updated) await releaseInvitations(req.user.id, granted.id);
+  }
+  if (!updated) return fits ? REFUSE.changed() : REFUSE.full();
   audit(req, 'tasting.invite', updated, auditDetail(via, { members: fresh.length }));
   notifyInvited(updated, fresh);
   return { tasting: updated, invited: fresh.length, skipped };
@@ -302,9 +312,11 @@ async function joinAsMember({ req, via }, code) {
   // this write must not let the old one in, for a seat that was waiting as
   // for a new one.
   const admitted = { _id: tasting._id, status: { $in: LINK_STAGES }, joinOpen: true, joinCode: tasting.joinCode };
+  // An invitation still to answer holds its seat already. A member who
+  // declined holds none, and takes one like a newcomer.
   const updated = row
     ? await Tasting.findOneAndUpdate(
-      { ...admitted, tasters: { $elemMatch: { _id: row._id, state: { $ne: 'joined' } } } },
+      { ...admitted, tasters: { $elemMatch: { _id: row._id, state: row.state } }, ...(row.state === 'declined' ? roomFor(1) : {}) },
       { $set: { 'tasters.$.state': 'joined', 'tasters.$.joinedAt': now }, $inc: { version: 1 } },
       { new: true },
     ).lean()
@@ -320,7 +332,8 @@ async function joinAsMember({ req, via }, code) {
     if (!again) return REFUSE.joinClosed();
     const seat = again.tasters.find(mine);
     if (seat && seat.state === 'joined') return { tasting: again };
-    return !seat && again.tasters.length >= LIMITS.tasters ? REFUSE.full() : REFUSE.changed();
+    const needsSeat = !seat || seat.state === 'declined';
+    return needsSeat && seatsIn(again) >= LIMITS.tasters ? REFUSE.full() : REFUSE.changed();
   }
   audit(req, 'tasting.join', updated, auditDetail(via, { by: 'link' }));
   return { tasting: updated };
@@ -352,13 +365,19 @@ async function joinAsGuest({ req }, code, rawName) {
     const tasting = await findByJoinCode(code);
     if (!tasting) return REFUSE.joinClosed();
     const guests = tasting.tasters.filter((t) => !t.user).length;
-    if (guests >= LIMITS.guests || tasting.tasters.length >= LIMITS.tasters) return REFUSE.full();
+    if (guests >= LIMITS.guests || seatsIn(tasting) >= LIMITS.tasters) return REFUSE.full();
     const guestKey = mintGuestKey();
     const tasterId = new mongoose.Types.ObjectId();
     const updated = await Tasting.findOneAndUpdate(
       // The code as the tasting holds it, not as it was sent: a link replaced
-      // between the read and this write must not let the old one in.
-      { _id: tasting._id, status: { $in: LINK_STAGES }, joinOpen: true, joinCode: tasting.joinCode, tasters: { $size: tasting.tasters.length } },
+      // between the read and this write must not let the old one in. The rows
+      // as they were read, for the guests' own cap and the name that was
+      // free; and a seat still free, which a member who had declined may have
+      // taken since without adding a row.
+      {
+        _id: tasting._id, status: { $in: LINK_STAGES }, joinOpen: true, joinCode: tasting.joinCode,
+        tasters: { $size: tasting.tasters.length }, ...roomFor(1),
+      },
       {
         $push: {
           tasters: {

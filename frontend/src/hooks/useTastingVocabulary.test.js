@@ -63,6 +63,20 @@ test('a request that hangs does not block it for good: it is given up, and the n
   expect(result.current).toEqual(VOCAB);
 });
 
+test('an answer whose body never arrives is given up too, and the next try gets the lists', async () => {
+  const apiFetch = vi.fn()
+    .mockImplementationOnce(async () => ({ ...answer({}), json: () => new Promise(() => {}) }))
+    .mockResolvedValue(answer(VOCAB));
+  const session = memberSession(apiFetch);
+  const { result } = setup(session);
+  await tick(14000);
+  expect(apiFetch).toHaveBeenCalledTimes(1);
+  expect(result.current).toBeNull();
+  await tick(1100 + 3000);
+  expect(apiFetch).toHaveBeenCalledTimes(2);
+  expect(result.current).toEqual(VOCAB);
+});
+
 test('it tries a few times, then waits for the connection to come back', async () => {
   const session = { vocabulary: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) };
   const { result } = setup(session);

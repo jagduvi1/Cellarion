@@ -197,11 +197,15 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   const save = (settings) => act(updateTasting(apiFetch, tasting.id, settings), settings);
   const helper = tasting.tasters.find((taster) => taster.role === 'helper' && taster.state === 'joined');
   const needsHelper = tasting.keyHolder !== 'host';
+  // The server starts no tasting that asks for the price before it has the currency a price is judged in.
+  const needsCurrency = tasting.guessFields.some((f) => f.field === 'price') && !tasting.currency;
   const blocked = tasting.counts.wines === 0
     ? t('tastings.setup.needWine', 'Add at least one wine first.')
     : needsHelper && !helper
       ? t('tastings.setup.needHelper', 'Choose a helper who has joined: they hold the key.')
-      : '';
+      : needsCurrency
+        ? t('tastings.setup.needCurrency', 'Say which currency the prices are in first: the price is one of the things guessed.')
+        : '';
 
   const startExplained = () => {
     if (tasting.mode === 'open') return t('tastings.setup.startOpen', 'Everyone in the tasting can start scoring.');
@@ -305,7 +309,9 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
         <ConfirmModal
           title={t('tastings.setup.start', 'Start the tasting')}
           message={startExplained()}
-          warning={t('tastings.setup.startWarning', 'The mode and the scale cannot change after this.')}
+          warning={tasting.guessFields.some((f) => f.field === 'price')
+            ? t('tastings.setup.startWarningPrice', 'The mode, the scale and the currency of the prices cannot change after this.')
+            : t('tastings.setup.startWarning', 'The mode and the scale cannot change after this.')}
           confirmLabel={t('tastings.setup.startYes', 'Start')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await act(startTasting(apiFetch, tasting.id)); setStarting(false); }}

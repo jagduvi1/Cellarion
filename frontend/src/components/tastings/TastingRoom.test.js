@@ -243,6 +243,27 @@ describe('nothing typed for one glass lands on another', () => {
     expect(session.saveEntry.mock.calls.filter(([, letter]) => letter === 'B')).toEqual([]);
   });
 
+  test('a year or a price half typed for one glass is not in the fields of the next, and is saved for neither', async () => {
+    vi.useFakeTimers();
+    view = tastingView({ guessFields: [{ field: 'vintage', points: 10 }, { field: 'price', points: 10 }], currency: 'SEK' });
+    session.load = vi.fn(serve);
+    session.vocabulary = vi.fn(async () => answer({ countries: [], regions: [], grapes: [] }));
+    renderRoom();
+    await tick(0);
+    expect(screen.getByText('Wine C')).toBeTruthy();
+    // Half a year and a number that is none: the fields keep them to themselves.
+    fireEvent.change(screen.getByLabelText('Vintage'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Price (SEK)'), { target: { value: '1.2.3' } });
+    expect(screen.getByLabelText('Vintage').value).toBe('20');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wine B, scored' }));
+    expect(screen.getByText('Wine B')).toBeTruthy();
+    expect(screen.getByLabelText('Vintage').value).toBe('');
+    expect(screen.getByLabelText('Price (SEK)').value).toBe('');
+    await tick(3000);
+    expect(session.saveEntry).not.toHaveBeenCalled();
+  });
+
   test('a wine taken out ahead of the taster\'s glass leaves them on their glass', async () => {
     vi.useFakeTimers();
     view = tastingView({ glasses: [...tastingView().glasses, { letter: 'D', flight: 1, revealed: false, wine: null, my: null }] });
@@ -371,6 +392,17 @@ describe('what a taster is told', () => {
     view = tastingView({ status: 'planned', glasses: null, me: { ...tastingView().me, state: 'invited' }, can: { ...tastingView().can, score: false, respond: true } });
     renderRoom();
     expect(await screen.findByText(/Your score and note for a wine are shown to everyone in the tasting when the host reveals it/)).toBeTruthy();
+  });
+
+  test('at the table, by the note, every taster is told the same: whoever came in without passing the lobby too', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    const note = screen.getByRole('textbox', { name: 'Your note' });
+    const told = screen.getByText('Your score and note for a wine are shown to everyone in the tasting when the host reveals it.');
+    expect(note.closest('.tasting-glass-entry').contains(told)).toBe(true);
+    // Nothing is left to say it about once the wine is revealed.
+    fireEvent.click(screen.getByRole('button', { name: 'Wine A, revealed' }));
+    expect(screen.queryByText(/are shown to everyone in the tasting/)).toBeNull();
   });
 
   test('while an edit is on its way the glass says saving, never that there is no connection', async () => {

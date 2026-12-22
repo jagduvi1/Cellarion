@@ -63,6 +63,22 @@ test('an emptied date is saved as no date', () => {
   expect(saved).toEqual([{ date: null }]);
 });
 
+test('where the price is guessed, the start waits for the currency the prices are in', () => {
+  const price = [{ field: 'price', points: 10 }];
+  const start = () => screen.getByRole('button', { name: 'Start the tasting' });
+  const first = renderSetup(plannedHostView({ guessFields: price, currency: null }));
+  expect(start().disabled).toBe(true);
+  expect(screen.getByText('Say which currency the prices are in first: the price is one of the things guessed.')).toBeTruthy();
+  first.unmount();
+
+  const second = renderSetup(plannedHostView({ guessFields: price, currency: 'SEK' }));
+  expect(start().disabled).toBe(false);
+  second.unmount();
+  // No price to guess: no currency is asked for.
+  renderSetup(plannedHostView({ guessFields: [{ field: 'grape', points: 10 }], currency: null }));
+  expect(start().disabled).toBe(false);
+});
+
 test('a year is written with four digits, so an early year does not blank the field', () => {
   const early = new Date(2026, 0, 15, 19, 0);
   early.setFullYear(2);

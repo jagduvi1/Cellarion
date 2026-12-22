@@ -345,6 +345,8 @@ async function createTasting({ req, via }, body = {}) {
   return { tasting: created.toObject(), skipped };
 }
 
+const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field === 'price');
+
 // The Mongo clause that matches a tasting whose guess fields are exactly
 // these: as many, and each with its points (a field is in the list once).
 const withGuessFields = (fields) => (fields.length
@@ -353,9 +355,11 @@ const withGuessFields = (fields) => (fields.length
 
 /**
  * Change a tasting's settings. The name, date, place, theme and reveal step
- * can change until it is closed; the mode, the key holder and the scales only
- * before it starts, since they decide what the tasters were told and how
- * they scored. REST PATCH /api/tastings/:id and MCP update_tasting.
+ * can change until it is closed; the mode, the key holder, the scales and
+ * what is guessed only before it starts, since they decide what the tasters
+ * were told and how they scored. Where the price is guessed the currency is
+ * one of those: a price is judged in it, so another one would judge the
+ * guesses anew. REST PATCH /api/tastings/:id and MCP update_tasting.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -371,10 +375,15 @@ async function updateTasting({ req, via }, id, body = {}) {
   if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify(storedGuessFields)) {
     structural.push('guessFields');
   }
+  // And so is the currency, where a price is guessed in it.
+  const currencyJudges = settings.currency !== undefined && asksForPrice(storedGuessFields);
+  if (currencyJudges && settings.currency !== (tasting.currency || null)) structural.push('currency');
   if (structural.length && tasting.status !== 'planned') return REFUSE.notPlanned();
   // The status the check above read: a start landing in between must not
   // let the mode change under tasters who already see letters.
   const guard = { _id: tasting._id, status: tasting.status };
+  // The currency that check compared with, where it decided anything.
+  if (currencyJudges) guard.currency = tasting.currency || null;
   // A setting checked against another one names that one as it was read: two
   // settings saved at once must not each pass against the other's old value
   // and land together as a pair that fits no mode.
@@ -583,8 +592,9 @@ async function arrangeWines({ req, via }, id, order) {
  * Start the tasting: every wine gets its letter and its bag number (its
  * place in the flight, from 1), and the tasters can score. A double-blind
  * tasting needs its helper first, since the helper is the one who gets the
- * key (or the card). REST POST /api/tastings/:id/start and MCP
- * update_tasting.
+ * key (or the card); one that asks for the price needs its currency first,
+ * since from here on that is what a price is guessed and judged in.
+ * REST POST /api/tastings/:id/start and MCP update_tasting.
  */
 async function startTasting({ req, via }, id) {
   const loaded = await loadForHost(req.user.id, id);
@@ -595,11 +605,12 @@ async function startTasting({ req, via }, id) {
   if (tasting.keyHolder !== 'host' && !tasting.tasters.some((t) => t.role === 'helper' && t.state === 'joined')) {
     return REFUSE.helperNeeded();
   }
+  if (asksForPrice(tasting.guessFields) && !tasting.currency) return REFUSE.currencyNeeded();
   const letters = dealLetters(tasting.wines, tasting.mode);
   const wines = tasting.wines.map((w, i) => ({ ...w, letter: letters.get(String(w._id)), bag: i + 1 }));
   const updated = await Tasting.findOneAndUpdate(
-    // The version read above: the letters were dealt for exactly this flight
-    // and this helper.
+    // The version read above: the letters were dealt for exactly this flight,
+    // this helper and these settings.
     { _id: tasting._id, status: 'planned', version: tasting.version },
     { $set: { wines, lettersDealt: wines.length, status: 'running', startedAt: new Date() }, $inc: { version: 1 } },
     { new: true },

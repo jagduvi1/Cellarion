@@ -79,6 +79,8 @@ test('a signed-in member joins with their account, and no guest is made', async 
   renderPage();
   expect(await screen.findByText('You are signed in as Anna.')).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
+  // Told before they join, like a guest: a tasting that is running takes them straight to the table.
+  expect(screen.getByText('Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Join the tasting' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1'));
   expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/join', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: CODE }) }));

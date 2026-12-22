@@ -7,6 +7,7 @@ import { tastingView, answer, memoryStorage, blockedStorage, deferred } from '..
 
 const { default: useTastingEntries } = await import('./useTastingEntries');
 const { readDrafts, writeDrafts } = await import('../utils/tastingStore');
+const { memberSession } = await import('../utils/tastingSession');
 
 let saveEntry;
 let onSaved;
@@ -375,6 +376,64 @@ test('flush answers when everything on its way has an answer, also what an earli
   });
   expect(done).toBe(true);
   expect(saveEntry).toHaveBeenCalledTimes(1);
+});
+
+describe('an answer that does not come whole', () => {
+  // The server's side of a saved entry, through the member's own fetch.
+  const storing = async (url, options) => {
+    const letter = url.split('/').pop();
+    return answer({ entry: { letter, note: '', guess: null, ...JSON.parse(options.body), scale: '100' }, version: 6 });
+  };
+
+  test('a body that never arrives is given up, and the sending goes on: that score and the next one both get there', async () => {
+    // The headers are in; the signal drops before the body.
+    const apiFetch = vi.fn().mockImplementationOnce(async () => ({ ...answer({}), json: () => new Promise(() => {}) })).mockImplementation(storing);
+    saveEntry = memberSession(apiFetch).saveEntry;
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 90 }); });
+    await tick(900);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect(result.current.stateOf('C')).toBe('saving');
+    await tick(15100);
+    expect(result.current.stateOf('C')).toBe('waiting');
+    expect(stored().C.score).toBe(90);
+
+    act(() => { result.current.edit('B', { score: 88 }); });
+    await tick(7000);
+    const sentTo = apiFetch.mock.calls.map(([url]) => url.split('/').pop());
+    expect(sentTo).toEqual(expect.arrayContaining(['B', 'C']));
+    expect(sentTo.filter((letter) => letter === 'C').length).toBeGreaterThanOrEqual(2);
+    expect(stored()).toEqual({});
+    expect(result.current.stateOf('B')).not.toBe('saving');
+  });
+
+  test('a body lost on the way is a send that did not get through: the score is kept and sent again', async () => {
+    const apiFetch = vi.fn()
+      .mockImplementationOnce(async () => ({ ...answer({}), json: async () => { throw new TypeError('network error'); } }))
+      .mockImplementation(storing);
+    saveEntry = memberSession(apiFetch).saveEntry;
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 90 }); });
+    await tick(900);
+    expect(result.current.stateOf('C')).toBe('waiting');
+    expect(onSaved).not.toHaveBeenCalled();
+    await tick(6000);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(onSaved).toHaveBeenCalledWith('C', expect.objectContaining({ score: 90 }));
+    expect(stored()).toEqual({});
+  });
+
+  test('an answer that is no JSON at all is read as an answer without a body, as a refusal with only a status is', async () => {
+    const apiFetch = vi.fn().mockImplementationOnce(async () => ({ ...answer({}, 429), json: async () => { throw new SyntaxError('Unexpected token <'); } })).mockImplementation(storing);
+    saveEntry = memberSession(apiFetch).saveEntry;
+    const { result } = setup();
+    act(() => { result.current.edit('C', { score: 90 }); });
+    await tick(900);
+    expect(result.current.refused).toEqual([]);
+    expect(stored().C.score).toBe(90);
+    await tick(6000);
+    expect(stored()).toEqual({});
+  });
 });
 
 test('on the way out the send is one the browser may finish after the page is gone', async () => {

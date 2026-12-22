@@ -502,6 +502,10 @@
   resize: vertical;
 }
 
+.tasting-glass-entry .tasting-note-shown {
+  margin: 0.35rem 0 0;
+}
+
 .tasting-save-state {
   display: flex;
   gap: 0.35rem;
@@ -1125,6 +1129,11 @@
 
 .tasting-facts .tasting-field {
   margin-bottom: 0.6rem;
+}
+
+/* A line that belongs to the field above it. */
+.tasting-facts .tasting-field-note {
+  margin: -0.3rem 0 0.6rem;
 }
 
 .tasting-pick {

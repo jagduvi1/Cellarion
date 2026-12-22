@@ -22,6 +22,7 @@ const SEND_AFTER_MS = 900;
 // Two values of an answer field are the same when the server would store them the same: text is stored trimmed.
 const asStored = (value) => (typeof value === 'string' ? value.trim() : value ?? null);
 const sameFact = (a, b) => JSON.stringify(asStored(a)) === JSON.stringify(asStored(b));
+const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
 
 /**
  * What one wine is, for the guessing: what the registry and the bottle gave
@@ -32,25 +33,36 @@ const sameFact = (a, b) => JSON.stringify(asStored(a)) === JSON.stringify(asStor
  * or at once when they leave a field: one request at a time, only the
  * fields that changed. While the host is in the form it shows what they
  * typed; once they have left it, it follows the tasting again.
+ *
+ * A price is judged in the tasting's currency, and the server takes one on
+ * record in another (a bottle bought in it) as no answer. So does this
+ * form: it says what is on record with its own currency, names the price as
+ * missing, and whatever the host then types is sent, the same number too,
+ * which puts it in the tasting's currency.
  */
 function WineAnswer({ tasting, row, asked, act, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // The answer as it is being edited here, or null when nothing is.
   const [draft, setDraft] = useState(null);
+  // The same, for a send that starts in the event that made the edit, before the page has drawn it.
+  const newest = useRef(null);
   const box = useRef(null);
   const timer = useRef(null);
   const sending = useRef(false);
   const again = useRef(false);
   // What the server took of this draft, until the tasting on screen says so itself.
   const taken = useRef({});
-  const now = useRef({});
-  now.current = { draft, answer: row.answer };
+  const elsewhere = (row.answer.price ?? null) !== null && !sameCurrency(row.answer.currency, tasting.currency);
+  // The answer as the tasting counts it.
+  const counted = elsewhere ? { ...row.answer, price: null } : row.answer;
+  const onRecord = useRef(counted);
+  onRecord.current = counted;
   useEffect(() => { taken.current = {}; }, [row.answer]);
+  const hold = (next) => { newest.current = next; setDraft(next); };
 
   // `staysIn`: the focus is moving to another field of this form.
   const send = async (staysIn = false) => {
-    clearTimeout(timer.current);
     if (sending.current) { again.current = true; return; }
     sending.current = true;
     let mine = null;
@@ -58,9 +70,11 @@ function WineAnswer({ tasting, row, asked, act, vocabulary }) {
     try {
       do {
         again.current = false;
-        mine = now.current.draft;
+        // What the timer was set for goes out now.
+        clearTimeout(timer.current);
+        mine = newest.current;
         if (!mine) break;
-        const has = { ...now.current.answer, ...taken.current };
+        const has = { ...onRecord.current, ...taken.current };
         const changed = Object.fromEntries(ANSWER_KEYS.filter((key) => !sameFact(mine[key], has[key])).map((key) => [key, mine[key]]));
         if (Object.keys(changed).length) {
           waited = true;
@@ -72,7 +86,7 @@ function WineAnswer({ tasting, row, asked, act, vocabulary }) {
     }
     // Nothing newer was typed and nobody is in the form: show the wine's own answer again.
     const typingHere = (box.current && box.current.contains(document.activeElement)) || (staysIn && !waited);
-    if (!typingHere) setDraft((held) => (held === mine ? null : held));
+    if (!typingHere && newest.current === mine) hold(null);
   };
   const sendNow = useRef(send);
   sendNow.current = send;
@@ -80,12 +94,17 @@ function WineAnswer({ tasting, row, asked, act, vocabulary }) {
   useEffect(() => () => { sendNow.current(); }, []);
 
   const edit = (next) => {
-    setDraft(next);
+    hold(next);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => { sendNow.current(); }, SEND_AFTER_MS);
   };
-  const shown = draft || row.answer;
+  const shown = draft || counted;
   const missing = asked.filter((field) => !hasAnswer(shown, field));
+  const amount = [row.answer.price, row.answer.currency].filter((part) => part !== null && part !== '').join(' ');
+  const priceNote = !elsewhere ? ''
+    : tasting.currency
+      ? t('tastings.guess.priceElsewhere', { amount, currency: tasting.currency, defaultValue: 'On record as {{amount}}, which is not counted: prices here are in {{currency}}. Enter the price in {{currency}}.' })
+      : t('tastings.guess.priceNoCurrency', { amount, defaultValue: 'On record as {{amount}}, which is not counted yet: say first which currency the prices are in.' });
   return (
     <details className="tasting-answer">
       <summary>
@@ -97,7 +116,7 @@ function WineAnswer({ tasting, row, asked, act, vocabulary }) {
         )}
       </summary>
       <div ref={box} onBlur={(e) => { sendNow.current(e.currentTarget.contains(e.relatedTarget)); }}>
-        <WineFacts fields={asked} value={shown} onChange={edit} vocabulary={vocabulary} currency={tasting.currency} maxGrapes={12} />
+        <WineFacts fields={asked} value={shown} onChange={edit} vocabulary={vocabulary} currency={tasting.currency} priceNote={priceNote} maxGrapes={12} />
       </div>
     </details>
   );
@@ -118,7 +137,8 @@ WineAnswer.propTypes = {
  * A wine comes from the host's cellar, from the registry, or is typed in.
  * `act(call)` runs a request and shows the tasting its answer carried. One
  * change to the flight is on its way at a time: until it is answered the
- * buttons that would cross it are off.
+ * buttons that would cross it are off, and a wine picked from the search
+ * meanwhile waits its turn and is added then.
  */
 export default function FlightEditor({ tasting, act, vocabulary }) {
   const { t } = useTranslation();
@@ -127,8 +147,9 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const [pickerKey, setPickerKey] = useState(0);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  // The same, for two taps that arrive before the page has drawn the first.
-  const onItsWay = useRef(false);
+  // The change on its way, or null: for two taps that arrive before the page
+  // has drawn the first, and for a pick that waits for its answer.
+  const onItsWay = useRef(null);
   const rows = tasting.flight || [];
   const planned = tasting.can.arrange;
   const canRemove = tasting.can.addWines && !(tasting.status === 'running' && tasting.keyHolder !== 'host');
@@ -140,20 +161,26 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
 
   // Run one change to the flight; a second one asked for meanwhile is not sent.
   // `request()` → the call's promise, started only when it may go.
-  const change = async (request) => {
-    if (onItsWay.current) return null;
-    onItsWay.current = true;
+  const change = (request) => {
+    if (onItsWay.current) return Promise.resolve(null);
     setBusy(true);
-    try {
-      return await act(request());
-    } finally {
-      onItsWay.current = false;
-      setBusy(false);
-    }
+    const answered = (async () => {
+      try {
+        return await act(request());
+      } finally {
+        onItsWay.current = null;
+        setBusy(false);
+      }
+    })();
+    onItsWay.current = answered;
+    return answered;
   };
 
-  const add = async (wine) => {
+  // `afterTheOneOnItsWay`: the search stays within reach while a change is on
+  // its way, so a wine picked from it then is added once that one is answered.
+  const add = async (wine, { afterTheOneOnItsWay = false } = {}) => {
     setNotice('');
+    if (afterTheOneOnItsWay) while (onItsWay.current) await onItsWay.current;
     const body = await change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: lastFlight }]));
     if (!body) return;
     if (body.skipped && body.skipped.length) {
@@ -169,8 +196,8 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   // A bottle or a registry wine is added the moment it is picked; typed text waits for the button.
   const onPick = (next) => {
     setPick(next);
-    if (next.bottle) add({ bottleId: next.bottle });
-    else if (next.wine) add({ wineId: next.wine });
+    if (next.bottle) add({ bottleId: next.bottle }, { afterTheOneOnItsWay: true });
+    else if (next.wine) add({ wineId: next.wine }, { afterTheOneOnItsWay: true });
   };
 
   const arrange = (next) => change(() => arrangeTastingWines(apiFetch, tasting.id, next.map((r) => ({ id: r.id, flight: r.flight }))));

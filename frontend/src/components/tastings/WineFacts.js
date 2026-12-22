@@ -156,7 +156,7 @@ const priceOf = (text) => {
   const number = Number(text.replace(',', '.'));
   return text === '' || !Number.isFinite(number) ? null : number;
 };
-function PriceField({ value, onChange }) {
+function PriceField({ value, onChange, describedBy }) {
   const [text, setText] = useState(priceText(value));
   const [shown, setShown] = useState(value);
   // The value changed from outside (another wine, the server's answer): show that.
@@ -169,6 +169,7 @@ function PriceField({ value, onChange }) {
       maxLength={9}
       value={text}
       autoComplete="off"
+      aria-describedby={describedBy}
       onChange={(e) => {
         const next = e.target.value.replace(/[^0-9.,]/g, '');
         setText(next);
@@ -179,7 +180,7 @@ function PriceField({ value, onChange }) {
     />
   );
 }
-PriceField.propTypes = { value: PropTypes.number, onChange: PropTypes.func.isRequired };
+PriceField.propTypes = { value: PropTypes.number, onChange: PropTypes.func.isRequired, describedBy: PropTypes.string };
 
 // The key a "which wine" guess names a row of the line-up by: a taster's row
 // has it as its id; the host's flight row, whose id is the wine's own, as `pick`.
@@ -194,10 +195,13 @@ const lineupKey = (row) => row.pick || row.id;
  * grapes: [{ id, name }], country, region, appellation, vintage, producer,
  * price }. `lineup` is the wines a glass can be matched to (semi-blind): the
  * tasting's `flight`, whose rows a guess names by their pick key.
+ * `priceNote` is a line shown under the price, for what the field alone
+ * cannot say (a price on record in another currency).
  */
-export default function WineFacts({ fields, value, onChange, vocabulary, lineup = [], currency, maxGrapes = 3 }) {
+export default function WineFacts({ fields, value, onChange, vocabulary, lineup = [], currency, priceNote = '', maxGrapes = 3 }) {
   const { t } = useTranslation();
   const locale = appLocale();
+  const priceNoteId = useId();
   const v = value || {};
   const set = (patch) => onChange({
     wine: v.wine ?? null, grapes: v.grapes || [], country: v.country ?? null, region: v.region ?? null,
@@ -301,10 +305,13 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
         </label>
       )}
       {fields.includes('price') && (
-        <label className="tasting-field">
-          <span>{currency ? `${label('price')} (${currency})` : label('price')}</span>
-          <PriceField value={v.price ?? null} onChange={(price) => set({ price })} />
-        </label>
+        <>
+          <label className="tasting-field">
+            <span>{currency ? `${label('price')} (${currency})` : label('price')}</span>
+            <PriceField value={v.price ?? null} onChange={(price) => set({ price })} describedBy={priceNote ? priceNoteId : undefined} />
+          </label>
+          {priceNote && <p className="help-text tasting-field-note" id={priceNoteId}>{priceNote}</p>}
+        </>
       )}
     </div>
   );
@@ -317,6 +324,7 @@ WineFacts.propTypes = {
   vocabulary: PropTypes.object,
   lineup: PropTypes.array,
   currency: PropTypes.string,
+  priceNote: PropTypes.string,
   maxGrapes: PropTypes.number,
 };
 

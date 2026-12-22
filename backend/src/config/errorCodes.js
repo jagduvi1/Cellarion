@@ -118,6 +118,7 @@ const ERROR_CODES = {
   tasting_wine_locked: 'In a double-blind tasting a wine cannot be taken out once the letters are dealt.',
   tasting_no_wines: 'Add at least one wine before you start.',
   tasting_helper_needed: 'Choose a helper first: in a double-blind tasting someone other than the host holds the key.',
+  tasting_currency_needed: 'Say which currency the prices are in before you start: the price is one of the things guessed.',
   tasting_full: 'This tasting is full.',
   tasting_wines_full: 'A tasting holds at most {{max}} wines.',
   tasting_too_many_open: 'You have {{max}} tastings that are not closed yet. Close or delete one first.',

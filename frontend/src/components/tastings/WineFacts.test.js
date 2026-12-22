@@ -171,6 +171,21 @@ describe('the price field takes decimals as they are typed', () => {
   });
 });
 
+describe('what the price field alone cannot say', () => {
+  test('a line under the price is read with the field, and is no part of its name', () => {
+    render(<WineFacts fields={['price']} value={null} onChange={() => {}} vocabulary={VOCAB} currency="SEK" priceNote="On record as 300 EUR." />);
+    const field = screen.getByLabelText('Price (SEK)');
+    const note = screen.getByText('On record as 300 EUR.');
+    expect(field.getAttribute('aria-describedby')).toBe(note.id);
+    expect(note.id).toBeTruthy();
+  });
+
+  test('without such a line the field describes itself by nothing', () => {
+    render(<WineFacts fields={['price']} value={null} onChange={() => {}} vocabulary={VOCAB} currency="SEK" />);
+    expect(screen.getByLabelText('Price (SEK)').hasAttribute('aria-describedby')).toBe(false);
+  });
+});
+
 describe('the suggestions can be reached and chosen with the keyboard', () => {
   const field = () => pickField('Grape');
   const active = () => document.getElementById(field().getAttribute('aria-activedescendant'));

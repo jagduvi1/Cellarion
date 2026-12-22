@@ -189,7 +189,7 @@ const settingsShape = {
   own_scale: z.boolean().optional().describe('true lets each taster score on the scale they are used to; the tally converts to the tasting scale'),
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, each with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
-  currency: z.string().length(3).nullable().optional().describe('The currency a price is guessed and judged in (EUR, SEK …). A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers)'),
+  currency: z.string().length(3).nullable().optional().describe('The currency a price is guessed and judged in (EUR, SEK …). Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers)'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect'),
 };
 const settingsFrom = (args) => {
@@ -351,17 +351,20 @@ registerTool({
   description:
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines; the '
     + 'wines\' answers; a new flight order; invite members by username; remove tasters; choose the helper; the join link; start; close; delete. '
-    + 'A step that fails stops the call, and its message lists what was applied before it. The name, date, place, theme, currency and reveal '
-    + 'step can change until the tasting is closed; the mode, the key holder, the scales, what is guessed, the flight order and the helper only '
-    + 'before the start. A wine can be taken out before the start; while the tasting runs only one that is not revealed and that nobody has '
-    + 'scored, and none at all in a double_blind tasting; taking out the last hidden wine reveals the tasting. A wine added while it runs gets '
-    + 'the next letter. start:true deals each wine one letter and lets the tasters score (a double_blind tasting needs its helper to have joined '
-    + 'first). join_link "open" gives a link (join_link.url) for the USER to pass on — members join with it, people without an account join as '
-    + 'guests with a name, and it lets people in only while the tasting is planned or running; never post the link anywhere yourself. close:true '
+    + 'A step that fails stops the call, and its message lists what was applied before it. The name, date, place, theme and reveal step can '
+    + 'change until the tasting is closed; the mode, the key holder, the scales, what is guessed, the flight order, the helper and, where the '
+    + 'price is guessed, the currency only before the start (where no price is guessed the currency can change until the tasting is closed). A '
+    + 'wine can be taken out before the start; while the tasting runs only one that is not revealed and that nobody has scored, and none at '
+    + 'all in a double_blind tasting; taking out the last hidden wine reveals the tasting. A wine added while it runs gets the next letter. '
+    + 'start:true deals each wine one letter and lets the tasters score (a double_blind tasting needs its helper to have joined first, and one '
+    + 'that asks for the price needs its currency). join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
+    + 'it, people without an account join as guests with a name, and it lets people in only while the tasting is planned or running; never post '
+    + 'the link anywhere yourself. close:true '
     + `ends it for good (every wine is revealed, the figures are frozen, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
     + 'removes it with everything in it. Four changes cannot be undone and need confirm:true, sent only after the user said yes to exactly '
-    + 'that: start (it fixes the mode, the key holder, the scales and what is guessed, and deals the letters; there is no way back to planned), '
-    + 'remove_taster_ids (their scores and notes go with them), close and delete. Without it nothing of the call is applied.',
+    + 'that: start (it fixes the mode, the key holder, the scales, what is guessed and the currency of a price guess, and deals the letters; '
+    + 'there is no way back to planned), remove_taster_ids (their scores and notes go with them), close and delete. Without it nothing of '
+    + 'the call is applied.',
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },

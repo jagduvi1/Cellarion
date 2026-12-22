@@ -188,10 +188,16 @@ const tastingSchema = new mongoose.Schema({
     default: [],
     validate: { validator: (v) => !v || v.length <= LIMITS.wines, message: `A tasting holds at most ${LIMITS.wines} wines` },
   },
+  // A seat is a row that has not declined. The row of a member who declined
+  // stays, so they are not invited a second time, and takes no seat
+  // (services/tastingPeopleOps counts the seats in its guarded writes).
   tasters: {
     type: [tasterSchema],
     default: [],
-    validate: { validator: (v) => !v || v.length <= LIMITS.tasters, message: `A tasting holds at most ${LIMITS.tasters} tasters` },
+    validate: {
+      validator: (v) => !v || v.filter((t) => t.state !== 'declined').length <= LIMITS.tasters,
+      message: `A tasting holds at most ${LIMITS.tasters} tasters`,
+    },
   },
   entries: { type: [entrySchema], default: [] },
 }, { timestamps: true });

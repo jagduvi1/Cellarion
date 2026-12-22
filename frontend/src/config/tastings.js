@@ -64,6 +64,14 @@ export function keyHolderText(t, keyHolder) {
       };
 }
 
+/**
+ * What every taster is told before they write: a score and a note are read
+ * by the whole table once the host reveals the wine. Said where a taster
+ * comes in without passing the lobby or the guest's form: on a member's join
+ * card, and by the note at the table.
+ */
+export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'Your score and note for a wine are shown to everyone in the tasting when the host reveals it.');
+
 export function guessFieldText(t, field) {
   switch (field) {
     case 'wine': return t('tastings.guess.wine', 'Which wine');

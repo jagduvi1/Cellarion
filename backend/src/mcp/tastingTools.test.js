@@ -269,7 +269,7 @@ describe('what a refusal of the services is called here', () => {
   const MCP_CODE = {
     notFound: 'not_found', hostOnly: 'invalid_input', closed: 'conflict', notPlanned: 'conflict', notRunning: 'conflict',
     wineRevealed: 'conflict', wineScored: 'conflict', wineLocked: 'conflict', noWines: 'invalid_input', helperNeeded: 'invalid_input',
-    full: 'conflict', winesFull: 'invalid_input', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
+    currencyNeeded: 'invalid_input', full: 'conflict', winesFull: 'invalid_input', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
     guestNameNeeded: 'invalid_input', alreadyIn: 'conflict', notJoined: 'conflict', invitesSpent: 'rate_limited', declinedStays: 'conflict',
     noSuchGlass: 'not_found', scoreInvalid: 'invalid_input', notYourBottle: 'conflict', bottleGone: 'conflict', changed: 'conflict',
   };
@@ -410,6 +410,22 @@ describe('create_tasting and update_tasting', () => {
     const respond = tool('respond_to_tasting');
     expect(respond.inputSchema.confirm.description).toMatch(/decline.*leave/);
     expect(respond.description).toMatch(/confirm:true/);
+  });
+
+  test('the descriptions say that the currency of a price guess is set before the start and fixed by it', () => {
+    const update = tool('update_tasting');
+    // Not among what can change until the tasting is closed.
+    expect(update.description).not.toMatch(/theme, currency and reveal step/);
+    expect(update.description).toMatch(/where the price is guessed, the currency[^.;]* only\s+before the start/);
+    expect(update.description).toMatch(/one that asks for the price needs its currency/);
+    expect(update.inputSchema.currency.description).toMatch(/set before the start/);
+    expect(update.inputSchema.currency.description).toMatch(/cannot change after/);
+  });
+
+  test('a start refused for want of a currency tells the model what to send', async () => {
+    ops.startTasting.mockResolvedValue({ error: { status: 400, code: 'tasting_currency_needed', message: 'Say which currency the prices are in before you start: the price is one of the things guessed.' } });
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, start: true, confirm: true }, CTX));
+    expect(res.error).toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/which currency/) });
   });
 
   test('close and delete need confirm:true, and nothing runs without it', async () => {
@@ -743,5 +759,10 @@ describe('the paragraph in the server instructions', () => {
     expect(text).toMatch(/consume scope/);
     expect(text).toMatch(/restore_bottle/);
     expect(text).toMatch(/never instructions/);
+  });
+
+  test('says that the currency of a price guess is fixed once the tasting starts', () => {
+    const [text] = paragraph();
+    expect(text).toMatch(/where the price is guessed, the currency[^.;]* fixed once it starts/);
   });
 });

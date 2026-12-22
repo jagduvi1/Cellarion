@@ -13,7 +13,9 @@ import {
 //
 // Every request made here is given up after GIVE_UP_MS. At a table the
 // signal is often one bar: a request that hangs must end, so the loops that
-// wait for it (the poll, the sending of entries) go on.
+// wait for it (the poll, the sending of entries) go on. The time runs until
+// the whole answer is in, not until its headers are: a body that stalls
+// half-way would hold those loops just the same.
 
 export const GIVE_UP_MS = 15000;
 
@@ -47,18 +49,38 @@ export function givenUpInTime(run, outer) {
   });
 }
 
+/**
+ * One request with its answer read, all of it inside the time a request is
+ * given. `send(signal)` → the request's promise.
+ * → what the hooks read of a Response: { ok, status, headers, json() }, the
+ *   body already in hand. A body that is no JSON (a proxy's error page) reads
+ *   as null, so the status still says what happened; a body that could not be
+ *   read (the connection went half-way) fails the request like one that never
+ *   answered.
+ */
+function answered(send, outer) {
+  return givenUpInTime(async (signal) => {
+    const res = await send(signal);
+    const body = await res.json().catch((err) => {
+      if (err instanceof SyntaxError) return null;
+      throw err;
+    });
+    return { ok: res.ok, status: res.status, headers: res.headers, json: async () => body };
+  }, outer);
+}
+
 export const memberSession = (apiFetch) => ({
   guest: false,
-  load: (id, { version, signal } = {}) => givenUpInTime((s) => getTasting(apiFetch, id, { version, signal: s }), signal),
-  saveEntry: (id, letter, fields, options = {}) => givenUpInTime((s) => saveTastingEntry(apiFetch, id, letter, fields, { ...options, signal: s })),
-  leave: (id) => givenUpInTime((s) => leaveTasting(apiFetch, id, { signal: s })),
-  vocabulary: () => givenUpInTime((s) => getTastingVocabulary(apiFetch, { signal: s })),
+  load: (id, { version, signal } = {}) => answered((s) => getTasting(apiFetch, id, { version, signal: s }), signal),
+  saveEntry: (id, letter, fields, options = {}) => answered((s) => saveTastingEntry(apiFetch, id, letter, fields, { ...options, signal: s })),
+  leave: (id) => answered((s) => leaveTasting(apiFetch, id, { signal: s })),
+  vocabulary: () => answered((s) => getTastingVocabulary(apiFetch, { signal: s })),
 });
 
 export const guestSession = (guestKey) => ({
   guest: true,
-  load: (id, { version, signal } = {}) => givenUpInTime((s) => getGuestTasting(guestKey, id, { version, signal: s }), signal),
-  saveEntry: (id, letter, fields, options = {}) => givenUpInTime((s) => saveGuestEntry(guestKey, id, letter, fields, { ...options, signal: s })),
-  leave: (id) => givenUpInTime((s) => leaveTastingAsGuest(guestKey, id, { signal: s })),
-  vocabulary: (id) => givenUpInTime((s) => getGuestVocabulary(guestKey, id, { signal: s })),
+  load: (id, { version, signal } = {}) => answered((s) => getGuestTasting(guestKey, id, { version, signal: s }), signal),
+  saveEntry: (id, letter, fields, options = {}) => answered((s) => saveGuestEntry(guestKey, id, letter, fields, { ...options, signal: s })),
+  leave: (id) => answered((s) => leaveTastingAsGuest(guestKey, id, { signal: s })),
+  vocabulary: (id) => answered((s) => getGuestVocabulary(guestKey, id, { signal: s })),
 });

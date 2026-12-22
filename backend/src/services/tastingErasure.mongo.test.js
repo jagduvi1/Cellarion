@@ -1,6 +1,7 @@
 /**
  * Erasing the account of a member who hosts tastings
- * (services/tastingErasure.eraseMemberFromTastings) against a REAL MongoDB.
+ * (services/tastingErasure.eraseMemberFromTastings, and the count of their
+ * invitations in services/userData/community.js) against a REAL MongoDB.
  *
  * WHY THIS TEST EXISTS:
  * A tasting belongs to a group, and its host's erasure must leave the others
@@ -43,7 +44,7 @@ if (!suite.uri) console.warn('services/tastingErasure.mongo.test.js skipped: set
 
 describeWithMongo('erasing a host (real MongoDB)', () => {
   const {
-    oid, api, guestApi, ANNA, BEN, CHABLIS, newBottle, joinGuest, beforeNextWrite, clearTastings,
+    oid, api, guestApi, ANNA, BEN, CARL, CHABLIS, newBottle, joinGuest, beforeNextWrite, clearTastings,
   } = suite;
 
   let Tasting; let eraseMemberFromTastings;
@@ -152,5 +153,26 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 0, deleted: 1 });
     expect(waylaid.used).toBe(true);
     expect(await Tasting.findById(id).lean()).toBeNull();
+  });
+
+  test('the count of a host\'s invitations is in their export, without a name, and goes with the account', async () => {
+    const { REGISTRY } = require('./userDataRegistry');
+    const { TastingInviteBudget } = suite.models;
+    const entry = REGISTRY.find((e) => e.model === TastingInviteBudget);
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving);
+    await api('POST', `/${id}/invitations`, leaving.user, { userIds: [String(CARL)] });
+    // Somebody else's count is not theirs.
+    const annas = (await api('POST', '', ANNA, { name: 'Anna\'s own' })).body.tasting.id;
+    await api('POST', `/${annas}/invitations`, ANNA, { userIds: [String(CARL), String(BEN)] });
+
+    const ctx = { userId: leaving.user, truncated: {} };
+    const exported = await entry.exportFragment(ctx);
+    expect(exported).toEqual({ tastingInvitationsSent: [{ at: expect.any(Date), members: 1 }] });
+    expect(ctx.truncated).toEqual({});
+
+    await entry.purge(ctx);
+    expect(await TastingInviteBudget.countDocuments({ user: leaving.user })).toBe(0);
+    expect((await TastingInviteBudget.findOne({ user: ANNA }).lean()).batches.map((batch) => batch.members)).toEqual([2]);
   });
 });

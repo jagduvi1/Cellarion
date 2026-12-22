@@ -1,6 +1,6 @@
 // User-data registry entries: what a member wrote or did among other members.
 // The forum, reviews and votes, follows and recommendations, the journal,
-// restock alerts and notifications.
+// tastings, restock alerts and notifications.
 // One part of the REGISTRY of services/userDataRegistry.js, which documents the
 // entry shape and runs the entries in order.
 
@@ -20,6 +20,7 @@ const RestockAlert = require('../../models/RestockAlert');
 const Review = require('../../models/Review');
 const ReviewVote = require('../../models/ReviewVote');
 const Tasting = require('../../models/Tasting');
+const TastingInviteBudget = require('../../models/TastingInviteBudget');
 const { eraseMemberFromTastings, tastingExportRow } = require('../tastingErasure');
 const searchService = require('../search');
 const { EXPORT_MAX, markTrunc } = require('./shared');
@@ -266,6 +267,17 @@ module.exports = [
     exportFragment: async (ctx) => ({
       tastings: markTrunc(ctx, 'tastings', await Tasting.find({ 'tasters.user': ctx.userId }).limit(EXPORT_MAX).lean())
         .map((tasting) => tastingExportRow(tasting, ctx.userId)),
+    }),
+  },
+  {
+    // What a host's invitations of the last day are counted from
+    // (services/tastingInviteBudget): when each batch went out and to how
+    // many, no names. It deletes itself a day after it was last asked.
+    model: TastingInviteBudget, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => TastingInviteBudget.deleteMany({ user: ctx.userId }),
+    exportFragment: async (ctx) => ({
+      tastingInvitationsSent: markTrunc(ctx, 'tastingInvitationsSent', await TastingInviteBudget.find({ user: ctx.userId }).limit(EXPORT_MAX).lean())
+        .flatMap((budget) => (budget.batches || []).map((batch) => ({ at: batch.at, members: batch.members }))),
     }),
   },
   {

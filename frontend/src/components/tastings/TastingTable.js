@@ -6,7 +6,7 @@ import Icon from '../Icon';
 import ScoreInput, { scoreText } from './ScoreInput';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { LIMITS, SCALES, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -14,7 +14,9 @@ const SWIPE_PX = 60;
  * At the table: one glass at a time, by its letter. The taster scores it,
  * writes a line if they want, and swipes on. What they enter is kept on the
  * phone first (hooks/useTastingEntries), so the page never waits for the
- * network. A revealed glass shows its wine and is locked.
+ * network. A revealed glass shows its wine and is locked. By the note it
+ * says that scores and notes are shown to the whole table at the reveal: a
+ * taster who joined a running tasting has seen no lobby that told them.
  *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
@@ -133,8 +135,10 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
               placeholder={t('tastings.table.notePlaceholder', 'A line about this wine (optional)')}
               onChange={(e) => entries.edit(glass.letter, { note: e.target.value })}
               onBlur={() => entries.flush()}
+              aria-describedby="tasting-note-shown"
             />
           </label>
+          <p className="help-text tasting-note-shown" id="tasting-note-shown">{shownAtRevealText(t)}</p>
           {asked.length > 0 && (
             <fieldset className="tasting-guess">
               <legend>{t('tastings.guess.yours', 'Your guess')}</legend>

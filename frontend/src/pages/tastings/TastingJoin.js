@@ -7,7 +7,7 @@ import { getTastingInvite, joinTasting, joinTastingAsGuest } from '../../api/tas
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
 import { readGuestKey, readJoinedTasting, writeGuestKey, writeJoinedTasting } from '../../utils/tastingStore';
-import { LIMITS } from '../../config/tastings';
+import { LIMITS, shownAtRevealText } from '../../config/tastings';
 import './Tastings.css';
 
 /**
@@ -18,7 +18,8 @@ import './Tastings.css';
  * A guest is a person whose data we hold, so the page says before they join
  * what is stored and for how long, and that what they score and note is
  * shown to the whole table at the reveal, with the Privacy Policy one tap
- * away.
+ * away. A member is told the same about their score and note: joining a
+ * tasting that is running takes them straight to the table.
  */
 export default function TastingJoin() {
   const { t } = useTranslation();
@@ -100,6 +101,7 @@ export default function TastingJoin() {
             <div className="tasting-card">
               <p>{t('tastings.join.asMember', { name: user.displayName || user.username, defaultValue: 'You are signed in as {{name}}.' })}</p>
               <button type="button" className="btn btn-primary tasting-wide-btn" onClick={joinAsMember} disabled={joining}>{t('tastings.join.join', 'Join the tasting')}</button>
+              <p className="help-text">{shownAtRevealText(t)}</p>
             </div>
           ) : (
             <>
