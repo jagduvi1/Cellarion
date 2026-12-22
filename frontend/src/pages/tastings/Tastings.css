@@ -1126,6 +1126,10 @@
   position: relative;
 }
 
+.tasting-pick .input {
+  width: 100%;
+}
+
 .tasting-pick-found {
   position: absolute;
   z-index: 5;
