@@ -613,7 +613,9 @@ async function getCellarLights(_ctx, userId, cellarId) {
  * place scene count `notShown` by place and name no bottle), `superseded`
  * says a newer request for the same layer came first and this one is not
  * shown; a place scene adds notShownPlaces: [{ rack, position, reason }],
- * every place of its moves that did not light — and for off { off: [layers] }.
+ * every place of its moves that did not light, and when none of its places
+ * has a light it leaves the layer showing what it showed — and for off
+ * { off: [layers] }.
  */
 async function setScene(_ctx, userId, cellarId, body) {
   const { spec, problems } = parseScene(body);
@@ -656,6 +658,15 @@ async function setScene(_ctx, userId, cellarId, body) {
     ...(result.notShownPlaces ? { notShownPlaces: result.notShownPlaces } : {}),
   };
   if (state.seq[layer] !== seq) return { ...answer, superseded: true };
+
+  // Places none of which has a light (a rack of another cellar, a rack with
+  // no lights, a place with no LED) send nothing to any controller: taking
+  // the layer for them would only put out what it shows, such as a bottle
+  // someone is looking for. The answer says nothing lit, and the layer stays.
+  if (spec.scene === 'place' && result.frames.size === 0) {
+    forgetIfIdle(key);
+    return answer;
+  }
 
   if (before) clearTimeout(before.timer);
   state[layer] = scene;

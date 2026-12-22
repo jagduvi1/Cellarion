@@ -7,9 +7,14 @@
 // (3 minutes for found bottles and for places, 5 for a colour view or a
 // zone), undo_last has nothing to undo, and turn_off_lights ends it early. Any
 // member of a cellar may light it, as in the app.
+//
+// Lighting is not a cellar change, so the tools that light count on a budget
+// of their own (mcp/lightBudget) and not on the write budget: `selfBudgeted`
+// keeps mcp/server.js from charging a write slot for each call.
 const { z } = require('zod');
 const { registerTool } = require('../registry');
 const { ok, fail, objectId, MSG_CELLAR_NOT_FOUND } = require('../toolUtil');
+const { takeLightSlot } = require('../lightBudget');
 const {
   LENSES, MAX_MOVES, MAX_PAIRED_MOVES, MOVE_HUE_NAMES, UNPAIRED_MOVE_NAME,
 } = require('../../config/lightPalette');
@@ -26,6 +31,10 @@ const failFrom = (error) => (error.status === 404
   ? fail('not_found', MSG_CELLAR_NOT_FOUND)
   : fail(CODE[error.status] || 'error', [error.message, ...(error.problems || [])].join(': ')));
 const via = (ctx) => ({ req: ctx.req, via: 'mcp' });
+// The refusal of a call past the lights budget, or null while there is room.
+const overLightBudget = (ctx) => (takeLightSlot(ctx.user.id)
+  ? null
+  : fail('rate_limited', 'The lights were asked too often in a short time: wait a few minutes. Changes to the cellar still work.'));
 
 const COLOR_BY = 'The rack view\'s "Color by": type = wine type, maturity = drink window (violet not ready, blue early, ' +
   'green peak, amber late, red declining, dim white no data), age = bottle age, rating = the user\'s rating';
@@ -46,7 +55,8 @@ const sceneOut = (r) => ({
   scene: r.scene,
   color_by: r.lens || null,
   seconds_left: r.secondsLeft,
-  lit: r.lit,
+  // A request a newer one overtook lit nothing, whatever it worked out.
+  lit: r.superseded ? 0 : r.lit,
   not_shown: r.notShown,
   ...(r.zone ? { zone: r.zone } : {}),
   ...(r.superseded ? { superseded: true } : {}),
@@ -97,12 +107,15 @@ registerTool({
     'the colour view). The answer lists the bottles lit and every bottle not lit with its reason: tell the user what lit. ' +
     REASONS,
   scope: 'write',
+  selfBudgeted: true,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     bottle_ids: z.array(objectId).min(1).max(BOTTLES_MAX),
     color_by: z.enum(LENSES).optional().describe(`${COLOR_BY}. Leave out to make the bottles pulse.`),
   },
   handler: async (args, ctx) => {
+    const refused = overLightBudget(ctx);
+    if (refused) return refused;
     const res = await scenes().lightBottles(via(ctx), ctx.user.id, args.bottle_ids, { lens: args.color_by || null });
     if (res.error) return failFrom(res.error);
     const notLit = new Map(res.notShownBottles.map((b) => [b.id, b.reason]));
@@ -133,6 +146,7 @@ registerTool({
     'regard to case; one the rack does not have is refused, naming its zones). The answer counts what lit and ' +
     'what could not, by reason.',
   scope: 'write',
+  selfBudgeted: true,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     cellar_id: objectId.describe('From list_cellars'),
@@ -141,6 +155,8 @@ registerTool({
     zone: z.string().min(1).max(40).optional().describe('The zone\'s name, as list_racks gives it'),
   },
   handler: async (args, ctx) => {
+    const refused = overLightBudget(ctx);
+    if (refused) return refused;
     const zone = args.rack_id !== undefined || args.zone !== undefined;
     if (zone === (args.color_by !== undefined) || (zone && !(args.rack_id && args.zone))) {
       return fail('invalid_input', 'Give color_by, or rack_id and zone (not both).');
@@ -175,10 +191,12 @@ registerTool({
     `from outside the rack (at most ${MAX_MOVES} moves a call in all). 3 minutes, on the highlight layer: it replaces ` +
     'found bottles or places lit before, so light a longer list a few moves at a time, the next when the user says they ' +
     'are done. A place may be named once in a call (it is one LED, one colour): when one bottle goes to the place ' +
-    'another leaves, light those moves one after another. A place lights whether a bottle lies in it or not. The ' +
+    'another leaves, light those moves one after another. A place lights whether a bottle lies in it or not; a ' +
+    'call none of whose places has a light changes nothing on the lights. The ' +
     'answer gives each move with its colour and whether each end lit, with the reason when not: tell the user which ' +
     `colour is which bottle, and only what lit. ${PLACE_REASONS}`,
   scope: 'write',
+  selfBudgeted: true,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     cellar_id: objectId.describe('From list_cellars: the cellar of the racks'),
@@ -188,6 +206,8 @@ registerTool({
     })).min(1).max(MAX_MOVES),
   },
   handler: async (args, ctx) => {
+    const refused = overLightBudget(ctx);
+    if (refused) return refused;
     const moves = args.moves.map((m) => ({ ...(m.from ? { from: toSpot(m.from) } : {}), to: toSpot(m.to) }));
     const res = await scenes().setScene(via(ctx), ctx.user.id, args.cellar_id, { scene: 'place', moves });
     if (res.error) return failFrom(res.error);
@@ -222,12 +242,15 @@ registerTool({
     'leave it out to end both. ' +
     'Ends it for everyone looking at the cellar, also what the app lit.',
   scope: 'write',
+  selfBudgeted: true,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     cellar_id: objectId.describe('From list_cellars'),
     layer: z.enum(['highlight', 'base']).optional(),
   },
   handler: async (args, ctx) => {
+    const refused = overLightBudget(ctx);
+    if (refused) return refused;
     const body = args.layer ? { scene: 'off', layer: args.layer } : { scene: 'off' };
     const res = await scenes().setScene(via(ctx), ctx.user.id, args.cellar_id, body);
     if (res.error) return failFrom(res.error);

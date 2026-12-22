@@ -359,6 +359,26 @@ describe('places, not bottles (place)', () => {
     expect(stale.notShownPlaces).toEqual([{ rack: RACK_A, position: 2, reason: 'map_stale' }]);
   });
 
+  test('places none of which has a light leave what the layer shows: a found bottle keeps pulsing', async () => {
+    await setScene(OWNER, { scene: 'locate', bottles: [B(1)] });
+    const found = lightBus.getFrame(LC1).layers;
+    expect(found).toEqual([{ color: 'FFFFFF', effect: 'pulse', level: 100, leds: [[0, 125, 1]] }]);
+
+    const result = await setScene(OWNER, place(move(spot(id(999), 1), spot(RACK_B, 2)), move(null, spot(RACK_A, 99))));
+    expect(result).toMatchObject({ layer: 'highlight', scene: 'place', lit: 0, notShown: { rack_without_lights: 2, place_without_light: 1 } });
+    expect(result.notShownPlaces).toHaveLength(3);
+    expect(result.superseded).toBeUndefined();
+    // The bottle is still lit, and the layer still says so.
+    expect(lightBus.getFrame(LC1).layers).toEqual(found);
+    expect((await ops.getCellarLights({}, OWNER, CELLAR)).scene.highlight).toMatchObject({ scene: 'locate', bottles: [B(1)] });
+  });
+
+  test('places none of which has a light, with nothing lit before, leave no scene behind', async () => {
+    const result = await setScene(OWNER, place(move(null, spot(id(999), 1))));
+    expect(result.lit).toBe(0);
+    expect((await ops.getCellarLights({}, OWNER, CELLAR)).scene).toEqual({ base: null, highlight: null });
+  });
+
   test('a controller that is not connected: its places are counted, and the frame waits for it', async () => {
     lightBus.dropController(LC1);
     const result = await setScene(OWNER, place(move(spot(RACK_A, 1), spot(RACK_A, 2))));
