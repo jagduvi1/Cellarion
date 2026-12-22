@@ -481,7 +481,7 @@ export function PromptCachingPanel({ enabled, apiFetch }) {
       <div className="sa-panel-body">
         <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
           The label-scan instructions and the import lookup&rsquo;s fixed rules are marked for Anthropic&rsquo;s prompt cache, so a
-          repeat call within the cache lifetime (1 hour for scans, 5 minutes for imports) pays 10% for them. This is a pure cost
+          repeat call within the cache lifetime (1 hour for scans, 5 minutes for imports) pays 5–10% for them. This is a pure cost
           switch: the prompt the model reads is exactly the same with it on or off. Models only cache instructions above a
           minimum size (1,024 tokens on Sonnet 5, 4,096 on Haiku 4.5) — below it the switch has no effect.
         </div>

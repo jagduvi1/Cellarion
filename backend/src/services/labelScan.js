@@ -43,7 +43,7 @@ function getClient(feature) {
  * A label scan and an import lookup each resend ~1,500–2,000 tokens of fixed
  * instructions on every call — about two thirds of what a scan costs. Anthropic
  * caches a stable request PREFIX: marked for the cache, a repeat within the
- * cache lifetime pays 10% for that part (the first write pays 125% for a
+ * cache lifetime pays 5-10% for that part (the first write pays 125% for a
  * 5-minute lifetime, 200% for an hour). Most label scans follow another scan
  * within the hour, many within 5 minutes, and import rows arrive 25 per
  * request, five at a time, so the cached prefix is usually still warm.

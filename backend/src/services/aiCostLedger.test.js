@@ -73,10 +73,21 @@ describe('estimateUsd', () => {
     expect(usd).toBeCloseTo(7.2, 6);
   });
 
-  test('Sonnet 5.5 is priced exactly like Sonnet 5 (same list price, same cache rates)', () => {
+  test('Sonnet 5.5 has Sonnet 5 prices except cache reads, which cost half', () => {
     const row = { inputTokens: 1_000_000, outputTokens: 100_000, cacheReadTokens: 1_000_000, cacheWrite5mTokens: 0, cacheWrite1hTokens: 1_000_000, webSearches: 0 };
-    expect(ledger.estimateUsd({ ...row, model: 'claude-sonnet-5-5' })).toBeCloseTo(7.2, 6);
-    expect(ledger.estimateUsd({ ...row, model: 'claude-sonnet-5-5' })).toBe(ledger.estimateUsd({ ...row, model: 'claude-sonnet-5' }));
+    expect(ledger.estimateUsd({ ...row, model: 'claude-sonnet-5-5' })).toBeCloseTo(7.1, 6);
+    expect(ledger.estimateUsd({ ...row, model: 'claude-sonnet-5' })).toBeCloseTo(7.2, 6);
+  });
+
+  test.each([
+    ['claude-sonnet-5-5', 0.10],
+    ['claude-sonnet-5', 0.20],
+    ['claude-haiku-4-5-20251001', 0.10],
+    ['claude-sonnet-4-6', 0.30],
+    ['claude-opus-4-6', 0.50],
+    ['claude-opus-4-8', 0.50],
+  ])('a million cache-read tokens on %s cost $%d', (model, usd) => {
+    expect(ledger.estimateUsd({ model, cacheReadTokens: 1_000_000 })).toBeCloseTo(usd, 6);
   });
 
   test('web searches cost $10 per thousand on top of tokens', () => {

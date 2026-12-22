@@ -100,7 +100,7 @@ export function AiCostPanel() {
         <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
           Every Claude call records its tokens per feature (no user data). Dollars are estimated from list prices
           {data?.pricesCheckedAt ? ` (checked ${data.pricesCheckedAt})` : ''} — the Anthropic console is the bill.
-          <em> Cached</em> is the share of input read from the prompt cache at 10% of the price.
+          <em> Cached</em> is the share of input read from the prompt cache at 5–10% of the price, depending on the model.
         </div>
         {error ? (
           <div className="sa-error">{error}</div>

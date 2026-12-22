@@ -19,21 +19,20 @@ const mongoose = require('mongoose');
 const AiCostStat = require('../models/AiCostStat');
 
 // Anthropic list prices, USD per million tokens — platform.claude.com pricing
-// as of PRICES_CHECKED_AT (Sonnet 5.5 has Sonnet 5's prices, caching
-// included). One entry per model aiConfig can select (VALID_CHAT_MODELS). A
-// model missing here (a self-hosted AI_PROVIDER=openai install) is recorded
-// but not priced.
-const PRICES_CHECKED_AT = '2026-09-29';
+// as of PRICES_CHECKED_AT. One entry per model aiConfig can select
+// (VALID_CHAT_MODELS). A model missing here (a self-hosted AI_PROVIDER=openai
+// install) is recorded but not priced. cacheRead is its own price because its
+// share of the input price differs between models.
+const PRICES_CHECKED_AT = '2026-12-22';
 const PRICES_PER_MTOK = {
-  'claude-sonnet-5-5':         { input: 2, output: 10 },
-  'claude-sonnet-5':           { input: 2, output: 10 },
-  'claude-haiku-4-5-20251001': { input: 1, output: 5 },
-  'claude-sonnet-4-6':         { input: 3, output: 15 },
-  'claude-opus-4-6':           { input: 5, output: 25 },
-  'claude-opus-4-8':           { input: 5, output: 25 },
+  'claude-sonnet-5-5':         { input: 2, output: 10, cacheRead: 0.10 },
+  'claude-sonnet-5':           { input: 2, output: 10, cacheRead: 0.20 },
+  'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.10 },
+  'claude-sonnet-4-6':         { input: 3, output: 15, cacheRead: 0.30 },
+  'claude-opus-4-6':           { input: 5, output: 25, cacheRead: 0.50 },
+  'claude-opus-4-8':           { input: 5, output: 25, cacheRead: 0.50 },
 };
-// Prompt-cache multipliers on the input price, the same for every model above.
-const CACHE_READ = 0.1;
+// Cache-write multipliers on the input price, the same for every model above.
 const CACHE_WRITE_5M = 1.25;
 const CACHE_WRITE_1H = 2;
 const WEB_SEARCH_USD = 10 / 1000; // $10 per 1,000 searches
@@ -95,7 +94,7 @@ function estimateUsd(row) {
   const perMillion =
       (row.inputTokens || 0) * price.input
     + (row.outputTokens || 0) * price.output
-    + (row.cacheReadTokens || 0) * price.input * CACHE_READ
+    + (row.cacheReadTokens || 0) * price.cacheRead
     + (row.cacheWrite5mTokens || 0) * price.input * CACHE_WRITE_5M
     + (row.cacheWrite1hTokens || 0) * price.input * CACHE_WRITE_1H;
   return perMillion / 1e6 + (row.webSearches || 0) * WEB_SEARCH_USD;
