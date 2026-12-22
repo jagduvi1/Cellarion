@@ -76,6 +76,7 @@ jest.mock('../services/imageVintageBackfill', () => ({
   backfillImageVintages: jest.fn(async () => { mockOrder.push('migration'); return 0; }),
 }));
 jest.mock('../services/ownerInquiryEmail', () => ({ storeOptedOutOwnerQuestions: jest.fn(async () => 0) }));
+jest.mock('../services/ownerInquiryOps', () => ({ extendAnswerWindows: jest.fn(async () => 0) }));
 jest.mock('../services/drinkWindowNotifier', () => ({ storeDrinkWindowDefaultsOff: jest.fn(async () => 0) }));
 jest.mock('../models/SiteConfig', () => ({ exists: jest.fn(async () => true), updateOne: jest.fn() }));
 jest.mock('../scripts/rekey-star-grade-wines', () => ({ run: jest.fn() }));

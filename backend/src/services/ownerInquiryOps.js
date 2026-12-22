@@ -26,6 +26,7 @@ const { emailInquiryRecipients } = require('./ownerInquiryEmail');
 const { logAudit } = require('./audit');
 const { stripHtml } = require('../utils/sanitize');
 const { isValidId } = require('../utils/validation');
+const { ANSWER_WINDOW_DAYS, ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
 
 const QUESTION_MIN = 10;
 const QUESTION_MAX = 500;
@@ -43,7 +44,7 @@ const REPLY_VISIBLE_DAYS = 30;
 // is never a notification blast.
 const RECIPIENT_CAP = 20;
 
-const EXPIRY_NOTE = 'Closed automatically: the inquiry expired after 60 days without resolution.';
+const EXPIRY_NOTE = `Closed automatically: the inquiry expired after ${ANSWER_WINDOW_DAYS} days without resolution.`;
 
 const wineLabel = (wine) => [wine?.producer, wine?.name].filter(Boolean).join(' — ') || 'this wine';
 
@@ -633,6 +634,31 @@ async function sweepExpiredInquiries() {
 }
 
 /**
+ * Gives every inquiry still waiting (open or answered) the whole answer
+ * window from the day it was asked: a stored `expiresAt` that ends sooner is
+ * moved out to it. Closed and resolved inquiries are left as they are. Called
+ * by server.js at boot, before the server listens and a sweep can run; a
+ * second run finds nothing. Returns the number of inquiries extended.
+ */
+async function extendAnswerWindows() {
+  const wholeWindow = { $add: ['$createdAt', ANSWER_WINDOW_MS] };
+  const res = await WineOwnerInquiry.updateMany(
+    {
+      status: { $in: ['open', 'answered'] },
+      createdAt: { $type: 'date' },
+      expiresAt: { $type: 'date' },
+      $expr: { $lt: ['$expiresAt', wholeWindow] },
+    },
+    [{ $set: { expiresAt: wholeWindow } }]
+  );
+  const extended = res.modifiedCount || 0;
+  if (extended > 0) {
+    logAudit(null, 'admin.wine.ownerInquiry.extend', {}, { reason: 'answer_window', days: ANSWER_WINDOW_DAYS, count: extended });
+  }
+  return extended;
+}
+
+/**
  * One page of the curator review queue, needs-attention-first: answered (has
  * owner answers waiting) > open > resolved/closed, newest first within rank —
  * the status enum sorts uselessly on its own, so the rank is derived. Shared
@@ -755,6 +781,7 @@ module.exports = {
   openQuestionForRecipient,
   respondToOwnerInquiry,
   sweepExpiredInquiries,
+  extendAnswerWindows,
   queryInquiryPage,
   repointInquiriesForWineMerge,
   closeInquiriesForWineDelete,

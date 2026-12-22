@@ -19,6 +19,7 @@ const {
   sweepExpiredInquiries,
   queryInquiryPage,
 } = require('../../../services/ownerInquiryOps');
+const { ANSWER_WINDOW_DAYS } = require('../../../config/ownerInquiries');
 const { wineLite } = require('./shared');
 
 // Owner inquiries — the channel for record questions only a bottle's OWNER
@@ -83,7 +84,7 @@ registerTool({
         recipients_notified: result.recipientCount,
         asked_consumed_owners: result.fallbackUsed,
         expires_at: result.inquiry.expiresAt,
-        note: 'Owners are told in-app and, where their settings allow, by email; they answer in the app, and answers appear in list_owner_inquiries. The inquiry expires after 60 days. Not undoable — the notifications are already out.',
+        note: `Owners are told in-app and, where their settings allow, by email; they answer in the app, and answers appear in list_owner_inquiries. The inquiry expires after ${ANSWER_WINDOW_DAYS} days. Not undoable — the notifications are already out.`,
       }
     );
   },
