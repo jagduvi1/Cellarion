@@ -108,6 +108,18 @@ test('in a semi-blind tasting the glass is matched to a wine of the line-up', ()
   expect(factsLine(last, ['wine'], { lineup })).toBe('Dauvissat — Chablis 2020');
 });
 
+test('the host picks from their own flight by the key the tasters pick by, never by a row\'s own id', () => {
+  const flight = [
+    { id: 'entry-1', pick: 'key-1', bag: 1, wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' } },
+    { id: 'entry-2', pick: 'key-2', bag: 2, wine: { name: 'Chablis', producer: 'Dauvissat', vintage: '2020' } },
+  ];
+  render(<Harness fields={['wine']} lineup={flight} />);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'key-2' } });
+  expect(last.wine).toBe('key-2');
+  expect(factsLine(last, ['wine'], { lineup: flight })).toBe('Dauvissat — Chablis 2020');
+  expect(factsLine({ wine: 'entry-1' }, ['wine'], { lineup: flight })).toBe('');
+});
+
 test('a guess on one line, in the order of the fields asked', () => {
   const guess = { grapes: [{ name: 'Nebbiolo' }], region: { name: 'Piedmont' }, country: { name: 'Italy' }, vintage: '2016', price: 600, appellation: '', producer: '' };
   expect(factsLine(guess, ['grape', 'country', 'region', 'vintage', 'price'], { currency: 'SEK' })).toBe('Nebbiolo · Italy · Piedmont · 2016 · 600 SEK');

@@ -258,8 +258,9 @@ module.exports = [
   {
     // Tastings: one document for a whole group. The member's own row, scores
     // and notes go and everybody else's stay; a tasting they hosted passes to
-    // another member or is deleted (services/tastingErasure). The export has
-    // the member's own entries only, never another taster's.
+    // another member or is deleted (services/tastingErasure). The export is
+    // each tasting as the member's own screen shows it, with their own
+    // entries only, never another taster's.
     model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy'],
     purge: (ctx) => eraseMemberFromTastings(ctx.userId),
     exportFragment: async (ctx) => ({

@@ -10,20 +10,22 @@
  *   wine         the right wine of the line-up: all
  *   country      the right country: all
  *   region       the right region: all; another region of the right country: half
- *   appellation  the same appellation, however it was spelled: all
+ *   appellation  the same appellation, however it was spelled and with or
+ *                without its tier (DOCG, AOC, AVA …): all
  *   grape        the share of the varieties that match, counted against the
  *                longer of the two lists: Nebbiolo for a Nebbiolo is all, one
  *                right of a three-grape blend a third
  *   vintage      the year: all; within two years: half
  *   producer     the same producer, however it was written: all
- *   price        within 15%: all; within 30%: half
+ *   price        within 15%: all; within 30%: half. Judged in the tasting's
+ *                currency: a price on record in another one is no answer
  * A field the wine has no answer for earns nobody anything, and says so.
  *
  * Pure but for the taxonomy lists handed in (services/tastingVocabulary).
  * Read by services/tastingEntryOps (a guess being saved), tastingOps (an
  * answer being set) and tastingView (points, once a wine is revealed).
  */
-const { normalizeString, normalizeAppellationKey, normalizeProducerKey } = require('../utils/normalize');
+const { normalizeString, normalizeAppellation, normalizeAppellationKey, normalizeProducerKey } = require('../utils/normalize');
 const { parseAndValidateVintage, isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
@@ -86,10 +88,11 @@ function grapesOf(raw, vocab) {
 /**
  * A taster's guess as sent ({ wine, grapes, country, region, appellation,
  * vintage, producer, price }), checked and in the shape the model stores.
- * `wineIds` are the wines of the tasting a 'wine' guess may name.
+ * `lineup` is the tasting's wines ({ _id, pick }): a 'wine' guess names one
+ * by its pick key and is kept as that wine's id.
  * → { guess } | { error }. A guess with nothing in it is null.
  */
-function parseGuess(raw, vocab, wineIds) {
+function parseGuess(raw, vocab, lineup) {
   if (raw === null) return { guess: null };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('guess must be an object');
   const grapes = grapesOf(raw.grapes, vocab);
@@ -109,8 +112,10 @@ function parseGuess(raw, vocab, wineIds) {
   if (price.error) return price;
   let wine = null;
   if (raw.wine !== undefined && raw.wine !== null && raw.wine !== '') {
-    wine = isValidId(String(raw.wine)) ? wineIds.find((id) => String(id) === String(raw.wine).toLowerCase()) : null;
-    if (!wine) return fail('wine must be a wine of this tasting');
+    const key = typeof raw.wine === 'string' ? raw.wine.toLowerCase() : '';
+    const picked = /^[a-f0-9]{32}$/.test(key) ? (lineup || []).find((w) => w.pick === key) : null;
+    if (!picked) return fail('wine must be a wine of this tasting');
+    wine = picked._id;
   }
   const guess = {
     wine,
@@ -196,9 +201,16 @@ const sameProducer = (a, b) => {
   const [x, y] = [normalizeProducerKey(a) || normalizeString(a), normalizeProducerKey(b) || normalizeString(b)];
   return Boolean(x && y && x === y);
 };
+// The registry's own canonical form: "Barolo DOCG" and "Barolo" are one appellation.
+const appellationKey = (appellation) => normalizeAppellationKey(normalizeAppellation(appellation));
+const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
 
-/** The share (0 to 1) of a field's points this guess earns, or null when the wine has no answer for it. */
-function shareOf(field, wine, guess) {
+/**
+ * The share (0 to 1) of a field's points this guess earns, or null when the
+ * wine has no answer for it. `currency` is the tasting's: the tasters guess a
+ * price in it, so a price on record in another currency is no answer.
+ */
+function shareOf(field, wine, guess, currency) {
   const answer = wine.answer || {};
   const g = guess || {};
   switch (field) {
@@ -214,7 +226,7 @@ function shareOf(field, wine, guess) {
     }
     case 'appellation':
       if (!answer.appellation) return null;
-      return g.appellation && normalizeAppellationKey(g.appellation) === normalizeAppellationKey(answer.appellation) ? 1 : 0;
+      return g.appellation && appellationKey(g.appellation) === appellationKey(answer.appellation) ? 1 : 0;
     case 'grape': {
       const wanted = answer.grapes || [];
       if (!wanted.length) return null;
@@ -234,6 +246,7 @@ function shareOf(field, wine, guess) {
       return g.producer && sameProducer(answer.producer, g.producer) ? 1 : 0;
     case 'price': {
       if (answer.price === null || answer.price === undefined || !(answer.price > 0)) return null;
+      if (!sameCurrency(answer.currency, currency)) return null;
       if (g.price === null || g.price === undefined) return 0;
       const off = Math.abs(g.price - answer.price) / answer.price;
       return off <= 0.15 ? 1 : off <= 0.3 ? 0.5 : 0;
@@ -246,16 +259,17 @@ function shareOf(field, wine, guess) {
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
- * What one guess earns on one wine. → { points, of, fields: { [field]:
- * { points, of, known } } }: `of` is what could be earned, and a field the
- * wine has no answer for is in neither sum (known: false).
+ * What one guess earns on one wine of a tasting whose prices are in
+ * `currency`. → { points, of, fields: { [field]: { points, of, known } } }:
+ * `of` is what could be earned, and a field the wine has no answer for is in
+ * neither sum (known: false).
  */
-function scoreGuess(guessFields, wine, guess) {
+function scoreGuess(guessFields, wine, guess, currency) {
   const fields = {};
   let points = 0;
   let of = 0;
   for (const { field, points: worth } of guessFields || []) {
-    const share = shareOf(field, wine, guess);
+    const share = shareOf(field, wine, guess, currency);
     if (share === null) {
       fields[field] = { points: 0, of: 0, known: false };
       continue;

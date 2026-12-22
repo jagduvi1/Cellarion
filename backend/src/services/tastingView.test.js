@@ -22,6 +22,9 @@ const WINE_IDS = ['bbbbbbbbbbbbbbbbbbbbbbb1', 'bbbbbbbbbbbbbbbbbbbbbbb2', 'bbbbb
 const REGISTRY_IDS = ['cccccccccccccccccccccc01', 'cccccccccccccccccccccc02', 'cccccccccccccccccccccc03'];
 const NAMES = ['Barolo Cannubi', 'Chablis Les Clos', 'Rioja Gran Reserva'];
 const PRODUCERS = ['Brovia', 'Dauvissat', 'Tondonia'];
+// The key each wine goes by in a semi-blind line-up.
+const PICKS = ['f'.repeat(31) + '1', 'f'.repeat(31) + '2', 'f'.repeat(31) + '3'];
+const BOTTLE = 'cccccccccccccccccccccc09';
 
 const taster = (id, user, role = 'taster', extra = {}) => ({ _id: id, user, guestName: null, guestKeyHash: null, role, state: 'joined', scale: null, ...extra });
 const T_HOST = 'dddddddddddddddddddddd01';
@@ -48,7 +51,7 @@ function tasting(overrides = {}) {
     joinOpen: true,
     // Dealt so that flight order and letter order differ: bag 1 is glass C.
     wines: WINE_IDS.map((id, i) => ({
-      _id: id, flight: 1, letter: ['C', 'A', 'B'][i], wineDefinition: REGISTRY_IDS[i], bottle: null, addedBy: HOST,
+      _id: id, pick: PICKS[i], flight: 1, bag: i + 1, letter: ['C', 'A', 'B'][i], wineDefinition: REGISTRY_IDS[i], bottle: null, addedBy: HOST,
       label: { name: NAMES[i], producer: PRODUCERS[i], vintage: '2016', type: 'red' }, revealedAt: null, drunkAnsweredAt: null, result: null,
     })),
     tasters: [
@@ -71,7 +74,7 @@ const ctx = () => ({
 const viewFor = (t, tasterId) => buildView(t, t.tasters.find((row) => row._id === tasterId), ctx());
 
 // Everything that would tell a blind taster what a wine is.
-const SECRETS = [...NAMES, ...PRODUCERS, ...WINE_IDS, ...REGISTRY_IDS];
+const SECRETS = [...NAMES, ...PRODUCERS, ...WINE_IDS, ...REGISTRY_IDS, ...PICKS];
 const leaks = (view) => SECRETS.filter((secret) => JSON.stringify(view).includes(secret));
 
 describe('a blind tasting', () => {
@@ -157,6 +160,23 @@ describe('a double-blind tasting', () => {
     const t = tasting({ mode: 'double_blind', keyHolder: 'split' });
     expect(t.tasters.some((row) => holdsKey(t, row))).toBe(false);
   });
+
+  test('a bag keeps the number it was dealt, whatever comes and goes in the flight', () => {
+    const t = tasting({ mode: 'double_blind', keyHolder: 'split' });
+    t.tasters[1].role = 'helper';
+    // The wine of bag 2 is gone and a late bottle got bag 4.
+    t.wines = [t.wines[0], t.wines[2], { ...t.wines[1], _id: 'bbbbbbbbbbbbbbbbbbbbbbb4', letter: 'D', bag: 4 }];
+    expect(viewFor(t, T_HOST).flight.map((row) => row.bag)).toEqual([1, 3, 4]);
+    expect(viewFor(t, T_ANNA).card).toEqual([{ bag: 1, letter: 'C' }, { bag: 3, letter: 'B' }, { bag: 4, letter: 'D' }]);
+  });
+
+  test('before the start no bag is dealt: the host\'s flight is numbered in its order', () => {
+    const planned = tasting({ mode: 'double_blind', keyHolder: 'split', status: 'planned' });
+    planned.wines = [planned.wines[2], planned.wines[0], planned.wines[1]].map((w) => ({ ...w, letter: null, bag: null }));
+    expect(viewFor(planned, T_HOST).flight.map((row) => [row.bag, row.wine.name])).toEqual([
+      [1, 'Rioja Gran Reserva'], [2, 'Barolo Cannubi'], [3, 'Chablis Les Clos'],
+    ]);
+  });
 });
 
 describe('a semi-blind tasting', () => {
@@ -166,6 +186,113 @@ describe('a semi-blind tasting', () => {
     expect(view.flight.every((row) => !('letter' in row) && !('bag' in row) && !('id' in row))).toBe(true);
     expect(view.glasses.every((g) => g.wine === null)).toBe(true);
     expect(JSON.stringify(view)).not.toMatch(new RegExp(WINE_IDS.join('|')));
+  });
+
+  const WHICH_WINE = [{ field: 'wine', points: 10 }];
+  const guessOf = (tasterId, wineIndex, guessedIndex) => ({
+    taster: tasterId, wine: WINE_IDS[wineIndex], score: null, scale: '100', normalized: null, note: '', updatedAt: new Date(),
+    guess: { wine: WINE_IDS[guessedIndex], grapes: [], country: null, region: null, appellation: '', vintage: '', producer: '', price: null },
+  });
+
+  test('with "which wine" among the guesses a line-up row goes by its pick key, and nobody\'s glass carries a wine\'s id', () => {
+    const t = tasting({ mode: 'semi_blind', guessFields: WHICH_WINE, entries: [guessOf(T_ANNA, 0, 2), guessOf(T_HOST, 0, 0)] });
+    const view = viewFor(t, T_ANNA);
+    expect(view.flight.map((row) => [row.id, row.wine.name])).toEqual(NAMES.map((name, i) => [PICKS[i], name]));
+    expect(JSON.stringify(view)).not.toMatch(new RegExp(WINE_IDS.join('|')));
+    // Her own guess comes back as the key she picked: glass C, guessed to be the Rioja.
+    expect(view.glasses.find((g) => g.letter === 'C').my.guess.wine).toBe(PICKS[2]);
+    // Apart from that guess no glass holds a key, so none says which row it is.
+    expect(JSON.stringify(view.glasses.map(({ my, ...glass }) => glass))).not.toMatch(new RegExp(PICKS.join('|')));
+
+    // The host's rows keep their own id for arranging the flight and carry the key beside it.
+    const host = viewFor(t, T_HOST);
+    expect(host.flight.map((row) => [row.id, row.pick])).toEqual(WINE_IDS.map((id, i) => [id, PICKS[i]]));
+    expect(host.glasses.find((g) => g.letter === 'C').my.guess.wine).toBe(PICKS[0]);
+    expect(JSON.stringify(host.glasses)).not.toMatch(new RegExp(WINE_IDS.join('|')));
+  });
+
+  test('without "which wine" nobody is sent a pick key', () => {
+    for (const id of [T_HOST, T_ANNA, T_GUEST]) {
+      expect(JSON.stringify(viewFor(tasting({ mode: 'semi_blind' }), id))).not.toMatch(new RegExp(PICKS.join('|')));
+    }
+  });
+
+  test('the line-up stays when everything is revealed and when the tasting is closed, so every "which wine" guess can be named', () => {
+    for (const status of ['revealed', 'closed']) {
+      const t = tasting({ mode: 'semi_blind', status, guessFields: WHICH_WINE, entries: [guessOf(T_ANNA, 0, 2), guessOf(T_BEN, 0, 0)] });
+      t.wines.forEach((w) => { w.revealedAt = new Date(); });
+      const view = viewFor(t, T_GUEST);
+      const named = (guess) => view.flight.find((row) => row.id === guess.wine).wine.name;
+      const guesses = view.glasses.find((g) => g.letter === 'C').scores.map((s) => [String(s.taster), named(s.guess)]);
+      expect(guesses.sort()).toEqual([[T_ANNA, 'Rioja Gran Reserva'], [T_BEN, 'Barolo Cannubi']]);
+      expect(JSON.stringify(view)).not.toMatch(new RegExp(WINE_IDS.join('|')));
+    }
+  });
+
+  test('a row of the line-up carries its letter once that wine is revealed, never before', () => {
+    const t = tasting({ mode: 'semi_blind', guessFields: WHICH_WINE });
+    t.wines[1].revealedAt = new Date();
+    expect(viewFor(t, T_ANNA).flight.map((row) => [row.wine.name, row.letter])).toEqual([
+      ['Barolo Cannubi', undefined], ['Chablis Les Clos', 'A'], ['Rioja Gran Reserva', undefined],
+    ]);
+  });
+});
+
+describe('the answer of a revealed wine', () => {
+  const PRICE = 98765;
+  const ANSWER = {
+    country: { id: null, name: 'Italy' }, region: { id: null, name: 'Piedmont', country: null }, appellation: 'Barolo',
+    grapes: [{ id: null, name: 'Nebbiolo' }], producer: 'Brovia', vintage: '2016', price: PRICE, currency: 'ISK',
+  };
+  const guessed = (fields, extra = {}) => {
+    const t = tasting({ guessFields: fields.map((field) => ({ field, points: 10 })), currency: 'ISK', ...extra });
+    t.wines.forEach((w) => { w.revealedAt = new Date(); w.answer = ANSWER; });
+    return t;
+  };
+
+  test('tells a taster and a guest only what was asked: what a bottle cost stays with the host unless the price is guessed', () => {
+    const t = guessed(['grape'], { currency: 'SEK' });
+    for (const id of [T_ANNA, T_GUEST]) {
+      const view = viewFor(t, id);
+      expect(view.glasses.map((g) => g.answer)).toEqual([0, 1, 2].map(() => ({ grapes: [{ id: null, name: 'Nebbiolo' }] })));
+      // Read as text, whatever field it might hide in.
+      const text = JSON.stringify(view);
+      expect(text).not.toContain(String(PRICE));
+      expect(text).not.toContain('ISK');
+      expect(text).not.toContain('Piedmont');
+    }
+    // The answer is the host's to check and correct: their flight has all of it, their glasses what anyone's have.
+    const host = viewFor(t, T_HOST);
+    expect(host.flight[0].answer).toEqual({ ...ANSWER, region: { id: null, name: 'Piedmont' } });
+    expect(JSON.stringify(host.glasses)).not.toContain(String(PRICE));
+  });
+
+  test('each field asked brings its part of the answer, the price with its currency', () => {
+    const view = viewFor(guessed(['country', 'region', 'appellation', 'vintage', 'producer', 'price']), T_GUEST);
+    expect(view.glasses[0].answer).toEqual({
+      country: { id: null, name: 'Italy' }, region: { id: null, name: 'Piedmont' }, appellation: 'Barolo',
+      vintage: '2016', producer: 'Brovia', price: PRICE, currency: 'ISK',
+    });
+  });
+
+  test('a price answer in another currency than the tasting\'s earns nobody anything, and the host is shown both', () => {
+    const t = guessed(['vintage', 'price'], { currency: 'SEK' });
+    t.entries = [{
+      taster: T_ANNA, wine: WINE_IDS[0], score: null, scale: '100', normalized: null, note: '', updatedAt: new Date(),
+      guess: { wine: null, grapes: [], country: null, region: null, appellation: '', vintage: '2016', producer: '', price: PRICE },
+    }];
+    const view = viewFor(t, T_ANNA);
+    expect(view.glasses.find((g) => g.letter === 'C').scores[0].points).toEqual({
+      points: 10, of: 10, fields: { vintage: { points: 10, of: 10, known: true }, price: { points: 0, of: 0, known: false } },
+    });
+    expect(view.leaderboard).toEqual([{ taster: T_ANNA, points: 10, of: 30 }]);
+    const host = viewFor(t, T_HOST);
+    expect([host.currency, host.flight[0].answer.currency]).toEqual(['SEK', 'ISK']);
+
+    // In the tasting's own currency the same guess is right.
+    const same = guessed(['vintage', 'price']);
+    same.entries = t.entries;
+    expect(viewFor(same, T_ANNA).leaderboard).toEqual([{ taster: T_ANNA, points: 20, of: 60 }]);
   });
 });
 
@@ -269,5 +396,16 @@ describe('after the evening', () => {
     const view = viewFor(done(), T_GUEST);
     expect(view.glasses.every((g) => g.wine && g.wine.name)).toBe(true);
     expect(view.can.score).toBe(false);
+  });
+
+  test('"mark it as drunk?" is asked about a bottle that was poured, never in a tasting that did not start', () => {
+    const asks = (extra) => {
+      const t = done(extra);
+      t.wines[0].bottle = BOTTLE;
+      const view = buildView(t, t.tasters[0], { ...ctx(), askDrunk: new Set([BOTTLE]) });
+      return view.glasses.map((g) => [g.letter, g.askDrunk]);
+    };
+    expect(asks({ startedAt: new Date('2027-01-10T18:00:00Z') })).toEqual([['A', false], ['B', false], ['C', true]]);
+    expect(asks({ startedAt: null })).toEqual([['A', false], ['B', false], ['C', false]]);
   });
 });

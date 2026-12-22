@@ -15,6 +15,10 @@ const GRENACHE = 'cccccccccccccccccccccc03';
 const MOURVEDRE = 'cccccccccccccccccccccc04';
 const WINE = 'dddddddddddddddddddddd01';
 const OTHER_WINE = 'dddddddddddddddddddddd02';
+// The keys a taster names the wines of a line-up by.
+const PICK = 'e'.repeat(31) + '1';
+const OTHER_PICK = 'e'.repeat(31) + '2';
+const LINEUP = [{ _id: WINE, pick: PICK }, { _id: OTHER_WINE, pick: OTHER_PICK }];
 
 const rows = (list) => new Map(list.map((row) => [row.id, row]));
 const byName = (list) => new Map(list.map((row) => [row.name.toLowerCase(), row]));
@@ -41,7 +45,8 @@ const barolo = {
   },
 };
 const gsm = { _id: OTHER_WINE, answer: { grapes: [{ id: GRENACHE, name: 'Grenache' }, { id: SYRAH, name: 'Syrah' }, { id: MOURVEDRE, name: 'Mourvèdre' }] } };
-const share = (field, guess, wine = barolo) => shareOf(field, wine, guess);
+// The tasting these wines are poured in counts its prices in SEK.
+const share = (field, guess, wine = barolo) => shareOf(field, wine, guess, 'SEK');
 
 describe('what a guess earns', () => {
   test('the country: right or wrong', () => {
@@ -61,6 +66,17 @@ describe('what a guess earns', () => {
     expect(share('appellation', { appellation: 'Barbaresco' })).toBe(0);
     const stEmilion = { _id: WINE, answer: { appellation: 'Saint-Émilion Grand Cru' } };
     expect(share('appellation', { appellation: 'saint emilion grand cru' }, stEmilion)).toBe(1);
+  });
+
+  test('the appellation is the same with or without its tier, whichever side wrote it', () => {
+    expect(share('appellation', { appellation: 'Barolo DOCG' })).toBe(1);
+    expect(share('appellation', { appellation: 'DOCG Barolo' })).toBe(1);
+    const typedWithTier = { _id: WINE, answer: { appellation: 'Chablis AOC' } };
+    expect(share('appellation', { appellation: 'Chablis' }, typedWithTier)).toBe(1);
+    expect(share('appellation', { appellation: 'Napa Valley' }, { _id: WINE, answer: { appellation: 'Napa Valley AVA' } })).toBe(1);
+    // A rank that belongs to the name makes another appellation.
+    const stEmilion = { _id: WINE, answer: { appellation: 'Saint-Émilion Grand Cru' } };
+    expect(share('appellation', { appellation: 'Saint-Emilion' }, stEmilion)).toBe(0);
   });
 
   test('the grape: one variety is all or nothing, a blend counts the share that matches', () => {
@@ -100,6 +116,25 @@ describe('what a guess earns', () => {
     expect(share('price', { price: 300 })).toBe(0);
   });
 
+  test('a price is judged in the tasting\'s currency: an answer in another one is no answer', () => {
+    expect(shareOf('price', barolo, { price: 600 }, 'EUR')).toBeNull();
+    expect(shareOf('price', barolo, { price: 600 }, null)).toBeNull();
+    expect(shareOf('price', barolo, { price: 600 })).toBeNull();
+    expect(shareOf('price', barolo, { price: 600 }, 'sek')).toBe(1);
+    // A price the host typed carries the tasting's currency, also when that is none.
+    const typed = { _id: WINE, answer: { price: 600, currency: null } };
+    expect(shareOf('price', typed, { price: 600 }, null)).toBe(1);
+    expect(shareOf('price', typed, { price: 600 }, 'SEK')).toBeNull();
+
+    const fields = [{ field: 'vintage', points: 10 }, { field: 'price', points: 10 }];
+    expect(scoreGuess(fields, barolo, { vintage: '2016', price: 600 }, 'EUR')).toEqual({
+      points: 10,
+      of: 10,
+      fields: { vintage: { points: 10, of: 10, known: true }, price: { points: 0, of: 0, known: false } },
+    });
+    expect(scoreGuess(fields, barolo, { vintage: '2016', price: 600 }, 'SEK')).toMatchObject({ points: 20, of: 20 });
+  });
+
   test('which wine of the line-up it is', () => {
     expect(share('wine', { wine: WINE })).toBe(1);
     expect(share('wine', { wine: OTHER_WINE })).toBe(0);
@@ -129,7 +164,7 @@ describe('reading a guess', () => {
     const { guess } = parseGuess({
       country: { id: ITALY }, region: { name: 'piedmont' }, grapes: [{ name: 'Shiraz' }, 'Rotgipfler', { id: NEBBIOLO, name: 'whatever the client said' }],
       appellation: ' Barolo <b>DOCG</b> ', vintage: 2016, producer: 'Brovia', price: '600',
-    }, vocab, [WINE]);
+    }, vocab, LINEUP);
     expect(guess).toEqual({
       wine: null,
       country: { id: ITALY, name: 'Italy' },
@@ -152,14 +187,21 @@ describe('reading a guess', () => {
   test('what cannot be a guess is refused', () => {
     for (const bad of [
       'Nebbiolo', [], { country: { id: 'ffffffffffffffffffffffff' } }, { grapes: 'Nebbiolo' }, { vintage: '1066' }, { price: 'a lot' }, { price: true },
-      { wine: OTHER_WINE }, { grapes: [{ id: NEBBIOLO }, { id: SYRAH }, { id: GRENACHE }, { id: MOURVEDRE }] }, { appellation: 'x'.repeat(201) },
+      { wine: OTHER_WINE }, { wine: OTHER_PICK }, { wine: 7 }, { grapes: [{ id: NEBBIOLO }, { id: SYRAH }, { id: GRENACHE }, { id: MOURVEDRE }] }, { appellation: 'x'.repeat(201) },
     ]) {
-      expect(parseGuess(bad, vocab, [WINE]).error).toEqual(expect.any(String));
+      expect(parseGuess(bad, vocab, [LINEUP[0]]).error).toEqual(expect.any(String));
     }
   });
 
-  test('the wine of a line-up guess must be a wine of this tasting', () => {
-    expect(parseGuess({ wine: WINE }, vocab, [WINE, OTHER_WINE]).guess.wine).toBe(WINE);
+  test('the wine of a line-up guess is named by its pick key and kept as that wine\'s id', () => {
+    expect(parseGuess({ wine: PICK }, vocab, LINEUP).guess.wine).toBe(WINE);
+    expect(parseGuess({ wine: OTHER_PICK.toUpperCase() }, vocab, LINEUP).guess.wine).toBe(OTHER_WINE);
+  });
+
+  test('a wine\'s own id names nothing in a guess: only the pick key of the line-up does', () => {
+    expect(parseGuess({ wine: WINE }, vocab, LINEUP).error).toEqual(expect.any(String));
+    // A wine without a key cannot be picked, whatever is sent.
+    expect(parseGuess({ wine: 'null' }, vocab, [{ _id: WINE, pick: null }]).error).toEqual(expect.any(String));
   });
 
   test('a taster is done with a glass once they scored it or guessed at it', () => {

@@ -9,9 +9,11 @@ const {
 // atomic update (services/tastingEntryOps), and one read answers a poll.
 //
 // The order of `wines` is the order the host arranged the flight in. A wine
-// gets its letter when the tasting starts (services/tastingOps.startTasting);
-// tasters only ever address a glass by that letter, so nothing sent to a
-// blind taster ties a glass to a wine before its reveal.
+// gets its letter and its bag number when the tasting starts
+// (services/tastingOps.startTasting); tasters only ever address a glass by
+// that letter, so nothing sent to a blind taster ties a glass to a wine
+// before its reveal. A letter or a bag number is dealt once: a wine that
+// leaves the flight takes its own along, and no other wine ever gets it.
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -56,7 +58,8 @@ const answerSchema = new mongoose.Schema({
 }, { _id: false });
 
 // A taster's guess for one glass: the same shapes, plus the wine of the
-// line-up they think it is (a wine's _id in this tasting).
+// line-up they think it is (a wine's _id in this tasting; sent and shown as
+// that wine's pick key).
 const guessSchema = new mongoose.Schema({
   wine: { type: ObjectId, default: null },
   grapes: { type: [namedSchema], default: [] },
@@ -89,6 +92,13 @@ const resultSchema = new mongoose.Schema({
 const wineSchema = new mongoose.Schema({
   flight: { type: Number, min: 1, max: LIMITS.flights, default: 1 },
   letter: { type: String, maxlength: 3, default: null },
+  // The number on the bag the bottle goes in: its place in the flight when
+  // the letters were dealt, and the next free number for a late bottle.
+  bag: { type: Number, min: 1, default: null },
+  // What a taster calls this wine when they pick it from a semi-blind
+  // line-up: random, so that unlike the _id it says nothing about the order
+  // the wines were added in.
+  pick: { type: String, default: null },
   wineDefinition: { type: ObjectId, ref: 'WineDefinition', default: null },
   bottle: { type: ObjectId, ref: 'Bottle', default: null },
   // The member who put the wine in the flight. They are the one asked, once,
@@ -164,6 +174,9 @@ const tastingSchema = new mongoose.Schema({
   // link). A guest's own key is another matter: only its hash is kept.
   joinCode: { type: String },
   joinOpen: { type: Boolean, default: false },
+  // How many letters (and bag numbers) have been dealt in all, the wines
+  // taken out since included: the next late bottle gets the one after.
+  lettersDealt: { type: Number, min: 0, default: 0 },
   startedAt: { type: Date, default: null },
   revealedAt: { type: Date, default: null },
   closedAt: { type: Date, default: null },
@@ -186,6 +199,8 @@ tastingSchema.index({ 'tasters.user': 1, updatedAt: -1 });
 tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $type: 'string' } } });
 tastingSchema.index({ 'tasters.guestKeyHash': 1 }, { partialFilterExpression: { 'tasters.guestKeyHash': { $type: 'string' } } });
 tastingSchema.index({ 'wines.wineDefinition': 1 });
+// Erasing an account clears who added which wine (services/tastingErasure).
+tastingSchema.index({ 'wines.addedBy': 1 });
 // The retention job's two reads: tastings to close, closed ones with guests left.
 tastingSchema.index({ status: 1, updatedAt: 1 });
 

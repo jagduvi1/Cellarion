@@ -28,6 +28,8 @@ const REFUSE = {
   notPlanned: () => refuse(409, errorBody('tasting_not_planned')),
   notRunning: () => refuse(409, errorBody('tasting_not_running')),
   wineRevealed: () => refuse(409, errorBody('tasting_wine_revealed')),
+  wineScored: () => refuse(400, errorBody('tasting_wine_scored')),
+  wineLocked: () => refuse(409, errorBody('tasting_wine_locked')),
   noWines: () => refuse(400, errorBody('tasting_no_wines')),
   helperNeeded: () => refuse(400, errorBody('tasting_helper_needed')),
   full: () => refuse(409, errorBody('tasting_full')),
@@ -46,6 +48,15 @@ const GUEST_KEY_PREFIX = 'ctg_';
 const isGuestKey = (raw) => typeof raw === 'string' && /^ctg_[a-f0-9]{64}$/.test(raw);
 const hashGuestKey = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
 const mintGuestKey = () => GUEST_KEY_PREFIX + crypto.randomBytes(32).toString('hex');
+
+// A wine's pick key: what a taster calls it when they pick it from a
+// semi-blind line-up. Random, so it says nothing about the flight.
+const mintPickKey = () => crypto.randomBytes(16).toString('hex');
+/** The pick key of the wine of this tasting with that id, or null. */
+const pickKeyOf = (tasting, wineId) => {
+  const wine = wineId ? (tasting.wines || []).find((w) => String(w._id) === String(wineId)) : null;
+  return (wine && wine.pick) || null;
+};
 
 const asMember = (userId) => ({ userId: String(userId) });
 /** Who a guest key stands for, or null when it is not shaped like one. */
@@ -127,6 +138,6 @@ const wineByLetter = (tasting, letter) => {
 
 module.exports = {
   REFUSE, invalid, refuse,
-  isGuestKey, hashGuestKey, mintGuestKey, asMember, asGuest,
+  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, pickKeyOf, asMember, asGuest,
   meIn, tasterMatch, loadFor, loadForHost, auditDetail, wineByLetter, wineLine, displayNames,
 };

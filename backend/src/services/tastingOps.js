@@ -30,9 +30,8 @@ const { vocabulary } = require('./tastingVocabulary');
 const {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, LIMITS, letterAt,
 } = require('../config/tastings');
-const { REFUSE, invalid, loadForHost, auditDetail, wineByLetter } = require('./tastingShared');
+const { REFUSE, invalid, loadForHost, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
 
-const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
 
 // ── Settings ────────────────────────────────────────────────────────────────
@@ -150,7 +149,8 @@ function labelText(raw, what) {
  *   { name, producer?, vintage? }   a wine typed in, for one the registry lacks
  * each with an optional flight. A bottle or wine the member cannot see, and a
  * bottle already in the flight, is skipped with its reason; malformed input
- * is an error. → { wines, skipped: [{ index, reason }] } | { error }
+ * is an error. Every row comes with its own pick key.
+ * → { wines, skipped: [{ index, reason }] } | { error }
  */
 async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
   if (!Array.isArray(inputs) || !inputs.length) return invalid('wines must be a list with at least one wine');
@@ -242,12 +242,13 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
       });
     }
   }
-  return { wines, skipped };
+  return { wines: wines.map((wine) => ({ ...wine, pick: mintPickKey() })), skipped };
 }
 
 // What a registry wine says a wine is, for the guessing (models/Tasting
 // answerSchema). `more` adds what the registry does not hold: the vintage,
-// and the price of the bottle that is poured.
+// and the price of the bottle that is poured, in the currency it was bought
+// in (a price guess is judged in the tasting's: services/tastingGuess).
 const ANSWER_FIELDS = 'name producer type country region appellation grapes';
 const ANSWER_POPULATE = [{ path: 'country', select: 'name' }, { path: 'region', select: 'name country' }, { path: 'grapes', select: 'name' }];
 function answerFrom(wine, more = {}) {
@@ -273,12 +274,17 @@ function shuffled(items) {
   return out;
 }
 
+// How many letters a tasting has dealt: its counter. A document that holds
+// no counter is read by the letters on its wines.
+const lettersDealtIn = (tasting) => tasting.lettersDealt ?? tasting.wines.filter((w) => w.letter).length;
+
 /**
  * The letter each wine gets: flight after flight, so the glasses of the
  * first flight are A, B, C … and the next flight goes on from there. Inside
  * a flight the letters are dealt at random, except in an open tasting, where
- * the flight order is the pouring order. `from` is how many letters are
- * taken already. → Map(wine id → letter)
+ * the flight order is the pouring order. `from` is how many letters have
+ * been dealt before (the tasting's lettersDealt): a letter is dealt once, so
+ * the wines taken out since count too. → Map(wine id → letter)
  */
 function dealLetters(wines, mode, from = 0) {
   const flights = [...new Set(wines.map((w) => w.flight))].sort((a, b) => a - b);
@@ -379,9 +385,9 @@ async function updateTasting({ req, via }, id, body = {}) {
 /**
  * Add wines to the flight (see resolveWineInputs for what a wine may be).
  * Before the start they go to the end of the flight order; in a running
- * tasting each also gets the next free letter, for the bottle that turns up
- * late. REST POST /api/tastings/:id/wines and MCP update_tasting.
- * → { tasting, added, skipped } | { error }
+ * tasting each also gets the next letter and bag number that were never
+ * dealt, for the bottle that turns up late. REST POST /api/tastings/:id/wines
+ * and MCP update_tasting. → { tasting, added, skipped } | { error }
  */
 async function addWines({ req, via }, id, inputs) {
   const loaded = await loadForHost(req.user.id, id);
@@ -397,24 +403,47 @@ async function addWines({ req, via }, id, inputs) {
   if (tasting.wines.length + resolved.wines.length > LIMITS.wines) return REFUSE.winesFull();
 
   const wines = resolved.wines.map((w) => ({ ...w, _id: new mongoose.Types.ObjectId() }));
+  // The flight as it was read: the cap was worked out from its size.
+  const filter = { _id: tasting._id, status: tasting.status, wines: { $size: tasting.wines.length } };
+  const update = { $push: { wines: { $each: wines } }, $inc: { version: 1 } };
   if (tasting.status === 'running') {
-    const letters = dealLetters(wines, tasting.mode, tasting.wines.length);
-    for (const w of wines) w.letter = letters.get(String(w._id));
+    const dealt = lettersDealtIn(tasting);
+    const letters = dealLetters(wines, tasting.mode, dealt);
+    wines.forEach((w, i) => Object.assign(w, { letter: letters.get(String(w._id)), bag: dealt + i + 1 }));
+    // The counter as it was read: another add that got there first has raised
+    // it, and this one is told to look again.
+    filter.lettersDealt = tasting.lettersDealt ?? null;
+    update.$set = { lettersDealt: dealt + wines.length };
   }
-  const updated = await Tasting.findOneAndUpdate(
-    // The flight as it was read: letters and the cap were worked out from it.
-    { _id: tasting._id, status: tasting.status, wines: { $size: tasting.wines.length } },
-    { $push: { wines: { $each: wines } }, $inc: { version: 1 } },
-    { new: true },
-  ).lean();
+  const updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length }));
   return { tasting: updated, added: wines.length, skipped };
 }
 
 /**
- * Take a wine out of the flight. Before the start any wine; in a running
- * tasting only one that is not revealed and that nobody has scored.
+ * The last hidden wine is out, revealed or taken away: the tasting as a
+ * whole is revealed and its members are told. A step of its own after the
+ * update that caused it, so a wine added in between is still counted; a
+ * flight left without any wine stays running.
+ * → the revealed tasting, or null while a wine is still hidden.
+ */
+async function revealWhenNothingIsHidden(tastingId, now) {
+  const done = await Tasting.findOneAndUpdate(
+    { _id: tastingId, status: 'running', 'wines.0': { $exists: true }, wines: { $not: { $elemMatch: { revealedAt: null } } } },
+    { $set: { status: 'revealed', revealedAt: now }, $inc: { version: 1 } },
+    { new: true },
+  ).lean();
+  if (done) notifyResults(done);
+  return done;
+}
+
+/**
+ * Take a wine out of the flight. Before the start any wine. In a running
+ * tasting only one that is not revealed and that nobody has scored, and none
+ * at all where the host does not hold the key: which wine may go, and which
+ * letter is then missing, would tell the host what is in a glass. When the
+ * wine taken out was the last hidden one, the tasting is revealed.
  * REST DELETE /api/tastings/:id/wines/:wineId and MCP update_tasting.
  */
 async function removeWine({ req, via }, id, wineId) {
@@ -428,26 +457,30 @@ async function removeWine({ req, via }, id, wineId) {
   }
   const filter = { _id: tasting._id, status: tasting.status };
   if (tasting.status === 'running') {
+    if (tasting.keyHolder !== 'host') return REFUSE.wineLocked();
     if (wine.revealedAt) return REFUSE.wineRevealed();
     // Nobody may have scored it, also not between this read and the write.
     filter.wines = { $elemMatch: { _id: wine._id, revealedAt: null } };
     filter.entries = { $not: { $elemMatch: { wine: wine._id } } };
   }
-  const updated = await Tasting.findOneAndUpdate(
+  let updated = await Tasting.findOneAndUpdate(
     filter,
     { $pull: { wines: { _id: wine._id }, entries: { wine: wine._id } }, $inc: { version: 1 } },
     { new: true },
   ).lean();
-  if (!updated) return tasting.status === 'running' ? invalid('Somebody has scored this wine already, so it stays in the flight.') : REFUSE.changed();
-  audit(req, 'tasting.wines.remove', updated, auditDetail(via));
+  if (!updated) return tasting.status === 'running' ? REFUSE.wineScored() : REFUSE.changed();
+  const done = tasting.status === 'running' ? await revealWhenNothingIsHidden(tasting._id, new Date()) : null;
+  if (done) updated = done;
+  audit(req, 'tasting.wines.remove', updated, auditDetail(via, done ? { complete: true } : {}));
   return { tasting: updated };
 }
 
 /**
  * Correct what a wine IS, for the guessing: the answer the registry gave it
  * may lack a region or name a grape too few, and a wine that was typed in
- * has none. Only the fields sent change. Until that wine is revealed: from
- * then on its guesses have been judged against it.
+ * has none. Only the fields sent change, and a price sent is in the
+ * tasting's currency, the one the tasters guess in. Until that wine is
+ * revealed: from then on its guesses have been judged against it.
  * REST PATCH /api/tastings/:id/wines/:wineId and MCP update_tasting.
  */
 async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
@@ -464,6 +497,8 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   if (!fields.length) return invalid('Nothing to change');
   const $set = {};
   for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
+  // A price taken away takes its currency along.
+  if (fields.includes('price')) $set['wines.$[w].answer.currency'] = parsed.answer.price === null ? null : tasting.currency || null;
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } },
     { $set, $inc: { version: 1 } },
@@ -511,9 +546,10 @@ async function arrangeWines({ req, via }, id, order) {
 }
 
 /**
- * Start the tasting: every wine gets its letter and the tasters can score.
- * A double-blind tasting needs its helper first, since the helper is the one
- * who gets the key (or the card). REST POST /api/tastings/:id/start and MCP
+ * Start the tasting: every wine gets its letter and its bag number (its
+ * place in the flight, from 1), and the tasters can score. A double-blind
+ * tasting needs its helper first, since the helper is the one who gets the
+ * key (or the card). REST POST /api/tastings/:id/start and MCP
  * update_tasting.
  */
 async function startTasting({ req, via }, id) {
@@ -526,12 +562,12 @@ async function startTasting({ req, via }, id) {
     return REFUSE.helperNeeded();
   }
   const letters = dealLetters(tasting.wines, tasting.mode);
-  const wines = tasting.wines.map((w) => ({ ...w, letter: letters.get(String(w._id)) }));
+  const wines = tasting.wines.map((w, i) => ({ ...w, letter: letters.get(String(w._id)), bag: i + 1 }));
   const updated = await Tasting.findOneAndUpdate(
     // The version read above: the letters were dealt for exactly this flight
     // and this helper.
     { _id: tasting._id, status: 'planned', version: tasting.version },
-    { $set: { wines, status: 'running', startedAt: new Date() }, $inc: { version: 1 } },
+    { $set: { wines, lettersDealt: wines.length, status: 'running', startedAt: new Date() }, $inc: { version: 1 } },
     { new: true },
   ).lean();
   if (!updated) return REFUSE.changed();
@@ -588,17 +624,8 @@ async function revealWines({ req, via }, id, what) {
     { new: true, arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
   ).lean();
   if (!updated) return REFUSE.changed();
-  // The last hidden wine: the tasting as a whole is revealed. A second update,
-  // so a wine added between the two is still counted.
-  const done = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, status: 'running', wines: { $not: { $elemMatch: { revealedAt: null } } } },
-    { $set: { status: 'revealed', revealedAt: now }, $inc: { version: 1 } },
-    { new: true },
-  ).lean();
-  if (done) {
-    updated = done;
-    notifyResults(done);
-  }
+  const done = await revealWhenNothingIsHidden(tasting._id, now);
+  if (done) updated = done;
   const revealed = target.wines.map((w) => w.letter);
   audit(req, 'tasting.reveal', updated, auditDetail(via, { wines: revealed.length, complete: Boolean(done) }));
   return { tasting: updated, revealed, complete: Boolean(done) };
@@ -664,18 +691,26 @@ async function closeNow(tastingId) {
 }
 
 // A tasting closed before it ever started has wines without letters; a
-// record still needs something to call each one.
+// record still needs something to call each one. Dealt as a start deals
+// them, in the flight's order and once; the screens that saw it close get
+// the glasses with their next poll.
 async function ensureLetters(tasting) {
-  if (tasting.wines.every((w) => w.letter)) return tasting;
-  const taken = tasting.wines.filter((w) => w.letter).length;
-  const letters = dealLetters(tasting.wines.filter((w) => !w.letter), 'open', taken);
-  const $set = {};
+  const unlettered = tasting.wines.filter((w) => !w.letter);
+  if (!unlettered.length) return tasting;
+  const dealt = lettersDealtIn(tasting);
+  const letters = dealLetters(unlettered, 'open', dealt);
+  const $set = { lettersDealt: dealt + unlettered.length };
   const arrayFilters = [];
-  [...letters.entries()].forEach(([wineId, letter], i) => {
-    $set[`wines.$[w${i}].letter`] = letter;
-    arrayFilters.push({ [`w${i}._id`]: oid(wineId) });
+  unlettered.forEach((wine, i) => {
+    $set[`wines.$[w${i}].letter`] = letters.get(String(wine._id));
+    $set[`wines.$[w${i}].bag`] = dealt + i + 1;
+    arrayFilters.push({ [`w${i}._id`]: wine._id });
   });
-  return Tasting.findOneAndUpdate({ _id: tasting._id }, { $set }, { new: true, arrayFilters }).lean();
+  return Tasting.findOneAndUpdate(
+    { _id: tasting._id, lettersDealt: tasting.lettersDealt ?? null },
+    { $set, $inc: { version: 1 } },
+    { new: true, arrayFilters },
+  ).lean();
 }
 
 /** Close a tasting nobody closed (services/tastingRetentionJob). → the closed tasting or null. */

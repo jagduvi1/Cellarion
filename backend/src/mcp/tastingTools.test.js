@@ -23,6 +23,7 @@ const ops = require('../services/tastingOps');
 const people = require('../services/tastingPeopleOps');
 const entries = require('../services/tastingEntryOps');
 const views = require('../services/tastingView');
+const { z } = require('zod');
 const featureFlags = require('../config/featureFlags');
 require('./tools/tastings');
 const { allTools, toolsForScopes } = require('./registry');
@@ -36,6 +37,8 @@ const parse = (res) => JSON.parse(res.content[0].text);
 const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } } };
 const T = '0123456789abcdef01234567';
 const W1 = 'aaaaaaaaaaaaaaaaaaaaaaa1';
+// The key of a row of a semi-blind line-up.
+const PICK = 'c'.repeat(31) + '1';
 const TASTER_ANNA = 'bbbbbbbbbbbbbbbbbbbbbbb1';
 const TASTER_ME = 'bbbbbbbbbbbbbbbbbbbbbbb2';
 const NOT_FOUND = { error: { status: 404, message: 'Tasting not found' } };
@@ -252,13 +255,39 @@ describe('the guessing game', () => {
     expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'Guess night', guessFields: [{ field: 'grape' }, { field: 'vintage', points: 5 }], currency: 'SEK' });
 
     entries.saveEntry.mockResolvedValue({ entry: { letter: 'B', score: null, scale: '100', note: '', guess: { grapes: [{ id: 'g1', name: 'Nebbiolo' }], region: { id: 'r1', name: 'Piedmont' }, vintage: '2016', price: 400 } }, version: 5 });
-    const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'B', guess: { grapes: ['Spanna'], region: 'Piedmont', country: null, vintage: 2016, price: 400, lineup_id: W1 } }, CTX));
+    const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'B', guess: { grapes: ['Spanna'], region: 'Piedmont', country: null, vintage: 2016, price: 400, lineup_id: PICK } }, CTX));
     expect(entries.saveEntry).toHaveBeenCalledWith(expect.anything(), { userId: 'u1' }, T, 'B', {
-      guess: { grapes: ['Spanna'], region: { name: 'Piedmont' }, country: null, vintage: 2016, price: 400, wine: W1 },
+      guess: { grapes: ['Spanna'], region: { name: 'Piedmont' }, country: null, vintage: 2016, price: 400, wine: PICK },
     });
     expect(res.data.guess).toEqual({ grapes: ['Nebbiolo'], region: 'Piedmont', vintage: '2016', price: 400 });
     await tool('score_wine').handler({ tasting_id: T, letter: 'B', guess: null }, CTX);
     expect(entries.saveEntry).toHaveBeenLastCalledWith(expect.anything(), { userId: 'u1' }, T, 'B', { guess: null });
+  });
+
+  test('"which wine": a line-up row goes by its pick key, for a taster and for the host, and a guess names it by that key', async () => {
+    const WHICH = [{ field: 'wine', points: 10 }];
+    const wine = { name: 'Barolo', producer: 'Brovia', vintage: '2016' };
+    const guess = { wine: PICK, grapes: [], country: null, region: null, appellation: '', vintage: '', producer: '', price: null };
+    views.getView.mockResolvedValue({ view: view({
+      mode: 'semi_blind', guessFields: WHICH, flight: [{ id: PICK, wine }],
+      glasses: [{ letter: 'B', flight: 1, revealed: false, wine: null, my: { score: null, scale: '100', note: '', guess } }],
+    }) });
+    const taster = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data;
+    expect(taster.flight).toEqual([{ lineup_id: PICK, wine: 'Brovia — Barolo', vintage: '2016' }]);
+    expect(taster.glasses[0].my_guess).toEqual({ lineup_id: PICK });
+
+    // The host's rows keep their entry id for arranging the flight, and carry the same key to guess by.
+    views.getView.mockResolvedValue({ view: view({
+      mode: 'semi_blind', guessFields: WHICH,
+      flight: [{ id: W1, pick: PICK, bag: 1, flight: 1, wine, hasBottle: false, letter: 'B', revealed: false, answer: {} }],
+    }) });
+    const host = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data;
+    expect(host.flight[0]).toMatchObject({ wine_entry_id: W1, lineup_id: PICK, bag: 1 });
+
+    // score_wine takes that key and nothing shaped like a wine's own id.
+    const input = z.object(tool('score_wine').inputSchema);
+    expect(input.safeParse({ tasting_id: T, letter: 'B', guess: { lineup_id: PICK } }).success).toBe(true);
+    expect(input.safeParse({ tasting_id: T, letter: 'B', guess: { lineup_id: W1 } }).success).toBe(false);
   });
 
   test('the host corrects a wine\'s answer through update_tasting', async () => {

@@ -26,7 +26,7 @@ const { SCALES, LIMITS } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  REFUSE, invalid, asMember, loadFor, auditDetail, wineByLetter, wineLine,
+  REFUSE, invalid, asMember, loadFor, auditDetail, wineByLetter, wineLine, pickKeyOf,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -45,8 +45,9 @@ function scoringRefusal(tasting, wine) {
  * Save the asker's score, note and guess for the glass with this letter. Only
  * the fields sent change: `score` null clears the score, `note` '' the note,
  * `guess` null the guess (a guess is sent whole), and an entry left with
- * none of them is removed. Where the host lets each taster score on their
- * own scale, `scale` chooses it (and is remembered).
+ * none of them is removed. A "which wine" guess names its wine by the pick
+ * key of its line-up row, going in and coming back. Where the host lets each
+ * taster score on their own scale, `scale` chooses it (and is remembered).
  * REST PUT /api/tastings/:id/entries/:letter, PUT /api/tasting-guest/:id/
  * entries/:letter and MCP score_wine.
  * → { entry: { letter, score, scale, note, guess, updatedAt } | null, version } | { error }
@@ -79,7 +80,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   if (fields.guess !== undefined) {
     const asked = (tasting.guessFields || []).map((f) => f.field);
     if (!asked.length) return invalid('This tasting has no guessing.');
-    const parsed = parseGuess(fields.guess, await vocabulary(), tasting.wines.map((w) => w._id));
+    const parsed = parseGuess(fields.guess, await vocabulary(), tasting.wines);
     if (parsed.error) return invalid(parsed.error);
     next.guess = parsed.guess && onlyAsked(parsed.guess, asked);
   }
@@ -101,7 +102,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   const empty = next.score === null && !next.note && isEmptyGuess(next.guess);
   if (before && before.score === next.score && before.scale === next.scale && before.note === next.note
     && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null)) {
-    return { entry: entryOut(wine, before), version: tasting.version };
+    return { entry: entryOut(tasting, wine, before), version: tasting.version };
   }
   if (!before && empty) return { entry: null, version: tasting.version };
 
@@ -164,11 +165,18 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   }
   audit(req, 'tasting.score', updated, auditDetail(via, { taster: String(me._id), letter: wine.letter, guest: !me.user }));
   const saved = entryOf(updated, me, wine);
-  return { entry: saved ? entryOut(wine, saved) : null, version: updated.version };
+  return { entry: saved ? entryOut(updated, wine, saved) : null, version: updated.version };
 }
 
-const entryOut = (wine, entry) => ({
-  letter: wine.letter, score: entry.score, scale: entry.scale, note: entry.note, guess: entry.guess || null, updatedAt: entry.updatedAt,
+// The wine a guess names is kept as that wine's id, which is the host's
+// alone: the taster gets back the pick key they sent.
+const entryOut = (tasting, wine, entry) => ({
+  letter: wine.letter,
+  score: entry.score,
+  scale: entry.scale,
+  note: entry.note,
+  guess: entry.guess ? { ...entry.guess, wine: pickKeyOf(tasting, entry.guess.wine) } : null,
+  updatedAt: entry.updatedAt,
 });
 
 // A guess keeps only what the tasting asks for: a field nobody is asked
@@ -291,7 +299,8 @@ async function rateOwnBottles(req, scored) {
 
 /**
  * The answer to "Mark it as drunk?", asked once of the member who put their
- * bottle in the flight, after that wine is revealed. Yes marks the bottle as
+ * bottle in the flight, after that wine is revealed; never about a tasting
+ * that did not start, where no bottle was opened. Yes marks the bottle as
  * drunk on the day of the tasting, with their own score and note when they
  * gave one. No leaves the bottle as it is. Either way it is not asked again.
  * REST POST /api/tastings/:id/bottles/:letter and MCP save_tasting_notes.
@@ -303,7 +312,7 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
   const wine = wineByLetter(tasting, letter);
-  if (!wine || !wine.revealedAt || !wine.bottle || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) {
+  if (!tasting.startedAt || !wine || !wine.revealedAt || !wine.bottle || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) {
     return REFUSE.noSuchGlass(String(letter).slice(0, 3));
   }
   if (wine.drunkAnsweredAt) return { drunk: false, bottleId: wine.bottle, already: true };

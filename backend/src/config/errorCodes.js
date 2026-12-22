@@ -114,6 +114,8 @@ const ERROR_CODES = {
   tasting_not_planned: 'That can only be changed before the tasting starts.',
   tasting_not_running: 'The tasting is not running.',
   tasting_wine_revealed: 'This wine has been revealed, so its scores can no longer change.',
+  tasting_wine_scored: 'Somebody has scored this wine already, so it stays in the flight.',
+  tasting_wine_locked: 'In a double-blind tasting a wine cannot be taken out once the letters are dealt.',
   tasting_no_wines: 'Add at least one wine before you start.',
   tasting_helper_needed: 'Choose a helper first: in a double-blind tasting someone other than the host holds the key.',
   tasting_full: 'This tasting is full.',

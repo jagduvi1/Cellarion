@@ -32,6 +32,8 @@ const who = (ctx) => asMember(ctx.user.id);
 
 const wineText = (wine) => (wine ? wineLine(wine) : null);
 const joinUrl = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
+// The pick key of a line-up row (services/tastingShared mintPickKey): never a wine's own id.
+const lineupId = z.string().regex(/^[a-f0-9]{32}$/i, 'must be a lineup_id from get_tasting → flight');
 
 // What a wine is, or what a taster guessed, in plain names.
 const factsOut = (facts) => (facts ? {
@@ -96,8 +98,10 @@ function tastingOut(view) {
     flight: view.flight
       ? view.flight.map((row) => ({
           ...(row.bag ? { wine_entry_id: row.id, bag: row.bag, has_bottle: row.hasBottle, revealed: row.revealed } : {}),
-          // A wine of the line-up a glass can be matched to (score_wine guess.lineup_id).
+          // A wine of the line-up a glass can be matched to (score_wine guess.lineup_id):
+          // the id of a taster's row, and the key beside the entry id on the host's.
           ...(row.id && !row.bag ? { lineup_id: row.id } : {}),
+          ...(row.pick ? { lineup_id: row.pick } : {}),
           ...(row.answer && view.guessFields.length ? { answer: factsOut(row.answer) } : {}),
           ...(row.flight ? { flight: row.flight } : {}),
           ...(row.letter ? { letter: row.letter } : {}),
@@ -411,7 +415,7 @@ registerTool({
     score: z.number().nullable().optional(),
     scale: z.enum(SCALES).optional().describe('Only where the tasting lets each taster choose (own_scale)'),
     note: z.string().max(LIMITS.note).nullable().optional(),
-    guess: z.object({ ...FACTS_INPUT, lineup_id: objectId.optional().describe('In a semi_blind tasting: the wine of the line-up this glass is (get_tasting → flight → lineup_id)') }).nullable().optional()
+    guess: z.object({ ...FACTS_INPUT, lineup_id: lineupId.optional().describe('In a semi_blind tasting: the wine of the line-up this glass is (get_tasting → flight → lineup_id)') }).nullable().optional()
       .describe('What the user thinks the wine is. Send what the USER said: you may know the wine from their cellar, they are the one guessing'),
   },
   handler: async (args, ctx) => {
