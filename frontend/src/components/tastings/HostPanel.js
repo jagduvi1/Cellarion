@@ -65,7 +65,7 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
  * The host's side of a running tasting: who has scored what (never what they
  * scored), the reveal, the key, a late bottle, the people, and closing.
  */
-export default function HostPanel({ tasting, act }) {
+export default function HostPanel({ tasting, act, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [reveal, setReveal] = useState(null);
@@ -134,7 +134,7 @@ export default function HostPanel({ tasting, act }) {
       <div className="tasting-card">
         <h2>{t('tastings.flight.title', 'The flight')}</h2>
         {tasting.can.addWines && <p className="help-text">{t('tastings.flight.lateHelp', 'A bottle that turns up late gets the next letter.')}</p>}
-        <FlightEditor tasting={tasting} act={act} />
+        <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
       </div>
 
       <div className="tasting-card">
@@ -189,4 +189,5 @@ export default function HostPanel({ tasting, act }) {
 HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  vocabulary: PropTypes.object,
 };

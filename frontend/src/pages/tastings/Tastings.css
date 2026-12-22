@@ -1101,6 +1101,193 @@
   overflow-wrap: anywhere;
 }
 
+/* ── Guessing ─────────────────────────────────────────────────────────── */
+
+.tasting-guess,
+.tasting-guess-setup {
+  border: 0;
+  border-top: 1px solid var(--color-border-light);
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  min-width: 0;
+}
+
+.tasting-guess legend,
+.tasting-guess-setup legend {
+  padding: 0 0.5rem 0 0;
+  font: var(--text-ui);
+}
+
+.tasting-facts .tasting-field {
+  margin-bottom: 0.6rem;
+}
+
+.tasting-pick {
+  position: relative;
+}
+
+.tasting-pick-found {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 100%;
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0.25rem 0;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.tasting-pick-found button {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tasting-pick-found button:hover {
+  background: var(--color-surface-hover);
+}
+
+.tasting-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-chosen li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+  color: var(--color-text);
+  font: var(--text-ui);
+}
+
+.tasting-chosen button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.tasting-guess-setup ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-guess-setup li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+
+.tasting-points {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-points input {
+  width: 4rem;
+  text-align: right;
+}
+
+.tasting-currency {
+  width: 6rem;
+  text-transform: uppercase;
+}
+
+/* A wine's answer, under its row in the flight. */
+.tasting-answer {
+  flex-basis: 100%;
+  font: var(--text-meta);
+}
+
+.tasting-answer summary {
+  cursor: pointer;
+  color: var(--color-primary);
+}
+
+.tasting-answer-missing {
+  margin-left: 0.6rem;
+  color: var(--status-waiting-text);
+}
+
+.tasting-answer .tasting-facts {
+  margin-top: 0.6rem;
+}
+
+.tasting-leaderboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: place;
+}
+
+.tasting-leaderboard li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+  counter-increment: place;
+  overflow-wrap: anywhere;
+}
+
+.tasting-leaderboard li::before {
+  content: counter(place);
+  min-width: 1.5rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-leaderboard li > :first-child {
+  flex: 1;
+}
+
+.tasting-leaderboard li.me {
+  font-weight: 600;
+}
+
+.tasting-ranked-answer {
+  margin: 0.35rem 0 0;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.tasting-ranked-guess {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 /* ── Join page ────────────────────────────────────────────────────────── */
 
 .tasting-join-brand {

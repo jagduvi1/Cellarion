@@ -13,6 +13,7 @@ import TastingLobby from './TastingLobby';
 import HostPanel, { KeyCard } from './HostPanel';
 import useTasting from '../../hooks/useTasting';
 import useTastingEntries from '../../hooks/useTastingEntries';
+import useTastingVocabulary from '../../hooks/useTastingVocabulary';
 import { useAuth } from '../../contexts/AuthContext';
 import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
@@ -71,6 +72,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, ch
     apply({ ...current, glasses: current.glasses.map((g) => (g.letter === letter ? { ...g, my: entry } : g)) });
   }, [apply]);
   const entries = useTastingEntries({ session, tasting, onSaved });
+  const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
 
   // The results are what everyone came for: when they are in, show them.
   const status = tasting?.status;
@@ -132,13 +134,20 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, ch
       )}
       {entries.refused.length > 0 && (
         <p className="alert alert-warning" role="alert">
-          {t('tastings.refused', { letters: entries.refused.join(', '), defaultValue: 'Wine {{letters}} was revealed before your score for it arrived, so it was not counted.' })}
+          {entries.refused.some((r) => r.why === 'late') && t('tastings.refused', {
+            letters: entries.refused.filter((r) => r.why === 'late').map((r) => r.letter).join(', '),
+            defaultValue: 'Wine {{letters}} was revealed before your score for it arrived, so it was not counted.',
+          })}
+          {entries.refused.some((r) => r.why === 'invalid') && t('tastings.refusedInvalid', {
+            letters: entries.refused.filter((r) => r.why === 'invalid').map((r) => r.letter).join(', '),
+            defaultValue: 'What you entered for wine {{letters}} was not accepted. Enter it again.',
+          })}
           {' '}<button type="button" className="tasting-link-btn" onClick={entries.clearRefused}>{t('common.close', 'Close')}</button>
         </p>
       )}
       {children}
 
-      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={onGone} />}
+      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={onGone} vocabulary={vocabulary} />}
       {!atTable && !isHost && <TastingLobby tasting={tasting} act={act} onDeclined={onGone} />}
 
       {atTable && (
@@ -160,11 +169,11 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, ch
           {shown === 'score' && tasting.status === 'running' && (
             <>
               {!isHost && <KeyCard tasting={tasting} />}
-              <TastingTable tasting={tasting} entries={entries} onShowResults={() => setTab('results')} />
+              <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} onShowResults={() => setTab('results')} />
             </>
           )}
           {(shown === 'results' || (shown === 'score' && tasting.status !== 'running')) && <TastingResults tasting={tasting} answers={answers} />}
-          {shown === 'host' && isHost && <HostPanel tasting={tasting} act={act} />}
+          {shown === 'host' && isHost && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} />}
         </>
       )}
 

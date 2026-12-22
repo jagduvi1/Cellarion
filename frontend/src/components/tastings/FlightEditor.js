@@ -5,10 +5,55 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import Icon from '../Icon';
 import WinePicker from '../WinePicker';
 import { useAuth } from '../../contexts/AuthContext';
-import { addTastingWines, arrangeTastingWines, removeTastingWine } from '../../api/tastings';
-import { LIMITS, wineLine } from '../../config/tastings';
+import WineFacts from './WineFacts';
+import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
+import { LIMITS, guessFieldText, wineLine } from '../../config/tastings';
 
 const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
+
+const hasAnswer = (answer, field) => {
+  if (field === 'grape') return answer.grapes.length > 0;
+  if (field === 'price') return answer.price !== null;
+  return Boolean(answer[field]);
+};
+
+/**
+ * What one wine is, for the guessing: what the registry and the bottle gave
+ * it, for the host to check and to fill in. It says which of the fields the
+ * tasters are asked about still have no answer. A change is sent as it is
+ * made, only the field that changed.
+ */
+function WineAnswer({ tasting, row, asked, act, vocabulary }) {
+  const { t } = useTranslation();
+  const { apiFetch } = useAuth();
+  const missing = asked.filter((field) => !hasAnswer(row.answer, field));
+  const save = (next) => {
+    const changed = {};
+    for (const key of ['grapes', 'country', 'region', 'appellation', 'vintage', 'producer', 'price']) {
+      if (JSON.stringify(next[key] ?? null) !== JSON.stringify(row.answer[key] ?? null)) changed[key] = next[key];
+    }
+    if (!Object.keys(changed).length) return;
+    const flight = tasting.flight.map((r) => (r.id === row.id ? { ...r, answer: { ...r.answer, ...changed } } : r));
+    act(setTastingWineAnswer(apiFetch, tasting.id, row.id, changed), { flight });
+  };
+  return (
+    <details className="tasting-answer">
+      <summary>
+        {t('tastings.guess.answer', 'The answer')}
+        {missing.length > 0 && (
+          <span className="tasting-answer-missing">
+            {t('tastings.guess.missing', { fields: missing.map((field) => guessFieldText(t, field)).join(', '), defaultValue: 'Missing: {{fields}}' })}
+          </span>
+        )}
+      </summary>
+      <WineFacts fields={asked} value={row.answer} onChange={save} vocabulary={vocabulary} currency={tasting.currency} maxGrapes={12} />
+    </details>
+  );
+}
+WineAnswer.propTypes = {
+  tasting: PropTypes.object.isRequired, row: PropTypes.object.isRequired, asked: PropTypes.array.isRequired,
+  act: PropTypes.func.isRequired, vocabulary: PropTypes.object,
+};
 
 /**
  * The host's flight: the wines in pouring order (the order the bags are
@@ -19,7 +64,7 @@ const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
  * A wine comes from the host's cellar, from the registry, or is typed in.
  * `act(call)` runs a request and shows the tasting its answer carried.
  */
-export default function FlightEditor({ tasting, act }) {
+export default function FlightEditor({ tasting, act, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [pick, setPick] = useState(EMPTY_PICK);
@@ -30,6 +75,8 @@ export default function FlightEditor({ tasting, act }) {
   const lastFlight = rows.length ? Math.max(...rows.map((r) => r.flight)) : 1;
   const flightChoices = Array.from({ length: Math.min(LIMITS.flights, lastFlight + 1) }, (_, i) => i + 1);
   const full = rows.length >= LIMITS.wines;
+  // "Which wine of the line-up" has no answer to set: the wine is the answer.
+  const asked = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine');
 
   const add = async (wine) => {
     setNotice('');
@@ -89,6 +136,7 @@ export default function FlightEditor({ tasting, act }) {
               </button>
             )}
             </span>
+            {asked.length > 0 && !row.revealed && <WineAnswer tasting={tasting} row={row} asked={asked} act={act} vocabulary={vocabulary} />}
           </li>
         ))}
       </ol>
@@ -111,4 +159,5 @@ export default function FlightEditor({ tasting, act }) {
 FlightEditor.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  vocabulary: PropTypes.object,
 };

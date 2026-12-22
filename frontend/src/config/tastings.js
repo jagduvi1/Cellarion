@@ -11,7 +11,13 @@ export const KEY_HOLDERS_BY_MODE = {
 };
 export const SCALES = ['100', '20', '5'];
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, flights: 10, name: 120, place: 120, theme: 500, note: 480, guestName: 40 };
+export const LIMITS = { wines: 40, flights: 10, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
+
+// What a taster may be asked to guess about a glass, in the order the forms
+// show them. 'wine' (which wine of the line-up is this) is for a semi-blind
+// tasting only.
+export const GUESS_FIELDS = ['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price'];
+export const GUESS_POINTS = { standard: 10, max: 100 };
 
 // The steps a score moves in when it is dragged or nudged. Finer values can
 // still be typed where the scale has them (utils/ratingUtils SCALE_META).
@@ -54,6 +60,19 @@ export function keyHolderText(t, keyHolder) {
         name: t('tastings.key.helper', 'A helper bags the bottles'),
         hint: t('tastings.key.helperHint', 'Your helper sees which letter goes on which wine. You see only letters.'),
       };
+}
+
+export function guessFieldText(t, field) {
+  switch (field) {
+    case 'wine': return t('tastings.guess.wine', 'Which wine');
+    case 'grape': return t('tastings.guess.grape', 'Grape');
+    case 'country': return t('tastings.guess.country', 'Country');
+    case 'region': return t('tastings.guess.region', 'Region');
+    case 'appellation': return t('tastings.guess.appellation', 'Appellation');
+    case 'vintage': return t('tastings.guess.vintage', 'Vintage');
+    case 'producer': return t('tastings.guess.producer', 'Producer');
+    default: return t('tastings.guess.price', 'Price');
+  }
 }
 
 export function revealStepText(t, step) {

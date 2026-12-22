@@ -29,6 +29,13 @@ export const addTastingWines = (apiFetch, id, wines) => apiFetch(`/api/tastings/
 /** order: every wine once, [{ id, flight }], in pouring order. */
 export const arrangeTastingWines = (apiFetch, id, order) => apiFetch(`/api/tastings/${id}/wines`, json('PUT', { order }));
 
+/** What a wine is, for the guessing: only the fields sent change. */
+export const setTastingWineAnswer = (apiFetch, id, wineId, answer) =>
+  apiFetch(`/api/tastings/${id}/wines/${wineId}`, json('PATCH', { answer }));
+
+/** The countries, regions and grapes a guess is picked from. */
+export const getTastingVocabulary = (apiFetch) => apiFetch('/api/tastings/vocabulary');
+
 export const removeTastingWine = (apiFetch, id, wineId) => apiFetch(`/api/tastings/${id}/wines/${wineId}`, { method: 'DELETE' });
 
 export const inviteToTasting = (apiFetch, id, userIds) => apiFetch(`/api/tastings/${id}/invitations`, json('POST', { userIds }));
@@ -84,5 +91,7 @@ export const getGuestTasting = (guestKey, id, { version, signal } = {}) => guest
 
 export const saveGuestEntry = (guestKey, id, letter, fields) =>
   guestFetch(`/${id}/entries/${encodeURIComponent(letter)}`, { guestKey, ...json('PUT', fields) });
+
+export const getGuestVocabulary = (guestKey, id) => guestFetch(`/${id}/vocabulary`, { guestKey });
 
 export const leaveTastingAsGuest = (guestKey, id) => guestFetch(`/${id}/me`, { guestKey, method: 'DELETE' });

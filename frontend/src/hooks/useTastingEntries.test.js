@@ -89,7 +89,7 @@ test('a score the host\'s reveal beat is dropped and named, never silently lost'
   const { result } = setup();
   act(() => { result.current.edit('C', { score: 88 }); });
   await tick(900);
-  expect(result.current.refused).toEqual(['C']);
+  expect(result.current.refused).toEqual([{ letter: 'C', why: 'late' }]);
   expect(stored()).toEqual({});
   act(() => { result.current.clearRefused(); });
   expect(result.current.refused).toEqual([]);

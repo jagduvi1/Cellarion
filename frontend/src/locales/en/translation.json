@@ -7401,6 +7401,10 @@
       "title": "Close the tasting",
       "yes": "Close it"
     },
+    "facts": {
+      "remove": "Remove {{name}}",
+      "type": "Type to search"
+    },
     "flight": {
       "addTyped": "Add “{{name}}” as typed",
       "alreadyIn": "That bottle is already in the flight.",
@@ -7418,6 +7422,27 @@
       "up": "Move up"
     },
     "gone": "This tasting is not here any more, or you are no longer in it.",
+    "guess": {
+      "answer": "The answer",
+      "appellation": "Appellation",
+      "country": "Country",
+      "currency": "Prices are in",
+      "earned": "{{points}} of {{of}} points",
+      "grape": "Grape",
+      "leaderboard": "Best guessers",
+      "missing": "Missing: {{fields}}",
+      "noAnswer": "No answer on record",
+      "partial": "Close guesses earn half: another region of the right country, a vintage within two years, a price within 30%. A blend earns the share of its grapes that match.",
+      "points": "points",
+      "pointsFor": "Points for {{field}}",
+      "price": "Price",
+      "producer": "Producer",
+      "region": "Region",
+      "setup": "What the tasters guess",
+      "vintage": "Vintage",
+      "wine": "Which wine",
+      "yours": "Your guess"
+    },
     "guest": {
       "claimText": "You joined this tasting as a guest and are signed in now. Moving them keeps your scores and notes with your account.",
       "claimTitle": "Move your scores to your account?",
@@ -7519,6 +7544,7 @@
       "title": "People"
     },
     "refused": "Wine {{letters}} was revealed before your score for it arrived, so it was not counted.",
+    "refusedInvalid": "What you entered for wine {{letters}} was not accepted. Enter it again.",
     "results": {
       "above": "{{n}} above the group",
       "below": "{{n}} below the group",

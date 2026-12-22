@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { SCALE_META, convertRating } from '../../utils/ratingUtils';
 import { formatDay, formatNumber } from '../../utils/appLocale';
 import { scoreText } from './ScoreInput';
+import { factsLine } from './WineFacts';
 import { wineLine } from '../../config/tastings';
 
 const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
@@ -66,6 +67,9 @@ export default function TastingResults({ tasting, answers }) {
   const someone = t('tastings.results.someone', 'A taster');
   const number = (value) => formatNumber(value, { maximumFractionDigits: 1 });
   const askDrunk = revealed.filter((g) => g.askDrunk);
+  const asked = tasting.guessFields.map((f) => f.field);
+  const said = (facts) => factsLine(facts, asked, { lineup: tasting.flight || [], currency: tasting.currency });
+  const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
 
   const answer = async (key, call) => {
     setBusy(key);
@@ -114,6 +118,20 @@ export default function TastingResults({ tasting, answers }) {
         </div>
       )}
 
+      {tasting.leaderboard && tasting.leaderboard.length > 0 && (
+        <div className="tasting-card">
+          <h2>{t('tastings.guess.leaderboard', 'Best guessers')}</h2>
+          <ol className="tasting-leaderboard">
+            {tasting.leaderboard.map((row) => (
+              <li key={row.taster} className={String(row.taster) === String(tasting.me.tasterId) ? 'me' : ''}>
+                <span>{nameOf.get(String(row.taster)) || someone}</span>
+                <span>{points(row)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
       {revealed.length === 0 ? (
         <p className="empty-state">{t('tastings.results.none', 'No wine has been revealed yet. Results show here when the host reveals them.')}</p>
       ) : (
@@ -148,6 +166,9 @@ export default function TastingResults({ tasting, answers }) {
                         : t('tastings.results.same', 'right on the group')}</>
                   )}
                 </p>
+                {g.answer && asked.some((field) => field !== 'wine') && (
+                  <p className="tasting-ranked-answer">{said(g.answer) || t('tastings.guess.noAnswer', 'No answer on record')}</p>
+                )}
                 <details className="tasting-ranked-all">
                   <summary>{t('tastings.results.everyone', 'Everyone\'s scores and notes')}</summary>
                   <ul>
@@ -156,6 +177,11 @@ export default function TastingResults({ tasting, answers }) {
                         <span className="tasting-ranked-who">{nameOf.get(String(s.taster)) || someone}</span>
                         <span className="tasting-ranked-score">{s.score !== null ? `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}` : '–'}</span>
                         {s.note && <span className="tasting-ranked-note">{s.note}</span>}
+                        {s.points && (
+                          <span className="tasting-ranked-guess">
+                            {points(s.points)}{said(s.guess) ? `: ${said(s.guess)}` : ''}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

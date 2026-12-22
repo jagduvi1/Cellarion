@@ -13,12 +13,17 @@ import { readDrafts, writeDrafts } from '../utils/tastingStore';
 // revealed the wine first) is dropped and named, so nobody thinks a score
 // counted that did not.
 
+const dropUndefined = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+
 const SEND_AFTER_MS = 800;
 const RETRY_MS = 6000;
 // The server's reasons that will not change by trying again.
 const FINAL = new Set(['tasting_wine_revealed', 'tasting_closed', 'tasting_no_such_glass', 'tasting_not_found', 'tasting_score_invalid']);
 
-const sameEntry = (a, b) => (a?.score ?? null) === (b?.score ?? null) && (a?.note || '') === (b?.note || '') && (!a?.scale || !b?.scale || a.scale === b.scale);
+const sameGuess = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// A draft that never touched the guess (guess: undefined) says nothing about it.
+const sameEntry = (a, b) => (a?.score ?? null) === (b?.score ?? null) && (a?.note || '') === (b?.note || '')
+  && (!a?.scale || !b?.scale || a.scale === b.scale) && (a?.guess === undefined || sameGuess(a.guess, b?.guess));
 
 /**
  * The taster's own entries of one tasting, local first.
@@ -30,7 +35,7 @@ const sameEntry = (a, b) => (a?.score ?? null) === (b?.score ?? null) && (a?.not
  * → { entryOf(letter), edit(letter, patch), stateOf(letter), flush, refused, clearRefused, unsent }
  *   entryOf   what to show for a glass: the draft, else what the server has
  *   stateOf   'saved' | 'saving' | 'waiting' (kept here, not sent yet) | 'empty'
- *   refused   letters whose draft the server refused for good
+ *   refused   [{ letter, why: 'late' | 'invalid' }]: drafts the server refused for good
  */
 export default function useTastingEntries({ session, tasting, onSaved }) {
   const tastingId = tasting?.id;
@@ -69,6 +74,7 @@ export default function useTastingEntries({ session, tasting, onSaved }) {
           score: draft.score ?? null,
           note: draft.note || '',
           ...(tasting?.ownScale && draft.scale ? { scale: draft.scale } : {}),
+          ...(draft.guess !== undefined ? { guess: draft.guess } : {}),
         });
         body = await res.json().catch(() => null);
       } catch {
@@ -83,7 +89,9 @@ export default function useTastingEntries({ session, tasting, onSaved }) {
         if (onSaved) onSaved(letter, body ? body.entry : null);
       } else if (res && (FINAL.has(body?.code) || res.status === 400 || res.status === 404)) {
         delete drafts.current[letter];
-        if (alive.current) setRefused((list) => (list.includes(letter) ? list : [...list, letter]));
+        // Too late (the wine was revealed, the tasting closed) or not accepted as it was.
+        const why = res.status === 400 ? 'invalid' : 'late';
+        if (alive.current) setRefused((list) => (list.some((r) => r.letter === letter) ? list : [...list, { letter, why }]));
       } else {
         retry = true;
       }
@@ -140,13 +148,19 @@ export default function useTastingEntries({ session, tasting, onSaved }) {
   const entryOf = useCallback((letter) => {
     const draft = drafts.current[letter];
     const mine = glassOf(letter)?.my;
-    const base = { score: null, note: '', scale: tasting?.me?.scale || tasting?.scale };
-    return draft ? { ...base, ...draft } : { ...base, ...(mine || {}) };
+    const base = { score: null, note: '', guess: null, scale: tasting?.me?.scale || tasting?.scale };
+    // A draft that did not touch the guess shows the one the server has.
+    return draft ? { ...base, ...(mine ? { guess: mine.guess ?? null } : {}), ...dropUndefined(draft) } : { ...base, ...(mine || {}) };
   }, [glassOf, tasting]);
 
   const edit = useCallback((letter, patch) => {
     const before = entryOf(letter);
-    drafts.current[letter] = { score: before.score, note: before.note, scale: before.scale, ...patch, at: Date.now() };
+    const untouched = drafts.current[letter]?.guess === undefined && patch.guess === undefined;
+    drafts.current[letter] = {
+      score: before.score, note: before.note, scale: before.scale,
+      ...(untouched ? {} : { guess: before.guess }),
+      ...patch, at: Date.now(),
+    };
     persist();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => { flushNow.current(); }, SEND_AFTER_MS);
@@ -156,7 +170,7 @@ export default function useTastingEntries({ session, tasting, onSaved }) {
     if (sending.current.has(letter)) return 'saving';
     if (drafts.current[letter]) return 'waiting';
     const mine = glassOf(letter)?.my;
-    return mine && (mine.score !== null || mine.note) ? 'saved' : 'empty';
+    return mine && (mine.score !== null || mine.note || mine.guess) ? 'saved' : 'empty';
   }, [glassOf]);
 
   return {

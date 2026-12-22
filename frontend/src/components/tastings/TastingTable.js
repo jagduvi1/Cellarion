@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Check, CloudOff, Lock } from 'lucide-react';
 import Icon from '../Icon';
 import ScoreInput, { scoreText } from './ScoreInput';
+import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { LIMITS, SCALES, wineLine } from '../../config/tastings';
 
@@ -15,7 +16,7 @@ const SWIPE_PX = 60;
  * phone first (hooks/useTastingEntries), so the page never waits for the
  * network. A revealed glass shows its wine and is locked.
  */
-export default function TastingTable({ tasting, entries, onShowResults }) {
+export default function TastingTable({ tasting, entries, vocabulary, onShowResults }) {
   const { t } = useTranslation();
   const glasses = tasting.glasses || [];
   // Open on the first glass still to do, not on glass A every time.
@@ -55,6 +56,7 @@ export default function TastingTable({ tasting, entries, onShowResults }) {
   const flights = tasting.counts.flights > 1;
   const canScore = tasting.can.score && !glass.revealed;
   const scale = entry.scale || tasting.scale;
+  const asked = tasting.guessFields.map((f) => f.field);
 
   return (
     <section className="tasting-table" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} aria-live="polite">
@@ -123,6 +125,19 @@ export default function TastingTable({ tasting, entries, onShowResults }) {
               onBlur={() => entries.flush()}
             />
           </label>
+          {asked.length > 0 && (
+            <fieldset className="tasting-guess">
+              <legend>{t('tastings.guess.yours', 'Your guess')}</legend>
+              <WineFacts
+                fields={asked}
+                value={entry.guess}
+                onChange={(guess) => entries.edit(glass.letter, { guess })}
+                vocabulary={vocabulary}
+                lineup={tasting.flight || []}
+                currency={tasting.currency}
+              />
+            </fieldset>
+          )}
           <p className={`tasting-save-state tasting-save-state--${state}`} role="status">
             {state === 'saved' && <><Icon icon={Check} size="sm" /> {t('tastings.table.saved', 'Saved')}</>}
             {state === 'saving' && t('common.saving', 'Saving…')}
@@ -160,5 +175,6 @@ export default function TastingTable({ tasting, entries, onShowResults }) {
 TastingTable.propTypes = {
   tasting: PropTypes.object.isRequired,
   entries: PropTypes.object.isRequired,
+  vocabulary: PropTypes.object,
   onShowResults: PropTypes.func.isRequired,
 };

@@ -8,7 +8,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { deleteTasting, startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
-  KEY_HOLDERS_BY_MODE, LIMITS, MODES, REVEAL_STEPS, SCALES, keyHolderText, modeText, revealStepText,
+  GUESS_FIELDS, GUESS_POINTS, KEY_HOLDERS_BY_MODE, LIMITS, MODES, REVEAL_STEPS, SCALES,
+  guessFieldText, keyHolderText, modeText, revealStepText,
 } from '../../config/tastings';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -63,13 +64,86 @@ function Choice({ legend, options, value, onChange }) {
 Choice.propTypes = { legend: PropTypes.string.isRequired, options: PropTypes.array.isRequired, value: PropTypes.string, onChange: PropTypes.func.isRequired };
 
 /**
+ * What the tasters guess about each glass, and for how many points. A field
+ * is on or off; its points can be changed while it is on.
+ */
+function GuessSetup({ tasting, save, currency }) {
+  const { t } = useTranslation();
+  const on = new Map(tasting.guessFields.map((f) => [f.field, f.points]));
+  const offered = GUESS_FIELDS.filter((field) => field !== 'wine' || tasting.mode === 'semi_blind');
+  const send = (next) => {
+    const guessFields = GUESS_FIELDS.filter((field) => next.has(field)).map((field) => ({ field, points: next.get(field) }));
+    // A price is guessed in a currency: the host's own, until they choose another.
+    const needsCurrency = next.has('price') && !tasting.currency && currency;
+    save({ guessFields, ...(needsCurrency ? { currency } : {}) });
+  };
+  const toggle = (field) => {
+    const next = new Map(on);
+    if (next.has(field)) next.delete(field); else next.set(field, GUESS_POINTS.standard);
+    send(next);
+  };
+  const setPoints = (field, raw) => {
+    const points = Math.min(GUESS_POINTS.max, Math.max(0, Math.round(Number(raw) || 0)));
+    if (points === on.get(field)) return;
+    send(new Map(on).set(field, points));
+  };
+  return (
+    <fieldset className="tasting-guess-setup">
+      <legend>{t('tastings.guess.setup', 'What the tasters guess')}</legend>
+      <ul>
+        {offered.map((field) => (
+          <li key={field}>
+            <label className="tasting-switch">
+              <input type="checkbox" checked={on.has(field)} onChange={() => toggle(field)} />
+              <span>{guessFieldText(t, field)}</span>
+            </label>
+            {on.has(field) && (
+              <label className="tasting-points">
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  defaultValue={on.get(field)}
+                  key={on.get(field)}
+                  onBlur={(e) => setPoints(field, e.target.value)}
+                  aria-label={t('tastings.guess.pointsFor', { field: guessFieldText(t, field), defaultValue: 'Points for {{field}}' })}
+                />
+                <span>{t('tastings.guess.points', 'points')}</span>
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+      {on.size > 0 && (
+        <p className="help-text">{t('tastings.guess.partial', 'Close guesses earn half: another region of the right country, a vintage within two years, a price within 30%. A blend earns the share of its grapes that match.')}</p>
+      )}
+      {on.has('price') && (
+        <label className="tasting-field">
+          <span>{t('tastings.guess.currency', 'Prices are in')}</span>
+          <input
+            className="input tasting-currency"
+            type="text"
+            maxLength={3}
+            defaultValue={tasting.currency || ''}
+            key={tasting.currency || ''}
+            onBlur={(e) => { const next = e.target.value.trim().toUpperCase(); if (/^[A-Z]{3}$/.test(next) && next !== tasting.currency) save({ currency: next }); }}
+          />
+        </label>
+      )}
+    </fieldset>
+  );
+}
+GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, save: PropTypes.func.isRequired, currency: PropTypes.string };
+
+/**
  * Setting a tasting up, for its host, before it starts: what and when, how
  * it runs (mode, scale, reveal), the flight, the people, and the start.
  * Every change is saved as it is made.
  */
-export default function TastingSetup({ tasting, act, onDeleted }) {
+export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   const { t } = useTranslation();
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
   const [starting, setStarting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // A choice shows as chosen at once; the server's answer follows.
@@ -155,6 +229,7 @@ export default function TastingSetup({ tasting, act, onDeleted }) {
           options={REVEAL_STEPS.map((step) => ({ value: step, label: revealStepText(t, step) }))}
           onChange={(revealStep) => save({ revealStep })}
         />
+        <GuessSetup tasting={tasting} save={save} currency={user?.preferences?.currency} />
       </div>
 
       <div className="tasting-card">
@@ -164,7 +239,7 @@ export default function TastingSetup({ tasting, act, onDeleted }) {
             ? t('tastings.flight.orderOpen', 'In pouring order.')
             : t('tastings.flight.orderBlind', 'The letters are dealt at random when you start, so this order gives nothing away.')}
         </p>
-        <FlightEditor tasting={tasting} act={act} />
+        <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
       </div>
 
       <div className="tasting-card">
@@ -209,4 +284,5 @@ TastingSetup.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
   onDeleted: PropTypes.func.isRequired,
+  vocabulary: PropTypes.object,
 };
