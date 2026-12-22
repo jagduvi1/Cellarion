@@ -81,7 +81,8 @@
       "decant_long": "decanteer één tot twee uur voor het serveren",
       "open_ahead": "open een half uur vooraf",
       "pour": "open en schenk",
-      "pour_careful": "open en schenk; waarschijnlijk met bezinksel, schenk dus voorzichtig"
+      "pour_careful": "open en schenk; waarschijnlijk met bezinksel, schenk dus voorzichtig",
+      "decant_short": "open dertig minuten vooraf, of laat kort decanteren"
     },
     "needsAir": {
       "none": "niet decanteren"
