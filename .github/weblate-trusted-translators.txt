@@ -15,3 +15,4 @@ yeagersthlm@gmail.com                              # Daniel Nylander (sv)
 yeagersthlm2@users.noreply.hosted.weblate.org  # Daniel Nylander (sv) — the alias Weblate writes when the e-mail is private
 jrthwlate@users.noreply.hosted.weblate.org         # Priit Jõerüüt (et)
 vetlerb@users.noreply.hosted.weblate.org           # Vetle Ruud Bråten (nb)
+tx2@users.noreply.hosted.weblate.org               # Jorge (pt)
