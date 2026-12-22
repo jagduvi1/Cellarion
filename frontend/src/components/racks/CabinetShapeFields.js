@@ -2,25 +2,37 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CABINET_PRESETS, CABINET_PRESET_GROUPS, CABINET_MAX_ROWS_PER_SHELF, fitShelfRows, cabinetCapacity } from '../../utils/cabinetPresets';
 import { cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep } from '../../utils/rackLayouts';
+import { moveShelf, removeShelf, addShelf, CABINET_MAX_SHELVES } from '../../utils/cabinetEdit';
 import IntegerField from '../IntegerField';
 
-// The shape of a wine cabinet in the new-rack form: preset, rows of bottles
-// per shelf, two deep.
+// How many slots a shelf's warning names before it trails off.
+const LOST_SLOTS_SHOWN = 6;
+
+// The shape of a wine cabinet: preset, rows of bottles per shelf, two deep.
+// Used by the new-rack form and, with `usage`, by the edit dialog.
 // A preset is a STARTING shape — makers ship sliding shelves and tell owners
 // to pull shelves out and stack bottles, so two owners of one model end up
 // with different layouts. The per-shelf list is always kept the length of the
 // shelves input (fitShelfRows) so a changed shelf count never desyncs it.
 // `alternate` (rows alternate cols / cols−1, the honeycomb of a Liebherr
-// GrandCru shelf) changes capacity and the slot
-// numbering, so unlike two-deep and nesting it is offered here only, never
-// in the edit dialog; and since a narrow row can only nest, it forces nesting.
+// GrandCru shelf) changes capacity and the slot numbering; and since a narrow
+// row can only nest, it forces nesting.
 // Every shelf can then differ from the cabinet — its rows, its width, its
 // pattern and whether it lies two deep — so a preset is the maker's loading
 // diagram and the owner edits it into their own cabinet (a GrandCru 5001, for
 // one, has 4-wide staggered shelves top and bottom around 6-wide honeycomb
 // ones; another fridge has a one-deep shelf under neck-to-neck ones).
-export default function CabinetShapeFields({ newRack, setNewRack }) {
+//
+// EDITING A STORED CABINET: `usage` (utils/cabinetEdit.cabinetEditUsage, one
+// { held, lost } per shelf) is given by the edit dialog, and `newRack` then
+// also carries `origins` (which shelf each shelf was). There is no preset to
+// start from and no shelves input: a shelf is moved, removed or added here,
+// with every setting of its own and its bottles. A shelf that holds bottles
+// cannot be removed, and a shelf whose change would leave bottles without a
+// place says which slots; the server refuses such a save.
+export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
   const { t } = useTranslation();
+  const editing = Array.isArray(usage);
   const [presetKey, setPresetKey] = useState('custom');
   const shelfRows = fitShelfRows(newRack.typeConfig?.shelfRows, newRack.rows);
   const shelfCols = cabinetShelfCols(newRack.rows, newRack.cols, newRack.typeConfig);
@@ -100,34 +112,74 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
     });
   };
 
+  // What a shelf of a stored cabinet says beside its name: where it was, and
+  // how many bottles go with it.
+  const shelfNote = (i) => {
+    const origin = newRack.origins?.[i];
+    const held = usage[i]?.held || 0;
+    return [
+      Number.isInteger(origin) ? null : t('racks.cabinetShelfNew', 'new'),
+      Number.isInteger(origin) && origin !== i ? t('racks.cabinetShelfWas', { n: origin + 1, defaultValue: 'was shelf {{n}}' }) : null,
+      held > 0 ? t('racks.cabinetShelfHolds', { count: held }) : null,
+    ].filter(Boolean).join(' · ');
+  };
+
   return (
     <>
-      <div className="form-group">
-        <label>{t('racks.cabinetPresetLabel', 'Start from')}</label>
-        <select value={presetKey} onChange={(e) => applyPreset(e.target.value)}>
-          <option value="custom">{t('racks.cabinetPresetCustom', 'Custom shape')}</option>
-          {CABINET_PRESET_GROUPS.filter((group) => CABINET_PRESETS.some((p) => p.group === group)).map((group) => (
-            <optgroup key={group} label={t(`racks.cabinetPresetGroup_${group}`, group)}>
-              {CABINET_PRESETS.filter((p) => p.group === group).map((p) => (
-                <option key={p.key} value={p.key}>{t(`racks.cabinetPreset_${p.key}`, p.key)}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <small className="rack-field-hint">
-          {t('racks.cabinetPresetHint', 'Starting shapes only. Owners pull shelves out and stack bottles, so edit the rows below to match your cabinet.')}
-          {preset?.capacity
-            ? ` ${t('racks.cabinetPresetCapacity', 'The maker quotes {{model}} bottles; this shape holds {{shape}}.', { model: preset.capacity, shape: cabinetCapacity(newRack.cols, shelfRows, newRack.typeConfig) })}`
-            : ''}
-        </small>
-      </div>
+      {!editing && (
+        <div className="form-group">
+          <label>{t('racks.cabinetPresetLabel', 'Start from')}</label>
+          <select value={presetKey} onChange={(e) => applyPreset(e.target.value)}>
+            <option value="custom">{t('racks.cabinetPresetCustom', 'Custom shape')}</option>
+            {CABINET_PRESET_GROUPS.filter((group) => CABINET_PRESETS.some((p) => p.group === group)).map((group) => (
+              <optgroup key={group} label={t(`racks.cabinetPresetGroup_${group}`, group)}>
+                {CABINET_PRESETS.filter((p) => p.group === group).map((p) => (
+                  <option key={p.key} value={p.key}>{t(`racks.cabinetPreset_${p.key}`, p.key)}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <small className="rack-field-hint">
+            {t('racks.cabinetPresetHint', 'Starting shapes only. Owners pull shelves out and stack bottles, so edit the rows below to match your cabinet.')}
+            {preset?.capacity
+              ? ` ${t('racks.cabinetPresetCapacity', 'The maker quotes {{model}} bottles; this shape holds {{shape}}.', { model: preset.capacity, shape: cabinetCapacity(newRack.cols, shelfRows, newRack.typeConfig) })}`
+              : ''}
+          </small>
+        </div>
+      )}
 
       <div className="form-group">
         <label>{t('racks.cabinetShelfRowsLabel', 'Each shelf, top shelf first: rows of bottles, bottles across, rows alternating')}</label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           {shelfRows.map((v, i) => (
-            <div key={i} className="rack-shelf-row" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.6rem' }}>
-              <span style={{ minWidth: '4.5rem' }}>{t('racks.cabinetShelfN', { n: i + 1 })}</span>
+            <div key={i} className={`rack-shelf-row${editing ? ' rack-shelf-row--edit' : ''}`} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.6rem' }}>
+              <span className={editing ? 'rack-shelf-name' : undefined} style={{ minWidth: '4.5rem' }}>
+                {t('racks.cabinetShelfN', { n: i + 1 })}
+                {editing && shelfNote(i) && <small className="rack-shelf-note"> · {shelfNote(i)}</small>}
+              </span>
+              {editing && (
+                <span className="rack-shelf-actions">
+                  <button
+                    type="button" className="btn btn-secondary btn-small"
+                    disabled={i === 0}
+                    onClick={() => setNewRack(moveShelf(newRack, i, -1))}
+                    aria-label={t('racks.cabinetShelfMoveUp', { n: i + 1, defaultValue: 'Move shelf {{n}} up' })}
+                  >↑</button>
+                  <button
+                    type="button" className="btn btn-secondary btn-small"
+                    disabled={i === shelfRows.length - 1}
+                    onClick={() => setNewRack(moveShelf(newRack, i, 1))}
+                    aria-label={t('racks.cabinetShelfMoveDown', { n: i + 1, defaultValue: 'Move shelf {{n}} down' })}
+                  >↓</button>
+                  <button
+                    type="button" className="btn btn-secondary btn-small"
+                    disabled={shelfRows.length === 1 || (usage[i]?.held || 0) > 0}
+                    onClick={() => setNewRack(removeShelf(newRack, i))}
+                    aria-label={t('racks.cabinetShelfRemove', { n: i + 1, defaultValue: 'Remove shelf {{n}}' })}
+                  >✕</button>
+                </span>
+              )}
+              {editing && <span className="rack-shelf-break" aria-hidden="true" />}
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                 <IntegerField
                   min={1} max={CABINET_MAX_ROWS_PER_SHELF}
@@ -178,10 +230,30 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
                   <option value="all">{t('racks.cabinetSidewaysAll', 'all across')}</option>
                 </select>
               </label>
+              {editing && (usage[i]?.lost.length || 0) > 0 && (
+                <span className="rack-shelf-warning" role="status">
+                  {t('racks.cabinetShelfLost', {
+                    count: usage[i].lost.length,
+                    slots: `${usage[i].lost.slice(0, LOST_SLOTS_SHOWN).join(', ')}${usage[i].lost.length > LOST_SLOTS_SHOWN ? ', …' : ''}`,
+                  })}
+                </span>
+              )}
             </div>
           ))}
         </div>
+        {editing && (
+          <div>
+            <button
+              type="button" className="btn btn-secondary btn-small"
+              disabled={shelfRows.length >= CABINET_MAX_SHELVES}
+              onClick={() => setNewRack(addShelf(newRack))}
+            >
+              {t('racks.cabinetShelfAdd', 'Add a shelf')}
+            </button>
+          </div>
+        )}
         <small className="rack-field-hint">
+          {editing ? `${t('racks.cabinetShelfEditHelp', 'The arrows move a shelf up or down, with its bottles. A shelf can be removed once it holds no bottles. A new shelf is added at the bottom.')} ` : ''}
           {t('racks.cabinetShelfRowsHelp', 'Rows: 1 = a sliding shelf with a single row, more = a stacking bay. Across: a shelf narrower than the cabinet is drawn centred. Alternating: the rows of that shelf go full width, one fewer, full width … (6 in front of 5, then 5 in front of 6). The maker\'s presets fill this in; change any shelf to match how you load yours.')}
           {` ${t('racks.cabinetShelfTwoDeepHelp', 'Two deep: the bottles of that shelf lie neck to neck, two rows per level. Untick it for a shelf that holds one row per level.')}`}
           {` ${t('racks.cabinetSidewaysHelp', 'Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a one-deep shelf stacked in levels, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.')}`}
@@ -219,7 +291,7 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           {' '}{t('racks.cabinetAlternateLabel', 'Rows alternate in width on every shelf (6 / 5 / 6 …)')}
         </label>
         <small className="rack-field-hint">
-          {t('racks.cabinetAlternateHelp', 'The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds, so it is set when the cabinet is created.')}
+          {t('racks.cabinetAlternateEveryShelfHelp', 'The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds.')}
         </small>
       </div>
 

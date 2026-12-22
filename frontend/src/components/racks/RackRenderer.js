@@ -114,6 +114,14 @@ export default function RackRenderer({
     return m;
   }, [rack.zones]);
 
+  // What the edit button opens: name and group, and for a wall or a cabinet
+  // its shape too.
+  const editLabel = layout.wall
+    ? t('racks.wall.editRack', 'Rename, group or change this wall')
+    : layout.cabinet
+      ? t('racks.cabinetEditRack', 'Rename, group or change this cabinet')
+      : t('racks.editRack', 'Rename or group this rack');
+
   // A click that lands right after a drop must not open the slot popup.
   const handleSlotClick = (pos, slotData) => {
     if (shouldSuppressClick()) return;
@@ -142,8 +150,8 @@ export default function RackRenderer({
             <button
               className="rack-icon-btn"
               onClick={onEdit}
-              title={layout.wall ? t('racks.wall.editRack', 'Rename, group or change this wall') : t('racks.editRack', 'Rename or group this rack')}
-              aria-label={layout.wall ? t('racks.wall.editRack', 'Rename, group or change this wall') : t('racks.editRack', 'Rename or group this rack')}
+              title={editLabel}
+              aria-label={editLabel}
             >
               <Icon icon={SquarePen} />
             </button>

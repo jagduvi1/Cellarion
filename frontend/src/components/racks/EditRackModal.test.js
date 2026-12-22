@@ -7,51 +7,91 @@ vi.mock('react-i18next', () => {
 
 const EditRackModal = (await import('./EditRackModal')).default;
 
-const cabinet = (typeConfig) => ({ _id: 'r1', name: 'Fridge', type: 'cabinet', rows: 3, cols: 5, typeConfig, slots: [] });
+// Three shelves of 5 across, two rows each (positions 1–10, 11–20, 21–30).
+const cabinet = (typeConfig, positions = []) => ({
+  _id: 'r1', name: 'Fridge', type: 'cabinet', rows: 3, cols: 5, typeConfig,
+  slots: positions.map((position) => ({ position, bottle: { _id: `b${position}` } })),
+});
+// With the test's `t` a shelf's name is its key.
+const shelfBoxes = (what) => screen.getAllByLabelText(`racks.cabinetShelfN ${what}`);
+const rowsInputs = () => screen.getAllByLabelText('racks.cabinetShelfN rows');
 const twoDeepBox = () => screen.getByLabelText('Two deep (neck to neck)');
-
-// On a stacked one-deep shelf with a bottle across
-// the front, two deep decides how many bottles the levels above hold — the
-// box stays as created, like on a shelf whose rows alternate.
-test('Two deep is locked where a stacked shelf has a bottle across the front, and says why', () => {
-  render(<EditRackModal rack={cabinet({ shelfRows: [2, 1, 1], twoDeep: false, shelfSideways: ['front', '', ''] })} onSave={vi.fn()} onClose={vi.fn()} />);
-  expect(twoDeepBox()).toBeDisabled();
-  expect(screen.getByText(/On a stacked shelf with a bottle lying across the front, two deep is part of the shape/)).toBeInTheDocument();
-});
-
-test('a bottle across a one-row shelf leaves Two deep free', () => {
-  render(<EditRackModal rack={cabinet({ shelfRows: [1, 1, 1], twoDeep: false, shelfSideways: ['front', '', ''] })} onSave={vi.fn()} onClose={vi.fn()} />);
-  expect(twoDeepBox()).not.toBeDisabled();
-  expect(screen.queryByText(/On a stacked shelf with a bottle lying across the front, two deep is part of the shape/)).toBeNull();
-});
-
-// Two deep shelf by shelf. With the test's `t` a shelf's name is its key.
-const shelfBoxes = () => screen.getAllByLabelText('racks.cabinetShelfN two deep');
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'racks.saveRack' }));
-
-test('two deep per shelf: a shelf whose rows alternate stays as created, the others switch, and the list is sent', async () => {
-  const onSave = vi.fn(async () => ({ ok: true }));
-  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true, shelfAlternate: [false, false, true] })} onSave={onSave} onClose={vi.fn()} />);
-  expect(shelfBoxes().map((b) => b.checked)).toEqual([true, true, true]);
-  expect(shelfBoxes()[2]).toBeDisabled();
-  expect(shelfBoxes()[0]).not.toBeDisabled();
-  // The cabinet's own box would have to move the locked shelf too.
-  expect(twoDeepBox()).toBeDisabled();
-  fireEvent.click(shelfBoxes()[1]);
+const sentBy = async (onSave) => {
   save();
   await waitFor(() => expect(onSave).toHaveBeenCalled());
-  expect(onSave.mock.calls[0][0].typeConfig).toMatchObject({ twoDeep: true, shelfTwoDeep: [true, false, true], shelfAlternate: [false, false, true] });
+  return onSave.mock.calls[0][0];
+};
+
+test('a cabinet is saved whole: a rename sends its shape as it is, and no shelfOrigins', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  const onClose = vi.fn();
+  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={onClose} />);
+  expect(screen.getByText('Cabinet: name, group and shelves')).toBeInTheDocument();
+  fireEvent.change(screen.getByDisplayValue('Fridge'), { target: { value: 'Kitchen fridge' } });
+  const sent = await sentBy(onSave);
+  expect(sent).toMatchObject({ name: 'Kitchen fridge', rows: 3, cols: 5, typeConfig: { shelfRows: [2, 2, 2], twoDeep: true } });
+  expect(sent).not.toHaveProperty('shelfOrigins');
+  expect(sent.typeConfig.shelfTwoDeep).toBeUndefined();
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+test('the shelves of a cabinet in use can be changed: rows, alternating rows and two deep, shelf by shelf', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true }, [1, 12])} onSave={onSave} onClose={vi.fn()} />);
+  for (const box of [...shelfBoxes('two deep'), ...shelfBoxes('6 / 5 alternating'), ...rowsInputs()]) expect(box).not.toBeDisabled();
+  fireEvent.change(rowsInputs()[2], { target: { value: '3' } });
+  fireEvent.click(shelfBoxes('6 / 5 alternating')[2]);
+  fireEvent.click(shelfBoxes('two deep')[2]);
+  const sent = await sentBy(onSave);
+  expect(sent.typeConfig).toMatchObject({
+    shelfRows: [2, 2, 3], twoDeep: true, shelfTwoDeep: [true, true, false], shelfAlternate: [false, false, true],
+  });
+  expect(sent).not.toHaveProperty('shelfOrigins');
+});
+
+test('a narrower or wider cabinet is sent with its bottles across', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Bottles across'), { target: { value: '6' } });
+  const sent = await sentBy(onSave);
+  expect(sent).toMatchObject({ rows: 3, cols: 6 });
+  expect(sent.typeConfig.shelfCols).toBeUndefined();
+});
+
+test('shelves moved, added and taken out are sent with the shelf each one was', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  render(<EditRackModal rack={cabinet({ shelfRows: [1, 2, 3], twoDeep: true }, [1])} onSave={onSave} onClose={vi.fn()} />);
+  // The bottom bay goes to the top, the middle shelf is taken out, a new one is added.
+  fireEvent.click(screen.getAllByRole('button', { name: 'racks.cabinetShelfMoveUp' })[2]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'racks.cabinetShelfMoveUp' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'racks.cabinetShelfRemove' })[2]);
+  fireEvent.click(screen.getByRole('button', { name: 'Add a shelf' }));
+  const sent = await sentBy(onSave);
+  expect(sent).toMatchObject({ rows: 3, cols: 5, shelfOrigins: [3, 1, null], typeConfig: { shelfRows: [3, 1, 1] } });
+});
+
+test('a change that would leave a bottle without a place is named at its shelf; the save is tried and the answer shown', async () => {
+  const refusal = 'This change would leave a bottle without a place, on shelf 2.';
+  const onSave = vi.fn(async () => ({ ok: false, error: refusal }));
+  const onClose = vi.fn();
+  // A bottle in the second row of the middle shelf (position 16).
+  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true }, [16])} onSave={onSave} onClose={onClose} />);
+  expect(screen.queryByRole('status')).toBeNull();
+  fireEvent.change(rowsInputs()[1], { target: { value: '1' } });
+  expect(screen.getByRole('status')).toHaveTextContent('racks.cabinetShelfLost');
+  await sentBy(onSave);
+  expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 test("the cabinet's Two deep box sets every shelf, and shelves that all agree with it send no list", async () => {
   const onSave = vi.fn(async () => ({ ok: true }));
   render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true, shelfTwoDeep: [true, false, true] })} onSave={onSave} onClose={vi.fn()} />);
-  expect(shelfBoxes().map((b) => b.checked)).toEqual([true, false, true]);
+  expect(shelfBoxes('two deep').map((b) => b.checked)).toEqual([true, false, true]);
   fireEvent.click(twoDeepBox());
-  expect(shelfBoxes().map((b) => b.checked)).toEqual([false, false, false]);
-  save();
-  await waitFor(() => expect(onSave).toHaveBeenCalled());
-  const sent = onSave.mock.calls[0][0].typeConfig;
+  expect(shelfBoxes('two deep').map((b) => b.checked)).toEqual([false, false, false]);
+  const sent = (await sentBy(onSave)).typeConfig;
   expect(sent.twoDeep).toBe(false);
   expect(sent.shelfTwoDeep).toBeUndefined();
 });
@@ -62,32 +102,25 @@ test('head to tail follows the shelves: offered while one lies one deep, off whe
   const headToTail = () => screen.getByLabelText('Bottles lie head to tail');
   expect(headToTail()).toBeChecked();
   expect(headToTail()).not.toBeDisabled();
-  fireEvent.click(shelfBoxes()[2]);
+  fireEvent.click(shelfBoxes('two deep')[2]);
   expect(headToTail()).not.toBeChecked();
   expect(headToTail()).toBeDisabled();
-  save();
-  await waitFor(() => expect(onSave).toHaveBeenCalled());
-  expect(onSave.mock.calls[0][0].typeConfig).toMatchObject({ twoDeep: true, headToTail: false });
-  expect(onSave.mock.calls[0][0].typeConfig.shelfTwoDeep).toBeUndefined();
-});
-
-test("shelves switched one by one until they all agree take the cabinet's box with them", async () => {
-  const onSave = vi.fn(async () => ({ ok: true }));
-  render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true })} onSave={onSave} onClose={vi.fn()} />);
-  fireEvent.click(shelfBoxes()[0]);
-  fireEvent.click(shelfBoxes()[1]);
-  expect(twoDeepBox()).toBeChecked();
-  fireEvent.click(shelfBoxes()[2]);
-  expect(twoDeepBox()).not.toBeChecked();
-  save();
-  await waitFor(() => expect(onSave).toHaveBeenCalled());
-  const sent = onSave.mock.calls[0][0].typeConfig;
-  expect(sent.twoDeep).toBe(false);
+  const sent = (await sentBy(onSave)).typeConfig;
+  expect(sent.twoDeep).toBe(true);
+  expect(sent.headToTail).toBeUndefined();
   expect(sent.shelfTwoDeep).toBeUndefined();
 });
 
 test('a stored list in which every shelf agrees shows as the cabinet setting', () => {
   render(<EditRackModal rack={cabinet({ shelfRows: [2, 2, 2], twoDeep: true, shelfTwoDeep: [false, false, false] })} onSave={vi.fn()} onClose={vi.fn()} />);
   expect(twoDeepBox()).not.toBeChecked();
-  expect(shelfBoxes().map((b) => b.checked)).toEqual([false, false, false]);
+  expect(shelfBoxes('two deep').map((b) => b.checked)).toEqual([false, false, false]);
+});
+
+test('a rack of another type keeps its name and group only', async () => {
+  const onSave = vi.fn(async () => ({ ok: true }));
+  render(<EditRackModal rack={{ _id: 'g1', name: 'Grid', type: 'grid', rows: 4, cols: 6, slots: [] }} onSave={onSave} onClose={vi.fn()} />);
+  expect(screen.getByText('Rack name and group')).toBeInTheDocument();
+  expect(screen.queryByText('The shelves')).toBeNull();
+  expect(await sentBy(onSave)).toEqual({ name: 'Grid', group: '' });
 });

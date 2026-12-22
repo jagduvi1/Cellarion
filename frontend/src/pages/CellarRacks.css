@@ -1340,21 +1340,26 @@
 .edit-rack-form input { width: 100%; }
 /* A checkbox keeps its own size, beside its label (not stretched onto a line of its own). */
 .edit-rack-form input[type="checkbox"] { width: auto; margin: 0; }
-.edit-rack-form .edit-rack-option-help { display: block; margin: -0.5rem 0 0.75rem; }
 .edit-rack-form .help-text { font: var(--text-caption); color: var(--color-text-muted); }
 /* The hint under a field in the new rack and cabinet forms, and one shelf's
    row of fields in the cabinet form. */
 .rack-field-hint { font: var(--text-caption); color: var(--color-text-muted); }
 .rack-shelf-row { font: var(--text-meta); }
-/* How each shelf's bottles lie: one compact line per shelf (its name, two
-   deep or not, front to back or across). */
-.edit-rack-form .edit-rack-sideways { border: 0; padding: 0; margin: 0 0 0.75rem; }
-.edit-rack-form .edit-rack-sideways legend { font: var(--text-ui); color: var(--color-text-secondary); padding: 0; margin-bottom: 0.35rem; }
-.edit-rack-form .edit-rack-sideways-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font: var(--text-meta); padding: 0.15rem 0; }
-.edit-rack-form .edit-rack-sideways-row select { width: auto; min-width: 11rem; }
-.edit-rack-form .edit-rack-sideways-row > span { flex: 1; }
-.edit-rack-form .edit-rack-shelf-deep { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
-.edit-rack-form .edit-rack-sideways .edit-rack-option-help { margin: 0.35rem 0 0; }
+/* A cabinet's shelves in the edit dialog: the cabinet fields of the new rack
+   form in a fieldset without a frame. Beside a shelf's name, where it was and
+   how many bottles go with it, and the buttons that move or remove it; under
+   its fields, the bottles the change would leave without a place. */
+.edit-rack-form .edit-rack-cabinet { border: 0; padding: 0; margin: 0 0 0.75rem; min-width: 0; }
+.edit-rack-form .edit-rack-cabinet legend { font: var(--text-ui); color: var(--color-text-secondary); padding: 0; margin-bottom: 0.35rem; }
+.edit-rack-form .edit-rack-cabinet select { width: auto; }
+.rack-shelf-row--edit { padding-top: 0.5rem; border-top: 1px solid var(--color-border); }
+.rack-shelf-row--edit .rack-shelf-name { font-weight: 600; }
+.rack-shelf-note { font-weight: 400; color: var(--color-text-muted); }
+.rack-shelf-actions { display: inline-flex; gap: 0.25rem; margin-left: auto; }
+.rack-shelf-actions .btn-small { padding: 0.25rem 0.6rem; }
+/* The shelf's fields start on a line of their own, under its name and buttons. */
+.rack-shelf-break { flex-basis: 100%; height: 0; }
+.rack-shelf-warning { flex-basis: 100%; font: var(--text-caption); color: var(--color-danger); }
 
 /* Post-add placing mode bar: progress on the left, actions on
    the right; wraps to two rows on phones. Colours come from .alert-info /

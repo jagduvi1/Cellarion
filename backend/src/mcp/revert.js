@@ -1007,8 +1007,8 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     }
     const prev = row.prev || {};
     if (!prev.openedAt) return fail('conflict', 'That close recorded no previous open state; nothing to restore.');
-    // A wall edited since the close: the slot the bottle had left has another
-    // number now, so it comes back open without one.
+    // A rack whose shape was edited since the close: the slot the bottle had
+    // left has another number now, so it comes back open without one.
     const renumbered = prev.openedFromSlot && row.createdAt
       ? await Rack.exists({ _id: prev.openedFromSlot.rack, renumberedAt: { $gt: row.createdAt } })
       : null;

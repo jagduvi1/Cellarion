@@ -397,9 +397,8 @@ function cabinetPosition({ shelfIndex, row, slot, cols, shelfRows, twoDeep, alte
  * one deep: a row lies head to tail one deep, never neck to neck); the
  * optional per-shelf lists shelfCols (whole numbers 1..cols, one per shelf),
  * shelfAlternate and shelfTwoDeep (booleans, one per shelf) and
- * shelfSideways ('', 'front' or 'all', one per shelf — mostly drawing; where
- * it changes a width, on a stacked one-deep shelf, the update route refuses
- * it on a loaded cabinet).
+ * shelfSideways ('', 'front' or 'all', one per shelf — mostly drawing; it
+ * changes a width only on a stacked one-deep shelf).
  * Non-cabinet racks may not carry any of them (a stale shelfRows on a grid
  * would be silently ignored by the geometry but is a client bug).
  * `effectiveCols` bounds shelfCols; when the caller has none, that bound
@@ -496,6 +495,96 @@ function fitCabinetTypeConfig(rows, cols, typeConfig) {
     shelfSideways: Array.isArray(tc.shelfSideways) ? cabinetShelfSideways(rows, tc) : undefined,
     shelfTwoDeep: Array.isArray(tc.shelfTwoDeep) ? deep : undefined,
   };
+}
+
+/**
+ * Request-time gate for `shelfOrigins` on an edit of a cabinet's shelves
+ * (PUT /api/racks/:id): for each shelf of the new shape, top first, the
+ * number of the shelf it was before the edit (1 = the top shelf) or null for
+ * a shelf that is new. Every old shelf at most once. Returns an error string
+ * or null; undefined and null (not sent) pass.
+ */
+function shelfOriginsProblem(shelfOrigins, shelvesBefore, shelvesAfter) {
+  if (shelfOrigins === undefined || shelfOrigins === null) return null;
+  if (!Array.isArray(shelfOrigins) || shelfOrigins.length !== shelvesAfter) {
+    return 'shelfOrigins must list one entry per shelf of the new shape (its length must equal rows)';
+  }
+  const seen = new Set();
+  for (const n of shelfOrigins) {
+    if (n === null) continue;
+    if (!Number.isInteger(n) || n < 1 || n > shelvesBefore) {
+      return `Each shelfOrigins entry must be null (a new shelf) or the number of a shelf the cabinet has now, 1 to ${shelvesBefore}`;
+    }
+    if (seen.has(n)) return `shelfOrigins names shelf ${n} more than once`;
+    seen.add(n);
+  }
+  return null;
+}
+
+/**
+ * Plan an edit of a cabinet in use, so that every bottle keeps its shelf, its
+ * row on that shelf and its place in the row. A shelf of `after` continues
+ * the shelf of `before` that `origins` names for it (0-based, top first; null
+ * = a new shelf); without `origins`, shelf i continues shelf i.
+ *
+ * `bottles` are the positions holding a bottle, `marked` the other numbered
+ * positions (switched-off slots, zone members, the slot an opened bottle
+ * left). A bottle the edit would leave without a place refuses it; a marked
+ * position without a place is dropped.
+ *
+ * Called by the rack-update route through services/rackShapeEdit
+ * .planCabinetRenumber. Returns { lost: { count, shelves, outside } } — how
+ * many bottles would lose their place, on which shelves of `before` (1 = the
+ * top), and how many more sit at a position `before` does not have — or
+ * { move: Map<old, new>, dropped: Set<old>, renumbers }, where `renumbers`
+ * says that some slot of `before` has another number afterwards, or none.
+ */
+function planCabinetEdit(before, after, { bottles = [], marked = [], origins } = {}) {
+  const from = cabinetRows(before.rows, before.cols, before.typeConfig);
+  const toRows = cabinetRows(after.rows, after.cols, after.typeConfig);
+  const to = new Map(toRows.map((r) => [`${r.shelfIndex}:${r.row}`, r]));
+  // Shelf of `before` → the shelf of `after` that continues it.
+  const continuedBy = new Map();
+  const shelvesAfter = cabinetShelfRows(after.rows, after.typeConfig).length;
+  for (let n = 0; n < shelvesAfter; n++) {
+    const old = Array.isArray(origins) ? origins[n] : n;
+    if (Number.isInteger(old)) continuedBy.set(old, n);
+  }
+  const rowAfter = (old) => (continuedBy.has(old.shelfIndex) ? to.get(`${continuedBy.get(old.shelfIndex)}:${old.row}`) : undefined);
+
+  // The new position, or the shelf (of `before`) the place is lost on.
+  const place = (position) => {
+    const old = from.find((r) => position > r.start && position <= r.start + r.width);
+    if (!old) return { shelf: null };
+    const now = rowAfter(old);
+    const slot = position - old.start;
+    return now && slot <= now.width ? { to: now.start + slot } : { shelf: old.shelfIndex + 1 };
+  };
+
+  const move = new Map();
+  const lostOn = new Set();
+  let lost = 0;
+  let outside = 0;
+  for (const position of bottles) {
+    const p = place(position);
+    if (p.to) { move.set(position, p.to); continue; }
+    if (p.shelf === null) { outside += 1; continue; }
+    lost += 1;
+    lostOn.add(p.shelf);
+  }
+  if (lost + outside > 0) return { lost: { count: lost, shelves: [...lostOn].sort((a, b) => a - b), outside } };
+
+  const dropped = new Set();
+  for (const position of marked) {
+    if (move.has(position)) continue;
+    const p = place(position);
+    if (p.to) move.set(position, p.to); else dropped.add(position);
+  }
+  const renumbers = from.some((old) => {
+    const now = rowAfter(old);
+    return !now || now.start !== old.start || now.width < old.width;
+  });
+  return { move, dropped, renumbers };
 }
 
 /**
@@ -610,5 +699,5 @@ module.exports = {
   cabinetShelfRows, cabinetPosition, validateCabinetConfig, CABINET_MAX_ROWS_PER_SHELF,
   cabinetOptions, cabinetRowWidth, cabinetBayCapacity, cabinetBayOpts, cabinetRows,
   cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep, cabinetBays, CABINET_SIDEWAYS,
-  fitCabinetTypeConfig,
+  fitCabinetTypeConfig, shelfOriginsProblem, planCabinetEdit,
 };

@@ -58,8 +58,8 @@ const rackModuleSchema = new mongoose.Schema({
     // Cabinet racks only: bottles lie neck to neck, two rows deep per level
     // (row 1 = bottom front, row 2 = bottom back, row 3 = next level front…).
     // Drawing-only on a plain cabinet — capacity is cols × Σ shelfRows either
-    // way. On alternating rows it decides which rows are the narrow ones, so
-    // the PUT route refuses to flip it once bottles are placed.
+    // way. On alternating rows it decides which rows are the narrow ones
+    // (see rackSchema.typeConfig.twoDeep below).
     twoDeep: { type: Boolean },
     // Cabinet racks only: stacked levels nest in the grooves of the level
     // below, offset half a bottle (how bottles actually stack on a wooden
@@ -77,16 +77,15 @@ const rackModuleSchema = new mongoose.Schema({
     // front row holds one fewer and its back row `cols` again, and so on
     // (6 / 5 in front of 5 / 6: a Liebherr GrandCru's wooden shelf).
     // UNLIKE twoDeep and stagger this CHANGES capacity
-    // and the position numbering (utils/rackGeometry.cabinetRowWidth), so
-    // the UI offers it at creation only and the update route's resize guard
-    // blocks a shrink past placed bottles. Implies stagger when drawn.
+    // and the position numbering (utils/rackGeometry.cabinetRowWidth).
+    // Implies stagger when drawn.
     alternate: { type: Boolean },
     // Cabinet racks only, per shelf (top first, length === rows when set):
     // a shelf narrower than the cabinet (1..cols) and a shelf that alternates
     // or not on its own — so one cabinet holds the Liebherr GrandCru 5001's
     // 4-wide staggered top and bottom shelves between its 6-wide honeycomb
     // ones. A missing entry means the cabinet's
-    // own cols / alternate. Shape, like shelfRows: creation-only in the UI.
+    // own cols / alternate. Shape, like shelfRows.
     shelfCols: { type: [Number], default: undefined },
     shelfAlternate: { type: [Boolean], default: undefined },
     // (No shelfSideways here: a module is never a cabinet, and nothing
@@ -136,7 +135,8 @@ const rackSchema = new mongoose.Schema({
     // follows that instead.
     // Drawing-only on a plain cabinet — capacity is cols × Σ shelfRows either
     // way. On alternating rows it decides which rows are the narrow ones, so
-    // the PUT route refuses to flip it once bottles are placed.
+    // flipping it renumbers: the PUT route plans that like any change of the
+    // shelves (utils/rackGeometry.planCabinetEdit).
     twoDeep: { type: Boolean },
     // Cabinet racks only: stacked levels nest in the grooves of the level
     // below, offset half a bottle (how bottles actually stack on a wooden
@@ -155,15 +155,17 @@ const rackSchema = new mongoose.Schema({
     // (6 / 5 in front of 5 / 6: a Liebherr GrandCru's wooden shelf).
     // UNLIKE twoDeep and stagger this CHANGES capacity
     // and the position numbering (utils/rackGeometry.cabinetRowWidth), so
-    // the UI offers it at creation only and the update route's resize guard
-    // blocks a shrink past placed bottles. Implies stagger when drawn.
+    // on a cabinet in use the update route plans the change: every bottle
+    // keeps its row and its place in it, or the edit is refused
+    // (planCabinetEdit). Implies stagger when drawn.
     alternate: { type: Boolean },
     // Cabinet racks only, per shelf (top first, length === rows when set):
     // a shelf narrower than the cabinet (1..cols) and a shelf that alternates
     // or not on its own — so one cabinet holds the Liebherr GrandCru 5001's
     // 4-wide staggered top and bottom shelves between its 6-wide honeycomb
     // ones. A missing entry means the cabinet's
-    // own cols / alternate. Shape, like shelfRows: creation-only in the UI.
+    // own cols / alternate. Shape, like shelfRows: a change on a cabinet in
+    // use is planned by the update route (planCabinetEdit).
     shelfCols: { type: [Number], default: undefined },
     shelfAlternate: { type: [Boolean], default: undefined },
     // Cabinet racks only, per shelf (top first, length === rows when set): how
@@ -175,8 +177,8 @@ const rackSchema = new mongoose.Schema({
     // 'front' leaves one bottle fewer on each level above the
     // first (they rest on the bottles behind the one across: 1 + 4 with 3 on
     // top), which changes capacity and numbering (utils/rackGeometry
-    // .cabinetRowWidth). So the update route refuses that one change on a
-    // loaded cabinet; every other switch keeps the bottles in place.
+    // .cabinetRowWidth). That one change is planned by the update route like
+    // a change of the shelves; every other switch moves no number.
     shelfSideways: { type: [{ type: String, enum: ['', 'front', 'all'] }], default: undefined },
     // Cabinet racks only, per shelf (top first, length === rows when set):
     // whether that shelf's bottles lie two deep, neck to neck, where a shelf
@@ -185,8 +187,7 @@ const rackSchema = new mongoose.Schema({
     // cabinet's own twoDeep. Like twoDeep it is drawing only on a plain shelf
     // and part of the shape where it sets a row's width: an alternating
     // shelf, or a stacked one with a bottle across the front (utils
-    // /rackGeometry.cabinetRowWidth), where the update route refuses the
-    // change on a loaded cabinet.
+    // /rackGeometry.cabinetRowWidth).
     shelfTwoDeep: { type: [Boolean], default: undefined },
     // Grid racks only: 1-indexed row numbers with headroom for a top layer
     // of bottles resting in the gaps (cols across + cols-1 on top).
@@ -240,7 +241,8 @@ const rackSchema = new mongoose.Schema({
   disabledPositions: { type: [Number], default: [] },
   zones:     { type: [zoneSchema], default: [] },
   rfidTag:   { type: String },
-  // When an edit of a wall last gave slots new numbers (PUT /api/racks/:id).
+  // When an edit of a wall, or of a cabinet's shelves, last gave slots new
+  // numbers (PUT /api/racks/:id).
   // A slot number remembered before this no longer names the same place:
   // utils/wallGeometry.renumberedSince.
   renumberedAt: { type: Date },

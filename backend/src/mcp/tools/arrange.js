@@ -189,10 +189,11 @@ registerTool({
     if (!sameOccupancy(occupancyOf(rack), before)) {
       return fail('conflict', 'The rack has changed since the preview — run a fresh preview.');
     }
-    // A wall edited since may hold the same bottles at the same numbers
-    // while the numbers the plan moves them to now name other places.
+    // A wall or a cabinet whose shape was edited since may hold the same
+    // bottles at the same numbers while the numbers the plan moves them to
+    // now name other places.
     if (renumberedSince(rack, preview.createdAt)) {
-      return fail('conflict', 'The wall has changed since the preview — run a fresh preview.');
+      return fail('conflict', 'The shape of the rack has changed since the preview — run a fresh preview.');
     }
 
     // Budget is charged before the claim/save and is NOT refunded if either

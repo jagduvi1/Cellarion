@@ -728,12 +728,12 @@ function CellarRacks() {
 
   // Rename / regroup: PUT name + group and adopt
   // the returned values. An empty group clears it.
-  const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols }) => {
+  const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols, shelfOrigins }) => {
     try {
-      // rows and cols come with a wall's new shape; the server then renumbers
-      // what lies in it, so those are adopted from its answer below.
+      // rows and cols come with the new shape of a wall or a cabinet; the server
+      // then renumbers what lies in it, so those are adopted from its answer below.
       const reshaped = rows !== undefined;
-      const res = await updateRack(apiFetch, rackId, { name, group, ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}) });
+      const res = await updateRack(apiFetch, rackId, { name, group, ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}), ...(shelfOrigins ? { shelfOrigins } : {}) });
       const data = await res.json();
       if (!res.ok) return { ok: false, error: messageForResponse(res, data, t('racks.editFailed', 'Could not save the rack.'), t) };
       // Adopt the changed fields only; a reshape's answer carries the slots
@@ -745,7 +745,7 @@ function CellarRacks() {
         ...(typeConfig ? { typeConfig: data.rack.typeConfig || typeConfig } : {}),
         ...(reshaped ? { rows: data.rack.rows, cols: data.rack.cols, slots: data.rack.slots, disabledPositions: data.rack.disabledPositions, zones: data.rack.zones } : {}),
       } : r));
-      // New numbers (the server stamps them; a rename of a wall has none):
+      // New numbers (the server stamps them; a rename has none):
       // nothing on the page may go on naming an old one.
       if (data.rack.renumberedAt !== racks.find(r => r._id === rackId)?.renumberedAt) {
         setMoving(m => (m?.rackId === rackId ? null : m));

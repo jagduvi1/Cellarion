@@ -8,9 +8,10 @@ const { RACK_TYPES } = require('../models/Rack');
 const Cellar = require('../models/Cellar');
 const CellarLayout = require('../models/CellarLayout');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, cabinetShelfAlternate, cabinetShelfTwoDeep, cabinetRows, modularTotalSlots } = require('../utils/rackGeometry');
+const { getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, shelfOriginsProblem, modularTotalSlots } = require('../utils/rackGeometry');
 const { validateWallConfig, wallNumbering, wallFillOrder } = require('../utils/wallGeometry');
-const { planWallRenumber, renumberWall, renumberOpenedFromSlots } = require('../services/wallEdit');
+const { planWallRenumber, planCabinetRenumber, renumberRack, renumberOpenedFromSlots } = require('../services/rackShapeEdit');
+const { errorBody } = require('../config/errorCodes');
 const {
   createGridRack, placeBottleInRack, clearRackSlot,
   ARRANGE_SLOT_POPULATE, usablePositionCount,
@@ -266,7 +267,7 @@ router.put('/:id', async (req, res) => {
 
     if (!(await rackAccess(req, res, rack, 'editor', 'Not authorized to modify this rack'))) return;
 
-    const { name, type, rows, cols, typeConfig, isModular, modules, rfidTag, zones, group } = req.body;
+    const { name, type, rows, cols, typeConfig, isModular, modules, rfidTag, zones, group, shelfOrigins } = req.body;
 
     // The checks below read it as sent and Mongoose stores it cast: only a
     // real boolean means the same to both.
@@ -376,43 +377,8 @@ router.put('/:id', async (req, res) => {
       if (wallError) return res.status(400).json({ error: wallError });
     }
 
-    // Two deep and how the bottles lie are mostly drawing, and the edit form
-    // offers them on a loaded cabinet for that reason. But each can change a
-    // row's width (rackGeometry.cabinetRowWidth), and the widths ARE the
-    // numbering: two deep decides which rows of an alternating bay are the
-    // narrow ones, and on a stacked one-deep shelf a bottle across the front
-    // leaves one bottle fewer on each level above. Then every slot after it
-    // would be renumbered under the bottles, zones and switched-off slots
-    // already numbered. So on a cabinet holding any of those, the widths with
-    // the stored two deep (the cabinet's and each shelf's own) and lie must
-    // equal the new ones. Only those come from the stored shape, so the other
-    // shape edits keep their own rules.
     const numbered = (rack.slots || []).length > 0 || (rack.disabledPositions || []).length > 0
       || (rack.zones || []).some((z) => (z.positions || []).length > 0);
-    if (typeConfig && !rack.isModular && (type !== undefined ? type : rack.type) === 'cabinet' && numbered) {
-      const effRows = rows !== undefined ? rows : rack.rows;
-      const effCols = cols !== undefined ? cols : rack.cols;
-      const wasDeep = cabinetShelfTwoDeep(effRows, rack.typeConfig);
-      const willDeep = cabinetShelfTwoDeep(effRows, typeConfig);
-      const alternates = cabinetShelfAlternate(effRows, typeConfig);
-      if (wasDeep.some((deep, i) => deep !== willDeep[i] && alternates[i])) {
-        return res.status(400).json({ error: 'Two deep cannot change on a loaded shelf whose rows alternate: it decides which rows are the narrow ones. Clear the cabinet first.' });
-      }
-      const widths = (tc) => cabinetRows(effRows, effCols, tc).map((r) => r.width).join(',');
-      const stored = {
-        ...typeConfig,
-        twoDeep: rack.typeConfig?.twoDeep !== false,
-        shelfTwoDeep: rack.typeConfig?.shelfTwoDeep,
-        shelfSideways: rack.typeConfig?.shelfSideways,
-      };
-      if (widths(stored) !== widths(typeConfig)) {
-        return res.status(400).json({
-          error: wasDeep.some((deep, i) => deep !== willDeep[i])
-            ? 'Two deep cannot change on this loaded cabinet: with a bottle lying across the front of a stacked shelf it changes how many bottles the levels above hold, so every slot after it would be renumbered. Clear the cabinet first.'
-            : 'On a loaded cabinet, a bottle lying across the front of a stacked shelf cannot be switched: it changes how many bottles the levels above hold, so every slot after it would be renumbered. Clear the cabinet first.',
-        });
-      }
-    }
 
     // A wall is numbered box after box (utils/wallGeometry). An edit of a wall
     // in use is planned here, before the shape changes, so that every bottle
@@ -440,6 +406,44 @@ router.put('/:id', async (req, res) => {
       const renumbers = wallNumbering(after.rows, after.cols, after.typeConfig) !== numberingBefore;
       if (zones !== undefined && renumbers) {
         return res.status(400).json({ error: 'This change gives slots of the wall new numbers. Send the zones in a request of their own, before or after it.' });
+      }
+    }
+
+    // A cabinet is numbered shelf after shelf, row after row (utils
+    // /rackGeometry cabinetPosition), so a change to one shelf renumbers
+    // every slot after it. An edit of a cabinet that stays a cabinet is
+    // planned here, before the shape changes: every bottle, switched-off slot
+    // and zone member keeps its shelf, its row and its place in the row, and
+    // an edit that would leave a bottle without a place is refused.
+    // `shelfOrigins` says which shelf each new shelf was, for an edit that
+    // adds, removes or reorders shelves.
+    const wasCabinet = !rack.isModular && rack.type === 'cabinet';
+    const willBeCabinet = !willBeModular && (type !== undefined ? type : rack.type) === 'cabinet';
+    let cabinetPlan = null;
+    if (shelfOrigins !== undefined && shelfOrigins !== null && !(shapeSent && wasCabinet && willBeCabinet)) {
+      return res.status(400).json({ error: 'shelfOrigins goes with a change of the shelves of a cabinet rack (rows, cols or typeConfig)' });
+    }
+    if (shapeSent && wasCabinet && willBeCabinet) {
+      const after = {
+        rows: rows !== undefined ? rows : rack.rows,
+        cols: cols !== undefined ? cols : rack.cols,
+        typeConfig: typeConfig !== undefined ? typeConfig : rack.typeConfig,
+      };
+      const originsError = shelfOriginsProblem(shelfOrigins, rack.rows, after.rows);
+      if (originsError) return res.status(400).json({ error: originsError });
+      const origins = Array.isArray(shelfOrigins) ? shelfOrigins.map((n) => (n === null ? null : n - 1)) : undefined;
+      cabinetPlan = await planCabinetRenumber(rack, after, origins);
+      if (cabinetPlan.lost) {
+        const { count, shelves, outside } = cabinetPlan.lost;
+        // A bottle at a position the cabinet does not have is on no shelf to name.
+        if (count === 0) {
+          return res.status(400).json({ error: `Cannot change the shelves: ${outside} bottle(s) sit in a position this cabinet does not have. Take them out of the rack first.` });
+        }
+        return res.status(400).json(errorBody('cabinet_edit_bottles_without_place', { count, shelves: shelves.join(', ') }));
+      }
+      // As for a wall: zones sent along could be in either numbering.
+      if (zones !== undefined && cabinetPlan.renumbers) {
+        return res.status(400).json({ error: 'This change gives slots of the cabinet new numbers. Send the zones in a request of their own, before or after it.' });
       }
     }
 
@@ -473,8 +477,12 @@ router.put('/:id', async (req, res) => {
     }
 
     if (wallPlan) {
-      renumberWall(rack, wallPlan, { zonesSent: zones !== undefined });
+      renumberRack(rack, wallPlan, { zonesSent: zones !== undefined });
       if (wallNumbering(rack.rows, rack.cols, rack.typeConfig) !== numberingBefore) rack.renumberedAt = new Date();
+    }
+    if (cabinetPlan) {
+      renumberRack(rack, cabinetPlan, { zonesSent: zones !== undefined });
+      if (cabinetPlan.renumbers) rack.renumberedAt = new Date();
     }
 
     // Validate that existing slots still fit within new dimensions
@@ -500,7 +508,7 @@ router.put('/:id', async (req, res) => {
     }
 
     await rack.save();
-    if (wallPlan) await renumberOpenedFromSlots(rack, wallPlan);
+    if (wallPlan || cabinetPlan) await renumberOpenedFromSlots(rack, wallPlan || cabinetPlan);
     await rack.populate(SLOT_BOTTLES);
 
     // cellarId so the update shows on the cellar's audit page like rack.create.
@@ -523,6 +531,9 @@ router.put('/:id', async (req, res) => {
       name: rack.name,
       group: rack.group || null,
       ...(shapeChanged ? { shape: { from: shapeBefore, to: shapeAfter } } : {}),
+      // Which shelf each shelf of a cabinet was: where two shelves are alike,
+      // the only trace that they changed places.
+      ...(cabinetPlan && Array.isArray(shelfOrigins) ? { shelfOrigins } : {}),
     });
     res.json({ rack: await withSlotDetails(rack, req.user.id) });
   } catch (err) {
