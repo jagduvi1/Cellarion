@@ -8,7 +8,8 @@
  * button or the AI connector has no screen to copy. The tone names and the
  * age and rating bands are written twice, here and there; this test reads the
  * backend file as it is and fails the moment a band edge, a year rule or a
- * tone name differs. It lives on this side because Vite reads the backend's
+ * tone name differs, or a wine type lights in another hue than the rack
+ * draws it in. It lives on this side because Vite reads the backend's
  * CommonJS file without help (as locales/errorCodes.test.js does), while
  * Jest on the backend cannot load this ES module and its imports.
  */
@@ -34,6 +35,32 @@ test('the same rating bands, edge for edge', () => {
 test('the same drink-window phases and wine types', () => {
   expect([...palette.MATURITY_TONES, 'none'].sort()).toEqual(Object.keys(MATURITY_STYLES).sort());
   expect([...palette.TYPE_TONES].sort()).toEqual(TYPE_LEGEND.map((e) => e.key).sort());
+});
+
+// The hue of a colour in degrees, or null for a grey.
+const hueOf = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const spread = max - Math.min(r, g, b);
+  if (!spread) return null;
+  let h = (g - b) / spread;
+  if (max === g) h = (b - r) / spread + 2;
+  else if (max === b && max !== r) h = (r - g) / spread + 4;
+  return (h * 60 + 360) % 360;
+};
+
+test('each wine type lights in the hue the rack draws it in', () => {
+  for (const { key, fill } of TYPE_LEGEND) {
+    const screen = hueOf(fill);
+    // Not wine: grey on the screen, and a dim white on the LEDs.
+    if (screen === null) {
+      expect({ key, led: palette.TONES[key].color }).toEqual({ key, led: 'FFFFFF' });
+      continue;
+    }
+    const led = hueOf(`#${palette.TONES[key].color}`);
+    const apart = Math.min(Math.abs(screen - led), 360 - Math.abs(screen - led));
+    expect({ key, withinTwentyDegrees: apart <= 20 }).toEqual({ key, withinTwentyDegrees: true });
+  }
 });
 
 test('every vintage lands in the same age band, the year rules included', () => {

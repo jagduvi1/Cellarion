@@ -9,8 +9,10 @@
  * (frontend/src/utils/rackLens.js, which points back here). The COLOURS are
  * not the screen's: those are chosen to read on a wood background and look
  * pale on an LED, so these are saturated, picked for a strip behind bottles.
- * The frontend test utils/rackLens.lightPalette.test.js reads this file and
- * fails when a band edge or a tone name drifts from rackLens.js.
+ * A wine type keeps the HUE the rack draws it in, so a blue slot on the
+ * screen is a blue light on the shelf. The frontend test
+ * utils/rackLens.lightPalette.test.js reads this file and fails when a band
+ * edge, a tone name or a wine type's hue drifts from rackLens.js.
  *
  * Pure data and pure functions, no require: the frontend test imports this
  * file as it is, without the backend's packages.
@@ -62,9 +64,9 @@ const TONES = Object.freeze({
   red: { color: 'FF0018', level: LENS_LEVEL },
   white: { color: 'FFD060', level: LENS_LEVEL },
   'rosé': { color: 'FF2080', level: LENS_LEVEL },
-  sparkling: { color: 'A0FF00', level: LENS_LEVEL },
+  sparkling: { color: '0080FF', level: LENS_LEVEL },
   dessert: { color: 'FFB000', level: LENS_LEVEL },
-  fortified: { color: 'FF4000', level: LENS_LEVEL },
+  fortified: { color: '8000FF', level: LENS_LEVEL },
   other: { color: 'FFFFFF', level: NONE_LEVEL }, // not wine
   // Bottle age: one step of hue for each band, cyan for the youngest to
   // magenta for the oldest (a ramp of one blue in brightness does not read
