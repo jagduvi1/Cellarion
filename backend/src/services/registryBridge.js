@@ -180,7 +180,7 @@ function profileFrom(p) {
   if (!p || typeof p !== 'object') return null;
   const out = {};
   for (const f of PROFILE_FIELDS) if (p[f] !== undefined && p[f] !== null) out[f] = p[f];
-  // The registry's levels, each kept only where it reads as the word copied
+  // The registry's levels, each kept only where it fits the word copied
   // beside it; a registry that sends none leaves the words to stand alone.
   Object.assign(out, consistentLevels(p));
   if (!out.description && !out.body) return null;

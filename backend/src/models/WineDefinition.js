@@ -233,7 +233,8 @@ const wineDefinitionSchema = new mongoose.Schema({
     sweetness:    { type: String, default: null, trim: true },  // dry | off-dry | sweet
     // The same four on five steps, 1 to 5, once a wine is assessed that
     // closely (config/profileLevels): the word above is the level read
-    // coarsely, kept in step by the curator write (services/wineProfileOps).
+    // coarsely, and the curator write (services/wineProfileOps) never stores
+    // a level beside a word it does not fit.
     // Null = not assessed; the word alone stands.
     bodyLevel:      { type: Number, default: null, min: 1, max: 5, validate: wholeLevel },
     tanninLevel:    { type: Number, default: null, min: 1, max: 5, validate: wholeLevel },

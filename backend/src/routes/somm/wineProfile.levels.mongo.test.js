@@ -93,11 +93,12 @@ describeWithMongo('a tasting profile\'s structure levels (real MongoDB)', () => 
       field: 'tanninLevel',
       steps: ['low', 'medium-', 'medium', 'medium+', 'high'],
       words: ['low', 'medium', 'medium', 'medium', 'high'],
+      ranges: { low: [1, 2], medium: [2, 4], high: [4, 5] },
     });
     expect(res.body.editableFields).toEqual(expect.arrayContaining(['bodyLevel', 'tanninLevel', 'acidityLevel', 'sweetnessLevel']));
   });
 
-  test('levels that read as the stored words refine the profile, and it stays the AI\'s', async () => {
+  test('levels that fit the stored words refine the profile, and it stays the AI\'s', async () => {
     const before = await stored(redId);
     expect(before).toMatchObject({ body: 'full', tannin: 'high', acidity: 'medium', sweetness: 'dry' });
 
@@ -120,21 +121,30 @@ describeWithMongo('a tasting profile\'s structure levels (real MongoDB)', () => 
     expect(wine.profileReviewedAt ?? null).toBeNull();
   });
 
-  test('a level that changes the word is a correction: the word follows and the profile becomes a curator\'s', async () => {
+  test('medium(+) on a wine called high keeps the word: the two share that step, and the profile stays the AI\'s', async () => {
     const res = await put(redId, { tanninLevel: 4 });
     expect(res.status).toBe(200);
     const after = await stored(redId);
-    expect(after).toMatchObject({ tannin: 'medium', tanninLevel: 4, source: 'curator', bodyLevel: 5, acidityLevel: 4 }); // medium+ reads as medium
+    expect(after).toMatchObject({ tannin: 'high', tanninLevel: 4, bodyLevel: 5, acidityLevel: 4 });
+    expect(after.source).not.toBe('curator');
+    expect(after.verifiedAt ?? null).toBeNull();
+  });
+
+  test('a level that changes the word is a correction: the word follows and the profile becomes a curator\'s', async () => {
+    const res = await put(redId, { tanninLevel: 3 });
+    expect(res.status).toBe(200);
+    const after = await stored(redId);
+    expect(after).toMatchObject({ tannin: 'medium', tanninLevel: 3, source: 'curator', bodyLevel: 5, acidityLevel: 4 }); // "high" does not cover medium
     expect(after.verifiedAt).toBeInstanceOf(Date);
     const wine = await WineDefinition.findById(redId).lean();
     expect(wine.profileReviewedAt).toBeInstanceOf(Date);
   });
 
-  test('a word that disagrees with its level is refused, and nothing changes', async () => {
-    const res = await put(redId, { tannin: 'high', tanninLevel: 4 });
+  test('a word its level does not fit is refused, and nothing changes', async () => {
+    const res = await put(redId, { tannin: 'high', tanninLevel: 3 });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('tanninLevel 4 is "medium+", which reads as tannin "medium": leave tannin out, or send "medium"');
-    expect(await stored(redId)).toMatchObject({ tannin: 'medium', tanninLevel: 4 });
+    expect(res.body.error).toBe('tanninLevel 3 is "medium", which goes with tannin "medium": leave tannin out, or send "medium"');
+    expect(await stored(redId)).toMatchObject({ tannin: 'medium', tanninLevel: 3 });
   });
 
   test('a level off the scale is refused by the route, and by the schema for a write that skips it', async () => {
@@ -147,7 +157,7 @@ describeWithMongo('a tasting profile\'s structure levels (real MongoDB)', () => 
       wine.aiProfile.tanninLevel = bad;
       await expect(wine.save()).rejects.toThrow(/tanninLevel/);
     }
-    expect((await stored(redId)).tanninLevel).toBe(4);
+    expect((await stored(redId)).tanninLevel).toBe(3);
   });
 
   test('a level on a wine with no profile sets its word, which is a curation', async () => {
@@ -176,10 +186,10 @@ describeWithMongo('a tasting profile\'s structure levels (real MongoDB)', () => 
 
     const undone = await run('undo_last', {});
     expect(undone.error).toBeUndefined();
-    expect(await stored(redId)).toMatchObject({ tannin: 'medium', tanninLevel: 4 });
+    expect(await stored(redId)).toMatchObject({ tannin: 'medium', tanninLevel: 3 });
   });
 
-  test('a word written alone drops the level that no longer reads as it, and keeps the others', async () => {
+  test('a word written alone drops the level that no longer fits it, and keeps the others', async () => {
     const res = await put(redId, { tannin: 'low' });
     expect(res.status).toBe(200);
     expect(await stored(redId)).toMatchObject({ tannin: 'low', tanninLevel: null, body: 'full', bodyLevel: 5, acidityLevel: 4 });

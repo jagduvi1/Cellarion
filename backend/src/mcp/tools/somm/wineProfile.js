@@ -10,11 +10,11 @@ const { logAudit } = require('../../../services/audit');
 const { logAction } = require('../../actionLedger');
 const { WINE_COLOURS, colourTypeConflict } = require('../../../utils/wineColour');
 const { PROFILE_ENUMS, WINE_TYPES, GRAPES_MAX, GRAPE_NAME_MAX, validateProfilePatch, patchIsVerdict, resolveGrapeIdsStrict, applyProfilePatch, snapshotProfile } = require('../../../services/wineProfileOps');
-const { LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, levelField, levelParam, levelsForTools, stepsLine } = require('../../../config/profileLevels');
+const { LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, levelField, levelParam, levelsForTools, stepsLine, rangesLine } = require('../../../config/profileLevels');
 
 // One level parameter of an axis: body_level, tannin_level, …
 const levelIn = (axis) => z.number().int().min(LEVEL_MIN).max(LEVEL_MAX).nullable().optional()
-  .describe(`${axis} on five steps: ${stepsLine(axis)}. Sets ${axis} to the word that step reads as. null clears the level and keeps the word.`);
+  .describe(`${axis} on five steps: ${stepsLine(axis)}. The stored ${axis} word stays where the step fits it (${rangesLine(axis)}); otherwise ${axis} becomes the word the step reads as. null clears the level and keeps the word.`);
 
 // What a write did to the profile's provenance, as the answer's note.
 function profileNote({ profileTouched, verdictTouched, curatorNow }) {
@@ -47,9 +47,12 @@ registerTool({
     'stops the AI regenerating over it; a write that ONLY clears does NOT verify — the wine stays eligible for ' +
     'enrichment, so clearing fiction you cannot replace is still better than leaving it. STRUCTURE ON FIVE STEPS: ' +
     'body_level, tannin_level, acidity_level and sweetness_level (1 to 5) place the wine more closely than the ' +
-    'three words can; give them whenever you write a profile. A level sets its word (tannin_level 4, medium+, reads ' +
-    'as tannin "medium"), so send the level alone or with that same word. A wine with no level reads as the step ' +
-    'named like its word (medium 3, off-dry 2, full, high and sweet 5). A level that reads as the word already ' +
+    'three words can; give them whenever you write a profile. Each word covers a range of steps: light or low 1 to ' +
+    '2, medium 2 to 4, full or high 4 to 5, so steps 2 and 4 each go with two words (a wine called full may sit at ' +
+    '4, medium+); for sweetness dry is 1, off-dry 2 to 3, sweet 4 to 5. A level sent alone keeps the stored word ' +
+    'where it fits that word, and otherwise sets the word its step reads as (tannin_level 3 on a wine stored as ' +
+    '"high" sets tannin "medium"); a word sent with a level must be one the level fits. A wine with no level reads ' +
+    'as the step named like its word (medium 3, off-dry 2, full, high and sweet 5). A level that fits the word already ' +
     'stored only places the wine more closely: on its own it neither verifies the profile nor stops regeneration. ' +
     'A level that changes the word, or sets one where there was none, is a correction like any other and marks ' +
     'the profile curator-verified. This is SHARED data shown ' +

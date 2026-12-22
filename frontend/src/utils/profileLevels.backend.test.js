@@ -13,9 +13,9 @@
  * does), while Jest on the backend cannot load this ES module.
  */
 import backend from '../../../backend/src/config/profileLevels.js';
-import { AXES, LEVEL_AXES, LEVEL_MIN, LEVEL_MAX, isLevel, stepName, wordOfLevel } from './profileLevels';
+import { AXES, LEVEL_AXES, LEVEL_MIN, LEVEL_MAX, isLevel, stepName, wordOfLevel, levelFitsWord, wordBesideLevel } from './profileLevels';
 
-test('the same axes, steps and words', () => {
+test('the same axes, steps, words and ranges', () => {
   expect(LEVEL_AXES).toEqual(backend.LEVEL_AXES);
   expect(AXES).toEqual(backend.AXES);
   expect([LEVEL_MIN, LEVEL_MAX]).toEqual([backend.LEVEL_MIN, backend.LEVEL_MAX]);
@@ -29,4 +29,16 @@ test('the same reading of a level', () => {
     }
   }
   for (const v of [0, 1, 5, 6, 2.5, '3', null, undefined]) expect(isLevel(v)).toBe(backend.isLevel(v));
+});
+
+test('the same word beside a level', () => {
+  for (const axis of LEVEL_AXES) {
+    const words = [...Object.keys(backend.AXES[axis].ranges), null, undefined, 'Medium', 'medium+', 'constructor'];
+    for (let level = LEVEL_MIN; level <= LEVEL_MAX; level += 1) {
+      for (const word of words) {
+        expect(levelFitsWord(axis, level, word)).toBe(backend.levelFitsWord(axis, level, word));
+        expect(wordBesideLevel(axis, level, word)).toBe(backend.wordBesideLevel(axis, level, word));
+      }
+    }
+  }
 });

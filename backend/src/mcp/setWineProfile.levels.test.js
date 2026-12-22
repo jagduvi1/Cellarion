@@ -61,7 +61,14 @@ test('each axis has a level parameter: a whole number from 1 to 5, or null', () 
   expect(tool().description).toMatch(/body_level, tannin_level, acidity_level and sweetness_level/);
 });
 
-test('levels that read as the stored words refine the profile: the provenance stays', async () => {
+test('each level parameter says which steps its words cover', () => {
+  const { inputSchema } = tool();
+  expect(inputSchema.tannin_level.description).toContain('low 1 to 2, medium 2 to 4, high 4 to 5');
+  expect(inputSchema.body_level.description).toContain('light 1 to 2, medium 2 to 4, full 4 to 5');
+  expect(inputSchema.sweetness_level.description).toContain('dry 1, off-dry 2 to 3, sweet 4 to 5');
+});
+
+test('levels that fit the stored words refine the profile: the provenance stays', async () => {
   const w = wine(aiProfile());
   const res = await call({ body_level: 5, acidity_level: 4, sweetness_level: 1 });
 
@@ -88,13 +95,22 @@ test('levels that read as the stored words refine the profile: the provenance st
   }));
 });
 
+test('a level at the step its word shares with the next keeps the word, and the provenance stays', async () => {
+  const w = wine(aiProfile());
+  const res = await call({ body_level: 4, tannin_level: 4 });
+  expect(res.error).toBeUndefined();
+  expect(w.aiProfile).toMatchObject({ body: 'full', bodyLevel: 4, tannin: 'high', tanninLevel: 4, source: 'ai' });
+  expect(res.summary).toBe('Example Estate — Cannubi updated (levels or serving trait changed — provenance unchanged)');
+  expect(res.data.profile).toMatchObject({ body: 'full', body_level: 4, tannin: 'high', tannin_level: 4, source: 'ai' });
+});
+
 test('a level that changes the word is a correction: the word follows and the profile is curator-verified', async () => {
   const w = wine(aiProfile());
-  const res = await call({ tannin_level: 4 });
+  const res = await call({ tannin_level: 3 });
   expect(res.error).toBeUndefined();
-  expect(w.aiProfile).toMatchObject({ tannin: 'medium', tanninLevel: 4, source: 'curator', verifiedBy: ME });
+  expect(w.aiProfile).toMatchObject({ tannin: 'medium', tanninLevel: 3, source: 'curator', verifiedBy: ME });
   expect(res.summary).toBe('Example Estate — Cannubi updated (now curator-verified)');
-  expect(res.data.profile).toMatchObject({ tannin: 'medium', tannin_level: 4, source: 'curator' });
+  expect(res.data.profile).toMatchObject({ tannin: 'medium', tannin_level: 3, source: 'curator' });
   expect(res.data.note).toBe('The AI enrichment job will no longer overwrite this wine.');
 });
 
@@ -119,12 +135,19 @@ test('a profile with no levels answers them as null', async () => {
   expect(res.data.profile).toMatchObject({ body_level: null, tannin_level: null, acidity_level: null, sweetness_level: null });
 });
 
-test('a word that disagrees with its level is refused and nothing is saved', async () => {
+test('a word its level does not fit is refused and nothing is saved', async () => {
   const w = wine(aiProfile());
-  const res = await call({ tannin: 'high', tannin_level: 4 });
+  const res = await call({ tannin: 'high', tannin_level: 3 });
   expect(res.error.code).toBe('invalid_input');
-  expect(res.error.message).toBe('tanninLevel 4 is "medium+", which reads as tannin "medium": leave tannin out, or send "medium"');
+  expect(res.error.message).toBe('tanninLevel 3 is "medium", which goes with tannin "medium": leave tannin out, or send "medium"');
   expect(w.save).not.toHaveBeenCalled();
+});
+
+test('a word sent with a level it fits is stored as sent', async () => {
+  const w = wine(aiProfile({ tannin: 'medium' }));
+  const res = await call({ tannin: 'high', tannin_level: 4 });
+  expect(res.error).toBeUndefined();
+  expect(w.aiProfile).toMatchObject({ tannin: 'high', tanninLevel: 4, source: 'curator' });
 });
 
 test.each([
