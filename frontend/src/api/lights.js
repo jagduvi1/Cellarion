@@ -102,7 +102,8 @@ export const getCellarLights = (apiFetch, cellarId) => apiFetch(`/api/cellars/${
 // rack zone's places in its colour, in the rack view's place, 5 minutes) or
 // { scene: 'off', layer?: 'highlight' | 'base' }.
 // At most 500 bottles. Answers { layer, secondsLeft, lit, notShown: { reason:
-// count }, notShownBottles: [{ id, reason }], superseded? }, or { off }.
+// count }, notShownBottles: [{ id, reason }], superseded? } (a place scene
+// also notShownPlaces: [{ rack, position, reason }]), or { off }.
 // `keepalive` lets an `off` sent while the page closes still arrive.
 export const setLightScene = (apiFetch, cellarId, body, { keepalive } = {}) =>
   apiFetch(`/api/cellars/${cellarId}/lights/scene`, {

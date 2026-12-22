@@ -155,6 +155,10 @@ function zoneStyle(hex, { behind = false } = {}) {
 // each): at most six such pairs in a scene. A scene may hold twelve places in
 // all (a full case put in a rack): those with nothing to leave are all white.
 const MOVE_HUES = Object.freeze(['FF0000', '00FF20', '0080FF', 'FFB000', 'FF00FF', '00FFFF']);
+// What to call each hue, in the same order, and the colour of a move with no
+// place to leave: the MCP tool light_places names a move's colour with these.
+const MOVE_HUE_NAMES = Object.freeze(['red', 'green', 'blue', 'amber', 'magenta', 'cyan']);
+const UNPAIRED_MOVE_NAME = 'white';
 const MAX_PAIRED_MOVES = MOVE_HUES.length;
 const MAX_MOVES = 12;
 
@@ -174,6 +178,8 @@ function moveStyle(hue, end, { behind = false } = {}) {
 
 module.exports = {
   MOVE_HUES,
+  MOVE_HUE_NAMES,
+  UNPAIRED_MOVE_NAME,
   MAX_PAIRED_MOVES,
   MAX_MOVES,
   moveStyle,
