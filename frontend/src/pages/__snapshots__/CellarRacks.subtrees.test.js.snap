@@ -1022,7 +1022,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
         <small
           class="rack-field-hint"
         >
-          racks.cabinetTwoDeepHelp
+          racks.cabinetTwoDeepWhat
            racks.cabinetTwoDeepEveryShelf
         </small>
       </div>
@@ -1039,7 +1039,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
         <small
           class="rack-field-hint"
         >
-          racks.cabinetAlternateHelp
+          racks.cabinetAlternateEveryShelfHelp
         </small>
       </div>
       <div

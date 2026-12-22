@@ -139,7 +139,7 @@ async function undoStructural(last, ctx, { ok, fail, logAction }) {
       return fail('conflict', 'That rack was resized and the slot no longer exists; nothing was changed.');
     }
     if (renumberedSince(rack, last.createdAt)) {
-      return fail('conflict', 'That wall was changed since and its slots have new numbers; nothing was changed. Put the bottle where it belongs with place_bottle.');
+      return fail('conflict', 'The shape of that rack was changed since and its slots have new numbers; nothing was changed. Put the bottle where it belongs with place_bottle.');
     }
     const occupied = rack.slots.find((s) => s.position === pos && String(s.bottle) !== String(bottleId));
     if (occupied) return fail('conflict', `Position ${pos} is occupied again; cannot restore. Nothing was changed.`);
@@ -158,7 +158,7 @@ async function undoStructural(last, ctx, { ok, fail, logAction }) {
     const access = await resolveCellarAccess(ctx.user.id, rack.cellar, 'editor');
     if (!access) return fail('conflict', 'You no longer have access to that rack; nothing was changed.');
     if (renumberedSince(rack, last.createdAt)) {
-      return fail('conflict', 'That wall was changed since and its slots have new numbers; undo the arrangement manually. Nothing was changed.');
+      return fail('conflict', 'The shape of that rack was changed since and its slots have new numbers; undo the arrangement manually. Nothing was changed.');
     }
     const before = last.prev?.before;
     const target = last.detail?.target;

@@ -215,7 +215,7 @@ describe('auto_arrange apply', () => {
     McpActionLog.findOne.mockReturnValue(chain(preview(rack)));
     wireRackLoad(rack);
     const res = await tool('auto_arrange').handler({ mode: 'apply', preview_id: oid('f') }, CTX);
-    expect(parse(res).error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/wall has changed since the preview/) });
+    expect(parse(res).error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/shape of the rack has changed since the preview/) });
     expect(rack.save).not.toHaveBeenCalled();
     expect(takeMutationSlot).not.toHaveBeenCalled();
   });

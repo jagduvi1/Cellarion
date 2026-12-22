@@ -354,8 +354,10 @@ function freePlaceBelow(rows, cols, typeConfig, position, { taken = [], disabled
 
 /**
  * Whether a rack's slots were given new numbers after `when`: an edit of a
- * wall renumbers every box after the one that changed (Rack.renumberedAt,
- * set by PUT /api/racks/:id). A slot number remembered before that, in a
+ * wall renumbers every box after the one that changed, and an edit of a
+ * cabinet's shelves every slot after the shelf that changed
+ * (Rack.renumberedAt, set by PUT /api/racks/:id). A slot number remembered
+ * before that, in a
  * deleted bottle's snapshot or an MCP undo row, no longer names the place it
  * was taken from. Callers: bottleOps.restoreDeletedBottle and
  * mcp/structuralUndo (mcp/revert asks the database the same). False when

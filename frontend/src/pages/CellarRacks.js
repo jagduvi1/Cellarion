@@ -726,15 +726,33 @@ function CellarRacks() {
     }
   };
 
+  // A rack whose slots got new numbers: the move in progress, the drunk
+  // notice's "put it back" slot and the arrange undo all name old ones.
+  const forgetSlotNumbers = (rackId) => {
+    setMoving(m => (m?.rackId === rackId ? null : m));
+    setDrunkNotice(n => (n?.slot?.rackId === rackId ? { ...n, slot: null } : n));
+    clearArrangeRecord(rackId);
+  };
+
   // Rename / regroup: PUT name + group and adopt
   // the returned values. An empty group clears it.
-  const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols }) => {
+  const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols, shelfOrigins, expectRenumberedAt }) => {
     try {
-      // rows and cols come with a wall's new shape; the server then renumbers
-      // what lies in it, so those are adopted from its answer below.
+      // rows and cols come with the new shape of a wall or a cabinet; the server
+      // then renumbers what lies in it, so those are adopted from its answer below.
       const reshaped = rows !== undefined;
-      const res = await updateRack(apiFetch, rackId, { name, group, ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}) });
+      const res = await updateRack(apiFetch, rackId, { name, group, ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}), ...(shelfOrigins ? { shelfOrigins } : {}), ...(expectRenumberedAt !== undefined ? { expectRenumberedAt } : {}) });
       const data = await res.json();
+      // The rack got new slot numbers after this page read it: the dialog's
+      // copy is no base for a change. Show the rack as it is and say so.
+      if (res.status === 409 && data.code === 'rack_renumbered_since_read') {
+        // Closed before the reload: it would sit on "Saving…" for as long.
+        setEditRack(null);
+        forgetSlotNumbers(rackId);
+        failed(res, data, t('racks.editFailed', 'Could not save the rack.'));
+        await reloadRacks();
+        return { ok: false, closed: true };
+      }
       if (!res.ok) return { ok: false, error: messageForResponse(res, data, t('racks.editFailed', 'Could not save the rack.'), t) };
       // Adopt the changed fields only; a reshape's answer carries the slots
       // with their bottles and new numbers, a rename leaves them as they are.
@@ -743,15 +761,11 @@ function CellarRacks() {
         name: data.rack.name,
         group: data.rack.group ?? null,
         ...(typeConfig ? { typeConfig: data.rack.typeConfig || typeConfig } : {}),
-        ...(reshaped ? { rows: data.rack.rows, cols: data.rack.cols, slots: data.rack.slots, disabledPositions: data.rack.disabledPositions, zones: data.rack.zones } : {}),
+        ...(reshaped ? { rows: data.rack.rows, cols: data.rack.cols, slots: data.rack.slots, disabledPositions: data.rack.disabledPositions, zones: data.rack.zones, renumberedAt: data.rack.renumberedAt } : {}),
       } : r));
-      // New numbers (the server stamps them; a rename of a wall has none):
+      // New numbers (the server stamps them; a rename has none):
       // nothing on the page may go on naming an old one.
-      if (data.rack.renumberedAt !== racks.find(r => r._id === rackId)?.renumberedAt) {
-        setMoving(m => (m?.rackId === rackId ? null : m));
-        setDrunkNotice(n => (n?.slot?.rackId === rackId ? { ...n, slot: null } : n));
-        clearArrangeRecord(rackId);
-      }
+      if (data.rack.renumberedAt !== racks.find(r => r._id === rackId)?.renumberedAt) forgetSlotNumbers(rackId);
       return { ok: true };
     } catch {
       return { ok: false };
