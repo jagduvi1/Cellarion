@@ -66,7 +66,8 @@ describe('notifyProposer', () => {
     liveBottleLink.mockResolvedValue('/cellars/c1/bottles/b1');
     notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, false, 'This record is the white; your bottle is the red.');
     await flush();
-    expect(liveBottleLink).toHaveBeenCalledWith(USER, SOURCE);
+    // Only a bottle they still have: a drunk bottle's page has no "Change wine".
+    expect(liveBottleLink).toHaveBeenCalledWith(USER, SOURCE, null, { notConsumed: true });
     expect(createNotification.mock.calls[0][4]).toBe('/cellars/c1/bottles/b1');
   });
 

@@ -204,18 +204,24 @@ const questionLink = (inquiryId) => `/questions/${inquiryId}`;
  * cellars that still exist and that they own or are a member of. Resolved
  * when the notification is clicked, so a bottle or cellar deleted after the
  * question went out does not lead to "bottle not found".
+ *
+ * `notConsumed` leaves out drunk, gifted and sold bottles (one on order
+ * counts): for a caller whose message sends the member to something only a
+ * bottle they still have can do, such as "Change wine" after a fix that was
+ * not applied (services/wineCorrectionNotify). With none, null.
  */
-async function liveBottleLink(userId, wineId, preferBottleId) {
+async function liveBottleLink(userId, wineId, preferBottleId, { notConsumed = false } = {}) {
   if (!wineId || !isValidId(String(wineId))) return null;
   const cellarIds = await Cellar.find(reachableCellars(userId)).distinct('_id');
   if (!cellarIds.length) return null;
+  const mine = { wineDefinition: wineId, cellar: { $in: cellarIds }, ...(notConsumed ? { status: { $nin: CONSUMED_STATUSES } } : {}) };
   // The original bottle by id: found however many bottles of the wine there
   // are, not only among the newest of them.
   const preferred = preferBottleId && isValidId(String(preferBottleId))
-    ? await Bottle.findOne({ _id: preferBottleId, wineDefinition: wineId, cellar: { $in: cellarIds } }).select('cellar').lean()
+    ? await Bottle.findOne({ _id: preferBottleId, ...mine }).select('cellar').lean()
     : null;
   if (preferred) return `/cellars/${preferred.cellar}/bottles/${preferred._id}`;
-  const bottles = await Bottle.find({ wineDefinition: wineId, cellar: { $in: cellarIds } })
+  const bottles = await Bottle.find(mine)
     .select('cellar status')
     .sort({ createdAt: -1 })
     .limit(50)

@@ -6798,7 +6798,7 @@
     "alsoLot_one": "Also move the other bottle of this wine and vintage",
     "alsoLot_other": "Also move the other {{count}} bottles of this wine and vintage",
     "keeps": "The bottle keeps its dates, price, notes, rating, rack slot and history.",
-    "notListed": "Not in the list? Add the right wine with Add bottle, then remove this bottle with “Added by mistake?” in its ⋮ menu.",
+    "notListed": "Not in the list? Add the right wine with Add bottle, then remove this bottle from its ⋮ menu.",
     "confirm": "Move bottle",
     "error": "Could not change the wine. Please try again.",
     "done": "Wine changed. The bottle kept all its details.",

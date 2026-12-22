@@ -35,11 +35,13 @@ const plain = (v) => (v && typeof v.toObject === 'function' ? v.toObject() : (v 
 
 /**
  * Where a decision's notification leads. A fix that was not applied opens the
- * submitter's own bottle of the wine when they have one: that page holds what
- * they can do next (file it again with a source, or move the bottle with
- * "Change wine" when the bottle is another wine than the record), and the
- * wine's public page holds neither. An applied fix, and a submitter with no
- * bottle of the wine, open the wine's page. No wine id, no link.
+ * submitter's own bottle of the wine when they still have one (in a cellar or
+ * on order): that page holds what they can do next (file it again with a
+ * source, or move the bottle with "Change wine" when the bottle is another
+ * wine than the record), and the wine's public page holds neither. A drunk
+ * bottle's page has no "Change wine", so it is not opened for this. An applied
+ * fix, and a submitter with no such bottle, open the wine's page. No wine id,
+ * no link.
  */
 async function decisionLink(proposal, wine, approved) {
   if (!wine || !wine._id) return null;
@@ -49,7 +51,7 @@ async function decisionLink(proposal, wine, approved) {
     // Required here, not at the top: ownerInquiryOps loads models and the mail
     // service, which an applied fix never needs.
     const { liveBottleLink } = require('./ownerInquiryOps');
-    return (await liveBottleLink(proposal.proposer, wine._id)) || winePage;
+    return (await liveBottleLink(proposal.proposer, wine._id, null, { notConsumed: true })) || winePage;
   } catch (err) {
     console.warn('[wineCorrectionNotify] no bottle link for the decision notification:', err.message);
     return winePage;
