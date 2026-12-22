@@ -50,6 +50,7 @@ const { stripHtml } = require('../utils/sanitize');
 // corrections too (services/wineMergeOps, routes/admin/wines.js) and owe the
 // same notification.
 const { notifyProposer } = require('./wineCorrectionNotify');
+const { findMoveTarget } = require('./moveTarget');
 const { awardProposal, settleNonWineProposals } = require('./suggestionCred');
 
 const REJECT_REASON_MIN = 5;
@@ -617,17 +618,31 @@ function parseRejectReason(raw) {
 }
 
 /** Reject ONE proposal via the same atomic claim. Returns { status, body }. */
-async function rejectProposal(proposalId, reason, req) {
+async function rejectProposal(proposalId, reason, req, { moveToWineId } = {}) {
+  // A wine named as where the submitter's bottle belongs is checked against
+  // the proposal's own wine before anything is written.
+  let moveTo = null;
+  if (moveToWineId !== undefined && moveToWineId !== null && moveToWineId !== '') {
+    const filed = await WineCorrectionProposal.findById(proposalId).select('wineDefinition kind').lean();
+    if (!filed) return decideOutcome(proposalId);
+    if (filed.kind !== 'field_correction') {
+      return { status: 400, body: { error: 'A wine to move the bottle to goes with the rejection of a field correction only' } };
+    }
+    const target = await findMoveTarget(filed.wineDefinition, moveToWineId);
+    if (!target.ok) return { status: target.code === 'not_found' ? 404 : 400, body: { error: target.message } };
+    moveTo = target.wine;
+  }
+
   const proposal = await WineCorrectionProposal.findOneAndUpdate(
     { _id: proposalId, status: 'pending' },
-    { $set: { status: 'rejected', decidedBy: req.user.id, decidedAt: new Date(), rejectReason: reason } },
+    { $set: { status: 'rejected', decidedBy: req.user.id, decidedAt: new Date(), rejectReason: reason, moveBottleTo: moveTo ? moveTo._id : null } },
     { new: true }
   );
   if (!proposal) return decideOutcome(proposalId);
 
   logAudit(req, 'admin.wineProposal.reject',
     { type: 'WineCorrectionProposal', id: proposal._id },
-    { kind: proposal.kind, wineDefinitionId: proposal.wineDefinition, reason });
+    { kind: proposal.kind, wineDefinitionId: proposal.wineDefinition, reason, ...(moveTo ? { moveToWineId: moveTo._id } : {}) });
 
   // Only the label is needed — and only when there is somebody to tell. The
   // decision is ALREADY recorded and audited above, so a failed label read must
@@ -640,10 +655,18 @@ async function rejectProposal(proposalId, reason, req) {
     } catch (err) {
       console.warn('[wineProposals] label lookup for the rejection notice failed (non-fatal):', err.message);
     }
-    notifyProposer(proposal, wineDoc, req.user.id, false, reason);
+    notifyProposer(proposal, wineDoc, req.user.id, false, reason, { moveTo });
   }
 
-  return { status: 200, body: { message: 'Proposal rejected', proposalId: proposal._id, status: 'rejected' } };
+  return {
+    status: 200,
+    body: {
+      message: 'Proposal rejected',
+      proposalId: proposal._id,
+      status: 'rejected',
+      ...(moveTo ? { moveBottleTo: { _id: moveTo._id, name: moveTo.name, producer: moveTo.producer || null } } : {}),
+    },
+  };
 }
 
 module.exports = {

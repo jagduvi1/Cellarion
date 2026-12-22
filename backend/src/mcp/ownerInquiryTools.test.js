@@ -7,7 +7,9 @@
  * (via 'mcp', so REST and MCP cannot drift) with the service→MCP error-code
  * mapping (no_owners → conflict); the list running the expiry sweep, reading
  * the shared page query, and exposing answers under "owner N" labels with NO
- * recipient identities — user ids and emails must never cross this surface.
+ * recipient identities — user ids and emails must never cross this surface;
+ * and "move to": the wine named with the question or the reply goes to the
+ * shared service, and the list says which wine was suggested and who moved.
  */
 
 const chain = (result) => {
@@ -149,6 +151,34 @@ describe('ask_bottle_owner', () => {
     expect(body.data.note).toContain(`expires after ${ANSWER_WINDOW_DAYS} days`);
   });
 
+  test('move_to_wine_id goes to the shared create, and the envelope names the suggested wine', async () => {
+    createOwnerInquiry.mockResolvedValue({
+      ok: true,
+      inquiry: { _id: oid('e'), status: 'open', expiresAt: null },
+      wine: { _id: oid('f'), name: 'Barolo', producer: 'Pira' },
+      moveTo: { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' },
+      recipientCount: 1,
+      fallbackUsed: false,
+    });
+
+    const body = parse(await tool('ask_bottle_owner').handler({ wine_id: oid('f'), question: QUESTION, move_to_wine_id: oid('9') }, SOMM_CTX));
+
+    expect(createOwnerInquiry.mock.calls[0][0]).toMatchObject({ wineId: oid('f'), moveToWineId: oid('9') });
+    expect(body.data.move_to).toEqual({ wine_id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+    // Without one the envelope says so plainly.
+    createOwnerInquiry.mockResolvedValue({ ok: true, inquiry: { _id: oid('e') }, wine: { _id: oid('f'), name: 'Barolo' }, moveTo: null, recipientCount: 1, fallbackUsed: false });
+    const plain = parse(await tool('ask_bottle_owner').handler({ wine_id: oid('f'), question: QUESTION }, SOMM_CTX));
+    expect(createOwnerInquiry.mock.calls[1][0].moveToWineId).toBeUndefined();
+    expect(plain.data.move_to).toBeNull();
+  });
+
+  test('the tool says what the parameter does and who makes the move', () => {
+    const ask = tool('ask_bottle_owner');
+    expect(ask.inputSchema.move_to_wine_id.isOptional()).toBe(true);
+    expect(ask.description).toMatch(/move_to_wine_id/);
+    expect(ask.description).toMatch(/The owner makes the move, never you/);
+  });
+
   test('the consumed-owner fallback is SAID, not silent', async () => {
     createOwnerInquiry.mockResolvedValue({
       ok: true,
@@ -200,14 +230,16 @@ describe('list_owner_inquiries', () => {
     expect(body.summary).toMatch(/1 inquiry\(ies\) with answers waiting/);
     const row = body.data[0];
     expect(row.recipients).toEqual([
-      { label: 'owner 1', notified_at: 'n1', responded: true, response: 'Label says E. Pira e Figli', responded_at: 'r1' },
-      { label: 'owner 2', notified_at: 'n1', responded: false, response: null, responded_at: null },
+      { label: 'owner 1', notified_at: 'n1', responded: true, response: 'Label says E. Pira e Figli', responded_at: 'r1', moved_at: null, moved_to_wine_id: null },
+      { label: 'owner 2', notified_at: 'n1', responded: false, response: null, responded_at: null, moved_at: null, moved_to_wine_id: null },
     ]);
     expect(row.response_count).toBe(1);
     expect(row.recipient_count).toBe(2);
+    expect(row).toMatchObject({ moved_count: 0, move_to: null, reply_move_to: null });
     // An owner's answer is a member's own words, the question and the closing
-    // note another curator's: the result says where they are.
-    expect(body.written_by_others).toEqual(['wine', 'question', 'recipients.response', 'resolution_note']);
+    // note another curator's, a suggested wine's name registry text: the
+    // result says where they are.
+    expect(body.written_by_others).toEqual(['wine', 'question', 'recipients.response', 'resolution_note', 'move_to', 'reply_move_to']);
     expect(row.question).toBe(QUESTION);
     expect(row.wine).toMatchObject({ name: 'Barolo', producer: 'Pira' });
 
@@ -217,6 +249,35 @@ describe('list_owner_inquiries', () => {
     expect(raw).not.toContain(oid('1'));
     expect(raw).not.toContain(oid('3'));
     expect(raw).not.toMatch(/@/);
+  });
+
+  test('the suggested wines and who moved a bottle there: an owner who moved and never answered is settled all the same', async () => {
+    const riserva = { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
+    queryInquiryPage.mockResolvedValue({
+      rows: [{
+        ...ROW,
+        status: 'open',
+        moveTo: riserva,
+        replyMoveTo: null,
+        recipients: [
+          { user: oid('1'), notifiedAt: 'n1', response: null, movedAt: 'm1', movedTo: oid('9') },
+          { user: oid('3'), notifiedAt: 'n1', response: null },
+        ],
+      }],
+      total: 1, pendingCount: 1, answeredCount: 0,
+    });
+
+    const body = parse(await tool('list_owner_inquiries').handler({}, SOMM_CTX));
+
+    const row = body.data[0];
+    expect(row.move_to).toEqual({ wine_id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+    expect(row.reply_move_to).toBeNull();
+    // Which wine the bottle went to: the question's here (the reply names none).
+    expect(row.recipients.map((r) => [r.label, r.responded, r.moved_at, r.moved_to_wine_id])).toEqual([['owner 1', false, 'm1', oid('9')], ['owner 2', false, null, null]]);
+    expect(row.moved_count).toBe(1);
+    // Both suggested wines are loaded with the page.
+    expect(WineOwnerInquiry.populate.mock.calls[0][1].map((p) => p.path)).toEqual(['wineDefinition', 'moveTo', 'replyMoveTo']);
+    expect(tool('list_owner_inquiries').description).toMatch(/moved_at/);
   });
 
   test('status and wine_id narrow the filter from static literals', async () => {
@@ -263,6 +324,27 @@ describe('resolve_owner_inquiry', () => {
     expect(data.acknowledgement_only).toBe(false);
     // Notifications cannot be unsent — the envelope must say so.
     expect(data.note).toMatch(/Not undoable/);
+  });
+
+  test('move_to_wine_id goes to the shared resolve; the envelope and the ledger row name the wine', async () => {
+    resolveOwnerInquiry.mockResolvedValue({
+      ok: true,
+      inquiry: { _id: INQUIRY, status: 'resolved', wineDefinition: { name: 'Barolo', producer: 'Pira' } },
+      notified: 1,
+      replySent: REPLY,
+      moveTo: { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' },
+    });
+
+    const { data } = parse(await tool('resolve_owner_inquiry').handler(
+      { inquiry_id: INQUIRY, note: NOTE, owner_reply: REPLY, move_to_wine_id: oid('9') }, SOMM_CTX
+    ));
+
+    expect(resolveOwnerInquiry.mock.calls[0][0]).toMatchObject({ inquiryId: INQUIRY, ownerReply: REPLY, moveToWineId: oid('9') });
+    expect(data.move_to).toEqual({ wine_id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+    const resolve = tool('resolve_owner_inquiry');
+    expect(resolve.inputSchema.move_to_wine_id.isOptional()).toBe(true);
+    // The question's wine is not carried over: the description says to name it again.
+    expect(resolve.description).toMatch(/not carried over/);
   });
 
   test('an omitted reply is reported as an acknowledgement, not as a reply that was written', async () => {

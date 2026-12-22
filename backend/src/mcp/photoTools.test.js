@@ -28,6 +28,8 @@ jest.mock('../models/JournalEntry', () => ({ find: jest.fn(), countDocuments: je
 // "nothing pending" so the real model never buffers.
 jest.mock('../models/WineCorrectionProposal', () => ({
   findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  // The viewer's own suggestions on a wine (get_bottle's declined_fix): none.
+  find: jest.fn(() => ({ sort: () => ({ limit: () => ({ select: () => ({ populate: () => ({ lean: async () => [] }) }) }) }) })),
 }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), findById: jest.fn(), findOne: jest.fn() }));
 // The sweetness category is read from real rows in
@@ -42,7 +44,7 @@ jest.mock('../services/sweetnessCategory', () => ({
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn(() => ({ lean: () => Promise.resolve([]) })) }));
 // get_bottle's open-curator-question lookup — "none", so the real model never buffers.
 jest.mock('../models/WineOwnerInquiry', () => ({
-  findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  findOne: jest.fn(() => ({ select: () => ({ populate: () => ({ lean: async () => null }) }) })),
 }));
 jest.mock('../models/WineEmbedding', () => ({ findOne: jest.fn() }));
 jest.mock('../models/McpActionLog', () => ({ create: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn() }));

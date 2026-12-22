@@ -15,6 +15,12 @@ const { ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
  * (routes/ownerInquiries.js). An owner who reads a back label for us and then
  * hears nothing is unlikely to do it twice.
  *
+ * MOVE TO: many questions come down to "your bottle looks like another wine
+ * than this record". The question, and the reply, can each name that wine
+ * (`moveTo`, `replyMoveTo`): the owner's card then offers "Change wine" with it
+ * already chosen (services/moveTarget.js), and `recipients.movedAt` with
+ * `recipients.movedTo` records that the owner made the move, and to which.
+ *
  * GDPR: registered in services/userDataRegistry.js — a recipient's entry
  * (and their answer) is pulled on account erasure, askedBy is nulled on the
  * asker's erasure, and both sides are exported. Retention (also enforced
@@ -47,6 +53,15 @@ const recipientSchema = new mongoose.Schema({
   emailedAt: { type: Date, default: null },
   response: { type: String, trim: true, maxlength: RESPONSE_MAX, default: null },
   respondedAt: { type: Date, default: null },
+  // When a bottle of this owner went from the inquiry's wine to a wine it
+  // suggests (moveTo / replyMoveTo), on any surface, and which of them
+  // (services/ownerInquiryOps.noteBottleMoved). Both null again when a bottle
+  // comes back from that wine. It records that the move was made, not where
+  // the bottle is now: a later move elsewhere leaves it. What tells the
+  // curator the question is settled for this owner without an answer; shown
+  // only beside the wine the bottle went to.
+  movedAt: { type: Date, default: null },
+  movedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'WineDefinition', default: null },
 }, { _id: false });
 
 const wineOwnerInquirySchema = new mongoose.Schema({
@@ -101,6 +116,14 @@ const wineOwnerInquirySchema = new mongoose.Schema({
   // internal wording at real users. The split is the contract: anything
   // written HERE is user-facing, anything in resolutionNote is not.
   ownerReply: { type: String, trim: true, maxlength: RESPONSE_MAX, default: null },
+  // The wine the curator thinks the owners' bottles may belong to instead,
+  // named with the question. Optional; a wine every member can see
+  // (services/moveTarget.findMoveTarget).
+  moveTo: { type: mongoose.Schema.Types.ObjectId, ref: 'WineDefinition', default: null },
+  // The same, named with the reply. A field of its own: a reply that says the
+  // record was right must not carry the question's suggestion along, so each
+  // message has the target it was sent with.
+  replyMoveTo: { type: mongoose.Schema.Types.ObjectId, ref: 'WineDefinition', default: null },
   // End of the answer window: an open inquiry still unanswered then is marked
   // 'closed' by the lazy sweep in services/ownerInquiryOps.js (no cron needed —
   // the sweep runs ahead of every queue read).

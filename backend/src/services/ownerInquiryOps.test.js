@@ -8,7 +8,9 @@
  * owners who answered); the lazy expiry sweep; the
  * needs-attention-first page query; and the merge/delete lifecycle (answered
  * rows follow the bottles, an open row closes only when the keeper already
- * has one — including the 11000 race fallback).
+ * has one — including the 11000 race fallback); and "move to": the wine named
+ * with the question and with the reply, what a recipient is shown of it, and
+ * the stamp a bottle's move leaves on the inquiry.
  */
 
 jest.mock('../models/WineOwnerInquiry', () => ({
@@ -34,6 +36,9 @@ jest.mock('./audit', () => ({ logAudit: jest.fn() }));
 jest.mock('./ownerInquiryEmail', () => ({
   emailInquiryRecipients: jest.fn().mockResolvedValue({ emailed: 0 }),
 }));
+// The rule for which wine may be named has its own suite (moveTarget.test.js);
+// here it answers what each test says.
+jest.mock('./moveTarget', () => ({ ...jest.requireActual('./moveTarget'), findMoveTarget: jest.fn() }));
 
 const WineOwnerInquiry = require('../models/WineOwnerInquiry');
 const { emailInquiryRecipients } = require('./ownerInquiryEmail');
@@ -45,6 +50,7 @@ const { createNotifications, createNotification } = require('./notifications');
 const { logAudit } = require('./audit');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { ANSWER_WINDOW_DAYS, ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
+const { findMoveTarget } = require('./moveTarget');
 const {
   RECIPIENT_CAP,
   EXPIRY_NOTE,
@@ -60,6 +66,7 @@ const {
   inquiryForRecipient,
   liveBottleLink,
   openQuestionForRecipient,
+  noteBottleMoved,
   respondToOwnerInquiry,
 } = require('./ownerInquiryOps');
 
@@ -70,10 +77,14 @@ const QUESTION = 'What does the label say the producer is?';
 
 const wineDoc = { _id: WINE, name: 'Barolo', producer: 'Pira' };
 const mockWineFound = () => WineDefinition.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(wineDoc) });
+// The wine a curator names as where the bottle belongs.
+const OTHER_WINE = oid('d');
+const otherWine = { _id: OTHER_WINE, name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
 
 beforeEach(() => {
   jest.clearAllMocks();
   WineOwnerInquiry.updateMany.mockResolvedValue({ modifiedCount: 0 });
+  findMoveTarget.mockResolvedValue({ ok: true, wine: null });
 });
 
 describe('buildRecipients', () => {
@@ -231,6 +242,47 @@ describe('createOwnerInquiry', () => {
     expect(audit[3].via).toBeUndefined(); // rest carries no via marker
   });
 
+  test('a wine to move the bottle to is checked against the asked wine, stored with the question and audited', async () => {
+    mockWineFound();
+    happyRecipients();
+    findMoveTarget.mockResolvedValue({ ok: true, wine: otherWine });
+    WineOwnerInquiry.create.mockResolvedValue({ _id: oid('e'), status: 'open', question: QUESTION, expiresAt: new Date() });
+
+    const res = await createOwnerInquiry({ wineId: WINE, userId: ASKER, question: QUESTION, moveToWineId: OTHER_WINE });
+
+    expect(findMoveTarget).toHaveBeenCalledWith(WINE, OTHER_WINE);
+    expect(res).toMatchObject({ ok: true, moveTo: otherWine });
+    expect(WineOwnerInquiry.create.mock.calls[0][0].moveTo).toBe(OTHER_WINE);
+    const audit = logAudit.mock.calls.find((c) => c[1] === 'admin.wine.ownerInquiry.create');
+    expect(audit[3].moveToWineId).toBe(OTHER_WINE);
+  });
+
+  test('none named: the question is stored without one, and the audit row says nothing of it', async () => {
+    mockWineFound();
+    happyRecipients();
+    WineOwnerInquiry.create.mockResolvedValue({ _id: oid('e'), status: 'open', question: QUESTION, expiresAt: new Date() });
+
+    const res = await createOwnerInquiry({ wineId: WINE, userId: ASKER, question: QUESTION });
+
+    expect(res.moveTo).toBeNull();
+    expect(WineOwnerInquiry.create.mock.calls[0][0].moveTo).toBeNull();
+    expect(logAudit.mock.calls.find((c) => c[1] === 'admin.wine.ownerInquiry.create')[3]).not.toHaveProperty('moveToWineId');
+  });
+
+  test('a wine that may not be named refuses the ask before anybody is asked', async () => {
+    mockWineFound();
+    happyRecipients();
+    const refusal = { ok: false, code: 'not_found', message: 'No registry wine with that id to move the bottle to.' };
+    findMoveTarget.mockResolvedValue(refusal);
+
+    const res = await createOwnerInquiry({ wineId: WINE, userId: ASKER, question: QUESTION, moveToWineId: OTHER_WINE });
+
+    expect(res).toEqual(refusal);
+    expect(Bottle.aggregate).not.toHaveBeenCalled();
+    expect(WineOwnerInquiry.create).not.toHaveBeenCalled();
+    expect(createNotifications).not.toHaveBeenCalled();
+  });
+
   test('via mcp is stamped on the audit detail (REST/MCP parity on the action string)', async () => {
     mockWineFound();
     happyRecipients();
@@ -314,6 +366,56 @@ describe('resolveOwnerInquiry', () => {
     // the only field an owner ever reads.
     expect(update.$set.resolutionNote).toBe(NOTE);
     expect(update.$set.ownerReply).toBe(`x${REPLY}`);
+  });
+
+  // The wine named with the reply: its own field, checked against the wine
+  // the inquiry is about, and only together with words that say why.
+  describe('a wine to move the bottle to', () => {
+    const askedAbout = (doc) => WineOwnerInquiry.findById.mockReturnValue({ select: () => ({ lean: async () => doc }) });
+
+    test('is stored as replyMoveTo, checked against the inquiry\'s wine, audited and returned', async () => {
+      askedAbout({ _id: INQUIRY, wineDefinition: WINE });
+      findMoveTarget.mockResolvedValue({ ok: true, wine: otherWine });
+      mockClaim(claimedDoc(answered));
+
+      const res = await resolveOwnerInquiry({ inquiryId: INQUIRY, userId: ADMIN, note: NOTE, ownerReply: REPLY, moveToWineId: OTHER_WINE });
+
+      expect(findMoveTarget).toHaveBeenCalledWith(WINE, OTHER_WINE);
+      expect(WineOwnerInquiry.findOneAndUpdate.mock.calls[0][1].$set.replyMoveTo).toBe(OTHER_WINE);
+      expect(res).toMatchObject({ ok: true, moveTo: otherWine });
+      expect(logAudit.mock.calls.find((c) => c[1] === 'admin.wine.ownerInquiry.resolve')[3].moveToWineId).toBe(OTHER_WINE);
+    });
+
+    test('none named with the reply: replyMoveTo is null, whatever the question carried', async () => {
+      mockClaim(claimedDoc(answered));
+      const res = await resolveOwnerInquiry({ inquiryId: INQUIRY, userId: ADMIN, note: NOTE, ownerReply: REPLY });
+      expect(WineOwnerInquiry.findOneAndUpdate.mock.calls[0][1].$set.replyMoveTo).toBeNull();
+      expect(res.moveTo).toBeNull();
+      // No look-up of the inquiry's wine when there is nothing to check.
+      expect(WineOwnerInquiry.findById).not.toHaveBeenCalled();
+    });
+
+    test('without an owner reply it is refused: the reply is where the owner reads why', async () => {
+      for (const ownerReply of [undefined, '', '<b></b>']) {
+        const res = await resolveOwnerInquiry({ inquiryId: INQUIRY, userId: ADMIN, note: NOTE, ownerReply, moveToWineId: OTHER_WINE });
+        expect(res).toMatchObject({ ok: false, code: 'invalid_input' });
+        expect(res.message).toMatch(/needs an owner reply/);
+      }
+      expect(WineOwnerInquiry.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    test('a wine that may not be named, or an unknown inquiry, resolves nothing', async () => {
+      askedAbout({ _id: INQUIRY, wineDefinition: WINE });
+      const refusal = { ok: false, code: 'invalid_input', message: 'The wine to move the bottle to is this wine itself: name the other wine.' };
+      findMoveTarget.mockResolvedValue(refusal);
+      expect(await resolveOwnerInquiry({ inquiryId: INQUIRY, userId: ADMIN, note: NOTE, ownerReply: REPLY, moveToWineId: WINE })).toEqual(refusal);
+
+      askedAbout(null);
+      expect(await resolveOwnerInquiry({ inquiryId: INQUIRY, userId: ADMIN, note: NOTE, ownerReply: REPLY, moveToWineId: OTHER_WINE }))
+        .toMatchObject({ ok: false, code: 'not_found' });
+      expect(WineOwnerInquiry.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(createNotifications).not.toHaveBeenCalled();
+    });
   });
 
   test('notifies ONLY the owners who answered, linked to the question', async () => {
@@ -627,6 +729,61 @@ describe('owner side', () => {
       expect(out).toEqual([]);
     });
 
+    // What a populate leaves of the two suggested wines.
+    const riserva = { _id: OTHER_WINE, name: 'Barolo Riserva', producer: 'Pira', type: 'red', pendingIdentity: false, draft: false };
+    const cannubi = { _id: oid('8'), name: 'Barolo Cannubi', producer: 'Pira', type: 'red' };
+
+    test('moveTo is the wine named with the message the recipient reads: the question\'s while it is open', async () => {
+      const chain = findChain([row({ moveTo: riserva, replyMoveTo: null, recipients: [{ user: ME, bottle: oid('5'), response: null, movedAt: new Date('2026-08-03'), movedTo: OTHER_WINE }] })]);
+      WineOwnerInquiry.find.mockReturnValue(chain);
+
+      const out = await listInquiriesForRecipient(ME);
+
+      expect(out[0].moveTo).toEqual({ _id: OTHER_WINE, name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+      expect(out[0].movedAt).toEqual(new Date('2026-08-03'));
+      // Both suggested wines are loaded with the row, in one populate.
+      expect(chain.populate.mock.calls[0][0].map((p) => p.path)).toEqual(['wineDefinition', 'moveTo', 'replyMoveTo']);
+    });
+
+    test('once resolved it is the reply\'s, and a reply that names none shows none: the question\'s is not carried over', async () => {
+      const answeredByMe = [{ user: ME, bottle: oid('5'), response: 'It says Riserva.' }];
+      const resolved = (over) => row({ status: 'resolved', ownerReply: 'Thank you.', resolvedAt: new Date('2026-08-10'), recipients: answeredByMe, ...over });
+
+      WineOwnerInquiry.find.mockReturnValue(findChain([resolved({ moveTo: riserva, replyMoveTo: cannubi })]));
+      expect((await listInquiriesForRecipient(ME))[0].moveTo).toMatchObject({ _id: oid('8'), name: 'Barolo Cannubi' });
+
+      WineOwnerInquiry.find.mockReturnValue(findChain([resolved({ moveTo: riserva, replyMoveTo: null })]));
+      expect((await listInquiriesForRecipient(ME))[0].moveTo).toBeNull();
+    });
+
+    // The stamp says which wine the bottle went to. A move to the question's
+    // wine must not read as a move to another wine the reply named.
+    test('movedAt shows only beside the wine the bottle went to', async () => {
+      const moved = { user: ME, bottle: oid('5'), response: 'It says Cannubi.', movedAt: new Date('2026-08-03'), movedTo: OTHER_WINE };
+      const answered = (over) => row({ status: 'answered', recipients: [moved], moveTo: riserva, ...over });
+
+      WineOwnerInquiry.find.mockReturnValue(findChain([answered()]));
+      expect((await listInquiriesForRecipient(ME))[0]).toMatchObject({ moveTo: { name: 'Barolo Riserva' }, movedAt: new Date('2026-08-03') });
+
+      // The curator replies naming the Cannubi: the bottle is on the Riserva.
+      const replied = answered({ status: 'resolved', ownerReply: 'Then it is the Cannubi.', resolvedAt: new Date('2026-08-10'), replyMoveTo: cannubi });
+      WineOwnerInquiry.find.mockReturnValue(findChain([replied]));
+      expect((await listInquiriesForRecipient(ME))[0]).toMatchObject({ moveTo: { name: 'Barolo Cannubi' }, movedAt: null });
+
+      // A stamp whose wine is gone (a deleted wine) is shown beside none.
+      WineOwnerInquiry.find.mockReturnValue(findChain([answered({ recipients: [{ ...moved, movedTo: null }] })]));
+      expect((await listInquiriesForRecipient(ME))[0].movedAt).toBeNull();
+    });
+
+    test('a suggested wine that is gone, or no longer one every member can see, is not shown', async () => {
+      for (const moveTo of [null, undefined, { ...riserva, pendingIdentity: true }, { ...riserva, draft: true }]) {
+        WineOwnerInquiry.find.mockReturnValue(findChain([row({ moveTo })]));
+        const out = await listInquiriesForRecipient(ME);
+        expect(out[0].moveTo).toBeNull();
+        expect(out[0].movedAt).toBeNull();
+      }
+    });
+
     test('wineId scopes the query; an invalid one yields [] without querying', async () => {
       WineOwnerInquiry.find.mockReturnValue(findChain([]));
       await listInquiriesForRecipient(ME, { wineId: WINE });
@@ -896,12 +1053,12 @@ describe('owner side', () => {
   });
 
   describe('openQuestionForRecipient', () => {
-    const selectChain = (doc) => ({ select: () => ({ lean: async () => doc }) });
+    const selectChain = (doc) => ({ select: () => ({ populate: () => ({ lean: async () => doc }) }) });
 
     test('finds the one unanswered active question addressed to the caller about the wine', async () => {
       WineOwnerInquiry.findOne.mockReturnValue(selectChain({ _id: I1, question: QUESTION, createdAt: new Date('2026-08-01'), expiresAt: new Date('2026-10-01') }));
       const q = await openQuestionForRecipient(ME, WINE);
-      expect(q).toMatchObject({ inquiryId: I1, question: QUESTION });
+      expect(q).toMatchObject({ inquiryId: I1, question: QUESTION, moveTo: null });
       const filter = WineOwnerInquiry.findOne.mock.calls[0][0];
       expect(filter.wineDefinition).toBe(WINE);
       expect(filter.recipients.$elemMatch).toEqual({ user: ME, response: null });
@@ -911,11 +1068,67 @@ describe('owner side', () => {
       expect(filter.$or[1].expiresAt.$gt).toBeInstanceOf(Date);
     });
 
+    test('carries the wine the question suggests the bottle belongs to', async () => {
+      WineOwnerInquiry.findOne.mockReturnValue(selectChain({ _id: I1, question: QUESTION, createdAt: new Date('2026-08-01'), moveTo: otherWine }));
+      expect((await openQuestionForRecipient(ME, WINE)).moveTo).toEqual({ _id: OTHER_WINE, name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+    });
+
     test('null when there is none, and null without a query for a non-id', async () => {
       WineOwnerInquiry.findOne.mockReturnValue(selectChain(null));
       expect(await openQuestionForRecipient(ME, WINE)).toBeNull();
       expect(await openQuestionForRecipient(ME, 'nope')).toBeNull();
       expect(WineOwnerInquiry.findOne).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // What tells the curator a question is settled for an owner who moved the
+  // bottle and never answered.
+  describe('noteBottleMoved', () => {
+    const NOW = new Date('2026-08-05T10:00:00Z');
+
+    test('stamps the owner, with the wine, on inquiries about the old wine that suggest the new one, with the question or with the reply', async () => {
+      await noteBottleMoved({ ownerId: ME, fromWineId: WINE, toWineId: OTHER_WINE, now: NOW });
+
+      const [stampFilter, stamp] = WineOwnerInquiry.updateMany.mock.calls[0];
+      expect(stampFilter).toEqual({
+        wineDefinition: WINE,
+        $or: [{ moveTo: OTHER_WINE }, { replyMoveTo: OTHER_WINE }],
+        recipients: { $elemMatch: { user: ME } },
+      });
+      // Positional: only this owner's entry. The day and the wine together.
+      expect(stamp).toEqual({ $set: { 'recipients.$.movedAt': NOW, 'recipients.$.movedTo': OTHER_WINE } });
+    });
+
+    // The question named one wine and the reply another: a bottle that went
+    // to the first and now goes on to the second is at the suggested wine.
+    test('a bottle going on from the wine an entry names to another wine the inquiry suggests moves the stamp along', async () => {
+      const THIRD = oid('7');
+      await noteBottleMoved({ ownerId: ME, fromWineId: OTHER_WINE, toWineId: THIRD, now: NOW });
+
+      const [onwardFilter, onward] = WineOwnerInquiry.updateMany.mock.calls[1];
+      expect(onwardFilter).toEqual({
+        $or: [{ moveTo: THIRD }, { replyMoveTo: THIRD }],
+        recipients: { $elemMatch: { user: ME, movedTo: OTHER_WINE } },
+      });
+      expect(onward).toEqual({ $set: { 'recipients.$.movedAt': NOW, 'recipients.$.movedTo': THIRD } });
+    });
+
+    test('a bottle that comes back from the wine an entry says it went to clears that entry', async () => {
+      await noteBottleMoved({ ownerId: ME, fromWineId: OTHER_WINE, toWineId: WINE, now: NOW });
+
+      const [clearFilter, clear] = WineOwnerInquiry.updateMany.mock.calls[2];
+      // By the wine the entry names: whatever the inquiry suggests by now.
+      expect(clearFilter).toEqual({
+        wineDefinition: WINE,
+        recipients: { $elemMatch: { user: ME, movedTo: OTHER_WINE } },
+      });
+      expect(clear).toEqual({ $set: { 'recipients.$.movedAt': null, 'recipients.$.movedTo': null } });
+    });
+
+    test('nothing to go by (a bottle that had no wine, no owner): no write', async () => {
+      await noteBottleMoved({ ownerId: ME, fromWineId: null, toWineId: OTHER_WINE });
+      await noteBottleMoved({ ownerId: null, fromWineId: WINE, toWineId: OTHER_WINE });
+      expect(WineOwnerInquiry.updateMany).not.toHaveBeenCalled();
     });
   });
 

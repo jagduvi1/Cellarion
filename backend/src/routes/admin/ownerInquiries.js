@@ -13,20 +13,26 @@
  *                        show, and it is admin-gated. Envelope: { inquiries,
  *                        total, page, pages, pendingCount, answeredCount }
  *                        (pendingCount = active, feeds the AdminWines badge).
- *   POST /:id/resolve  — body { note, ownerReply? } → 'resolved' via a
- *                        claim-style findOneAndUpdate, so a double-resolve is
- *                        a clean 409. `note` (5–500) is the CURATOR's record;
- *                        `ownerReply` (optional, ≤1000) is sent verbatim to
- *                        every owner who answered, and is the only one of the
- *                        two they ever see. Both run through the shared
+ *   POST /:id/resolve  — body { note, ownerReply?, moveToWineId? } →
+ *                        'resolved' via a claim-style findOneAndUpdate, so a
+ *                        double-resolve is a clean 409. `note` (5–500) is the
+ *                        CURATOR's record; `ownerReply` (optional, ≤1000) is
+ *                        sent verbatim to every owner who answered, and is the
+ *                        only one of the two they ever see. `moveToWineId`
+ *                        (optional, needs an ownerReply) names the wine the
+ *                        reply says their bottle belongs to; their card then
+ *                        offers the move. All through the shared
  *                        services/ownerInquiryOps.resolveOwnerInquiry.
  *
  * Named export `wineInquiryRouter`, mounted at /api/admin/wines BEFORE the
  * admin-gated wines router (app.js — the /api/auth two-router pattern):
  *   POST /:id/owner-inquiry — admin OR somm (requireSommOrAdmin per route,
- *                        the somm wine-profile gating), body { question }.
+ *                        the somm wine-profile gating), body { question,
+ *                        moveToWineId? } (the wine the bottles may belong to
+ *                        instead; the owners' card offers the move).
  *                        201 + recipientCount; 409 open inquiry exists;
- *                        404 no wine; 400 bad question / no owners found.
+ *                        404 no wine, or no such wine to move to; 400 bad
+ *                        question / bad wine to move to / no owners found.
  *
  * Query-filter values are always literals from static arrays — never raw
  * request input (CodeQL query-injection rule, wineProposals pattern).
@@ -48,6 +54,10 @@ const { isValidId } = require('../../utils/validation');
 const CREATE_STATUS = { invalid_input: 400, not_found: 404, no_owners: 400, conflict: 409 };
 const RESOLVE_STATUS = { invalid_input: 400, not_found: 404, conflict: 409 };
 
+// A suggested wine as the queue names it. No visibility rule here: the admin
+// sees what was named even when it has since become hidden to members.
+const wineLite = (w) => (w && w._id ? { _id: w._id, name: w.name, producer: w.producer || null, type: w.type || null } : null);
+
 // ── Create (somm OR admin) — mounted under /api/admin/wines ────────────────
 const wineInquiryRouter = express.Router();
 
@@ -61,6 +71,7 @@ wineInquiryRouter.post('/:id/owner-inquiry', requireAuth, requireSommOrAdmin, as
       userId: req.user.id,
       via: 'rest',
       question: req.body?.question,
+      moveToWineId: req.body?.moveToWineId,
       req,
     });
     if (!result.ok) {
@@ -74,6 +85,7 @@ wineInquiryRouter.post('/:id/owner-inquiry', requireAuth, requireSommOrAdmin, as
         status: result.inquiry.status,
         question: result.inquiry.question,
         expiresAt: result.inquiry.expiresAt,
+        moveTo: wineLite(result.moveTo),
       },
       recipientCount: result.recipientCount,
       fallbackUsed: result.fallbackUsed,
@@ -125,6 +137,9 @@ router.get('/', async (req, res) => {
       // expose recipient identities.
       { path: 'recipients.user', select: 'username email' },
       { path: 'wineDefinition', select: 'name producer appellation type' },
+      { path: 'moveTo', select: 'name producer type' },
+      { path: 'replyMoveTo', select: 'name producer type' },
+      { path: 'recipients.movedTo', select: 'name producer type' },
     ]);
 
     const inquiries = rows.map((i) => ({
@@ -148,9 +163,16 @@ router.get('/', async (req, res) => {
         notifiedAt: r.notifiedAt || null,
         response: r.response || null,
         respondedAt: r.respondedAt || null,
+        // When this owner moved a bottle to a suggested wine, and to which.
+        movedAt: r.movedAt || null,
+        movedTo: wineLite(r.movedTo),
       })),
       recipientCount: (i.recipients || []).length,
       responseCount: (i.recipients || []).filter((r) => r.response).length,
+      movedCount: (i.recipients || []).filter((r) => r.movedAt).length,
+      // The wine suggested with the question, and the one with the reply.
+      moveTo: wineLite(i.moveTo),
+      replyMoveTo: wineLite(i.replyMoveTo),
       resolvedBy: i.resolvedBy ? { _id: i.resolvedBy._id, username: i.resolvedBy.username } : null,
       resolvedAt: i.resolvedAt || null,
       resolutionNote: i.resolutionNote || null,
@@ -179,6 +201,7 @@ router.post('/:id/resolve', async (req, res) => {
       userId: req.user.id,
       note: req.body?.note,
       ownerReply: req.body?.ownerReply,
+      moveToWineId: req.body?.moveToWineId,
       via: 'rest',
       req,
     });
@@ -194,6 +217,7 @@ router.post('/:id/resolve', async (req, res) => {
       status: 'resolved',
       notified: result.notified,
       replySent: result.replySent,
+      moveTo: wineLite(result.moveTo),
     });
   } catch (err) {
     console.error('Resolve owner inquiry error:', err);

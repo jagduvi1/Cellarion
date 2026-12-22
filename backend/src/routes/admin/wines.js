@@ -27,6 +27,7 @@ const { ensurePendingVintageProfile } = require('../../utils/vintageProfile');
 const { closePendingForWine } = require('../../services/wineCorrectionNotify');
 const { settleNonWineProposals } = require('../../services/suggestionCred');
 const { repointInquiriesForWineMerge, closeInquiriesForWineDelete } = require('../../services/ownerInquiryOps');
+const { moveTargetsFollowMerge, moveTargetsForgetWine } = require('../../services/moveTarget');
 const WineList = require('../../models/WineList');
 const WishlistItem = require('../../models/WishlistItem');
 const PriceTrackingRequest = require('../../models/PriceTrackingRequest');
@@ -955,6 +956,8 @@ router.delete('/:id', async (req, res) => {
         { wine, actorId: req.user?.id }),
       // Active owner inquiries have nothing left to verify — same closure.
       closeInquiriesForWineDelete(id, req),
+      // And nothing goes on suggesting it as the wine to move a bottle to.
+      moveTargetsForgetWine(id),
       // WineEmbedding rows, which hold the vectors (same helper as merge).
       purgeSourceVectors(id),
     ]);
@@ -1087,6 +1090,7 @@ router.post('/merge', async (req, res) => {
         { wine: src, linkWineId: keeperOid, actorId: req.user?.id }
       );
       await repointInquiriesForWineMerge(src._id, keeperOid, goldenKeeperLabel, req);
+      await moveTargetsFollowMerge(src._id, keeperOid);
     }
 
     // Apply the image choice. After the reassign every image points at the

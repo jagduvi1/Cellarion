@@ -6,7 +6,8 @@
  * import to the wishlist creates the wine and no bottle), a review, a journal
  * pairing, a wine-list entry, a recommendation, a member's own data entry on
  * the wine, a value suggested for it, a correction waiting on it, a curator's
- * question to its owners, a forum thread about it. services/registryGc asks
+ * question to its owners or one that names it as where their bottles belong, a
+ * forum thread about it. services/registryGc asks
  * this before it removes a wine nothing seems to need; the admin delete
  * (routes/admin/wines.js) refuses on the same references and names them.
  */
@@ -22,7 +23,8 @@ const REFERENCES = [
   ['PersonalDataEntry', (id) => ({ wineDefinition: id })],
   ['RegistryDataValue', (id) => ({ wineDefinition: id })],
   ['WineCorrectionProposal', (id) => ({ wineDefinition: id, status: 'pending' })],
-  ['WineOwnerInquiry', (id) => ({ wineDefinition: id, status: { $in: ['open', 'answered'] } })],
+  // The wine asked about, and the wine an active question sends bottles to.
+  ['WineOwnerInquiry', (id) => ({ $or: [{ wineDefinition: id }, { moveTo: id }], status: { $in: ['open', 'answered'] } })],
   ['Discussion', (id) => ({ wineDefinition: id })],
   ['DiscussionReply', (id) => ({ wineDefinition: id })],
 ];

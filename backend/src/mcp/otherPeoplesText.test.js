@@ -139,6 +139,7 @@ describe('a curator queue names the fields its members wrote', () => {
       reason: 'The back label says so.', evidenceUrl: 'https://example.com/label',
       amendments: [{ at: new Date('2026-08-19'), fields: ['producer'], reason: 'Second photo.', evidenceUrl: 'https://example.com/second' }],
       rejectReason: 'Two different wines.', appliedNote: 'Kept apart.',
+      moveBottleTo: { _id: oid('3'), name: 'Reserva', producer: 'Finca X' },
       createdAt: new Date('2026-08-18'), decidedAt: new Date('2026-08-20'),
     }]));
     WineCorrectionProposal.countDocuments.mockResolvedValue(1);
@@ -147,9 +148,11 @@ describe('a curator queue names the fields its members wrote', () => {
 
     expect(body.written_by_others).toEqual([
       'wine', 'proposed_fields', 'merge_target.wine', 'evidence_url', 'reason',
-      'amendments.reason', 'amendments.evidence_url', 'reject_reason', 'applied_note',
+      'amendments.reason', 'amendments.evidence_url', 'reject_reason', 'applied_note', 'move_bottle_to.wine',
     ]);
     expect(markedButEmpty(body)).toEqual([]);
+    // The wine a rejection told the submitter their bottle belongs to.
+    expect(body.data[0].move_bottle_to).toEqual({ wine_id: oid('3'), wine: 'Finca X — Reserva' });
     expect(body.data[0].reason).toBe('The back label says so.');
     expect(body.data[0].evidence_url).toBe('https://example.com/label');
   });

@@ -32,6 +32,8 @@ jest.mock('../models/JournalEntry', () => ({ find: jest.fn(), countDocuments: je
 // "nothing pending" so the real model never buffers.
 jest.mock('../models/WineCorrectionProposal', () => ({
   findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  // The viewer's own suggestions on a wine (get_bottle's declined_fix): none.
+  find: jest.fn(() => ({ sort: () => ({ limit: () => ({ select: () => ({ populate: () => ({ lean: async () => [] }) }) }) }) })),
 }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), findById: jest.fn(), findOne: jest.fn() }));
 // The sweetness category is read from real rows in
@@ -49,7 +51,7 @@ jest.mock('../models/User', () => ({ findById: jest.fn() }));
 // (open_curator_question, 2026-09-24) — "none" by default so the real model
 // never buffers; the dedicated test below overrides it.
 jest.mock('../models/WineOwnerInquiry', () => ({
-  findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  findOne: jest.fn(() => ({ select: () => ({ populate: () => ({ lean: async () => null }) }) })),
 }));
 // The real slotLocation: get_bottle's placement reports shelf / row / col.
 jest.mock('../utils/rackGeometry', () => ({ ...jest.requireActual('../utils/rackGeometry'), getMaxPosition: jest.fn(() => 12) }));
@@ -302,19 +304,78 @@ describe('ownership scoping', () => {
     }));
     Cellar.findById.mockReturnValue(chain({ _id: cellarId, user: ME, members: [], deletedAt: null, name: 'Mine' }));
     Rack.findOne.mockReturnValue(chain(null));
-    WineOwnerInquiry.findOne.mockReturnValueOnce({
-      select: () => ({ lean: async () => ({ _id: oid('9'), question: 'Is the producer written as "E. Pira e Figli"?', createdAt: new Date('2026-09-20'), expiresAt: new Date('2026-11-19') }) }),
-    });
+    const asked = { _id: oid('9'), question: 'Is the producer written as "E. Pira e Figli"?', createdAt: new Date('2026-09-20'), expiresAt: new Date('2026-11-19') };
+    const found = (doc) => WineOwnerInquiry.findOne.mockReturnValueOnce({ select: () => ({ populate: () => ({ lean: async () => doc }) }) });
+    found(asked);
 
     const body = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
 
     expect(body.data.open_curator_question).toMatchObject({
       inquiry_id: oid('9'), question: 'Is the producer written as "E. Pira e Figli"?', answer_with: 'answer_curator_question',
     });
+    // No wine suggested with the question: move_to is null, as in list_curator_questions.
+    expect(body.data.open_curator_question.move_to).toBeNull();
+    // The curator's words are another person's text, and the result says so.
+    expect(body.written_by_others).toEqual(['open_curator_question']);
+    expect(body.data).not.toHaveProperty('declined_fix');
+
+    // The curator named the wine the bottle may be instead: the assistant
+    // gets the id to pass to change_bottle_wine once the user agrees.
+    found({ ...asked, moveTo: { _id: oid('8'), name: 'Barolo Riserva', producer: 'X', type: 'red' } });
+    const named = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
+    expect(named.data.open_curator_question.move_to).toEqual({ wine_id: oid('8'), name: 'Barolo Riserva', producer: 'X' });
+    expect(tool('get_bottle').description).toMatch(/move_to/);
     // Scoped to THIS viewer's unanswered entry on THIS wine.
     const filter = WineOwnerInquiry.findOne.mock.calls[0][0];
     expect(String(filter.wineDefinition)).toBe(oid('f'));
     expect(filter.recipients.$elemMatch).toEqual({ user: ME, response: null });
+  });
+
+  // A fix the viewer suggested that was not applied because their bottle is
+  // another wine: the web shows a card with the reason and the wine. The
+  // assistant gets the same, with the id to pass to change_bottle_wine.
+  test('get_bottle carries a fix of the viewer\'s that was not applied, with the wine the curator named', async () => {
+    const WineCorrectionProposal = require('../models/WineCorrectionProposal');
+    const cellarId = new mongoose.Types.ObjectId(oid('c'));
+    Bottle.findById.mockReturnValue(chain({
+      _id: oid('d'), cellar: cellarId, vintage: '2015', status: 'active',
+      wineDefinition: { _id: oid('f'), name: 'Barolo Bianco', producer: 'X', grapes: [] },
+      pours: [],
+    }));
+    Cellar.findById.mockReturnValue(chain({ _id: cellarId, user: ME, members: [], deletedAt: null, name: 'Mine' }));
+    Rack.findOne.mockReturnValue(chain(null));
+    const mine = (rows) => WineCorrectionProposal.find.mockReturnValueOnce(chain(rows));
+    const declined = {
+      _id: oid('7'), status: 'rejected', rejectReason: 'This record is the white; your bottle is the red.',
+      decidedAt: new Date(Date.now() - 3600 * 1000),
+      moveBottleTo: { _id: oid('8'), name: 'Barolo Rosso', producer: 'X', type: 'red' },
+    };
+
+    mine([declined]);
+    const body = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
+    expect(body.data.declined_fix).toEqual({
+      reason: 'This record is the white; your bottle is the red.',
+      decided_at: declined.decidedAt.toISOString(),
+      move_to: { wine_id: oid('8'), name: 'Barolo Rosso', producer: 'X' },
+    });
+    expect(body.written_by_others).toEqual(['declined_fix']);
+    // Their own suggestions on THIS wine.
+    expect(WineCorrectionProposal.find.mock.calls.at(-1)[0]).toMatchObject({ proposer: ME, kind: 'field_correction' });
+
+    // A newer suggestion of theirs, a rejection that names no wine, and one
+    // older than thirty days are not news.
+    for (const rows of [
+      [{ _id: oid('6'), status: 'pending' }, declined],
+      [{ ...declined, moveBottleTo: null }],
+      [{ ...declined, decidedAt: new Date(Date.now() - 31 * 24 * 3600 * 1000) }],
+      [],
+    ]) {
+      mine(rows);
+      const none = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
+      expect(none.data).not.toHaveProperty('declined_fix');
+      expect(none).not.toHaveProperty('written_by_others');
+    }
+    expect(tool('get_bottle').description).toMatch(/declined_fix/);
   });
 
   test('get_rack on a wall rack lists its boxes with their positions, and each slot says its box and the spot in it', async () => {

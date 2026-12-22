@@ -42,6 +42,7 @@ const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { originFrom } = require('../utils/contributionOrigin');
 
 const { findVisibleWine } = require('./wineVisibility');
+const { MOVE_TARGET_SELECT, moveTargetView } = require('./moveTarget');
 const { stripHtml } = require('../utils/sanitize');
 const { identitySnapshot } = require('../utils/proposalSnapshot');
 const { isValidId } = require('../utils/validation');
@@ -448,7 +449,9 @@ async function pendingForViewer(userId, wineId, roles = []) {
 
 /**
  * The caller's own proposals on one wine (pending + decided), newest first —
- * what lets the bottle page show "suggestion pending" / the outcome.
+ * what lets the bottle page show "suggestion pending" / the outcome. A
+ * rejected one carries `moveTo`: the wine the curator said their bottle
+ * belongs to ({ _id, name, producer, type }), or null (services/moveTarget).
  */
 async function listMineForWine(userId, wineId) {
   if (!isValidId(String(wineId))) return fail('invalid', 'Invalid wine id');
@@ -459,9 +462,36 @@ async function listMineForWine(userId, wineId) {
   })
     .sort({ createdAt: -1 })
     .limit(10)
-    .select('proposedFields status reason rejectReason appliedNote amendments createdAt decidedAt')
+    .select('proposedFields status reason rejectReason appliedNote amendments createdAt decidedAt moveBottleTo')
+    .populate('moveBottleTo', MOVE_TARGET_SELECT)
     .lean();
-  return { ok: true, proposals };
+  return {
+    ok: true,
+    proposals: proposals.map(({ moveBottleTo, ...p }) => ({ ...p, moveTo: p.status === 'rejected' ? moveTargetView(moveBottleTo) : null })),
+  };
+}
+
+// How long a fix that was not applied stays news to its submitter: as long as
+// a curator's reply stays on the question card (ownerInquiryOps
+// REPLY_VISIBLE_DAYS).
+const DECLINED_FIX_VISIBLE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The caller's newest suggestion on the wine, when it was not applied and the
+ * curator named the wine their bottle belongs to instead; else null. A newer
+ * suggestion of theirs is the live one, and after thirty days a rejection is
+ * no longer news. Called by MCP get_bottle (declined_fix). The bottle page
+ * applies the same rule to the list it already holds (frontend
+ * components/bottle/DeclinedFixCard.js declinedWithOtherWine): keep the two
+ * alike. Returns { proposalId, reason, decidedAt, moveTo }.
+ */
+async function declinedFixWithOtherWine(userId, wineId, now = new Date()) {
+  const mine = await listMineForWine(userId, wineId);
+  const newest = mine.ok ? mine.proposals[0] : null;
+  if (!newest || newest.status !== 'rejected' || !newest.moveTo) return null;
+  const decided = newest.decidedAt ? new Date(newest.decidedAt).getTime() : NaN;
+  if (!(now.getTime() - decided < DECLINED_FIX_VISIBLE_MS)) return null;
+  return { proposalId: newest._id, reason: newest.rejectReason || null, decidedAt: newest.decidedAt, moveTo: newest.moveTo };
 }
 
 module.exports = {
@@ -471,6 +501,7 @@ module.exports = {
   AMENDMENTS_MAX,
   createFieldCorrection,
   listMineForWine,
+  declinedFixWithOtherWine,
   pendingForWine,
   pendingForViewer,
 };

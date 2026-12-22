@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import Modal from './Modal';
+import WineSearchPicker from './WineSearchPicker';
 import { adminGetOwnerInquiries, adminResolveOwnerInquiry } from '../api/admin';
 import { formatDate } from '../utils/appLocale';
 
@@ -23,7 +24,10 @@ const STATUS_KEYS = {
  * interchangeable: the note is the curator record (stays here), the optional
  * owner reply is NOTIFIED to every owner who answered and rendered on their
  * bottle page — so the reply field is labelled as user-facing at the point of
- * writing, not in a doc nobody reads. The registry fix itself still happens
+ * writing, not in a doc nobody reads. With the reply goes, optionally, the
+ * wine their bottle belongs to instead: their card then offers the move. Each
+ * row shows the wine named with the question, the one named with the reply,
+ * and which owners moved a bottle there. The registry fix itself still happens
  * through the normal edit/merge/proposal tools. This is the ONE surface where
  * recipient identities (emails) show — admin-gated; the somm MCP list and the
  * owners' own views are anonymised.
@@ -52,6 +56,10 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
   const [resolveNote, setResolveNote] = useState('');
   // Separate from resolveNote on purpose: this one is sent to real owners.
   const [ownerReply, setOwnerReply] = useState('');
+  // The wine the reply says their bottle belongs to (optional).
+  const [replyMoveTo, setReplyMoveTo] = useState(null);
+  // One place for "the resolve form starts empty / is put away".
+  const clearResolveForm = () => { setResolveNote(''); setOwnerReply(''); setReplyMoveTo(null); };
   const fetchGen = useRef(0);
   // Rows this session resolved leave the active view — subtract what we
   // removed from the fixed page*limit offset (the proposals drain pattern).
@@ -94,8 +102,7 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
     setStatusView(v);
     setItems(null);
     setResolvingId(null);
-    setResolveNote('');
-    setOwnerReply('');
+    clearResolveForm();
     setPage(1);
   };
 
@@ -120,15 +127,21 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
       setError(t('admin.wines.ownerInquiries.resolveNoteRequired'));
       return;
     }
+    // The wine goes with a reply: it is where the owner reads why. Resolving
+    // with a wine picked and no reply would leave the owners without both.
+    const reply = ownerReply.trim();
+    if (replyMoveTo && !reply) {
+      setError(t('admin.wines.ownerInquiries.replyMoveToNeedsReply'));
+      return;
+    }
     setPendingId(inquiry._id);
     setError(null);
     try {
-      const res = await adminResolveOwnerInquiry(apiFetch, inquiry._id, note, ownerReply.trim());
+      const res = await adminResolveOwnerInquiry(apiFetch, inquiry._id, note, reply, replyMoveTo?._id || null);
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setResolvingId(null);
-        setResolveNote('');
-        setOwnerReply('');
+        clearResolveForm();
         removeResolvedRow(inquiry);
         onChanged?.();
       } else {
@@ -238,6 +251,12 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                       {r.user ? (r.user.username || r.user.email) : t('admin.wines.ownerInquiries.recipientGone')}
                     </span>
                     {r.user?.email && <span style={{ ...mutedStyle }}> · {r.user.email}</span>}
+                    {r.movedAt && (
+                      <span> · {r.movedTo
+                        ? t('admin.wines.ownerInquiries.movedBottleTo', { wine: wineLabel(r.movedTo) })
+                        : t('admin.wines.ownerInquiries.movedBottle')}
+                      </span>
+                    )}
                     {r.response ? (
                       <div style={responseStyle}>{r.response}</div>
                     ) : (
@@ -246,6 +265,13 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                   </div>
                 ))}
               </div>
+
+              {(i.moveTo || i.replyMoveTo) && (
+                <div style={{ fontSize: '0.82rem', marginBottom: 6 }}>
+                  {i.moveTo && <div>{t('admin.wines.ownerInquiries.movesTo', { wine: wineLabel(i.moveTo) })}</div>}
+                  {i.replyMoveTo && <div>{t('admin.wines.ownerInquiries.replyMovesTo', { wine: wineLabel(i.replyMoveTo) })}</div>}
+                </div>
+              )}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: '0.8rem', ...mutedStyle }}>
                 <span>
@@ -301,6 +327,20 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                         </label>
                       )}
 
+                      {/* Goes with a reply: the reply is where the owner
+                          reads why their bottle is this wine. */}
+                      {i.responseCount > 0 && (
+                        <div style={{ fontSize: '0.78rem', ...mutedStyle }}>
+                          <span>{t('admin.wines.ownerInquiries.replyMoveToLabel')}</span>
+                          <div style={{ marginTop: 3 }}>
+                            <WineSearchPicker selected={replyMoveTo} onSelect={setReplyMoveTo} placeholder={t('admin.wines.ownerInquiries.moveToPlaceholder')} />
+                          </div>
+                          <span style={{ display: 'block', marginTop: 2 }}>
+                            {t('admin.wines.ownerInquiries.replyMoveToHint')}
+                          </span>
+                        </div>
+                      )}
+
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <button
                           type="button"
@@ -316,7 +356,7 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                           type="button"
                           className="btn btn-secondary btn-small"
                           disabled={!!pendingId}
-                          onClick={() => { setResolvingId(null); setResolveNote(''); setOwnerReply(''); }}
+                          onClick={() => { setResolvingId(null); clearResolveForm(); }}
                         >
                           {t('common.cancel')}
                         </button>
@@ -328,7 +368,7 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                       className="btn btn-secondary btn-small"
                       disabled={!!pendingId}
                       title={t('admin.wines.ownerInquiries.resolveTitle')}
-                      onClick={() => { setResolvingId(i._id); setResolveNote(''); setOwnerReply(''); }}
+                      onClick={() => { setResolvingId(i._id); clearResolveForm(); }}
                     >
                       {t('admin.wines.ownerInquiries.resolve')}
                     </button>

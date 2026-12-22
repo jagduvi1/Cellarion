@@ -27,12 +27,14 @@ jest.mock('../models/JournalEntry', () => ({ find: jest.fn(), countDocuments: je
 // "nothing pending" so the real model never buffers.
 jest.mock('../models/WineCorrectionProposal', () => ({
   findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  // The viewer's own suggestions on a wine (get_bottle's declined_fix): none.
+  find: jest.fn(() => ({ sort: () => ({ limit: () => ({ select: () => ({ populate: () => ({ lean: async () => [] }) }) }) }) })),
 }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), findById: jest.fn(), findOne: jest.fn() }));
 // cellar://bottle/{id} shares get_bottle's builder, which looks up an
 // unanswered curator question for the viewer — "none", never a real query.
 jest.mock('../models/WineOwnerInquiry', () => ({
-  findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  findOne: jest.fn(() => ({ select: () => ({ populate: () => ({ lean: async () => null }) }) })),
 }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/WineEmbedding', () => ({ findOne: jest.fn() }));

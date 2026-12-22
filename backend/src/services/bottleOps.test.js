@@ -10,7 +10,9 @@ jest.mock('../models/Rack', () => ({
   findOne: jest.fn(),
   exists: jest.fn(),
 }));
-jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
+// "Change wine" tells the owner inquiries that a suggested move was made.
+jest.mock('./ownerInquiryOps', () => ({ noteBottleMoved: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./restockChecker', () => ({ checkRestockGap: jest.fn().mockResolvedValue(undefined), resolveRestockAlerts: jest.fn().mockResolvedValue(undefined) }));
 
 const Rack = require('../models/Rack');
@@ -1147,6 +1149,35 @@ describe('changeBottleWine', () => {
     const b = saved({ wineDefinition: 'w-red' });
     expect((await changeBottleWine(b, NEW_WINE, REQ)).error).toMatchObject({ status: 400, code: 'same_wine' });
     expect(b.save).not.toHaveBeenCalled();
+    expect(require('./ownerInquiryOps').noteBottleMoved).not.toHaveBeenCalled();
+  });
+
+  // A curator's question may have suggested this very move: the inquiry is
+  // told, for the bottle's OWNER, whoever made the move (an editor of a
+  // shared cellar, the owner's assistant, an undo).
+  describe('telling the owner inquiries', () => {
+    const { noteBottleMoved } = require('./ownerInquiryOps');
+    const { logger } = require('./audit');
+
+    test('names the owner of the bottle, the wine it left and the wine it went to', async () => {
+      await changeBottleWine(saved({ user: 'owner-1' }), NEW_WINE, { user: { id: 'editor-9', roles: ['user'] }, headers: {} });
+      expect(noteBottleMoved).toHaveBeenCalledWith({ ownerId: 'owner-1', fromWineId: 'w-white', toWineId: 'w-red' });
+    });
+
+    test('a bottle that had no wine yet (waiting on its request) left no wine an inquiry could be about', async () => {
+      await changeBottleWine(saved({ user: 'owner-1', wineDefinition: undefined, pendingWineRequest: 'req1' }), NEW_WINE, REQ);
+      expect(noteBottleMoved).not.toHaveBeenCalled();
+    });
+
+    test('a failure there never fails the move; it is logged with the bottle', async () => {
+      noteBottleMoved.mockRejectedValueOnce(new Error('db down'));
+      const b = saved({ user: 'owner-1' });
+      const res = await changeBottleWine(b, NEW_WINE, REQ);
+      await new Promise((r) => setImmediate(r));
+      expect(res.error).toBeUndefined();
+      expect(b.wineDefinition).toBe('w-red');
+      expect(logger.warn).toHaveBeenCalledWith({ err: 'db down', bottleId: 'b1' }, expect.stringContaining('owner inquiry'));
+    });
   });
 
   test('a bottle waiting on an import request leaves it; the request goes only when nobody else waits on it', async () => {

@@ -27,6 +27,15 @@ const { logAudit } = require('./audit');
 const { stripHtml } = require('../utils/sanitize');
 const { isValidId } = require('../utils/validation');
 const { ANSWER_WINDOW_DAYS, ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
+const { MOVE_TARGET_SELECT, findMoveTarget, moveTargetView } = require('./moveTarget');
+
+// What every recipient read loads next to the row: the wine's label, and the
+// two wines the curator may have suggested the bottle belongs to.
+const RECIPIENT_POPULATE = [
+  { path: 'wineDefinition', select: 'name producer' },
+  { path: 'moveTo', select: MOVE_TARGET_SELECT },
+  { path: 'replyMoveTo', select: MOVE_TARGET_SELECT },
+];
 
 const QUESTION_MIN = 10;
 const QUESTION_MAX = 500;
@@ -102,7 +111,7 @@ async function listInquiriesForRecipient(userId, { wineId, withPlaces = false } 
   const rows = await WineOwnerInquiry.find(filter)
     .sort({ createdAt: -1 })
     .limit(50)
-    .populate('wineDefinition', 'name producer')
+    .populate(RECIPIENT_POPULATE)
     .lean();
 
   const views = rows
@@ -174,6 +183,7 @@ const recipientMaySee = (i, userId) => i.status !== 'resolved'
 // neither says whether anyone answered.
 function recipientRow(i, userId) {
   const mine = (i.recipients || []).find((r) => String(r.user) === String(userId));
+  const shown = moveTargetView(i.status === 'resolved' ? i.replyMoveTo : i.moveTo);
   return {
     _id: i._id,
     status: i.status === 'answered' && !mine?.response ? 'open' : i.status,
@@ -187,6 +197,13 @@ function recipientRow(i, userId) {
     respondedAt: mine?.respondedAt || null,
     // Only set once a curator has resolved it — the reply the owner is owed.
     curatorReply: i.ownerReply || null,
+    // The wine the curator thinks the bottle may belong to, as named with the
+    // message the recipient is reading: the reply's once the inquiry is
+    // resolved, else the question's. Null when none was named or it is gone.
+    moveTo: shown,
+    // When they moved a bottle of the wine THERE (noteBottleMoved): a move to
+    // the question's wine is not shown beside another wine the reply named.
+    movedAt: shown && mine?.movedAt && String(mine.movedTo) === String(shown._id) ? mine.movedAt : null,
     resolvedAt: i.resolvedAt || null,
     createdAt: i.createdAt,
     expiresAt: i.expiresAt || null,
@@ -246,7 +263,7 @@ async function inquiryForRecipient(userId, inquiryId) {
     _id: inquiryId,
     'recipients.user': userId,
     $or: visibleFor(new Date()),
-  }).populate('wineDefinition', 'name producer').lean();
+  }).populate(RECIPIENT_POPULATE).lean();
   if (!row || !recipientMaySee(row, userId)) return notFound;
   const view = recipientRow(row, userId);
   const link = await liveBottleLink(userId, view.wine?._id, view.bottle);
@@ -257,7 +274,8 @@ async function inquiryForRecipient(userId, inquiryId) {
  * The one unanswered question addressed to `userId` about `wineId`, or null —
  * for the bottle dossier, where the owner has the bottle in view and can read
  * the back label. Same active rule as the list; only rows the caller has NOT
- * answered, because the point is to prompt an answer.
+ * answered, because the point is to prompt an answer. `moveTo` is the wine
+ * the question suggests the bottle belongs to (moveTargetView), or null.
  */
 async function openQuestionForRecipient(userId, wineId) {
   if (!isValidId(String(wineId))) return null;
@@ -265,9 +283,42 @@ async function openQuestionForRecipient(userId, wineId) {
     wineDefinition: wineId,
     $or: activeFor(new Date()),
     recipients: { $elemMatch: { user: userId, response: null } },
-  }).select('question createdAt expiresAt').lean();
+  }).select('question createdAt expiresAt moveTo').populate('moveTo', MOVE_TARGET_SELECT).lean();
   if (!row) return null;
-  return { inquiryId: row._id, question: row.question, createdAt: row.createdAt, expiresAt: row.expiresAt || null };
+  return {
+    inquiryId: row._id,
+    question: row.question,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt || null,
+    moveTo: moveTargetView(row.moveTo),
+  };
+}
+
+/**
+ * Keeps `recipients.movedAt` and `recipients.movedTo` true. Called by
+ * bottleOps.changeBottleWine after a bottle of `ownerId` went from one wine to
+ * another, whatever surface made the move (the web dialog, MCP
+ * change_bottle_wine, an undo). The owner's entry gets the day and the wine:
+ *   - on an inquiry about the old wine that suggests the new one;
+ *   - on an inquiry that suggests the new one, where the entry says a bottle
+ *     went to the old one (the question named one wine, the reply another, and
+ *     the bottle goes on from the first to the second).
+ * Where a bottle comes back to an inquiry's wine from the wine its entry names,
+ * the entry is cleared. Resolves when the writes are done; a failure is the
+ * caller's to log, never to show.
+ */
+async function noteBottleMoved({ ownerId, fromWineId, toWineId, now = new Date() }) {
+  if (!ownerId || !fromWineId || !toWineId) return;
+  const suggestsNew = [{ moveTo: toWineId }, { replyMoveTo: toWineId }];
+  const stamp = { $set: { 'recipients.$.movedAt': now, 'recipients.$.movedTo': toWineId } };
+  await Promise.all([
+    WineOwnerInquiry.updateMany({ wineDefinition: fromWineId, $or: suggestsNew, recipients: { $elemMatch: { user: ownerId } } }, stamp),
+    WineOwnerInquiry.updateMany({ $or: suggestsNew, recipients: { $elemMatch: { user: ownerId, movedTo: fromWineId } } }, stamp),
+    WineOwnerInquiry.updateMany(
+      { wineDefinition: toWineId, recipients: { $elemMatch: { user: ownerId, movedTo: fromWineId } } },
+      { $set: { 'recipients.$.movedAt': null, 'recipients.$.movedTo': null } }
+    ),
+  ]);
 }
 
 /**
@@ -415,11 +466,13 @@ async function buildRecipients(wineId) {
  * @param {string} p.userId   the asking curator (audit + askedBy)
  * @param {'rest'|'mcp'} p.via
  * @param {*}      p.question raw client value — sanitised here
+ * @param {*}     [p.moveToWineId] the wine the bottles may belong to instead;
+ *   the owners' card offers to move the bottle there (services/moveTarget)
  * @param {object|null} p.req  for audit attribution only
- * @returns {{ok:true, inquiry, wine, recipientCount:number, fallbackUsed:boolean}
+ * @returns {{ok:true, inquiry, wine, moveTo:object|null, recipientCount:number, fallbackUsed:boolean}
  *         | {ok:false, code:'invalid_input'|'not_found'|'no_owners'|'conflict', message:string}}
  */
-async function createOwnerInquiry({ wineId, userId, via = 'rest', question, req = null }) {
+async function createOwnerInquiry({ wineId, userId, via = 'rest', question, moveToWineId, req = null }) {
   // Plain text only, bounded even after strip — owners read it verbatim in
   // their inquiry card (same hygiene as proposal reasons).
   const clean = stripHtml(typeof question === 'string' ? question : '');
@@ -449,6 +502,9 @@ async function createOwnerInquiry({ wineId, userId, via = 'rest', question, req 
   // that resolves the row at all: refusing it would leave such wines stuck in
   // the queue forever with no escalation.
 
+  const target = await findMoveTarget(wine._id, moveToWineId);
+  if (!target.ok) return target;
+
   const { recipients, fallbackUsed } = await buildRecipients(wine._id);
   if (recipients.length === 0) {
     return { ok: false, code: 'no_owners', message: 'No bottle owners found for this wine — nobody has (or had) a bottle of it to ask about.' };
@@ -462,6 +518,7 @@ async function createOwnerInquiry({ wineId, userId, via = 'rest', question, req 
       askedBy: userId,
       askedVia: via,
       question: clean,
+      moveTo: target.wine ? target.wine._id : null,
       recipients: recipients.map((r) => ({ user: r.user, bottle: r.bottle, notifiedAt: now })),
     });
   } catch (err) {
@@ -508,10 +565,11 @@ async function createOwnerInquiry({ wineId, userId, via = 'rest', question, req 
       wine: label,
       recipients: recipients.length,
       fallbackUsed,
+      ...(target.wine ? { moveToWineId: target.wine._id } : {}),
       ...(via === 'mcp' ? { via: 'mcp' } : {}),
     });
 
-  return { ok: true, inquiry, wine, recipientCount: recipients.length, fallbackUsed };
+  return { ok: true, inquiry, wine, moveTo: target.wine, recipientCount: recipients.length, fallbackUsed };
 }
 
 /**
@@ -532,12 +590,14 @@ async function createOwnerInquiry({ wineId, userId, via = 'rest', question, req 
  * @param {string} p.userId       the resolving curator
  * @param {*}      p.note         curator record, 5–500 after strip (required)
  * @param {*}     [p.ownerReply]  user-facing reply; blank sends a plain thank-you
+ * @param {*}     [p.moveToWineId] the wine the reply says the bottle belongs to;
+ *   needs an owner reply, which is where the owner reads why (services/moveTarget)
  * @param {'rest'|'mcp'} [p.via]
  * @param {object|null} [p.req]   for audit attribution only
- * @returns {{ok:true, inquiry, notified:number, replySent:string|null}
+ * @returns {{ok:true, inquiry, notified:number, replySent:string|null, moveTo:object|null}
  *         | {ok:false, code:'invalid_input'|'not_found'|'conflict', message:string}}
  */
-async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, via = 'rest', req = null }) {
+async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, moveToWineId, via = 'rest', req = null }) {
   // Plain text only, bounded even after strip (proposal-reject hygiene).
   const cleanNote = stripHtml(typeof note === 'string' ? note : '');
   if (!cleanNote || cleanNote.length < NOTE_MIN) {
@@ -557,10 +617,24 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, via = 
     return { ok: false, code: 'invalid_input', message: 'inquiry id must be a 24-hex id.' };
   }
 
+  const oid = new mongoose.Types.ObjectId(String(inquiryId));
+  // A wine named with the reply is checked against the inquiry's own wine
+  // before anything is written. The reply is where the owner reads why, so a
+  // target without one is refused.
+  let target = { ok: true, wine: null };
+  if (moveToWineId !== undefined && moveToWineId !== null && moveToWineId !== '') {
+    if (!cleanReply) {
+      return { ok: false, code: 'invalid_input', message: 'A wine to move the bottle to needs an owner reply: it is where the owner reads why.' };
+    }
+    const asked = await WineOwnerInquiry.findById(oid).select('wineDefinition').lean();
+    if (!asked) return { ok: false, code: 'not_found', message: 'No inquiry with that id.' };
+    target = await findMoveTarget(asked.wineDefinition, moveToWineId);
+    if (!target.ok) return target;
+  }
+
   // Atomic claim: only an active row can be resolved, so the second of two
   // concurrent resolves loses cleanly (the wineProposals decide pattern) —
   // which is also what stops two curators double-notifying the same owners.
-  const oid = new mongoose.Types.ObjectId(String(inquiryId));
   const inquiry = await WineOwnerInquiry.findOneAndUpdate(
     { _id: oid, status: { $in: ['open', 'answered'] } },
     { $set: {
@@ -569,6 +643,7 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, via = 
       resolvedAt: new Date(),
       resolutionNote: cleanNote,
       ownerReply: cleanReply || null,
+      replyMoveTo: target.wine ? target.wine._id : null,
     } },
     { new: true }
   ).populate('wineDefinition', 'name producer');
@@ -592,11 +667,12 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, via = 
       // detail (same line the respond path draws around the answer text).
       ownerReplyLength: cleanReply.length,
       notified: answered.length,
+      ...(target.wine ? { moveToWineId: target.wine._id } : {}),
       ...(via === 'mcp' ? { via: 'mcp' } : {}),
     });
 
   if (answered.length === 0) {
-    return { ok: true, inquiry, notified: 0, replySent: cleanReply || null };
+    return { ok: true, inquiry, notified: 0, replySent: cleanReply || null, moveTo: target.wine };
   }
 
   const label = wineLabel(inquiry.wineDefinition);
@@ -617,7 +693,7 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, via = 
     category: 'community',
   }))).catch(() => {});
 
-  return { ok: true, inquiry, notified: answered.length, replySent: cleanReply || null };
+  return { ok: true, inquiry, notified: answered.length, replySent: cleanReply || null, moveTo: target.wine };
 }
 
 /**
@@ -791,6 +867,7 @@ module.exports = {
   liveBottleLink,
   questionLink,
   openQuestionForRecipient,
+  noteBottleMoved,
   respondToOwnerInquiry,
   sweepExpiredInquiries,
   extendAnswerWindows,

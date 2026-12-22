@@ -21,6 +21,7 @@ import WineCrossFieldChecksModal from '../components/WineCrossFieldChecksModal';
 import WinePendingIdentityModal from '../components/WinePendingIdentityModal';
 import WineProposalsModal from '../components/WineProposalsModal';
 import OwnerInquiriesModal from '../components/OwnerInquiriesModal';
+import WineSearchPicker from '../components/WineSearchPicker';
 import { WINE_TYPES } from '../config/wineTypes';
 import GrapePicker from '../components/GrapePicker';
 import ImageUpload from '../components/ImageUpload';
@@ -112,6 +113,8 @@ function AdminWines() {
   // "Ask the owner" mini-modal on a wine row.
   const [askOwnerWine, setAskOwnerWine] = useState(null);
   const [askQuestion, setAskQuestion] = useState('');
+  // The wine the owners' bottles may belong to instead (optional).
+  const [askMoveTo, setAskMoveTo] = useState(null);
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState(null);
   const [askResult, setAskResult] = useState(null); // { recipientCount, fallbackUsed }
@@ -141,6 +144,7 @@ function AdminWines() {
     if (asking) return;
     setAskOwnerWine(null);
     setAskQuestion('');
+    setAskMoveTo(null);
     setAskError(null);
     setAskResult(null);
   };
@@ -152,7 +156,7 @@ function AdminWines() {
     setAsking(true);
     setAskError(null);
     try {
-      const res = await adminAskOwnerInquiry(apiFetch, askOwnerWine._id, question);
+      const res = await adminAskOwnerInquiry(apiFetch, askOwnerWine._id, question, askMoveTo?._id || null);
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setAskResult({ recipientCount: data.recipientCount || 0, fallbackUsed: !!data.fallbackUsed });
@@ -913,7 +917,7 @@ function AdminWines() {
                     <button
                       className="btn btn-secondary btn-small"
                       title={t('admin.wines.ownerInquiries.askTitle')}
-                      onClick={() => { setAskOwnerWine(wine); setAskQuestion(''); setAskError(null); setAskResult(null); }}
+                      onClick={() => { setAskOwnerWine(wine); setAskQuestion(''); setAskMoveTo(null); setAskError(null); setAskResult(null); }}
                     >
                       {t('admin.wines.ownerInquiries.askBtn')}
                     </button>
@@ -1157,6 +1161,11 @@ function AdminWines() {
                   disabled={asking}
                   autoFocus
                 />
+              </div>
+              <div className="form-group">
+                <label>{t('admin.wines.ownerInquiries.moveToLabel')}</label>
+                <WineSearchPicker selected={askMoveTo} onSelect={setAskMoveTo} placeholder={t('admin.wines.ownerInquiries.moveToPlaceholder')} />
+                <p className="merge-info">{t('admin.wines.ownerInquiries.moveToHint')}</p>
               </div>
               <div className="modal-actions">
                 <button type="button" className="btn btn-secondary" onClick={closeAskOwner} disabled={asking}>

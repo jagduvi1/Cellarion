@@ -12,11 +12,18 @@ import Modal from './Modal';
  * rating, rack slot and history. `lotCount` = the other bottles of the same
  * wine and vintage in the user's own cellars; they can move along in the
  * same step. Calls onChanged({ alsoMoved }) on success.
+ *
+ * `initialWine` ({ _id, name, producer, type }): the wine a curator said the
+ * bottle belongs to (a question, a reply, a fix that was not applied). The
+ * dialog opens with it chosen, so the member only checks and confirms; they
+ * can still clear it and search for another.
  */
-export default function ChangeWineModal({ bottleId, currentLabel, lotCount = 0, onClose, onChanged }) {
+export default function ChangeWineModal({ bottleId, currentLabel, lotCount = 0, initialWine = null, onClose, onChanged }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
-  const [wine, setWine] = useState(null);
+  const [wine, setWine] = useState(initialWine);
+  // Said only while the curator's wine is still the one chosen.
+  const suggested = !!initialWine && wine?._id === initialWine._id;
   const [applyToLot, setApplyToLot] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -48,7 +55,15 @@ export default function ChangeWineModal({ bottleId, currentLabel, lotCount = 0, 
       <div className="change-wine-picker">
         <WineSearchPicker selected={wine} onSelect={setWine} placeholder={t('changeWine.searchPlaceholder')} includeOwnHidden />
       </div>
-      <p className="change-wine-hint">{t('changeWine.notListed', 'Not in the list? Add the right wine with Add bottle, then remove this bottle from its ⋮ menu.')}</p>
+      {/* With the curators' wine chosen there is no list being searched: the
+          "not in the list" way out shows once the member looks for another. */}
+      {suggested ? (
+        <p className="change-wine-hint" role="note">
+          {t('changeWine.suggested', 'The curators suggest this wine for your bottle. Check that it is the one on your label, then move the bottle.')}
+        </p>
+      ) : (
+        <p className="change-wine-hint">{t('changeWine.notListed', 'Not in the list? Add the right wine with Add bottle, then remove this bottle from its ⋮ menu.')}</p>
+      )}
 
       {lotCount > 0 && (
         <label className="change-wine-lot">

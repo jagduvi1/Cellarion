@@ -137,6 +137,11 @@ const wineCorrectionProposalSchema = new mongoose.Schema({
   decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   decidedAt: { type: Date, default: null },
   rejectReason: { type: String, trim: true, maxlength: 2000 }, // 500 is too short for a real explanation
+  // Set with a rejection of a field correction, when the reason is that the
+  // submitter's bottle is another wine than this record: that wine. Their
+  // bottle page then offers "Change wine" with it already chosen
+  // (services/moveTarget.js). Optional.
+  moveBottleTo: { type: mongoose.Schema.Types.ObjectId, ref: 'WineDefinition', default: null },
   // What the approve actually did (fields applied / bottles moved / queue rows
   // cleared) — the reviewer-facing receipt.
   appliedNote: { type: String, trim: true, maxlength: 500 },

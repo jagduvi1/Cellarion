@@ -191,6 +191,29 @@ test('a refused answer leaves the question waiting, with the error on its card',
   expect(screen.queryByRole('heading', { name: 'Answered' })).toBeNull();
 });
 
+// Answering must not take away where the bottle may belong: the wine the
+// question named stays with it in the list.
+test('an answered question keeps the wine it named: with where the move is made, or that it was made', async () => {
+  const RISERVA = { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
+  serveList([
+    q('onShelf', { status: 'answered', responded: true, myResponse: 'Yes.', moveTo: RISERVA, movedAt: null, cellar: FLAT, createdAt: '2026-11-06T00:00:00.000Z' }),
+    q('noBottle', { status: 'answered', responded: true, myResponse: 'Yes.', moveTo: RISERVA, movedAt: null, createdAt: '2026-11-05T00:00:00.000Z' }),
+    q('moved', { status: 'answered', responded: true, myResponse: 'Yes.', moveTo: RISERVA, movedAt: '2026-11-05T10:00:00.000Z', createdAt: '2026-11-04T00:00:00.000Z' }),
+    q('plain', { status: 'answered', responded: true, myResponse: 'No.', createdAt: '2026-11-03T00:00:00.000Z' }),
+  ]);
+  renderPage();
+
+  const answered = (await screen.findByRole('heading', { name: 'Answered' })).closest('section');
+  const [onShelf, noBottle, moved, plain] = within(answered).getAllByRole('listitem');
+  expect(onShelf).toHaveTextContent('The curators think your bottle may be: Pira — Barolo Riserva');
+  expect(onShelf).toHaveTextContent('Open the bottle to move it there.');
+  // No bottle of the wine on a shelf: nothing to open for the move.
+  expect(noBottle).toHaveTextContent('Pira — Barolo Riserva');
+  expect(noBottle).not.toHaveTextContent('Open the bottle to move it there.');
+  expect(moved).toHaveTextContent('You moved your bottle to Pira — Barolo Riserva. Thank you.');
+  expect(plain).not.toHaveTextContent('The curators think');
+});
+
 test('answered questions follow: waiting for the curators, closed, or with the curator reply on the card', async () => {
   serveList([
     q('open1', { cellar: FLAT }),

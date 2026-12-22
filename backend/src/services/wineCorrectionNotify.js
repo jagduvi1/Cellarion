@@ -23,6 +23,7 @@
  */
 const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { createNotification } = require('./notifications');
+const { moveTargetLabel } = require('./moveTarget');
 
 // What a submitter calls each correctable field.
 const FIELD_WORDS = {
@@ -41,17 +42,19 @@ const plain = (v) => (v && typeof v.toObject === 'function' ? v.toObject() : (v 
  * wine than the record), and the wine's public page holds neither. A drunk
  * bottle's page has no "Change wine", so it is not opened for this. An applied
  * fix, and a submitter with no such bottle, open the wine's page. No wine id,
- * no link.
+ * no link. Returns { link, onBottle }: `onBottle` says the link is a bottle
+ * page, where a move can be made.
  */
 async function decisionLink(proposal, wine, approved) {
-  if (!wine || !wine._id) return null;
-  const winePage = `/wines/${wine._id}`;
+  if (!wine || !wine._id) return { link: null, onBottle: false };
+  const winePage = { link: `/wines/${wine._id}`, onBottle: false };
   if (approved) return winePage;
   try {
     // Required here, not at the top: ownerInquiryOps loads models and the mail
     // service, which an applied fix never needs.
     const { liveBottleLink } = require('./ownerInquiryOps');
-    return (await liveBottleLink(proposal.proposer, wine._id, null, { notConsumed: true })) || winePage;
+    const bottlePage = await liveBottleLink(proposal.proposer, wine._id, null, { notConsumed: true });
+    return bottlePage ? { link: bottlePage, onBottle: true } : winePage;
   } catch (err) {
     console.warn('[wineCorrectionNotify] no bottle link for the decision notification:', err.message);
     return winePage;
@@ -66,8 +69,14 @@ async function decisionLink(proposal, wine, approved) {
  * @param {*} deciderId       who decided (null for lifecycle closure)
  * @param {boolean} approved
  * @param {string} [reason]   shown under a "not applied" message
+ * @param {object} [opts]
+ * @param {object} [opts.moveTo]  { producer, name } of the wine the curator
+ *                            says the submitter's bottle belongs to (stored on
+ *                            the proposal as moveBottleTo): the message names
+ *                            it, and says where the move is made when the
+ *                            notification opens a bottle of theirs
  */
-function notifyProposer(proposal, wine, deciderId, approved, reason) {
+function notifyProposer(proposal, wine, deciderId, approved, reason, { moveTo = null } = {}) {
   if (!proposal || proposal.kind !== 'field_correction' || !proposal.via || !proposal.proposer) return;
   if (deciderId && String(proposal.proposer) === String(deciderId)) return;
   const pf = plain(proposal.proposedFields);
@@ -76,15 +85,19 @@ function notifyProposer(proposal, wine, deciderId, approved, reason) {
     .map((f) => FIELD_WORDS[f]);
   const what = fields.length ? ` (${fields.join(', ')})` : '';
   const label = wine ? ([wine.producer, wine.name].filter(Boolean).join(' — ') || 'a wine') : 'a wine';
-  const message = approved
+  const moveLabel = !approved && moveTo ? moveTargetLabel(moveTo) : '';
+  // The move is offered on a bottle page: the sentence that sends them there
+  // is said only when the notification opens one.
+  const message = (onBottle) => (approved
     ? `Your suggested fix for ${label}${what} is now live in the registry. Thank you for improving it.`
-    : `Your suggested fix for ${label}${what} was not applied.${reason ? `\n\n${reason}` : ''}`;
+    : `Your suggested fix for ${label}${what} was not applied.${reason ? `\n\n${reason}` : ''}`
+      + (moveLabel ? `\n\nThe curators think your bottle is ${moveLabel}.${onBottle ? ' Open your bottle to move it there in one step.' : ''}` : ''));
   decisionLink(proposal, wine, approved)
-    .then((link) => createNotification(
+    .then(({ link, onBottle }) => createNotification(
       proposal.proposer,
       'wine_correction_decided',
       approved ? 'Wine correction applied' : 'Wine correction not applied',
-      message,
+      message(onBottle),
       link
     ))
     .catch((err) => {

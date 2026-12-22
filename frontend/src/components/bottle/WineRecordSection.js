@@ -70,7 +70,7 @@ const sameGrapes = (a, b) => {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
 
-function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingGrapes = false, suggestSignal = 0, onWineChanged, onChangeWine = null }) {
+function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingGrapes = false, suggestSignal = 0, onWineChanged, onChangeWine = null, onProposalsLoaded = null }) {
   const { t, i18n } = useTranslation();
   // The reader's language rides along on the fetch, and a key comes back
   // with a displayName in it when a translation exists. `name` stays the
@@ -86,6 +86,12 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
   // somebody else's pending suggestion blocks a new one, and the page should
   // say so before a correction is typed, not after.
   const [slot, setSlot] = useState(null);
+  // The page is told the viewer's own suggestions as this section holds them
+  // (read, reset for another wine, a new one filed): the bottle page shows
+  // what a curator answered to one that was not applied (DeclinedFixCard).
+  const reportMine = useRef(onProposalsLoaded);
+  useEffect(() => { reportMine.current = onProposalsLoaded; });
+  useEffect(() => { reportMine.current?.(mine); }, [mine]);
   const [modal, setModal] = useState(null); // { field }
   const [proposed, setProposed] = useState('');
   const [proposedType, setProposedType] = useState('');

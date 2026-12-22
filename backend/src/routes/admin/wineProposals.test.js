@@ -17,6 +17,9 @@ jest.mock('../../models/WineCorrectionProposal', () => ({
   countDocuments: jest.fn(),
   populate: jest.fn(),
   exists: jest.fn(),
+  // The look at the proposal's own wine before a rejection that names a wine
+  // to move the bottle to (rejectProposal).
+  findById: jest.fn(),
   findOneAndUpdate: jest.fn(),
   updateOne: jest.fn(),
   // The read-only spelling look before the claim (approveProposal).
@@ -33,6 +36,9 @@ jest.mock('../../services/notifications', () => ({ createNotification: jest.fn()
 // A refusal's notification looks up the submitter's own bottle of the wine
 // (services/wineCorrectionNotify); here they have none.
 jest.mock('../../services/ownerInquiryOps', () => ({ liveBottleLink: jest.fn().mockResolvedValue(null) }));
+// Which wine may be named as where a bottle belongs has its own suite
+// (services/moveTarget.test.js); here it answers what a test says.
+jest.mock('../../services/moveTarget', () => ({ ...jest.requireActual('../../services/moveTarget'), findMoveTarget: jest.fn() }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../../services/search', () => ({ indexWine: jest.fn() }));
@@ -87,6 +93,8 @@ const Bottle = require('../../models/Bottle');
 const Country = require('../../models/Country');
 const Grape = require('../../models/Grape');
 const { createNotification } = require('../../services/notifications');
+const { findMoveTarget } = require('../../services/moveTarget');
+const { logAudit } = require('../../services/audit');
 const { performWineMerge } = require('../../services/wineMergeOps');
 const { resolveCanonicalAppellation } = require('../../services/appellationResolve');
 const searchService = require('../../services/search');
@@ -983,6 +991,100 @@ describe('POST /:id/reject', () => {
     WineCorrectionProposal.exists.mockResolvedValueOnce({ _id: P1 });
     res = await post(`/${P1}/reject`, { reason: 'Late second opinion.' });
     expect(res.status).toBe(409);
+  });
+
+  // "Your bottle is another wine than this record" is the most common reason
+  // a member's fix is not applied. The rejection can name that wine: it is
+  // stored on the row, said in the notification, and offered on their bottle.
+  describe('with a wine to move the bottle to', () => {
+    const USER = '64b0000000000000000000c9';
+    const REASON = 'This record is the white; your bottle is the red.';
+    const red = { _id: W2, name: 'Barolo Rosso', producer: 'Pira', type: 'red' };
+    const filed = (doc) => WineCorrectionProposal.findById.mockReturnValue({ select: () => ({ lean: async () => doc }) });
+    const flush = () => new Promise((r) => setImmediate(r));
+
+    test('the wine is checked against the proposal\'s own wine, stored, audited, answered and named in the notification', async () => {
+      filed({ _id: P1, kind: 'field_correction', wineDefinition: W1 });
+      findMoveTarget.mockResolvedValue({ ok: true, wine: red });
+      // The submitter still has a bottle of the wine: the notification opens it.
+      require('../../services/ownerInquiryOps').liveBottleLink.mockResolvedValueOnce('/cellars/c1/bottles/b1');
+      WineCorrectionProposal.findOneAndUpdate.mockResolvedValue({ _id: P1, kind: 'field_correction', wineDefinition: W1, proposer: USER, via: 'ui', proposedFields: { type: 'red' } });
+      WineDefinition.findById.mockReturnValue({ select: () => ({ lean: async () => ({ _id: W1, name: 'Barolo Bianco', producer: 'Pira' }) }) });
+
+      const res = await post(`/${P1}/reject`, { reason: REASON, moveToWineId: W2 });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ status: 'rejected', moveBottleTo: { _id: W2, name: 'Barolo Rosso', producer: 'Pira' } });
+      expect(String(findMoveTarget.mock.calls[0][0])).toBe(W1);
+      expect(findMoveTarget.mock.calls[0][1]).toBe(W2);
+      expect(WineCorrectionProposal.findOneAndUpdate.mock.calls[0][1].$set).toMatchObject({ status: 'rejected', rejectReason: REASON, moveBottleTo: W2 });
+      expect(logAudit.mock.calls.find((c) => c[1] === 'admin.wineProposal.reject')[3]).toMatchObject({ moveToWineId: W2 });
+      await flush();
+      const [to, , title, message, link] = createNotification.mock.calls[0];
+      expect([to, title, link]).toEqual([USER, 'Wine correction not applied', '/cellars/c1/bottles/b1']);
+      expect(message).toBe(`Your suggested fix for Pira — Barolo Bianco (type) was not applied.\n\n${REASON}\n\nThe curators think your bottle is Pira — Barolo Rosso. Open your bottle to move it there in one step.`);
+    });
+
+    test('none named: nothing is looked up, the row stores none and the answer names none', async () => {
+      WineCorrectionProposal.findOneAndUpdate.mockResolvedValue({ _id: P1, kind: 'field_correction', wineDefinition: W1 });
+      const res = await post(`/${P1}/reject`, { reason: REASON });
+      expect(res.status).toBe(200);
+      expect(await res.json()).not.toHaveProperty('moveBottleTo');
+      expect(WineCorrectionProposal.findById).not.toHaveBeenCalled();
+      expect(findMoveTarget).not.toHaveBeenCalled();
+      expect(WineCorrectionProposal.findOneAndUpdate.mock.calls[0][1].$set.moveBottleTo).toBeNull();
+      expect(logAudit.mock.calls.find((c) => c[1] === 'admin.wineProposal.reject')[3]).not.toHaveProperty('moveToWineId');
+    });
+
+    test('a wine that may not be named decides nothing: 400 for a bad one, 404 for one that is not there', async () => {
+      filed({ _id: P1, kind: 'field_correction', wineDefinition: W1 });
+      findMoveTarget.mockResolvedValueOnce({ ok: false, code: 'invalid_input', message: 'The wine to move the bottle to is this wine itself: name the other wine.' });
+      let res = await post(`/${P1}/reject`, { reason: REASON, moveToWineId: W1 });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/this wine itself/);
+
+      findMoveTarget.mockResolvedValueOnce({ ok: false, code: 'not_found', message: 'No registry wine with that id to move the bottle to.' });
+      res = await post(`/${P1}/reject`, { reason: REASON, moveToWineId: W2 });
+      expect(res.status).toBe(404);
+      expect(WineCorrectionProposal.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(createNotification).not.toHaveBeenCalled();
+    });
+
+    test('it goes with a field correction only: a merge or a not-wine proposal has no bottle of a submitter to move', async () => {
+      filed({ _id: P1, kind: 'merge', wineDefinition: W1 });
+      const res = await post(`/${P1}/reject`, { reason: REASON, moveToWineId: W2 });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/field correction only/);
+      expect(findMoveTarget).not.toHaveBeenCalled();
+      expect(WineCorrectionProposal.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    test('an unknown proposal is the same 404 as without one', async () => {
+      filed(null);
+      WineCorrectionProposal.exists.mockResolvedValueOnce(null);
+      const res = await post(`/${P1}/reject`, { reason: REASON, moveToWineId: W2 });
+      expect(res.status).toBe(404);
+      expect(WineCorrectionProposal.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    test('the decided list names the wine a rejection suggested', async () => {
+      WineCorrectionProposal.aggregate.mockResolvedValue([{
+        _id: P1, kind: 'field_correction', status: 'rejected', rejectReason: REASON,
+        wineDefinition: { _id: W1, name: 'Barolo Bianco', producer: 'Pira' },
+        moveBottleTo: { _id: W2, name: 'Barolo Rosso', producer: 'Pira' },
+        proposedFields: { type: 'red' }, createdAt: new Date(),
+      }, {
+        _id: P1, kind: 'field_correction', status: 'rejected', rejectReason: 'No source.',
+        wineDefinition: { _id: W1, name: 'Barolo Bianco', producer: 'Pira' },
+        moveBottleTo: null, proposedFields: { type: 'red' }, createdAt: new Date(),
+      }]);
+      WineCorrectionProposal.countDocuments.mockResolvedValue(2);
+
+      const data = await (await get('?status=rejected')).json();
+
+      expect(data.proposals.map((p) => p.moveBottleTo)).toEqual([{ _id: W2, name: 'Barolo Rosso', producer: 'Pira' }, null]);
+      expect(WineCorrectionProposal.populate.mock.calls[0][1]).toEqual(expect.arrayContaining([{ path: 'moveBottleTo', select: 'name producer' }]));
+    });
   });
 
   test('a reason may fill what the proposal row stores: 2000 characters are kept whole, 2001 are refused', async () => {

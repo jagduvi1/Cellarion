@@ -108,11 +108,14 @@ export const adminSetWineNonWine = (apiFetch, wineId, value) =>
     body: JSON.stringify({ value }),
   });
 
-export const adminRejectWineProposal = (apiFetch, id, reason) =>
+// `moveToWineId` (a field correction only): the wine the submitter's bottle
+// belongs to instead. Their notification names it and their bottle page
+// offers the move.
+export const adminRejectWineProposal = (apiFetch, id, reason, moveToWineId = null) =>
   apiFetch(`/api/admin/wine-proposals/${id}/reject`, {
     method: 'POST',
     headers: J,
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({ reason, ...(moveToWineId ? { moveToWineId } : {}) }),
   });
 
 export const adminBulkApproveWineProposals = (apiFetch, ids) =>
@@ -140,19 +143,22 @@ export const adminGetOwnerInquiries = (apiFetch, params) =>
 /**
  * Resolve an inquiry. `note` is the curator record (required, admin-only);
  * `ownerReply` is optional and goes VERBATIM to every owner who answered.
+ * `moveToWineId` (needs an owner reply) names the wine the reply says their
+ * bottle belongs to: their card then offers the move.
  */
-export const adminResolveOwnerInquiry = (apiFetch, id, note, ownerReply = '') =>
+export const adminResolveOwnerInquiry = (apiFetch, id, note, ownerReply = '', moveToWineId = null) =>
   apiFetch(`/api/admin/owner-inquiries/${id}/resolve`, {
     method: 'POST',
     headers: J,
-    body: JSON.stringify({ note, ownerReply }),
+    body: JSON.stringify({ note, ownerReply, ...(moveToWineId ? { moveToWineId } : {}) }),
   });
 
-export const adminAskOwnerInquiry = (apiFetch, wineId, question) =>
+/** `moveToWineId`: the wine the owners' bottles may belong to instead (optional). */
+export const adminAskOwnerInquiry = (apiFetch, wineId, question, moveToWineId = null) =>
   apiFetch(`/api/admin/wines/${wineId}/owner-inquiry`, {
     method: 'POST',
     headers: J,
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, ...(moveToWineId ? { moveToWineId } : {}) }),
   });
 
 // Distinct wine-appellation strings no curated Appellation doc covers —

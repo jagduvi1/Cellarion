@@ -1578,7 +1578,17 @@
       "yourAnswer": "Your answer",
       "answerAbout": "Your answer about {{wine}}",
       "curatorReply": "The curator’s reply",
-      "otherWine": "Is this bottle another wine than this page says?"
+      "otherWine": "Is this bottle another wine than this page says?",
+      "suggestedWine": "The curators think this bottle may be:",
+      "suggestedWineElsewhere": "The curators think your bottle may be:",
+      "moveTo": "Move the bottle to this wine…",
+      "moveFromBottle": "Open the bottle to move it there.",
+      "moved": "You moved your bottle to {{wine}}. Thank you.",
+      "answeredTitle": "You answered a curator’s question about this wine"
+    },
+    "declinedFix": {
+      "title": "Your suggested fix was not applied",
+      "otherWine": "The curators think this bottle is:"
     },
     "tastingProfile": "Tasting profile",
     "provenanceAi": "AI-generated",
@@ -2936,7 +2946,9 @@
         "bulkApproving": "Applying selected…",
         "bulkRejecting": "Rejecting selected…",
         "bulkRejectPlaceholder": "One shared reason for every selected proposal (min 5 characters)",
-        "bulkPartial": "{{ok}} done, {{failed}} failed — failed rows stay listed with the reason"
+        "bulkPartial": "{{ok}} done, {{failed}} failed — failed rows stay listed with the reason",
+        "rejectMoveToLabel": "Wine their bottle is instead (optional)",
+        "rejectedMoveTo": "Told to move the bottle to: {{wine}}"
       },
       "ownerInquiries": {
         "button": "Owner inquiries",
@@ -2991,7 +3003,17 @@
         "askSent_one": "Sent to {{count}} bottle owner.",
         "askSent_other": "Sent to {{count}} bottle owners.",
         "askSentConsumed": "No active bottles exist, so owners of consumed bottles were asked.",
-        "askError": "Failed to send the inquiry"
+        "askError": "Failed to send the inquiry",
+        "moveToLabel": "Wine their bottle may be instead (optional)",
+        "moveToPlaceholder": "Search the registry…",
+        "moveToHint": "The owner gets a button that moves their bottle to this wine in one step. The question must still say when to use it.",
+        "movedBottle": "moved the bottle",
+        "movedBottleTo": "moved the bottle to {{wine}}",
+        "replyMoveToNeedsReply": "Write a reply to the owner, or clear the wine: the wine is sent with the reply, which says why.",
+        "movesTo": "Suggested with the question: {{wine}}",
+        "replyMovesTo": "Suggested with the reply: {{wine}}",
+        "replyMoveToLabel": "Wine their bottle is instead (optional, sent with the reply)",
+        "replyMoveToHint": "The owner gets a button that moves their bottle to this wine in one step. A wine named with the question is not carried over: choose it again here if the reply asks for the move."
       },
       "reindexSearch": "Reindex search",
       "reindexSearchTitle": "Rebuild the search indexes from the database — required after restoring a backup, or whenever search results look stale",
@@ -6799,6 +6821,7 @@
     "alsoLot_other": "Also move the other {{count}} bottles of this wine and vintage",
     "keeps": "The bottle keeps its dates, price, notes, rating, rack slot and history.",
     "notListed": "Not in the list? Add the right wine with Add bottle, then remove this bottle from its ⋮ menu.",
+    "suggested": "The curators suggest this wine for your bottle. Check that it is the one on your label, then move the bottle.",
     "confirm": "Move bottle",
     "error": "Could not change the wine. Please try again.",
     "done": "Wine changed. The bottle kept all its details.",

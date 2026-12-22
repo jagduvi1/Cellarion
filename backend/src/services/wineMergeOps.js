@@ -43,6 +43,7 @@ const { bumpDataVersion } = require('./dataVersion');
 // a user who filed one is told what happened (it owns the model access).
 const { closePendingForWine } = require('./wineCorrectionNotify');
 const { repointInquiriesForWineMerge } = require('./ownerInquiryOps');
+const { moveTargetsFollowMerge } = require('./moveTarget');
 const { embedSinglePair } = require('./embeddingJob');
 const searchService = require('./search');
 const { logAudit } = require('./audit');
@@ -164,6 +165,8 @@ async function performWineMerge(sourceId, targetId, req) {
   // so active inquiries FOLLOW them. Only an open inquiry colliding with the
   // keeper's own open one closes (with the proposal-style reason).
   await repointInquiriesForWineMerge(sourceId, targetId, keeperLabel, req);
+  // A "move your bottle to this wine" suggestion follows the wine it names.
+  await moveTargetsFollowMerge(sourceId, targetId);
 
   // Re-embed the keeper's vintages (it just absorbed the source's bottles and
   // possibly its profile) so semantic search reflects the merged wine.

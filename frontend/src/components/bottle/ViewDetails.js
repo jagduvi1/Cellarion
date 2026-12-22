@@ -29,7 +29,7 @@ import { useContributionReviewed } from '../../utils/contributionReview';
 import { formatDay, formatPrice } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
 
-function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null, onChangeWine = null }) {
+function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null, onChangeWine = null, onProposalsLoaded = null }) {
   const { t } = useTranslation();
   const { user, apiFetch } = useAuth();
   const reviewed = useContributionReviewed();
@@ -90,6 +90,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
       // A fix applied at once (a server that does not review) re-reads the wine.
       onWineChanged={onWineChanged}
       onChangeWine={onChangeWine}
+      onProposalsLoaded={onProposalsLoaded}
     />
   );
 

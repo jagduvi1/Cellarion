@@ -326,6 +326,9 @@ describe('WineOwnerInquiry — recipient-entry erasure + asker nulling', () => {
         notifiedAt: 'n1',
         emailedAt: null,
         curatorReply: 'Thank you — the producer is now recorded as E. Pira e Figli.',
+        suggestedWine: null,
+        movedAt: null,
+        movedToWine: null,
         createdAt: 'c1',
         resolvedAt: 'r0',
       });
@@ -337,6 +340,45 @@ describe('WineOwnerInquiry — recipient-entry erasure + asker nulling', () => {
         resolutionNote: 'Record corrected.',
         resolvedAt: 'r2',
       });
+    } finally {
+      findSpy.mockRestore();
+    }
+  });
+
+  // The wine a curator said their bottle belongs to is correspondence sent to
+  // them, like the reply; and when they moved the bottle is theirs.
+  test('export carries the suggested wine as the member was shown it, and when they moved their bottle', async () => {
+    const chain = (rows) => {
+      const c = {};
+      for (const m of ['select', 'populate', 'limit']) c[m] = jest.fn(() => c);
+      c.lean = jest.fn(async () => rows);
+      return c;
+    };
+    const riserva = { producer: 'Pira', name: 'Barolo Riserva' };
+    const cannubi = { producer: 'Pira', name: 'Barolo Cannubi' };
+    const inquiry = (over) => ({ question: 'Q', wineDefinition: { producer: 'Pira', name: 'Barolo' }, createdAt: 'c', ...over });
+    const received = chain([
+      // Open: the question's wine. They moved the bottle without answering.
+      inquiry({ status: 'open', moveTo: riserva, recipients: [{ user: 'u1', movedAt: 'm1', movedTo: riserva }, { user: 'u2', movedAt: 'm2', movedTo: cannubi }] }),
+      // Resolved and answered: the reply's wine, not the question's.
+      inquiry({ status: 'resolved', moveTo: riserva, replyMoveTo: cannubi, ownerReply: 'Thanks', recipients: [{ user: 'u1', response: 'It says Cannubi' }] }),
+      // Resolved, never answered: the reply was not sent to them, nor its wine.
+      inquiry({ status: 'resolved', moveTo: riserva, replyMoveTo: cannubi, ownerReply: 'Thanks', recipients: [{ user: 'u1' }] }),
+    ]);
+    const asked = chain([inquiry({ status: 'resolved', moveTo: riserva, replyMoveTo: cannubi })]);
+    const findSpy = jest.spyOn(WineOwnerInquiry, 'find').mockReturnValueOnce(received).mockReturnValueOnce(asked);
+    try {
+      const frag = await entry.exportFragment({ userId: 'u1', truncated: {} });
+      expect(frag.ownerInquiries.received.map((r) => [r.suggestedWine, r.movedAt, r.movedToWine])).toEqual([
+        ['Pira — Barolo Riserva', 'm1', 'Pira — Barolo Riserva'],
+        ['Pira — Barolo Cannubi', null, null],
+        [null, null, null],
+      ]);
+      // Another owner's move is theirs, not this member's.
+      expect(JSON.stringify(frag.ownerInquiries.received[0])).not.toContain('m2');
+      expect(frag.ownerInquiries.asked[0]).toMatchObject({ suggestedWine: 'Pira — Barolo Riserva', replySuggestedWine: 'Pira — Barolo Cannubi' });
+      expect(received.select.mock.calls[0][0]).toEqual(expect.stringContaining('replyMoveTo'));
+      expect(received.populate.mock.calls[0][0].map((p) => p.path)).toEqual(['wineDefinition', 'moveTo', 'replyMoveTo', 'recipients.movedTo']);
     } finally {
       findSpy.mockRestore();
     }
@@ -382,7 +424,7 @@ describe('WineCorrectionProposal export', () => {
   test('carries every amendment the user typed, and the outcome', async () => {
     const chain = (rows) => {
       const c = {};
-      for (const m of ['select', 'limit']) c[m] = jest.fn(() => c);
+      for (const m of ['select', 'populate', 'limit']) c[m] = jest.fn(() => c);
       c.lean = jest.fn(async () => rows);
       return c;
     };
@@ -393,6 +435,7 @@ describe('WineCorrectionProposal export', () => {
       reason: 'It is a red wine.', evidenceUrl: null,
       amendments: [{ at: 'a1', fields: ['grapes'], reason: 'Back label says 100% Nebbiolo.', evidenceUrl: 'https://label.example/back' }],
       status: 'rejected', rejectReason: 'The estate lists a field blend.', appliedNote: undefined,
+      moveBottleTo: { producer: 'Pira', name: 'Barolo Riserva' },
       createdAt: 'c1', decidedAt: 'd1',
     }, {
       kind: 'field_correction', currentSnapshot: null, proposedFields: { producer: 'X' },
@@ -412,11 +455,14 @@ describe('WineCorrectionProposal export', () => {
         amendments: [{ at: 'a1', fields: ['grapes'], reason: 'Back label says 100% Nebbiolo.', evidenceUrl: 'https://label.example/back' }],
         status: 'rejected',
         rejectReason: 'The estate lists a field blend.',
+        // The wine the curator said their bottle belongs to, by its label.
+        suggestedWine: 'Pira — Barolo Riserva',
         appliedNote: null,
         createdAt: 'c1',
         decidedAt: 'd1',
       });
-      expect(frag.wineCorrectionProposals[1]).toMatchObject({ amendments: [], rejectReason: null, appliedNote: 'Applied: producer', wine: null });
+      expect(q.populate).toHaveBeenCalledWith('moveBottleTo', 'name producer');
+      expect(frag.wineCorrectionProposals[1]).toMatchObject({ amendments: [], rejectReason: null, suggestedWine: null, appliedNote: 'Applied: producer', wine: null });
     } finally {
       findSpy.mockRestore();
     }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import Modal from './Modal';
+import WineSearchPicker from './WineSearchPicker';
 import {
   adminGetWineProposals, adminApproveWineProposal, adminRejectWineProposal,
   adminBulkApproveWineProposals, adminBulkRejectWineProposals, adminSetWineNonWine,
@@ -73,6 +74,9 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
   const [pendingId, setPendingId] = useState(null); // proposal id (or 'bulk') with a POST in flight
   const [rejectingId, setRejectingId] = useState(null); // row showing the inline reason input
   const [rejectReason, setRejectReason] = useState('');
+  // With the rejection of a member's field correction: the wine their bottle
+  // belongs to instead (optional). Their bottle page then offers the move.
+  const [rejectMoveTo, setRejectMoveTo] = useState(null);
   // Bulk selection (pending view only). rowErrors carries per-proposal
   // failures from the last bulk call — failed rows STAY listed and selected
   // with their reason shown, so nothing silently drops out of the batch.
@@ -254,11 +258,13 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
     setPendingId(proposal._id);
     setError(null);
     try {
-      const res = await adminRejectWineProposal(apiFetch, proposal._id, reason);
+      const moveTo = proposal.kind === 'field_correction' ? rejectMoveTo?._id || null : null;
+      const res = await adminRejectWineProposal(apiFetch, proposal._id, reason, moveTo);
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setRejectingId(null);
         setRejectReason('');
+        setRejectMoveTo(null);
         removeDecidedRow(proposal._id);
         onChanged?.();
       } else {
@@ -630,6 +636,9 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
                 {p.status === 'rejected' && p.rejectReason && (
                   <span>{t('admin.wines.proposals.rejectedWith', { reason: p.rejectReason })}</span>
                 )}
+                {p.status === 'rejected' && p.moveBottleTo && (
+                  <span>{t('admin.wines.proposals.rejectedMoveTo', { wine: [p.moveBottleTo.producer, p.moveBottleTo.name].filter(Boolean).join(' — ') })}</span>
+                )}
                 {/* Closed by a merge or a delete, not by a reviewer: the reason
                     already reads "Closed automatically: …" and names the keeper. */}
                 {p.status === 'closed' && p.rejectReason && <span>{p.rejectReason}</span>}
@@ -707,6 +716,16 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
                         disabled={!!pendingId}
                         style={{ flex: '1 1 220px', minWidth: 180 }}
                       />
+                      {/* A member's fix whose bottle is another wine: name it,
+                          and their bottle page offers the move in one step. */}
+                      {p.kind === 'field_correction' && (
+                        <div style={{ flex: '1 1 100%', fontSize: '0.78rem' }}>
+                          <span>{t('admin.wines.proposals.rejectMoveToLabel')}</span>
+                          <div style={{ marginTop: 3 }}>
+                            <WineSearchPicker selected={rejectMoveTo} onSelect={setRejectMoveTo} placeholder={t('admin.wines.ownerInquiries.moveToPlaceholder')} />
+                          </div>
+                        </div>
+                      )}
                       <button
                         type="button"
                         className="btn btn-secondary btn-small"
@@ -721,7 +740,7 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
                         type="button"
                         className="btn btn-secondary btn-small"
                         disabled={!!pendingId}
-                        onClick={() => { setRejectingId(null); setRejectReason(''); }}
+                        onClick={() => { setRejectingId(null); setRejectReason(''); setRejectMoveTo(null); }}
                       >
                         {t('common.cancel')}
                       </button>
@@ -731,7 +750,7 @@ function WineProposalsModal({ apiFetch, onClose, onChanged }) {
                       type="button"
                       className="btn btn-secondary btn-small"
                       disabled={!!pendingId}
-                      onClick={() => { setRejectingId(p._id); setRejectReason(''); }}
+                      onClick={() => { setRejectingId(p._id); setRejectReason(''); setRejectMoveTo(null); }}
                     >
                       {t('admin.wines.proposals.reject')}
                     </button>
