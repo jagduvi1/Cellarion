@@ -513,6 +513,30 @@ describe('rack groups', () => {
     expect(misuse.error.message).toMatch(/type "cabinet" only/);
   });
 
+  test('create_rack cabinet with shelf_two_deep: each shelf counted by its own depth, and it is cabinet-only', async () => {
+    ownCellar();
+    rackOps.createGridRack.mockResolvedValue({ rack: { _id: oid('e'), name: 'Fridge', group: null } });
+    // Neck to neck above, a one-deep honeycomb shelf (5 / 4 / 5) at the bottom.
+    const body = parse(await tool('create_rack').handler({
+      cellar_id: oid('c'), name: 'Fridge', type: 'cabinet', rows: 2, cols: 5,
+      shelf_rows: [2, 3], shelf_alternate: [false, true], shelf_two_deep: [true, false], head_to_tail: true,
+    }, CTX));
+    expect(rackOps.createGridRack).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ typeConfig: {
+        shelfRows: [2, 3], twoDeep: true, stagger: true, alternate: false, headToTail: true,
+        shelfAlternate: [false, true], shelfTwoDeep: [true, false],
+      } }),
+      expect.anything()
+    );
+    expect(body.data).toMatchObject({ capacity: 24, two_deep: true, shelf_two_deep: [true, false] });
+    // Left out, the answer says so: every shelf follows two_deep.
+    const plain = parse(await tool('create_rack').handler({ cellar_id: oid('c'), name: 'Plain', type: 'cabinet', rows: 2, cols: 5, shelf_rows: [2, 3] }, CTX));
+    expect(plain.data.shelf_two_deep).toBeNull();
+    const misuse = parse(await tool('create_rack').handler({ cellar_id: oid('c'), name: 'G', rows: 2, cols: 6, shelf_two_deep: [true, false] }, CTX));
+    expect(misuse.error.message).toMatch(/type "cabinet" only/);
+  });
+
   test('create_rack passes the group to the shared creator and echoes it back', async () => {
     ownCellar();
     rackOps.createGridRack.mockResolvedValue({ rack: { _id: oid('e'), name: 'Left', group: 'Basement' } });

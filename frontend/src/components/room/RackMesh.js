@@ -692,7 +692,7 @@ export default function RackMesh({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isCabinet, rack.rows, rack.cols, rack.typeConfig?.shelfRows, rack.typeConfig?.twoDeep,
       rack.typeConfig?.stagger, rack.typeConfig?.headToTail, rack.typeConfig?.alternate, rack.typeConfig?.shelfCols,
-      rack.typeConfig?.shelfAlternate, rack.typeConfig?.shelfSideways, displayCols]
+      rack.typeConfig?.shelfAlternate, rack.typeConfig?.shelfSideways, rack.typeConfig?.shelfTwoDeep, displayCols]
   );
 
   // Double-height rows (grid racks only) — the rack grows taller by

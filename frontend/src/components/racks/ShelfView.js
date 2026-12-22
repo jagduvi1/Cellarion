@@ -4,7 +4,10 @@ import useSlotDrag from '../../hooks/useSlotDrag';
 import { isReserved } from '../../utils/reservation';
 import { swatchType, RACK_COLOURS } from '../../utils/wineColour';
 import { ReservedRibbon } from './RackRenderer';
-import { cabinetBays, cabinetBayUnits, cabinetRowWidth, cabinetBayOpts, cabinetRowOffset, cabinetHeadToTail, cabinetNeckForward, cabinetSlotSideways, cabinetNeckIndex } from '../../utils/rackLayouts';
+import {
+  cabinetBays, cabinetBayUnits, cabinetRowWidth, cabinetBayOpts, cabinetRowOffset, cabinetHeadToTail, cabinetNeckForward,
+  cabinetSlotSideways, cabinetNeckIndex, cabinetShelfTwoDeep, cabinetRowLevel, cabinetRowIsBack, cabinetBayLevels,
+} from '../../utils/rackLayouts';
 import './ShelfView.css';
 import { formatVintage } from '../../utils/vintage';
 
@@ -19,17 +22,21 @@ const SIDE_RX = (BOTTLE_RX * 2 + BOTTLE_GAP) / 2;
 const SIDE_RY = 13;
 const SHELF_PAD_Y = 12;
 const SHELF_LABEL_W = 64;
+// The narrowest shelf band that still fits the "no back row" note.
+const NO_BACK_LABEL_MIN_W = 150;
 
 /**
  * "Shelf view" of a shelf rack or a wine cabinet. Shelf racks: bottles as
  * ovals from above, one row per shelf, with a Front/Back toggle for racks
  * that have a back row. Cabinets: each shelf is a bay of stacked rows (row 1
  * on the plank, higher levels above it); the Front/Back toggle picks the
- * front or back row of every level when the cabinet is two deep.
+ * front or back row of every level of the shelves that lie two deep. A
+ * one-deep shelf has no back row: the back view shows it empty and says so.
  *
  * Falls back to a friendly message for other rack types.
  */
 export default function ShelfView({ rack, activePosition, highlightPos, onSlotClick, getSlotStyle, onSlotMove }) {
+  const { t } = useTranslation();
   const [layerMode, setLayerMode] = useState('front');
   const svgRef = useRef(null);
   // All hooks must run before the non-shelf early return below, or a rack
@@ -51,12 +58,16 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
   const backCols = rack?.typeConfig?.backCols || 0;
   const bpc = rack?.typeConfig?.bottlesPerCell || 1;
   const rows = rack?.rows || 0;
-  const twoDeep = rack?.typeConfig?.twoDeep !== false;
   const stagger = rack?.typeConfig?.stagger !== false;
-  const headToTail = isCabinet && cabinetHeadToTail(rack?.typeConfig);
-  const hasBack = isCabinet ? twoDeep : backCols > 0;
+  const headToTail = rack?.typeConfig?.headToTail === true;
+  // A cabinet has a back view when some shelf lies two deep.
+  const deepKey = isCabinet ? cabinetShelfTwoDeep(rows, rack?.typeConfig).join() : '';
+  const hasBack = isCabinet ? deepKey.includes('true') : backCols > 0;
+  // The layer drawn: the picked one, or the front when the rack has no back
+  // (the pick may be left from a rack that had one).
+  const layer = hasBack ? layerMode : 'front';
   // Ovals per row on the active layer (drives the "no cells" message + width).
-  const layerCols = isCabinet ? cols : (layerMode === 'front' ? cols : backCols);
+  const layerCols = isCabinet ? cols : (layer === 'front' ? cols : backCols);
   const rowPitch = BOTTLE_RY * 2 + BOTTLE_GAP;
   const colPitch = BOTTLE_RX * 2 + BOTTLE_GAP;
 
@@ -67,9 +78,9 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
   // 3D views (position 1 = top-left of the rack), so the top shelf shows the
   // LOW positions. Cabinet bays follow rackLayouts.cabinetLayout's contract:
   // position = cols × Σ shelfRows[k<i] + (row − 1) × cols + slot, row 1 on
-  // the plank; two-deep pairs odd (front) and even (back) rows per level. On
-  // an alternating cabinet the rows are cols / cols−1 wide in turn, so the
-  // position simply runs on row by row (Σ earlier widths + slot).
+  // the plank; a two-deep bay pairs odd (front) and even (back) rows per
+  // level. On an alternating bay the rows are cols / cols−1 wide in turn, so
+  // the position simply runs on row by row (Σ earlier widths + slot).
   const geometry = useMemo(() => {
     const slotX = (c) => SHELF_LABEL_W + BOTTLE_GAP + BOTTLE_RX + c * (BOTTLE_RX * 2 + BOTTLE_GAP);
     const shelves = [];
@@ -77,47 +88,49 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
     let perRow = 1;
     if (isCabinet) {
       const bays = cabinetBays(rows, cols, rack?.typeConfig);
-      const drawOpts = { twoDeep, stagger, backOffset: false };
+      const drawOpts = { stagger, backOffset: false };
       // The view is as wide as the widest bay; narrower bays sit centred.
       const units = Math.max(1, ...bays.map((b) => cabinetBayUnits(b, drawOpts)));
       perRow = units;
       let pos = 0; // positions handed out so far (rows on the other layer included)
       bays.forEach((bay, i) => {
         const rowCount = bay.rows;
-        const levels = twoDeep ? Math.ceil(rowCount / 2) : rowCount;
+        const levels = cabinetBayLevels(bay);
         const height = SHELF_PAD_Y * 2 + levels * rowPitch - BOTTLE_GAP;
         const x0 =((units - cabinetBayUnits(bay, drawOpts)) / 2) * colPitch;
+        const bayHeadToTail = cabinetHeadToTail(rack?.typeConfig, bay);
         const slots = [];
         for (let r = 1; r <= rowCount; r++) {
-          const width = cabinetRowWidth(r, bay.cols, cabinetBayOpts(bay, twoDeep));
+          const width = cabinetRowWidth(r, bay.cols, cabinetBayOpts(bay));
           const start = pos;
           pos += width;
-          const isBackRow = twoDeep && r % 2 === 0;
-          if (twoDeep && (layerMode === 'back') !== isBackRow) continue;
-          const level = twoDeep ? Math.ceil(r / 2) : r;
+          // The front view draws every front row, the back view every back
+          // row: a one-deep bay has front rows only.
+          if ((layer === 'back') !== cabinetRowIsBack(bay, r)) continue;
+          const level = cabinetRowLevel(bay, r);
           const cy = height - SHELF_PAD_Y - BOTTLE_RY - (level - 1) * rowPitch;
           // Nested levels alternate half a bottle left and right; on an
           // alternating bay it is the narrow rows that sit offset; a level
           // resting behind a bottle across the front also skips that
           // bottle's cell (rackLayouts.cabinetRowOffset).
-          const nudge = cabinetRowOffset(bay, r, { twoDeep, stagger }) * colPitch;
+          const nudge = cabinetRowOffset(bay, r, { stagger }) * colPitch;
           for (let c = 0; c < width; c++) {
             // Head to tail: every other bottle lies neck forward (drawn flipped).
             // A bottle lying across the shelf is drawn turned, in its cell.
             const sideways = cabinetSlotSideways(bay, r, c);
             slots.push({
               position: start + c + 1, cx: x0 + slotX(c) + nudge, cy, sideways,
-              neck: headToTail && !sideways && cabinetNeckForward(cabinetNeckIndex(bay, r, c)),
+              neck: bayHeadToTail && !sideways && cabinetNeckForward(cabinetNeckIndex(bay, r, c)),
             });
           }
         }
-        shelves.push({ number: bays.length - i, y, height, slots });
+        shelves.push({ number: bays.length - i, y, height, slots, noBackRow: layer === 'back' && !bay.twoDeep });
         y += height;
       });
     } else {
       const slotsPerShelf = (cols + backCols) * bpc;
-      const count = (layerMode === 'front' ? cols : backCols) * bpc;
-      const offset = layerMode === 'front' ? 0 : cols * bpc;
+      const count = (layer === 'front' ? cols : backCols) * bpc;
+      const offset = layer === 'front' ? 0 : cols * bpc;
       const height = BOTTLE_RY * 2 + SHELF_PAD_Y * 2;
       perRow = Math.max(1, count);
       for (let displayIdx = 0; displayIdx < rows; displayIdx++) {
@@ -135,7 +148,7 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
     const width = SHELF_LABEL_W + BOTTLE_GAP + perRow * (BOTTLE_RX * 2 + BOTTLE_GAP);
     return { shelves, width, height: y };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCabinet, rows, cols, backCols, bpc, twoDeep, stagger, headToTail, layerMode, rack?.typeConfig?.shelfRows,
+  }, [isCabinet, rows, cols, backCols, bpc, deepKey, stagger, headToTail, layer, rack?.typeConfig?.shelfRows,
     rack?.typeConfig?.shelfCols, rack?.typeConfig?.shelfAlternate, rack?.typeConfig?.shelfSideways, rack?.typeConfig?.alternate, rowPitch, colPitch]);
 
   // Absolute svg coords of every visible oval on the active layer — the
@@ -191,16 +204,16 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
           <div className="shelf-view-tabs" role="tablist">
             <button
               role="tab"
-              aria-selected={layerMode === 'front'}
-              className={`shelf-view-tab ${layerMode === 'front' ? 'active' : ''}`}
+              aria-selected={layer === 'front'}
+              className={`shelf-view-tab ${layer === 'front' ? 'active' : ''}`}
               onClick={() => setLayerMode('front')}
             >
               Front view
             </button>
             <button
               role="tab"
-              aria-selected={layerMode === 'back'}
-              className={`shelf-view-tab ${layerMode === 'back' ? 'active' : ''}`}
+              aria-selected={layer === 'back'}
+              className={`shelf-view-tab ${layer === 'back' ? 'active' : ''}`}
               onClick={() => setLayerMode('back')}
             >
               Back view
@@ -208,16 +221,16 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
           </div>
           <div className="shelf-view-hint">
             {isCabinet
-              ? (layerMode === 'front'
+              ? (layer === 'front'
                 ? 'Front of the cabinet — the front row of every level'
                 : 'Front of the cabinet — the back row behind the front bottles')
-              : `Top-down view — bottle necks toward ${layerMode === 'front' ? 'you' : 'the back of the rack'}`}
+              : `Top-down view — bottle necks toward ${layer === 'front' ? 'you' : 'the back of the rack'}`}
           </div>
         </div>
       )}
 
       {layerCols === 0 ? (
-        <div className="shelf-view-empty">This shelf has no {layerMode} cells.</div>
+        <div className="shelf-view-empty">This shelf has no {layer} cells.</div>
       ) : (
         <svg
           ref={svgRef}
@@ -236,7 +249,7 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
                 fill="#D4BA94"
                 stroke="#B89A6E"
                 strokeWidth={1}
-                opacity={0.55}
+                opacity={shelf.noBackRow ? 0.25 : 0.55}
               />
               <text
                 x={SHELF_LABEL_W - 12}
@@ -247,6 +260,19 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
               >
                 Shelf {shelf.number}
               </text>
+              {/* A one-deep shelf in the back view: nothing lies behind its
+                  bottles. Said in words where the band has room for them. */}
+              {shelf.noBackRow && geometry.width - SHELF_LABEL_W >= NO_BACK_LABEL_MIN_W && (
+                <text
+                  x={(SHELF_LABEL_W + geometry.width) / 2}
+                  y={shelf.height / 2}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className="shelf-view-no-back"
+                >
+                  {t('rackView.noBackRow', 'One deep: no back row')}
+                </text>
+              )}
               {shelf.slots.map((s) => {
                 const { cx, cy } = s;
                 return (

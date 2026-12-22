@@ -599,6 +599,18 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             <label
               style="display: flex; align-items: center; gap: 0.3rem;"
             >
+              <input
+                aria-label="racks.cabinetShelfN:{"n":1} racks.cabinetShelfTwoDeepShort"
+                checked=""
+                type="checkbox"
+              />
+              <span>
+                racks.cabinetShelfTwoDeepShort
+              </span>
+            </label>
+            <label
+              style="display: flex; align-items: center; gap: 0.3rem;"
+            >
               <span>
                 racks.cabinetShelfSidewaysShort
               </span>
@@ -673,6 +685,18 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
               />
               <span>
                 racks.cabinetShelfAlternateShort
+              </span>
+            </label>
+            <label
+              style="display: flex; align-items: center; gap: 0.3rem;"
+            >
+              <input
+                aria-label="racks.cabinetShelfN:{"n":2} racks.cabinetShelfTwoDeepShort"
+                checked=""
+                type="checkbox"
+              />
+              <span>
+                racks.cabinetShelfTwoDeepShort
               </span>
             </label>
             <label
@@ -757,6 +781,18 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             <label
               style="display: flex; align-items: center; gap: 0.3rem;"
             >
+              <input
+                aria-label="racks.cabinetShelfN:{"n":3} racks.cabinetShelfTwoDeepShort"
+                checked=""
+                type="checkbox"
+              />
+              <span>
+                racks.cabinetShelfTwoDeepShort
+              </span>
+            </label>
+            <label
+              style="display: flex; align-items: center; gap: 0.3rem;"
+            >
               <span>
                 racks.cabinetShelfSidewaysShort
               </span>
@@ -831,6 +867,18 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
               />
               <span>
                 racks.cabinetShelfAlternateShort
+              </span>
+            </label>
+            <label
+              style="display: flex; align-items: center; gap: 0.3rem;"
+            >
+              <input
+                aria-label="racks.cabinetShelfN:{"n":4} racks.cabinetShelfTwoDeepShort"
+                checked=""
+                type="checkbox"
+              />
+              <span>
+                racks.cabinetShelfTwoDeepShort
               </span>
             </label>
             <label
@@ -915,6 +963,18 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             <label
               style="display: flex; align-items: center; gap: 0.3rem;"
             >
+              <input
+                aria-label="racks.cabinetShelfN:{"n":5} racks.cabinetShelfTwoDeepShort"
+                checked=""
+                type="checkbox"
+              />
+              <span>
+                racks.cabinetShelfTwoDeepShort
+              </span>
+            </label>
+            <label
+              style="display: flex; align-items: center; gap: 0.3rem;"
+            >
               <span>
                 racks.cabinetShelfSidewaysShort
               </span>
@@ -944,6 +1004,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           class="rack-field-hint"
         >
           racks.cabinetShelfRowsHelp
+           racks.cabinetShelfTwoDeepHelp
            racks.cabinetSidewaysHelp
         </small>
       </div>
@@ -962,6 +1023,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           class="rack-field-hint"
         >
           racks.cabinetTwoDeepHelp
+           racks.cabinetTwoDeepEveryShelf
         </small>
       </div>
       <div

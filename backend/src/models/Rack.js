@@ -91,7 +91,8 @@ const rackModuleSchema = new mongoose.Schema({
     shelfAlternate: { type: [Boolean], default: undefined },
     // (No shelfSideways here: a module is never a cabinet, and nothing
     // validates a module's typeConfig — declared, it would store any string;
-    // left out, Mongoose drops the key.)
+    // left out, Mongoose drops the key. No shelfTwoDeep either: a module is
+    // never a cabinet.)
     // Hex racks only: mirror the row sequence top-to-bottom. Pure reversal —
     // never changes total slot count (see rackSchema.typeConfig.hexFlip below).
     hexFlip: { type: Boolean, default: false },
@@ -131,6 +132,8 @@ const rackSchema = new mongoose.Schema({
     shelfRows: { type: [Number], default: undefined },
     // Cabinet racks only: bottles lie neck to neck, two rows deep per level
     // (row 1 = bottom front, row 2 = bottom back, row 3 = next level front…).
+    // The cabinet's own setting: a shelf with an entry in shelfTwoDeep below
+    // follows that instead.
     // Drawing-only on a plain cabinet — capacity is cols × Σ shelfRows either
     // way. On alternating rows it decides which rows are the narrow ones, so
     // the PUT route refuses to flip it once bottles are placed.
@@ -140,7 +143,7 @@ const rackSchema = new mongoose.Schema({
     // shelf). Drawing only — every level still holds `cols` bottles and the
     // position contract is unchanged, so turning it on never moves a bottle.
     stagger: { type: Boolean },
-    // Cabinet racks only, single deep (twoDeep off): bottles in a row lie
+    // Cabinet racks only, on the shelves that lie one deep: bottles in a row lie
     // head to tail, every other one neck forward, so a row fits more. Drawing
     // only — capacity and the position contract are unchanged, so it can be
     // switched on and off with bottles in place (validateCabinetConfig).
@@ -168,13 +171,23 @@ const rackSchema = new mongoose.Schema({
     // the first bottle of the shelf's bottom row lies ACROSS the front, in
     // front of the others (a slim fridge's shelf: 5 front to back + 1 across),
     // 'all' = every bottle of the shelf lies across, piled (a bottom bin).
-    // Drawing only, with one exception: on a STACKED shelf of a one-deep
-    // cabinet, 'front' leaves one bottle fewer on each level above the
+    // Drawing only, with one exception: on a STACKED one-deep shelf,
+    // 'front' leaves one bottle fewer on each level above the
     // first (they rest on the bottles behind the one across: 1 + 4 with 3 on
     // top), which changes capacity and numbering (utils/rackGeometry
     // .cabinetRowWidth). So the update route refuses that one change on a
     // loaded cabinet; every other switch keeps the bottles in place.
     shelfSideways: { type: [{ type: String, enum: ['', 'front', 'all'] }], default: undefined },
+    // Cabinet racks only, per shelf (top first, length === rows when set):
+    // whether that shelf's bottles lie two deep, neck to neck, where a shelf
+    // differs from the cabinet's twoDeep — neck-to-neck shelves over a
+    // one-deep bottom shelf are one cabinet. A missing entry means the
+    // cabinet's own twoDeep. Like twoDeep it is drawing only on a plain shelf
+    // and part of the shape where it sets a row's width: an alternating
+    // shelf, or a stacked one with a bottle across the front (utils
+    // /rackGeometry.cabinetRowWidth), where the update route refuses the
+    // change on a loaded cabinet.
+    shelfTwoDeep: { type: [Boolean], default: undefined },
     // Grid racks only: 1-indexed row numbers with headroom for a top layer
     // of bottles resting in the gaps (cols across + cols-1 on top).
     // POSITION NUMBERING CONTRACT (double-height rows): the base grid keeps

@@ -72,6 +72,13 @@
   pointer-events: none;
 }
 
+.shelf-view-no-back {
+  font-size: 9px; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
+  font-style: italic;
+  fill: var(--color-text-muted);
+  pointer-events: none;
+}
+
 .shelf-view-bottle {
   cursor: pointer;
   outline: none;

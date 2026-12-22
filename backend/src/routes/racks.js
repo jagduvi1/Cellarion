@@ -8,7 +8,7 @@ const { RACK_TYPES } = require('../models/Rack');
 const Cellar = require('../models/Cellar');
 const CellarLayout = require('../models/CellarLayout');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, cabinetShelfAlternate, cabinetRows, modularTotalSlots } = require('../utils/rackGeometry');
+const { getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, cabinetShelfAlternate, cabinetShelfTwoDeep, cabinetRows, modularTotalSlots } = require('../utils/rackGeometry');
 const { validateWallConfig, wallNumbering, wallFillOrder } = require('../utils/wallGeometry');
 const { planWallRenumber, renumberWall, renumberOpenedFromSlots } = require('../services/wallEdit');
 const {
@@ -384,24 +384,30 @@ router.put('/:id', async (req, res) => {
     // leaves one bottle fewer on each level above. Then every slot after it
     // would be renumbered under the bottles, zones and switched-off slots
     // already numbered. So on a cabinet holding any of those, the widths with
-    // the stored two deep and lie must equal the new ones. Only those two
-    // come from the stored shape, so the other shape edits keep their own
-    // rules (ticking Two deep moved a bottle).
+    // the stored two deep (the cabinet's and each shelf's own) and lie must
+    // equal the new ones. Only those come from the stored shape, so the other
+    // shape edits keep their own rules.
     const numbered = (rack.slots || []).length > 0 || (rack.disabledPositions || []).length > 0
       || (rack.zones || []).some((z) => (z.positions || []).length > 0);
     if (typeConfig && !rack.isModular && (type !== undefined ? type : rack.type) === 'cabinet' && numbered) {
       const effRows = rows !== undefined ? rows : rack.rows;
       const effCols = cols !== undefined ? cols : rack.cols;
-      const wasTwoDeep = rack.typeConfig?.twoDeep !== false;
-      const willTwoDeep = typeConfig.twoDeep !== false;
-      if (wasTwoDeep !== willTwoDeep && cabinetShelfAlternate(effRows, typeConfig).some(Boolean)) {
-        return res.status(400).json({ error: 'Two deep cannot change on a loaded cabinet whose rows alternate: it decides which rows are the narrow ones. Clear the cabinet first.' });
+      const wasDeep = cabinetShelfTwoDeep(effRows, rack.typeConfig);
+      const willDeep = cabinetShelfTwoDeep(effRows, typeConfig);
+      const alternates = cabinetShelfAlternate(effRows, typeConfig);
+      if (wasDeep.some((deep, i) => deep !== willDeep[i] && alternates[i])) {
+        return res.status(400).json({ error: 'Two deep cannot change on a loaded shelf whose rows alternate: it decides which rows are the narrow ones. Clear the cabinet first.' });
       }
       const widths = (tc) => cabinetRows(effRows, effCols, tc).map((r) => r.width).join(',');
-      const stored = { ...typeConfig, twoDeep: wasTwoDeep, shelfSideways: rack.typeConfig?.shelfSideways };
+      const stored = {
+        ...typeConfig,
+        twoDeep: rack.typeConfig?.twoDeep !== false,
+        shelfTwoDeep: rack.typeConfig?.shelfTwoDeep,
+        shelfSideways: rack.typeConfig?.shelfSideways,
+      };
       if (widths(stored) !== widths(typeConfig)) {
         return res.status(400).json({
-          error: wasTwoDeep !== willTwoDeep
+          error: wasDeep.some((deep, i) => deep !== willDeep[i])
             ? 'Two deep cannot change on this loaded cabinet: with a bottle lying across the front of a stacked shelf it changes how many bottles the levels above hold, so every slot after it would be renumbered. Clear the cabinet first.'
             : 'On a loaded cabinet, a bottle lying across the front of a stacked shelf cannot be switched: it changes how many bottles the levels above hold, so every slot after it would be renumbered. Clear the cabinet first.',
         });

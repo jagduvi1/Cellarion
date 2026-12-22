@@ -3,6 +3,7 @@ import {
   SLOT_RADIUS, validDoubleHeightRows, DOUBLE_ROW_HEADROOM, cabinetShelfRows,
   cabinetRowWidth, cabinetBayCapacity, cabinetBays, cabinetBayUnits, cabinetHeadToTail,
   cabinetShelfSideways, cabinetSlotSideways, cabinetRestsBehindAcross, cabinetRowOffset,
+  cabinetShelfTwoDeep, cabinetRowLevel, cabinetRowIsBack, cabinetBayLevels,
   CELL_SIZE, getSubOffsets, getSubRadius, multiBottleCells, cellNumberSize,
 } from './rackLayouts';
 
@@ -434,20 +435,22 @@ describe('computeLayout', () => {
       expect([1, 2, 3].map((r) => cabinetRowWidth(r, 5, { ...front, alternate: false }))).toEqual([5, 4, 4]);
       expect(cabinetBayCapacity(2, 5, { ...front, alternate: true })).toBe(8);
       expect([1, 2, 3, 4].map((r) => cabinetRowWidth(r, 6, { twoDeep: true, alternate: true, sideways: 'front' }))).toEqual([6, 5, 5, 6]);
-      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5 }, 2, false)).toBe(true);
-      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5 }, 1, false)).toBe(false);
-      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5 }, 2, true)).toBe(false);
-      expect(cabinetRestsBehindAcross({ sideways: 'all', cols: 5 }, 2, false)).toBe(false);
+      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5, twoDeep: false }, 2)).toBe(true);
+      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5, twoDeep: false }, 1)).toBe(false);
+      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5, twoDeep: true }, 2)).toBe(false);
+      // A bay that does not say lies two deep, like a cabinet that does not.
+      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 5 }, 2)).toBe(false);
+      expect(cabinetRestsBehindAcross({ sideways: 'all', cols: 5, twoDeep: false }, 2)).toBe(false);
       // A one-wide shelf has nothing behind the bottle across, and moving its
       // levels a cell over would draw them outside the bay.
-      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 1 }, 2, false)).toBe(false);
+      expect(cabinetRestsBehindAcross({ sideways: 'front', cols: 1, twoDeep: false }, 2)).toBe(false);
       const narrow = computeLayout('cabinet', 1, 1, { shelfRows: [3], twoDeep: false, shelfSideways: ['front'] });
       expect(narrow.slots.map((s) => s.cx)).toEqual(computeLayout('cabinet', 1, 1, { shelfRows: [3], twoDeep: false }).slots.map((s) => s.cx));
       // Drawn one cell in (the bottle across), then nested as usual.
-      const bay = { rows: 3, cols: 5, alternate: true, sideways: 'front' };
-      expect([1, 2, 3].map((r) => cabinetRowOffset(bay, r, { twoDeep: false, stagger: true }))).toEqual([0, 1.5, 1]);
-      // Any other bay keeps the old nudge exactly.
-      expect([1, 2].map((r) => cabinetRowOffset({ rows: 2, cols: 5, alternate: false, sideways: '' }, r, { twoDeep: false, stagger: true }))).toEqual([0, 0.5]);
+      const bay = { rows: 3, cols: 5, alternate: true, sideways: 'front', twoDeep: false };
+      expect([1, 2, 3].map((r) => cabinetRowOffset(bay, r, { stagger: true }))).toEqual([0, 1.5, 1]);
+      // Any other bay is nudged for nesting only.
+      expect([1, 2].map((r) => cabinetRowOffset({ rows: 2, cols: 5, alternate: false, sideways: '', twoDeep: false }, r, { stagger: true }))).toEqual([0, 0.5]);
 
       // The map: the level above sits between the bottles behind the one across.
       const tc = { shelfRows: [2], shelfCols: [5], shelfAlternate: [true], twoDeep: false, shelfSideways: ['front'] };
@@ -458,13 +461,92 @@ describe('computeLayout', () => {
       [6, 7, 8].forEach((p, i) => expect(at(p).cx).toBeCloseTo((at(i + 2).cx + at(i + 3).cx) / 2));
     });
 
-    it('head to tail never applies to a two-deep cabinet (rows lie neck to neck there)', () => {
-      expect(cabinetHeadToTail({ headToTail: true })).toBe(false);
-      expect(cabinetHeadToTail({ twoDeep: true, headToTail: true })).toBe(false);
-      expect(cabinetHeadToTail({ twoDeep: false, headToTail: true })).toBe(true);
-      expect(cabinetHeadToTail({ twoDeep: false })).toBe(false);
+    it('head to tail never applies to a two-deep shelf (rows lie neck to neck there)', () => {
+      const oneDeep = { twoDeep: false };
+      const deep = { twoDeep: true };
+      expect(cabinetHeadToTail({ headToTail: true }, oneDeep)).toBe(true);
+      expect(cabinetHeadToTail({ headToTail: true }, deep)).toBe(false);
+      expect(cabinetHeadToTail({}, oneDeep)).toBe(false);
+      // Asked without a bay, or of one that does not say: never.
+      expect(cabinetHeadToTail({ twoDeep: false, headToTail: true })).toBe(false);
+      expect(cabinetHeadToTail({ headToTail: true }, {})).toBe(false);
       const twoDeep = computeLayout('cabinet', 1, 4, { shelfRows: [2], twoDeep: true, headToTail: true });
       expect(twoDeep.slots.some((s) => s.isNeck)).toBe(false);
+      expect(twoDeep.cabinet.headToTail).toBe(false);
+    });
+
+    // A shelf lies two deep or one deep on its own (typeConfig.shelfTwoDeep);
+    // a shelf without an entry follows the cabinet. Mirrors the backend.
+    describe('two deep per shelf', () => {
+      it('a shelf follows its own entry, and the cabinet where it has none', () => {
+        expect(cabinetShelfTwoDeep(3, { twoDeep: true, shelfTwoDeep: [true, false] })).toEqual([true, false, true]);
+        expect(cabinetShelfTwoDeep(3, { twoDeep: false, shelfTwoDeep: [true] })).toEqual([true, false, false]);
+        expect(cabinetShelfTwoDeep(2, {})).toEqual([true, true]);
+        expect(cabinetShelfTwoDeep(2, { shelfTwoDeep: ['yes', 0] })).toEqual([true, true]);
+        expect(cabinetBays(2, 6, { shelfRows: [2, 3], shelfTwoDeep: [true, false] }).map((b) => b.twoDeep)).toEqual([true, false]);
+      });
+
+      it('rows pair up front and back only on a two-deep bay', () => {
+        const deep = { rows: 5, twoDeep: true };
+        const single = { rows: 5, twoDeep: false };
+        expect([1, 2, 3, 4, 5].map((r) => cabinetRowLevel(deep, r))).toEqual([1, 1, 2, 2, 3]);
+        expect([1, 2, 3, 4, 5].map((r) => cabinetRowIsBack(deep, r))).toEqual([false, true, false, true, false]);
+        expect(cabinetBayLevels(deep)).toBe(3);
+        expect([1, 2, 3].map((r) => cabinetRowLevel(single, r))).toEqual([1, 2, 3]);
+        expect([1, 2, 3].some((r) => cabinetRowIsBack(single, r))).toBe(false);
+        expect(cabinetBayLevels(single)).toBe(5);
+        // A bay that does not say lies two deep.
+        expect(cabinetBayLevels({ rows: 4 })).toBe(2);
+      });
+
+      it('a cabinet without the list is drawn as before, and a list that repeats the cabinet changes nothing', () => {
+        for (const tc of [
+          { shelfRows: [4, 3, 2], twoDeep: true, alternate: true },
+          { shelfRows: [3, 1, 2], twoDeep: false, headToTail: true, shelfSideways: ['front', '', 'front'] },
+          { shelfRows: [2, 2, 2] },
+        ]) {
+          const deep = tc.twoDeep !== false;
+          const same = computeLayout('cabinet', 3, 6, { ...tc, shelfTwoDeep: [deep, deep, deep] });
+          const plain = computeLayout('cabinet', 3, 6, tc);
+          expect(same.slots).toEqual(plain.slots);
+          expect(same.viewBox).toEqual(plain.viewBox);
+          expect(same.backRadius).toBe(plain.backRadius);
+        }
+      });
+
+      it('one-deep shelf under a two-deep one: its rows are levels, counted by its own depth, and only the deep shelf has back rows', () => {
+        // Top: 2 rows two deep (5 in front of 5). Bottom: 3 rows one deep, alternating: 5 / 4 / 5.
+        const tc = { shelfRows: [2, 3], shelfAlternate: [false, true], twoDeep: true, shelfTwoDeep: [true, false], headToTail: true };
+        expect(getTotalSlots('cabinet', 2, 5, tc)).toBe(24);
+        const lay = computeLayout('cabinet', 2, 5, tc);
+        const at = (p) => lay.slots.find((s) => s.position === p);
+        expect(lay.cabinet.bays.map((b) => [b.twoDeep, b.levels])).toEqual([[true, 1], [false, 3]]);
+        expect(lay.slots.filter((s) => s.isBack).map((s) => s.position)).toEqual([6, 7, 8, 9, 10]);
+        expect(lay.backRadius).toBeDefined();
+        // The bottom shelf stacks three levels: each row higher than the one before.
+        expect(at(16).cy).toBeLessThan(at(11).cy);
+        expect(at(20).cy).toBeLessThan(at(16).cy);
+        expect(at(20).isTop).toBe(true);
+        // Head to tail shows on the one-deep shelf only.
+        expect(lay.cabinet.headToTail).toBe(true);
+        expect(lay.slots.filter((s) => s.isNeck).every((s) => s.position > 10)).toBe(true);
+        expect(at(12).isNeck).toBe(true);
+        // Every slot stays inside the drawing.
+        lay.slots.forEach((slot) => {
+          expect(slot.cx + SLOT_RADIUS).toBeLessThanOrEqual(lay.viewBox.width);
+          expect(slot.cx - SLOT_RADIUS).toBeGreaterThanOrEqual(0);
+          expect(slot.cy + SLOT_RADIUS).toBeLessThanOrEqual(lay.viewBox.height);
+        });
+        // The same shelf two deep holds 5 in front of 4, then 4.
+        expect(getTotalSlots('cabinet', 2, 5, { ...tc, headToTail: false, shelfTwoDeep: [true, true] })).toBe(23);
+      });
+
+      it('a cabinet whose every shelf is one deep by the list draws no back row', () => {
+        const lay = computeLayout('cabinet', 2, 4, { shelfRows: [2, 2], twoDeep: true, shelfTwoDeep: [false, false] });
+        expect(lay.backRadius).toBeUndefined();
+        expect(lay.slots.some((s) => s.isBack)).toBe(false);
+        expect(lay.slots).toEqual(computeLayout('cabinet', 2, 4, { shelfRows: [2, 2], twoDeep: false }).slots);
+      });
     });
 
     it('stagger (default): stacked levels nest — offset half a bottle, sitting closer together, same positions', () => {
@@ -604,7 +686,7 @@ describe('computeLayout', () => {
         const explicit = computeLayout('cabinet', 2, 6, { shelfRows: [2, 3], twoDeep: true, shelfCols: [6, 6], shelfAlternate: [false, false] });
         expect(explicit.slots).toEqual(plain.slots);
         expect(explicit.viewBox).toEqual(plain.viewBox);
-        expect(cabinetBays(2, 6, { shelfRows: [1, 2], shelfCols: [3] })).toEqual([{ rows: 1, cols: 3, alternate: false, sideways: '' }, { rows: 2, cols: 6, alternate: false, sideways: '' }]);
+        expect(cabinetBays(2, 6, { shelfRows: [1, 2], shelfCols: [3] })).toEqual([{ rows: 1, cols: 3, alternate: false, sideways: '', twoDeep: true }, { rows: 2, cols: 6, alternate: false, sideways: '', twoDeep: true }]);
         // Every slot stays inside the drawing.
         l.slots.forEach((slot) => {
           expect(slot.cx + SLOT_RADIUS).toBeLessThanOrEqual(l.viewBox.width);
@@ -820,16 +902,18 @@ describe('getTotalSlots', () => {
 
 describe('cabinetBayUnits', () => {
   it("counts the two-deep back row's half bottle only where the back row is drawn offset", () => {
-    const bay = { rows: 2, cols: 6, alternate: false };
+    const bay = { rows: 2, cols: 6, alternate: false, twoDeep: true };
     // The 2D map draws the back row at c + 0.5, so it needs the half.
-    expect(cabinetBayUnits(bay, { twoDeep: true, stagger: false })).toBe(6.5);
+    expect(cabinetBayUnits(bay, { stagger: false })).toBe(6.5);
+    // A one-deep bay has no back row to poke out.
+    expect(cabinetBayUnits({ ...bay, twoDeep: false }, { stagger: false })).toBe(6);
     // The shelf view and the 3D room stack the back row straight behind the
     // front: without backOffset the default cabinet gained a blank strip.
-    expect(cabinetBayUnits(bay, { twoDeep: true, stagger: false, backOffset: false })).toBe(6);
-    expect(cabinetBayUnits(bay, { twoDeep: true, stagger: true, backOffset: false })).toBe(6.5);
-    expect(cabinetBayUnits({ ...bay, cols: 1 }, { twoDeep: false, stagger: true })).toBe(1);
+    expect(cabinetBayUnits(bay, { stagger: false, backOffset: false })).toBe(6);
+    expect(cabinetBayUnits(bay, { stagger: true, backOffset: false })).toBe(6.5);
+    expect(cabinetBayUnits({ ...bay, cols: 1, twoDeep: false }, { stagger: true })).toBe(1);
     // An alternating bay never pokes out: its offset rows are the narrow ones.
-    expect(cabinetBayUnits({ ...bay, alternate: true }, { twoDeep: true, stagger: true })).toBe(6);
+    expect(cabinetBayUnits({ ...bay, alternate: true }, { stagger: true })).toBe(6);
   });
 });
 

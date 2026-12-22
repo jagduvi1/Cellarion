@@ -11,8 +11,8 @@
  */
 
 const {
-  totalSlots, cabinetPosition, cabinetRows, cabinetRowWidth, cabinetOptions, cabinetBays, cabinetBayOpts,
-  cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways,
+  totalSlots, cabinetPosition, cabinetRows, cabinetRowWidth, cabinetBays, cabinetBayOpts,
+  cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep,
 } = require('./rackGeometry');
 
 const DEFAULT_RACK_TYPE = 'grid';
@@ -50,7 +50,7 @@ function computeRackPosition({
   position, row, col,
   rackRows, rackCols,
   rackType, bottlesPerCell, backCols,
-  shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways,
+  shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep,
   layer, slotInLayer,
   internalSlot,
   anchor = DEFAULT_ANCHOR
@@ -94,7 +94,7 @@ function computeRackPosition({
   // `slotInLayer` the slot left to right — Oeno's own vocabulary. Without
   // layer/slot the bottle takes the bay's first cell and placeBottles' overflow
   // scan fans the rest out. Geometry contract: rackGeometry.cabinetPosition
-  // (twoDeep / alternate decide a row's width on an alternating cabinet).
+  // (two deep and alternate decide a row's width on an alternating shelf).
   if (rackType === 'cabinet' && position !== undefined && position !== null && position !== '') {
     const p = parseInt(position, 10);
     if (isNaN(p) || p < 1) return { error: 'Invalid shelf' };
@@ -103,7 +103,7 @@ function computeRackPosition({
     if (p > rows) return { error: `shelf ${p} exceeds rackRows ${rows}` };
     const bottomAnchored = anchor === 'bottom-left' || anchor === 'bottom-right';
     const shelfIndex = bottomAnchored ? rows - p : p - 1;
-    const cab = { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways };
+    const cab = { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep };
     const bays = cabinetBays(rows, cols, cab);
     const bay = bays[shelfIndex];
     const cell = { shelfIndex, cols, ...cab, shelfRows: bays.map((b) => b.rows) };
@@ -113,7 +113,7 @@ function computeRackPosition({
       if (layerNum < 1 || layerNum > bay.rows) {
         return { error: `row ${layerNum} exceeds the ${bay.rows} rows of shelf ${p}` };
       }
-      const width = cabinetRowWidth(layerNum, bay.cols, cabinetBayOpts(bay, cabinetOptions(cab).twoDeep));
+      const width = cabinetRowWidth(layerNum, bay.cols, cabinetBayOpts(bay));
       if (slotNum < 1 || slotNum > width) return { error: `slot ${slotNum} exceeds shelf width ${width}` };
       return { position: cabinetPosition({ ...cell, row: layerNum, slot: slotNum }) };
     }
@@ -130,7 +130,7 @@ function computeRackPosition({
   if (rackType === 'cabinet') {
     if (isNaN(rows) || rows < 1) return { error: 'rackRows is required for cabinet placement' };
     if (isNaN(cols) || cols < 1) return { error: 'rackCols is required for cabinet placement' };
-    const bottleRows = cabinetRows(rows, cols, { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways });
+    const bottleRows = cabinetRows(rows, cols, { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep });
     const srcRow = parseInt(row, 10);
     const srcCol = parseInt(col, 10);
     if (isNaN(srcRow) || srcRow < 1) return { error: 'Invalid row' };
@@ -412,6 +412,7 @@ function placeBottlesInRack(rack, items, anchor) {
       shelfCols: rack.typeConfig?.shelfCols,
       shelfAlternate: rack.typeConfig?.shelfAlternate,
       shelfSideways: rack.typeConfig?.shelfSideways,
+      shelfTwoDeep: rack.typeConfig?.shelfTwoDeep,
       anchor
     });
     if (result.error) {
@@ -580,7 +581,6 @@ function sanitizeRackConfigs(rawRackConfigs, { positionAnchor, rackTypes: RACK_T
             : fitted;
           tc.twoDeep = cfg.typeConfig.twoDeep !== false;
           tc.stagger = cfg.typeConfig.stagger !== false;
-          tc.headToTail = !tc.twoDeep && cfg.typeConfig.headToTail === true;
           tc.alternate = cfg.typeConfig.alternate === true;
           // Per-shelf width / pattern, when the file has them (a Cellarion
           // export); fitted to the shelf count the same way as shelfRows.
@@ -595,6 +595,9 @@ function sanitizeRackConfigs(rawRackConfigs, { positionAnchor, rackTypes: RACK_T
           if (Array.isArray(cfg.typeConfig.shelfCols)) tc.shelfCols = cabinetShelfCols(rows, cols, { shelfCols: grown(cfg.typeConfig.shelfCols) });
           if (Array.isArray(cfg.typeConfig.shelfAlternate)) tc.shelfAlternate = cabinetShelfAlternate(rows, { alternate: tc.alternate, shelfAlternate: grown(cfg.typeConfig.shelfAlternate) });
           if (Array.isArray(cfg.typeConfig.shelfSideways)) tc.shelfSideways = cabinetShelfSideways(rows, { shelfSideways: grown(cfg.typeConfig.shelfSideways) });
+          if (Array.isArray(cfg.typeConfig.shelfTwoDeep)) tc.shelfTwoDeep = cabinetShelfTwoDeep(rows, { twoDeep: tc.twoDeep, shelfTwoDeep: grown(cfg.typeConfig.shelfTwoDeep) });
+          // Head to tail is how a one-deep shelf lies: kept only where one is.
+          tc.headToTail = cfg.typeConfig.headToTail === true && cabinetShelfTwoDeep(rows, tc).some((deep) => !deep);
         }
         if (Object.keys(tc).length > 0) entry.typeConfig = tc;
       }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CABINET_PRESETS, CABINET_PRESET_GROUPS, CABINET_MAX_ROWS_PER_SHELF, fitShelfRows, cabinetCapacity } from '../../utils/cabinetPresets';
-import { cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways } from '../../utils/rackLayouts';
+import { cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep } from '../../utils/rackLayouts';
 import IntegerField from '../IntegerField';
 
 // The shape of a wine cabinet in the new-rack form: preset, rows of bottles
@@ -14,21 +14,25 @@ import IntegerField from '../IntegerField';
 // GrandCru shelf) changes capacity and the slot
 // numbering, so unlike two-deep and nesting it is offered here only, never
 // in the edit dialog; and since a narrow row can only nest, it forces nesting.
-// Every shelf can then differ from the cabinet — its rows, its width and its
-// pattern — so a preset is the maker's loading diagram and the owner edits it
-// into their own cabinet (a GrandCru 5001, for one, has 4-wide staggered
-// shelves top and bottom around 6-wide honeycomb ones).
+// Every shelf can then differ from the cabinet — its rows, its width, its
+// pattern and whether it lies two deep — so a preset is the maker's loading
+// diagram and the owner edits it into their own cabinet (a GrandCru 5001, for
+// one, has 4-wide staggered shelves top and bottom around 6-wide honeycomb
+// ones; another fridge has a one-deep shelf under neck-to-neck ones).
 export default function CabinetShapeFields({ newRack, setNewRack }) {
   const { t } = useTranslation();
   const [presetKey, setPresetKey] = useState('custom');
   const shelfRows = fitShelfRows(newRack.typeConfig?.shelfRows, newRack.rows);
   const shelfCols = cabinetShelfCols(newRack.rows, newRack.cols, newRack.typeConfig);
   const shelfAlt = cabinetShelfAlternate(newRack.rows, newRack.typeConfig);
+  // The cabinet's own setting, and what each shelf ends up with.
   const twoDeep = newRack.typeConfig?.twoDeep !== false;
+  const shelfDeep = cabinetShelfTwoDeep(newRack.rows, newRack.typeConfig);
+  const anyOneDeep = shelfDeep.some((deep) => !deep);
   const alternate = newRack.typeConfig?.alternate === true;
   const allAlternate = shelfAlt.length > 0 && shelfAlt.every(Boolean);
   const stagger = allAlternate || newRack.typeConfig?.stagger !== false;
-  const headToTail = !twoDeep && newRack.typeConfig?.headToTail === true;
+  const headToTail = anyOneDeep && newRack.typeConfig?.headToTail === true;
   const shelfSide = cabinetShelfSideways(newRack.rows, newRack.typeConfig);
   const preset = CABINET_PRESETS.find((p) => p.key === presetKey);
   // The shelves / bottles-across inputs live in the parent form, so editing
@@ -50,11 +54,12 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
         ...newRack.typeConfig,
         shelfRows: [...p.shelfRows], twoDeep: p.twoDeep, stagger: p.stagger !== false, alternate: p.alternate === true,
         // Always set, so a head-to-tail tick left from an earlier choice never
-        // rides along onto a two-deep preset (the server refuses that pair).
-        headToTail: p.twoDeep === false && p.headToTail === true,
+        // rides along onto a preset with no one-deep shelf (the server refuses that pair).
+        headToTail: p.headToTail === true && (p.shelfTwoDeep ? p.shelfTwoDeep.includes(false) : p.twoDeep === false),
         shelfCols: p.shelfCols ? [...p.shelfCols] : undefined,
         shelfAlternate: p.shelfAlternate ? [...p.shelfAlternate] : undefined,
         shelfSideways: p.shelfSideways ? [...p.shelfSideways] : undefined,
+        shelfTwoDeep: p.shelfTwoDeep ? [...p.shelfTwoDeep] : undefined,
       },
     });
   };
@@ -81,6 +86,18 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
     const next = [...shelfSide];
     next[i] = value;
     setShelf({ shelfSideways: next });
+  };
+  // Two deep keeps the preset's name, per shelf as for the whole cabinet.
+  // Shelves that all agree again are the cabinet's own setting, so its box
+  // follows them.
+  const setDeep = (i, value) => {
+    const next = [...shelfDeep];
+    next[i] = !!value;
+    const agree = next.every((deep) => deep === next[0]);
+    setNewRack({
+      ...newRack,
+      typeConfig: { ...newRack.typeConfig, ...(agree ? { twoDeep: next[0], shelfTwoDeep: undefined } : { shelfTwoDeep: next }) },
+    });
   };
 
   return (
@@ -141,6 +158,15 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
                 <span>{t('racks.cabinetShelfAlternateShort', '6 / 5 alternating')}</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <input
+                  type="checkbox"
+                  checked={shelfDeep[i]}
+                  onChange={(e) => setDeep(i, e.target.checked)}
+                  aria-label={`${t('racks.cabinetShelfN', { n: i + 1 })} ${t('racks.cabinetShelfTwoDeepShort', 'two deep')}`}
+                />
+                <span>{t('racks.cabinetShelfTwoDeepShort', 'two deep')}</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                 <span>{t('racks.cabinetShelfSidewaysShort', 'bottles lie')}</span>
                 <select
                   value={shelfSide[i]}
@@ -157,7 +183,8 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
         </div>
         <small className="rack-field-hint">
           {t('racks.cabinetShelfRowsHelp', 'Rows: 1 = a sliding shelf with a single row, more = a stacking bay. Across: a shelf narrower than the cabinet is drawn centred. Alternating: the rows of that shelf go full width, one fewer, full width … (6 in front of 5, then 5 in front of 6). The maker\'s presets fill this in; change any shelf to match how you load yours.')}
-          {` ${t('racks.cabinetSidewaysHelp', 'Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a shelf stacked in levels of a one-deep cabinet, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.')}`}
+          {` ${t('racks.cabinetShelfTwoDeepHelp', 'Two deep: the bottles of that shelf lie neck to neck, two rows per level. Untick it for a shelf that holds one row per level.')}`}
+          {` ${t('racks.cabinetSidewaysHelp', 'Bottles lie: front to back, one bottle lying across the front of the others (as in a slim fridge), or all lying across (as in a bottom bin). On a one-deep shelf stacked in levels, the level above a bottle lying across rests on the bottles behind it, so it holds one fewer. Otherwise the number of bottles and the slot numbers stay the same.')}`}
         </small>
       </div>
 
@@ -166,12 +193,16 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           <input
             type="checkbox"
             checked={twoDeep}
-            onChange={(e) => setNewRack({ ...newRack, typeConfig: { ...newRack.typeConfig, twoDeep: e.target.checked } })}
+            onChange={(e) => {
+              // The cabinet-wide setting: every shelf follows it until one is changed.
+              setNewRack({ ...newRack, typeConfig: { ...newRack.typeConfig, twoDeep: e.target.checked, shelfTwoDeep: undefined } });
+            }}
           />
           {' '}{t('racks.cabinetTwoDeepLabel', 'Two deep (neck to neck)')}
         </label>
         <small className="rack-field-hint">
           {t('racks.cabinetTwoDeepHelp', 'Bottles lie neck to neck, two rows per level. This changes how the cabinet is drawn, not how many bottles it holds.')}
+          {` ${t('racks.cabinetTwoDeepEveryShelf', 'Sets every shelf at once; change single shelves above.')}`}
         </small>
       </div>
 
@@ -214,13 +245,13 @@ export default function CabinetShapeFields({ newRack, setNewRack }) {
           <input
             type="checkbox"
             checked={headToTail}
-            disabled={twoDeep}
+            disabled={!anyOneDeep}
             onChange={(e) => setNewRack({ ...newRack, typeConfig: { ...newRack.typeConfig, headToTail: e.target.checked } })}
           />
           {' '}{t('racks.cabinetHeadToTailLabel', 'Bottles lie head to tail')}
         </label>
         <small className="rack-field-hint">
-          {twoDeep
+          {!anyOneDeep
             ? t('racks.cabinetHeadToTailNeedsSingle', 'Head to tail is for bottles that lie one deep: untick Two deep first.')
             : t('racks.cabinetHeadToTailHelp', 'For bottles that lie one deep, base forward and neck forward in turn, so a row fits more. Every other bottle is drawn neck forward. Drawing only — the number of bottles and the slot numbers stay the same.')}
         </small>

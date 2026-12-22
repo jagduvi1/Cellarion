@@ -1346,12 +1346,14 @@
    row of fields in the cabinet form. */
 .rack-field-hint { font: var(--text-caption); color: var(--color-text-muted); }
 .rack-shelf-row { font: var(--text-meta); }
-/* How each shelf's bottles lie: one compact line per shelf, two columns
-   where the dialog is wide enough. */
+/* How each shelf's bottles lie: one compact line per shelf (its name, two
+   deep or not, front to back or across). */
 .edit-rack-form .edit-rack-sideways { border: 0; padding: 0; margin: 0 0 0.75rem; }
 .edit-rack-form .edit-rack-sideways legend { font: var(--text-ui); color: var(--color-text-secondary); padding: 0; margin-bottom: 0.35rem; }
 .edit-rack-form .edit-rack-sideways-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font: var(--text-meta); padding: 0.15rem 0; }
 .edit-rack-form .edit-rack-sideways-row select { width: auto; min-width: 11rem; }
+.edit-rack-form .edit-rack-sideways-row > span { flex: 1; }
+.edit-rack-form .edit-rack-shelf-deep { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
 .edit-rack-form .edit-rack-sideways .edit-rack-option-help { margin: 0.35rem 0 0; }
 
 /* Post-add placing mode bar: progress on the left, actions on

@@ -165,3 +165,32 @@ describe('computeCabinetSlotPositions — bottles lying sideways', () => {
     expect(slotsOf({ shelfRows: [1], twoDeep: false, shelfSideways: ['all'] }, 1, 6).slots[0].bottleScale).toBe(1);
   });
 });
+
+// A shelf lies two deep or one deep on its own (typeConfig.shelfTwoDeep).
+describe('computeCabinetSlotPositions — two deep per shelf', () => {
+  // Top: 2 rows two deep. Bottom: 3 rows one deep, alternating 5 / 4 / 5.
+  const tc = { shelfRows: [2, 3], shelfAlternate: [false, true], twoDeep: true, shelfTwoDeep: [true, false], headToTail: true };
+
+  it('a one-deep shelf under a two-deep one: back rows only above, the body as deep as its deepest shelf', () => {
+    const { cab, slots } = slotsOf(tc, 2, 5);
+    expect(cab.depth).toBe(slotsOf({ shelfRows: [2, 3], twoDeep: true }, 2, 5).cab.depth);
+    expect(cab.bays.map((b) => [b.twoDeep, b.levels, b.headToTail])).toEqual([[true, 1, false], [false, 3, true]]);
+    expect(slots.map((s) => s.position)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    expect(slots.filter((s) => s.isBack).map((s) => s.position)).toEqual([6, 7, 8, 9, 10]);
+    // The one-deep shelf stacks three levels, every bottle at the front.
+    const below = slots.slice(10);
+    expect(new Set(below.map((s) => s.y.toFixed(5))).size).toBe(3);
+    expect(new Set(below.map((s) => s.z)).size).toBe(1);
+    expect(below[0].z).toBeGreaterThan(0);
+    // Head to tail turns every other bottle of the one-deep shelf, none above.
+    expect(slots.slice(0, 10).every((s) => s.isBack || s.flipNeck)).toBe(true);
+    expect(below.filter((s) => !s.flipNeck).map((s) => s.position)).toEqual([12, 14, 17, 19, 21, 23]);
+  });
+
+  it('every shelf one deep by the list is the one-deep cabinet', () => {
+    const byList = slotsOf({ shelfRows: [2, 2], twoDeep: true, shelfTwoDeep: [false, false] }, 2, 4);
+    const plain = slotsOf({ shelfRows: [2, 2], twoDeep: false }, 2, 4);
+    expect(byList.slots).toEqual(plain.slots);
+    expect(byList.cab.depth).toBe(plain.cab.depth);
+  });
+});

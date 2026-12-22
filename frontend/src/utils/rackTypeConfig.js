@@ -1,9 +1,9 @@
 import { CABINET_DEFAULT, fitShelfRows } from './cabinetPresets';
-import { cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways } from './rackLayouts';
+import { cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep } from './rackLayouts';
 import { newWall, toTypeConfig } from './wallEdit';
 
 // The options only a cabinet may carry (the backend rejects them on any other type).
-const CABINET_KEYS = ['shelfRows', 'twoDeep', 'stagger', 'headToTail', 'alternate', 'shelfCols', 'shelfAlternate', 'shelfSideways'];
+const CABINET_KEYS = ['shelfRows', 'twoDeep', 'stagger', 'headToTail', 'alternate', 'shelfCols', 'shelfAlternate', 'shelfSideways', 'shelfTwoDeep'];
 
 /**
  * The type options a new rack starts with when its type is picked in the
@@ -56,9 +56,19 @@ export function createRackTypeConfig({ type, rows, cols, typeConfig: formConfig 
     typeConfig.twoDeep = typeConfig.twoDeep !== false;
     typeConfig.stagger = typeConfig.stagger !== false;
     typeConfig.alternate = typeConfig.alternate === true;
-    // Head to tail is for a one-deep cabinet only (the backend refuses
-    // it with two deep), and stored only when on.
-    if (typeConfig.twoDeep === false && typeConfig.headToTail === true) typeConfig.headToTail = true; else delete typeConfig.headToTail;
+    // Two deep per shelf: fitted to the final shelf count, and stored only
+    // where the shelves differ from each other. Shelves that all agree are
+    // the cabinet's own setting.
+    const depths = cabinetShelfTwoDeep(rows, typeConfig);
+    if (depths.some((deep) => deep !== depths[0])) {
+      typeConfig.shelfTwoDeep = depths;
+    } else {
+      delete typeConfig.shelfTwoDeep;
+      if (depths.length > 0) typeConfig.twoDeep = depths[0];
+    }
+    // Head to tail is how a one-deep shelf lies (the backend refuses it
+    // where every shelf lies two deep), and stored only when on.
+    if (depths.some((deep) => !deep) && typeConfig.headToTail === true) typeConfig.headToTail = true; else delete typeConfig.headToTail;
     // Per-shelf width / pattern: fitted to the final shelf count and
     // width, and stored only where a shelf differs from the cabinet.
     const widths = cabinetShelfCols(rows, cols, typeConfig);
