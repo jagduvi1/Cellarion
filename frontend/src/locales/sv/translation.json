@@ -191,7 +191,13 @@
       "lights_suggest_needs_rows": "Markera först den första och den sista lysdioden i rad 1 och 2.",
       "lights_probe_led_invalid": "Välj en lysdiod från 0 till {{max}}.",
       "lights_probe_place_not_mapped": "Plats {{place}} ligger inte i en rad vars lysdioder är markerade ännu.",
-      "lights_scene_invalid": "Belysningen kan inte visa det. Ladda om sidan och försök igen."
+      "lights_scene_invalid": "Belysningen kan inte visa det. Ladda om sidan och försök igen.",
+      "image_not_found": "Det här fotot finns inte längre.",
+      "photo_not_ready": "Det här fotot behandlas fortfarande.",
+      "photo_changed": "Detta foto ändrades under tiden. Ladda om sidan och försök igen.",
+      "label_crop_not_yours": "Bara personen som tog bilden kan ändra närbilden av etiketten. Anmäl bilden om närbilden är fel.",
+      "label_crop_registry_photo": "Bilden är vinets gemensamma bild, så närbilden kan inte ändras här. Anmäl bilden så rättar en granskare den.",
+      "label_crop_failed": "Det gick inte att beskära fram etiketten ur bilden. Försök igen eller anmäl bilden."
     }
   },
   "auth": {
@@ -863,7 +869,16 @@
       "leds_other": "{{count}} lysdioder",
       "ledsOnStrips_one": "{{leds}} lysdioder på {{count}} slinga",
       "ledsOnStrips_other": "{{leds}} lysdioder på {{count}} slingor"
-    }
+    },
+    "cardImage": "Flaskbilder",
+    "cardImageHint": "Kort och listor kan visa etiketten som beskurits ur varje foto i stället för hela flaskan, så att vinerna blir lättare att skilja åt. Om ingen etikett hittats visas hela flaskan.",
+    "cardImageBottle": "Hela flaskan",
+    "cardImageLabel": "Närbild av etiketten",
+    "theme": "Tema",
+    "themeHint": "Synkroniseras med ditt konto och följer dig på alla enheter. System följer operativsystemets inställning.",
+    "themeLight": "Ljus",
+    "themeDark": "Mörk",
+    "themeSystem": "Systemet"
   },
   "climate": {
     "title": "Klimat",
@@ -1187,7 +1202,11 @@
     "sweetnessNotStated": "Inte angiven",
     "sweetnessNotStatedChip": "Sötma inte angiven",
     "sortProducerAZ": "Producent A–Ö",
-    "sortProducerZA": "Producent Ö–A"
+    "sortProducerZA": "Producent Ö–A",
+    "drunkRatings": "Räkna flaskorna jag drack",
+    "drunkRatingsHint": "En flaska som du inte har betygsatt räknas med hur du betygsätter flaskorna av samma vin och årgång som du drack.",
+    "cardDrunkRating_one": "{{rating}} från {{count}} urdruckna flaskor",
+    "cardDrunkRating_other": "{{rating}} från {{count}} urdruckna flaskor"
   },
   "addBottle": {
     "title": "Lägg till flaska",
@@ -1247,7 +1266,7 @@
     "peakWindowOrder": "”Topp från” kan inte vara senare än ”Topp till”",
     "peakBeforeWindow": "Drickfönstrets topp kan inte börja före drickfönstret",
     "peakAfterWindow": "Drickfönstrets topp kan inte sluta efter drickfönstret",
-    "drinkWindowHint": "Valfritt: dina egna från/till-år för den här flaskan. När de är satta gäller de före sommelierfönstret.",
+    "drinkWindowHint": "Dina egna årtal för flaskan ersätter sommelierens rekommenderade drickperiod.",
     "customFields": "Egna fält",
     "customFieldsIntro": "Allt annat som är värt att notera – alkoholhalt, en klassificering, ett betyg från någon annanstans. Du kan lägga till fler senare på flaskans sida.",
     "customFieldsKnown": "Finns redan i vinposten:",
@@ -1363,7 +1382,11 @@
     "addOnOrderBtn": "Lägg till som beställd",
     "closeCamera": "Stäng kameran",
     "scanLabel": "Skanna etiketten",
-    "switchCamera": "Byt kamera"
+    "switchCamera": "Byt kamera",
+    "ratingFromDrunk_one": "Lämna tomt för att visa {{rating}}, ditt betyg för flaskan av denna årgång som du drack.",
+    "ratingFromDrunk_other": "Lämna tomt för att visa {{rating}}, ditt genomsnittliga betyg för de {{count}} flaskor av denna årgång som du drack.",
+    "scanRegistryResults": "I det gemensamma registret: välj vinet för att kopiera in det med provningsprofil och drickperioder",
+    "photoReadyHint": "Din bild har laddats upp. Den sparas med flaskan när du lägger till den nedan."
   },
   "bottleNotice": {
     "thisBottle": "Flaskan",
@@ -1425,11 +1448,11 @@
     "reservedForPlaceholder": "t.ex. Elias 18-årsdag",
     "reservedUntilLabel": "Reserverad till (år)",
     "reservedUntilPlaceholder": "t.ex. 2034",
-    "reservationEditHint": "Markera flaskan som reserverad – den tas inte med i dryckesförslagen och du får en påminnelse när året kommer. Rensa båda fälten för att ta bort reservationen.",
+    "reservationEditHint": "Utesluts från dryckesförslagen, med en påminnelse det året.",
     "reservedUntilInvalid": "Året för ”reserverad till” måste vara ett helt år mellan {{min}} och {{max}}",
-    "applyToLot_one": "Tillämpa även drickfönster och pris på den andra flaskan av detta vin och denna årgång",
-    "applyToLot_other": "Tillämpa även drickfönster och pris på de andra {{count}} flaskorna av detta vin och denna årgång",
-    "applyToLotHint": "Endast drickfönster, pris och valuta som du ändrar i den här sparningen kopieras. Betyg, anteckningar, reservation och plats i vinstället finns kvar per flaska.",
+    "applyToLot_one": "Tillämpa även drickperiod, pris och inköp på den andra flaskan av detta vin och denna årgång",
+    "applyToLot_other": "Tillämpa även drickperiod, pris och inköp på de andra {{count}} flaskorna av detta vin och denna årgång",
+    "applyToLotHint": "Bara de uppgifter om drickperiod, pris, valuta, inköpsdatum, butik och länk som du ändrar när du sparar kopieras. Betyg, anteckningar, reservation och plats i stället är unika för varje flaska.",
     "lotApplied_one": "Tillämpades på {{count}} annan flaska av detta vin och denna årgång.",
     "lotApplied_other": "Tillämpades på {{count}} andra flaskor av detta vin och denna årgång.",
     "lotSkipped_one": "{{count}} flaska hoppades över – den är redan drucken eller har motstridiga egna år.",
@@ -1585,7 +1608,8 @@
     "purchaseLink": "Länk",
     "kind": "Flaska",
     "allOfVintage": "Alla flaskor av den här årgången",
-    "reportWineIssue": "Rapportera ett problem med det här vinet"
+    "reportWineIssue": "Rapportera ett problem med det här vinet",
+    "notWineAppliedDraft": "Flyttad till Övrigt. Den finns kvar i din vinkällare och läggs aldrig till i det gemensamma vinregistret."
   },
   "lotHistory": {
     "title": "Det här vinet i din vinkällare",
@@ -1914,7 +1938,16 @@
     },
     "disabledSlotLabel": "Inaktiverad plats {{position}}",
     "rackLabel": "Ställ: {{name}}",
-    "rackMapLabel": "Karta: {{name}}"
+    "rackMapLabel": "Karta: {{name}}",
+    "cabinetPresetGroup_lecavist": "LeCavist",
+    "cabinetPreset_lecavistMaison168": "Maison 168 (LEK168PV) – 161 flaskor som levereras, upp till 168 flaskor",
+    "cabinetPreset_lecavistMaison140": "Maison 140 (LEK1403ZPV) – 140 flaskor, 3 zoner",
+    "cabinetPreset_lecavistMaison105": "Maison 105 (LEK1052ZPV) – 98 flaskor som levereras, upp till 105, 2 zoner",
+    "cabinetPreset_lecavistPrecision44": "Précision 44 (LJ44VN2ZBU) – 44 flaskor, 2 zoner",
+    "cabinetPreset_lecavistPrecision52": "Précision 52 (LJ52VNBU) – 52 flaskor",
+    "cabinetPreset_lecavistOenophile300": "Oenophile 300 (LCS300VN2Z1D) – 303 flaskor, 2 zoner",
+    "cabinetPreset_lecavistLcs140": "LCS140VN2Z2D – 220 flaskor, 2 zoner",
+    "shelfLit": "Belyst på hyllan."
   },
   "nfc": {
     "linkTitle": "Koppla NFC-tagg",
@@ -2034,7 +2067,11 @@
     "removeLink": "Ta bort",
     "backImageLabel": "Baksidesetikett",
     "backImageHint": "Baksidesetiketten anger ofta producent, appellation och importör.",
-    "backImageNotice": "Efter granskning kan baksidesetiketten visas bland vinets foton i det delade registret, synlig för alla Cellarion-användare."
+    "backImageNotice": "Efter granskning kan baksidesetiketten visas bland vinets foton i det delade registret, synlig för alla Cellarion-användare.",
+    "statusPending": "Väntar",
+    "statusResolved": "Löst",
+    "statusRejected": "Avslagen",
+    "statusWithdrawn": "Återkallad"
   },
   "history": {
     "title": "Flaskhistorik",
@@ -2112,7 +2149,42 @@
       "imageLink": "Foton kopplade",
       "imageDefault": "Standardfoto ändrat",
       "bottleImport": "Flaskor importerade",
-      "importPhotos": "Foton från en import"
+      "importPhotos": "Foton från en import",
+      "bottleAddToHistory": "Tillagt i historiken",
+      "bottleOpen": "Öppnad flaska",
+      "bottleOpenUndo": "Öppning ångrad",
+      "bottlePour": "Glas upphällt",
+      "bottlePourUndo": "Upphällning ångrad",
+      "bottleUndo": "Flasktillägg ångrat",
+      "bottleRestoreDeleted": "Flaska återställd från Nyligen borttagna",
+      "bottleBulkDelete": "Flera flaskor borttagna",
+      "cellarCreate": "Vinkällare skapad",
+      "cellarUpdate": "Vinkällare redigerad",
+      "cellarRestore": "Vinkällare återställd",
+      "cellarShareInvite": "Inbjuden till vinkällaren",
+      "climateConfigUpdate": "Klimatinställningar ändrade",
+      "lightsMapSave": "Belysning i vinställ inställd",
+      "lightsMapRemove": "Belysning i vinställ borttagen",
+      "personalDataAdd": "Tillagda uppgifter om vin",
+      "rackCreate": "Vinställ skapat",
+      "rackUpdate": "Vinställ redigerat",
+      "rackDelete": "Vinställ borttaget",
+      "rackArrange": "Vinställ ordnat",
+      "rackMoveBottles": "Flaskor flyttade till ett annat vinställ",
+      "rackSlotAssign": "Flaska placerad i ett fack",
+      "rackSlotClear": "Fack tömt",
+      "rackSlotMove": "Flaska flyttad till ett annat fack",
+      "rackSlotDisable": "Fack inaktiverat",
+      "rackSlotEnable": "Fack aktiverat",
+      "wineListCreate": "Skapad vinlista",
+      "wineListUpdate": "Redigerad vinlista",
+      "wineListDelete": "Vinlista borttagen",
+      "wineListDuplicate": "Duplicerad vinlista",
+      "wineListEntryAdd": "Vin som lagts till i en vinlista",
+      "wineListEntryUpdate": "Vin på en vinlista redigerad",
+      "wineListLogo": "Logotyp för vinlistan ändrad",
+      "wineListPublish": "Vinlista publicerad",
+      "wineListUnpublish": "Publicering av vinlista återkallad"
     },
     "anonymous": "anonym",
     "sharedAs": "{{user}} som {{role}}",
@@ -2149,7 +2221,9 @@
       "ratingScale": "betygsskala",
       "vintage": "årgång"
     },
-    "otherAccountCellar": "en källare på ett annat konto"
+    "otherAccountCellar": "en källare på ett annat konto",
+    "bulkDeleteDetail_one": "{{done}} av {{count}} flaskor borttagna",
+    "bulkDeleteDetail_other": "{{done}} av {{count}} flaskor borttagna"
   },
   "roles": {
     "viewer": "Läsare",
@@ -2360,7 +2434,18 @@
       "applyGrapesLabel": "Druvor att lägga till",
       "linkSearchLabel": "Sök i vinregistret",
       "linkSearchPlaceholder": "Sök på namn eller producent…",
-      "selectedId": "Valt ID:"
+      "selectedId": "Valt ID:",
+      "useRequestPhoto": "Använd fotot från förfrågan som vinets bild",
+      "frontLabel": "Framsida",
+      "backLabel": "Baksidesetikett",
+      "addBackPhoto": "Lägg till bilden av baksidesetiketten bland vinets offentliga bilder",
+      "fromInstall": "Från den egenhostade installationen",
+      "grapes": "Druvor",
+      "proposedWindows": "Drickperioder från installationen",
+      "proposedWindowsNote": "Om vinet godkänns läggs dessa som förslag i mognadskön. Inget publiceras förrän en granskare har gått igenom det.",
+      "phaseEarly": "tidigt",
+      "phasePeak": "topp",
+      "phaseLate": "sent"
     },
     "bottleSizes": {
       "normalizeAll": "Normalisera alla",
@@ -2479,7 +2564,51 @@
       "grapeDescriptionPlaceholder": "Skriv en genomarbetad beskrivning av druvsorten. Minst 100 unika ord för att ge SEO-värde.",
       "prestigeLevelPlaceholder": "Premier Cru, Grand Cru...",
       "regionDescriptionPlaceholder": "Skriv en genomarbetad beskrivning av vinregionen. Minst 100 unika ord för att ge SEO-värde.",
-      "stylesPlaceholder": "Rött, Vitt, Rosé"
+      "stylesPlaceholder": "Rött, Vitt, Rosé",
+      "classifications": "Klassificeringar",
+      "addClassification": "+ Lägg till klassificering",
+      "classificationNameLabel": "Klassificering",
+      "kindLabel": "Typ",
+      "kind": {
+        "vineyard_rank": "Vingårdsklass",
+        "ripeness": "Mognadsnivå",
+        "ageing": "Lagringsnivå",
+        "other": "Övrig (producentens egen)"
+      },
+      "systemLabel": "Systemet",
+      "systemPlaceholder": "T.ex. Médoc-klassificeringen 1855, VDP, Prädikatswein",
+      "classificationCountryLabel": "Land (där termen är rättsligt reglerad)",
+      "anyCountry": "Valfritt land",
+      "classificationSynonymsPlaceholder": "VDP.Grosse Lage, Große Lage",
+      "classificationDescriptionLabel": "Beskrivning",
+      "pendingClassificationTitle": "Tillagd av en medlem – ännu inte granskad",
+      "sweetnessTerms": "Sötmetermer",
+      "addSweetnessTerm": "+ Lägg till sötmeterm",
+      "sweetnessTermNameLabel": "Term, tryckt på etiketten *",
+      "scaleLabel": "Skala",
+      "scale": {
+        "still": "Icke-mousserande vin",
+        "sparkling": "Mousserande vin"
+      },
+      "bandLabel": "Sötmaintervall",
+      "band": {
+        "dry": "Torr",
+        "off-dry": "Halvtorr",
+        "medium-sweet": "Medelsöt",
+        "sweet": "Söt",
+        "brut-nature": "Brut nature",
+        "extra-brut": "Extra brut",
+        "brut": "Brut",
+        "extra-dry": "Extra torr",
+        "sec": "Sec",
+        "demi-sec": "Demi-sec",
+        "doux": "Doux"
+      },
+      "sweetnessSystemPlaceholder": "t.ex. EU 2019/33 bilaga III A (de), Customary (en)",
+      "sweetnessCountryLabel": "Land (endast om ordet är lag i ett land)",
+      "sweetnessSynonymsPlaceholder": "Pas Dosé, Dosage Zéro",
+      "regulatedLabel": "Rättsligt definierad (lämna omarkerad för en bruklig term som feinherb)",
+      "customary": "brukligt"
     },
     "wines": {
       "title": "Admin: Vinbibliotek",
@@ -2711,7 +2840,7 @@
         "buttonWithCount_other": "Förslag ({{count}})",
         "buttonTitle": "Förslag till korrigeringar från sommelierer – identitetsrättningar, sammanslagningar och markeringar av icke-vin som väntar på granskning",
         "title": "Förslag till korrigeringar från sommelierer",
-        "explainer": "Förvaltaren av mognadskön rättar typ, druvor och smakprofiler direkt, men identitetsfält (producent, namn, ursprungsbeteckning, region, land och klassificering), sammanslagningar och icke-vin-markeringar tillämpas först när du godkänner dem här – sommelierens påståenden om identitet har tidigare varit fel, trots hög säkerhet. Varje förslag innehåller sommelierens motivering och underlag; ett godkännande tillämpar den visade ändringen med ett klick.",
+        "explainer": "Granskaren i mognadskön rättar typ, druvor och provningsprofiler direkt. Om en appellation, region eller klassificering saknas, eller om något flaggas som annat än vin på en rad som högst tre medlemmar har, tillämpas ändringen när den skickas in och hamnar under Granskas. Övriga förslag väntar på granskning.",
         "viewPending_one": "Väntande ({{count}})",
         "viewPending_other": "Väntande ({{count}})",
         "viewDecided": "Avgjorda",
@@ -2731,7 +2860,8 @@
           "classification": "Klassificering",
           "type": "Typ",
           "colour": "Färg",
-          "grapes": "Druvor"
+          "grapes": "Druvor",
+          "sweetnessStyle": "Söthetsstil"
         },
         "drift": "var ”{{value}}” när förslaget lades",
         "unknownGrapes": "Finns ännu inte i druvtaxonomin: {{names}} – lägg först till den under Taxonomi och godkänn sedan.",
@@ -2766,7 +2896,23 @@
         "bulkApproving": "Tillämpar markerade …",
         "bulkRejecting": "Avvisar markerade …",
         "bulkRejectPlaceholder": "En gemensam motivering för alla markerade förslag (minst 5 tecken)",
-        "bulkPartial": "{{ok}} klara, {{failed}} misslyckades – misslyckade rader visas kvar med orsaken"
+        "bulkPartial": "{{ok}} klara, {{failed}} misslyckades – misslyckade rader visas kvar med orsaken",
+        "statusClosed": "Stängd",
+        "otherSpellings": "Registret använder redan stavningen {{spellings}} för denna producent. Välj en stavning nedan eller behåll båda om det rör sig om olika producenter.",
+        "spellingCount_one": "”{{spelling}}” ({{count}} vin)",
+        "spellingCount_other": "”{{spelling}}” ({{count}} viner)",
+        "approveWithExisting": "Godkänn med ”{{spelling}}”",
+        "approveWithExistingTitle": "Tillämpa rättelsen men behåll stavningen som redan används för producentens övriga viner",
+        "approveRename": "Godkänn och ändra ”{{from}}” till ”{{to}}”",
+        "approveRenameTitle": "Tillämpa rättelsen och ge alla viner som stavas ”{{from}}” den föreslagna stavningen, men bara om det är samma producent",
+        "approveKeepBoth": "Godkänn förslaget (en annan producent)",
+        "approveKeepBothTitle": "Det är olika producenter. Tillämpa den föreslagna stavningen endast på detta vin",
+        "restoreWine": "Återställ som vin",
+        "restoreWineTitle": "Häv karantänen. Vinet blir sökbart igen och dess flaskor i vinkällare återgår till mognadskön",
+        "restoringWine": "Återställer…",
+        "restoredWine": "Återställt som vin",
+        "restoreWineError": "Det gick inte att återställa vinet",
+        "styleSource": "sidan som namnger den"
       },
       "ownerInquiries": {
         "button": "Ägarförfrågningar",
@@ -2852,7 +2998,14 @@
         "actionError": "Det gick inte att registrera det"
       },
       "scanDuplicatesTitle": "Sök igenom vinregistret efter troliga dubbletter",
-      "scanDuplicates": "Hitta dubbletter"
+      "scanDuplicates": "Hitta dubbletter",
+      "reindexDoneTotal": "Sök omindexerad i {{ms}} ms",
+      "classificationLabel": "Klassificering",
+      "classificationPlaceholder": "Riserva, Grand Cru Classé, Cru Bourgeois, Spätlese…",
+      "classificationHint": "En kvalitetsnivå utöver appellationen. DOCG, DOC och AOC följer av appellationen.",
+      "classificationSearch": "Sök i klassificeringsnivåerna…",
+      "classificationNoMatch": "Ingen nivå matchar. Lägg till en nivå som saknas under Taxonomi → Klassificeringar.",
+      "classificationAllSelected": "Varje nivå för detta land är vald."
     },
     "images": {
       "title": "Admin: Bildgranskning",
@@ -2923,10 +3076,44 @@
       "visibilityPrivate": "Endast uppladdare",
       "altBottle": "Flaska",
       "altOriginal": "Original",
-      "altProcessed": "Bearbetad"
+      "altProcessed": "Bearbetad",
+      "vintagePhoto": "{{vintage}} foto",
+      "vintagePhotoHint": "Bilden som flaskor av årgång {{vintage}} visar",
+      "setVintagePhoto": "Använd för {{vintage}}",
+      "noVintage": "Ingen årgång",
+      "statusUploaded": "Uppladdad",
+      "statusProcessing": "Bearbetas",
+      "statusProcessed": "Bearbetad",
+      "statusApproved": "Godkänd",
+      "statusRejected": "Avslagen"
     },
     "audit": {
       "page": "Sida {{current}} av {{total}}"
+    },
+    "contributionReview": {
+      "title": "Granskning av bidrag",
+      "on": "På. Bilder, rättelser av vinposter, värden och nya datafält från medlemmar väntar här tills en administratör fattar beslut.",
+      "off": "Av. Bilder, rättelser av vinposter, värden och nya datafält blir tillgängliga så snart en medlem lägger till dem. Rättelser som kräver ett val, exempelvis en sammanslagning eller två stavningar av en producent, väntar fortfarande.",
+      "hint": "Stäng av den bara på en privat server där alla litar på varandra.",
+      "stillWaiting_one": "{{count}} objekt från tidigare väntar fortfarande på att avgöras.",
+      "stillWaiting_other": "{{count}} tidigare objekt väntar fortfarande på beslut.",
+      "turnOff": "Stäng av granskning",
+      "turnOn": "Slå på granskning",
+      "superOnly": "Endast superadministratören kan ändra detta på den här servern."
+    },
+    "importPolicy": {
+      "title": "Import",
+      "aiOn": "AI-identifiering: på. Ett vin i en fil som registret inte känner igen skickas till AI-leverantören för identifiering.",
+      "aiOff": "AI-identifiering: av. Inget från en fil skickas till en AI-leverantör. Ett vin som registret inte känner igen skapas utifrån uppgifterna i filen.",
+      "checkOn": "Kontrollera nya viner: på. Ett vin som skapas vid import är bara synligt för ägaren tills en granskare har kontrollerat det här.",
+      "checkOff": "Kontrollera nya viner: av. Ett vin som skapas vid import blir offentligt direkt.",
+      "checkNoReview": "Kontrollera nya viner: på, men servern granskar inte bidrag och importerade viner blir därför offentliga direkt.",
+      "waiting": "{{n}} viner väntar på kontroll.",
+      "turnAiOff": "Stäng av AI-uppslagning",
+      "turnAiOn": "Slå på AI-identifiering",
+      "turnCheckOff": "Sluta kontrollera nya viner",
+      "turnCheckOn": "Kolla nya viner innan de är offentliga",
+      "aiNone": "AI-identifiering: servern saknar AI-leverantör, så inget från en fil skickas till någon. Ett vin som registret inte känner igen skapas utifrån uppgifterna i filen."
     }
   },
   "somm": {
@@ -2972,7 +3159,7 @@
     },
     "prices": {
       "title": "Priskö",
-      "subtitle": "Uppdatera marknadspriser för årgångar utan historik eller med ett pris äldre än 3 månader.",
+      "subtitle": "Uppdatera marknadspriser för årgångar som saknar prishistorik eller vars pris är äldre än ett år.",
       "loadingQueue": "Laddar kö…",
       "allUpToDate": "Alla priser är uppdaterade. Bra jobbat!",
       "needsUpdate_one": "{{count}} vin behöver en prisuppdatering",
@@ -4254,7 +4441,7 @@
         "summary": "Diagram och insikter om din vinsamling.",
         "d1": "Samlingsvärde över tid, flaskor per land/typ/druva/region.",
         "d2": "Världskarta som visar var dina viner kommer ifrån.",
-        "d3": "Drickfönsteröversikt: viner som är redo, fortfarande lagras eller passerat toppen.",
+        "d3": "Översikt över drickperioder: hur många flaskor som ännu inte är redo, är unga, är på topp, är sena eller är på nedgång.",
         "d4": "”Dela kort” gör om din statistik till en bild som du kan dela.",
         "d5": "Gratis för alla, som alla funktioner i Cellarion.",
         "d6": "Vill du ha egna tabeller och diagram? Dem bygger du under Översikt: se ”Översikt” nedan."
@@ -4422,7 +4609,7 @@
     "late": "Sen",
     "declining": "Avtagande",
     "notReady": "Inte redo",
-    "noData": "Ingen mognadsdata",
+    "noData": "Inga uppgifter om mognad",
     "hints": {
       "from": "från {{year}}",
       "peakFrom": "optimal från {{year}}",
@@ -4585,7 +4772,8 @@
     "ratingAverage": "Medel",
     "ratingLow": "Lågt",
     "ratingNone": "Ej betygsatt",
-    "dragHintMove": "Tips: dra en flaska till en tom plats för att flytta den, eller till en annan flaska för att byta plats på dem – eller tryck på flaskan och välj Flytta."
+    "dragHintMove": "Tips: dra en flaska till en tom plats för att flytta den, eller till en annan flaska för att byta plats på dem – eller tryck på flaskan och välj Flytta.",
+    "ratingFromDrunk": "Blekare: från flaskorna du drack"
   },
   "cellarCred": {
     "newcomer": "Nykomling",
@@ -4705,7 +4893,8 @@
     "reasonLabel": "Orsak som visas för ägaren",
     "reasonPlaceholder": "t.ex. 4 000 unika viner hämtades på en dag; hör gärna av dig om det här var en import.",
     "reasonHint": "obligatoriskt, 3–300 tecken",
-    "revoking": "Återkallar …"
+    "revoking": "Återkallar …",
+    "kindApp": "App"
   },
   "adminMcp": {
     "title": "AI-koppling (MCP)",
@@ -4772,7 +4961,8 @@
       "trends": "12-månaderstrender",
       "subscriptions": "Prenumerationer",
       "maturity": "Drickfönster-mognad",
-      "bridge": "Självhostade installationer"
+      "bridge": "Självhostade installationer",
+      "activeUsers": "Aktiva användare"
     },
     "totalUsers": "Användare",
     "withBottles": "{{count, number}} med flaskor",
@@ -4848,8 +5038,8 @@
     "newSupporters90": "Nya stödjare (90 d)",
     "newSupportersTooltip": "Användare vars stödjarnivå började under de senaste 90 dagarna, efter datumet då nivån beviljades i stället för när de registrerade sig.",
     "formerSupporters": "Tidigare stödjare",
-    "formerSupportersSub": "har stöttat, men gör det inte nu",
-    "formerSupportersTooltip": "Användare med gratisnivån vars stödjarnivå en gång började – starten markeras bara när stödet faktiskt beviljas, så en övergiven Stripe-utcheckning räknas inte. Den som återtecknar räknas som nuvarande, inte tidigare.",
+    "formerSupportersSub": "betald, ingen prenumeration nu",
+    "formerSupportersTooltip": "Personer som minst en gång har betalat för en supporternivå via Stripe och nu saknar prenumeration. Nivåer som tilldelats utan betalning, av en administratör eller genom en gratis provperiod, räknas inte. Inte heller en betalning som aldrig slutfördes.",
     "planUnconfigured": "(inte en konfigurerad nivå)",
     "cohortsHead": "Kommer nya användare tillbaka?",
     "cohortReturned": "Nya användare som är närvarande",
@@ -4883,7 +5073,37 @@
     "cohortColSignedUp": "Registrerade sig",
     "cohortColCount": "Personer",
     "cohortColChanged": "Ändrade en vinkällare",
-    "cohortColPresent": "Närvarande"
+    "cohortColPresent": "Närvarande",
+    "sourcesHead": "Registreringar efter källa (senaste {{days}} dagarna)",
+    "sourceColChannel": "Källa",
+    "sourceColBottle": "Tillagd flaska",
+    "sourceOtherSites": "Andra webbplatser:",
+    "sourcesNote": "”Närvarande” räknar konton äldre än en vecka som varit aktiva de senaste 7 dagarna. ”Okänd” avser konton som skapades innan källor registrerades.",
+    "sourceChannel": {
+      "direct": "Direkt (inskriven adress eller bokmärke)",
+      "search": "Sökmotorer",
+      "reddit": "Reddit",
+      "ai-assistant": "AI-assistenter (ChatGPT, Claude...)",
+      "social": "Sociala medier",
+      "shared-list": "Gemensamma vinlistor",
+      "github": "GitHub",
+      "hacker-news": "Hacker News",
+      "product-hunt": "Product Hunt",
+      "other-site": "Andra webbplatser",
+      "unknown": "Okänd (före spårning)"
+    },
+    "activeUsersNow": "Aktiva användare",
+    "activeUsersNowSub": "av {{seen}} som synts de senaste 4 veckorna",
+    "activeUsersNowTip": "Räknas fram till i dag, så den pågående veckan fylls fortfarande på.",
+    "activeUsersShortLog": "Aktivitetsloggen innehåller ännu mindre än 4 veckor, så uppgifterna fylls fortfarande på.",
+    "activeUsersNote": "Varje person räknas efter hur många av de senaste 4 veckorna de varit här. Alla 4 veckor = {{w4}}, 3 veckor = {{w3}}, 2 veckor = {{w2}}, 1 vecka = {{w1}}. Varje vikt är andelen av dessa personer som återkom inom de följande 4 veckorna. Någon som nyligen varit här får därför en uppskattad vikt.",
+    "activeUsersPerWeek": "Aktiva användare per vecka",
+    "activeUsersHistoryNote": "Varje vecka räknas de 4 veckor som slutar på dess söndag. Aktivitetsloggen sparas i {{days}} dagar och kan därför bara visa de senaste veckorna. Varje avslutad vecka sparas också på måndagen, så linjen når tillbaka till den första sparade veckan.",
+    "activeUsersColWeek": "Veckan som börjar",
+    "activeUsersColActive": "Aktiva användare",
+    "activeUsersColSeen": "Sedda under 4 veckor",
+    "activeUsersColWeeksSeen": "Här {{weeks}} av 4 veckor",
+    "activeUsersToday": "Idag"
   },
   "announcement": {
     "dismiss": "Stäng"
@@ -5188,7 +5408,8 @@
     "aiMatchHint": "Det här vinet finns redan i vårt register – att använda det skapar ingen dubblett.",
     "aiAddIt": "Ser rätt ut – lägg till det",
     "aiSimilarTitle": "Finns redan i registret – menade du något av dessa?",
-    "demoAiBlocked": "AI-vinsökning är inte tillgänglig i demon. Skapa ett gratiskonto för att använda den."
+    "demoAiBlocked": "AI-vinsökning är inte tillgänglig i demon. Skapa ett gratiskonto för att använda den.",
+    "scanRegistryResults": "I det gemensamma registret: välj vinet för att kopiera in det med provningsprofil och drickperioder"
   },
   "notificationBell": {
     "title": "Aviseringar",
@@ -5804,7 +6025,27 @@
     "yourWindow": "Ditt drickfönster",
     "peak": "topp {{range}}",
     "bottlesTitle": "Dina flaskor",
-    "noneLeft": "Inga flaskor av den här årgången kvar i den här källaren."
+    "noneLeft": "Inga flaskor av den här årgången kvar i den här källaren.",
+    "table": {
+      "place": "Plats",
+      "size": "Storlek",
+      "price": "Pris",
+      "shop": "Butik",
+      "bought": "Köpt",
+      "note": "Anmärkning",
+      "none": "Inget",
+      "edit": "Redigera flaskan",
+      "editOne": "Redigera flaskan på {{place}}",
+      "selectAll": "Välj alla",
+      "selectOne": "Välj {{place}}",
+      "purchase": "Ange inköpsuppgifter",
+      "shared": "Varje flaska: {{values}}",
+      "boughtIn": "köpt {{date}}",
+      "purchaseHint": "Ange pris, butik eller inköpsdatum för flera flaskor på en gång",
+      "purchaseTick": "Avmarkera flaskorna som köpts på annat håll.",
+      "purchaseFor_one": "Ange för {{count}} flaska",
+      "purchaseFor_other": "Ange för {{count}} flaskor"
+    }
   },
   "rackView": {
     "reservedAria": "reserverad",
@@ -5896,7 +6137,7 @@
     "otherVintage": "Etikett {{vintage}}"
   },
   "imageUpload": {
-    "upload": "Ladda upp",
+    "upload": "Välj från enhet",
     "uploading": "Laddar upp...",
     "removingBackground": "Tar bort bakgrunden...",
     "processingFailed": "Bearbetningen misslyckades",
@@ -6292,7 +6533,27 @@
     },
     "statisticsLink": "Din samling i överblick: Statistik →",
     "unconvertible_one": "{{count}} rad saknade växelkurs och utesluts",
-    "unconvertible_other": "{{count}} rader saknade växelkurs och utesluts"
+    "unconvertible_other": "{{count}} rader saknade växelkurs och utesluts",
+    "edit": {
+      "start": "Redigera",
+      "done": "Klart med redigeringen",
+      "hint": "Tab flyttar längs raden, Retur flyttar nedåt och Esc ångrar en cell. Ändringarna sparas automatiskt.",
+      "noColumns": "Lägg till kolumnen Årgång, Pris eller Valuta för att redigera här.",
+      "cellLabel": "{{column}}, rad {{row}}",
+      "badPrice": "Skriv ett pris, som 249 eller 249.50",
+      "badVintage": "Ange ett årtal, NV eller Okänd",
+      "badCurrency": "Välj en valuta",
+      "notAllowed": "Du kan inte ändra flaskan",
+      "notSaved": "Inte sparat",
+      "retrying": "Det gick inte att nå servern. Dina ändringar behålls och sparas när servern svarar.",
+      "waiting_one": "{{count}} ändring väntar på att sparas…",
+      "waiting_other": "{{count}} ändringar väntar på att sparas…",
+      "refused_one": "{{count}} ändring kunde inte sparas. Se cellen som markerats med rött.",
+      "refused_other": "{{count}} ändringar kunde inte sparas. Se cellerna som markerats med rött.",
+      "allSaved": "Alla ändringar sparade.",
+      "dropRefused_one": "{{count}} ändring kunde inte sparas. Vill du lämna redigeringsläget utan den?",
+      "dropRefused_other": "{{count}} ändringar kunde inte sparas. Vill du lämna redigeringsläget utan dem?"
+    }
   },
   "imageActions": {
     "deleteTitle": "Vill du ta bort det här fotot?",
@@ -6308,8 +6569,12 @@
       "not-this-wine": "Inte detta vin",
       "poor-quality": "För suddigt eller mörkt",
       "offensive": "Stötande",
-      "other": "Något annat"
-    }
+      "other": "Något annat",
+      "label-crop": "Närbilden av etiketten visar fel del"
+    },
+    "sideBackSaved": "Markerad som baksidesetikett. Dina kort visar en bild av framsidan i stället.",
+    "sideFrontSaved": "Markerad som framsida.",
+    "sideFailed": "Kunde inte ändra vilken sida av fotot som visas."
   },
   "shareCellar": {
     "transfer": "Gör till ägare",
@@ -6495,6 +6760,16 @@
         "description": "Ditt år utifrån dina egna flaskor: vad du öppnade och lade till, druvan, regionen och landet du drack mest, din bästa flaska och den du väntade längst på. En kort genomgång som du kan hoppa över, och en bild att dela, med eller utan vad det kostade.",
         "name": "Ditt år med vin",
         "where": "Överst på sidan Statistik."
+      },
+      "tableEdit": {
+        "name": "Redigera priser och årgångar i tabellen",
+        "description": "Fyll i priser och rätta årgångar för många flaskor samtidigt, som i ett kalkylblad. Skriv och tryck på Retur för att gå nedåt i kolumnen eller Tab för att gå längs raden. Ändringarna sparas automatiskt.",
+        "where": "På instrumentpanelen, under fliken Tabell, finns knappen Redigera."
+      },
+      "bottlesFirst": {
+        "name": "Dina flaskor visas först på årgångssidan",
+        "description": "Sidan för ett vin och en årgång öppnas med dina flaskor i en tabell med plats, pris, butik och inköpsdatum. Välj Markera för att ange inköpsuppgifter för flera flaskor samtidigt eller pennan för att redigera en. Vinet och årgången visas nedanför.",
+        "where": "På en årgångssida: tryck på ett vin i din vinkällare."
       }
     }
   },
@@ -6532,7 +6807,8 @@
     "showBottles_one": "Visa flaskan",
     "showBottles_other": "Visa alla {{count}} flaskor",
     "hideBottles": "Fäll ihop listan",
-    "historyLabel": "Druckna och andra årgångar"
+    "historyLabel": "Druckna och andra årgångar",
+    "notesDifferAbove": "Varje flaska har en egen anteckning. Se dina flaskor ovan."
   },
   "collapse": {
     "show": "Visa {{name}}",
@@ -6661,7 +6937,12 @@
     "goTo": "Gå till bild {{n}}",
     "next": "Nästa bild",
     "previous": "Föregående bild",
-    "report": "Rapportera det här fotot"
+    "report": "Rapportera det här fotot",
+    "adjustLabel": "Justera närbilden av etiketten",
+    "sideFront": "Framsida",
+    "sideBack": "Baksidesetikett",
+    "sideFrontAction": "Bilden visar framsidan. Tryck för att markera den som baksidesetikett.",
+    "sideBackAction": "Bilden visar baksidesetiketten. Tryck för att markera den som framsida."
   },
   "legalLinks": {
     "privacy": "Integritet",
@@ -7014,5 +7295,29 @@
     "removed": "Ställets ljuskarta är borttagen.",
     "leftOut_one": "{{count}} plats i ett övre lager eller en bakre rad har ingen belysning ännu.",
     "leftOut_other": "{{count}} platser i övre lager eller bakre rader har ingen belysning ännu."
+  },
+  "adminAiLanguage": {
+    "title": "Språk för AI-skrivna vintexter",
+    "intro": "AI kan också skriva varje vins provningsanteckningar, smaker och matrekommendationer på ett av appens språk. Den engelska texten förblir oförändrad. Sökning, matchning och liknande viner använder den, och Registry Bridge delar den. Vinets övriga uppgifter påverkas inte.",
+    "help": "Bara nya AI-texter skrivs på detta språk. Befintliga viner behåller sin engelska text tills profilen skrivs om. Viner från Registry Bridge och profiler som en granskare skriver förblir alltid på engelska. Den här installationen behöver engelskan för att dela uppgifterna.",
+    "label": "Språk",
+    "off": "Avstängd (engelska)",
+    "save": "Spara",
+    "saving": "Sparar…",
+    "saved": "Sparat. Nya vinprofiler skrivs också på detta språk.",
+    "savedOff": "Sparat. Nya vinprofiler skrivs endast på engelska."
+  },
+  "labelCrop": {
+    "title": "Närbild av etiketten",
+    "lead": "Dra ramen över framsidesetiketten eller dra i hörnen för att ändra storlek. Korten visar denna del när du väljer etikettens närbild i inställningarna.",
+    "photoAlt": "Fotot",
+    "frameLabel": "Etikettram: flytta med piltangenterna, ändra storlek med Skift och piltangenterna",
+    "frameValue": "{{left}}% från vänster och {{top}}% nedåt, {{width}}% av bildens bredd och {{height}}% av dess höjd",
+    "save": "Spara",
+    "whole": "Använd hela flaskan",
+    "auto": "Hitta automatiskt",
+    "cancel": "Avbryt",
+    "failed": "Det gick inte att spara närbilden av etiketten.",
+    "saved": "Närbilden av etiketten sparades."
   }
 }

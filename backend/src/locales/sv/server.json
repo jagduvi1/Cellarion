@@ -31,6 +31,101 @@
         "message_one": "{{wine}} och {{count}} vin till i din källare har passerat sina drickfönster – drick dem snart, om du ska dricka dem alls.",
         "message_other": "{{wine}} och {{count}} viner till i din källare har passerat sina drickfönster – drick dem snart, om du ska dricka dem alls."
       }
+    },
+    "wineFallback": {
+      "unknown": "Okänt vin",
+      "someWine": "Ett vin"
+    },
+    "openBottle": {
+      "title": "Öppnad flaska – drick nu",
+      "messageEndsToday": "{{wine}} är öppnat och hållbarhetstiden går ut i dag. Drick upp det medan det fortfarande är gott.",
+      "messagePassed": "{{wine}} öppnades och har passerat hållbarhetstiden. Drick det nu om det fortfarande går."
+    },
+    "reservation": {
+      "title": "Reserverad flaska – året är inne",
+      "message": "{{wine}} var reserverat till {{year}} – nu är det dags att njuta av det eller uppdatera reservationen.",
+      "messageFor": "{{wine}} var reserverat för {{who}} till {{year}} – nu är det dags att njuta av det eller uppdatera reservationen."
+    },
+    "arrival": {
+      "single": {
+        "title": "Har din beställning kommit?",
+        "message": "{{wine}} väntades i {{month}}. Har det kommit? Markera det som anlänt eller uppdatera den förväntade månaden."
+      },
+      "several": {
+        "title": "Har dina beställningar kommit?",
+        "message_one": "{{count}} beställd flaska, däribland {{wine}}, väntades vid det här laget. Har den kommit? Markera den som anländ eller uppdatera den förväntade månaden.",
+        "message_other": "{{count}} beställda flaskor, däribland {{wine}}, väntades vid det här laget. Har de kommit? Markera dem som anlända eller uppdatera den förväntade månaden."
+      }
+    },
+    "cellar": {
+      "restock": {
+        "title": "Förslag på påfyllning",
+        "message": "Du har just druckit upp din sista flaska av ett vin liknande {{wine}}. Dags att fylla på?",
+        "messageWithProducer": "Du har just druckit upp din sista flaska av ett vin liknande {{wine}} från {{producer}}. Dags att fylla på?",
+        "someWine": "ett vin"
+      },
+      "movedToOther": {
+        "title": "En dryck i din vinkällare flyttades till Övrigt",
+        "message": "”{{wine}}” markerades som något annat än vin av en annan medlem som har det. Dina flaskor är oförändrade och visas nu under Övrigt.",
+        "messageWithProducer": "”{{wine}}” från {{producer}} markerades som något annat än vin av en annan medlem som har det. Dina flaskor är oförändrade och visas nu under Övrigt."
+      },
+      "priceTracked": {
+        "title": "Marknadspriset har uppdaterats",
+        "message": "En sommelier har just lagt till ett marknadspris för {{wine}} {{vintage}}: {{currency}} {{price}}.",
+        "someWine": "vin"
+      },
+      "priceDeclined": {
+        "title": "Begäran om prisbevakning avslogs",
+        "message": "Din begäran om att bevaka marknadspriset för {{wine}} {{vintage}} avslogs av en sommelier. Orsak: {{reason}}",
+        "someWine": "det här vinet"
+      }
+    },
+    "climate": {
+      "readings": {
+        "temperature": "temperatur",
+        "humidity": "luftfuktighet"
+      },
+      "offline": {
+        "title": "Sensor frånkopplad: {{device}}",
+        "message_one": "Inga mätvärden på {{count}} minut. Kontrollera strömmen och wifi-anslutningen.",
+        "message_other": "Inga mätvärden på {{count}} minuter. Kontrollera strömmen och wifi-anslutningen.",
+        "messageInCellar_one": "Inga mätvärden på {{count}} minut från sensorn i ”{{cellar}}”. Kontrollera strömmen och wifi-anslutningen.",
+        "messageInCellar_other": "Inga mätvärden på {{count}} minuter från sensorn i ”{{cellar}}”. Kontrollera strömmen och wifi-anslutningen."
+      },
+      "backOnline": {
+        "title": "Sensor ansluten igen: {{device}}",
+        "message": "Sensorn skickar mätvärden igen."
+      },
+      "alert": {
+        "title": "Klimatvarning: {{cellar}}",
+        "message": "”{{channel}}” {{reading}} är {{value}} {{unit}}, utanför det tillåtna intervallet {{min}}–{{max}} {{unit}}."
+      },
+      "recovered": {
+        "title": "Klimatet är åter inom gränserna: {{cellar}}",
+        "message": "”{{channel}}” {{reading}} är åter inom intervallet ({{value}} {{unit}})."
+      }
+    },
+    "sharing": {
+      "someone": "Någon",
+      "roles": {
+        "viewer": "läsare",
+        "editor": "redigerare"
+      },
+      "cellarShared": {
+        "title": "En vinkällare har delats med dig",
+        "message": "{{who}} delade sin vinkällare ”{{cellar}}” med dig ({{role}})."
+      },
+      "ownershipReceived": {
+        "title": "Du äger nu en vinkällare",
+        "message_one": "”{{cellar}}” har överförts till dig med {{count}} flaska. Den tidigare ägaren är fortfarande redigerare.",
+        "message_other": "”{{cellar}}” har överförts till dig med {{count}} flaskor. Den tidigare ägaren är fortfarande redigerare."
+      },
+      "recommendation": {
+        "title": "Vinrekommendation",
+        "message": "{{who}} rekommenderar ”{{wine}}”",
+        "messageWithNote": "{{who}} rekommenderar ”{{wine}}”: ”{{note}}”",
+        "someWine": "ett vin"
+      }
     }
   }
 }
