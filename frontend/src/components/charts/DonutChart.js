@@ -40,11 +40,11 @@ function DonutChart({ segments, total, onSegmentClick }) {
         return (
           <circle key={i}
             cx={cx} cy={cy} r={R}
-            fill="none" stroke={seg.color} strokeWidth="20"
+            fill="none" strokeWidth="20"
             strokeDasharray={`${len} ${gap}`} strokeDashoffset={dashoffset}
             strokeLinecap="butt"
             onClick={clickable ? () => handle(seg) : undefined}
-            style={clickable ? { cursor: 'pointer' } : undefined}
+            style={clickable ? { stroke: seg.color, cursor: 'pointer' } : { stroke: seg.color }}
           >
             <title>{seg.label}: {seg.value} ({total > 0 ? ((seg.value / total) * 100).toFixed(1) : 0}%)</title>
           </circle>

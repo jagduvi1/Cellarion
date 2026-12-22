@@ -1,22 +1,13 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { computeLayout, computeModularLayout, SLOT_RADIUS, multiBottleCells, cellNumberSize } from '../../utils/rackLayouts';
-import { swatchType } from '../../utils/wineColour';
+import { swatchType, RACK_COLOURS } from '../../utils/wineColour';
 import WallDecor from './WallDecor';
 
-// Print-tuned wine-type palette — same hues as the compact rack view, kept
-// saturated so slots stay distinguishable in color print; the position
-// number carries the information in grayscale.
-const TYPE_FILLS = {
-  red:       '#8A1028',
-  white:     '#C8B850',
-  'rosé':    '#D06888',
-  sparkling: '#88A848',
-  dessert:   '#A06020',
-  fortified: '#7A3010',
-  other:     '#9A9A9A',
-};
-const DARK_TEXT_TYPES = new Set(['white', 'sparkling']);
+// The rack view's palette, so slots stay distinguishable in colour print; the
+// position number carries the information in greyscale.
+const TYPE_FILLS = Object.fromEntries(Object.entries(RACK_COLOURS).map(([type, c]) => [type, c.fill]));
+const DARK_TEXT_TYPES = new Set(Object.keys(RACK_COLOURS).filter((type) => RACK_COLOURS[type].text !== '#ffffff'));
 
 /**
  * Static, print-friendly rack map: white background, every slot numbered.
