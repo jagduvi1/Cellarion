@@ -42,7 +42,7 @@ jest.mock('../services/sweetnessCategory', () => ({
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn(() => ({ lean: () => Promise.resolve([]) })) }));
 // get_bottle's open-curator-question lookup — "none", so the real model never buffers.
 jest.mock('../models/WineOwnerInquiry', () => ({
-  findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  findOne: jest.fn(() => ({ select: () => ({ populate: () => ({ lean: async () => null }) }) })),
 }));
 jest.mock('../models/WineEmbedding', () => ({ findOne: jest.fn() }));
 jest.mock('../models/McpActionLog', () => ({ create: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn() }));

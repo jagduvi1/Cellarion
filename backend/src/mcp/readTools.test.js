@@ -49,7 +49,7 @@ jest.mock('../models/User', () => ({ findById: jest.fn() }));
 // (open_curator_question, 2026-09-24) — "none" by default so the real model
 // never buffers; the dedicated test below overrides it.
 jest.mock('../models/WineOwnerInquiry', () => ({
-  findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+  findOne: jest.fn(() => ({ select: () => ({ populate: () => ({ lean: async () => null }) }) })),
 }));
 // The real slotLocation: get_bottle's placement reports shelf / row / col.
 jest.mock('../utils/rackGeometry', () => ({ ...jest.requireActual('../utils/rackGeometry'), getMaxPosition: jest.fn(() => 12) }));
@@ -302,15 +302,24 @@ describe('ownership scoping', () => {
     }));
     Cellar.findById.mockReturnValue(chain({ _id: cellarId, user: ME, members: [], deletedAt: null, name: 'Mine' }));
     Rack.findOne.mockReturnValue(chain(null));
-    WineOwnerInquiry.findOne.mockReturnValueOnce({
-      select: () => ({ lean: async () => ({ _id: oid('9'), question: 'Is the producer written as "E. Pira e Figli"?', createdAt: new Date('2026-09-20'), expiresAt: new Date('2026-11-19') }) }),
-    });
+    const asked = { _id: oid('9'), question: 'Is the producer written as "E. Pira e Figli"?', createdAt: new Date('2026-09-20'), expiresAt: new Date('2026-11-19') };
+    const found = (doc) => WineOwnerInquiry.findOne.mockReturnValueOnce({ select: () => ({ populate: () => ({ lean: async () => doc }) }) });
+    found(asked);
 
     const body = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
 
     expect(body.data.open_curator_question).toMatchObject({
       inquiry_id: oid('9'), question: 'Is the producer written as "E. Pira e Figli"?', answer_with: 'answer_curator_question',
     });
+    // No wine suggested with the question: no move_to key at all.
+    expect(body.data.open_curator_question).not.toHaveProperty('move_to');
+
+    // The curator named the wine the bottle may be instead: the assistant
+    // gets the id to pass to change_bottle_wine once the user agrees.
+    found({ ...asked, moveTo: { _id: oid('8'), name: 'Barolo Riserva', producer: 'X', type: 'red' } });
+    const named = parse(await tool('get_bottle').handler({ bottle_id: oid('d') }, CTX));
+    expect(named.data.open_curator_question.move_to).toEqual({ wine_id: oid('8'), name: 'Barolo Riserva', producer: 'X' });
+    expect(tool('get_bottle').description).toMatch(/move_to/);
     // Scoped to THIS viewer's unanswered entry on THIS wine.
     const filter = WineOwnerInquiry.findOne.mock.calls[0][0];
     expect(String(filter.wineDefinition)).toBe(oid('f'));
