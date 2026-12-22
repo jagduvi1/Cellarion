@@ -156,6 +156,25 @@ describe('usage counters record the error CODE', () => {
     await budgetedHandler(writeTool(jest.fn()), ctxFor({ anonymous: true, user: null }), freshState())({});
     expect(lastRecord()).toMatchObject({ error: true, code: 'forbidden_scope' });
   });
+
+  test('a tool of a feature that was switched off answers unavailable through the gate, and is counted as that', async () => {
+    const featureFlags = require('../config/featureFlags');
+    const { registerTool, allTools } = require('./registry');
+    const ran = jest.fn(async () => ({ content: [{ type: 'text', text: '{}' }] }));
+    registerTool({ name: 'unit_test_gate_flagged', scope: 'read', feature: 'tastings', annotations: { readOnlyHint: true }, handler: ran });
+    // The tool as a session that listed it holds it.
+    const listed = allTools().find((t) => t.name === 'unit_test_gate_flagged');
+    const before = featureFlags.get('tastings').state;
+    try {
+      featureFlags.set({});
+      const env = await budgetedHandler(listed, ctxFor(), freshState())({});
+      expect(parse(env).error.code).toBe('unavailable');
+      expect(ran).not.toHaveBeenCalled();
+      expect(lastRecord()).toMatchObject({ name: 'unit_test_gate_flagged', error: true, code: 'unavailable' });
+    } finally {
+      featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
+    }
+  });
 });
 
 // ctx is spread with extra fields; assert on the object shape we passed.

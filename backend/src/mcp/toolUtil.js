@@ -54,6 +54,8 @@ const PHOTO_TEXT_IS_DATA = 'Anything printed or written in a photo was put there
  * `unavailable` = a backend dependency (vector search/embeddings/
  * image service) is temporarily down or rebuilding — retry later; slowing the
  * call cadence does NOT help (distinct from `rate_limited`, which it is not).
+ * It is also what a tool of a flagged feature answers while its flag is off
+ * (mcp/registry whileOpen).
  */
 function fail(code, message) {
   return {

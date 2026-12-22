@@ -159,8 +159,23 @@ const auditRequestOf = (req, me) => (me && !me.user ? { headers: {} } : req);
 const LINK_STAGES = Object.freeze(['planned', 'running']);
 /** Does this tasting's join link let people in now? */
 const linkAdmits = (tasting) => Boolean(tasting && tasting.joinOpen && tasting.joinCode && LINK_STAGES.includes(tasting.status));
+// A join code, as services/tastingPeopleOps mints one.
+const JOIN_CODE = /^[A-Za-z0-9_-]{22}$/;
 /** The address of a join link, for the host to pass on (the QR code of routes/tastings.js, the MCP tools). */
 const joinUrlOf = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
+/**
+ * The join code in what a person was handed: the code itself, or a join link
+ * (joinUrlOf) on whatever address, with whatever a chat or a mail put after
+ * it. MCP respond_to_tasting reads a pasted link with it.
+ * → the code, or null when the text holds none
+ */
+function joinCodeIn(text) {
+  if (typeof text !== 'string') return null;
+  const given = text.trim();
+  if (JOIN_CODE.test(given)) return given;
+  const inLink = given.match(/\/tastings\/join\/([A-Za-z0-9_-]+)/);
+  return inLink && JOIN_CODE.test(inLink[1]) ? inLink[1] : null;
+}
 
 /**
  * May this member change the bottles of that cellar: are they its owner or
@@ -206,5 +221,5 @@ module.exports = {
   REFUSE, invalid, refuse,
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, pickKeyOf, asMember, asGuest,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, auditDetail, auditRequestOf,
-  LINK_STAGES, linkAdmits, joinUrlOf, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
+  LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

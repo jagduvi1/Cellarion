@@ -25,7 +25,7 @@ const { LIMITS } = require('../config/tastings');
 const { notifyInvited } = require('./tastingNotify');
 const {
   REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
-  tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, displayNames,
+  tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, JOIN_CODE, displayNames,
 } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,7 +38,7 @@ const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 't
 // that seat's scores would be thrown away with the account.
 const DEMO_REFUSAL = () => refuse(403, { error: 'This action is not available in the demo. Create a free account to use it.' });
 
-const JOIN_CODE = /^[A-Za-z0-9_-]{22}$/;
+// 22 characters, the shape services/tastingShared JOIN_CODE reads.
 const mintJoinCode = () => crypto.randomBytes(16).toString('base64url');
 /** The tasting a join link leads to while it lets people in (services/tastingShared.linkAdmits), or null. */
 const findByJoinCode = (code) => (typeof code === 'string' && JOIN_CODE.test(code)
@@ -113,14 +113,20 @@ async function inviteMembers({ req, via }, id, userIds) {
 /**
  * The members behind a list of usernames, for a caller that knows people by
  * name and not by id (MCP update_tasting). A username is matched whole.
- * → { ids, unknown: [usernames nobody has] }
+ * `usernames` gives each id found the username it stands for, so the caller
+ * can say who inviteMembers skipped.
+ * → { ids, unknown: [usernames nobody has], usernames: { id: username } }
  */
 async function memberIdsByUsername(usernames) {
   const wanted = [...new Set((usernames || []).filter((u) => typeof u === 'string').map((u) => u.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
-  if (!wanted.length) return { ids: [], unknown: [] };
+  if (!wanted.length) return { ids: [], unknown: [], usernames: {} };
   const users = await User.find({ username: { $in: wanted } }).select('username').lean();
   const found = new Set(users.map((u) => u.username));
-  return { ids: users.map((u) => String(u._id)), unknown: wanted.filter((u) => !found.has(u)) };
+  return {
+    ids: users.map((u) => String(u._id)),
+    unknown: wanted.filter((u) => !found.has(u)),
+    usernames: Object.fromEntries(users.map((u) => [String(u._id), u.username])),
+  };
 }
 
 /**

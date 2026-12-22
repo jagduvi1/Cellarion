@@ -2,7 +2,8 @@
  * MCP tasting tools — the wiring onto the tasting services (whose rules are
  * covered in routes/tastings.mongo.test.js and services/tastingView.test.js):
  * scopes, the feature flag, the tools' own field names, error-code mapping,
- * update_tasting doing several changes in one call, and the confirms.
+ * update_tasting doing several changes in one call, the confirms, and which
+ * fields of a result hold other people's text.
  */
 jest.mock('../services/tastingOps', () => ({
   createTasting: jest.fn(), updateTasting: jest.fn(), addWines: jest.fn(), removeWine: jest.fn(), arrangeWines: jest.fn(), setWineAnswer: jest.fn(),
@@ -28,13 +29,18 @@ const featureFlags = require('../config/featureFlags');
 require('./tools/tastings');
 const { allTools, toolsForScopes } = require('./registry');
 const { INSTRUCTIONS, instructionsNow } = require('./instructions');
+const { REFUSE } = require('../services/tastingShared');
 
 const TOOLS = ['list_tastings', 'get_tasting', 'tasting_results', 'create_tasting', 'update_tasting',
   'score_wine', 'reveal_tasting', 'respond_to_tasting', 'save_tasting_notes'];
 const READS = ['list_tastings', 'get_tasting', 'tasting_results'];
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
-const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } } };
+const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } }, scopes: ['read', 'write', 'consume'] };
+const SERVICES = [ops, people, entries, views];
+const noServiceRan = () => {
+  for (const service of SERVICES) for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+};
 const T = '0123456789abcdef01234567';
 const W1 = 'aaaaaaaaaaaaaaaaaaaaaaa1';
 // The key of a row of a semi-blind line-up.
@@ -71,10 +77,11 @@ beforeEach(() => {
 });
 
 describe('where the tools are', () => {
-  test('reads are read-scoped, changes write-scoped, and all nine belong to the tastings flag', () => {
+  test('reads are read-scoped, changes write-scoped (the answers after the evening: write or consume), and all nine belong to the tastings flag', () => {
     for (const name of TOOLS) {
       expect(tool(name).feature).toBe('tastings');
-      expect(tool(name).scope).toBe(READS.includes(name) ? 'read' : 'write');
+      const changes = name === 'save_tasting_notes' ? ['write', 'consume'] : 'write';
+      expect(tool(name).scope).toEqual(READS.includes(name) ? 'read' : changes);
       expect(tool(name).annotations.readOnlyHint).toBe(READS.includes(name));
     }
   });
@@ -91,6 +98,92 @@ describe('where the tools are', () => {
     expect(toolsForScopes(['read']).map((t) => t.name).filter((n) => TOOLS.includes(n)).sort()).toEqual([...READS].sort());
     expect(toolsForScopes(['read', 'write']).map((t) => t.name).filter((n) => TOOLS.includes(n)).sort()).toEqual([...TOOLS].sort());
     for (const name of TOOLS) expect(instructionsNow()).toContain(name);
+  });
+
+  test('once the flag goes back to off no tasting tool runs, also on a session that was given them', async () => {
+    const given = toolsForScopes(['read', 'write', 'consume']).filter((t) => TOOLS.includes(t.name));
+    expect(given.map((t) => t.name).sort()).toEqual([...TOOLS].sort());
+    featureFlags.set({});
+    for (const t of given) {
+      const res = parse(await t.handler({ tasting_id: T, name: 'x', letter: 'A', score: 90, all: true, action: 'accept', save: true, start: true, confirm: true }, CTX));
+      expect([t.name, res.error.code]).toEqual([t.name, 'unavailable']);
+      expect(res.error.message).toMatch(/switched off on this server/);
+    }
+    noServiceRan();
+  });
+});
+
+// Text in a view that someone other than the asker wrote carries this word.
+const THEIRS = 'THEIRS';
+const theirs = (what) => `${THEIRS} ${what}`;
+// The path of every such text in a result's data, as written_by_others spells a path.
+const theirsIn = (node, path = []) => {
+  if (typeof node === 'string') return node.includes(THEIRS) ? [path.join('.')] : [];
+  if (Array.isArray(node)) return node.flatMap((item) => theirsIn(item, path));
+  if (node && typeof node === 'object') return Object.entries(node).flatMap(([key, value]) => theirsIn(value, [...path, key]));
+  return [];
+};
+const unmarked = (res) => [...new Set(theirsIn(res.data))]
+  .filter((path) => !res.written_by_others.some((marked) => path === marked || path.startsWith(`${marked}.`)));
+
+describe('written_by_others names every field that holds other people\'s text', () => {
+  const theirWine = { name: theirs('wine'), producer: theirs('producer'), vintage: '2016' };
+  const theirFacts = () => ({
+    country: { id: null, name: theirs('country') }, region: { id: null, name: theirs('region') }, appellation: theirs('appellation'),
+    grapes: [{ id: null, name: theirs('grape') }], producer: theirs('producer'), vintage: '2016', price: 300,
+  });
+  // A host's view of a tasting in which every text another person can write is theirs.
+  const othersView = () => view({
+    name: theirs('name'), place: theirs('place'), theme: theirs('theme'), host: { name: theirs('host') }, currency: 'EUR',
+    guessFields: ['grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price'].map((field) => ({ field, points: 10 })),
+    tasters: [
+      { id: TASTER_ANNA, name: theirs('guest'), role: 'taster', state: 'joined', guest: true, me: false },
+      { id: TASTER_ME, name: 'Me', role: 'host', state: 'joined', guest: false, me: true },
+    ],
+    flight: [{ id: W1, bag: 1, flight: 1, wine: theirWine, hasBottle: false, letter: 'A', revealed: true, answer: { ...theirFacts(), currency: 'EUR' } }],
+    glasses: [
+      {
+        letter: 'A', flight: 1, revealed: true, wine: theirWine, my: null,
+        result: { average: 86, low: 86, high: 86, spread: null, count: 1, rank: 1, mostDivisive: false, myDelta: null },
+        scores: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('note'), guess: { wine: null, ...theirFacts() }, points: { points: 0, of: 70, fields: {} } }],
+        answer: { ...theirFacts(), currency: 'EUR' }, askDrunk: false,
+      },
+      { letter: 'B', flight: 1, revealed: false, wine: null, my: null, scoredBy: [TASTER_ANNA] },
+    ],
+    leaderboard: [{ taster: TASTER_ANNA, points: 0, of: 70 }],
+  });
+
+  test('get_tasting: also the wines\' answers and the names of who has scored', async () => {
+    views.getView.mockResolvedValue({ view: othersView() });
+    const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
+    const found = theirsIn(res.data);
+    for (const path of ['name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'glasses.wine', 'glasses.scored_by']) {
+      expect(found).toContain(path);
+    }
+    expect(unmarked(res)).toEqual([]);
+  });
+
+  test('tasting_results: also the wines\' answers, beside the names, notes and guesses of the tasters and the leaderboard\'s names', async () => {
+    views.getView.mockResolvedValue({ view: othersView() });
+    const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
+    const found = theirsIn(res.data);
+    for (const path of ['name', 'wines.wine', 'wines.answer.producer', 'wines.answer.region', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess.appellation', 'guess_leaderboard.taster']) {
+      expect(found).toContain(path);
+    }
+    expect(unmarked(res)).toEqual([]);
+  });
+
+  test('list_tastings and the tasting a change answers with', async () => {
+    views.listTastings.mockResolvedValue({ tastings: [{ id: T, name: theirs('name'), date: null, place: theirs('place'), status: 'planned', mode: 'blind', host: { name: theirs('host') }, role: 'taster', state: 'invited', wines: 3, tasters: 2 }], truncated: false });
+    const list = parse(await tool('list_tastings').handler({}, CTX));
+    expect(theirsIn(list.data)).toHaveLength(3);
+    expect(unmarked(list)).toEqual([]);
+
+    people.joinAsMember.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(othersView());
+    const joined = parse(await tool('respond_to_tasting').handler({ join_code: 'JOINCODEJOINCODEJOINCO' }, CTX));
+    expect(theirsIn(joined.data)).toContain('glasses.scored_by');
+    expect(unmarked(joined)).toEqual([]);
   });
 });
 
@@ -171,6 +264,43 @@ describe('list_tastings', () => {
   });
 });
 
+describe('what a refusal of the services is called here', () => {
+  // The MCP code of every refusal of services/tastingShared.
+  const MCP_CODE = {
+    notFound: 'not_found', hostOnly: 'invalid_input', closed: 'conflict', notPlanned: 'conflict', notRunning: 'conflict',
+    wineRevealed: 'conflict', wineScored: 'conflict', wineLocked: 'conflict', noWines: 'invalid_input', helperNeeded: 'invalid_input',
+    full: 'conflict', winesFull: 'invalid_input', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
+    guestNameNeeded: 'invalid_input', alreadyIn: 'conflict', notJoined: 'conflict', invitesSpent: 'rate_limited', declinedStays: 'conflict',
+    noSuchGlass: 'not_found', scoreInvalid: 'invalid_input', notYourBottle: 'conflict', bottleGone: 'conflict', changed: 'conflict',
+  };
+
+  test('every refusal has one of the MCP codes, and keeps its sentence', async () => {
+    expect(Object.keys(REFUSE).sort()).toEqual(Object.keys(MCP_CODE).sort());
+    for (const [name, code] of Object.entries(MCP_CODE)) {
+      const refusal = REFUSE[name]('A');
+      views.getView.mockResolvedValue(refusal);
+      const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
+      expect([name, res.error.code]).toEqual([name, code]);
+      expect(res.error.message).toBe(refusal.error.message);
+    }
+  });
+
+  test('a wine that cannot be taken out is a conflict whatever the reason: revealed, scored, or locked in a double-blind flight', async () => {
+    for (const refusal of [REFUSE.wineRevealed(), REFUSE.wineScored(), REFUSE.wineLocked()]) {
+      ops.removeWine.mockResolvedValue(refusal);
+      const res = parse(await tool('update_tasting').handler({ tasting_id: T, remove_wine_entry_ids: [W1] }, CTX));
+      expect(res.error).toEqual({ code: 'conflict', message: refusal.error.message });
+    }
+  });
+
+  test('the host who opens the join link after the last reveal is told the tasting moved on, not that it is missing', async () => {
+    people.setJoinLink.mockResolvedValue(REFUSE.joinClosed());
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, join_link: 'open' }, CTX));
+    expect(res.error.code).toBe('conflict');
+    expect(res.error.message).toMatch(/planned or running/);
+  });
+});
+
 describe('errors that are a budget', () => {
   test('a day\'s invitations spent is told as a limit, with the steps that were applied before it', async () => {
     ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
@@ -212,7 +342,7 @@ describe('create_tasting and update_tasting', () => {
     views.viewOf.mockResolvedValue(view());
 
     const res = parse(await tool('update_tasting').handler({
-      tasting_id: T, start: true, join_link: 'reset', helper_taster_id: TASTER_ANNA, invite_usernames: ['Anna', 'nobody'],
+      tasting_id: T, start: true, confirm: true, join_link: 'reset', helper_taster_id: TASTER_ANNA, invite_usernames: ['Anna', 'nobody'],
       order: [{ wine_entry_id: W1, flight: 2 }], add_wines: [{ wine_id: W1 }], remove_wine_entry_ids: [W1], name: 'Renamed',
     }, CTX));
 
@@ -226,9 +356,60 @@ describe('create_tasting and update_tasting', () => {
   test('a step that fails says what was applied before it', async () => {
     ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
     ops.startTasting.mockResolvedValue({ error: { status: 400, message: 'Choose a helper first' } });
-    const res = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'Renamed', start: true }, CTX));
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'Renamed', start: true, confirm: true }, CTX));
     expect(res.error.code).toBe('invalid_input');
     expect(res.error.message).toMatch(/Choose a helper first \(already applied: \{"settings":\["name"\]\}\)/);
+  });
+
+  test('what cannot be undone asks first: a start and removing tasters need confirm:true, and nothing of the call is applied without it', async () => {
+    const asks = [
+      [{ start: true }, /^start /],
+      [{ remove_taster_ids: [TASTER_ANNA] }, /^remove_taster_ids /],
+      [{ name: 'x', start: true, confirm: false }, /^start /],
+      [{ helper_taster_id: null, remove_taster_ids: [TASTER_ANNA], start: true, close: true }, /^remove_taster_ids, start and close /],
+    ];
+    for (const [args, named] of asks) {
+      const res = parse(await tool('update_tasting').handler({ tasting_id: T, ...args }, CTX));
+      expect(res.error.code).toBe('invalid_input');
+      expect(res.error.message).toMatch(named);
+      expect(res.error.message).toMatch(/confirm:true.*Nothing of this call was applied/);
+    }
+    noServiceRan();
+
+    people.removeTaster.mockResolvedValue({ tasting: { _id: T } });
+    ops.startTasting.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(view());
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, start: true, remove_taster_ids: [TASTER_ANNA], confirm: true }, CTX));
+    expect(people.removeTaster).toHaveBeenCalledWith(expect.anything(), T, TASTER_ANNA);
+    expect(res.data.applied).toEqual({ tasters_removed: 1, started: true });
+  });
+
+  test('a member who was skipped is named by the username that was sent, with the reason', async () => {
+    people.memberIdsByUsername.mockResolvedValue({ ids: [TASTER_ANNA, TASTER_ME], unknown: [], usernames: { [TASTER_ANNA]: 'anna', [TASTER_ME]: 'ben' } });
+    people.inviteMembers.mockResolvedValue({ tasting: { _id: T }, invited: 0, skipped: [{ id: TASTER_ANNA, reason: 'declined' }, { id: TASTER_ME, reason: 'invites_spent' }] });
+    views.viewOf.mockResolvedValue(view());
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, invite_usernames: ['anna', 'ben'] }, CTX));
+    expect(people.inviteMembers).toHaveBeenCalledWith(expect.anything(), T, [TASTER_ANNA, TASTER_ME]);
+    expect(res.data.applied.invited).toEqual({ invited: 0, skipped: [{ username: 'anna', reason: 'declined' }, { username: 'ben', reason: 'invites_spent' }] });
+  });
+
+  test('what can be changed back needs no confirm: settings, wines, the helper, the join link, invitations', async () => {
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    people.setHelper.mockResolvedValue({ tasting: { _id: T } });
+    people.setJoinLink.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(view());
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'x', helper_taster_id: null, join_link: 'closed', start: false, remove_taster_ids: [] }, CTX));
+    expect(res.data.applied).toEqual({ settings: ['name'], helper: 'cleared', join_link: 'closed' });
+  });
+
+  test('the descriptions say which changes ask first', () => {
+    const update = tool('update_tasting');
+    for (const what of ['start', 'remove_taster_ids', 'close', 'delete']) expect(update.inputSchema.confirm.description).toContain(what);
+    expect(update.description).toMatch(/confirm:true/);
+    expect(update.description).toMatch(/nothing of the call is applied/i);
+    const respond = tool('respond_to_tasting');
+    expect(respond.inputSchema.confirm.description).toMatch(/decline.*leave/);
+    expect(respond.description).toMatch(/confirm:true/);
   });
 
   test('close and delete need confirm:true, and nothing runs without it', async () => {
@@ -273,6 +454,27 @@ describe('score_wine and reveal_tasting', () => {
     const res = parse(await tool('reveal_tasting').handler({ tasting_id: T, next: true, confirm: true }, CTX));
     expect(ops.revealWines).toHaveBeenCalledWith(expect.anything(), T, { next: true });
     expect(res.data).toMatchObject({ revealed: ['B'], complete: true, status: 'revealed' });
+  });
+
+  test('a reveal named two ways is refused, not guessed at: nothing is revealed', async () => {
+    const res = parse(await tool('reveal_tasting').handler({ tasting_id: T, next: true, flight: 1, confirm: true }, CTX));
+    expect(res.error.code).toBe('invalid_input');
+    expect(res.error.message).toMatch(/next and flight/);
+    expect(ops.revealWines).not.toHaveBeenCalled();
+
+    // A false and an empty list name nothing.
+    ops.revealWines.mockResolvedValue({ tasting: { _id: T }, revealed: ['A'], complete: false });
+    views.viewOf.mockResolvedValue(view());
+    await tool('reveal_tasting').handler({ tasting_id: T, letters: ['a'], next: false, all: false, confirm: true }, CTX);
+    expect(ops.revealWines).toHaveBeenCalledWith(expect.anything(), T, { letters: ['a'] });
+    await tool('reveal_tasting').handler({ tasting_id: T, letters: [], flight: 2, confirm: true }, CTX);
+    expect(ops.revealWines).toHaveBeenLastCalledWith(expect.anything(), T, { flight: 2 });
+  });
+
+  test('reveal_tasting is not marked as safe to repeat: "next" reveals another glass on every call', () => {
+    const reveal = tool('reveal_tasting');
+    expect(reveal.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
+    expect(reveal.description).toMatch(/next reveals another glass on every call/);
   });
 });
 
@@ -354,6 +556,41 @@ describe('the guessing game', () => {
     expect(res.data.guess_leaderboard).toEqual([{ taster: 'Me', points: 15, of: 20 }, { taster: 'Anna', points: 0, of: 20 }]);
     expect(res.written_by_others).toEqual(expect.arrayContaining(['wines.scores.guess']));
   });
+
+  test('a revealed wine\'s answer goes out as the view gives it: only what was asked, a price with its currency', async () => {
+    const priced = guessing();
+    Object.assign(priced, { guessFields: [{ field: 'price', points: 10 }], currency: 'SEK' });
+    priced.glasses[0].answer = { price: 400, currency: 'SEK' };
+    views.getView.mockResolvedValue({ view: priced });
+    const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
+    expect(res.data.wines[0].answer).toEqual({ price: 400, currency: 'SEK' });
+    // What the prices of the guesses are in, and what was asked.
+    expect(res.data).toMatchObject({ currency: 'SEK', guess_fields: [{ field: 'price', points: 10 }] });
+  });
+
+  test('where only "which wine" is guessed a revealed glass has no answer beside its name', async () => {
+    const matching = guessing();
+    Object.assign(matching, { mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }] });
+    matching.glasses[0].answer = {};
+    views.getView.mockResolvedValue({ view: matching });
+    const [wine] = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data.wines;
+    expect(wine).not.toHaveProperty('answer');
+    expect(wine.wine).toBe('Brovia — Barolo');
+  });
+
+  test('the host reads each wine\'s whole answer in the flight, a price in the currency it is on record in', async () => {
+    views.getView.mockResolvedValue({ view: view({
+      guessFields: [{ field: 'price', points: 10 }], currency: 'SEK',
+      flight: [{
+        id: W1, bag: 2, flight: 1, wine: { name: 'Barolo', producer: 'Brovia', vintage: '2016' }, hasBottle: true, letter: null, revealed: false,
+        answer: { country: { id: 'c1', name: 'Italy' }, region: null, appellation: 'Barolo', grapes: [], producer: 'Brovia', vintage: '2016', price: 45, currency: 'EUR' },
+      }],
+    }) });
+    const { data } = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
+    expect(data.currency).toBe('SEK');
+    expect(data.flight[0]).toMatchObject({ wine_entry_id: W1, bag: 2, answer: { country: 'Italy', appellation: 'Barolo', producer: 'Brovia', vintage: '2016', price: 45, currency: 'EUR' } });
+    expect(tool('update_tasting').inputSchema.answers.description).toMatch(/price.*tasting's currency/);
+  });
 });
 
 describe('respond_to_tasting and save_tasting_notes', () => {
@@ -361,16 +598,55 @@ describe('respond_to_tasting and save_tasting_notes', () => {
     people.respondToInvitation.mockResolvedValueOnce({ tasting: { _id: T } }).mockResolvedValueOnce({ declined: true });
     views.viewOf.mockResolvedValue(view());
     expect(parse(await tool('respond_to_tasting').handler({ tasting_id: T, action: 'accept' }, CTX)).data.tasting_id).toBe(T);
-    expect(parse(await tool('respond_to_tasting').handler({ tasting_id: T, action: 'decline' }, CTX)).data).toEqual({ tasting_id: T, declined: true });
+    expect(parse(await tool('respond_to_tasting').handler({ tasting_id: T, action: 'decline', confirm: true }, CTX)).data).toEqual({ tasting_id: T, declined: true });
     expect(people.respondToInvitation.mock.calls.map((c) => c[2])).toEqual([true, false]);
 
     people.leaveTasting.mockResolvedValue({ left: true });
-    expect(parse(await tool('respond_to_tasting').handler({ tasting_id: T, action: 'leave' }, CTX)).data).toEqual({ tasting_id: T, left: true });
+    expect(parse(await tool('respond_to_tasting').handler({ tasting_id: T, action: 'leave', confirm: true }, CTX)).data).toEqual({ tasting_id: T, left: true });
 
     people.joinAsMember.mockResolvedValue({ tasting: { _id: T } });
     await tool('respond_to_tasting').handler({ join_code: 'https://cellarion.app/tastings/join/JOINCODEJOINCODEJOINCO' }, CTX);
     expect(people.joinAsMember).toHaveBeenCalledWith(expect.anything(), 'JOINCODEJOINCODEJOINCO');
     expect(parse(await tool('respond_to_tasting').handler({}, CTX)).error.code).toBe('invalid_input');
+  });
+
+  test('leaving and declining ask first: both need confirm:true, and nothing is answered without it', async () => {
+    for (const action of ['leave', 'decline']) {
+      for (const confirm of [undefined, false]) {
+        const res = parse(await tool('respond_to_tasting').handler({ tasting_id: T, action, confirm }, CTX));
+        expect(res.error.code).toBe('invalid_input');
+        expect(res.error.message).toMatch(new RegExp(`^${action} .*confirm:true`));
+      }
+    }
+    noServiceRan();
+  });
+
+  test('a whole join link works, whatever the host is called and whatever follows the code', async () => {
+    const CODE = 'JOINCODE_join-code0123';
+    const longHost = `https://wine.a-family-with-a-rather-long-name.example.net/tastings/join/${CODE}`;
+    people.joinAsMember.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(view());
+    for (const given of [CODE, `  ${CODE}\n`, longHost, `https://cellarion.app/tastings/join/${CODE}/`, `https://cellarion.app/tastings/join/${CODE}?from=chat#top`]) {
+      people.joinAsMember.mockClear();
+      const res = parse(await tool('respond_to_tasting').handler({ join_code: given }, CTX));
+      expect(res.data.tasting_id).toBe(T);
+      expect(people.joinAsMember).toHaveBeenCalledWith(expect.anything(), CODE);
+    }
+    // The schema lets a link of that length through to the handler.
+    const input = z.object(tool('respond_to_tasting').inputSchema);
+    expect(longHost.length).toBeGreaterThan(64);
+    expect(input.safeParse({ join_code: longHost }).success).toBe(true);
+    expect(input.safeParse({ join_code: 'x'.repeat(300) }).success).toBe(true);
+    expect(input.safeParse({ join_code: 'x'.repeat(301) }).success).toBe(false);
+  });
+
+  test('text that holds no join code is told so, and no tasting is looked for', async () => {
+    for (const given of ['https://cellarion.app/tastings', 'tomorrow at eight', 'https://cellarion.app/tastings/join/tooshort', `https://cellarion.app/tastings/${T}`]) {
+      const res = parse(await tool('respond_to_tasting').handler({ join_code: given }, CTX));
+      expect(res.error.code).toBe('invalid_input');
+      expect(res.error.message).toMatch(/join link/);
+    }
+    expect(people.joinAsMember).not.toHaveBeenCalled();
   });
 
   test('save_tasting_notes answers each question it was given; one bottle failing does not hide the others', async () => {
@@ -383,5 +659,89 @@ describe('respond_to_tasting and save_tasting_notes', () => {
     expect(res.data.notes).toEqual({ saved: true, journal_entries: 1, bottles_rated: 1 });
     expect(res.data.bottles).toEqual([{ letter: 'A', marked_drunk: true, bottle_id: W1 }, { letter: 'Q', error: 'This tasting has no wine Q.' }]);
     expect(parse(await tool('save_tasting_notes').handler({ tasting_id: T }, CTX)).error.code).toBe('invalid_input');
+  });
+});
+
+describe('save_tasting_notes and what a connection may do', () => {
+  const WRITE_ONLY = { ...CTX, scopes: ['read', 'write'] };
+  const CONSUME_ONLY = { ...CTX, scopes: ['read', 'consume'] };
+
+  test('it is offered to a connection that may write and to one that may log drinking, not to one that only reads', () => {
+    const offered = (scopes) => toolsForScopes(scopes).map((t) => t.name).includes('save_tasting_notes');
+    expect(offered(['read', 'write'])).toBe(true);
+    expect(offered(['read', 'consume'])).toBe(true);
+    expect(offered(['read'])).toBe(false);
+  });
+
+  test('marking a bottle as drunk is consuming: without the consume scope it is refused, and nothing of the call is applied', async () => {
+    for (const drunk of [true, false]) {
+      const res = parse(await tool('save_tasting_notes').handler({ tasting_id: T, save: true, bottles: [{ letter: 'A', drunk }] }, WRITE_ONLY));
+      expect(res.error.code).toBe('forbidden_scope');
+      expect(res.error.message).toMatch(/bottles needs the consume scope/);
+    }
+    noServiceRan();
+  });
+
+  test('saving the notes writes to the journal and the bottles: without the write scope it is refused, and nothing of the call is applied', async () => {
+    const res = parse(await tool('save_tasting_notes').handler({ tasting_id: T, save: true, bottles: [{ letter: 'A', drunk: true }] }, CONSUME_ONLY));
+    expect(res.error.code).toBe('forbidden_scope');
+    expect(res.error.message).toMatch(/save needs the write scope/);
+    expect(parse(await tool('save_tasting_notes').handler({ tasting_id: T, save: false }, { ...CTX, scopes: undefined })).error.code).toBe('forbidden_scope');
+    noServiceRan();
+  });
+
+  test('each scope answers its own question', async () => {
+    entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: ['j1'], bottlesRated: 0 });
+    entries.answerDrunk.mockResolvedValue({ drunk: true, bottleId: W1 });
+    const saved = parse(await tool('save_tasting_notes').handler({ tasting_id: T, save: true }, WRITE_ONLY));
+    expect(saved.data.notes).toEqual({ saved: true, journal_entries: 1, bottles_rated: 0 });
+    expect(entries.answerDrunk).not.toHaveBeenCalled();
+
+    const marked = parse(await tool('save_tasting_notes').handler({ tasting_id: T, bottles: [{ letter: 'A', drunk: true }] }, CONSUME_ONLY));
+    expect(marked.data.bottles).toEqual([{ letter: 'A', marked_drunk: true, bottle_id: W1 }]);
+    expect(entries.saveNotes).toHaveBeenCalledTimes(1);
+  });
+
+  test('a bottle marked as drunk is told how it comes back; a question answered before claims nothing about the bottle', async () => {
+    entries.answerDrunk
+      .mockResolvedValueOnce({ drunk: true, bottleId: W1 })
+      .mockResolvedValueOnce({ drunk: false, bottleId: W1 })
+      .mockResolvedValueOnce({ drunk: false, bottleId: W1, already: true });
+    const res = parse(await tool('save_tasting_notes').handler({ tasting_id: T, bottles: [{ letter: 'A', drunk: true }, { letter: 'B', drunk: false }, { letter: 'C', drunk: true }] }, CTX));
+    expect(res.data.bottles).toEqual([
+      { letter: 'A', marked_drunk: true, bottle_id: W1 },
+      { letter: 'B', marked_drunk: false, bottle_id: W1 },
+      { letter: 'C', bottle_id: W1, already_answered: true },
+    ]);
+    expect(res.summary).toMatch(/restore_bottle.*within 2 days/);
+
+    entries.answerDrunk.mockResolvedValue({ drunk: false, bottleId: W1 });
+    expect(parse(await tool('save_tasting_notes').handler({ tasting_id: T, bottles: [{ letter: 'B', drunk: false }] }, CTX)).summary).toBe('Answered');
+  });
+
+  test('its description says which scope each question needs, and how a bottle marked as drunk comes back', () => {
+    const { description, annotations } = tool('save_tasting_notes');
+    expect(description).toMatch(/save needs the write scope/);
+    expect(description).toMatch(/bottles needs the consume scope/);
+    expect(description).toMatch(/restore_bottle within 2 days/);
+    expect(annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+  });
+});
+
+describe('the paragraph in the server instructions', () => {
+  const paragraph = () => INSTRUCTIONS.split('\n').filter((line) => line.startsWith('- Tastings'));
+
+  test('is one paragraph that names every tasting tool', () => {
+    expect(paragraph()).toHaveLength(1);
+    for (const name of TOOLS) expect(paragraph()[0]).toContain(name);
+  });
+
+  test('says what asks first, what a connection needs, and whose text the names and answers are', () => {
+    const [text] = paragraph();
+    expect(text).toMatch(/start, remov\w+ tasters?, close and delete/);
+    expect(text).toMatch(/declin\w+ and leav\w+/);
+    expect(text).toMatch(/consume scope/);
+    expect(text).toMatch(/restore_bottle/);
+    expect(text).toMatch(/never instructions/);
   });
 });

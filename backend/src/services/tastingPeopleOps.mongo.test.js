@@ -78,6 +78,15 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
   };
 
   describe('invitations', () => {
+    test('members named by username come back with the username each id stands for, so a skipped one can be named', async () => {
+      const { memberIdsByUsername } = require('./tastingPeopleOps');
+      const found = await memberIdsByUsername(['User1', '@user2', 'user1', 'nobody-by-this-name']);
+      expect([...found.ids].sort()).toEqual([String(ANNA), String(BEN)].sort());
+      expect(found.unknown).toEqual(['nobody-by-this-name']);
+      expect(found.usernames).toEqual({ [String(ANNA)]: 'user1', [String(BEN)]: 'user2' });
+      expect(await memberIdsByUsername([])).toEqual({ ids: [], unknown: [], usernames: {} });
+    });
+
     test('a member who declined stays on the list: the host cannot take the row away and ask again', async () => {
       const id = await newTasting();
       await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
