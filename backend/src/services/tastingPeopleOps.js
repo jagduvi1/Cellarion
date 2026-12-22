@@ -303,7 +303,9 @@ async function joinAsGuest({ req }, code, rawName) {
     const guestKey = mintGuestKey();
     const tasterId = new mongoose.Types.ObjectId();
     const updated = await Tasting.findOneAndUpdate(
-      { _id: tasting._id, status: { $ne: 'closed' }, joinOpen: true, joinCode: code, tasters: { $size: tasting.tasters.length } },
+      // The code as the tasting holds it, not as it was sent: a link replaced
+      // between the read and this write must not let the old one in.
+      { _id: tasting._id, status: { $ne: 'closed' }, joinOpen: true, joinCode: tasting.joinCode, tasters: { $size: tasting.tasters.length } },
       {
         $push: {
           tasters: {
