@@ -2190,7 +2190,7 @@ function ImportBottles() {
                             ? r.priceWarnings.map(describePriceWarning).join('\n')
                             : undefined}
                         >
-                          {r.priceWarnings?.length > 0 && <Icon icon={TriangleAlert} size="sm" />} {r.item.price} {r.item.currency}
+                          {r.priceWarnings?.length > 0 && <Icon icon={TriangleAlert} size="sm" label={t('importBottles.review.priceWarnings')} />} {r.item.price} {r.item.currency}
                         </span>
                       )}
                       {r.item.rating && <span className="detail-tag">{t('importBottles.review.ratingTag', { rating: r.item.rating })}</span>}
