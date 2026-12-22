@@ -132,9 +132,10 @@ registerTool({
   title: 'Get one registry wine',
   description:
     'Full registry record for one wine: producer, region, appellation, classification, grapes, community rating, ' +
-    'the AI tasting profile when the wine has been enriched (body, tannin, acidity and sweetness as words; where a ' +
-    'wine is assessed more closely, bodyLevel, tanninLevel, acidityLevel and sweetnessLevel place each on five ' +
-    'steps, 1 = light, low or dry to 5 = full, high or sweet), and the registry image (url + credit) when one is ' +
+    'the AI tasting profile when the wine has been enriched (for signed-in callers with body, tannin, acidity and ' +
+    'sweetness as words; where a wine is assessed more closely, bodyLevel, tanninLevel, acidityLevel and ' +
+    'sweetnessLevel place each on five steps, 1 = light, low or dry to 5 = full, high or sweet), and the registry ' +
+    'image (url + credit) when one is ' +
     'published — null means the wine has no public picture yet; to see the picture yourself, call get_photo with ' +
     'the wine_id. Vintage-neutral (bottles carry the vintage). For signed-in callers, pending_correction says ' +
     'whether a correction suggestion is awaiting review on this wine (one is allowed per wine, across all users), ' +

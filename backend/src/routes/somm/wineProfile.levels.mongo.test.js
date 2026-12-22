@@ -6,7 +6,8 @@
  * The suites beside the profile service run on stand-ins for a wine. Here a
  * sommelier writes levels through the REST route and through the MCP tool,
  * and the stored document is read back: the level and its word land together,
- * an AI profile stays an AI profile, the schema refuses a level off the
+ * levels that only refine leave an AI profile an AI profile while one that
+ * changes a word makes it a curator's, the schema refuses a level off the
  * scale, and the bottle page and the vintage page send the levels a member's
  * screen draws from.
  *
@@ -96,26 +97,37 @@ describeWithMongo('a tasting profile\'s structure levels (real MongoDB)', () => 
     expect(res.body.editableFields).toEqual(expect.arrayContaining(['bodyLevel', 'tanninLevel', 'acidityLevel', 'sweetnessLevel']));
   });
 
-  test('levels alone refine the published profile: each lands with its word, and the profile stays the AI\'s', async () => {
+  test('levels that read as the stored words refine the profile, and it stays the AI\'s', async () => {
     const before = await stored(redId);
     expect(before).toMatchObject({ body: 'full', tannin: 'high', acidity: 'medium', sweetness: 'dry' });
 
-    const res = await put(redId, { bodyLevel: 5, tanninLevel: 4, acidityLevel: 4, sweetnessLevel: 1 });
+    const res = await put(redId, { bodyLevel: 5, acidityLevel: 4, sweetnessLevel: 1 });
     expect(res.status).toBe(200);
-    expect(res.body.aiProfile).toMatchObject({ bodyLevel: 5, tanninLevel: 4, acidityLevel: 4, sweetnessLevel: 1, tannin: 'medium' });
+    expect(res.body.aiProfile).toMatchObject({ bodyLevel: 5, acidityLevel: 4, sweetnessLevel: 1, tannin: 'high' });
 
     const after = await stored(redId);
     expect(after).toMatchObject({
       body: 'full', bodyLevel: 5,
-      tannin: 'medium', tanninLevel: 4, // medium+ reads as medium
+      tannin: 'high',
       acidity: 'medium', acidityLevel: 4,
       sweetness: 'dry', sweetnessLevel: 1,
       description: 'Never sent to integrations.',
     });
+    expect(after.tanninLevel ?? null).toBeNull();
     expect(after.source).not.toBe('curator');
     expect(after.verifiedAt ?? null).toBeNull();
     const wine = await WineDefinition.findById(redId).lean();
     expect(wine.profileReviewedAt ?? null).toBeNull();
+  });
+
+  test('a level that changes the word is a correction: the word follows and the profile becomes a curator\'s', async () => {
+    const res = await put(redId, { tanninLevel: 4 });
+    expect(res.status).toBe(200);
+    const after = await stored(redId);
+    expect(after).toMatchObject({ tannin: 'medium', tanninLevel: 4, source: 'curator', bodyLevel: 5, acidityLevel: 4 }); // medium+ reads as medium
+    expect(after.verifiedAt).toBeInstanceOf(Date);
+    const wine = await WineDefinition.findById(redId).lean();
+    expect(wine.profileReviewedAt).toBeInstanceOf(Date);
   });
 
   test('a word that disagrees with its level is refused, and nothing changes', async () => {
@@ -138,13 +150,12 @@ describeWithMongo('a tasting profile\'s structure levels (real MongoDB)', () => 
     expect((await stored(redId)).tanninLevel).toBe(4);
   });
 
-  test('levels alone on a wine with no profile are refused; written with the profile they are a curation', async () => {
-    const refused = await put(whiteId, { acidityLevel: 5 });
-    expect(refused.status).toBe(400);
-    expect(refused.body.error).toMatch(/no tasting profile yet/);
-    expect((await stored(whiteId))?.acidity ?? null).toBeNull();
+  test('a level on a wine with no profile sets its word, which is a curation', async () => {
+    const structure = await put(whiteId, { acidityLevel: 5 });
+    expect(structure.status).toBe(200);
+    expect(await stored(whiteId)).toMatchObject({ source: 'curator', acidity: 'high', acidityLevel: 5 });
 
-    const written = await put(whiteId, { description: 'Crisp, citrus and wet stone.', body: 'light', bodyLevel: 1, acidityLevel: 5, sweetnessLevel: 1 });
+    const written = await put(whiteId, { description: 'Crisp, citrus and wet stone.', body: 'light', bodyLevel: 1, sweetnessLevel: 1 });
     expect(written.status).toBe(200);
     expect(await stored(whiteId)).toMatchObject({
       source: 'curator', body: 'light', bodyLevel: 1, acidity: 'high', acidityLevel: 5, sweetness: 'dry', sweetnessLevel: 1,

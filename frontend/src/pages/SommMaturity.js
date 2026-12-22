@@ -157,7 +157,11 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
   const { t } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
   const { apiFetch } = useAuth();
-  const wine       = profile.wineDefinition;
+  // The tasting profile as the panel last saved it: the panel is taken down
+  // when the row folds, and must come back with what was saved, not with the
+  // profile the queue was loaded with.
+  const [savedAiProfile, setSavedAiProfile] = useState(null);
+  const wine       = savedAiProfile ? { ...profile.wineDefinition, aiProfile: savedAiProfile } : profile.wineDefinition;
   const vintageInt = parseInt(profile.vintage);
   const isNv       = profile.vintage === 'NV';
 
@@ -343,7 +347,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
               researching this wine's drink window is the person best placed to
               catch a wrong profile; without a way to fix it here, the bad
               prose stays on the wine. */}
-          <SommWineProfilePanel wine={wine} />
+          <SommWineProfilePanel wine={wine} onSaved={setSavedAiProfile} />
 
 
           <div className="somm-form-hint-row">

@@ -9,7 +9,7 @@ const { ok, fail, objectId, SOMM_ROLES, requireSomm } = require('../../toolUtil'
 const { logAudit } = require('../../../services/audit');
 const { logAction } = require('../../actionLedger');
 const { WINE_COLOURS, colourTypeConflict } = require('../../../utils/wineColour');
-const { PROFILE_ENUMS, VERDICT_FIELDS, WINE_TYPES, GRAPES_MAX, GRAPE_NAME_MAX, validateProfilePatch, levelsOnlyRefusal, resolveGrapeIdsStrict, applyProfilePatch, snapshotProfile } = require('../../../services/wineProfileOps');
+const { PROFILE_ENUMS, WINE_TYPES, GRAPES_MAX, GRAPE_NAME_MAX, validateProfilePatch, patchIsVerdict, resolveGrapeIdsStrict, applyProfilePatch, snapshotProfile } = require('../../../services/wineProfileOps');
 const { LEVEL_MIN, LEVEL_MAX, LEVEL_AXES, levelField, levelParam, levelsForTools, stepsLine } = require('../../../config/profileLevels');
 
 // One level parameter of an axis: body_level, tannin_level, …
@@ -21,8 +21,8 @@ function profileNote({ profileTouched, verdictTouched, curatorNow }) {
   if (!profileTouched) return 'Type/colour/grape corrections do not claim the tasting profile was verified.';
   if (!verdictTouched) {
     return curatorNow
-      ? 'Levels and the serving trait do not change who verified the profile.'
-      : 'Levels and the serving trait do not verify the profile — the AI enrichment job may still regenerate it, which drops the levels.';
+      ? 'A level that refines the stored word, and the serving trait, do not change who verified the profile.'
+      : 'A level that refines the stored word, and the serving trait, do not verify the profile — the AI enrichment job may still regenerate it, which drops the levels.';
   }
   return curatorNow
     ? 'The AI enrichment job will no longer overwrite this wine.'
@@ -49,9 +49,10 @@ registerTool({
     'body_level, tannin_level, acidity_level and sweetness_level (1 to 5) place the wine more closely than the ' +
     'three words can; give them whenever you write a profile. A level sets its word (tannin_level 4, medium+, reads ' +
     'as tannin "medium"), so send the level alone or with that same word. A wine with no level reads as the step ' +
-    'named like its word (medium 3, off-dry 2, full, high and sweet 5). Levels sent on their own refine a published ' +
-    'profile and leave its provenance alone: they neither verify it nor stop regeneration, and a wine with no ' +
-    'profile, or a withheld one, refuses them. This is SHARED data shown ' +
+    'named like its word (medium 3, off-dry 2, full, high and sweet 5). A level that reads as the word already ' +
+    'stored only places the wine more closely: on its own it neither verifies the profile nor stops regeneration. ' +
+    'A level that changes the word, or sets one where there was none, is a correction like any other and marks ' +
+    'the profile curator-verified. This is SHARED data shown ' +
     'to every owner of the wine — confirm the values with the somm first. Reversible via undo_last.',
   scope: 'write',
   requireRole: SOMM_ROLES,
@@ -131,9 +132,8 @@ registerTool({
     const colourErr = colourTypeConflict(check.clean.type || wine.type, check.clean.colour);
     if (colourErr) return fail('invalid_input', colourErr);
 
-    const levelsErr = levelsOnlyRefusal(wine, check.clean);
-    if (levelsErr) return fail('invalid_input', levelsErr);
-
+    // Asked before the patch is applied: a level is a correction when it changes the stored word.
+    const verdictTouched = patchIsVerdict(wine, check.clean);
     const prev = snapshotProfile(wine);
     applyProfilePatch(wine, check.clean, ctx.user.id);
     try {
@@ -159,13 +159,15 @@ registerTool({
     // Say what actually happened to provenance: a pure-clear on an AI profile
     // deliberately does NOT verify (the wine stays enrichment-eligible), a
     // type/grapes-only write never touches the tasting profile's provenance,
-    // and neither do levels or the serving trait written on their own.
+    // and neither do the serving trait or levels that only refine the stored
+    // words.
+    const recordTouched = Object.keys(check.clean).some((f) => ['type', 'colour', 'grapes'].includes(f));
     const profileTouched = Object.keys(check.clean).some((f) => !['type', 'colour', 'grapes'].includes(f));
-    const verdictTouched = Object.keys(check.clean).some((f) => VERDICT_FIELDS.includes(f));
     const curatorNow = wine.aiProfile?.source === 'curator';
     let outcome = 'record fields corrected';
-    if (profileTouched && !verdictTouched) outcome = 'levels or serving trait changed — provenance unchanged';
-    else if (profileTouched) outcome = curatorNow ? 'now curator-verified' : 'cleared — still eligible for AI enrichment';
+    if (profileTouched && !verdictTouched) {
+      outcome = `${recordTouched ? 'record fields corrected; ' : ''}levels or serving trait changed — provenance unchanged`;
+    } else if (profileTouched) outcome = curatorNow ? 'now curator-verified' : 'cleared — still eligible for AI enrichment';
     // The write path must SAY when it stores something other than what the
     // curator sent (e.g. "Tinta Roriz" stored as Tempranillo) — surfaced in
     // the summary, the record, AND the note so no reading depth misses it.
