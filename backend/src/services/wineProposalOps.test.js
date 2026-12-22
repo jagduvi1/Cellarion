@@ -454,6 +454,62 @@ describe('amending the caller\'s own pending suggestion', () => {
   });
 });
 
+// What the bottle page reads to show the caller their own corrections on the
+// wine, and the wine a curator said their bottle belongs to when one was not
+// applied.
+describe('listMineForWine', () => {
+  const chain = (rows) => {
+    const c = {};
+    for (const m of ['sort', 'limit', 'select', 'populate']) c[m] = jest.fn(() => c);
+    c.lean = jest.fn(async () => rows);
+    return c;
+  };
+  const red = { _id: oid('c'), name: 'Barolo Rosso', producer: 'Pira', type: 'red', pendingIdentity: false, draft: false };
+
+  test('the caller\'s own field corrections on the wine, newest first, ten at most', async () => {
+    const q = chain([]);
+    WineCorrectionProposal.find.mockReturnValue(q);
+
+    expect(await ops.listMineForWine(ME, WINE)).toEqual({ ok: true, proposals: [] });
+
+    expect(WineCorrectionProposal.find).toHaveBeenCalledWith({ proposer: ME, wineDefinition: { $eq: WINE }, kind: 'field_correction' });
+    expect(q.sort).toHaveBeenCalledWith({ createdAt: -1 });
+    expect(q.limit).toHaveBeenCalledWith(10);
+    expect(q.populate).toHaveBeenCalledWith('moveBottleTo', expect.stringContaining('pendingIdentity'));
+  });
+
+  test('a rejected one carries the wine the curator said the bottle belongs to, as moveTo; the stored reference never leaves', async () => {
+    WineCorrectionProposal.find.mockReturnValue(chain([
+      { _id: oid('1'), status: 'rejected', rejectReason: 'This record is the white.', moveBottleTo: red, proposedFields: { type: 'red' } },
+      { _id: oid('2'), status: 'rejected', rejectReason: 'No source.', moveBottleTo: null },
+      { _id: oid('3'), status: 'pending' },
+    ]));
+
+    const { proposals } = await ops.listMineForWine(ME, WINE);
+
+    expect(proposals[0]).toEqual({
+      _id: oid('1'), status: 'rejected', rejectReason: 'This record is the white.', proposedFields: { type: 'red' },
+      moveTo: { _id: oid('c'), name: 'Barolo Rosso', producer: 'Pira', type: 'red' },
+    });
+    expect(proposals.map((p) => p.moveTo)).toEqual([expect.any(Object), null, null]);
+    expect(JSON.stringify(proposals)).not.toContain('moveBottleTo');
+  });
+
+  test('a suggested wine that is gone, or no longer one every member can see, is not shown; nor one on a row that was not rejected', async () => {
+    WineCorrectionProposal.find.mockReturnValue(chain([
+      { _id: oid('1'), status: 'rejected', moveBottleTo: { ...red, pendingIdentity: true } },
+      { _id: oid('2'), status: 'rejected', moveBottleTo: { ...red, draft: true } },
+      { _id: oid('3'), status: 'closed', moveBottleTo: red },
+    ]));
+    expect((await ops.listMineForWine(ME, WINE)).proposals.map((p) => p.moveTo)).toEqual([null, null, null]);
+  });
+
+  test('a wine id that is not one is refused without a query', async () => {
+    expect(await ops.listMineForWine(ME, 'nope')).toMatchObject({ ok: false, code: 'invalid' });
+    expect(WineCorrectionProposal.find).not.toHaveBeenCalled();
+  });
+});
+
 describe('pendingForWine', () => {
   const chain = (doc) => ({ select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(doc) }) });
 

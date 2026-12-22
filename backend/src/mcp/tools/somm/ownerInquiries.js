@@ -30,6 +30,9 @@ const { wineLite } = require('./shared');
 // (the admin REST queue is the only place identities show).
 const INQUIRY_STATUS_FILTERS = ['active', 'open', 'answered', 'resolved', 'closed', 'decided'];
 
+// A suggested wine ("move the bottle to") in the tools' vocabulary, or null.
+const moveTo = (w) => (w && w._id ? { wine_id: w._id, name: w.name, producer: w.producer || null, type: w.type || null } : null);
+
 registerTool({
   name: 'ask_bottle_owner',
   title: 'Sommelier: ask a wine\'s bottle owners about their record',
@@ -41,7 +44,10 @@ registerTool({
     'ACTIVE bottles are asked; when none exist, owners who consumed one are asked instead. Capped at 20 owners. One ' +
     'open inquiry per wine — a second ask conflicts until the first is resolved. Works on pending-identity wines ' +
     'too, and is the RIGHT escalation when the label scan cannot answer the question: the owner has the bottle in ' +
-    'hand and can read the back label ("Mis en bouteille par…") when the front prints no producer. This notifies ' +
+    'hand and can read the back label ("Mis en bouteille par…") when the front prints no producer. When the question ' +
+    'is whether their bottle is ANOTHER registry wine than this record (the red filed under the white, the Riserva ' +
+    'under the normale), pass that wine as move_to_wine_id: the owner then gets a button that moves their bottle ' +
+    'there in one step, and list_owner_inquiries shows who moved. The owner makes the move, never you. This notifies ' +
     'real people: confirm the wording with the somm first. NOT reversible via undo_last (notifications cannot be ' +
     'unsent). Read the answers later with list_owner_inquiries.',
   scope: 'write',
@@ -51,6 +57,8 @@ registerTool({
     wine_id: objectId.describe('From list_maturity_queue, search_registry or get_wine'),
     question: z.string().min(QUESTION_MIN).max(QUESTION_MAX)
       .describe(`The question the owners read VERBATIM (${QUESTION_MIN}–${QUESTION_MAX} chars, plain text) — e.g. "Could you check the label: is the producer written as ‘E. Pira e Figli’ or just ‘Pira’?"`),
+    move_to_wine_id: objectId.optional()
+      .describe('The registry wine their bottle may belong to instead (from search_registry). The owner\'s card offers to move the bottle there; the question must still say when to do so. Not a pending-identity wine or a draft.'),
   },
   handler: async (args, ctx) => {
     const denied = requireSomm(ctx);
@@ -63,6 +71,7 @@ registerTool({
       userId: ctx.user.id,
       via: 'mcp',
       question: args.question,
+      moveToWineId: args.move_to_wine_id,
       req: ctx.req,
     });
     if (!result.ok) {
@@ -83,6 +92,7 @@ registerTool({
         status: 'open',
         recipients_notified: result.recipientCount,
         asked_consumed_owners: result.fallbackUsed,
+        move_to: moveTo(result.moveTo),
         expires_at: result.inquiry.expiresAt,
         note: `Owners are told in-app and, where their settings allow, by email; they answer in the app, and answers appear in list_owner_inquiries. The inquiry expires after ${ANSWER_WINDOW_DAYS} days. Not undoable — the notifications are already out.`,
       }
@@ -98,8 +108,10 @@ registerTool({
     'given — this is how a curator reads the replies. Answered first, then open, then decided. Pass wine_id to ' +
     'check one wine, status to narrow ("active" = open+answered is the default; "decided" = resolved+closed). ' +
     'Recipients are anonymised ("owner 1", "owner 2") — identities are never exposed here; judge the answers on ' +
-    'content. Once the record is fixed, close the loop with resolve_owner_inquiry — it replies to the owners who ' +
-    'answered. (Applying an IDENTITY field is still an admin step: propose_wine_correction.)',
+    'content. move_to is the wine suggested with the question, reply_move_to the one suggested with the reply; a ' +
+    'recipient with moved_at has moved a bottle there (moved_count), which settles the question for that owner ' +
+    'without an answer. Once the record is fixed, close the loop with resolve_owner_inquiry — it replies to the ' +
+    'owners who answered. (Applying an IDENTITY field is still an admin step: propose_wine_correction.)',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -132,6 +144,8 @@ registerTool({
     const { rows, total, pendingCount, answeredCount } = await queryInquiryPage(filter, { limit, offset });
     await WineOwnerInquiry.populate(rows, [
       { path: 'wineDefinition', select: 'name producer type appellation', populate: ['country', 'region'] },
+      { path: 'moveTo', select: 'name producer type' },
+      { path: 'replyMoveTo', select: 'name producer type' },
     ]);
 
     const data = rows.map((i) => ({
@@ -149,9 +163,13 @@ registerTool({
         responded: !!r.response,
         response: r.response || null,
         responded_at: r.respondedAt || null,
+        moved_at: r.movedAt || null,
       })),
       response_count: (i.recipients || []).filter((r) => r.response).length,
+      moved_count: (i.recipients || []).filter((r) => r.movedAt).length,
       recipient_count: (i.recipients || []).length,
+      move_to: moveTo(i.moveTo),
+      reply_move_to: moveTo(i.replyMoveTo),
       resolution_note: i.resolutionNote || null,
       resolved_at: i.resolvedAt || null,
     }));
@@ -159,7 +177,7 @@ registerTool({
     return ok(
       `${answeredCount} inquiry(ies) with answers waiting, ${pendingCount} active in total (showing ${data.length} of ${total} ${status})`,
       data,
-      { page: { limit, offset, total }, ...writtenByOthers('wine', 'question', 'recipients.response', 'resolution_note') }
+      { page: { limit, offset, total }, ...writtenByOthers('wine', 'question', 'recipients.response', 'resolution_note', 'move_to', 'reply_move_to') }
     );
   },
 });
@@ -173,7 +191,10 @@ registerTool({
     'people who walked to their shelf and read the label for you — write it to them: what they told you, what it ' +
     'changed in the record, thanks. Fix the record FIRST (set_wine_profile / fix_pending_wine, or file a ' +
     'propose_wine_correction), then close. Omitting owner_reply still sends a plain thank-you — worse, but never ' +
-    'silence, which is what an unanswered helper remembers. Owners who never answered are not notified. This ' +
+    'silence, which is what an unanswered helper remembers. When the answers show their bottle is ANOTHER registry ' +
+    'wine than this record, pass it as move_to_wine_id (it needs an owner_reply, which says why): the reply then ' +
+    'carries a button that moves the bottle there in one step. A wine named with the question is not carried over ' +
+    'to the reply: name it again if the reply asks for the move. Owners who never answered are not notified. This ' +
     'notifies real people and is NOT reversible via undo_last (notifications cannot be unsent): confirm the ' +
     'wording with the somm first.',
   scope: 'write',
@@ -185,6 +206,8 @@ registerTool({
       .describe(`Curator record — what was done with the answers (${NOTE_MIN}–${NOTE_MAX} chars). NOT shown to owners.`),
     owner_reply: z.string().max(OWNER_REPLY_MAX).optional()
       .describe(`What the answering owners read, verbatim (plain text, max ${OWNER_REPLY_MAX} chars).`),
+    move_to_wine_id: objectId.optional()
+      .describe('The registry wine the reply says their bottle belongs to (from search_registry); needs owner_reply. Not a pending-identity wine or a draft.'),
   },
   handler: async (args, ctx) => {
     const denied = requireSomm(ctx);
@@ -195,6 +218,7 @@ registerTool({
       userId: ctx.user.id,
       note: args.note,
       ownerReply: args.owner_reply,
+      moveToWineId: args.move_to_wine_id,
       via: 'mcp',
       req: ctx.req,
     });
@@ -216,6 +240,7 @@ registerTool({
         status: inquiry.status,
         owners_notified: notified,
         reply_sent: replySent,
+        move_to: moveTo(result.moveTo),
         acknowledgement_only: notified > 0 && !replySent,
         note: notified > 0
           ? 'The owners who answered have been notified in-app and can read this on their bottle page for 30 days. Not undoable — the notifications are already out.'
@@ -225,7 +250,7 @@ registerTool({
     await logAction(ctx, {
       tool: 'resolve_owner_inquiry',
       action: 'somm_owner_inquiry_resolve',
-      detail: { inquiryId: String(inquiry._id), notified, replied: !!replySent },
+      detail: { inquiryId: String(inquiry._id), notified, replied: !!replySent, ...(result.moveTo ? { moveToWineId: String(result.moveTo._id) } : {}) },
       result: envelope,
     });
     return ok(envelope.summary, envelope.data);

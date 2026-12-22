@@ -22,7 +22,11 @@
  *                        (+ existingSpelling) | 'renameAll' | 'proposed' } —
  *                        and answers 409 code 'producer_spelling_split' with
  *                        the registry's spellings until it has one.
- *   POST /:id/reject   — reason required (5–2000), stored on the row.
+ *   POST /:id/reject   — reason required (5–2000), stored on the row. For a
+ *                        field correction, `moveToWineId` (optional) names the
+ *                        wine the submitter's bottle belongs to instead: their
+ *                        notification says so and their bottle page offers the
+ *                        move (services/moveTarget.js).
  *
  * The decisions themselves (approveProposal, rejectProposal) are in
  * services/wineProposalDecisionOps.js; the handlers here call them.
@@ -110,6 +114,8 @@ router.get('/', async (req, res) => {
           { path: 'sweetnessStyle.term', select: 'name' },
         ],
       },
+      // The wine a rejection told the submitter their bottle belongs to.
+      { path: 'moveBottleTo', select: 'name producer' },
       { path: 'mergeTargetId', select: 'name producer appellation type' },
     ]);
 
@@ -207,6 +213,9 @@ router.get('/', async (req, res) => {
           at: a.at, fields: a.fields || [], reason: a.reason, evidenceUrl: a.evidenceUrl || null,
         })),
         rejectReason: p.rejectReason || null,
+        moveBottleTo: p.moveBottleTo && p.moveBottleTo._id
+          ? { _id: p.moveBottleTo._id, name: p.moveBottleTo.name, producer: p.moveBottleTo.producer || null }
+          : null,
         appliedNote: p.appliedNote || null,
         decidedAt: p.decidedAt || null,
         createdAt: p.createdAt,
@@ -240,7 +249,7 @@ router.post('/:id/reject', async (req, res) => {
     if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
     const parsed = parseRejectReason(req.body?.reason);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
-    const { status, body } = await rejectProposal(new mongoose.Types.ObjectId(req.params.id), parsed.reason, req);
+    const { status, body } = await rejectProposal(new mongoose.Types.ObjectId(req.params.id), parsed.reason, req, { moveToWineId: req.body?.moveToWineId });
     res.status(status).json(body);
   } catch (err) {
     console.error('Reject wine proposal error:', err);

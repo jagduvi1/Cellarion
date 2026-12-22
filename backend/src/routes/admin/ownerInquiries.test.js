@@ -117,6 +117,29 @@ describe('POST /api/admin/wines/:id/owner-inquiry (create)', () => {
     expect(res.status).toBe(201);
   });
 
+  test('a wine to move the bottle to goes to the shared service as sent, and the answer names it', async () => {
+    createOwnerInquiry.mockResolvedValue({
+      ok: true,
+      inquiry: { _id: I1, status: 'open', question: QUESTION, expiresAt: new Date('2026-10-10') },
+      wine: { _id: W1, name: 'Barolo', producer: 'Pira' },
+      moveTo: { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' },
+      recipientCount: 1,
+      fallbackUsed: false,
+    });
+
+    const res = await ask(W1, { question: QUESTION, moveToWineId: oid('9') }, 'somm');
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).inquiry.moveTo).toEqual({ _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+    expect(createOwnerInquiry.mock.calls[0][0]).toMatchObject({ wineId: W1, moveToWineId: oid('9') });
+
+    // None sent: none invented, and the answer says null.
+    created();
+    const plain = await ask(W1, { question: QUESTION }, 'somm');
+    expect(createOwnerInquiry.mock.calls[1][0].moveToWineId).toBeUndefined();
+    expect((await plain.json()).inquiry.moveTo).toBeNull();
+  });
+
   test('plain users are 403ed before the service runs; no token is 401', async () => {
     const res = await ask(W1, { question: QUESTION }, 'user');
     expect(res.status).toBe(403);
@@ -188,6 +211,28 @@ describe('GET /api/admin/owner-inquiries (list)', () => {
     expect(queryInquiryPage.mock.calls[0][0]).toEqual({ status: { $in: ['open', 'answered'] } });
   });
 
+  test('each row names the wines suggested with the question and with the reply, and which owners moved a bottle', async () => {
+    const riserva = { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
+    queryInquiryPage.mockResolvedValue({
+      rows: [{
+        ...ROW,
+        moveTo: riserva,
+        replyMoveTo: null,
+        recipients: [{ ...ROW.recipients[0], movedAt: '2026-08-03T00:00:00.000Z' }, ROW.recipients[1]],
+      }],
+      total: 1, pendingCount: 1, answeredCount: 1,
+    });
+
+    const row = (await (await list('?status=active')).json()).inquiries[0];
+
+    expect(row.moveTo).toEqual({ _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
+    expect(row.replyMoveTo).toBeNull();
+    expect(row.recipients.map((r) => r.movedAt)).toEqual(['2026-08-03T00:00:00.000Z', null]);
+    expect(row.movedCount).toBe(1);
+    const paths = WineOwnerInquiry.populate.mock.calls[0][1].map((p) => p.path);
+    expect(paths).toEqual(expect.arrayContaining(['moveTo', 'replyMoveTo']));
+  });
+
   test('status filters come from the static arrays; junk input means no filter', async () => {
     queryInquiryPage.mockResolvedValue({ rows: [], total: 0, pendingCount: 0, answeredCount: 0 });
 
@@ -229,6 +274,19 @@ describe('POST /api/admin/owner-inquiries/:id/resolve', () => {
     expect(args.ownerReply).toBe('Thank you — the back label settled it.');
     expect(args.userId).toBe(ADMIN_ID);
     expect(args.via).toBe('rest');
+  });
+
+  test('a wine named with the reply goes to the shared service, and the answer names it', async () => {
+    resolveOwnerInquiry.mockResolvedValue({
+      ok: true, inquiry: { _id: I1, status: 'resolved' }, notified: 1, replySent: 'It is the Riserva.',
+      moveTo: { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' },
+    });
+
+    const res = await resolve(I1, { note: 'Owner read the label: Riserva.', ownerReply: 'It is the Riserva.', moveToWineId: oid('9') });
+
+    expect(res.status).toBe(200);
+    expect(resolveOwnerInquiry.mock.calls[0][0]).toMatchObject({ ownerReply: 'It is the Riserva.', moveToWineId: oid('9') });
+    expect((await res.json()).moveTo).toEqual({ _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
   });
 
   test('an omitted owner reply is not invented by the route', async () => {

@@ -1,0 +1,104 @@
+/**
+ * "Move to": the wine a curator names as where a member's bottle belongs.
+ *
+ * It rides on a curator's question and on its reply (models/WineOwnerInquiry
+ * `moveTo` / `replyMoveTo`) and on a field correction that was not applied
+ * (models/WineCorrectionProposal `moveBottleTo`). The member's bottle page
+ * then offers "Change wine" with that wine already chosen, and over MCP the
+ * member's assistant reads it as `move_to` and calls change_bottle_wine. The
+ * member always makes the move: nothing here touches a bottle.
+ *
+ * One rule for which wine may be named, one shape for what a member is shown,
+ * and what a wine merge or delete does with the three references.
+ */
+const WineOwnerInquiry = require('../models/WineOwnerInquiry');
+const WineCorrectionProposal = require('../models/WineCorrectionProposal');
+const { findVisibleWine } = require('./wineVisibility');
+const { isValidId } = require('../utils/validation');
+
+// What a populate of a move target loads: the fields the wine picker shows
+// for a chosen wine, and the two flags moveTargetView decides on.
+const MOVE_TARGET_SELECT = 'name producer type pendingIdentity draft';
+
+/**
+ * Checks the wine a curator names as the place for bottles filed under
+ * `fromWineId`. Callers: createOwnerInquiry and resolveOwnerInquiry
+ * (services/ownerInquiryOps, REST and MCP) and rejectProposal
+ * (services/wineProposalDecisionOps, REST). Nothing named (undefined, null or
+ * '') is fine and gives `wine: null`. Returns { ok: true, wine } with the
+ * wine's _id, name, producer and type, or { ok: false, code, message }.
+ */
+async function findMoveTarget(fromWineId, toWineId) {
+  if (toWineId === undefined || toWineId === null || toWineId === '') return { ok: true, wine: null };
+  if (typeof toWineId !== 'string' || !isValidId(toWineId)) {
+    return { ok: false, code: 'invalid_input', message: 'The wine to move the bottle to must be a 24-hex wine id.' };
+  }
+  if (String(fromWineId) === toWineId) {
+    return { ok: false, code: 'invalid_input', message: 'The wine to move the bottle to is this wine itself: name the other wine.' };
+  }
+  // No viewer: only a wine EVERY member can see may be named. A wine still
+  // waiting for its identity, or somebody's private draft, is one the owner
+  // could not move a bottle to.
+  const wine = await findVisibleWine(toWineId, { noDrafts: true, select: 'name producer type', lean: true });
+  if (!wine) {
+    return { ok: false, code: 'not_found', message: 'No registry wine with that id to move the bottle to. A wine waiting for its identity, or a private draft, cannot be named.' };
+  }
+  return { ok: true, wine };
+}
+
+/**
+ * A populated move target as a member is shown it ({ _id, name, producer,
+ * type }), or null when none was named, the wine is gone, or it is no longer
+ * a wine every member can see. Used by the recipient view of an inquiry
+ * (ownerInquiryOps.recipientRow) and the member's own corrections
+ * (wineProposalOps.listMineForWine).
+ */
+function moveTargetView(wine) {
+  // A bare id (a reference nobody populated) is not a wine to show.
+  if (!wine || !wine._id || typeof wine.name !== 'string' || wine.pendingIdentity === true || wine.draft === true) return null;
+  return { _id: wine._id, name: wine.name, producer: wine.producer || null, type: wine.type || null };
+}
+
+/** "Producer — Name" of a move target, for a notification or a summary. */
+const moveTargetLabel = (wine) => [wine?.producer, wine?.name].filter(Boolean).join(' — ');
+
+/**
+ * Wine merge: a move target that named the merged-away wine names the kept
+ * one; a row whose own wine is now the kept wine has nothing left to suggest
+ * and loses its target. Called after the inquiries followed the merge, by
+ * performWineMerge (services/wineMergeOps) and the golden-record merge
+ * (routes/admin/wines.js).
+ */
+async function moveTargetsFollowMerge(sourceId, targetId) {
+  await Promise.all([
+    WineOwnerInquiry.updateMany({ moveTo: sourceId }, { $set: { moveTo: targetId } }),
+    WineOwnerInquiry.updateMany({ replyMoveTo: sourceId }, { $set: { replyMoveTo: targetId } }),
+    WineCorrectionProposal.updateMany({ moveBottleTo: sourceId }, { $set: { moveBottleTo: targetId } }),
+  ]);
+  await Promise.all([
+    WineOwnerInquiry.updateMany({ wineDefinition: targetId, moveTo: targetId }, { $set: { moveTo: null } }),
+    WineOwnerInquiry.updateMany({ wineDefinition: targetId, replyMoveTo: targetId }, { $set: { replyMoveTo: null } }),
+    WineCorrectionProposal.updateMany({ wineDefinition: targetId, moveBottleTo: targetId }, { $set: { moveBottleTo: null } }),
+  ]);
+}
+
+/**
+ * Wine delete: no row goes on suggesting a wine that is gone. Called by the
+ * admin wine delete (routes/admin/wines.js).
+ */
+async function moveTargetsForgetWine(wineId) {
+  await Promise.all([
+    WineOwnerInquiry.updateMany({ moveTo: wineId }, { $set: { moveTo: null } }),
+    WineOwnerInquiry.updateMany({ replyMoveTo: wineId }, { $set: { replyMoveTo: null } }),
+    WineCorrectionProposal.updateMany({ moveBottleTo: wineId }, { $set: { moveBottleTo: null } }),
+  ]);
+}
+
+module.exports = {
+  MOVE_TARGET_SELECT,
+  findMoveTarget,
+  moveTargetView,
+  moveTargetLabel,
+  moveTargetsFollowMerge,
+  moveTargetsForgetWine,
+};

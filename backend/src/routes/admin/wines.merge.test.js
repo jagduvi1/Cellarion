@@ -48,6 +48,8 @@ jest.mock('../../models/Country', () => mockModel('findById'));
 jest.mock('../../services/dataVersion', () => ({ bumpDataVersion: jest.fn() }));
 jest.mock('../../services/wineCorrectionNotify', () => ({ closePendingForWine: jest.fn() }));
 jest.mock('../../services/ownerInquiryOps', () => ({ repointInquiriesForWineMerge: jest.fn(), closeInquiriesForWineDelete: jest.fn() }));
+// "Move your bottle to this wine" suggestions follow the wine they name.
+jest.mock('../../services/moveTarget', () => ({ moveTargetsFollowMerge: jest.fn(), moveTargetsForgetWine: jest.fn() }));
 jest.mock('../../services/vectorStore', () => ({}));
 jest.mock('../../services/imageProcessor', () => ({ unlinkImageFiles: jest.fn() }));
 jest.mock('../../services/embeddingJob', () => ({ embedSinglePair: jest.fn(), reembedActiveVintages: jest.fn() }));
@@ -97,11 +99,12 @@ const {
 const { bumpDataVersion } = require('../../services/dataVersion');
 const { closePendingForWine } = require('../../services/wineCorrectionNotify');
 const { repointInquiriesForWineMerge, closeInquiriesForWineDelete } = require('../../services/ownerInquiryOps');
+const { moveTargetsFollowMerge, moveTargetsForgetWine } = require('../../services/moveTarget');
 const { unlinkImageFiles } = require('../../services/imageProcessor');
 const { embedSinglePair } = require('../../services/embeddingJob');
 const searchService = require('../../services/search');
 const { logAudit } = require('../../services/audit');
-const SERVICES = { bumpDataVersion, closePendingForWine, repointInquiriesForWineMerge, closeInquiriesForWineDelete, unlinkImageFiles, embedSinglePair, removeWine: searchService.removeWine, indexWine: searchService.indexWine, logAudit };
+const SERVICES = { bumpDataVersion, closePendingForWine, repointInquiriesForWineMerge, closeInquiriesForWineDelete, moveTargetsFollowMerge, moveTargetsForgetWine, unlinkImageFiles, embedSinglePair, removeWine: searchService.removeWine, indexWine: searchService.indexWine, logAudit };
 
 const adminWinesRouter = require('./wines');
 const { performWineMerge, reassignWineRefs } = require('../../services/wineMergeOps');
@@ -377,6 +380,10 @@ describe('performWineMerge', () => {
     expect(calls.indexOf('closePendingForWine')).toBeGreaterThan(deleted);
     expect(repointInquiriesForWineMerge).toHaveBeenCalledWith(S, K, 'Ch. Keeper — Grand Vin', REQ);
     expect(calls.indexOf('repointInquiriesForWineMerge')).toBeGreaterThan(calls.indexOf('closePendingForWine'));
+    // A suggestion that named the source names the keeper, once the inquiries
+    // themselves have followed the merge.
+    expect(moveTargetsFollowMerge).toHaveBeenCalledWith(S, K);
+    expect(calls.indexOf('moveTargetsFollowMerge')).toBeGreaterThan(calls.indexOf('repointInquiriesForWineMerge'));
 
     // Then every active vintage of the keeper is re-embedded.
     expect(Bottle.distinct).toHaveBeenCalledWith('vintage', { wineDefinition: K, status: 'active' });
@@ -503,6 +510,7 @@ describe('POST /api/admin/wines/merge', () => {
     expect(plain(closePendingForWine.mock.calls.map((c) => [c[0], c[2].linkWineId]))).toEqual([[S, K], [S2, K]]);
     for (const c of closePendingForWine.mock.calls) expect(c[1]).toContain(`merged into "${label}"`);
     expect(plain(repointInquiriesForWineMerge.mock.calls.map((c) => [c[0], c[1], c[2]]))).toEqual([[S, K, label], [S2, K, label]]);
+    expect(plain(moveTargetsFollowMerge.mock.calls)).toEqual([[S, K], [S2, K]]);
 
     const firstDelete = Math.min(calls.indexOf(`deleteOne:${S}`), calls.indexOf(`deleteOne:${S2}`));
     for (const write of [...REASSIGN_WRITES, 'closePendingForWine', 'repointInquiriesForWineMerge']) {
@@ -599,6 +607,8 @@ describe('DELETE /api/admin/wines/:id', () => {
     expect(WineNotDuplicate.deleteMany).toHaveBeenCalledWith({ $or: [{ wineA: S }, { wineB: S }] });
     expect(closePendingForWine).toHaveBeenCalledWith(S, 'Closed automatically: the wine was deleted before review.', { wine: docs[S], actorId: ADMIN_ID });
     expect(closeInquiriesForWineDelete).toHaveBeenCalledWith(S, expect.anything());
+    // Nothing goes on suggesting the deleted wine as where a bottle belongs.
+    expect(moveTargetsForgetWine).toHaveBeenCalledWith(S);
 
     // Orphan photos: files first (the doc holds the only reference), then the docs.
     expect(BottleImage.find).toHaveBeenCalledWith({ wineDefinition: S, bottle: null });

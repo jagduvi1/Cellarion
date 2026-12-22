@@ -34,6 +34,11 @@ const serialize = (i) => ({
   answered_at: i.respondedAt,
   // Set once a curator resolved the inquiry with a reply written to owners.
   curator_reply: i.curatorReply,
+  // The registry wine the curator thinks the bottle may belong to instead
+  // (with the question, or with the reply once there is one), and when the
+  // user moved a bottle there.
+  move_to: i.moveTo ? { wine_id: i.moveTo._id, name: i.moveTo.name, producer: i.moveTo.producer || null } : null,
+  moved_at: i.movedAt,
   resolved_at: i.resolvedAt,
   asked_at: i.createdAt,
   expires_at: i.expiresAt,
@@ -48,7 +53,10 @@ registerTool({
     'this the DOC or the DOCG bottling?"). Unanswered questions first, then answered ones (with the curator\'s reply ' +
     'once they resolved it). Call when list_notifications shows an owner_inquiry notification, when get_bottle ' +
     'returns open_curator_question, or when the user asks whether anyone needs something from them. Pass wine_id ' +
-    'to check one wine. Answer with answer_curator_question. Other owners of the same wine are never shown here.',
+    'to check one wine. Answer with answer_curator_question. move_to on a row is the registry wine the curator ' +
+    'thinks the bottle may be instead: tell the user, and if THEY say their bottle is that wine, move it with ' +
+    'change_bottle_wine (bottle_id, wine_id = move_to.wine_id) — never on the curator\'s word alone; moved_at says ' +
+    'it was done. Other owners of the same wine are never shown here.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {

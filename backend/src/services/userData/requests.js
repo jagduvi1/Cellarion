@@ -11,6 +11,14 @@ const WineReport = require('../../models/WineReport');
 const WineRequest = require('../../models/WineRequest');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
+// An exported inquiry names its wine and the wines a curator suggested the
+// bottle belongs to (with the question, with the reply).
+const INQUIRY_WINES = [
+  { path: 'wineDefinition', select: 'name producer' },
+  { path: 'moveTo', select: 'name producer' },
+  { path: 'replyMoveTo', select: 'name producer' },
+];
+
 module.exports = [
   // ── Requests & reports ──────────────────────────────────────────────────
   {
@@ -53,7 +61,8 @@ module.exports = [
       // being merged away or renamed.
       wineCorrectionProposals: markTrunc(ctx, 'wineCorrectionProposals',
         await WineCorrectionProposal.find({ proposer: ctx.userId })
-          .select('kind currentSnapshot proposedFields reason evidenceUrl amendments status rejectReason appliedNote createdAt decidedAt')
+          .select('kind currentSnapshot proposedFields reason evidenceUrl amendments status rejectReason appliedNote createdAt decidedAt moveBottleTo')
+          .populate('moveBottleTo', 'name producer')
           .limit(EXPORT_MAX).lean())
         .map(p => ({
           kind: p.kind,
@@ -75,6 +84,8 @@ module.exports = [
           // The outcome, as the sibling queues export it (what a curator wrote
           // about the submission, and what an approval actually applied).
           rejectReason: p.rejectReason || null,
+          // The wine a curator said their bottle belongs to, with a rejection.
+          suggestedWine: [p.moveBottleTo?.producer, p.moveBottleTo?.name].filter(Boolean).join(' — ') || null,
           appliedNote: p.appliedNote || null,
           createdAt: p.createdAt,
           decidedAt: p.decidedAt || null,
@@ -112,17 +123,18 @@ module.exports = [
         WineOwnerInquiry.find({ 'recipients.user': ctx.userId })
           // ownerReply is correspondence SENT TO them — theirs to export.
           // resolutionNote is not: it is the curator's private record.
-          .select('question status recipients ownerReply createdAt resolvedAt')
-          .populate('wineDefinition', 'name producer')
+          .select('question status recipients ownerReply moveTo replyMoveTo createdAt resolvedAt')
+          .populate(INQUIRY_WINES)
           .limit(EXPORT_MAX).lean(),
         WineOwnerInquiry.find({ askedBy: ctx.userId })
-          .select('question status resolutionNote ownerReply createdAt resolvedAt')
-          .populate('wineDefinition', 'name producer')
+          .select('question status resolutionNote ownerReply moveTo replyMoveTo createdAt resolvedAt')
+          .populate(INQUIRY_WINES)
           .limit(EXPORT_MAX).lean(),
       ]);
       markTrunc(ctx, 'ownerInquiriesReceived', received);
       markTrunc(ctx, 'ownerInquiriesAsked', asked);
-      const label = (i) => [i.wineDefinition?.producer, i.wineDefinition?.name].filter(Boolean).join(' — ') || null;
+      const wineName = (w) => [w?.producer, w?.name].filter(Boolean).join(' — ') || null;
+      const label = (i) => wineName(i.wineDefinition);
       return {
         ownerInquiries: {
           received: received.map((i) => {
@@ -141,6 +153,11 @@ module.exports = [
               emailedAt: mine?.emailedAt || null,
               // Only reaches them if they answered — same rule as the card.
               curatorReply: (mine?.response && i.ownerReply) || null,
+              // The wine the curator suggested their bottle belongs to: the
+              // reply's once resolved (only for those who answered), else the
+              // question's. And when they moved a bottle there.
+              suggestedWine: i.status === 'resolved' ? ((mine?.response && wineName(i.replyMoveTo)) || null) : wineName(i.moveTo),
+              movedAt: mine?.movedAt || null,
               createdAt: i.createdAt,
               resolvedAt: i.resolvedAt || null,
             };
@@ -151,6 +168,8 @@ module.exports = [
             status: i.status,
             resolutionNote: i.resolutionNote || null,
             ownerReply: i.ownerReply || null,
+            suggestedWine: wineName(i.moveTo),
+            replySuggestedWine: wineName(i.replyMoveTo),
             createdAt: i.createdAt,
             resolvedAt: i.resolvedAt || null,
           })),

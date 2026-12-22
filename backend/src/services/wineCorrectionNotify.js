@@ -23,6 +23,7 @@
  */
 const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { createNotification } = require('./notifications');
+const { moveTargetLabel } = require('./moveTarget');
 
 // What a submitter calls each correctable field.
 const FIELD_WORDS = {
@@ -66,8 +67,13 @@ async function decisionLink(proposal, wine, approved) {
  * @param {*} deciderId       who decided (null for lifecycle closure)
  * @param {boolean} approved
  * @param {string} [reason]   shown under a "not applied" message
+ * @param {object} [opts]
+ * @param {object} [opts.moveTo]  { producer, name } of the wine the curator
+ *                            says the submitter's bottle belongs to (stored on
+ *                            the proposal as moveBottleTo): the message names
+ *                            it, and their bottle page offers the move
  */
-function notifyProposer(proposal, wine, deciderId, approved, reason) {
+function notifyProposer(proposal, wine, deciderId, approved, reason, { moveTo = null } = {}) {
   if (!proposal || proposal.kind !== 'field_correction' || !proposal.via || !proposal.proposer) return;
   if (deciderId && String(proposal.proposer) === String(deciderId)) return;
   const pf = plain(proposal.proposedFields);
@@ -76,9 +82,11 @@ function notifyProposer(proposal, wine, deciderId, approved, reason) {
     .map((f) => FIELD_WORDS[f]);
   const what = fields.length ? ` (${fields.join(', ')})` : '';
   const label = wine ? ([wine.producer, wine.name].filter(Boolean).join(' — ') || 'a wine') : 'a wine';
+  const moveLabel = !approved && moveTo ? moveTargetLabel(moveTo) : '';
   const message = approved
     ? `Your suggested fix for ${label}${what} is now live in the registry. Thank you for improving it.`
-    : `Your suggested fix for ${label}${what} was not applied.${reason ? `\n\n${reason}` : ''}`;
+    : `Your suggested fix for ${label}${what} was not applied.${reason ? `\n\n${reason}` : ''}`
+      + (moveLabel ? `\n\nThe curators think your bottle is ${moveLabel}. Open your bottle to move it there in one step.` : '');
   decisionLink(proposal, wine, approved)
     .then((link) => createNotification(
       proposal.proposer,

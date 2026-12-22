@@ -21,7 +21,7 @@ const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
 const { normalizeCurrency, parseCurrency } = require('../config/currencies');
 const { normalizeBarcode } = require('../utils/barcode');
 const { parseExpectedArrival } = require('../utils/onOrder');
-const { logAudit } = require('./audit');
+const { logAudit, logger } = require('./audit');
 const { learnBarcodeSoon } = require('./barcodeRegistry');
 const Rack = require('../models/Rack');
 const { getMaxPosition, slotPlace, RACK_PLACE_FIELDS } = require('../utils/rackGeometry');
@@ -1330,6 +1330,13 @@ async function changeBottleWine(bottle, wineDoc, req) {
   logAudit(req, 'bottle.change_wine',
     { type: 'bottle', id: bottle._id, cellarId: bottle.cellar },
     { fromWineId: fromId, fromWine: fromName, toWineId: String(wineDoc._id), toWine: [wineDoc.producer, wineDoc.name].filter(Boolean).join(' — '), vintage: bottle.vintage });
+
+  // A curator's question or reply may have suggested this very move: the
+  // inquiry then records that this owner made it. Never fails the change.
+  if (fromId && bottle.user) {
+    require('./ownerInquiryOps').noteBottleMoved({ ownerId: bottle.user, fromWineId: fromId, toWineId: wineDoc._id })
+      .catch((err) => logger.warn({ err: err.message, bottleId: String(bottle._id) }, 'Could not record a suggested move on its owner inquiry'));
+  }
 
   // A barcode on the bottle is now evidence for the new wine.
   if (bottle.barcode) learnBarcodeSoon(bottle.barcode, { via: 'change_wine' });

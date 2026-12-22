@@ -42,6 +42,7 @@ const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { originFrom } = require('../utils/contributionOrigin');
 
 const { findVisibleWine } = require('./wineVisibility');
+const { MOVE_TARGET_SELECT, moveTargetView } = require('./moveTarget');
 const { stripHtml } = require('../utils/sanitize');
 const { identitySnapshot } = require('../utils/proposalSnapshot');
 const { isValidId } = require('../utils/validation');
@@ -448,7 +449,9 @@ async function pendingForViewer(userId, wineId, roles = []) {
 
 /**
  * The caller's own proposals on one wine (pending + decided), newest first —
- * what lets the bottle page show "suggestion pending" / the outcome.
+ * what lets the bottle page show "suggestion pending" / the outcome. A
+ * rejected one carries `moveTo`: the wine the curator said their bottle
+ * belongs to ({ _id, name, producer, type }), or null (services/moveTarget).
  */
 async function listMineForWine(userId, wineId) {
   if (!isValidId(String(wineId))) return fail('invalid', 'Invalid wine id');
@@ -459,9 +462,13 @@ async function listMineForWine(userId, wineId) {
   })
     .sort({ createdAt: -1 })
     .limit(10)
-    .select('proposedFields status reason rejectReason appliedNote amendments createdAt decidedAt')
+    .select('proposedFields status reason rejectReason appliedNote amendments createdAt decidedAt moveBottleTo')
+    .populate('moveBottleTo', MOVE_TARGET_SELECT)
     .lean();
-  return { ok: true, proposals };
+  return {
+    ok: true,
+    proposals: proposals.map(({ moveBottleTo, ...p }) => ({ ...p, moveTo: p.status === 'rejected' ? moveTargetView(moveBottleTo) : null })),
+  };
 }
 
 module.exports = {

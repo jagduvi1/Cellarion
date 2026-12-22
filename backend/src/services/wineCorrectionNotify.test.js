@@ -51,6 +51,23 @@ describe('notifyProposer', () => {
     );
   });
 
+  test('not applied with a wine the bottle belongs to: the message names it after the reason, and says where the move is', async () => {
+    liveBottleLink.mockResolvedValue('/cellars/c1/bottles/b1');
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo Bianco' }, ADMIN, false, 'This record is the white.',
+      { moveTo: { _id: KEEPER, producer: 'Pira', name: 'Barolo Rosso' } });
+    await flush();
+    const [, , , message, link] = createNotification.mock.calls[0];
+    expect(message).toBe('Your suggested fix for Pira — Barolo Bianco (producer, grapes) was not applied.\n\nThis record is the white.\n\nThe curators think your bottle is Pira — Barolo Rosso. Open your bottle to move it there in one step.');
+    // The bottle page is where the move is offered.
+    expect(link).toBe('/cellars/c1/bottles/b1');
+  });
+
+  test('an applied fix never names a wine to move to', async () => {
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, true, undefined, { moveTo: { producer: 'Pira', name: 'Barolo Rosso' } });
+    await flush();
+    expect(createNotification.mock.calls[0][3]).not.toMatch(/your bottle is/);
+  });
+
   test('not applied: the reason follows, and a wine that is gone gets no link', async () => {
     notifyProposer(row(), { producer: 'Pira', name: 'Barolo' }, ADMIN, false, 'The estate site still says Pira.');
     await flush();

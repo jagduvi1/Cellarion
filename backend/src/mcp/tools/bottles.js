@@ -299,7 +299,8 @@ registerTool({
     'photos.label_scans lists the frames the user scanned to identify the wine. The URLs are for people; to SEE ' +
     'a photo yourself (read a label, check an ABV), pass its image_id to get_photo. open_curator_question, when ' +
     'present, is a question a curator asked this user about the wine\'s record that they have not answered yet — ' +
-    'the bottle is in their hand, so relay it and answer with answer_curator_question. ' +
+    'the bottle is in their hand, so relay it and answer with answer_curator_question; its move_to, when present, ' +
+    'is the registry wine the curator thinks this bottle may be instead (change_bottle_wine moves it, once the user agrees). ' +
     'Call when the user asks about a specific bottle you already have a bottle_id for.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -364,6 +365,8 @@ async function buildBottleDetail(userId, bottleId) {
           asked_at: q.createdAt,
           expires_at: q.expiresAt,
           answer_with: 'answer_curator_question',
+          // The registry wine the curator thinks this bottle may be instead.
+          ...(q.moveTo ? { move_to: { wine_id: q.moveTo._id, name: q.moveTo.name, producer: q.moveTo.producer || null } } : {}),
         };
       }
     } catch (err) {

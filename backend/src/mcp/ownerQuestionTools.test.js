@@ -126,14 +126,38 @@ describe('list_curator_questions', () => {
     // list shows are not part of it, and are not even looked up.
     expect(Object.keys(body.data[0]).sort()).toEqual([
       'answered', 'answered_at', 'asked_at', 'bottle_id', 'curator_reply', 'expires_at',
-      'inquiry_id', 'my_answer', 'question', 'resolved_at', 'status', 'wine',
+      'inquiry_id', 'move_to', 'moved_at', 'my_answer', 'question', 'resolved_at', 'status', 'wine',
     ]);
+    expect(body.data[0]).toMatchObject({ move_to: null, moved_at: null });
     expect(Cellar.find).not.toHaveBeenCalled();
     expect(Bottle.find).not.toHaveBeenCalled();
     expect(Bottle.aggregate).not.toHaveBeenCalled();
     expect(WineOwnerInquiry.find.mock.calls[0][0]['recipients.user']).toBe(ME);
     // The one-shot warning rides only while something is waiting.
     expect(body.warnings[0]).toMatch(/answered ONCE/);
+  });
+
+  // The assistant can make the move the web card offers: the wine to pass to
+  // change_bottle_wine is on the row, and never moved on the curator's word.
+  test('move_to is the registry wine the curator suggests the bottle is, with the question and with the reply', async () => {
+    const riserva = { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
+    const cannubi = { _id: oid('8'), name: 'Barolo Cannubi', producer: 'Pira', type: 'red' };
+    WineOwnerInquiry.find.mockReturnValue(findChain([
+      row({ moveTo: riserva, recipients: [{ user: ME, bottle: oid('5'), response: null, movedAt: new Date('2026-08-03T00:00:00Z') }] }),
+      row({
+        _id: oid('f'), status: 'resolved', ownerReply: 'It is the Cannubi.', resolvedAt: new Date('2026-08-10'),
+        moveTo: riserva, replyMoveTo: cannubi,
+        recipients: [{ user: ME, bottle: oid('7'), response: 'Says Cannubi' }],
+      }),
+    ]));
+
+    const body = parse(await tool('list_curator_questions').handler({}, CTX));
+
+    expect(body.data[0]).toMatchObject({ move_to: { wine_id: oid('9'), name: 'Barolo Riserva', producer: 'Pira' }, moved_at: '2026-08-03T00:00:00.000Z' });
+    expect(body.data[1].move_to).toEqual({ wine_id: oid('8'), name: 'Barolo Cannubi', producer: 'Pira' });
+    const description = tool('list_curator_questions').description;
+    expect(description).toMatch(/change_bottle_wine/);
+    expect(description).toMatch(/never on the curator's word alone/);
   });
 
   test('a question another owner answered reads open to a user who has not answered; their own answer reads answered', async () => {
