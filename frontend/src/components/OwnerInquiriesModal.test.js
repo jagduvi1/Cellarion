@@ -13,6 +13,15 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => ({ t }) };
 });
 
+// The registry search has its own tests; here one click picks a wine.
+vi.mock('./WineSearchPicker', () => ({
+  default: ({ selected, onSelect }) => (
+    <button type="button" onClick={() => onSelect(selected ? null : { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira', type: 'red' })}>
+      {selected ? `picked ${selected.name}` : 'pick a wine'}
+    </button>
+  ),
+}));
+
 const { adminGetOwnerInquiries, adminResolveOwnerInquiry } = await import('../api/admin');
 const OwnerInquiriesModal = (await import('./OwnerInquiriesModal')).default;
 
@@ -90,7 +99,7 @@ test('resolve interlock: needs a note, disables while POSTing, drops the row and
   expect(await screen.findByText('admin.wines.ownerInquiries.resolving')).toBeDisabled();
   // An untouched reply field posts as empty — the server then sends the plain
   // thank-you rather than the curator note, which owners must never see.
-  expect(adminResolveOwnerInquiry).toHaveBeenCalledWith(expect.any(Function), 'i1', 'Producer corrected per the owner answer.', '');
+  expect(adminResolveOwnerInquiry).toHaveBeenCalledWith(expect.any(Function), 'i1', 'Producer corrected per the owner answer.', '', null);
 
   release();
   await waitFor(() => expect(onChanged).toHaveBeenCalled());
@@ -115,7 +124,67 @@ test('the owner reply is sent as its own field, separate from the curator note',
     'i1',
     'Curator record: applied, no further action.',
     'Thank you — your back label settled it.',
+    null,
   ));
+});
+
+// "Your bottle is another wine than this record" is what many answers settle.
+// The reply can name that wine; the owner's card then offers the move.
+test('a wine picked with the reply is sent with it; without reply words it is not sent at all', async () => {
+  adminResolveOwnerInquiry.mockResolvedValue(ok({ status: 'resolved', notified: 1 }));
+  renderModal();
+
+  fireEvent.click(await screen.findByText('admin.wines.ownerInquiries.resolve'));
+  fireEvent.change(screen.getByPlaceholderText('admin.wines.ownerInquiries.resolvePlaceholder'), { target: { value: 'Owner read the label: Riserva.' } });
+  fireEvent.click(screen.getByText('pick a wine'));
+  expect(screen.getByText('picked Barolo Riserva')).toBeInTheDocument();
+
+  // No reply typed: the server would refuse a wine without one, so none goes.
+  fireEvent.click(screen.getByText('admin.wines.ownerInquiries.resolveConfirm'));
+  await waitFor(() => expect(adminResolveOwnerInquiry).toHaveBeenCalledWith(expect.any(Function), 'i1', 'Owner read the label: Riserva.', '', null));
+});
+
+test('with reply words the picked wine goes along as the wine to move the bottle to', async () => {
+  adminResolveOwnerInquiry.mockResolvedValue(ok({ status: 'resolved', notified: 1 }));
+  renderModal();
+
+  fireEvent.click(await screen.findByText('admin.wines.ownerInquiries.resolve'));
+  fireEvent.change(screen.getByPlaceholderText('admin.wines.ownerInquiries.resolvePlaceholder'), { target: { value: 'Owner read the label: Riserva.' } });
+  fireEvent.change(screen.getByPlaceholderText('admin.wines.ownerInquiries.ownerReplyPlaceholder'), { target: { value: 'Then your bottle is the Riserva.' } });
+  fireEvent.click(screen.getByText('pick a wine'));
+  fireEvent.click(screen.getByText('admin.wines.ownerInquiries.resolveConfirm'));
+
+  await waitFor(() => expect(adminResolveOwnerInquiry).toHaveBeenCalledWith(
+    expect.any(Function), 'i1', 'Owner read the label: Riserva.', 'Then your bottle is the Riserva.', 'w9',
+  ));
+});
+
+test('a row names the wine suggested with the question and with the reply, and which owner moved a bottle', async () => {
+  adminGetOwnerInquiries.mockResolvedValue(ok({
+    ...PAYLOAD,
+    inquiries: [{
+      ...ROW,
+      moveTo: { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira' },
+      replyMoveTo: null,
+      recipients: [ROW.recipients[0], { ...ROW.recipients[1], movedAt: '2026-08-03T00:00:00.000Z' }],
+    }],
+  }));
+  renderModal();
+
+  expect(await screen.findByText('admin.wines.ownerInquiries.movesTo:{"wine":"Pira — Barolo Riserva"}')).toBeInTheDocument();
+  expect(screen.queryByText(/replyMovesTo/)).toBeNull();
+  // Only the owner who moved is marked.
+  expect(screen.getAllByText(/admin\.wines\.ownerInquiries\.movedBottle/)).toHaveLength(1);
+});
+
+test('the wine picker is offered with the reply only: nobody answered, nobody to tell', async () => {
+  adminGetOwnerInquiries.mockResolvedValue(ok({
+    ...PAYLOAD,
+    inquiries: [{ ...ROW, status: 'open', responseCount: 0, recipients: [{ ...ROW.recipients[1] }] }],
+  }));
+  renderModal();
+  fireEvent.click(await screen.findByText('admin.wines.ownerInquiries.resolve'));
+  expect(screen.queryByText('pick a wine')).toBeNull();
 });
 
 test('no reply field when nobody answered — there is no one to reply to', async () => {

@@ -21,7 +21,7 @@ import { getMyOwnerInquiries, respondToOwnerInquiry } from '../../api/ownerInqui
  * them. Replies are transient by design: the server stops returning them 30
  * days after resolution.
  */
-function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = null, headingLevel = 2, onAnswered = null, onChangeWine = null }) {
+function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = null, headingLevel = 2, onAnswered = null, onChangeWine = null, onMoveTo = null }) {
   const { t } = useTranslation();
   // `inquiry` given (the question page, the list): show THAT
   // question, not whichever one the wine has, and skip the lookup. `intro`
@@ -31,7 +31,9 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
   // `onChangeWine` (a bottle page whose bottle the viewer may move) puts
   // "Change wine" under the question and under the reply: many questions are
   // about a bottle filed under another wine, and the action itself sits in
-  // the page's overflow menu.
+  // the page's overflow menu. When the curator named that wine
+  // (`inquiry.moveTo`), `onMoveTo(wine)` opens "Change wine" with it chosen:
+  // one tap, then the member confirms.
   const [inquiry, setInquiry] = useState(given);
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
@@ -123,6 +125,40 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
     </p>
   ) : null;
 
+  // The wine the curator thinks the bottle may be, named with the message
+  // shown (the question, or the reply). On a bottle page whose bottle the
+  // viewer may move it comes with the move; elsewhere the card names the wine
+  // and says where the move is made, or that it has been made.
+  const target = inquiry.moveTo || null;
+  const targetLabel = target ? [target.producer, target.name].filter(Boolean).join(' — ') : '';
+  const moveStyle = { margin: '0.6rem 0 0', fontSize: '0.85rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' };
+  let moveLine = null;
+  if (target && onMoveTo) {
+    moveLine = (
+      <p style={moveStyle}>
+        <span>{t('bottleDetail.ownerInquiry.suggestedWine', 'The curators think this bottle may be:')} <strong>{targetLabel}</strong></span>
+        <button type="button" className="btn btn-primary btn-small" onClick={() => onMoveTo(target)}>
+          {t('bottleDetail.ownerInquiry.moveTo', 'Move the bottle to this wine…')}
+        </button>
+      </p>
+    );
+  } else if (target && inquiry.movedAt) {
+    moveLine = (
+      <p style={moveStyle} role="status">
+        {t('bottleDetail.ownerInquiry.moved', 'You moved your bottle to {{wine}}. Thank you.', { wine: targetLabel })}
+      </p>
+    );
+  } else if (target) {
+    moveLine = (
+      <p style={moveStyle}>
+        <span>{t('bottleDetail.ownerInquiry.suggestedWineElsewhere', 'The curators think your bottle may be:')} <strong>{targetLabel}</strong></span>
+        <span>{t('bottleDetail.ownerInquiry.moveFromBottle', 'Open the bottle to move it there.')}</span>
+      </p>
+    );
+  }
+  // The named wine replaces the general "another wine?" line: it is the answer to it.
+  const wineLine = moveLine || changeWineLine;
+
   if (isReply) {
     return (
       <div className="card oi-card" style={{ padding: '1rem 1.25rem', borderLeft: '3px solid var(--color-primary, #7c2d3a)' }}>
@@ -143,7 +179,7 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
         <blockquote style={{ ...quoteStyle, margin: 0, borderLeft: '2px solid var(--color-primary, #7c2d3a)' }}>
           {inquiry.curatorReply}
         </blockquote>
-        {changeWineLine}
+        {wineLine}
         {listLink}
       </div>
     );
@@ -192,7 +228,7 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
           </div>
         </form>
       )}
-      {changeWineLine}
+      {wineLine}
       {listLink}
     </div>
   );

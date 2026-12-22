@@ -250,3 +250,70 @@ describe('"Change wine" under the question', () => {
     expect(screen.queryByRole('button', { name: 'Change wine…' })).not.toBeInTheDocument();
   });
 });
+
+// Most questions come down to "your bottle is another wine than this record".
+// When the curator named that wine, the card offers the move with it chosen:
+// one tap, where the general line made the member search for it.
+describe('the wine the curator named', () => {
+  const RISERVA = { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
+  const withTarget = (over = {}) => getMyOwnerInquiries.mockResolvedValue(ok({ inquiries: [{ ...INQUIRY, moveTo: RISERVA, movedAt: null, ...over }] }));
+  const onBottle = (props) => render(<MemoryRouter><OwnerInquiryCard apiFetch={vi.fn()} wineId={WINE_ID} {...props} /></MemoryRouter>);
+
+  test('on a bottle the viewer may move: the wine is named, and one tap hands it over', async () => {
+    withTarget();
+    const onMoveTo = vi.fn();
+    const onChangeWine = vi.fn();
+    onBottle({ onMoveTo, onChangeWine });
+    await screen.findByText('What does the label say the producer is?');
+
+    expect(screen.getByText('Pira — Barolo Riserva')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Move the bottle to this wine…' }));
+    expect(onMoveTo).toHaveBeenCalledWith(RISERVA);
+    // It replaces the general line: the named wine is the answer to it.
+    expect(screen.queryByText('Is this bottle another wine than this page says?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change wine…' })).not.toBeInTheDocument();
+    // Moving is not answering: the form is still there, and nothing was sent.
+    expect(screen.getByRole('button', { name: 'Send answer' })).toBeInTheDocument();
+    expect(respondToOwnerInquiry).not.toHaveBeenCalled();
+  });
+
+  test('under the curator\'s reply the move is offered with the wine the reply named', async () => {
+    getMyOwnerInquiries.mockResolvedValue(ok({ inquiries: [{ ...REPLIED, moveTo: RISERVA }] }));
+    const onMoveTo = vi.fn();
+    onBottle({ onMoveTo });
+    await screen.findByText('A curator replied about this wine');
+    fireEvent.click(screen.getByRole('button', { name: 'Move the bottle to this wine…' }));
+    expect(onMoveTo).toHaveBeenCalledWith(RISERVA);
+  });
+
+  test('where there is no bottle to move (the question page, the list): the wine is named with where the move is made', async () => {
+    withTarget();
+    renderCard();
+    await screen.findByText('What does the label say the producer is?');
+    expect(screen.getByText('Pira — Barolo Riserva')).toBeInTheDocument();
+    expect(screen.getByText('Open the bottle to move it there.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move the bottle to this wine…' })).not.toBeInTheDocument();
+  });
+
+  test('there, once they moved the bottle, the card says so', async () => {
+    withTarget({ movedAt: '2026-12-22T10:00:00.000Z' });
+    renderCard();
+    expect(await screen.findByRole('status')).toHaveTextContent('You moved your bottle to Pira — Barolo Riserva. Thank you.');
+    expect(screen.queryByText('Open the bottle to move it there.')).not.toBeInTheDocument();
+  });
+
+  test('on a bottle page the move stays offered after another of their bottles moved: this bottle has not', async () => {
+    withTarget({ movedAt: '2026-12-22T10:00:00.000Z' });
+    onBottle({ onMoveTo: vi.fn() });
+    await screen.findByText('What does the label say the producer is?');
+    expect(screen.getByRole('button', { name: 'Move the bottle to this wine…' })).toBeInTheDocument();
+  });
+
+  test('no wine named: the card is as it was', async () => {
+    const onMoveTo = vi.fn();
+    onBottle({ onMoveTo, onChangeWine: vi.fn() });
+    await screen.findByText('What does the label say the producer is?');
+    expect(screen.queryByRole('button', { name: 'Move the bottle to this wine…' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change wine…' })).toBeInTheDocument();
+  });
+});

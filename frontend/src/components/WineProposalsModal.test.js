@@ -17,7 +17,16 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => ({ t }) };
 });
 
-const { adminGetWineProposals, adminApproveWineProposal, adminBulkApproveWineProposals, adminSetWineNonWine } = await import('../api/admin');
+// The registry search has its own tests; here one click picks a wine.
+vi.mock('./WineSearchPicker', () => ({
+  default: ({ selected, onSelect }) => (
+    <button type="button" onClick={() => onSelect(selected ? null : { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira', type: 'red' })}>
+      {selected ? `picked ${selected.name}` : 'pick a wine'}
+    </button>
+  ),
+}));
+
+const { adminGetWineProposals, adminApproveWineProposal, adminRejectWineProposal, adminBulkApproveWineProposals, adminSetWineNonWine } = await import('../api/admin');
 const WineProposalsModal = (await import('./WineProposalsModal')).default;
 
 // 2026-09-28: approving producer corrections gave wines a spelling the rest of
@@ -165,4 +174,61 @@ test('a wine already restored shows that, with no button; other decided kinds sh
   expect(await screen.findByText('admin.wines.proposals.restoredWine')).toBeInTheDocument();
   expect(screen.queryByText('admin.wines.proposals.restoreWine')).toBeNull();
   expect(screen.getAllByText('admin.wines.proposals.restoredWine')).toHaveLength(1);
+});
+
+// A member's fix is often not applied because their bottle is another wine
+// than the record. The rejection can name that wine: their bottle page then
+// offers the move in one step.
+describe('rejecting with the wine the bottle belongs to', () => {
+  const rejectWith = async (reason) => {
+    fireEvent.click(await screen.findByText('admin.wines.proposals.reject'));
+    fireEvent.change(screen.getByPlaceholderText('admin.wines.proposals.rejectPlaceholder'), { target: { value: reason } });
+  };
+  beforeEach(() => adminRejectWineProposal.mockResolvedValue(ok({ status: 'rejected' })));
+
+  test('a field correction: the picked wine is sent with the reason', async () => {
+    adminGetWineProposals.mockResolvedValue(ok(payload([row('p1')])));
+    renderModal();
+    await rejectWith('This record is the white; your bottle is the red.');
+    fireEvent.click(screen.getByText('pick a wine'));
+    fireEvent.click(screen.getByText('admin.wines.proposals.rejectConfirm'));
+    await waitFor(() => expect(adminRejectWineProposal).toHaveBeenCalledWith(
+      expect.any(Function), 'p1', 'This record is the white; your bottle is the red.', 'w9',
+    ));
+  });
+
+  test('none picked: the rejection goes without one', async () => {
+    adminGetWineProposals.mockResolvedValue(ok(payload([row('p1')])));
+    renderModal();
+    await rejectWith('No source was given for this.');
+    fireEvent.click(screen.getByText('admin.wines.proposals.rejectConfirm'));
+    await waitFor(() => expect(adminRejectWineProposal).toHaveBeenCalledWith(expect.any(Function), 'p1', 'No source was given for this.', null));
+  });
+
+  test('a wine picked for one row is not sent with the rejection of the next', async () => {
+    adminGetWineProposals.mockResolvedValue(ok(payload([row('p1'), row('p2')])));
+    renderModal();
+    const rejects = await screen.findAllByText('admin.wines.proposals.reject');
+    fireEvent.click(rejects[0]);
+    fireEvent.click(screen.getByText('pick a wine'));
+    fireEvent.click(screen.getByText('common.cancel'));
+    // The second row's form starts with no wine.
+    fireEvent.click(screen.getAllByText('admin.wines.proposals.reject')[1]);
+    expect(screen.getByText('pick a wine')).toBeInTheDocument();
+  });
+
+  test('a merge or a not-wine proposal has no bottle of a submitter to move: no picker', async () => {
+    adminGetWineProposals.mockResolvedValue(ok(payload([{ ...row('p1'), kind: 'merge', diff: undefined, mergeTarget: { _id: 'w2', name: 'Keeper', producer: 'Estate' } }])));
+    renderModal();
+    await rejectWith('Not the same wine.');
+    expect(screen.queryByText('pick a wine')).toBeNull();
+  });
+
+  test('the decided list says which wine a rejection named', async () => {
+    adminGetWineProposals.mockResolvedValue(ok(payload([{
+      ...row('p1'), status: 'rejected', rejectReason: 'This record is the white.', moveBottleTo: { _id: 'w9', name: 'Barolo Rosso', producer: 'Pira' },
+    }])));
+    renderModal();
+    expect(await screen.findByText('admin.wines.proposals.rejectedMoveTo:{"wine":"Pira — Barolo Rosso"}')).toBeInTheDocument();
+  });
 });

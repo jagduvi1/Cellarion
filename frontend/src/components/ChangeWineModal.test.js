@@ -11,7 +11,7 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch: api }) }
 // button that picks one wine.
 vi.mock('./WineSearchPicker', () => ({
   default: ({ selected, onSelect }) => (selected
-    ? <span>picked {selected.name}</span>
+    ? <span>picked {selected.name} <button type="button" onClick={() => onSelect(null)}>clear</button></span>
     : <button type="button" onClick={() => onSelect({ _id: 'w-red', name: 'Châteauneuf-du-Pape', producer: 'Domaine du Vieux Lazaret' })}>pick</button>),
 }));
 
@@ -57,4 +57,50 @@ test('a refusal is shown and nothing is reported as changed', async () => {
 test('says what to do when the right wine is not in the list', () => {
   render(<ChangeWineModal bottleId="b1" onClose={() => {}} onChanged={() => {}} />);
   expect(screen.getByText('changeWine.notListed')).toBeInTheDocument();
+});
+
+// Opened from a curator's message that names the wine: nothing to search for.
+describe('opened with the wine a curator named', () => {
+  const SUGGESTED = { _id: 'w-riserva', name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
+
+  test('the wine is already chosen, said to be the curators\' suggestion, and one confirm moves the bottle there', async () => {
+    const onChanged = vi.fn();
+    render(<ChangeWineModal bottleId="b1" currentLabel="Pira — Barolo" initialWine={SUGGESTED} onClose={() => {}} onChanged={onChanged} />);
+
+    expect(screen.getByText(/picked Barolo Riserva/)).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('changeWine.suggested');
+    // No list is being searched, so its "not in the list" way out waits.
+    expect(screen.queryByText('changeWine.notListed')).not.toBeInTheDocument();
+    // Nothing moves until the member confirms.
+    expect(api).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('changeWine.confirm'));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ wine: SUGGESTED })));
+    expect(JSON.parse(api.mock.calls[0][1].body)).toEqual({ wineDefinitionId: 'w-riserva' });
+  });
+
+  test('the member can clear it and pick another: the suggestion line goes with it', () => {
+    render(<ChangeWineModal bottleId="b1" initialWine={SUGGESTED} onClose={() => {}} onChanged={() => {}} />);
+    fireEvent.click(screen.getByText('clear'));
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.getByText('changeWine.notListed')).toBeInTheDocument();
+    expect(screen.getByText('changeWine.confirm')).toBeDisabled();
+    fireEvent.click(screen.getByText('pick'));
+    // Their own pick is not the curators' suggestion.
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.getByText('changeWine.confirm')).not.toBeDisabled();
+  });
+
+  test('the lot choice is still theirs to make', async () => {
+    api = vi.fn(async () => ok({ bottle: {}, alsoMoved: 1 }));
+    render(<ChangeWineModal bottleId="b1" lotCount={1} initialWine={SUGGESTED} onClose={() => {}} onChanged={() => {}} />);
+    fireEvent.click(screen.getByLabelText(/changeWine.alsoLot:1/));
+    fireEvent.click(screen.getByText('changeWine.confirm'));
+    await waitFor(() => expect(api).toHaveBeenCalled());
+    expect(JSON.parse(api.mock.calls[0][1].body)).toEqual({ wineDefinitionId: 'w-riserva', applyToLot: true });
+  });
+
+  test('opened the ordinary way there is no suggestion', () => {
+    render(<ChangeWineModal bottleId="b1" onClose={() => {}} onChanged={() => {}} />);
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
 });

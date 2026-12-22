@@ -29,6 +29,7 @@ import EditForm from '../components/bottle/EditForm';
 import ViewDetails from '../components/bottle/ViewDetails';
 import BottleJourney from '../components/BottleJourney';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
+import DeclinedFixCard from '../components/bottle/DeclinedFixCard';
 import PersonalDataCard from '../components/bottle/PersonalDataCard';
 import LotHistory from '../components/bottle/LotHistory';
 import TastingProfileCard from '../components/bottle/TastingProfileCard';
@@ -132,6 +133,12 @@ function BottleDetail() {
   const [consumeOpen, setConsumeOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [changeWineOpen, setChangeWineOpen] = useState(false);
+  // The wine "Change wine" opens with: the one a curator named (a question,
+  // a reply, a fix that was not applied), or none.
+  const [changeWineTo, setChangeWineTo] = useState(null);
+  // The viewer's own suggested fixes for this wine, as the wine record
+  // section read them, with the wine they are about.
+  const [myProposals, setMyProposals] = useState({ wineId: null, rows: [] });
   const [bdMoreOpen, setBdMoreOpen] = useState(false); // ⋮ overflow (Move, Added by mistake)
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [arriveBusy, setArriveBusy] = useState(false);
@@ -395,6 +402,10 @@ function BottleDetail() {
   // "Change wine" from where a member meets the need for it (the fix form, a
   // curator's question), not only from the overflow menu.
   const openChangeWine = canEdit ? () => setChangeWineOpen(true) : null;
+  // One tap from a curator's message that names the wine: the dialog opens
+  // with it chosen and the member confirms there.
+  const openMoveTo = canEdit ? (target) => { setChangeWineTo(target); setChangeWineOpen(true); } : null;
+  const closeChangeWine = () => { setChangeWineOpen(false); setChangeWineTo(null); };
   // Active (or on-order) bottles move between cellars the user owns or edits:
   // the same rights as editing the bottle (the server's rackOps.MOVE_MIN_ROLE).
   const canMove = canEdit;
@@ -737,7 +748,10 @@ function BottleDetail() {
           and the shop-window must not dead-end into a 403. ── */}
       {/* Keyed by the wine: after "change wine" the question, the typed
           answer and its "sent" belong to the wine before. */}
-      {wine?._id && !user?.isDemo && <OwnerInquiryCard key={wine._id} apiFetch={apiFetch} wineId={wine._id} onChangeWine={openChangeWine} />}
+      {wine?._id && !user?.isDemo && <OwnerInquiryCard key={wine._id} apiFetch={apiFetch} wineId={wine._id} onChangeWine={openChangeWine} onMoveTo={openMoveTo} />}
+      {/* A fix of theirs that was not applied because the bottle is another
+          wine: the reason, and the move with that wine chosen. */}
+      {wine?._id && myProposals.wineId === wine._id && <DeclinedFixCard proposals={myProposals.rows} onMoveTo={openMoveTo} />}
 
       {/* ── Consumption details (history bottles only) ── */}
       {isConsumed && (
@@ -797,6 +811,8 @@ function BottleDetail() {
           onDraftChanged={(notice) => { setDraftNotice(typeof notice === 'string' ? notice : null); fetchBottle(); }}
           onWineChanged={fetchBottle}
           onChangeWine={openChangeWine}
+          // Kept as it is when the same list for the same wine comes again.
+          onProposalsLoaded={(rows) => setMyProposals((had) => (had.rows === rows && had.wineId === (wine?._id || null) ? had : { wineId: wine?._id || null, rows }))}
           onBottleChange={(patch) => setBottle(prev => ({ ...prev, ...patch }))}
           draftNotice={draftNotice}
         />
@@ -995,9 +1011,10 @@ function BottleDetail() {
             bottleId={bottle._id}
             currentLabel={[displayProducer, displayName].filter(Boolean).join(' — ')}
             lotCount={lotSiblingIds.length}
-            onClose={() => setChangeWineOpen(false)}
+            initialWine={changeWineTo}
+            onClose={closeChangeWine}
             onChanged={({ alsoMoved }) => {
-              setChangeWineOpen(false);
+              closeChangeWine();
               setAddMoreMsg(alsoMoved > 0
                 ? t('changeWine.doneMany', { count: alsoMoved + 1 })
                 : t('changeWine.done'));
