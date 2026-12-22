@@ -734,7 +734,7 @@ describe('owner side', () => {
     const cannubi = { _id: oid('8'), name: 'Barolo Cannubi', producer: 'Pira', type: 'red' };
 
     test('moveTo is the wine named with the message the recipient reads: the question\'s while it is open', async () => {
-      const chain = findChain([row({ moveTo: riserva, replyMoveTo: null, recipients: [{ user: ME, bottle: oid('5'), response: null, movedAt: new Date('2026-08-03') }] })]);
+      const chain = findChain([row({ moveTo: riserva, replyMoveTo: null, recipients: [{ user: ME, bottle: oid('5'), response: null, movedAt: new Date('2026-08-03'), movedTo: OTHER_WINE }] })]);
       WineOwnerInquiry.find.mockReturnValue(chain);
 
       const out = await listInquiriesForRecipient(ME);
@@ -754,6 +754,25 @@ describe('owner side', () => {
 
       WineOwnerInquiry.find.mockReturnValue(findChain([resolved({ moveTo: riserva, replyMoveTo: null })]));
       expect((await listInquiriesForRecipient(ME))[0].moveTo).toBeNull();
+    });
+
+    // The stamp says which wine the bottle went to. A move to the question's
+    // wine must not read as a move to another wine the reply named.
+    test('movedAt shows only beside the wine the bottle went to', async () => {
+      const moved = { user: ME, bottle: oid('5'), response: 'It says Cannubi.', movedAt: new Date('2026-08-03'), movedTo: OTHER_WINE };
+      const answered = (over) => row({ status: 'answered', recipients: [moved], moveTo: riserva, ...over });
+
+      WineOwnerInquiry.find.mockReturnValue(findChain([answered()]));
+      expect((await listInquiriesForRecipient(ME))[0]).toMatchObject({ moveTo: { name: 'Barolo Riserva' }, movedAt: new Date('2026-08-03') });
+
+      // The curator replies naming the Cannubi: the bottle is on the Riserva.
+      const replied = answered({ status: 'resolved', ownerReply: 'Then it is the Cannubi.', resolvedAt: new Date('2026-08-10'), replyMoveTo: cannubi });
+      WineOwnerInquiry.find.mockReturnValue(findChain([replied]));
+      expect((await listInquiriesForRecipient(ME))[0]).toMatchObject({ moveTo: { name: 'Barolo Cannubi' }, movedAt: null });
+
+      // A stamp whose wine is gone (a deleted wine) is shown beside none.
+      WineOwnerInquiry.find.mockReturnValue(findChain([answered({ recipients: [{ ...moved, movedTo: null }] })]));
+      expect((await listInquiriesForRecipient(ME))[0].movedAt).toBeNull();
     });
 
     test('a suggested wine that is gone, or no longer one every member can see, is not shown', async () => {
@@ -1067,29 +1086,43 @@ describe('owner side', () => {
   describe('noteBottleMoved', () => {
     const NOW = new Date('2026-08-05T10:00:00Z');
 
-    test('stamps the owner on inquiries about the old wine that suggest the new one, with the question or with the reply', async () => {
+    test('stamps the owner, with the wine, on inquiries about the old wine that suggest the new one, with the question or with the reply', async () => {
       await noteBottleMoved({ ownerId: ME, fromWineId: WINE, toWineId: OTHER_WINE, now: NOW });
 
       const [stampFilter, stamp] = WineOwnerInquiry.updateMany.mock.calls[0];
       expect(stampFilter).toEqual({
         wineDefinition: WINE,
         $or: [{ moveTo: OTHER_WINE }, { replyMoveTo: OTHER_WINE }],
-        recipients: { $elemMatch: { user: ME, movedAt: null } },
+        recipients: { $elemMatch: { user: ME } },
       });
-      // Positional: only this owner's entry.
-      expect(stamp).toEqual({ $set: { 'recipients.$.movedAt': NOW } });
+      // Positional: only this owner's entry. The day and the wine together.
+      expect(stamp).toEqual({ $set: { 'recipients.$.movedAt': NOW, 'recipients.$.movedTo': OTHER_WINE } });
     });
 
-    test('a bottle that goes back clears the stamp of the inquiry that suggested the move', async () => {
+    // The question named one wine and the reply another: a bottle that went
+    // to the first and now goes on to the second is at the suggested wine.
+    test('a bottle going on from the wine an entry names to another wine the inquiry suggests moves the stamp along', async () => {
+      const THIRD = oid('7');
+      await noteBottleMoved({ ownerId: ME, fromWineId: OTHER_WINE, toWineId: THIRD, now: NOW });
+
+      const [onwardFilter, onward] = WineOwnerInquiry.updateMany.mock.calls[1];
+      expect(onwardFilter).toEqual({
+        $or: [{ moveTo: THIRD }, { replyMoveTo: THIRD }],
+        recipients: { $elemMatch: { user: ME, movedTo: OTHER_WINE } },
+      });
+      expect(onward).toEqual({ $set: { 'recipients.$.movedAt': NOW, 'recipients.$.movedTo': THIRD } });
+    });
+
+    test('a bottle that comes back from the wine an entry says it went to clears that entry', async () => {
       await noteBottleMoved({ ownerId: ME, fromWineId: OTHER_WINE, toWineId: WINE, now: NOW });
 
-      const [clearFilter, clear] = WineOwnerInquiry.updateMany.mock.calls[1];
+      const [clearFilter, clear] = WineOwnerInquiry.updateMany.mock.calls[2];
+      // By the wine the entry names: whatever the inquiry suggests by now.
       expect(clearFilter).toEqual({
         wineDefinition: WINE,
-        $or: [{ moveTo: OTHER_WINE }, { replyMoveTo: OTHER_WINE }],
-        recipients: { $elemMatch: { user: ME, movedAt: { $ne: null } } },
+        recipients: { $elemMatch: { user: ME, movedTo: OTHER_WINE } },
       });
-      expect(clear).toEqual({ $set: { 'recipients.$.movedAt': null } });
+      expect(clear).toEqual({ $set: { 'recipients.$.movedAt': null, 'recipients.$.movedTo': null } });
     });
 
     test('nothing to go by (a bottle that had no wine, no owner): no write', async () => {

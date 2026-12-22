@@ -328,6 +328,7 @@ describe('WineOwnerInquiry — recipient-entry erasure + asker nulling', () => {
         curatorReply: 'Thank you — the producer is now recorded as E. Pira e Figli.',
         suggestedWine: null,
         movedAt: null,
+        movedToWine: null,
         createdAt: 'c1',
         resolvedAt: 'r0',
       });
@@ -358,7 +359,7 @@ describe('WineOwnerInquiry — recipient-entry erasure + asker nulling', () => {
     const inquiry = (over) => ({ question: 'Q', wineDefinition: { producer: 'Pira', name: 'Barolo' }, createdAt: 'c', ...over });
     const received = chain([
       // Open: the question's wine. They moved the bottle without answering.
-      inquiry({ status: 'open', moveTo: riserva, recipients: [{ user: 'u1', movedAt: 'm1' }] }),
+      inquiry({ status: 'open', moveTo: riserva, recipients: [{ user: 'u1', movedAt: 'm1', movedTo: riserva }, { user: 'u2', movedAt: 'm2', movedTo: cannubi }] }),
       // Resolved and answered: the reply's wine, not the question's.
       inquiry({ status: 'resolved', moveTo: riserva, replyMoveTo: cannubi, ownerReply: 'Thanks', recipients: [{ user: 'u1', response: 'It says Cannubi' }] }),
       // Resolved, never answered: the reply was not sent to them, nor its wine.
@@ -368,14 +369,16 @@ describe('WineOwnerInquiry — recipient-entry erasure + asker nulling', () => {
     const findSpy = jest.spyOn(WineOwnerInquiry, 'find').mockReturnValueOnce(received).mockReturnValueOnce(asked);
     try {
       const frag = await entry.exportFragment({ userId: 'u1', truncated: {} });
-      expect(frag.ownerInquiries.received.map((r) => [r.suggestedWine, r.movedAt])).toEqual([
-        ['Pira — Barolo Riserva', 'm1'],
-        ['Pira — Barolo Cannubi', null],
-        [null, null],
+      expect(frag.ownerInquiries.received.map((r) => [r.suggestedWine, r.movedAt, r.movedToWine])).toEqual([
+        ['Pira — Barolo Riserva', 'm1', 'Pira — Barolo Riserva'],
+        ['Pira — Barolo Cannubi', null, null],
+        [null, null, null],
       ]);
+      // Another owner's move is theirs, not this member's.
+      expect(JSON.stringify(frag.ownerInquiries.received[0])).not.toContain('m2');
       expect(frag.ownerInquiries.asked[0]).toMatchObject({ suggestedWine: 'Pira — Barolo Riserva', replySuggestedWine: 'Pira — Barolo Cannubi' });
       expect(received.select.mock.calls[0][0]).toEqual(expect.stringContaining('replyMoveTo'));
-      expect(received.populate.mock.calls[0][0].map((p) => p.path)).toEqual(['wineDefinition', 'moveTo', 'replyMoveTo']);
+      expect(received.populate.mock.calls[0][0].map((p) => p.path)).toEqual(['wineDefinition', 'moveTo', 'replyMoveTo', 'recipients.movedTo']);
     } finally {
       findSpy.mockRestore();
     }

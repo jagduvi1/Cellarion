@@ -218,7 +218,7 @@ describe('GET /api/admin/owner-inquiries (list)', () => {
         ...ROW,
         moveTo: riserva,
         replyMoveTo: null,
-        recipients: [{ ...ROW.recipients[0], movedAt: '2026-08-03T00:00:00.000Z' }, ROW.recipients[1]],
+        recipients: [{ ...ROW.recipients[0], movedAt: '2026-08-03T00:00:00.000Z', movedTo: riserva }, ROW.recipients[1]],
       }],
       total: 1, pendingCount: 1, answeredCount: 1,
     });
@@ -228,9 +228,11 @@ describe('GET /api/admin/owner-inquiries (list)', () => {
     expect(row.moveTo).toEqual({ _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
     expect(row.replyMoveTo).toBeNull();
     expect(row.recipients.map((r) => r.movedAt)).toEqual(['2026-08-03T00:00:00.000Z', null]);
+    // And to which wine each bottle went.
+    expect(row.recipients.map((r) => r.movedTo && r.movedTo.name)).toEqual(['Barolo Riserva', null]);
     expect(row.movedCount).toBe(1);
     const paths = WineOwnerInquiry.populate.mock.calls[0][1].map((p) => p.path);
-    expect(paths).toEqual(expect.arrayContaining(['moveTo', 'replyMoveTo']));
+    expect(paths).toEqual(expect.arrayContaining(['moveTo', 'replyMoveTo', 'recipients.movedTo']));
   });
 
   test('status filters come from the static arrays; junk input means no filter', async () => {

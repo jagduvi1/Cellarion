@@ -109,8 +109,8 @@ registerTool({
     'check one wine, status to narrow ("active" = open+answered is the default; "decided" = resolved+closed). ' +
     'Recipients are anonymised ("owner 1", "owner 2") — identities are never exposed here; judge the answers on ' +
     'content. move_to is the wine suggested with the question, reply_move_to the one suggested with the reply; a ' +
-    'recipient with moved_at has moved a bottle there (moved_count), which settles the question for that owner ' +
-    'without an answer. Once the record is fixed, close the loop with resolve_owner_inquiry — it replies to the ' +
+    'recipient with moved_at has moved a bottle to moved_to_wine_id (moved_count), which settles the question for ' +
+    'that owner without an answer. Once the record is fixed, close the loop with resolve_owner_inquiry — it replies to the ' +
     'owners who answered. (Applying an IDENTITY field is still an admin step: propose_wine_correction.)',
   scope: 'read',
   requireRole: SOMM_ROLES,
@@ -164,6 +164,8 @@ registerTool({
         response: r.response || null,
         responded_at: r.respondedAt || null,
         moved_at: r.movedAt || null,
+        // The wine that owner's bottle went to: move_to's or reply_move_to's.
+        moved_to_wine_id: r.movedTo || null,
       })),
       response_count: (i.recipients || []).filter((r) => r.response).length,
       moved_count: (i.recipients || []).filter((r) => r.movedAt).length,

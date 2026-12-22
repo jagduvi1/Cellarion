@@ -748,7 +748,7 @@ function BottleDetail() {
           and the shop-window must not dead-end into a 403. ── */}
       {/* Keyed by the wine: after "change wine" the question, the typed
           answer and its "sent" belong to the wine before. */}
-      {wine?._id && !user?.isDemo && <OwnerInquiryCard key={wine._id} apiFetch={apiFetch} wineId={wine._id} onChangeWine={openChangeWine} onMoveTo={openMoveTo} />}
+      {wine?._id && !user?.isDemo && <OwnerInquiryCard key={wine._id} apiFetch={apiFetch} wineId={wine._id} onChangeWine={openChangeWine} onMoveTo={openMoveTo} canOpenBottle={false} />}
       {/* A fix of theirs that was not applied because the bottle is another
           wine: the reason, and the move with that wine chosen. */}
       {wine?._id && myProposals.wineId === wine._id && <DeclinedFixCard proposals={myProposals.rows} onMoveTo={openMoveTo} />}

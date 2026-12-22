@@ -130,7 +130,7 @@ test('the owner reply is sent as its own field, separate from the curator note',
 
 // "Your bottle is another wine than this record" is what many answers settle.
 // The reply can name that wine; the owner's card then offers the move.
-test('a wine picked with the reply is sent with it; without reply words it is not sent at all', async () => {
+test('a wine picked without reply words is never dropped in silence: the curator is told, and nothing is resolved', async () => {
   adminResolveOwnerInquiry.mockResolvedValue(ok({ status: 'resolved', notified: 1 }));
   renderModal();
 
@@ -139,7 +139,14 @@ test('a wine picked with the reply is sent with it; without reply words it is no
   fireEvent.click(screen.getByText('pick a wine'));
   expect(screen.getByText('picked Barolo Riserva')).toBeInTheDocument();
 
-  // No reply typed: the server would refuse a wine without one, so none goes.
+  // The wine goes with the reply, which says why: with none typed the owners
+  // would get neither.
+  fireEvent.click(screen.getByText('admin.wines.ownerInquiries.resolveConfirm'));
+  expect(await screen.findByText('admin.wines.ownerInquiries.replyMoveToNeedsReply')).toBeInTheDocument();
+  expect(adminResolveOwnerInquiry).not.toHaveBeenCalled();
+
+  // Cleared, the same click resolves with the note alone.
+  fireEvent.click(screen.getByText('picked Barolo Riserva'));
   fireEvent.click(screen.getByText('admin.wines.ownerInquiries.resolveConfirm'));
   await waitFor(() => expect(adminResolveOwnerInquiry).toHaveBeenCalledWith(expect.any(Function), 'i1', 'Owner read the label: Riserva.', '', null));
 });
@@ -166,15 +173,16 @@ test('a row names the wine suggested with the question and with the reply, and w
       ...ROW,
       moveTo: { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira' },
       replyMoveTo: null,
-      recipients: [ROW.recipients[0], { ...ROW.recipients[1], movedAt: '2026-08-03T00:00:00.000Z' }],
+      recipients: [ROW.recipients[0], { ...ROW.recipients[1], movedAt: '2026-08-03T00:00:00.000Z', movedTo: { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira' } }],
     }],
   }));
   renderModal();
 
   expect(await screen.findByText('admin.wines.ownerInquiries.movesTo:{"wine":"Pira — Barolo Riserva"}')).toBeInTheDocument();
   expect(screen.queryByText(/replyMovesTo/)).toBeNull();
-  // Only the owner who moved is marked.
+  // Only the owner who moved is marked, with the wine the bottle went to.
   expect(screen.getAllByText(/admin\.wines\.ownerInquiries\.movedBottle/)).toHaveLength(1);
+  expect(screen.getByText(/movedBottleTo:\{"wine":"Pira — Barolo Riserva"\}/)).toBeInTheDocument();
 });
 
 test('the wine picker is offered with the reply only: nobody answered, nobody to tell', async () => {

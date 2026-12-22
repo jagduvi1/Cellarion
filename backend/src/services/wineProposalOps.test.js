@@ -508,6 +508,43 @@ describe('listMineForWine', () => {
     expect(await ops.listMineForWine(ME, 'nope')).toMatchObject({ ok: false, code: 'invalid' });
     expect(WineCorrectionProposal.find).not.toHaveBeenCalled();
   });
+
+  // What MCP get_bottle hands an assistant, on the rule the bottle page's card
+  // applies to the same list (frontend DeclinedFixCard.declinedWithOtherWine).
+  describe('declinedFixWithOtherWine', () => {
+    const NOW = new Date('2026-12-22T12:00:00Z');
+    const declined = (over = {}) => ({
+      _id: oid('1'), status: 'rejected', rejectReason: 'This record is the white.', decidedAt: new Date('2026-12-21T12:00:00Z'), moveBottleTo: red, ...over,
+    });
+    const fixFor = (rows) => { WineCorrectionProposal.find.mockReturnValue(chain(rows)); return ops.declinedFixWithOtherWine(ME, WINE, NOW); };
+
+    test('the newest suggestion, when it was not applied and names a wine', async () => {
+      expect(await fixFor([declined(), declined({ _id: oid('0'), moveBottleTo: null })])).toEqual({
+        proposalId: oid('1'), reason: 'This record is the white.', decidedAt: new Date('2026-12-21T12:00:00Z'),
+        moveTo: { _id: oid('c'), name: 'Barolo Rosso', producer: 'Pira', type: 'red' },
+      });
+    });
+
+    test('a newer suggestion of theirs, waiting or decided, is the live one', async () => {
+      expect(await fixFor([{ _id: oid('2'), status: 'pending' }, declined()])).toBeNull();
+      expect(await fixFor([{ _id: oid('2'), status: 'approved', decidedAt: NOW }, declined()])).toBeNull();
+    });
+
+    test('not one that names no wine, whose wine is hidden by now, or that is older than thirty days', async () => {
+      expect(await fixFor([declined({ moveBottleTo: null })])).toBeNull();
+      expect(await fixFor([declined({ moveBottleTo: { ...red, pendingIdentity: true } })])).toBeNull();
+      expect(await fixFor([declined({ decidedAt: new Date('2026-11-22T11:59:00Z') })])).toBeNull();
+      expect(await fixFor([declined({ decidedAt: new Date('2026-11-22T12:01:00Z') })])).not.toBeNull();
+      expect(await fixFor([declined({ decidedAt: undefined })])).toBeNull();
+      expect(await fixFor([])).toBeNull();
+    });
+
+    test('a wine id that is not one is no fix, and no query', async () => {
+      WineCorrectionProposal.find.mockClear();
+      expect(await ops.declinedFixWithOtherWine(ME, 'nope', NOW)).toBeNull();
+      expect(WineCorrectionProposal.find).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('pendingForWine', () => {

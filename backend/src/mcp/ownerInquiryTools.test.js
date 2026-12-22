@@ -230,8 +230,8 @@ describe('list_owner_inquiries', () => {
     expect(body.summary).toMatch(/1 inquiry\(ies\) with answers waiting/);
     const row = body.data[0];
     expect(row.recipients).toEqual([
-      { label: 'owner 1', notified_at: 'n1', responded: true, response: 'Label says E. Pira e Figli', responded_at: 'r1', moved_at: null },
-      { label: 'owner 2', notified_at: 'n1', responded: false, response: null, responded_at: null, moved_at: null },
+      { label: 'owner 1', notified_at: 'n1', responded: true, response: 'Label says E. Pira e Figli', responded_at: 'r1', moved_at: null, moved_to_wine_id: null },
+      { label: 'owner 2', notified_at: 'n1', responded: false, response: null, responded_at: null, moved_at: null, moved_to_wine_id: null },
     ]);
     expect(row.response_count).toBe(1);
     expect(row.recipient_count).toBe(2);
@@ -260,7 +260,7 @@ describe('list_owner_inquiries', () => {
         moveTo: riserva,
         replyMoveTo: null,
         recipients: [
-          { user: oid('1'), notifiedAt: 'n1', response: null, movedAt: 'm1' },
+          { user: oid('1'), notifiedAt: 'n1', response: null, movedAt: 'm1', movedTo: oid('9') },
           { user: oid('3'), notifiedAt: 'n1', response: null },
         ],
       }],
@@ -272,7 +272,8 @@ describe('list_owner_inquiries', () => {
     const row = body.data[0];
     expect(row.move_to).toEqual({ wine_id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' });
     expect(row.reply_move_to).toBeNull();
-    expect(row.recipients.map((r) => [r.label, r.responded, r.moved_at])).toEqual([['owner 1', false, 'm1'], ['owner 2', false, null]]);
+    // Which wine the bottle went to: the question's here (the reply names none).
+    expect(row.recipients.map((r) => [r.label, r.responded, r.moved_at, r.moved_to_wine_id])).toEqual([['owner 1', false, 'm1', oid('9')], ['owner 2', false, null, null]]);
     expect(row.moved_count).toBe(1);
     // Both suggested wines are loaded with the page.
     expect(WineOwnerInquiry.populate.mock.calls[0][1].map((p) => p.path)).toEqual(['wineDefinition', 'moveTo', 'replyMoveTo']);

@@ -176,9 +176,12 @@ function QuestionItem({ inquiry, apiFetch, headingLevel, onAnswered = null }) {
           intro={intro}
           headingLevel={headingLevel}
           onAnswered={onAnswered ? (answer) => onAnswered(inquiry._id, answer) : null}
+          // The move is made from a bottle of the wine on a shelf: with none,
+          // there is nothing to open for it.
+          canOpenBottle={!!inquiry.cellar}
         />
       ) : (
-        <AnsweredQuestion inquiry={inquiry} justSent={!!inquiry.answeredHere} />
+        <AnsweredQuestion inquiry={inquiry} justSent={!!inquiry.answeredHere} canOpenBottle={!!inquiry.cellar} />
       )}
       {/* The question's own page goes on to a bottle of the wine the member
           can open now; with none on a shelf there is no bottle to open. */}

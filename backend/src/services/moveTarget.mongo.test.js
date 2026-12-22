@@ -100,8 +100,13 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
     expect([waiting.pendingIdentity, draft.pendingIdentity, draft.draft]).toEqual([true, true, true]);
 
     expect(await findMoveTarget(normale._id, String(riserva._id))).toEqual({ ok: true, wine: lite(riserva) });
-    expect(await findMoveTarget(normale._id, String(normale._id))).toMatchObject({ ok: false, code: 'invalid_input' });
-    for (const hidden of [waiting, draft, { _id: oid() }]) {
+    // Its own id, also in upper case: an id is valid either way and loads the same wine.
+    for (const own of [String(normale._id), String(normale._id).toUpperCase()]) {
+      expect(await findMoveTarget(normale._id, own)).toMatchObject({ ok: false, code: 'invalid_input' });
+    }
+    const notWine = await wine('Brut IPA', { nonWine: true });
+    const seeded = await wine('Seeded record', { canary: true });
+    for (const hidden of [waiting, draft, notWine, seeded, { _id: oid() }]) {
       expect(await findMoveTarget(normale._id, String(hidden._id))).toMatchObject({ ok: false, code: 'not_found' });
     }
     // A question that names such a wine asks nobody.
@@ -144,8 +149,9 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
 
     await noteBottleMoved({ ownerId: mover.user, fromWineId: normale._id, toWineId: riserva._id, now: at });
 
-    const stamps = (await storedInquiry(inquiry._id)).recipients.map((r) => [String(r.user), r.movedAt]);
-    expect(stamps.filter(([, movedAt]) => movedAt)).toEqual([[String(mover.user), at]]);
+    const stamps = (await storedInquiry(inquiry._id)).recipients.map((r) => [String(r.user), r.movedAt, r.movedTo && String(r.movedTo)]);
+    expect(stamps.filter(([, movedAt]) => movedAt)).toEqual([[String(mover.user), at, String(riserva._id)]]);
+    expect(stamps.filter(([, , movedTo]) => movedTo)).toHaveLength(1);
     expect((await asRecipient(mover.user, inquiry._id)).movedAt).toEqual(at);
     expect((await asRecipient(owners[0].user, inquiry._id)).movedAt).toBeNull();
 
@@ -154,11 +160,13 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
     await noteBottleMoved({ ownerId: owners[0].user, fromWineId: normale._id, toWineId: elsewhere._id });
     expect((await asRecipient(owners[0].user, inquiry._id)).movedAt).toBeNull();
 
-    // The same call again keeps the first stamp; the bottle going back clears it.
-    await noteBottleMoved({ ownerId: mover.user, fromWineId: normale._id, toWineId: riserva._id, now: new Date('2026-12-23T10:00:00Z') });
-    expect((await asRecipient(mover.user, inquiry._id)).movedAt).toEqual(at);
+    // Another bottle of theirs going the same way: the day of the last one.
+    const later = new Date('2026-12-23T10:00:00Z');
+    await noteBottleMoved({ ownerId: mover.user, fromWineId: normale._id, toWineId: riserva._id, now: later });
+    expect((await asRecipient(mover.user, inquiry._id)).movedAt).toEqual(later);
+    // A bottle coming back clears the entry, the day and the wine.
     await noteBottleMoved({ ownerId: mover.user, fromWineId: riserva._id, toWineId: normale._id });
-    expect((await storedInquiry(inquiry._id)).recipients.every((r) => !r.movedAt)).toBe(true);
+    expect((await storedInquiry(inquiry._id)).recipients.every((r) => !r.movedAt && !r.movedTo)).toBe(true);
   });
 
   test('the reply carries its own wine: an owner who answered sees the reply\'s, and none when the reply names none', async () => {
@@ -167,7 +175,10 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
     const cannubi = await wine('Barolo Cannubi');
     const anna = await owner(normale._id);
     const first = await ask(normale._id, String(riserva._id));
+    // She moves the bottle to the wine the question named, then answers.
+    await noteBottleMoved({ ownerId: anna.user, fromWineId: normale._id, toWineId: riserva._id });
     await respondToOwnerInquiry({ inquiryId: String(first.inquiry._id), userId: String(anna.user), response: 'It says Cannubi.' });
+    expect((await asRecipient(anna.user, first.inquiry._id))).toMatchObject({ status: 'answered', moveTo: lite(riserva), movedAt: expect.any(Date) });
 
     const settled = await resolveOwnerInquiry({
       inquiryId: String(first.inquiry._id), userId: curator, note: NOTE, ownerReply: 'Then your bottle is the Cannubi.', moveToWineId: String(cannubi._id),
@@ -175,10 +186,14 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
     expect(settled).toMatchObject({ ok: true, notified: 1, moveTo: lite(cannubi) });
     const row = await storedInquiry(first.inquiry._id);
     expect([String(row.moveTo), String(row.replyMoveTo)]).toEqual([String(riserva._id), String(cannubi._id)]);
-    expect((await asRecipient(anna.user, first.inquiry._id))).toMatchObject({ status: 'resolved', curatorReply: 'Then your bottle is the Cannubi.', moveTo: lite(cannubi) });
-    // The move the reply asked for is recorded for the owner who makes it.
-    await noteBottleMoved({ ownerId: anna.user, fromWineId: normale._id, toWineId: cannubi._id });
+    // The reply names another wine: her bottle is on the Riserva, so the reply
+    // is not shown as followed, and the curator sees which wine it went to.
+    expect((await asRecipient(anna.user, first.inquiry._id))).toMatchObject({ status: 'resolved', curatorReply: 'Then your bottle is the Cannubi.', moveTo: lite(cannubi), movedAt: null });
+    expect(String((await storedInquiry(first.inquiry._id)).recipients[0].movedTo)).toBe(String(riserva._id));
+    // She moves it on, from the Riserva to the Cannubi: the stamp goes along.
+    await noteBottleMoved({ ownerId: anna.user, fromWineId: riserva._id, toWineId: cannubi._id });
     expect((await asRecipient(anna.user, first.inquiry._id)).movedAt).toBeInstanceOf(Date);
+    expect(String((await storedInquiry(first.inquiry._id)).recipients[0].movedTo)).toBe(String(cannubi._id));
 
     // A reply that says the record is right: the question's wine is not shown under it.
     const second = await wine('Barbaresco');
@@ -218,9 +233,30 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
       reason: 'My label says Riserva.', status: 'rejected', rejectReason: 'Your bottle is the Riserva.', moveBottleTo: twin._id,
     });
 
+    // Another owner already moved a bottle to the twin.
+    const bea = await owner(normale._id);
+    await WineOwnerInquiry.updateOne({ _id: inquiry._id }, { $push: { recipients: { user: bea.user, bottle: bea.bottle } } });
+    await noteBottleMoved({ ownerId: bea.user, fromWineId: normale._id, toWineId: twin._id });
+    // A decided row about another wine, with a reply that names the keeper:
+    // that wine is merged into the keeper further down.
+    const old = await wine('Barolo Riserva (old record)');
+    const decided = await WineOwnerInquiry.create({
+      wineDefinition: old._id, askedBy: curator, question: QUESTION, status: 'resolved', resolvedAt: new Date(), resolutionNote: NOTE,
+      ownerReply: 'It is the Riserva.', replyMoveTo: keeper._id, recipients: [{ user: anna.user, bottle: anna.bottle, response: 'Riserva.' }],
+    });
+
     // The suggested twin is merged into the keeper.
     await moveTargetsFollowMerge(twin._id, keeper._id);
     expect(String((await storedInquiry(inquiry._id)).moveTo)).toBe(String(keeper._id));
+    // Where the other owner's bottle went follows too, and only her entry has one.
+    expect((await storedInquiry(inquiry._id)).recipients.map((r) => r.movedTo && String(r.movedTo))).toEqual([null, String(keeper._id)]);
+    expect((await asRecipient(bea.user, inquiry._id)).movedAt).toBeInstanceOf(Date);
+
+    // The old record is merged into the keeper. The decided row keeps the old
+    // record as its wine, and must not go on telling her to move a bottle the
+    // merge has put there.
+    await moveTargetsFollowMerge(old._id, keeper._id);
+    expect((await storedInquiry(decided._id)).replyMoveTo).toBeNull();
     expect(String((await WineCorrectionProposal.findById(proposal._id).lean()).moveBottleTo)).toBe(String(keeper._id));
     expect((await asRecipient(anna.user, inquiry._id)).moveTo).toEqual(lite(keeper));
 
@@ -243,9 +279,12 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
     await owner(other._id);
     const untouched = await ask(other._id, String(kept._id));
 
+    await noteBottleMoved({ ownerId: anna.user, fromWineId: normale._id, toWineId: riserva._id });
     await moveTargetsForgetWine(riserva._id);
 
     expect((await storedInquiry(inquiry._id)).moveTo).toBeNull();
+    // The day she moved her bottle stays; the wine that is gone is not named.
+    expect((await storedInquiry(inquiry._id)).recipients[0]).toMatchObject({ movedAt: expect.any(Date), movedTo: null });
     expect((await asRecipient(anna.user, inquiry._id)).moveTo).toBeNull();
     expect(String((await storedInquiry(untouched.inquiry._id)).moveTo)).toBe(String(kept._id));
   });
@@ -262,9 +301,11 @@ describeWithMongo('the wine a curator suggests a bottle belongs to (real MongoDB
     const first = await file();
     const refused = await rejectProposal(first._id, 'This record is the white; your bottle is the red.', admin, { moveToWineId: String(red._id) });
     expect(refused).toMatchObject({ status: 200, body: { status: 'rejected', moveBottleTo: { name: 'Barolo Rosso' } } });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    // The notification names the wine and opens the bottle they still have.
-    const [to, , , message, link] = createNotification.mock.calls.at(-1);
+    // The notification is sent after the answer: wait for THIS member's.
+    const sent = () => createNotification.mock.calls.find((call) => String(call[0]) === String(anna.user));
+    for (let i = 0; i < 100 && !sent(); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    // It names the wine and opens the bottle they still have.
+    const [to, , , message, link] = sent();
     expect(String(to)).toBe(String(anna.user));
     expect(message).toContain('The curators think your bottle is Pira — Barolo Rosso.');
     expect(link).toBe(`/cellars/${anna.cellar}/bottles/${anna.bottle}`);

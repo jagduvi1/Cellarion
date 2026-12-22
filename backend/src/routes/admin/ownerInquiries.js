@@ -139,6 +139,7 @@ router.get('/', async (req, res) => {
       { path: 'wineDefinition', select: 'name producer appellation type' },
       { path: 'moveTo', select: 'name producer type' },
       { path: 'replyMoveTo', select: 'name producer type' },
+      { path: 'recipients.movedTo', select: 'name producer type' },
     ]);
 
     const inquiries = rows.map((i) => ({
@@ -162,8 +163,9 @@ router.get('/', async (req, res) => {
         notifiedAt: r.notifiedAt || null,
         response: r.response || null,
         respondedAt: r.respondedAt || null,
-        // When this owner moved a bottle to the suggested wine.
+        // When this owner moved a bottle to a suggested wine, and to which.
         movedAt: r.movedAt || null,
+        movedTo: wineLite(r.movedTo),
       })),
       recipientCount: (i.recipients || []).length,
       responseCount: (i.recipients || []).filter((r) => r.response).length,

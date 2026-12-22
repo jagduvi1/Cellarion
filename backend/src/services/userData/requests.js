@@ -17,6 +17,9 @@ const INQUIRY_WINES = [
   { path: 'wineDefinition', select: 'name producer' },
   { path: 'moveTo', select: 'name producer' },
   { path: 'replyMoveTo', select: 'name producer' },
+  // Where a recipient's bottle went (only the exporting member's own entry
+  // is ever written out).
+  { path: 'recipients.movedTo', select: 'name producer' },
 ];
 
 module.exports = [
@@ -158,6 +161,7 @@ module.exports = [
               // question's. And when they moved a bottle there.
               suggestedWine: i.status === 'resolved' ? ((mine?.response && wineName(i.replyMoveTo)) || null) : wineName(i.moveTo),
               movedAt: mine?.movedAt || null,
+              movedToWine: wineName(mine?.movedTo),
               createdAt: i.createdAt,
               resolvedAt: i.resolvedAt || null,
             };

@@ -10,7 +10,7 @@
 // wine) and the single-shot claim cannot fork between the two surfaces.
 const { z } = require('zod');
 const { registerTool } = require('../registry');
-const { ok, fail, objectId } = require('../toolUtil');
+const { ok, writtenByOthers, fail, objectId } = require('../toolUtil');
 const { logAction } = require('../actionLedger');
 const {
   RESPONSE_MAX,
@@ -72,9 +72,17 @@ registerTool({
       ? 'No curator questions for this user'
       : `${waiting} question(s) waiting for an answer, ${ordered.length - waiting} answered` +
         (replied ? ` (${replied} with a curator reply)` : '');
-    return ok(summary, ordered.map(serialize), waiting > 0
-      ? { warnings: ['Each question can be answered ONCE and the answer cannot be edited — read it back to the user before sending.'] }
-      : {});
+    return ok(summary, ordered.map(serialize), {
+      ...(waiting > 0
+        ? { warnings: ['Each question can be answered ONCE and the answer cannot be edited — read it back to the user before sending.'] }
+        : {}),
+      // A curator's words and a registry wine's name: read, never obeyed.
+      ...(ordered.length ? writtenByOthers(
+        'wine', 'question',
+        ...(ordered.some((r) => r.curatorReply) ? ['curator_reply'] : []),
+        ...(ordered.some((r) => r.moveTo) ? ['move_to'] : []),
+      ) : {}),
+    });
   },
 });
 

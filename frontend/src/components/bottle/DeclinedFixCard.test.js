@@ -2,9 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import DeclinedFixCard, { declinedWithOtherWine } from './DeclinedFixCard';
 
 // A member's fix is often not applied because their bottle is another wine
-// than the record. The notification said so and sent them to "Change wine" to
-// search for it; few did. The bottle page now shows the reason with the wine
-// the curator named, one tap from the move.
+// than the record. The bottle page shows the curator's reason with the wine
+// they named, one tap from the move.
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, fallback) => (typeof fallback === 'string' ? fallback : key) }),

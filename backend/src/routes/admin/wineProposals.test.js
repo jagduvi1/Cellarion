@@ -1006,6 +1006,8 @@ describe('POST /:id/reject', () => {
     test('the wine is checked against the proposal\'s own wine, stored, audited, answered and named in the notification', async () => {
       filed({ _id: P1, kind: 'field_correction', wineDefinition: W1 });
       findMoveTarget.mockResolvedValue({ ok: true, wine: red });
+      // The submitter still has a bottle of the wine: the notification opens it.
+      require('../../services/ownerInquiryOps').liveBottleLink.mockResolvedValueOnce('/cellars/c1/bottles/b1');
       WineCorrectionProposal.findOneAndUpdate.mockResolvedValue({ _id: P1, kind: 'field_correction', wineDefinition: W1, proposer: USER, via: 'ui', proposedFields: { type: 'red' } });
       WineDefinition.findById.mockReturnValue({ select: () => ({ lean: async () => ({ _id: W1, name: 'Barolo Bianco', producer: 'Pira' }) }) });
 
@@ -1018,8 +1020,8 @@ describe('POST /:id/reject', () => {
       expect(WineCorrectionProposal.findOneAndUpdate.mock.calls[0][1].$set).toMatchObject({ status: 'rejected', rejectReason: REASON, moveBottleTo: W2 });
       expect(logAudit.mock.calls.find((c) => c[1] === 'admin.wineProposal.reject')[3]).toMatchObject({ moveToWineId: W2 });
       await flush();
-      const [to, , title, message] = createNotification.mock.calls[0];
-      expect([to, title]).toEqual([USER, 'Wine correction not applied']);
+      const [to, , title, message, link] = createNotification.mock.calls[0];
+      expect([to, title, link]).toEqual([USER, 'Wine correction not applied', '/cellars/c1/bottles/b1']);
       expect(message).toBe(`Your suggested fix for Pira — Barolo Bianco (type) was not applied.\n\n${REASON}\n\nThe curators think your bottle is Pira — Barolo Rosso. Open your bottle to move it there in one step.`);
     });
 

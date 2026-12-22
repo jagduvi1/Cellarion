@@ -201,6 +201,7 @@ registerTool({
         .limit(args.limit || 30)
         .populate('wineDefinition', 'name producer')
         .populate('mergeTargetId', 'name producer')
+        .populate('moveBottleTo', 'name producer')
         .lean(),
       WineCorrectionProposal.countDocuments(filter),
     ]);
@@ -220,9 +221,13 @@ registerTool({
         ? { amendments: p.amendments.map((a) => ({ at: a.at, fields: (a.fields || []).map(proposalFieldName), reason: a.reason, evidence_url: a.evidenceUrl || null })) }
         : {}),
       ...(p.status !== 'pending' ? { decided_at: p.decidedAt, reject_reason: p.rejectReason || null, applied_note: p.appliedNote || null } : {}),
+      // The wine a rejection told the submitter their bottle belongs to.
+      ...(p.status === 'rejected'
+        ? { move_bottle_to: p.moveBottleTo && p.moveBottleTo._id ? { wine_id: p.moveBottleTo._id, wine: label(p.moveBottleTo) } : null }
+        : {}),
     })), writtenByOthers(
       'wine', 'proposed_fields', 'merge_target.wine', 'evidence_url', 'reason',
-      'amendments.reason', 'amendments.evidence_url', 'reject_reason', 'applied_note'
+      'amendments.reason', 'amendments.evidence_url', 'reject_reason', 'applied_note', 'move_bottle_to.wine'
     ));
   },
 });

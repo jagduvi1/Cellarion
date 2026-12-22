@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getOwnerInquiry } from '../api/ownerInquiries';
 import internalPath from '../utils/internalPath';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
+import SuggestedWineLine from '../components/bottle/SuggestedWineLine';
 import './CuratorQuestion.css';
 
 /**
@@ -88,12 +89,14 @@ export default function CuratorQuestion() {
           apiFetch={apiFetch}
           wineId={inquiry.wine?._id}
           inquiry={inquiry}
+          // This page shows a question only when no bottle of the wine is left.
+          canOpenBottle={false}
           intro={answerable
             ? t('curatorQuestion.noBottle', 'You have no bottle of this wine in Cellarion any more. If you remember the label, or still have a photo of it, you can answer here. Answering is optional; only registry curators see your answer.')
             : null}
         />
       ) : (
-        <AnsweredQuestion inquiry={inquiry} />
+        <AnsweredQuestion inquiry={inquiry} canOpenBottle={false} />
       )}
       <AllQuestionsLink />
     </div>
@@ -114,9 +117,11 @@ function AllQuestionsLink() {
  * shows on OwnerInquiryCard): the question, their answer, and where it
  * stands. Shared with the questions list (CuratorQuestions.js), which passes
  * `justSent` for an answer sent from its card a moment ago so the card's
- * thank-you stays with the question.
+ * thank-you stays with the question. The wine the question named stays with
+ * it: answering must not take away where the bottle may belong
+ * (`canOpenBottle`: whether there is a bottle of the wine to open for the move).
  */
-export function AnsweredQuestion({ inquiry, justSent = false }) {
+export function AnsweredQuestion({ inquiry, justSent = false, canOpenBottle = true }) {
   const { t } = useTranslation();
   return (
     <>
@@ -134,6 +139,7 @@ export function AnsweredQuestion({ inquiry, justSent = false }) {
             ? t('curatorQuestion.resolved', 'The curators have closed this question. Thank you for your answer.')
             : t('curatorQuestion.answered', 'You answered this question. Thank you — the curators will take it from here.')}
       </p>
+      <SuggestedWineLine inquiry={inquiry} canOpenBottle={canOpenBottle} />
     </>
   );
 }

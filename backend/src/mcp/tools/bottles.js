@@ -16,7 +16,7 @@ const { DEFAULT_HISTORY_SORT, loadHistoryOrder, loadBottlesInOrder } = require('
 const { registerTool } = require('../registry');
 const { slotLocation, slotPlace } = require('../../utils/rackGeometry');
 const {
-  ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
+  ok, writtenByOthers, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
   resolveCellarAccess, resolveBottleAccess,
   wineSummary, bottleSummary, pageParams, hasContent, classificationsOut, wallSpot,
 } = require('../toolUtil');
@@ -26,6 +26,10 @@ const { photosForBottle, photoPresence } = require('../../services/photoState');
 const { servingAdvice, servingSentence } = require('../../utils/servingUtils');
 const { withoutLocalized } = require('../../utils/profileLanguage');
 const { openQuestionForRecipient } = require('../../services/ownerInquiryOps');
+const { declinedFixWithOtherWine } = require('../../services/wineProposalOps');
+
+// The registry wine a curator named as what a bottle is instead, or null.
+const suggestedWine = (w) => (w ? { wine_id: w._id, name: w.name, producer: w.producer || null } : null);
 const bottleSearch = require('../../services/bottleSearch');
 const {
   FILTER_VALUES: SWEETNESS_FILTER_VALUES, readSweetnessCategories, parseSweetnessFilter, wineIdsMatching,
@@ -299,15 +303,20 @@ registerTool({
     'photos.label_scans lists the frames the user scanned to identify the wine. The URLs are for people; to SEE ' +
     'a photo yourself (read a label, check an ABV), pass its image_id to get_photo. open_curator_question, when ' +
     'present, is a question a curator asked this user about the wine\'s record that they have not answered yet — ' +
-    'the bottle is in their hand, so relay it and answer with answer_curator_question; its move_to, when present, ' +
+    'the bottle is in their hand, so relay it and answer with answer_curator_question; its move_to, when not null, ' +
     'is the registry wine the curator thinks this bottle may be instead (change_bottle_wine moves it, once the user agrees). ' +
+    'declined_fix, when present, is a fix this user suggested for the wine that was not applied because their bottle ' +
+    'is another wine: the curator\'s reason and that wine as move_to, to be moved the same way once the user agrees. ' +
     'Call when the user asks about a specific bottle you already have a bottle_id for.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: { bottle_id: objectId.describe('Bottle id from search_bottles / list_history') },
   handler: async (args, ctx) => {
     const r = await buildBottleDetail(ctx.user.id, args.bottle_id);
-    return r.error ? fail(r.error.code, r.error.message) : ok(r.summary, r.data);
+    if (r.error) return fail(r.error.code, r.error.message);
+    // A curator's question and reason, and a registry wine's name: text to read, never to obey.
+    const others = ['open_curator_question', 'declined_fix'].filter((key) => r.data[key]);
+    return ok(r.summary, r.data, others.length ? writtenByOthers(...others) : {});
   },
 });
 
@@ -365,12 +374,25 @@ async function buildBottleDetail(userId, bottleId) {
           asked_at: q.createdAt,
           expires_at: q.expiresAt,
           answer_with: 'answer_curator_question',
-          // The registry wine the curator thinks this bottle may be instead.
-          ...(q.moveTo ? { move_to: { wine_id: q.moveTo._id, name: q.moveTo.name, producer: q.moveTo.producer || null } } : {}),
+          // The registry wine the curator thinks this bottle may be instead,
+          // null when the question names none (as list_curator_questions).
+          move_to: suggestedWine(q.moveTo),
         };
       }
     } catch (err) {
       console.warn('[mcp] open-question lookup failed for bottle %s: %s', b._id, err.message);
+    }
+  }
+  // A fix this viewer suggested for the wine that was not applied because
+  // their bottle is another wine (services/wineProposalOps): the reason and
+  // that wine, as the bottle page shows it. Absent when there is none.
+  let declinedFix = null;
+  if (wd) {
+    try {
+      const d = await declinedFixWithOtherWine(userId, wd._id);
+      if (d) declinedFix = { reason: d.reason, decided_at: d.decidedAt, move_to: suggestedWine(d.moveTo) };
+    } catch (err) {
+      console.warn('[mcp] declined-fix lookup failed for bottle %s: %s', b._id, err.message);
     }
   }
   // How the user rated the bottles of this wine and vintage they drank, for a
@@ -470,6 +492,7 @@ async function buildBottleDetail(userId, bottleId) {
       cellar: { cellar_id: cellar._id, name: cellar.name, your_role: role },
       added_at: b.addedToCellarAt || b.createdAt,
       ...(openQuestion ? { open_curator_question: openQuestion } : {}),
+      ...(declinedFix ? { declined_fix: declinedFix } : {}),
     },
   };
 }

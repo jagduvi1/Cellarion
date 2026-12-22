@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getMyOwnerInquiries, respondToOwnerInquiry } from '../../api/ownerInquiries';
+import SuggestedWineLine from './SuggestedWineLine';
 
 /**
  * Curator question about THIS bottle's wine, addressed to the viewer — the
@@ -11,17 +12,22 @@ import { getMyOwnerInquiries, respondToOwnerInquiry } from '../../api/ownerInqui
  * card, not a bottle action, so it lives once in the page body (the
  * two-action-surfaces rule for header/mobile actions does not apply).
  *
- * Two states, in priority order:
+ * Three states, in priority order:
  *   ASK    — an unanswered inquiry: the question and the answer form.
  *   REPLY  — one the viewer answered and a curator has since resolved WITH a
  *            reply. The card must not simply vanish on resolve: someone
  *            who walked to their shelf and read a back label for us would
  *            get silence; the reply is why they would do it a second time.
- * An unanswered question outranks a reply — it is the one that still needs
- * them. Replies are transient by design: the server stops returning them 30
- * days after resolution.
+ *   MOVE   — one the viewer answered, not yet replied to, whose question named
+ *            the wine the bottle may be and whose bottle they have not moved:
+ *            the question, their answer and the wine. Answering "yes, it is
+ *            the Riserva" must not take the way to move the bottle away.
+ * An unanswered question outranks the others — it is the one that still needs
+ * them; of a reply and a move still open, the newer question shows. Replies
+ * are transient by design: the server stops returning them 30 days after
+ * resolution.
  */
-function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = null, headingLevel = 2, onAnswered = null, onChangeWine = null, onMoveTo = null }) {
+function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = null, headingLevel = 2, onAnswered = null, onChangeWine = null, onMoveTo = null, canOpenBottle = true }) {
   const { t } = useTranslation();
   // `inquiry` given (the question page, the list): show THAT
   // question, not whichever one the wine has, and skip the lookup. `intro`
@@ -33,7 +39,9 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
   // about a bottle filed under another wine, and the action itself sits in
   // the page's overflow menu. When the curator named that wine
   // (`inquiry.moveTo`), `onMoveTo(wine)` opens "Change wine" with it chosen:
-  // one tap, then the member confirms.
+  // one tap, then the member confirms. `canOpenBottle` false: where the card
+  // cannot offer the move, there is no bottle to send the member to either
+  // (SuggestedWineLine).
   const [inquiry, setInquiry] = useState(given);
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
@@ -53,10 +61,14 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         const rows = data.inquiries || [];
-        // A question they can still answer beats a reply they can only read.
+        // A question they can still answer beats one they can only read. Of
+        // those, a reply and an answered question whose wine they have not
+        // moved the bottle to: whichever was asked last.
         const open = rows.find((i) => !i.responded);
         const replied = rows.find((i) => i.responded && i.curatorReply);
-        if (open || replied) setInquiry(open || replied);
+        const toMove = rows.find((i) => i.responded && !i.curatorReply && i.status !== 'resolved' && i.moveTo && !i.movedAt);
+        const answered = [replied, toMove].filter(Boolean).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+        if (open || answered) setInquiry(open || answered);
       } catch {
         // Non-critical card — the bottle page works without it.
       }
@@ -126,38 +138,34 @@ function OwnerInquiryCard({ apiFetch, wineId, inquiry: given = null, intro = nul
   ) : null;
 
   // The wine the curator thinks the bottle may be, named with the message
-  // shown (the question, or the reply). On a bottle page whose bottle the
-  // viewer may move it comes with the move; elsewhere the card names the wine
-  // and says where the move is made, or that it has been made.
-  const target = inquiry.moveTo || null;
-  const targetLabel = target ? [target.producer, target.name].filter(Boolean).join(' — ') : '';
-  const moveStyle = { margin: '0.6rem 0 0', fontSize: '0.85rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' };
-  let moveLine = null;
-  if (target && onMoveTo) {
-    moveLine = (
-      <p style={moveStyle}>
-        <span>{t('bottleDetail.ownerInquiry.suggestedWine', 'The curators think this bottle may be:')} <strong>{targetLabel}</strong></span>
-        <button type="button" className="btn btn-primary btn-small" onClick={() => onMoveTo(target)}>
-          {t('bottleDetail.ownerInquiry.moveTo', 'Move the bottle to this wine…')}
-        </button>
-      </p>
-    );
-  } else if (target && inquiry.movedAt) {
-    moveLine = (
-      <p style={moveStyle} role="status">
-        {t('bottleDetail.ownerInquiry.moved', 'You moved your bottle to {{wine}}. Thank you.', { wine: targetLabel })}
-      </p>
-    );
-  } else if (target) {
-    moveLine = (
-      <p style={moveStyle}>
-        <span>{t('bottleDetail.ownerInquiry.suggestedWineElsewhere', 'The curators think your bottle may be:')} <strong>{targetLabel}</strong></span>
-        <span>{t('bottleDetail.ownerInquiry.moveFromBottle', 'Open the bottle to move it there.')}</span>
-      </p>
-    );
-  }
+  // shown (the question, or the reply): with the move where this page can
+  // make it, else named with where the move is made, or that it was made.
+  const moveLine = inquiry.moveTo
+    ? <SuggestedWineLine inquiry={inquiry} onMoveTo={onMoveTo} canOpenBottle={canOpenBottle} />
+    : null;
   // The named wine replaces the general "another wine?" line: it is the answer to it.
   const wineLine = moveLine || changeWineLine;
+
+  // Answered, no reply yet, and the question named a wine: the question, their
+  // answer and the wine. (A card handed its question is not shown in this
+  // state by its page; the pages show AnsweredQuestion.)
+  const isAnsweredWithWine = inquiry.responded && !inquiry.curatorReply && !!inquiry.moveTo;
+  if (isAnsweredWithWine) {
+    return (
+      <div className="card oi-card" style={{ padding: '1rem 1.25rem', borderLeft: '3px solid var(--color-primary, #7c2d3a)' }}>
+        <Heading style={{ margin: '0 0 0.35rem', fontSize: '1rem' }}>
+          {t('bottleDetail.ownerInquiry.answeredTitle', 'You answered a curator’s question about this wine')}
+        </Heading>
+        <blockquote style={quoteStyle}>{inquiry.question}</blockquote>
+        <p style={{ margin: '0 0 0.25rem', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+          {t('bottleDetail.ownerInquiry.yourAnswer', 'Your answer')}
+        </p>
+        <blockquote style={{ ...quoteStyle, margin: 0, fontSize: '0.9rem' }}>{inquiry.myResponse}</blockquote>
+        {moveLine}
+        {listLink}
+      </div>
+    );
+  }
 
   if (isReply) {
     return (

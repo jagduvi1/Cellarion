@@ -3,10 +3,10 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 // A curator's question, its reply and a fix that was not applied often come
-// down to "your bottle is another wine than this record". They told the
-// member to use "Change wine" and search for the right wine; few did. When the
-// curator names the wine, the bottle page offers the move with it chosen: one
-// tap opens the dialog, and the member confirms there.
+// down to "your bottle is another wine than this record". When the curator
+// names that wine, the bottle page offers the move with it chosen: one tap
+// opens "Change wine", and the member confirms there. Nothing moves without
+// the confirm.
 //
 // The real question card, the real card for a fix that was not applied and
 // the real dialog; the wine record section is stood in for by what it tells
@@ -154,7 +154,9 @@ test('a member who may only look at the cellar is shown the suggested wine, with
 
   expect(await screen.findByText('Is your bottle the Riserva?')).toBeInTheDocument();
   expect(screen.getByText('Pira — Barolo Riserva')).toBeInTheDocument();
-  expect(screen.getByText('bottleDetail.ownerInquiry.moveFromBottle')).toBeInTheDocument();
+  // This page IS the bottle, and it cannot be moved from here: they are not
+  // sent to "the bottle" either.
+  expect(screen.queryByText('bottleDetail.ownerInquiry.moveFromBottle')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'bottleDetail.ownerInquiry.moveTo' })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'bottleDetail.declinedFix.title' })).not.toBeInTheDocument();
 });

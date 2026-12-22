@@ -129,6 +129,9 @@ describe('list_curator_questions', () => {
       'inquiry_id', 'move_to', 'moved_at', 'my_answer', 'question', 'resolved_at', 'status', 'wine',
     ]);
     expect(body.data[0]).toMatchObject({ move_to: null, moved_at: null });
+    // A curator's question and reply are a person's words: the result says
+    // where they are, and names only fields it holds (no move_to here).
+    expect(body.written_by_others).toEqual(['wine', 'question', 'curator_reply']);
     expect(Cellar.find).not.toHaveBeenCalled();
     expect(Bottle.find).not.toHaveBeenCalled();
     expect(Bottle.aggregate).not.toHaveBeenCalled();
@@ -143,7 +146,7 @@ describe('list_curator_questions', () => {
     const riserva = { _id: oid('9'), name: 'Barolo Riserva', producer: 'Pira', type: 'red' };
     const cannubi = { _id: oid('8'), name: 'Barolo Cannubi', producer: 'Pira', type: 'red' };
     WineOwnerInquiry.find.mockReturnValue(findChain([
-      row({ moveTo: riserva, recipients: [{ user: ME, bottle: oid('5'), response: null, movedAt: new Date('2026-08-03T00:00:00Z') }] }),
+      row({ moveTo: riserva, recipients: [{ user: ME, bottle: oid('5'), response: null, movedAt: new Date('2026-08-03T00:00:00Z'), movedTo: oid('9') }] }),
       row({
         _id: oid('f'), status: 'resolved', ownerReply: 'It is the Cannubi.', resolvedAt: new Date('2026-08-10'),
         moveTo: riserva, replyMoveTo: cannubi,
@@ -155,6 +158,9 @@ describe('list_curator_questions', () => {
 
     expect(body.data[0]).toMatchObject({ move_to: { wine_id: oid('9'), name: 'Barolo Riserva', producer: 'Pira' }, moved_at: '2026-08-03T00:00:00.000Z' });
     expect(body.data[1].move_to).toEqual({ wine_id: oid('8'), name: 'Barolo Cannubi', producer: 'Pira' });
+    // move_to is an id the assistant is told to pass to a write tool: the
+    // result marks it as text from the registry, with the curator's words.
+    expect(body.written_by_others).toEqual(['wine', 'question', 'curator_reply', 'move_to']);
     const description = tool('list_curator_questions').description;
     expect(description).toMatch(/change_bottle_wine/);
     expect(description).toMatch(/never on the curator's word alone/);

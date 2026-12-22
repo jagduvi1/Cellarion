@@ -62,6 +62,16 @@ describe('notifyProposer', () => {
     expect(link).toBe('/cellars/c1/bottles/b1');
   });
 
+  test('with no bottle of the wine left to open, the wine is still named but nobody is sent to a bottle', async () => {
+    liveBottleLink.mockResolvedValue(null);
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo Bianco' }, ADMIN, false, 'This record is the white.',
+      { moveTo: { _id: KEEPER, producer: 'Pira', name: 'Barolo Rosso' } });
+    await flush();
+    const [, , , message, link] = createNotification.mock.calls[0];
+    expect(message).toBe('Your suggested fix for Pira — Barolo Bianco (producer, grapes) was not applied.\n\nThis record is the white.\n\nThe curators think your bottle is Pira — Barolo Rosso.');
+    expect(link).toBe(`/wines/${SOURCE}`);
+  });
+
   test('an applied fix never names a wine to move to', async () => {
     notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, true, undefined, { moveTo: { producer: 'Pira', name: 'Barolo Rosso' } });
     await flush();

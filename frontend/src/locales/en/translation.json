@@ -1583,7 +1583,8 @@
       "suggestedWineElsewhere": "The curators think your bottle may be:",
       "moveTo": "Move the bottle to this wine…",
       "moveFromBottle": "Open the bottle to move it there.",
-      "moved": "You moved your bottle to {{wine}}. Thank you."
+      "moved": "You moved your bottle to {{wine}}. Thank you.",
+      "answeredTitle": "You answered a curator’s question about this wine"
     },
     "declinedFix": {
       "title": "Your suggested fix was not applied",
@@ -3007,6 +3008,8 @@
         "moveToPlaceholder": "Search the registry…",
         "moveToHint": "The owner gets a button that moves their bottle to this wine in one step. The question must still say when to use it.",
         "movedBottle": "moved the bottle",
+        "movedBottleTo": "moved the bottle to {{wine}}",
+        "replyMoveToNeedsReply": "Write a reply to the owner, or clear the wine: the wine is sent with the reply, which says why.",
         "movesTo": "Suggested with the question: {{wine}}",
         "replyMovesTo": "Suggested with the reply: {{wine}}",
         "replyMoveToLabel": "Wine their bottle is instead (optional, sent with the reply)",

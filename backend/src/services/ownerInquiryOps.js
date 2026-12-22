@@ -183,6 +183,7 @@ const recipientMaySee = (i, userId) => i.status !== 'resolved'
 // neither says whether anyone answered.
 function recipientRow(i, userId) {
   const mine = (i.recipients || []).find((r) => String(r.user) === String(userId));
+  const shown = moveTargetView(i.status === 'resolved' ? i.replyMoveTo : i.moveTo);
   return {
     _id: i._id,
     status: i.status === 'answered' && !mine?.response ? 'open' : i.status,
@@ -199,9 +200,10 @@ function recipientRow(i, userId) {
     // The wine the curator thinks the bottle may belong to, as named with the
     // message the recipient is reading: the reply's once the inquiry is
     // resolved, else the question's. Null when none was named or it is gone.
-    moveTo: moveTargetView(i.status === 'resolved' ? i.replyMoveTo : i.moveTo),
-    // When they moved a bottle of the wine there (noteBottleMoved).
-    movedAt: mine?.movedAt || null,
+    moveTo: shown,
+    // When they moved a bottle of the wine THERE (noteBottleMoved): a move to
+    // the question's wine is not shown beside another wine the reply named.
+    movedAt: shown && mine?.movedAt && String(mine.movedTo) === String(shown._id) ? mine.movedAt : null,
     resolvedAt: i.resolvedAt || null,
     createdAt: i.createdAt,
     expiresAt: i.expiresAt || null,
@@ -293,24 +295,28 @@ async function openQuestionForRecipient(userId, wineId) {
 }
 
 /**
- * Keeps `recipients.movedAt` true. Called by bottleOps.changeBottleWine after
- * a bottle of `ownerId` went from one wine to another, whatever surface made
- * the move (the web dialog, MCP change_bottle_wine, an undo). The owner's
- * entry is stamped on every inquiry about the old wine that suggests the new
- * one, and cleared where a bottle goes back the other way. Resolves when both
- * writes are done; a failure is the caller's to log, never to show.
+ * Keeps `recipients.movedAt` and `recipients.movedTo` true. Called by
+ * bottleOps.changeBottleWine after a bottle of `ownerId` went from one wine to
+ * another, whatever surface made the move (the web dialog, MCP
+ * change_bottle_wine, an undo). The owner's entry gets the day and the wine:
+ *   - on an inquiry about the old wine that suggests the new one;
+ *   - on an inquiry that suggests the new one, where the entry says a bottle
+ *     went to the old one (the question named one wine, the reply another, and
+ *     the bottle goes on from the first to the second).
+ * Where a bottle comes back to an inquiry's wine from the wine its entry names,
+ * the entry is cleared. Resolves when the writes are done; a failure is the
+ * caller's to log, never to show.
  */
 async function noteBottleMoved({ ownerId, fromWineId, toWineId, now = new Date() }) {
   if (!ownerId || !fromWineId || !toWineId) return;
-  const suggests = (wineId) => [{ moveTo: wineId }, { replyMoveTo: wineId }];
+  const suggestsNew = [{ moveTo: toWineId }, { replyMoveTo: toWineId }];
+  const stamp = { $set: { 'recipients.$.movedAt': now, 'recipients.$.movedTo': toWineId } };
   await Promise.all([
+    WineOwnerInquiry.updateMany({ wineDefinition: fromWineId, $or: suggestsNew, recipients: { $elemMatch: { user: ownerId } } }, stamp),
+    WineOwnerInquiry.updateMany({ $or: suggestsNew, recipients: { $elemMatch: { user: ownerId, movedTo: fromWineId } } }, stamp),
     WineOwnerInquiry.updateMany(
-      { wineDefinition: fromWineId, $or: suggests(toWineId), recipients: { $elemMatch: { user: ownerId, movedAt: null } } },
-      { $set: { 'recipients.$.movedAt': now } }
-    ),
-    WineOwnerInquiry.updateMany(
-      { wineDefinition: toWineId, $or: suggests(fromWineId), recipients: { $elemMatch: { user: ownerId, movedAt: { $ne: null } } } },
-      { $set: { 'recipients.$.movedAt': null } }
+      { wineDefinition: toWineId, recipients: { $elemMatch: { user: ownerId, movedTo: fromWineId } } },
+      { $set: { 'recipients.$.movedAt': null, 'recipients.$.movedTo': null } }
     ),
   ]);
 }

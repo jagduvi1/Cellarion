@@ -127,12 +127,17 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
       setError(t('admin.wines.ownerInquiries.resolveNoteRequired'));
       return;
     }
+    // The wine goes with a reply: it is where the owner reads why. Resolving
+    // with a wine picked and no reply would leave the owners without both.
+    const reply = ownerReply.trim();
+    if (replyMoveTo && !reply) {
+      setError(t('admin.wines.ownerInquiries.replyMoveToNeedsReply'));
+      return;
+    }
     setPendingId(inquiry._id);
     setError(null);
     try {
-      // The wine goes with a reply only: the server refuses it without one.
-      const reply = ownerReply.trim();
-      const res = await adminResolveOwnerInquiry(apiFetch, inquiry._id, note, reply, reply ? replyMoveTo?._id || null : null);
+      const res = await adminResolveOwnerInquiry(apiFetch, inquiry._id, note, reply, replyMoveTo?._id || null);
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setResolvingId(null);
@@ -246,7 +251,12 @@ function OwnerInquiriesModal({ apiFetch, onClose, onChanged }) {
                       {r.user ? (r.user.username || r.user.email) : t('admin.wines.ownerInquiries.recipientGone')}
                     </span>
                     {r.user?.email && <span style={{ ...mutedStyle }}> · {r.user.email}</span>}
-                    {r.movedAt && <span> · {t('admin.wines.ownerInquiries.movedBottle')}</span>}
+                    {r.movedAt && (
+                      <span> · {r.movedTo
+                        ? t('admin.wines.ownerInquiries.movedBottleTo', { wine: wineLabel(r.movedTo) })
+                        : t('admin.wines.ownerInquiries.movedBottle')}
+                      </span>
+                    )}
                     {r.response ? (
                       <div style={responseStyle}>{r.response}</div>
                     ) : (

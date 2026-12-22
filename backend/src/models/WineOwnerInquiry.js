@@ -18,8 +18,8 @@ const { ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
  * MOVE TO: many questions come down to "your bottle looks like another wine
  * than this record". The question, and the reply, can each name that wine
  * (`moveTo`, `replyMoveTo`): the owner's card then offers "Change wine" with it
- * already chosen (services/moveTarget.js), and `recipients.movedAt` records
- * that the owner made the move.
+ * already chosen (services/moveTarget.js), and `recipients.movedAt` with
+ * `recipients.movedTo` records that the owner made the move, and to which.
  *
  * GDPR: registered in services/userDataRegistry.js — a recipient's entry
  * (and their answer) is pulled on account erasure, askedBy is nulled on the
@@ -53,11 +53,15 @@ const recipientSchema = new mongoose.Schema({
   emailedAt: { type: Date, default: null },
   response: { type: String, trim: true, maxlength: RESPONSE_MAX, default: null },
   respondedAt: { type: Date, default: null },
-  // When a bottle of this owner went from the inquiry's wine to the wine it
-  // suggests (moveTo / replyMoveTo), on any surface; null again when it goes
-  // back (services/ownerInquiryOps.noteBottleMoved). What tells the curator
-  // the question is settled for this owner without an answer.
+  // When a bottle of this owner went from the inquiry's wine to a wine it
+  // suggests (moveTo / replyMoveTo), on any surface, and which of them
+  // (services/ownerInquiryOps.noteBottleMoved). Both null again when a bottle
+  // comes back from that wine. It records that the move was made, not where
+  // the bottle is now: a later move elsewhere leaves it. What tells the
+  // curator the question is settled for this owner without an answer; shown
+  // only beside the wine the bottle went to.
   movedAt: { type: Date, default: null },
+  movedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'WineDefinition', default: null },
 }, { _id: false });
 
 const wineOwnerInquirySchema = new mongoose.Schema({
