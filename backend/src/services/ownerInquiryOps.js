@@ -633,6 +633,12 @@ async function sweepExpiredInquiries() {
   return closed;
 }
 
+// A question asked under the current window ends a few milliseconds short of
+// "asked + window": its end is set when the document is built, and Mongoose
+// stamps createdAt just after. Without this slack every boot would move such
+// a question by those milliseconds and write an audit row for nothing.
+const EXTEND_SLACK_MS = 60 * 1000;
+
 /**
  * Gives every inquiry still waiting (open or answered) the whole answer
  * window from the day it was asked: a stored `expiresAt` that ends sooner is
@@ -647,7 +653,7 @@ async function extendAnswerWindows() {
       status: { $in: ['open', 'answered'] },
       createdAt: { $type: 'date' },
       expiresAt: { $type: 'date' },
-      $expr: { $lt: ['$expiresAt', wholeWindow] },
+      $expr: { $lt: ['$expiresAt', { $subtract: [wholeWindow, EXTEND_SLACK_MS] }] },
     },
     [{ $set: { expiresAt: wholeWindow } }]
   );

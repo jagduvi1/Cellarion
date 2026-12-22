@@ -152,7 +152,8 @@ connectDB().then(async () => {
   // Migration: a curator's question still waiting for its owners gets the
   // whole answer window (config/ownerInquiries.js) from the day it was asked;
   // one stored with an earlier end is moved out to it. Runs before the server
-  // listens, so no queue read can close such a question first. Idempotent.
+  // listens, so no queue read can close such a question first. A question
+  // that has the whole window is left alone, so a later boot finds nothing.
   try {
     const { extendAnswerWindows } = require('./src/services/ownerInquiryOps');
     const n = await extendAnswerWindows();

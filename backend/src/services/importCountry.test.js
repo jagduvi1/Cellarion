@@ -141,6 +141,15 @@ describe('readCountryColumns', () => {
     expect(items.every((item) => item.country === 'France')).toBe(true);
   });
 
+  test('a file of different junk values costs at most 200 look-ups; the rest stay as they came', async () => {
+    Region.find.mockReturnValue(docs([]));
+    Appellation.find.mockReturnValue(docs([]));
+    const items = Array.from({ length: 450 }, (_, i) => ({ wineName: `W${i}`, country: `Nowhere ${i}` }));
+    await readCountryColumns(items);
+    expect(Region.find).toHaveBeenCalledTimes(200);
+    expect(items[449].country).toBe('Nowhere 449');
+  });
+
   test('the region is found under the name another language shows it by', async () => {
     Region.find.mockReturnValue(docs([{ name: 'Sicily', country: 'it' }]));
     const items = [{ wineName: 'A', country: 'SIZILIEN' }];
