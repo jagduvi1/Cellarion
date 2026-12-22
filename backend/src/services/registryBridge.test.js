@@ -186,6 +186,19 @@ describe('adoptWine', () => {
     expect(aiProfile.description).toBe('A dense Priorat.');
   });
 
+  // The structure on five steps (config/profileLevels) travels beside the words.
+  test('the registry\'s levels are copied where each reads as the word beside it, and no other', async () => {
+    const english = registryWine().profile; // body full, tannin high, acidity medium, sweetness dry
+    client.fetchWine.mockResolvedValue(registryWine({
+      profile: { ...english, bodyLevel: 5, tanninLevel: 4, acidityLevel: 2, sweetnessLevel: 9 },
+    }));
+    await bridge.adoptWine(RID, USER);
+    const { aiProfile } = WineDefinition.mock.calls[0][0];
+    expect(aiProfile).toMatchObject({ body: 'full', bodyLevel: 5, acidity: 'medium', acidityLevel: 2 });
+    expect(aiProfile).not.toHaveProperty('tanninLevel'); // 4 reads as medium, the word is high
+    expect(aiProfile).not.toHaveProperty('sweetnessLevel'); // off the scale
+  });
+
   test('copies a registry wine as a local wine: computed dedup key, bridge provenance, profile, windows, values, local index', async () => {
     client.fetchWine.mockResolvedValue(registryWine());
     const r = await bridge.adoptWine(RID, USER);

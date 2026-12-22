@@ -19,6 +19,7 @@ jest.mock('../../services/wineProfileOps', () => ({
   PROFILE_ENUMS: {}, LIST_FIELDS: [], EDITABLE_FIELDS: [], RECORD_FIELDS: [], WINE_TYPES: ['red'],
   GRAPES_MAX: 12, GRAPE_NAME_MAX: 60, DESCRIPTION_MAX: 2000,
   validateProfilePatch: jest.fn((body) => ({ ok: true, clean: { description: body.description } })),
+  levelsOnlyRefusal: jest.fn(() => null),
   resolveGrapeIdsStrict: jest.fn(),
   applyProfilePatch: jest.fn(),
   snapshotProfile: jest.fn(() => ({ source: 'ai' })),

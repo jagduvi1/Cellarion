@@ -18,6 +18,7 @@ const { NOT_IN_CELLAR_STATUSES, WINE_POPULATE_LIST } = require('../config/consta
 const { classifyMaturity, buildProfileMap, maturityLabel, resolveEffectiveWindow } = require('../utils/maturityUtils');
 const { toNormalized } = require('../utils/ratingUtils');
 const { isReserved } = require('../utils/reservationUtils');
+const { levelsForTools } = require('../config/profileLevels');
 
 // Readiness order: already-open bottles first (finish before opening anew),
 // then closing windows (drinking them tonight is a rescue), then peak.
@@ -213,6 +214,7 @@ async function serializeCandidates(ranked, profileMap, cellarIds, limit) {
           tannin: profile.tannin || null,
           acidity: profile.acidity || null,
           sweetness: profile.sweetness || null,
+          ...levelsForTools(profile),
           flavors: profile.flavors || [],
           food_pairings: profile.foodPairings || [],
           // Who wrote it and how sure: an AI profile at 0.65 is a guess, and

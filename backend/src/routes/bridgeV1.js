@@ -80,7 +80,7 @@ const bridgeProtocol = (req) => {
 };
 // The profile fields that are registry content. Never the hold/suspect
 // bookkeeping, the model name, the input snapshot or the producer note.
-const PROFILE_FIELDS = ['body', 'tannin', 'acidity', 'sweetness', 'flavors', 'foodPairings', 'description', 'servingTempMin', 'servingTempMax', 'needsAir', 'source', 'generatedAt', 'verifiedAt'];
+const PROFILE_FIELDS = ['body', 'tannin', 'acidity', 'sweetness', 'bodyLevel', 'tanninLevel', 'acidityLevel', 'sweetnessLevel', 'flavors', 'foodPairings', 'description', 'servingTempMin', 'servingTempMax', 'needsAir', 'source', 'generatedAt', 'verifiedAt'];
 
 // Strict: mongoose.isValidObjectId() also accepts any 12-character string, so
 // a nested value could reach $in and raise a CastError 500.

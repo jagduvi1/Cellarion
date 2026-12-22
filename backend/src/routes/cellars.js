@@ -54,6 +54,7 @@ const scopeVersion = (ownerIds) => [...new Set(ownerIds.map((id) => String(id &&
   .join(',');
 const { isValidId, coerceStringQuery } = require('../utils/validation');
 const asyncHandler = require('../utils/asyncHandler');
+const { LEVEL_FIELDS: PROFILE_LEVEL_FIELDS } = require('../config/profileLevels');
 const { slotPlacer, RACK_PLACE_FIELDS } = require('../utils/rackGeometry');
 const { sweetnessQueryValue, attachSweetnessCategoriesIfReadable } = require('../services/sweetnessCategory');
 // Which picture each card of a bottle list shows.
@@ -458,7 +459,7 @@ router.get('/:id/history', async (req, res) => {
 // their own routes, as on the bottle page.
 const VINTAGE_PAGE_LIMIT = 500;
 const VINTAGE_SHARED_FIELDS = ['notes', 'drinkFrom', 'drinkTo', 'peakFrom', 'peakUntil'];
-const VINTAGE_PROFILE_SELECT = ['description', 'body', 'tannin', 'acidity', 'sweetness', 'flavors', 'foodPairings', 'source']
+const VINTAGE_PROFILE_SELECT = ['description', 'body', 'tannin', 'acidity', 'sweetness', ...PROFILE_LEVEL_FIELDS, 'flavors', 'foodPairings', 'source']
   .map((f) => `aiProfile.${f}`).join(' ');
 router.get('/:id/vintages/:wineId/:vintage', async (req, res) => {
   try {
