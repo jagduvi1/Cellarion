@@ -35,6 +35,7 @@ const LOGO_DARK_PNG   = '/cellarion-logo-dark.png';
 function Layout({ children }) {
   const { t } = useTranslation();
   const yearInWineOn = useFeature('yearInWine');
+  const tastingsOn = useFeature('tastings');
   const { user, logout, updatePreferences } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -165,6 +166,14 @@ function Layout({ children }) {
                 >
                   {t('nav.journal')}
                 </Link>
+                {tastingsOn && (
+                  <Link
+                    to="/tastings"
+                    className={`nav-link ${isActive('/tastings') ? 'active' : ''}`}
+                  >
+                    {t('nav.tastings', 'Tastings')}
+                  </Link>
+                )}
                 <Link
                   to="/wine-requests"
                   className={`nav-link ${isActive('/wine-requests') ? 'active' : ''}`}
@@ -335,6 +344,7 @@ function Layout({ children }) {
               <Link to="/pick-lists" className={`mobile-menu-link ${isActive('/pick-lists') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.pickLists', 'Pick lists')}</Link>
               <Link to="/recommendations" className={`mobile-menu-link ${isActive('/recommendations') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.recommendations')}</Link>
               <Link to="/journal" className={`mobile-menu-link ${isActive('/journal') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.journal')}</Link>
+              {tastingsOn && <Link to="/tastings" className={`mobile-menu-link ${isActive('/tastings') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.tastings', 'Tastings')}</Link>}
               <Link to="/restock" className={`mobile-menu-link ${isActive('/restock') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.restock')}</Link>
               <Link to="/wine-requests" className={`mobile-menu-link ${isActive('/wine-requests') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.myRequests')}</Link>
               <Link to="/wine-drafts" className={`mobile-menu-link ${isActive('/wine-drafts') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.myDrafts', 'My Drafts')}</Link>

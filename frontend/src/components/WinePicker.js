@@ -26,8 +26,11 @@ import { Archive, BookOpen, Wine } from 'lucide-react';
  *  - value:      { bottle, wine, wineName } — current selection
  *  - onChange:   (update) => void — called with { bottle, wine, wineName }
  *  - placeholder: input placeholder text
+ *  - smartSearch: false leaves out the Smart Search button (the AI lookup
+ *                 offered when nothing matches); a tasting's flight uses the
+ *                 picker that way, so setting one up never spends AI
  */
-export default function WinePicker({ value, onChange, placeholder }) {
+export default function WinePicker({ value, onChange, placeholder, smartSearch = true }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [query, setQuery] = useState(value?.wineName || '');
@@ -239,9 +242,11 @@ export default function WinePicker({ value, onChange, placeholder }) {
           {noResults && (
             <div className="wine-picker__no-results">
               <p>{t('journal.noWineResults', 'No wines found')}</p>
-              <button type="button" className="btn btn-small btn-primary" onClick={handleAiSearch} disabled={aiSearching}>
-                {aiSearching ? t('journal.aiSearching', 'Searching...') : t('journal.aiSearch', 'Smart Search')}
-              </button>
+              {smartSearch && (
+                <button type="button" className="btn btn-small btn-primary" onClick={handleAiSearch} disabled={aiSearching}>
+                  {aiSearching ? t('journal.aiSearching', 'Searching...') : t('journal.aiSearch', 'Smart Search')}
+                </button>
+              )}
               {aiError && <p className="wine-picker__ai-error">{aiError}</p>}
             </div>
           )}

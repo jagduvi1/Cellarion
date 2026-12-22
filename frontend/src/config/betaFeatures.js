@@ -25,6 +25,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.bottlesFirst.description', 'A wine and vintage\'s page opens on your bottles, as a table: where each one sits, its price, the shop and when it was bought. Choose Select to set the purchase details of several bottles at once, or the pencil to edit one. The vintage and the wine follow below.'),
         where: t('earlyAccess.features.bottlesFirst.where', 'On a vintage\'s page: tap a wine in your cellar.'),
       };
+    case 'tastings':
+      return {
+        name: t('earlyAccess.features.tastings.name', 'Tastings'),
+        description: t('earlyAccess.features.tastings.description', 'Run a tasting alone or with a group, open or blind. Everyone scores from their own phone, guests join by link or QR code without an account, you decide when each wine is revealed, and the results are worked out for you. Afterwards your notes can go to your journal and your own bottles.'),
+        where: t('earlyAccess.features.tastings.where', 'In the menu: Tastings, beside Journal.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

@@ -1,0 +1,84 @@
+// Tastings: the fixed words and limits the screens need. The server's copy
+// is backend/src/config/tastings.js, which decides; config/tastings.test.js
+// reads both and fails when they drift.
+
+export const MODES = ['open', 'semi_blind', 'blind', 'double_blind'];
+export const KEY_HOLDERS_BY_MODE = {
+  open: ['host'],
+  semi_blind: ['host'],
+  blind: ['host'],
+  double_blind: ['helper', 'split'],
+};
+export const SCALES = ['100', '20', '5'];
+export const REVEAL_STEPS = ['wine', 'flight', 'end'];
+export const LIMITS = { wines: 40, flights: 10, name: 120, place: 120, theme: 500, note: 480, guestName: 40 };
+
+// The steps a score moves in when it is dragged or nudged. Finer values can
+// still be typed where the scale has them (utils/ratingUtils SCALE_META).
+export const SCORE_STEP = { 100: 1, 20: 0.5, 5: 0.25 };
+
+/** What a mode is called and what it means for the people at the table. */
+export function modeText(t, mode) {
+  switch (mode) {
+    case 'semi_blind':
+      return {
+        name: t('tastings.mode.semiBlind', 'Semi-blind'),
+        hint: t('tastings.mode.semiBlindHint', 'Everyone knows which wines are poured, not which glass is which.'),
+      };
+    case 'blind':
+      return {
+        name: t('tastings.mode.blind', 'Blind'),
+        hint: t('tastings.mode.blindHint', 'The tasters see only letters. You hold the key.'),
+      };
+    case 'double_blind':
+      return {
+        name: t('tastings.mode.doubleBlind', 'Double blind'),
+        hint: t('tastings.mode.doubleBlindHint', 'Only letters, and you taste blind too: a helper holds the key.'),
+      };
+    default:
+      return {
+        name: t('tastings.mode.open', 'Open'),
+        hint: t('tastings.mode.openHint', 'Everyone sees which wine is in which glass.'),
+      };
+  }
+}
+
+/** Who holds the key of a double-blind tasting, in words. */
+export function keyHolderText(t, keyHolder) {
+  return keyHolder === 'split'
+    ? {
+        name: t('tastings.key.split', 'You bag, a helper letters'),
+        hint: t('tastings.key.splitHint', 'You number the bags in flight order. Your helper gets a card that turns each number into a letter, so nobody knows the whole key.'),
+      }
+    : {
+        name: t('tastings.key.helper', 'A helper bags the bottles'),
+        hint: t('tastings.key.helperHint', 'Your helper sees which letter goes on which wine. You see only letters.'),
+      };
+}
+
+export function revealStepText(t, step) {
+  if (step === 'wine') return t('tastings.reveal.stepWine', 'After each wine');
+  if (step === 'flight') return t('tastings.reveal.stepFlight', 'After each flight');
+  return t('tastings.reveal.stepEnd', 'All at the end');
+}
+
+export function statusText(t, status) {
+  if (status === 'running') return t('tastings.status.running', 'Under way');
+  if (status === 'revealed') return t('tastings.status.revealed', 'Results are in');
+  if (status === 'closed') return t('tastings.status.closed', 'Closed');
+  return t('tastings.status.planned', 'Planned');
+}
+
+/**
+ * "Brovia — Barolo Cannubi 2016", from what a tasting says a wine is. A wine
+ * whose name already carries its producer ("Cloudy Bay Sauvignon Blanc" by
+ * Cloudy Bay) is said once. The server's twin is tastingShared.wineLine.
+ */
+export function wineLine(wine) {
+  if (!wine) return '';
+  const name = wine.name || '';
+  const producer = wine.producer || '';
+  const repeated = producer && name.toLowerCase().includes(producer.toLowerCase());
+  const full = producer && name && !repeated ? `${producer} — ${name}` : name || producer;
+  return [full, wine.vintage].filter(Boolean).join(' ');
+}
