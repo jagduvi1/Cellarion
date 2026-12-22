@@ -50,7 +50,7 @@ describeWithMongo('extendAnswerWindows (real MongoDB)', () => {
     await mongoose.connect(URI);
     await mongoose.connection.dropDatabase();
     WineOwnerInquiry = require('../models/WineOwnerInquiry');
-    await WineOwnerInquiry.init();
+    await WineOwnerInquiry.syncIndexes();
     ops = require('./ownerInquiryOps');
   });
 
