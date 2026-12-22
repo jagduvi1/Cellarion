@@ -26,7 +26,7 @@
  * answer being set) and tastingView (points, once a wine is revealed).
  */
 const { normalizeString, normalizeAppellation, normalizeAppellationKey, normalizeProducerKey } = require('../utils/normalize');
-const { parseAndValidateVintage, isValidId } = require('../utils/validation');
+const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
 
@@ -37,15 +37,21 @@ const text = (raw, what) => {
   const value = stripHtml(raw).trim();
   return value.length > LIMITS.labelText ? fail(`${what} too long (max ${LIMITS.labelText} characters)`) : { value };
 };
+// A year or a price arrives as text or as a number (scalarOf); a body value of
+// any other kind is refused before anything is made of it.
 const vintageOf = (raw) => {
-  if (raw === undefined || raw === null || String(raw).trim() === '') return { value: '' };
-  const parsed = parseAndValidateVintage(raw);
+  if (raw === undefined || raw === null) return { value: '' };
+  const sent = scalarOf(raw);
+  if (sent === undefined) return fail('vintage must be a year, "NV" or "Unknown"');
+  if (String(sent).trim() === '') return { value: '' };
+  const parsed = parseAndValidateVintage(sent);
   return parsed.ok ? { value: parsed.value } : fail(parsed.error);
 };
 const priceOf = (raw) => {
   if (raw === undefined || raw === null || raw === '') return { value: null };
-  const value = typeof raw === 'number' ? raw : Number(raw);
-  return Number.isFinite(value) && value >= 0 && value < 1e7 && typeof raw !== 'boolean' ? { value } : fail('price must be a number');
+  const sent = scalarOf(raw);
+  const value = sent === undefined ? NaN : Number(sent);
+  return Number.isFinite(value) && value >= 0 && value < 1e7 ? { value } : fail('price must be a number');
 };
 
 // One country, region or grape, named by id (as the vocabulary gave it) or by
@@ -56,7 +62,7 @@ function named(raw, byId, byName) {
   const input = typeof raw === 'string' ? { name: raw } : raw;
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('must be { id } or { name }');
   if (input.id !== undefined && input.id !== null) {
-    const row = isValidId(String(input.id)) ? byId.get(String(input.id).toLowerCase()) : null;
+    const row = isValidId(input.id) ? byId.get(input.id.toLowerCase()) : null;
     if (!row) return fail('unknown id');
     return { value: row };
   }

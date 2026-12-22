@@ -121,11 +121,17 @@ const ERROR_CODES = {
   tasting_full: 'This tasting is full.',
   tasting_wines_full: 'A tasting holds at most {{max}} wines.',
   tasting_too_many_open: 'You have {{max}} tastings that are not closed yet. Close or delete one first.',
+  tasting_too_many_hosted: 'You host {{max}} tastings, the most there can be. Delete one you no longer need first.',
   tasting_join_closed: 'This link no longer lets people join.',
   tasting_guest_name_needed: 'Enter the name the others will see.',
   tasting_already_in: 'You are already in this tasting.',
+  tasting_not_joined: 'Accept the invitation first.',
+  tasting_invites_spent: 'You have sent {{max}} invitations in the last day. Try again tomorrow, or share the join link.',
+  tasting_declined_stays: 'This member said no to the invitation and stays on the list, so they are not asked a second time. They can still join by the link.',
   tasting_no_such_glass: 'This tasting has no wine {{letter}}.',
   tasting_score_invalid: 'That score does not fit the {{scale}}-point scale.',
+  tasting_not_your_bottle: 'That is not a bottle of yours to mark, or its wine is not revealed yet.',
+  tasting_bottle_gone: 'That bottle is no longer in a cellar you can change.',
   tasting_changed: 'The tasting changed while you were working. Look again, then try once more.',
 };
 

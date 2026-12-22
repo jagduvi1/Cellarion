@@ -58,4 +58,11 @@ describe('the registry', () => {
     const sent = new Set(calls.map((c) => c.code));
     expect(Object.keys(ERROR_CODES).filter((code) => !sent.has(code))).toEqual([]);
   });
+
+  test('each tasting code is sent by one call, in the refusals of services/tastingShared', () => {
+    const tastingCodes = Object.keys(ERROR_CODES).filter((code) => code.startsWith('tasting_'));
+    expect(tastingCodes.length).toBeGreaterThan(0);
+    const senders = (code) => calls.filter((c) => c.code === code).map((c) => path.relative(SRC, c.file).split(path.sep).join('/'));
+    expect(tastingCodes.filter((code) => senders(code).join() !== 'services/tastingShared.js')).toEqual([]);
+  });
 });

@@ -64,14 +64,19 @@ afterEach(() => {
 });
 
 describe('a blind taster at the table', () => {
-  test('opens on the first glass still to score, by its letter, and nothing on the page names a hidden wine', async () => {
+  test('opens on the first glass still to score, by its letter, and a hidden glass is not given the name of another', async () => {
     renderRoom();
     expect(await screen.findByText('Wine C')).toBeTruthy();
     expect(screen.getByText('3 of 3')).toBeTruthy();
     expect(screen.getByText('Served blind')).toBeTruthy();
     expect(screen.getByRole('slider')).toBeTruthy();
-    // Only the revealed glass may be named anywhere.
-    expect(document.body.textContent).not.toMatch(/Chablis|Rioja|Dauvissat|Tondonia/);
+    // What a hidden wine is, the server keeps to itself (backend services/tastingView.test.js). What the page
+    // can get wrong is which glass a name belongs to: glass A is revealed, and its name is not on glass C.
+    expect(document.body.textContent).not.toMatch(/Barolo|Brovia/);
+    fireEvent.click(screen.getByRole('button', { name: 'Wine A' }));
+    await waitFor(() => expect(document.body.textContent).toMatch(/Barolo Cannubi/));
+    fireEvent.click(screen.getByRole('button', { name: 'Wine C' }));
+    await waitFor(() => expect(document.body.textContent).not.toMatch(/Barolo|Brovia/));
     // No host tab for a taster.
     expect(screen.queryByRole('tab', { name: 'Host' })).toBeNull();
   });

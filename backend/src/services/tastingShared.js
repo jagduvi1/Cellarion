@@ -13,14 +13,24 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { errorBody } = require('../config/errorCodes');
 const { isValidId } = require('../utils/validation');
+const { siteBaseUrl } = require('../utils/siteUrl');
+const { getCellarRole } = require('../utils/cellarAccess');
+const { ROLE_LEVELS } = require('../middleware/bottleAccess');
 const { LIMITS } = require('../config/tastings');
 
 const refuse = (status, body) => ({ error: { status, message: body.error, code: body.code || null, body } });
 
-/** A 400 for input no screen of ours sends: plain English, no code. */
+/**
+ * A 400 in plain English with no code, for a request that is malformed: a
+ * field of the wrong type, a value off its list, a step taken out of order
+ * that no screen of ours offers. What a screen can run into (a stale page, a
+ * cap, a tap that comes too early or too late) has a code in REFUSE, so it
+ * can be said in the person's language.
+ */
 const invalid = (message) => refuse(400, { error: message });
 
-// One call of errorBody for each code, each with its status.
+// One call of errorBody for each code, each with its status: a code is sent
+// from here and nowhere else, so it keeps its one meaning.
 const REFUSE = {
   notFound: () => refuse(404, errorBody('tasting_not_found')),
   hostOnly: () => refuse(403, errorBody('tasting_host_only')),
@@ -35,11 +45,20 @@ const REFUSE = {
   full: () => refuse(409, errorBody('tasting_full')),
   winesFull: () => refuse(400, errorBody('tasting_wines_full', { max: LIMITS.wines })),
   tooManyOpen: () => refuse(400, errorBody('tasting_too_many_open', { max: LIMITS.openPerHost })),
+  tooMany: () => refuse(400, errorBody('tasting_too_many_hosted', { max: LIMITS.perHost })),
   joinClosed: () => refuse(404, errorBody('tasting_join_closed')),
   guestNameNeeded: () => refuse(400, errorBody('tasting_guest_name_needed')),
   alreadyIn: () => refuse(409, errorBody('tasting_already_in')),
-  noSuchGlass: (letter) => refuse(404, errorBody('tasting_no_such_glass', { letter })),
+  notJoined: () => refuse(409, errorBody('tasting_not_joined')),
+  invitesSpent: () => refuse(429, errorBody('tasting_invites_spent', { max: LIMITS.invitesPerDay })),
+  declinedStays: () => refuse(409, errorBody('tasting_declined_stays')),
+  // The letter as it was asked for, cut to the length a letter can have.
+  noSuchGlass: (letter) => refuse(404, errorBody('tasting_no_such_glass', { letter: typeof letter === 'string' ? letter.slice(0, 3) : '' })),
   scoreInvalid: (scale) => refuse(400, errorBody('tasting_score_invalid', { scale })),
+  notYourBottle: () => refuse(409, errorBody('tasting_not_your_bottle')),
+  bottleGone: () => refuse(409, errorBody('tasting_bottle_gone')),
+  // The tasting is there, but not as the screen that asked still shows it: a
+  // write that lost a race, a wine or a taster that has left it since.
   changed: () => refuse(409, errorBody('tasting_changed')),
 };
 
@@ -102,7 +121,54 @@ async function loadForHost(userId, id) {
   return loaded;
 }
 
+/**
+ * Is this the key of a guest of that tasting? One read by the tasting's id
+ * that brings back nothing but the id: the guest router asks it before it
+ * opens a request budget for the key or loads the tasting (routes/
+ * tastingGuest.js). → true | false
+ */
+async function isGuestOf(who, id) {
+  if (!who || !who.guestKeyHash || !isValidId(id)) return false;
+  const found = await Tasting.exists({ _id: id, tasters: { $elemMatch: { user: null, guestKeyHash: who.guestKeyHash } } });
+  return Boolean(found);
+}
+
+/**
+ * The row of a tasting (a wine, a taster) with the id a request named, or
+ * null. An id is text; a body value of any other kind names nothing.
+ */
+const rowById = (rows, rawId) => (isValidId(rawId)
+  ? (rows || []).find((row) => String(row._id) === rawId.toLowerCase()) || null
+  : null);
+
 const auditDetail = (via, extra = {}) => ({ ...extra, ...(via ? { via } : {}) });
+
+/**
+ * The request an audit row about `me`'s own action is written from. A member's
+ * is the request itself. A guest has no account to answer for, and all that is
+ * kept about one is a name, their entries and the hash of their key: their
+ * rows are written from a stand-in with no address and no browser in it, so
+ * the log holds the action, the tasting and the taster row, and nothing that
+ * outlives the guest.
+ */
+const auditRequestOf = (req, me) => (me && !me.user ? { headers: {} } : req);
+
+// The stages in which a join link lets people in. Once every wine is
+// revealed a newcomer would read every result, so from then on it lets in
+// nobody, like a link the host shut.
+const LINK_STAGES = Object.freeze(['planned', 'running']);
+/** Does this tasting's join link let people in now? */
+const linkAdmits = (tasting) => Boolean(tasting && tasting.joinOpen && tasting.joinCode && LINK_STAGES.includes(tasting.status));
+/** The address of a join link, for the host to pass on (the QR code of routes/tastings.js, the MCP tools). */
+const joinUrlOf = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
+
+/**
+ * May this member change the bottles of that cellar: are they its owner or
+ * an editor of it, by the ladder of middleware/bottleAccess? Asked by
+ * services/tastingEntryOps before it changes a bottle, and by the view that
+ * offers "mark as drunk" (services/tastingView).
+ */
+const mayEditBottlesOf = (cellar, userId) => (ROLE_LEVELS[getCellarRole(cellar, userId)] || 0) >= ROLE_LEVELS.editor;
 
 /**
  * The name each member goes by among the tasters: their display name, else
@@ -139,5 +205,6 @@ const wineByLetter = (tasting, letter) => {
 module.exports = {
   REFUSE, invalid, refuse,
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, pickKeyOf, asMember, asGuest,
-  meIn, tasterMatch, loadFor, loadForHost, auditDetail, wineByLetter, wineLine, displayNames,
+  meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, auditDetail, auditRequestOf,
+  LINK_STAGES, linkAdmits, joinUrlOf, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

@@ -113,8 +113,10 @@ const wineSchema = new mongoose.Schema({
 
 const tasterSchema = new mongoose.Schema({
   // A member, or null for a guest: a person without an account who joined by
-  // link. A guest is a display name and the hash of the key their browser
-  // holds, nothing else.
+  // link. What is kept about a guest is this row (a display name and the
+  // hash of the key their browser holds) and their entries; the activity log
+  // names the row and holds neither their address nor their browser
+  // (services/tastingShared.auditRequestOf).
   user: { type: ObjectId, ref: 'User', default: null },
   guestName: { type: String, trim: true, maxlength: LIMITS.guestName, default: null },
   guestKeyHash: { type: String, default: null },

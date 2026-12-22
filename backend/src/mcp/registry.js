@@ -16,10 +16,12 @@ const featureFlags = require('../config/featureFlags');
 const tools = [];
 
 // A tool may belong to a flagged feature (`feature: '<key>'`, config/
-// featureFlags). While that flag is off the tool is not there: not listed,
-// not callable, like a tool the token's scopes do not reach. From beta on it
-// is there for every caller; who sees the feature's screens is the app's
-// question, and an assistant acts for the member either way.
+// featureFlags). While that flag is off the tool is left out of the set a
+// caller is given (toolsForScopes), like a tool the token's scopes do not
+// reach. From beta on it is there for every caller; who sees the feature's
+// screens is the app's question, and an assistant acts for the member either
+// way. The flag is read when the set is built: a stateful session keeps the
+// tools it was given at initialize until it ends, as it keeps its roles.
 const featureOpen = (key) => {
   const feature = featureFlags.get(key);
   return Boolean(feature && feature.state !== 'off');

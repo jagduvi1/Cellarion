@@ -3,8 +3,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, personLimiters } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
-const { siteBaseUrl } = require('../utils/siteUrl');
-const { asMember, loadForHost } = require('../services/tastingShared');
+const { asMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../services/tastingView');
 const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
@@ -48,7 +47,7 @@ const handle = (fn, okStatus) => asyncHandler(async (req, res) => send(req, res,
 // The version a poll holds, from ?v=; anything else means "send it all".
 const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(req.query.v) ? Number(req.query.v) : undefined);
 
-// GET /api/tastings — the member's tastings and invitations.
+// GET /api/tastings — the member's tastings and invitations → { tastings, truncated }.
 router.get('/', handle((req) => listTastings(req.user.id)));
 
 // POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, scale?, ownScale?, revealStep?, wines? }
@@ -114,8 +113,9 @@ router.get('/:id/join-qr', asyncHandler(async (req, res) => {
   const loaded = await loadForHost(req.user.id, req.params.id);
   if (loaded.error) return sendError(res, loaded.error);
   const { tasting } = loaded;
-  if (!tasting.joinOpen || !tasting.joinCode) return res.status(404).json({ error: 'The join link is closed' });
-  const url = `${siteBaseUrl()}/tastings/join/${tasting.joinCode}`;
+  // A link that lets nobody in has no code to show: the same answer as the link itself gives.
+  if (!linkAdmits(tasting)) return sendError(res, REFUSE.joinClosed().error);
+  const url = joinUrlOf(tasting.joinCode);
   // Lazy: only this route draws a QR code.
   const QRCode = require('qrcode');
   const dataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480 });

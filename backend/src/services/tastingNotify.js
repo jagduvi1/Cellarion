@@ -7,6 +7,10 @@
  *
  * The host is the actor of both, so erasing the host's account takes the
  * rows with it. Sending never fails the action that caused it.
+ *
+ * Both go to the bell, and to a phone only where the member turned push on
+ * for mentions (services/notifications PUSH_PREF_PATH): a tasting names them
+ * the way a mention does, and a member who wants no push for those gets none.
  */
 const { createNotifications } = require('./notifications');
 const { tForUsers } = require('./recipientLanguage');
@@ -14,6 +18,7 @@ const { displayNames } = require('./tastingShared');
 const { logger } = require('./audit');
 
 const linkTo = (tasting) => `/tastings/${tasting._id}`;
+const PUSH_CATEGORY = 'communityMention';
 
 async function send(tasting, userIds, type, text) {
   if (!userIds.length) return;
@@ -23,7 +28,7 @@ async function send(tasting, userIds, type, text) {
     await createNotifications(userIds.map((userId) => {
       const t = tOf(userId);
       const who = names.get(String(tasting.host)) || t('notifications.sharing.someone');
-      return { userId, type, ...text(t, who), link: linkTo(tasting), actor: tasting.host };
+      return { userId, type, ...text(t, who), link: linkTo(tasting), category: PUSH_CATEGORY, actor: tasting.host };
     }));
   } catch (err) {
     logger.warn({ err, tasting: String(tasting._id), type }, 'tasting notification failed');

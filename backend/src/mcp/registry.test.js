@@ -44,6 +44,27 @@ describe('MCP registry — scope gating (the security-relevant logic)', () => {
     expect(toolsForScopes(['write'], ['user']).map((t) => t.name)).not.toContain('unit_test_gated_tool');
     expect(toolsForScopes(['write'], ['admin']).map((t) => t.name)).toContain('unit_test_gated_tool');
   });
+
+  test('a feature flag that is named but is not one the code knows is refused, never read as "no flag"', () => {
+    const featureFlags = require('../config/featureFlags');
+    const def = (feature) => ({ name: 'unit_test_flagged_tool', scope: 'read', feature, handler: async () => ({}) });
+    for (const bad of [undefined, null, '', 'tasting', 'no_such_flag']) {
+      expect(() => registerTool(def(bad))).toThrow(/feature/);
+    }
+    expect(allTools().some((t) => t.name === 'unit_test_flagged_tool')).toBe(false);
+
+    // A flag the code knows hides the tool while it is off and shows it from beta on.
+    const before = featureFlags.get('tastings').state;
+    registerTool(def('tastings'));
+    try {
+      featureFlags.set({});
+      expect(toolsForScopes(['read']).map((t) => t.name)).not.toContain('unit_test_flagged_tool');
+      featureFlags.set({ tastings: { state: 'beta' } });
+      expect(toolsForScopes(['read']).map((t) => t.name)).toContain('unit_test_flagged_tool');
+    } finally {
+      featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
+    }
+  });
 });
 
 describe('get_source_info handler', () => {

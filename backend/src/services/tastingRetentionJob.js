@@ -3,12 +3,16 @@
  *
  * A guest is a person without an account: a display name and their scores
  * and notes in one tasting. They are deleted GUEST_RETENTION_DAYS after the
- * tasting closed (the Privacy Policy says so), unless the guest signed in
- * and took the seat along (services/tastingPeopleOps.claimGuestSeat). For
- * that clock to start, a tasting has to close even when its host never does:
+ * tasting closed, which is what the join page tells a guest (the Privacy
+ * Policy has to say it too before the `tastings` flag leaves off:
+ * config/featureFlags), unless the guest signed in and took the seat along
+ * (services/tastingPeopleOps.claimGuestSeat). For that clock to start, a
+ * tasting has to close even when its host never does:
  *   - one whose wines are all revealed closes AUTO_CLOSE_REVEALED_DAYS later
- *   - one that holds guests and has not changed for AUTO_CLOSE_IDLE_DAYS
- *     closes too, whatever stage it stopped at
+ *   - one that holds guests closes AUTO_CLOSE_IDLE_DAYS after the later of
+ *     its last change and its date, whatever stage it stopped at. Never
+ *     before its date: a tasting set up well ahead stands still until the
+ *     evening, and closing it would reveal its wines for good
  * A tasting of members only that was left unfinished stays as its host left it.
  *
  * The group's figures are frozen when a tasting closes, so the record of the
@@ -25,10 +29,17 @@ const HAS_GUEST = { $elemMatch: { user: null } };
 
 /** Close the tastings nobody closed. → how many. */
 async function closeLeftOpen(now) {
+  const idleSince = new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS);
   const due = await Tasting.find({
     $or: [
       { status: 'revealed', revealedAt: { $lt: new Date(now - AUTO_CLOSE_REVEALED_DAYS * DAY_MS) } },
-      { status: { $in: ['planned', 'running', 'revealed'] }, updatedAt: { $lt: new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS) }, tasters: HAS_GUEST },
+      {
+        status: { $in: ['planned', 'running', 'revealed'] },
+        tasters: HAS_GUEST,
+        updatedAt: { $lt: idleSince },
+        // And its date as long ago, where it has one: a date still ahead, or just past, keeps it open.
+        $or: [{ date: null }, { date: { $lt: idleSince } }],
+      },
     ],
   }).select('_id').limit(BATCH).lean();
   let closed = 0;
@@ -42,7 +53,12 @@ async function closeLeftOpen(now) {
   return closed;
 }
 
-/** Delete the guests of tastings closed long enough ago. → { tastings, guests } */
+/**
+ * Delete the guests of tastings closed long enough ago. Each seat goes in an
+ * update of its own that asks for it to be a guest's still: a guest who signs
+ * in and takes the seat along while the pass is at work keeps it, entries and
+ * all. → { tastings, guests }
+ */
 async function deleteOldGuests(now) {
   const due = await Tasting.find({
     status: 'closed',
@@ -56,19 +72,23 @@ async function deleteOldGuests(now) {
       // A close that was cut short left no frozen figures: freeze them
       // while the guests' scores are still there to count.
       await freezeResults(tasting);
-      const guestIds = tasting.tasters.filter((t) => !t.user).map((t) => t._id);
-      const result = await Tasting.updateOne(
-        { _id: tasting._id, status: 'closed' },
-        {
-          $pull: { tasters: { user: null }, entries: { taster: { $in: guestIds } } },
-          $set: { guestsPurgedAt: new Date(now) },
-          $inc: { version: 1 },
-        },
+      let deleted = 0;
+      for (const seat of tasting.tasters.filter((t) => !t.user)) {
+        const result = await Tasting.updateOne(
+          { _id: tasting._id, status: 'closed', tasters: { $elemMatch: { _id: seat._id, user: null } } },
+          { $pull: { tasters: { _id: seat._id, user: null }, entries: { taster: seat._id } }, $inc: { version: 1 } },
+        );
+        deleted += result.modifiedCount;
+      }
+      // Marked once no guest is left in it, by this pass or by a seat taken along.
+      await Tasting.updateOne(
+        { _id: tasting._id, status: 'closed', tasters: { $not: HAS_GUEST } },
+        { $set: { guestsPurgedAt: new Date(now) } },
       );
-      if (result.modifiedCount) {
+      if (deleted) {
         tastings++;
-        guests += guestIds.length;
-        logAudit(null, 'tasting.guests.delete', { type: 'tasting', id: tasting._id }, { guests: guestIds.length, via: 'retention' });
+        guests += deleted;
+        logAudit(null, 'tasting.guests.delete', { type: 'tasting', id: tasting._id }, { guests: deleted, via: 'retention' });
       }
     } catch (err) {
       logger.warn({ err, tasting: String(tasting._id) }, 'deleting the guests of a closed tasting failed');

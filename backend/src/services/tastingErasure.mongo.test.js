@@ -1,0 +1,156 @@
+/**
+ * Erasing the account of a member who hosts tastings
+ * (services/tastingErasure.eraseMemberFromTastings) against a REAL MongoDB.
+ *
+ * WHY THIS TEST EXISTS:
+ * A tasting belongs to a group, and its host's erasure must leave the others
+ * one they can still open and run: with a host who is in it, and without what
+ * was the erased member's alone. The heir is found by a read and named by a
+ * write; whether the write still holds when the heir leaves in between only
+ * shows on a stored document.
+ *
+ * Needs CONTRACT_MONGO_URI; skipped without it. Shares its members and its
+ * app with routes/tastings.mongo.test.js (routes/tastings.mongo.fixtures.js).
+ */
+// The Meilisearch client is ESM-only (Jest cannot load it); nothing here searches.
+jest.mock('meilisearch', () => ({
+  Meilisearch: class {
+    index() { return {}; }
+    health() { return Promise.reject(new Error('no search in this test')); }
+  },
+}));
+jest.mock('./notifications', () => ({
+  createNotification: jest.fn(async () => {}),
+  createNotifications: jest.fn(async () => {}),
+}));
+jest.mock('./audit', () => ({
+  logAudit: jest.fn(),
+  logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
+  onCellarChange: jest.fn(),
+}));
+jest.mock('./restockChecker', () => ({ checkRestockGap: jest.fn(async () => {}) }));
+jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.fixtures')
+  .notifyThatCanBeAwaited(jest.requireActual('./tastingNotify')));
+
+const mongoose = require('mongoose');
+const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
+
+jest.setTimeout(120000);
+
+const suite = tastingSuite('cellarion_contract_tastings_erasure');
+const describeWithMongo = suite.uri ? describe : describe.skip;
+if (!suite.uri) console.warn('services/tastingErasure.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+
+describeWithMongo('erasing a host (real MongoDB)', () => {
+  const {
+    oid, api, guestApi, ANNA, BEN, CHABLIS, newBottle, joinGuest, beforeNextWrite, clearTastings,
+  } = suite;
+
+  let Tasting; let eraseMemberFromTastings;
+
+  beforeAll(async () => {
+    await suite.start();
+    ({ Tasting } = suite.models);
+    ({ eraseMemberFromTastings } = require('./tastingErasure'));
+  });
+  afterAll(suite.stop);
+  beforeEach(suite.reset);
+  afterEach(suite.tidy);
+  afterEach(clearTastings);
+
+  /** A member with a cellar and a bottle in it, who is about to leave. */
+  const leavingHost = async () => {
+    const [user, cellar] = [oid(), oid()];
+    await mongoose.connection.collection('users').insertOne({
+      _id: user, username: `leaving${user}`, displayName: 'Leaving Host', email: `${user}@example.invalid`,
+    });
+    await mongoose.connection.collection('cellars').insertOne({ _id: cellar, user, name: 'Theirs', members: [], deletedAt: null });
+    return { user, bottle: await newBottle({ user, cellar, price: 450, currency: 'SEK' }) };
+  };
+  /** Their tasting with Anna and then Ben at the table, Anna there the longest; returns its id. */
+  const hostedBy = async ({ user, bottle }, settings = {}) => {
+    const created = await api('POST', '', user, {
+      name: 'The last one', mode: 'open', place: 'Storgatan 5', currency: 'SEK', guessFields: ['price'],
+      wines: [{ bottleId: String(bottle) }, { wineId: String(CHABLIS) }], ...settings,
+    });
+    const { id } = created.body.tasting;
+    const code = (await api('PUT', `/${id}/join-link`, user, { open: true })).body.tasting.join.code;
+    await api('POST', '/join', ANNA, { code });
+    await api('POST', '/join', BEN, { code });
+    // Two joins can land in the same millisecond; who came first is made plain.
+    await Tasting.updateOne({ _id: id }, { $set: { 'tasters.$[anna].joinedAt': new Date(Date.now() - 60000) } }, { arrayFilters: [{ 'anna.user': ANNA }] });
+    return { id, code };
+  };
+  const seatsOf = (stored) => stored.tasters.map((t) => [t.user ? String(t.user) : t.guestName, t.role]);
+
+  test('a tasting that never started goes with its host, whoever had joined it', async () => {
+    const leaving = await leavingHost();
+    const { id, code } = await hostedBy(leaving);
+    const { guestKey } = await joinGuest(code, 'Carla');
+    // The same for one that was called off: closed without a wine poured.
+    const { id: calledOff } = await hostedBy(leaving, { name: 'Called off' });
+    await api('POST', `/${calledOff}/close`, leaving.user);
+
+    expect(await eraseMemberFromTastings(leaving.user)).toEqual({ handedOver: 0, deleted: 2, left: 0 });
+    expect(await Tasting.findById(id).lean()).toBeNull();
+    expect(await Tasting.findById(calledOff).lean()).toBeNull();
+    // To the others it is a tasting that is no longer there, not one of theirs to run.
+    expect((await api('GET', `/${id}`, ANNA)).status).toBe(404);
+    expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
+    expect((await api('GET', '', ANNA)).body.tastings).toEqual([]);
+  });
+
+  test('a started one goes to the member who has been in it longest, without what the host\'s bottles cost', async () => {
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving);
+    await api('POST', `/${id}/start`, leaving.user);
+    await api('PUT', `/${id}/entries/A`, leaving.user, { score: 66 });
+    await api('PUT', `/${id}/entries/A`, ANNA, { score: 88, guess: { price: 400 } });
+    const before = await Tasting.findById(id).lean();
+    expect(before.wines[0].answer).toMatchObject({ price: 450, currency: 'SEK' });
+
+    expect(await eraseMemberFromTastings(leaving.user)).toEqual({ handedOver: 1, deleted: 0, left: 1 });
+    const stored = await Tasting.findById(id).lean();
+    expect(String(stored.host)).toBe(String(ANNA));
+    expect(seatsOf(stored)).toEqual([[String(ANNA), 'host'], [String(BEN), 'taster']]);
+    expect(stored.entries.map((e) => e.score)).toEqual([88]);
+    // What the erased member paid is theirs; what the wine is stays for the game.
+    expect(stored.wines.map((w) => [w.addedBy, w.answer.price, w.answer.currency])).toEqual([[null, null, null], [null, null, null]]);
+    expect(stored.wines[0].answer).toMatchObject({ vintage: '2016', producer: 'Brovia', country: { name: 'Italy' } });
+    expect(stored.version).toBeGreaterThan(before.version);
+    expect(JSON.stringify(stored)).not.toContain(String(leaving.user));
+
+    const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+    expect(anna.can).toMatchObject({ reveal: true, close: true, delete: true });
+    expect(JSON.stringify(anna)).not.toMatch(/"price":\s*450/);
+    expect((await api('POST', `/${id}/reveal`, ANNA, { all: true })).body.tasting.status).toBe('revealed');
+  });
+
+  test('when the heir leaves in the same moment, the next member gets it', async () => {
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving);
+    await api('POST', `/${id}/start`, leaving.user);
+    // Anna is read as the heir, and has left by the time the tasting is handed to her.
+    const waylaid = beforeNextWrite('updateOne', () => api('DELETE', `/${id}/me`, ANNA), (filter) => 'host' in filter);
+
+    expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 1, deleted: 0 });
+    expect(waylaid.used).toBe(true);
+    const stored = await Tasting.findById(id).lean();
+    expect(String(stored.host)).toBe(String(BEN));
+    expect(seatsOf(stored)).toEqual([[String(BEN), 'host']]);
+    expect((await api('GET', `/${id}`, BEN)).body.tasting.can.close).toBe(true);
+  });
+
+  test('when the last member leaves in the same moment, the tasting is deleted, guests and all', async () => {
+    const leaving = await leavingHost();
+    const { id, code } = await hostedBy(leaving);
+    await joinGuest(code, 'Carla');
+    await api('POST', `/${id}/start`, leaving.user);
+    await api('DELETE', `/${id}/me`, BEN);
+    const waylaid = beforeNextWrite('updateOne', () => api('DELETE', `/${id}/me`, ANNA), (filter) => 'host' in filter);
+
+    expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 0, deleted: 1 });
+    expect(waylaid.used).toBe(true);
+    expect(await Tasting.findById(id).lean()).toBeNull();
+  });
+});

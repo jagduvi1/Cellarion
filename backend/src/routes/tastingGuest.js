@@ -2,7 +2,7 @@ const express = require('express');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, joinLimiter, personLimiters } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
-const { asGuest, loadFor } = require('../services/tastingShared');
+const { asGuest, isGuestOf, REFUSE } = require('../services/tastingShared');
 const { getView, viewOf } = require('../services/tastingView');
 const { peekJoinLink, joinAsGuest, leaveTasting } = require('../services/tastingPeopleOps');
 const { saveEntry } = require('../services/tastingEntryOps');
@@ -10,8 +10,10 @@ const { vocabulary } = require('../services/tastingVocabulary');
 
 // Tastings, for guests: /api/tasting-guest. A guest is a person without an
 // account who joined a tasting by its link. They can read that one tasting,
-// score its wines and leave it (which deletes what we hold about them) — the
-// same services as the member router (routes/tastings.js), nothing more.
+// score its wines and leave it, which deletes their name, scores and notes
+// at once — the same services as the member router (routes/tastings.js),
+// nothing more. What a guest did is in the activity log without the address
+// and the browser it came from (services/tastingShared.auditRequestOf).
 //
 // A guest proves who they are with the key their browser got when they
 // joined, sent as `Authorization: Bearer ctg_…`. No route here takes a
@@ -56,7 +58,15 @@ const guestOnly = (req, res, next) => {
   req.guest = guest;
   return next();
 };
-const asThisGuest = [guestOnly, ...personLimiters((req) => `g:${req.guest.guestKeyHash}`)];
+// A key is only somebody once it is a guest's of the tasting it asks for.
+// Until then it is counted by the address alone and answered at once with
+// the ordinary not-found: a key nobody holds opens no budget of its own and
+// never has the tasting loaded for it.
+const ofThisTasting = asyncHandler(async (req, res, next) => {
+  if (await isGuestOf(req.guest, req.params.id)) return next();
+  return sendError(res, REFUSE.notFound().error);
+});
+const asThisGuest = [guestOnly, ofThisTasting, ...personLimiters((req) => `g:${req.guest.guestKeyHash}`)];
 const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(req.query.v) ? Number(req.query.v) : undefined);
 
 // GET /api/tasting-guest/:id[?v=<version>] — the tasting as this guest may see it.
@@ -70,8 +80,6 @@ router.get('/:id', asThisGuest, asyncHandler(async (req, res) => {
 // GET /api/tasting-guest/:id/vocabulary — the countries, regions and grapes a
 // guess is picked from, for a guest of this tasting.
 router.get('/:id/vocabulary', asThisGuest, asyncHandler(async (req, res) => {
-  const loaded = await loadFor(req.guest, req.params.id);
-  if (loaded.error) return sendError(res, loaded.error);
   res.setHeader('Cache-Control', 'private, max-age=3600');
   return res.json((await vocabulary()).body);
 }));

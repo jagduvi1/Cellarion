@@ -33,7 +33,8 @@ const joinLimiter = limiter('tastingJoin', RATE.joinsPerAddress, (req) => rateLi
 
 /**
  * Reads and writes of one person. `personKey(req)` names them: a member by
- * their account, a guest by the hash of their key.
+ * their account, a guest by the hash of their key, once that key is known to
+ * be a guest's of the tasting it asks for (routes/tastingGuest.js).
  */
 function personLimiters(personKey) {
   return [

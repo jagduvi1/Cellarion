@@ -4,10 +4,12 @@
  * member's data export.
  *
  * Erasure: a member's own row, scores and notes go from every tasting they
- * were in, and everybody else's stay. A tasting they hosted goes to the
- * member who has been in it longest, or is deleted when no other member is
- * (its guests' entries with it). The figures frozen on a closed tasting are
- * the group's, not a person's, and stay as they are.
+ * were in, and everybody else's stay. A tasting they hosted that never
+ * started is deleted: nothing in it is anybody else's yet. One that started
+ * goes to the member who has been in it longest, without what the erased
+ * host's bottles cost, or is deleted when no other member is in it (its
+ * guests' entries with it). The figures frozen on a closed tasting are the
+ * group's, not a person's, and stay as they are.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -16,9 +18,52 @@
  */
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
+const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
 
 const sameId = (a, b) => String(a) === String(b);
+
+// What the member alone knew of a wine they put in a flight: that it was
+// they who did, and what their bottle cost.
+const forgetWhatTheyBrought = (uid) => ({
+  $set: { 'wines.$[theirs].addedBy': null, 'wines.$[theirs].answer.price': null, 'wines.$[theirs].answer.currency': null },
+  arrayFilters: [{ 'theirs.addedBy': uid }],
+});
+
+/**
+ * One tasting the erased member hosts: deleted when it never started or no
+ * other member is in it, else handed to the member who has been in it
+ * longest. Each write names what its read found (not started, nobody else
+ * in it, this heir still joined); a miss is read again, so a heir who leaves
+ * in the same moment is passed over for the next. → 'deleted' | 'handedOver' | null
+ */
+async function passOnOrDelete(tastingId, uid) {
+  // As many rounds as a tasting has seats: each miss means somebody moved.
+  for (let round = 0; round <= LIMITS.tasters; round++) {
+    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt tasters').lean();
+    if (!tasting) return null;
+    const heir = (tasting.tasters || [])
+      .filter((t) => t.user && !sameId(t.user, uid) && t.state === 'joined')
+      .sort((a, b) => new Date(a.joinedAt || 0) - new Date(b.joinedAt || 0))[0];
+    if (!tasting.startedAt || !heir) {
+      const gone = await Tasting.deleteOne({
+        _id: tastingId,
+        host: uid,
+        ...(tasting.startedAt ? { tasters: { $not: { $elemMatch: { user: { $nin: [null, uid] }, state: 'joined' } } } } : { startedAt: null }),
+      });
+      if (gone.deletedCount) return 'deleted';
+      continue;
+    }
+    const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
+    const handed = await Tasting.updateOne(
+      { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, state: 'joined' } } },
+      { $set: { ...$set, host: heir.user, 'tasters.$[heir].role': 'host' }, $inc: { version: 1 } },
+      { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
+    );
+    if (handed.matchedCount) return 'handedOver';
+  }
+  return null;
+}
 
 /**
  * Take a member out of every tasting. Called by the registry's purge for the
@@ -28,22 +73,10 @@ async function eraseMemberFromTastings(userId) {
   const uid = new mongoose.Types.ObjectId(String(userId));
   const counts = { handedOver: 0, deleted: 0, left: 0 };
 
-  const hosted = await Tasting.find({ host: uid }).select('tasters').lean();
-  for (const tasting of hosted) {
-    const heir = (tasting.tasters || [])
-      .filter((t) => t.user && !sameId(t.user, uid) && t.state === 'joined')
-      .sort((a, b) => new Date(a.joinedAt || 0) - new Date(b.joinedAt || 0))[0];
-    if (!heir) {
-      await Tasting.deleteOne({ _id: tasting._id, host: uid });
-      counts.deleted++;
-      continue;
-    }
-    await Tasting.updateOne(
-      { _id: tasting._id, host: uid },
-      { $set: { host: heir.user, 'tasters.$[heir].role': 'host' }, $inc: { version: 1 } },
-      { arrayFilters: [{ 'heir._id': heir._id }] },
-    );
-    counts.handedOver++;
+  const hosted = await Tasting.find({ host: uid }).select('_id').lean();
+  for (const { _id } of hosted) {
+    const outcome = await passOnOrDelete(_id, uid);
+    if (outcome) counts[outcome]++;
   }
 
   // Their row and their entries, wherever they still sit.
@@ -57,12 +90,9 @@ async function eraseMemberFromTastings(userId) {
     counts.left++;
   }
 
-  // Wines they put in someone else's flight stay; who added them does not.
-  await Tasting.updateMany(
-    { 'wines.addedBy': uid },
-    { $set: { 'wines.$[w].addedBy': null } },
-    { arrayFilters: [{ 'w.addedBy': uid }] },
-  );
+  // Wines they put in a flight that is somebody else's stay; what only they knew of them does not.
+  const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
+  await Tasting.updateMany({ 'wines.addedBy': uid }, { $set }, { arrayFilters });
   return counts;
 }
 

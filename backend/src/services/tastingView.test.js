@@ -409,3 +409,16 @@ describe('after the evening', () => {
     expect(asks({ startedAt: null })).toEqual([['A', false], ['B', false], ['C', false]]);
   });
 });
+
+describe('the join link on the host\'s screen', () => {
+  test('it reads open while it lets people in: planned or running, never once the wines are revealed or the tasting is closed', () => {
+    const joinAt = (status, extra = {}) => viewFor(tasting({ status, ...extra }), T_HOST).join;
+    expect(joinAt('planned')).toEqual({ open: true, code: 'JOINCODEJOINCODEJOINCO' });
+    expect(joinAt('running')).toEqual({ open: true, code: 'JOINCODEJOINCODEJOINCO' });
+    expect(joinAt('revealed')).toEqual({ open: false, code: 'JOINCODEJOINCODEJOINCO' });
+    expect(joinAt('closed')).toEqual({ open: false, code: 'JOINCODEJOINCODEJOINCO' });
+    // Shut by the host, or never opened.
+    expect(joinAt('running', { joinOpen: false })).toEqual({ open: false, code: 'JOINCODEJOINCODEJOINCO' });
+    expect(joinAt('planned', { joinCode: undefined })).toEqual({ open: false, code: null });
+  });
+});

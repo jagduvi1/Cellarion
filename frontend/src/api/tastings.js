@@ -3,7 +3,7 @@ import { JSON_HEADERS, API_URL } from './apiConstants';
 // Tastings (backend routes/tastings.js for members, routes/tastingGuest.js
 // for guests). The member functions take `apiFetch` first, like every module
 // here. A guest has no session: the guest functions take the key their
-// browser got when they joined (utils/tastingGuestKeys) and use plain fetch,
+// browser got when they joined (utils/tastingStore) and use plain fetch,
 // so a guest's request can never trip the member session's refresh.
 
 const json = (method, data) => ({ method, headers: JSON_HEADERS, body: JSON.stringify(data) });

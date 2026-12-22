@@ -1,4 +1,4 @@
-const { letterAt, MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, LIMITS } = require('./tastings');
+const { letterAt, MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, LIMITS, RATE } = require('./tastings');
 const { MAX_PAIRINGS } = require('../services/journalOps');
 
 describe('letterAt', () => {
@@ -33,5 +33,27 @@ describe('limits', () => {
     // services/tastingEntryOps.saveNotes writes "<score>/<scale> — <note>" into a pairing's 500 characters.
     expect('100/100 — '.length + LIMITS.note).toBeLessThanOrEqual(500);
     expect(LIMITS.wines).toBeLessThanOrEqual(2 * MAX_PAIRINGS);
+  });
+});
+
+describe('the request ceilings', () => {
+  // A screen on a running tasting asks every four seconds (frontend hooks/useTasting POLL_MS.running).
+  const POLLS = RATE.windowMs / 4000;
+
+  test('the largest table there can be, all on one address, stays under the address ceiling', () => {
+    // Everybody polling for the whole window and spending their whole write budget.
+    expect(RATE.perAddress).toBeGreaterThanOrEqual(LIMITS.tasters * (POLLS + RATE.writesPerPerson));
+    // One taster alone is never stopped by the address before their own budgets.
+    expect(RATE.readsPerPerson).toBeGreaterThanOrEqual(POLLS);
+    expect(RATE.perAddress).toBeGreaterThan(RATE.readsPerPerson + RATE.writesPerPerson);
+  });
+
+  test('a full table gets in through one address: every seat may look at the link and join, twice over', () => {
+    expect(RATE.joinsPerAddress).toBeGreaterThanOrEqual(2 * 2 * LIMITS.tasters);
+  });
+
+  test('a day\'s invitations are 60: enough to fill the largest table once', () => {
+    expect(LIMITS.invitesPerDay).toBe(60);
+    expect(LIMITS.invitesPerDay).toBeGreaterThanOrEqual(LIMITS.tasters - 1);
   });
 });

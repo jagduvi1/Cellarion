@@ -19,7 +19,7 @@ const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const WineRequest = require('../models/WineRequest');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { isValidId, parseAndValidateVintage } = require('../utils/validation');
+const { isValidId, parseAndValidateVintage, scalarOf } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { findVisibleWine } = require('./wineVisibility');
 const { logAudit } = require('./audit');
@@ -30,9 +30,10 @@ const { vocabulary } = require('./tastingVocabulary');
 const {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, LIMITS, letterAt,
 } = require('../config/tastings');
-const { REFUSE, invalid, loadForHost, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
+const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
+const sameId = (a, b) => String(a) === String(b);
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
@@ -129,8 +130,12 @@ function parseFlight(raw) {
 // empty (parseAndValidateVintage reads a blank as NV, which a bottle needs
 // and a flight does not).
 function parseVintage(raw) {
-  if (raw === undefined || raw === null || String(raw).trim() === '') return { vintage: '' };
-  const parsed = parseAndValidateVintage(raw);
+  if (raw === undefined || raw === null) return { vintage: '' };
+  // Text or a number, as a year is sent; a body value of any other kind is no vintage.
+  const sent = scalarOf(raw);
+  if (sent === undefined) return invalid('vintage must be a year, "NV" or "Unknown"');
+  if (String(sent).trim() === '') return { vintage: '' };
+  const parsed = parseAndValidateVintage(sent);
   return parsed.ok ? { vintage: parsed.value } : invalid(parsed.error);
 }
 
@@ -314,9 +319,11 @@ async function createTasting({ req, via }, body = {}) {
   const guessing = fitGuessFields(parsed.settings);
   if (guessing.error) return guessing;
 
+  // Two caps with two ways out: closing one helps against the first, only
+  // deleting one against the second.
   const hosted = await Tasting.find({ host: req.user.id }).select('status').lean();
-  const open = hosted.filter((t) => t.status !== 'closed').length;
-  if (open >= LIMITS.openPerHost || hosted.length >= LIMITS.perHost) return REFUSE.tooManyOpen();
+  if (hosted.length >= LIMITS.perHost) return REFUSE.tooMany();
+  if (hosted.filter((t) => t.status !== 'closed').length >= LIMITS.openPerHost) return REFUSE.tooManyOpen();
 
   let wines = [];
   let skipped = [];
@@ -338,6 +345,12 @@ async function createTasting({ req, via }, body = {}) {
   return { tasting: created.toObject(), skipped };
 }
 
+// The Mongo clause that matches a tasting whose guess fields are exactly
+// these: as many, and each with its points (a field is in the list once).
+const withGuessFields = (fields) => (fields.length
+  ? { guessFields: { $size: fields.length, $all: fields.map(({ field, points }) => ({ $elemMatch: { field, points } })) } }
+  : { 'guessFields.0': { $exists: false } });
+
 /**
  * Change a tasting's settings. The name, date, place, theme and reveal step
  * can change until it is closed; the mode, the key holder and the scales only
@@ -352,28 +365,35 @@ async function updateTasting({ req, via }, id, body = {}) {
   const parsed = parseSettings(body);
   if (parsed.error) return parsed;
   const { settings } = parsed;
+  const storedGuessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
   const structural = ['mode', 'keyHolder', 'scale', 'ownScale'].filter((k) => settings[k] !== undefined && settings[k] !== tasting[k]);
   // What is guessed, and for how many points, is part of the rules too.
-  if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify((tasting.guessFields || []).map(({ field, points }) => ({ field, points })))) {
+  if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify(storedGuessFields)) {
     structural.push('guessFields');
   }
   if (structural.length && tasting.status !== 'planned') return REFUSE.notPlanned();
+  // The status the check above read: a start landing in between must not
+  // let the mode change under tasters who already see letters.
+  const guard = { _id: tasting._id, status: tasting.status };
+  // A setting checked against another one names that one as it was read: two
+  // settings saved at once must not each pass against the other's old value
+  // and land together as a pair that fits no mode.
   if (settings.mode !== undefined || settings.keyHolder !== undefined) {
     const key = fitKeyHolder(settings, tasting);
     if (key.error) return key;
     settings.keyHolder = key.keyHolder;
+    Object.assign(guard, { mode: tasting.mode, keyHolder: tasting.keyHolder });
   }
   if (settings.mode !== undefined || settings.guessFields !== undefined) {
     const guessing = fitGuessFields(settings, tasting);
     if (guessing.error) return guessing;
     Object.assign(settings, guessing);
+    Object.assign(guard, { mode: tasting.mode }, withGuessFields(storedGuessFields));
   }
   if (!Object.keys(settings).length) return invalid('Nothing to change');
 
   const updated = await Tasting.findOneAndUpdate(
-    // The status the check above read: a start landing in between must not
-    // let the mode change under tasters who already see letters.
-    { _id: tasting._id, status: tasting.status },
+    guard,
     { $set: settings, $inc: { version: 1 } },
     { new: true },
   ).lean();
@@ -438,6 +458,14 @@ async function revealWhenNothingIsHidden(tastingId, now) {
   return done;
 }
 
+/** Why this wine cannot be taken out of a running tasting, or null when it can. */
+function removalRefusal(tasting, wine) {
+  if (tasting.keyHolder !== 'host') return REFUSE.wineLocked();
+  if (wine.revealedAt) return REFUSE.wineRevealed();
+  if ((tasting.entries || []).some((e) => sameId(e.wine, wine._id))) return REFUSE.wineScored();
+  return null;
+}
+
 /**
  * Take a wine out of the flight. Before the start any wine. In a running
  * tasting only one that is not revealed and that nobody has scored, and none
@@ -450,16 +478,16 @@ async function removeWine({ req, via }, id, wineId) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   const { tasting } = loaded;
-  const wine = isValidId(String(wineId)) ? tasting.wines.find((w) => String(w._id) === String(wineId).toLowerCase()) : null;
-  if (!wine) return REFUSE.notFound();
+  const wine = rowById(tasting.wines, wineId);
+  if (!wine) return REFUSE.changed();
   if (tasting.status !== 'planned' && tasting.status !== 'running') {
     return tasting.status === 'closed' ? REFUSE.closed() : REFUSE.notRunning();
   }
   const filter = { _id: tasting._id, status: tasting.status };
   if (tasting.status === 'running') {
-    if (tasting.keyHolder !== 'host') return REFUSE.wineLocked();
-    if (wine.revealedAt) return REFUSE.wineRevealed();
-    // Nobody may have scored it, also not between this read and the write.
+    const refusal = removalRefusal(tasting, wine);
+    if (refusal) return refusal;
+    // Still hidden and still unscored when the write lands, not only when it was read.
     filter.wines = { $elemMatch: { _id: wine._id, revealedAt: null } };
     filter.entries = { $not: { $elemMatch: { wine: wine._id } } };
   }
@@ -468,7 +496,13 @@ async function removeWine({ req, via }, id, wineId) {
     { $pull: { wines: { _id: wine._id }, entries: { wine: wine._id } }, $inc: { version: 1 } },
     { new: true },
   ).lean();
-  if (!updated) return tasting.status === 'running' ? REFUSE.wineScored() : REFUSE.changed();
+  if (!updated) {
+    // The guard said no: read once more and say which part of it.
+    const again = await loadForHost(req.user.id, id);
+    if (again.error) return again;
+    const now = rowById(again.tasting.wines, String(wine._id));
+    return (now && again.tasting.status === 'running' && removalRefusal(again.tasting, now)) || REFUSE.changed();
+  }
   const done = tasting.status === 'running' ? await revealWhenNothingIsHidden(tasting._id, new Date()) : null;
   if (done) updated = done;
   audit(req, 'tasting.wines.remove', updated, auditDetail(via, done ? { complete: true } : {}));
@@ -487,8 +521,8 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   const { tasting } = loaded;
-  const wine = isValidId(String(wineId)) ? tasting.wines.find((w) => String(w._id) === String(wineId).toLowerCase()) : null;
-  if (!wine) return REFUSE.notFound();
+  const wine = rowById(tasting.wines, wineId);
+  if (!wine) return REFUSE.changed();
   if (tasting.status === 'closed') return REFUSE.closed();
   if (wine.revealedAt) return REFUSE.wineRevealed();
   const parsed = parseAnswer(rawAnswer, await vocabulary());
@@ -591,8 +625,9 @@ function winesToReveal(tasting, what = {}) {
   if (Array.isArray(what.letters) && what.letters.length) {
     const wines = [];
     for (const letter of what.letters) {
+      if (typeof letter !== 'string') return invalid('letters must be the letters of glasses, such as "A"');
       const wine = wineByLetter(tasting, letter);
-      if (!wine) return REFUSE.noSuchGlass(String(letter).slice(0, 3));
+      if (!wine) return REFUSE.noSuchGlass(letter);
       if (!wine.revealedAt && !wines.includes(wine)) wines.push(wine);
     }
     return { wines };

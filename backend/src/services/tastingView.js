@@ -24,13 +24,12 @@ const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const Tasting = require('../models/Tasting');
-const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { GUEST_RETENTION_DAYS } = require('../config/tastings');
+const { GUEST_RETENTION_DAYS, LIMITS } = require('../config/tastings');
 const { tallyWines, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
-const { REFUSE, meIn, loadFor, displayNames, pickKeyOf } = require('./tastingShared');
+const { REFUSE, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
@@ -314,7 +313,8 @@ function buildView(tasting, me, ctx) {
     glasses,
     leaderboard,
     card,
-    join: isHost ? { open: Boolean(tasting.joinOpen && tasting.joinCode), code: tasting.joinCode || null } : null,
+    // Open as long as it lets people in: not once every wine is revealed.
+    join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,
     prompts: {
       // "Save your notes to your cellar?" — a member, once, when the results are out.
       notes: Boolean(me.user && joined && resultsOut && !me.notesAnsweredAt && myEntries.length),
@@ -350,9 +350,7 @@ async function contextFor(tasting, me) {
   const askDrunk = new Set();
   if (bottles.length) {
     const cellars = await Cellar.find({ _id: { $in: bottles.map((b) => b.cellar) }, deletedAt: null }).select('user members').lean();
-    const editable = new Set(cellars
-      .filter((c) => ['owner', 'editor'].includes(getCellarRole(c, me.user)))
-      .map((c) => String(c._id)));
+    const editable = new Set(cellars.filter((c) => mayEditBottlesOf(c, me.user)).map((c) => String(c._id)));
     for (const b of bottles) {
       if (editable.has(String(b.cellar)) && !CONSUMED_STATUSES.includes(b.status)) askDrunk.add(String(b._id));
     }
@@ -397,14 +395,18 @@ const STATUS_ORDER = { running: 0, planned: 1, revealed: 2, closed: 3 };
 /**
  * The member's tastings: the ones they host and the ones they are in or
  * invited to, running first, then planned by date, then the past, newest
- * first. REST GET /api/tastings and MCP list_tastings. → { tastings: [...] }
+ * first. At most LIMITS.listed of them, the most recently changed; `truncated`
+ * says when there are more. REST GET /api/tastings and MCP list_tastings.
+ * → { tastings: [...], truncated }
  */
 async function listTastings(userId) {
-  const rows = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
+  // One more than is listed, to know whether any was left out.
+  const found = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
     .select('name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
     .sort({ updatedAt: -1 })
-    .limit(600)
+    .limit(LIMITS.listed + 1)
     .lean();
+  const rows = found.slice(0, LIMITS.listed);
   const names = await displayNames(rows.map((r) => r.host));
   const tastings = rows.map((r) => {
     const me = (r.tasters || []).find((t) => t.user && sameId(t.user, userId));
@@ -428,7 +430,7 @@ async function listTastings(userId) {
     if (STATUS_ORDER[a.status] !== STATUS_ORDER[b.status]) return STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
     return a.status === 'planned' ? when(a) - when(b) : when(b) - when(a);
   });
-  return { tastings };
+  return { tastings, truncated: found.length > rows.length };
 }
 
 module.exports = { buildView, viewOf, getView, listTastings, holdsKey };

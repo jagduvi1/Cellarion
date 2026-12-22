@@ -61,9 +61,4 @@ async function vocabulary() {
   return kept;
 }
 
-/** Forget the kept lists (tests, and whoever changes the taxonomy under one). */
-function clearVocabulary() {
-  kept = null;
-}
-
-module.exports = { vocabulary, clearVocabulary };
+module.exports = { vocabulary };

@@ -15,8 +15,8 @@
 const Tasting = require('../models/Tasting');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
-const { getCellarRole } = require('../utils/cellarAccess');
 const { stripHtml } = require('../utils/sanitize');
+const { scalarOf } = require('../utils/validation');
 const { isValidRating, toNormalized } = require('../utils/ratingUtils');
 const { logAudit } = require('./audit');
 const { createEntry: createJournalEntry, MAX_PAIRINGS } = require('./journalOps');
@@ -26,7 +26,7 @@ const { SCALES, LIMITS } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  REFUSE, invalid, asMember, loadFor, auditDetail, wineByLetter, wineLine, pickKeyOf,
+  REFUSE, invalid, asMember, loadFor, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine, pickKeyOf,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -47,7 +47,8 @@ function scoringRefusal(tasting, wine) {
  * `guess` null the guess (a guess is sent whole), and an entry left with
  * none of them is removed. A "which wine" guess names its wine by the pick
  * key of its line-up row, going in and coming back. Where the host lets each
- * taster score on their own scale, `scale` chooses it (and is remembered).
+ * taster score on their own scale, `scale` chooses it and is remembered on
+ * the taster's row, also when it is sent with nothing else.
  * REST PUT /api/tastings/:id/entries/:letter, PUT /api/tasting-guest/:id/
  * entries/:letter and MCP score_wine.
  * → { entry: { letter, score, scale, note, guess, updatedAt } | null, version } | { error }
@@ -56,9 +57,9 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   const loaded = await loadFor(who, id);
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
-  if (me.state !== 'joined') return REFUSE.notFound();
+  if (me.state !== 'joined') return REFUSE.notJoined();
   const wine = wineByLetter(tasting, letter);
-  if (!wine && tasting.status !== 'planned') return REFUSE.noSuchGlass(String(letter).slice(0, 3));
+  if (!wine && tasting.status !== 'planned') return REFUSE.noSuchGlass(letter);
   const refusal = scoringRefusal(tasting, wine);
   if (refusal) return refusal;
 
@@ -70,7 +71,11 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   } else if (fields.scale !== undefined && fields.scale !== tasting.scale) {
     return invalid(`This tasting is scored on the ${tasting.scale}-point scale.`);
   }
-  if (fields.score === undefined && fields.note === undefined && fields.guess === undefined) return invalid('Send a score, a note or a guess');
+  // A scale with nothing else is something to save only where it is the taster's to choose.
+  const nothingElse = fields.score === undefined && fields.note === undefined && fields.guess === undefined;
+  if (nothingElse && !(tasting.ownScale && fields.scale !== undefined)) return invalid('Send a score, a note or a guess');
+  // A guest's own actions are logged without the address they came from.
+  const auditReq = auditRequestOf(req, me);
 
   const before = entryOf(tasting, me, wine);
   const next = {
@@ -88,8 +93,10 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     if (fields.score === null || fields.score === '') {
       Object.assign(next, { score: null, normalized: null, scale });
     } else {
-      const score = typeof fields.score === 'number' ? fields.score : Number(fields.score);
-      if (typeof fields.score === 'boolean' || !isValidRating(score, scale)) return REFUSE.scoreInvalid(scale);
+      // A number, or a number as text; a body value of any other kind is no score.
+      const sent = scalarOf(fields.score);
+      const score = typeof sent === 'string' ? Number(sent) : sent;
+      if (score === undefined || !isValidRating(score, scale)) return REFUSE.scoreInvalid(scale);
       Object.assign(next, { score, normalized: toNormalized(score, scale), scale });
     }
   }
@@ -100,11 +107,21 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     next.note = note;
   }
   const empty = next.score === null && !next.note && isEmptyGuess(next.guess);
-  if (before && before.score === next.score && before.scale === next.scale && before.note === next.note
-    && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null)) {
-    return { entry: entryOut(tasting, wine, before), version: tasting.version };
+  const rememberScale = tasting.ownScale && me.scale !== scale;
+  const unchanged = before && before.score === next.score && before.scale === next.scale && before.note === next.note
+    && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null);
+  if (unchanged || (!before && empty)) {
+    // Nothing of the entry changes. A scale they chose is still theirs to keep.
+    if (!rememberScale) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version };
+    const kept = await Tasting.findOneAndUpdate(
+      { _id: tasting._id, status: 'running', tasters: { $elemMatch: { _id: me._id, state: 'joined' } } },
+      { $set: { 'tasters.$.scale': scale }, $inc: { version: 1 } },
+      { new: true },
+    ).lean();
+    if (!kept) return REFUSE.changed();
+    audit(auditReq, 'tasting.scale', kept, auditDetail(via, { taster: String(me._id), scale, guest: !me.user }));
+    return { entry: before ? entryOut(kept, wine, before) : null, version: kept.version };
   }
-  if (!before && empty) return { entry: null, version: tasting.version };
 
   // Still running, this wine still hidden, this taster still in it: checked
   // by the write itself.
@@ -118,9 +135,9 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   const now = new Date();
   // The others' screens show who is done with a glass, not what they
   // entered: only a first score or guess, or the last one going away, is a
-  // change for them.
-  const bump = isDone(before) !== isDone(next);
-  const rememberScale = tasting.ownScale && me.scale !== scale;
+  // change for them. The taster's own screens read the scale they score on
+  // from the tasting, so a new one moves the version too.
+  const bump = isDone(before) !== isDone(next) || rememberScale;
   const extra = {
     ...(bump ? { $inc: { version: 1 } } : {}),
   };
@@ -163,7 +180,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     if (again.error) return again;
     return scoringRefusal(again.tasting, wineByLetter(again.tasting, letter)) || REFUSE.changed();
   }
-  audit(req, 'tasting.score', updated, auditDetail(via, { taster: String(me._id), letter: wine.letter, guest: !me.user }));
+  audit(auditReq, 'tasting.score', updated, auditDetail(via, { taster: String(me._id), letter: wine.letter, guest: !me.user }));
   const saved = entryOf(updated, me, wine);
   return { entry: saved ? entryOut(updated, wine, saved) : null, version: updated.version };
 }
@@ -204,8 +221,10 @@ const scoreText = (entry) => (entry.score === null ? '' : `${entry.score}/${entr
  * the results are out. Yes writes the evening into their journal — one
  * private entry, a wine a line, each with their score and note (two entries
  * when the flight is longer than a journal entry holds) — and puts their
- * score on each bottle of the flight that is theirs and still in the cellar.
- * No writes nothing. Either way the question is not asked again.
+ * score on each bottle of the flight that is their own and still in the
+ * cellar: one they put in the flight themselves and that belongs to them,
+ * never somebody else's, whatever they may do in its cellar. No writes
+ * nothing. Either way the question is not asked again.
  * REST POST /api/tastings/:id/notes and MCP save_tasting_notes.
  * → { saved, journalEntries: [ids], bottlesRated } | { error }
  */
@@ -214,7 +233,7 @@ async function saveNotes({ req, via }, id, save) {
   const loaded = await loadFor(asMember(req.user.id), id);
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
-  if (me.state !== 'joined') return REFUSE.notFound();
+  if (me.state !== 'joined') return REFUSE.notJoined();
   if (tasting.status !== 'revealed' && tasting.status !== 'closed') return invalid('The results are not out yet.');
   if (me.notesAnsweredAt) return { saved: me.notesSaved, journalEntries: [], bottlesRated: 0, already: true };
 
@@ -278,19 +297,21 @@ async function editableBottle(userId, bottleId) {
   const bottle = await Bottle.findById(bottleId);
   if (!bottle) return null;
   const cellar = await Cellar.findOne({ _id: bottle.cellar, deletedAt: null }).select('user members').lean();
-  const role = getCellarRole(cellar, userId);
-  return role === 'owner' || role === 'editor' ? bottle : null;
+  return mayEditBottlesOf(cellar, userId) ? bottle : null;
 }
 
-// The member's score on each bottle of the flight that is theirs to change
-// and still in the cellar. A bottle already drunk keeps what its drinking
-// recorded; one that cannot be rated is left alone without failing the rest.
+// The member's score on each bottle of the flight that is their own and still
+// in the cellar: one they put in the flight, that belongs to them. A bottle
+// has one rating, so a taster's yes never writes over the rating of a bottle
+// that is somebody else's, also where they may edit its cellar. A bottle
+// already drunk keeps what its drinking recorded; one that cannot be rated is
+// left alone without failing the rest.
 async function rateOwnBottles(req, scored) {
   let rated = 0;
   for (const { wine, entry } of scored) {
-    if (!wine.bottle || entry.score === null) continue;
+    if (!wine.bottle || entry.score === null || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) continue;
     const bottle = await editableBottle(req.user.id, wine.bottle);
-    if (!bottle || bottle.status !== 'active') continue;
+    if (!bottle || !sameId(bottle.user, req.user.id) || bottle.status !== 'active') continue;
     const result = await updateBottleFields(bottle, { rating: entry.score, ratingScale: entry.scale }, req);
     if (!result.error) rated++;
   }
@@ -312,15 +333,16 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
   const wine = wineByLetter(tasting, letter);
-  if (!tasting.startedAt || !wine || !wine.revealedAt || !wine.bottle || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) {
-    return REFUSE.noSuchGlass(String(letter).slice(0, 3));
+  if (!wine) return REFUSE.noSuchGlass(letter);
+  if (!tasting.startedAt || !wine.revealedAt || !wine.bottle || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) {
+    return REFUSE.notYourBottle();
   }
   if (wine.drunkAnsweredAt) return { drunk: false, bottleId: wine.bottle, already: true };
 
   let marked = false;
   if (drunk) {
     const bottle = await editableBottle(req.user.id, wine.bottle);
-    if (!bottle) return invalid('That bottle is no longer in a cellar you can change.');
+    if (!bottle) return REFUSE.bottleGone();
     if (!CONSUMED_STATUSES.includes(bottle.status)) {
       const entry = entryOf(tasting, me, wine);
       const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());

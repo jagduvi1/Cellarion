@@ -50,6 +50,13 @@ const LIMITS = Object.freeze({
   // Tastings one member may host that are not closed yet, and in all.
   openPerHost: 25,
   perHost: 500,
+  // The most tastings one answer lists: all a member can host, and a hundred
+  // they are a taster in. A list cut off there says so.
+  listed: 600,
+  // Members one host may invite in any 24 hours, over all their tastings:
+  // enough to fill the largest table once. Each invitation is a notification
+  // carrying the host's own words, so it has a budget; the join link has none.
+  invitesPerDay: 60,
   name: 120,
   place: 120,
   theme: 500,
@@ -67,8 +74,9 @@ const LIMITS = Object.freeze({
 const GUEST_RETENTION_DAYS = 30;
 
 // A tasting nobody closes still ends, so the guests' clock starts: this many
-// days after everything was revealed, or after the last change to a tasting
-// that never got that far.
+// days after everything was revealed, or, for a tasting with guests in it
+// that never got that far, after the later of its last change and its date
+// (services/tastingRetentionJob).
 const AUTO_CLOSE_REVEALED_DAYS = 7;
 const AUTO_CLOSE_IDLE_DAYS = 45;
 
@@ -76,12 +84,26 @@ const AUTO_CLOSE_IDLE_DAYS = 45;
 // these count each member and each guest, never the address; the address has
 // a ceiling of its own against a flood, and joining by link is counted by
 // address because nobody is known yet.
+//
+// Both address ceilings are worked out from the largest table there can be,
+// all of it on one Wi-Fi, so that the room is never stopped where no single
+// person is:
+//   perAddress       every taster's screen asks whether anything moved every
+//                    four seconds while the tasting runs (frontend hooks/
+//                    useTasting), 225 times a window, and may spend their
+//                    whole write budget on top: 60 × (225 + 400) = 37,500
+//   joinsPerAddress  looking at the link and joining are one request each,
+//                    and every seat may do both twice over (a reload, a name
+//                    typed again): 60 × 2 × 2 = 240
+const WINDOW_MS = 15 * 60 * 1000;
+const POLLS_PER_WINDOW = WINDOW_MS / 4000;
+const WRITES_PER_PERSON = 400;
 const RATE = Object.freeze({
-  windowMs: 15 * 60 * 1000,
+  windowMs: WINDOW_MS,
   readsPerPerson: 900,
-  writesPerPerson: 400,
-  perAddress: 8000,
-  joinsPerAddress: 60,
+  writesPerPerson: WRITES_PER_PERSON,
+  perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON),
+  joinsPerAddress: LIMITS.tasters * 2 * 2,
 });
 
 /** The letter of the glass at `index` (0 → A, 25 → Z, 26 → AA). */

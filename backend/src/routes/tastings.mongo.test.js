@@ -10,13 +10,9 @@
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_tastings`, dropped before and after. Skipped without it.
+ * The members, the cellar and the app it runs against are in
+ * tastings.mongo.fixtures.js, which the suites beside the services share.
  */
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'tastings-suite-secret-'.repeat(3);
-process.env.MEILI_MASTER_KEY = process.env.MEILI_MASTER_KEY || 'tastings-meili-key-0123456789abcdef';
-process.env.MEILI_URL = 'http://127.0.0.1:1';
-delete process.env.ANTHROPIC_API_KEY;
-delete process.env.VOYAGE_API_KEY;
-
 // The Meilisearch client is ESM-only (Jest cannot load it); nothing here searches.
 jest.mock('meilisearch', () => ({
   Meilisearch: class {
@@ -34,146 +30,36 @@ jest.mock('../services/audit', () => ({
   onCellarChange: jest.fn(),
 }));
 jest.mock('../services/restockChecker', () => ({ checkRestockGap: jest.fn(async () => {}) }));
+jest.mock('../services/tastingNotify', () => jest.requireActual('./tastings.mongo.fixtures')
+  .notifyThatCanBeAwaited(jest.requireActual('../services/tastingNotify')));
 
-const express = require('express');
-const http = require('http');
-const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
+const { tastingSuite } = require('./tastings.mongo.fixtures');
 
 jest.setTimeout(120000);
 
-const BASE_URI = process.env.CONTRACT_MONGO_URI;
-const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_tastings'; return u.toString(); })() : null;
-const describeWithMongo = URI ? describe : describe.skip;
-if (!URI) console.warn('routes/tastings.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+const suite = tastingSuite('cellarion_contract_tastings');
+const describeWithMongo = suite.uri ? describe : describe.skip;
+if (!suite.uri) console.warn('routes/tastings.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('tastings (real MongoDB)', () => {
-  const oid = () => new mongoose.Types.ObjectId();
-  const [HOST, ANNA, BEN, CARL, OUTSIDER] = [oid(), oid(), oid(), oid(), oid()];
-  const NAME = { [HOST]: 'Hanna Host', [ANNA]: 'Anna', [BEN]: 'Ben', [CARL]: 'Carl', [OUTSIDER]: 'Olle' };
-  const CELLAR = oid();
-  const FOREIGN_CELLAR = oid();
-  const [BAROLO, CHABLIS] = [oid(), oid()];
-  const [BOTTLE, FOREIGN_BOTTLE] = [oid(), oid()];
-  const [ITALY, FRANCE, PIEDMONT, TUSCANY, NEBBIOLO, CHARDONNAY] = [oid(), oid(), oid(), oid(), oid(), oid()];
+  const {
+    oid, call, api, guestApi, HOST, ANNA, BEN, CARL, OUTSIDER, CELLAR, BAROLO, CHABLIS, BOTTLE, FOREIGN_BOTTLE,
+    TUSCANY, NEBBIOLO, CHARDONNAY, newTasting, newBottle, openLink, joinGuest, withHelper, keyedRows, settle, sentNotifications, clearTastings,
+  } = suite;
 
   let Tasting; let Bottle; let JournalEntry; let featureFlags; let notifications; let audit;
-  let server; let baseUrl;
-
-  const token = (user) => jwt.sign({ id: String(user), roles: ['user'] }, process.env.JWT_SECRET);
-  const call = async (method, path, { as, guestKey, body } = {}) => {
-    const headers = { 'Content-Type': 'application/json' };
-    if (as) headers.Authorization = `Bearer ${token(as)}`;
-    if (guestKey) headers.Authorization = `Bearer ${guestKey}`;
-    const res = await fetch(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
-  };
-  const api = (method, path, as, body) => call(method, `/api/tastings${path}`, { as, body });
-  const guestApi = (method, path, guestKey, body) => call(method, `/api/tasting-guest${path}`, { guestKey, body });
-
-  /** A tasting hosted by HOST with three wines; returns its id. */
-  const newTasting = async (settings = {}) => {
-    const res = await api('POST', '', HOST, {
-      name: 'Friday flight',
-      mode: 'blind',
-      wines: [{ bottleId: String(BOTTLE) }, { wineId: String(CHABLIS), vintage: '2020' }, { name: 'Mystery Rioja', producer: 'Unknown bodega' }],
-      ...settings,
-    });
-    expect(res.status).toBe(201);
-    return res.body.tasting.id;
-  };
-  // Notifications are sent after the answer, not before it.
-  const sentNotifications = async () => {
-    for (let i = 0; i < 100 && !notifications.createNotifications.mock.calls.length; i++) {
-      await new Promise((resolve) => { setTimeout(resolve, 20); });
-    }
-    return notifications.createNotifications.mock.calls[0][0];
-  };
-  const openLink = async (id) => (await api('PUT', `/${id}/join-link`, HOST, { open: true })).body.tasting.join.code;
-  const joinGuest = async (code, name) => (await guestApi('POST', '/join', null, { code, name })).body;
-  /** Anna joins by link and is made the helper a double-blind tasting needs. */
-  const withHelper = async (id) => {
-    await api('POST', '/join', ANNA, { code: await openLink(id) });
-    const anna = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name === 'Anna');
-    await api('PUT', `/${id}/helper`, HOST, { tasterId: anna.id });
-  };
-  // Every object in an answer that puts a letter beside a wine's name: together they are the key of a blind tasting.
-  const keyedRows = (node, found = []) => {
-    if (Array.isArray(node)) node.forEach((item) => keyedRows(item, found));
-    else if (node && typeof node === 'object') {
-      if (node.letter && node.wine && node.wine.name) found.push(node);
-      Object.values(node).forEach((value) => keyedRows(value, found));
-    }
-    return found;
-  };
 
   beforeAll(async () => {
-    expect(new URL(URI).pathname).toBe('/cellarion_contract_tastings');
-    await mongoose.connect(URI);
-    await mongoose.connection.dropDatabase();
-    Tasting = require('../models/Tasting');
-    Bottle = require('../models/Bottle');
-    JournalEntry = require('../models/JournalEntry');
-    await Tasting.syncIndexes();
+    await suite.start();
+    ({ Tasting, Bottle, JournalEntry } = suite.models);
     featureFlags = require('../config/featureFlags');
     notifications = require('../services/notifications');
     audit = require('../services/audit');
-
-    const db = mongoose.connection;
-    await db.collection('users').insertMany([HOST, ANNA, BEN, CARL, OUTSIDER].map((_id, i) => ({
-      _id, username: `user${i}`, displayName: NAME[_id], email: `user${i}@example.invalid`,
-    })));
-    await db.collection('cellars').insertMany([
-      { _id: CELLAR, user: HOST, name: 'Home', members: [], deletedAt: null },
-      { _id: FOREIGN_CELLAR, user: OUTSIDER, name: 'Elsewhere', members: [], deletedAt: null },
-    ]);
-    await db.collection('countries').insertMany([
-      { _id: ITALY, name: 'Italy', code: 'IT', normalizedName: 'italy' },
-      { _id: FRANCE, name: 'France', code: 'FR', normalizedName: 'france' },
-    ]);
-    await db.collection('regions').insertMany([
-      { _id: PIEDMONT, name: 'Piedmont', country: ITALY, normalizedName: 'piedmont' },
-      { _id: TUSCANY, name: 'Tuscany', country: ITALY, normalizedName: 'tuscany' },
-      // Minted by a member's add and never reviewed: not offered as a guess.
-      { _id: oid(), name: 'Piemonte typo', country: ITALY, normalizedName: 'piemonte typo', createdByUser: true, reviewedAt: null },
-    ]);
-    await db.collection('grapes').insertMany([
-      { _id: NEBBIOLO, name: 'Nebbiolo', normalizedName: 'nebbiolo', synonyms: ['Spanna'] },
-      { _id: CHARDONNAY, name: 'Chardonnay', normalizedName: 'chardonnay', synonyms: [] },
-    ]);
-    await db.collection('winedefinitions').insertMany([
-      { _id: BAROLO, name: 'Barolo Cannubi', producer: 'Brovia', type: 'red', country: ITALY, region: PIEDMONT, appellation: 'Barolo', grapes: [NEBBIOLO] },
-      { _id: CHABLIS, name: 'Chablis Les Clos', producer: 'Dauvissat', type: 'white', country: FRANCE, grapes: [CHARDONNAY] },
-    ]);
-    await db.collection('bottles').insertMany([
-      { _id: BOTTLE, user: HOST, cellar: CELLAR, wineDefinition: BAROLO, vintage: '2016', status: 'active', bottleSize: '750ml', price: 600, currency: 'SEK' },
-      { _id: FOREIGN_BOTTLE, user: OUTSIDER, cellar: FOREIGN_CELLAR, wineDefinition: CHABLIS, vintage: '2019', status: 'active', bottleSize: '750ml' },
-    ]);
-
-    const app = express();
-    app.use(express.json());
-    app.use('/api/tastings', require('./tastings'));
-    app.use('/api/tasting-guest', require('./tastingGuest'));
-    // eslint-disable-next-line no-unused-vars
-    app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
-    server = http.createServer(app);
-    await new Promise((resolve) => { server.listen(0, resolve); });
-    baseUrl = `http://127.0.0.1:${server.address().port}`;
   });
-
-  afterAll(async () => {
-    if (server) { server.closeAllConnections(); await new Promise((resolve) => { server.close(resolve); }); }
-    await mongoose.connection.dropDatabase();
-    await mongoose.disconnect();
-  });
-
-  // A host may keep only so many tastings open: each group of cases leaves none behind.
-  const clearTastings = () => Tasting.deleteMany({});
-
-  beforeEach(() => {
-    featureFlags.set({ tastings: { state: 'beta' } });
-    jest.clearAllMocks();
-  });
+  afterAll(suite.stop);
+  beforeEach(suite.reset);
+  afterEach(suite.tidy);
 
   describe('the flag', () => {
     afterAll(clearTastings);
@@ -385,34 +271,63 @@ describeWithMongo('tastings (real MongoDB)', () => {
 
   describe('a blind evening', () => {
     afterAll(clearTastings);
-    let id; let code; let guestKey; let letterOf;
-
-    beforeAll(async () => {
-      featureFlags.set({ tastings: { state: 'beta' } });
-      id = await newTasting({ mode: 'blind', revealStep: 'wine' });
-      code = await openLink(id);
+    const STAGES = ['lobby', 'running', 'scored', 'first revealed', 'all revealed'];
+    /**
+     * A blind tasting with Anna, Ben and the guest Carla at the table, taken as
+     * far as `stage`: the lobby, running, scored (all four scored the Barolo),
+     * its first wine revealed (the Barolo), all revealed. Each has a bottle of
+     * its own, so what one case does to it is not where another starts.
+     */
+    const evening = async (stage) => {
+      const reached = (name) => STAGES.indexOf(stage) >= STAGES.indexOf(name);
+      const bottle = await newBottle();
+      const id = await newTasting({
+        mode: 'blind',
+        revealStep: 'wine',
+        wines: [{ bottleId: String(bottle) }, { wineId: String(CHABLIS), vintage: '2020' }, { name: 'Mystery Rioja', producer: 'Unknown bodega' }],
+      });
+      const code = await openLink(id);
       await api('POST', '/join', ANNA, { code });
       await api('POST', '/join', BEN, { code });
-      ({ guestKey } = await joinGuest(code, 'Carla'));
-    });
+      const { guestKey } = await joinGuest(code, 'Carla');
+      const table = { id, code, guestKey, bottle };
+      if (!reached('running')) return table;
+      const { flight } = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      table.letterOf = Object.fromEntries(flight.map((row) => [row.wine.name, row.letter]));
+      table.a = table.letterOf['Barolo Cannubi'];
+      if (!reached('scored')) return table;
+      await api('PUT', `/${id}/entries/${table.a}`, ANNA, { score: 92, note: 'tar, roses, long' });
+      await api('PUT', `/${id}/entries/${table.a}`, BEN, { score: 84 });
+      await guestApi('PUT', `/${id}/entries/${table.a}`, guestKey, { score: 88, note: 'good' });
+      await api('PUT', `/${id}/entries/${table.a}`, HOST, { score: 90 });
+      if (!reached('first revealed')) return table;
+      await api('POST', `/${id}/reveal`, HOST, { letters: [table.a] });
+      if (!reached('all revealed')) return table;
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      // The results went out; the case that follows starts with nothing sent.
+      await settle();
+      jest.clearAllMocks();
+      return table;
+    };
 
     test('nobody scores before the start', async () => {
+      const { id } = await evening('lobby');
       expect((await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 })).body.code).toBe('tasting_not_running');
     });
 
     test('the start deals each wine one letter; the host holds the key and the tasters get letters only', async () => {
+      const { id, guestKey, bottle } = await evening('lobby');
       const started = await api('POST', `/${id}/start`, HOST);
       expect(started.body.tasting.status).toBe('running');
       const flight = started.body.tasting.flight;
       expect(flight.map((row) => row.letter).sort()).toEqual(['A', 'B', 'C']);
-      letterOf = Object.fromEntries(flight.map((row) => [row.wine.name, row.letter]));
 
       for (const view of [(await api('GET', `/${id}`, ANNA)).body.tasting, (await guestApi('GET', `/${id}`, guestKey)).body.tasting]) {
         expect(view.glasses.map((g) => g.letter)).toEqual(['A', 'B', 'C']);
         expect(view.glasses.every((g) => g.wine === null)).toBe(true);
         expect(view.flight).toBeNull();
         const text = JSON.stringify(view);
-        for (const secret of ['Barolo', 'Brovia', 'Chablis', 'Dauvissat', 'Rioja', 'bodega', String(BAROLO), String(CHABLIS), String(BOTTLE)]) {
+        for (const secret of ['Barolo', 'Brovia', 'Chablis', 'Dauvissat', 'Rioja', 'bodega', String(BAROLO), String(CHABLIS), String(bottle)]) {
           expect(text).not.toContain(secret);
         }
       }
@@ -420,7 +335,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
     });
 
     test('each taster scores a glass by its letter; a score off the scale is refused', async () => {
-      const a = letterOf['Barolo Cannubi'];
+      const { id, guestKey, a } = await evening('running');
       expect(await api('PUT', `/${id}/entries/${a}`, ANNA, { score: 92, note: ' tar and <b>roses</b> ' })).toMatchObject({
         status: 200, body: { entry: { letter: a, score: 92, scale: '100', note: 'tar and roses' } },
       });
@@ -439,7 +354,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
     });
 
     test('until the reveal a taster sees their own entry only; the host sees who has scored, not what', async () => {
-      const a = letterOf['Barolo Cannubi'];
+      const { id, a } = await evening('scored');
       const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
       const glass = anna.glasses.find((g) => g.letter === a);
       expect(glass.my).toMatchObject({ score: 92, note: 'tar, roses, long' });
@@ -454,6 +369,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
     });
 
     test('a poll that holds the current version gets "unchanged"; a score moves the version for the others', async () => {
+      const { id, guestKey, letterOf } = await evening('scored');
       const { version } = (await api('GET', `/${id}`, BEN)).body.tasting;
       expect(await api('GET', `/${id}?v=${version}`, BEN)).toEqual({ status: 200, body: { unchanged: true, version } });
       expect(await guestApi('GET', `/${id}?v=${version}`, guestKey)).toEqual({ status: 200, body: { unchanged: true, version } });
@@ -469,7 +385,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
     });
 
     test('a revealed wine is named with the group\'s figures, and its scores are locked', async () => {
-      const a = letterOf['Barolo Cannubi'];
+      const { id, guestKey, a } = await evening('scored');
       const revealed = await api('POST', `/${id}/reveal`, HOST, { letters: [a] });
       expect(revealed.body).toMatchObject({ revealed: [a], complete: false });
 
@@ -488,8 +404,11 @@ describeWithMongo('tastings (real MongoDB)', () => {
     });
 
     test('"next" reveals the next hidden glass in letter order; the last one makes the tasting revealed and tells the members', async () => {
-      const hidden = ['A', 'B', 'C'].filter((l) => l !== letterOf['Barolo Cannubi']);
+      const { id, a } = await evening('first revealed');
+      const hidden = ['A', 'B', 'C'].filter((l) => l !== a);
       expect((await api('POST', `/${id}/reveal`, HOST, { next: true })).body).toMatchObject({ revealed: [hidden[0]], complete: false });
+      // Whatever a reveal sends has been sent by now: with a wine still hidden, that is nothing.
+      await settle();
       expect(notifications.createNotifications).not.toHaveBeenCalled();
       const last = await api('POST', `/${id}/reveal`, HOST, { next: true });
       expect(last.body).toMatchObject({ revealed: [hidden[1]], complete: true });
@@ -497,10 +416,52 @@ describeWithMongo('tastings (real MongoDB)', () => {
 
       const told = await sentNotifications();
       expect(told.map((n) => [String(n.userId), n.type]).sort()).toEqual([[String(ANNA), 'tasting_results'], [String(BEN), 'tasting_results']].sort());
+      expect(notifications.createNotifications).toHaveBeenCalledTimes(1);
       expect((await api('PUT', `/${id}/entries/${hidden[1]}`, ANNA, { score: 80 })).body.code).toBe('tasting_wine_revealed');
     });
 
+    test('an assistant is told what its user\'s screen is: the tools name no hidden wine to a taster, and give the host the flight', async () => {
+      const { id, a, bottle } = await evening('first revealed');
+      require('../mcp/tools/tastings');
+      const { allTools } = require('../mcp/registry');
+      const ask = async (name, member) => {
+        const ctx = { user: { id: String(member), roles: ['user'] }, req: { user: { id: String(member), roles: ['user'] }, headers: {} } };
+        return JSON.parse((await allTools().find((t) => t.name === name).handler({ tasting_id: id }, ctx)).content[0].text);
+      };
+
+      const hidden = ['Chablis', 'Dauvissat', 'Rioja', 'bodega', String(CHABLIS), String(BAROLO), String(bottle)];
+      const shown = await ask('get_tasting', ANNA);
+      const results = await ask('tasting_results', ANNA);
+      for (const answer of [shown, results]) {
+        expect(hidden.filter((secret) => JSON.stringify(answer).includes(secret))).toEqual([]);
+      }
+      expect(shown.data.flight).toBeNull();
+      expect(shown.data.glasses.map((g) => [g.letter, g.revealed, g.wine])).toEqual(
+        ['A', 'B', 'C'].map((letter) => [letter, letter === a, letter === a ? 'Brovia — Barolo Cannubi' : null]),
+      );
+      expect(shown.data.glasses.find((g) => g.letter === a)).toMatchObject({ my_score: 92, my_scale: '100', my_note: 'tar, roses, long' });
+      expect(results.data.wines).toEqual([expect.objectContaining({
+        letter: a, wine: 'Brovia — Barolo Cannubi', vintage: '2016', rank: 1, average: 88.5, low: 84, high: 92, scores_counted: 4, my_score: 92, my_scale: '100', my_delta: 3.5,
+      })]);
+      expect(results.data.wines[0].scores.map((s) => [s.taster, s.score]).sort()).toEqual([['Anna', 92], ['Ben', 84], ['Carla', 88], ['Hanna Host', 90]]);
+      expect(results.data.not_revealed).toEqual(['A', 'B', 'C'].filter((l) => l !== a));
+
+      // The host of a blind tasting holds the key: every field of the flight and of who has scored comes through under the tools' names.
+      const host = await ask('get_tasting', HOST);
+      expect(host.data.flight.map((row) => [row.bag, row.has_bottle, row.revealed, row.wine, typeof row.wine_entry_id, row.letter])).toEqual([
+        [1, true, true, 'Brovia — Barolo Cannubi', 'string', a],
+        [2, false, false, 'Dauvissat — Chablis Les Clos', 'string', host.data.flight[1].letter],
+        [3, false, false, 'Unknown bodega — Mystery Rioja', 'string', host.data.flight[2].letter],
+      ]);
+      expect(host.data.flight.map((row) => row.letter).sort()).toEqual(['A', 'B', 'C']);
+      expect(host.data.glasses.filter((g) => !g.revealed).map((g) => g.scored_by)).toEqual([[], []]);
+      expect(host.data.join_link).toEqual({ open: true, url: expect.stringMatching(/\/tastings\/join\/[A-Za-z0-9_-]{22}$/) });
+      expect(host.data.allowed).toEqual(expect.arrayContaining(['reveal', 'close', 'score']));
+    });
+
     test('"save your notes": one private journal entry for the evening, and the member\'s score on their own bottle; asked once', async () => {
+      const { id, bottle } = await evening('all revealed');
+      const entriesBefore = await JournalEntry.countDocuments({ user: ANNA });
       const view = (await api('GET', `/${id}`, ANNA)).body.tasting;
       expect(view.prompts.notes).toBe(true);
       const saved = await api('POST', `/${id}/notes`, ANNA, { save: true });
@@ -517,35 +478,38 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(entry.pairings[0].bottle).toBeNull();
 
       expect((await api('POST', `/${id}/notes`, ANNA, { save: true })).body).toMatchObject({ already: true, journalEntries: [] });
-      expect(await JournalEntry.countDocuments({ user: ANNA })).toBe(1);
+      expect(await JournalEntry.countDocuments({ user: ANNA })).toBe(entriesBefore + 1);
       expect((await api('GET', `/${id}`, ANNA)).body.tasting.prompts).toEqual({ notes: false, notesSaved: true });
 
       // The host scored their own bottle: saving puts that score on it.
       const hostSaved = await api('POST', `/${id}/notes`, HOST, { save: true });
       expect(hostSaved.body).toMatchObject({ saved: true, bottlesRated: 1 });
-      expect(await Bottle.findById(BOTTLE).lean()).toMatchObject({ rating: 90, ratingScale: '100', status: 'active' });
+      expect(await Bottle.findById(bottle).lean()).toMatchObject({ rating: 90, ratingScale: '100', status: 'active' });
       // "No" writes nothing and is not asked again.
-      await api('PUT', `/${id}/entries/A`, BEN, { score: 1 });
+      const benBefore = await JournalEntry.countDocuments({ user: BEN });
+      expect((await api('GET', `/${id}`, BEN)).body.tasting.prompts.notes).toBe(true);
       expect((await api('POST', `/${id}/notes`, BEN, { save: false })).body).toMatchObject({ saved: false });
-      expect(await JournalEntry.countDocuments({ user: BEN })).toBe(0);
+      expect(await JournalEntry.countDocuments({ user: BEN })).toBe(benBefore);
+      expect((await api('GET', `/${id}`, BEN)).body.tasting.prompts).toEqual({ notes: false, notesSaved: false });
     });
 
     test('"mark it as drunk?" is the bottle owner\'s question alone, and yes marks it drunk with their score', async () => {
-      const a = letterOf['Barolo Cannubi'];
+      const { id, a, bottle } = await evening('all revealed');
       const hostGlass = (await api('GET', `/${id}`, HOST)).body.tasting.glasses.find((g) => g.letter === a);
       expect(hostGlass.askDrunk).toBe(true);
       expect((await api('GET', `/${id}`, ANNA)).body.tasting.glasses.find((g) => g.letter === a).askDrunk).toBe(false);
-      expect((await api('POST', `/${id}/bottles/${a}`, ANNA, { drunk: true })).status).toBe(404);
+      expect(await api('POST', `/${id}/bottles/${a}`, ANNA, { drunk: true })).toMatchObject({ status: 409, body: { code: 'tasting_not_your_bottle' } });
+      expect((await Bottle.findById(bottle).lean()).status).toBe('active');
 
-      expect((await api('POST', `/${id}/bottles/${a}`, HOST, { drunk: true })).body).toMatchObject({ drunk: true, bottleId: String(BOTTLE) });
-      const bottle = await Bottle.findById(BOTTLE).lean();
-      expect(bottle).toMatchObject({ status: 'drank', consumedRating: 90, consumedRatingScale: '100' });
+      expect((await api('POST', `/${id}/bottles/${a}`, HOST, { drunk: true })).body).toMatchObject({ drunk: true, bottleId: String(bottle) });
+      const stored = await Bottle.findById(bottle).lean();
+      expect(stored).toMatchObject({ status: 'drank', consumedRating: 90, consumedRatingScale: '100' });
       expect((await api('GET', `/${id}`, HOST)).body.tasting.glasses.find((g) => g.letter === a).askDrunk).toBe(false);
       expect((await api('POST', `/${id}/bottles/${a}`, HOST, { drunk: true })).body).toMatchObject({ already: true });
     });
 
     test('closing freezes the figures: they read the same after a guest leaves, and nothing more is scored or joined', async () => {
-      const a = letterOf['Barolo Cannubi'];
+      const { id, code, guestKey, a } = await evening('all revealed');
       const closed = await api('POST', `/${id}/close`, HOST);
       expect(closed.body.tasting).toMatchObject({ status: 'closed', join: { open: false } });
       expect(closed.body.tasting.guestsDeletedAt).toBeTruthy();
@@ -940,6 +904,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       await api('POST', `/${id}/start`, HOST);
       await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
       await api('POST', `/${id}/reveal`, HOST, { letters: ['A', 'B'] });
+      await settle();
       expect(notifications.createNotifications).not.toHaveBeenCalled();
       expect((await api('GET', `/${id}`, ANNA)).body.tasting.prompts.notes).toBe(false);
 
@@ -965,6 +930,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       await api('POST', `/${single.id}/start`, HOST);
       const emptied = await api('DELETE', `/${single.id}/wines/${single.flight[0].id}`, HOST);
       expect(emptied.body.tasting).toMatchObject({ status: 'running', counts: { wines: 0 } });
+      await settle();
       expect(notifications.createNotifications).not.toHaveBeenCalled();
     });
   });
@@ -990,7 +956,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(stored.version).toBe(created.body.tasting.version + 2);
 
       // Answering the question that was never asked changes nothing in the cellar.
-      expect((await api('POST', `/${id}/bottles/A`, HOST, { drunk: true })).status).toBe(404);
+      expect(await api('POST', `/${id}/bottles/A`, HOST, { drunk: true })).toMatchObject({ status: 409, body: { code: 'tasting_not_your_bottle' } });
       expect((await Bottle.findById(UNOPENED).lean()).status).toBe('active');
       expect((await Tasting.findById(id).lean()).wines[0].drunkAnsweredAt).toBeNull();
     });
