@@ -48,6 +48,7 @@ export default function ChangeWineModal({ bottleId, currentLabel, lotCount = 0, 
       <div className="change-wine-picker">
         <WineSearchPicker selected={wine} onSelect={setWine} placeholder={t('changeWine.searchPlaceholder')} includeOwnHidden />
       </div>
+      <p className="change-wine-hint">{t('changeWine.notListed', 'Not in the list? Add the right wine with Add bottle, then remove this bottle with “Added by mistake?” in its ⋮ menu.')}</p>
 
       {lotCount > 0 && (
         <label className="change-wine-lot">

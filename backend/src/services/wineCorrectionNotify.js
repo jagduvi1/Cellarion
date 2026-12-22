@@ -34,9 +34,33 @@ const FIELD_WORDS = {
 const plain = (v) => (v && typeof v.toObject === 'function' ? v.toObject() : (v || {}));
 
 /**
+ * Where a decision's notification leads. A fix that was not applied opens the
+ * submitter's own bottle of the wine when they have one: that page holds what
+ * they can do next (file it again with a source, or move the bottle with
+ * "Change wine" when the bottle is another wine than the record), and the
+ * wine's public page holds neither. An applied fix, and a submitter with no
+ * bottle of the wine, open the wine's page. No wine id, no link.
+ */
+async function decisionLink(proposal, wine, approved) {
+  if (!wine || !wine._id) return null;
+  const winePage = `/wines/${wine._id}`;
+  if (approved) return winePage;
+  try {
+    // Required here, not at the top: ownerInquiryOps loads models and the mail
+    // service, which an applied fix never needs.
+    const { liveBottleLink } = require('./ownerInquiryOps');
+    return (await liveBottleLink(proposal.proposer, wine._id)) || winePage;
+  } catch (err) {
+    console.warn('[wineCorrectionNotify] no bottle link for the decision notification:', err.message);
+    return winePage;
+  }
+}
+
+/**
  * @param {object} proposal   the decided row ({ kind, via, proposer, proposedFields })
  * @param {object|null} wine  { _id?, producer, name } — labels the message; `_id`
- *                            (when set) is where the notification links to
+ *                            (when set) decides where the notification links to
+ *                            (decisionLink)
  * @param {*} deciderId       who decided (null for lifecycle closure)
  * @param {boolean} approved
  * @param {string} [reason]   shown under a "not applied" message
@@ -53,13 +77,13 @@ function notifyProposer(proposal, wine, deciderId, approved, reason) {
   const message = approved
     ? `Your suggested fix for ${label}${what} is now live in the registry. Thank you for improving it.`
     : `Your suggested fix for ${label}${what} was not applied.${reason ? `\n\n${reason}` : ''}`;
-  Promise.resolve()
-    .then(() => createNotification(
+  decisionLink(proposal, wine, approved)
+    .then((link) => createNotification(
       proposal.proposer,
       'wine_correction_decided',
       approved ? 'Wine correction applied' : 'Wine correction not applied',
       message,
-      wine && wine._id ? `/wines/${wine._id}` : null
+      link
     ))
     .catch((err) => {
       console.warn('[wineCorrectionNotify] decision notification failed (non-fatal):', err.message);

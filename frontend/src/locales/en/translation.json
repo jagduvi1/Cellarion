@@ -1577,7 +1577,8 @@
       "replyIntro": "You answered a question about this wine — here is what came of it. Thank you: the shared registry is more accurate because you checked.",
       "yourAnswer": "Your answer",
       "answerAbout": "Your answer about {{wine}}",
-      "curatorReply": "The curator’s reply"
+      "curatorReply": "The curator’s reply",
+      "otherWine": "Is this bottle another wine than this page says?"
     },
     "tastingProfile": "Tasting profile",
     "provenanceAi": "AI-generated",
@@ -3290,6 +3291,7 @@
     "intro": "Spot something wrong or missing? Tap Fix or Add next to it — a curator reviews every suggestion before it goes live.",
     "introUnreviewed": "Spot something wrong or missing? Tap Fix or Add next to it — your change goes live at once.",
     "blockedByOther": "Another member’s suggestion for this wine is waiting for a curator. You can suggest a fix as soon as it has been decided.",
+    "otherWineHint": "Is your own bottle another wine than this one, such as the red when this record is the white, or another cuvée? Then leave this record as it is: other members have this wine too. Move your bottle to the right wine instead.",
     "notRecorded": "not recorded",
     "suggest": "Suggest a fix",
     "suggestDone": "Done",
@@ -6796,6 +6798,7 @@
     "alsoLot_one": "Also move the other bottle of this wine and vintage",
     "alsoLot_other": "Also move the other {{count}} bottles of this wine and vintage",
     "keeps": "The bottle keeps its dates, price, notes, rating, rack slot and history.",
+    "notListed": "Not in the list? Add the right wine with Add bottle, then remove this bottle with “Added by mistake?” in its ⋮ menu.",
     "confirm": "Move bottle",
     "error": "Could not change the wine. Please try again.",
     "done": "Wine changed. The bottle kept all its details.",

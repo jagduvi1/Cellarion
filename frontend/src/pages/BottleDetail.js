@@ -392,6 +392,9 @@ function BottleDetail() {
   const isConsumed = bottle?.status && bottle.status !== 'active' && !onOrderNow;
   const canEdit = !isConsumed && (userRole === 'owner' || userRole === 'editor');
   const canEditConsumed = isConsumed && (userRole === 'owner' || userRole === 'editor');
+  // "Change wine" from where a member meets the need for it (the fix form, a
+  // curator's question), not only from the overflow menu.
+  const openChangeWine = canEdit ? () => setChangeWineOpen(true) : null;
   // Active (or on-order) bottles move between cellars the user owns or edits:
   // the same rights as editing the bottle (the server's rackOps.MOVE_MIN_ROLE).
   const canMove = canEdit;
@@ -734,7 +737,7 @@ function BottleDetail() {
           and the shop-window must not dead-end into a 403. ── */}
       {/* Keyed by the wine: after "change wine" the question, the typed
           answer and its "sent" belong to the wine before. */}
-      {wine?._id && !user?.isDemo && <OwnerInquiryCard key={wine._id} apiFetch={apiFetch} wineId={wine._id} />}
+      {wine?._id && !user?.isDemo && <OwnerInquiryCard key={wine._id} apiFetch={apiFetch} wineId={wine._id} onChangeWine={openChangeWine} />}
 
       {/* ── Consumption details (history bottles only) ── */}
       {isConsumed && (
@@ -793,6 +796,7 @@ function BottleDetail() {
           wineDraft={bottle.wineDraft || null}
           onDraftChanged={(notice) => { setDraftNotice(typeof notice === 'string' ? notice : null); fetchBottle(); }}
           onWineChanged={fetchBottle}
+          onChangeWine={openChangeWine}
           onBottleChange={(patch) => setBottle(prev => ({ ...prev, ...patch }))}
           draftNotice={draftNotice}
         />

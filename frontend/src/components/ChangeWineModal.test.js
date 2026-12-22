@@ -53,3 +53,8 @@ test('a refusal is shown and nothing is reported as changed', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('The bottle is already this wine');
   expect(onChanged).not.toHaveBeenCalled();
 });
+
+test('says what to do when the right wine is not in the list', () => {
+  render(<ChangeWineModal bottleId="b1" onClose={() => {}} onChanged={() => {}} />);
+  expect(screen.getByText('changeWine.notListed')).toBeInTheDocument();
+});

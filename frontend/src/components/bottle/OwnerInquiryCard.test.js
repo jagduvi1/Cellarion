@@ -216,3 +216,37 @@ test('onAnswered fires once, with the answer sent, only when the server accepted
   expect(onAnswered).toHaveBeenCalledTimes(1);
   expect(onAnswered).toHaveBeenCalledWith('Front label reads E. Pira.');
 });
+
+// Many questions are about a bottle filed under another wine. The action that
+// settles it, "Change wine", sits in the bottle page's overflow menu, and
+// owners who were asked to use it rarely found it.
+describe('"Change wine" under the question', () => {
+  const renderOnBottle = (onChangeWine) => render(<MemoryRouter><OwnerInquiryCard apiFetch={vi.fn()} wineId={WINE_ID} onChangeWine={onChangeWine} /></MemoryRouter>);
+
+  test('on a bottle page whose bottle the viewer may move, the question offers it', async () => {
+    const onChangeWine = vi.fn();
+    renderOnBottle(onChangeWine);
+    await screen.findByText('What does the label say the producer is?');
+    expect(screen.getByText('Is this bottle another wine than this page says?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change wine…' }));
+    expect(onChangeWine).toHaveBeenCalledTimes(1);
+    // Moving the bottle is not an answer: nothing was sent.
+    expect(respondToOwnerInquiry).not.toHaveBeenCalled();
+  });
+
+  test('the curator\'s reply offers it too: a reply often says which wine the bottle belongs to', async () => {
+    getMyOwnerInquiries.mockResolvedValue(ok({ inquiries: [REPLIED] }));
+    const onChangeWine = vi.fn();
+    renderOnBottle(onChangeWine);
+    await screen.findByText('A curator replied about this wine');
+    fireEvent.click(screen.getByRole('button', { name: 'Change wine…' }));
+    expect(onChangeWine).toHaveBeenCalledTimes(1);
+  });
+
+  test('without a bottle to move (the question page, a drunk bottle) the card shows no such line', async () => {
+    renderCard();
+    await screen.findByText('What does the label say the producer is?');
+    expect(screen.queryByText('Is this bottle another wine than this page says?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change wine…' })).not.toBeInTheDocument();
+  });
+});

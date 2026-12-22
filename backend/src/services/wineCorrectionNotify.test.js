@@ -10,9 +10,11 @@
 
 jest.mock('../models/WineCorrectionProposal', () => ({ find: jest.fn(), updateMany: jest.fn() }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn() }));
+jest.mock('./ownerInquiryOps', () => ({ liveBottleLink: jest.fn() }));
 
 const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { createNotification } = require('./notifications');
+const { liveBottleLink } = require('./ownerInquiryOps');
 const { notifyProposer, closePendingForWine } = require('./wineCorrectionNotify');
 
 const oid = (c) => c.repeat(24);
@@ -32,6 +34,8 @@ const flush = () => new Promise((r) => setImmediate(r));
 beforeEach(() => {
   jest.clearAllMocks();
   createNotification.mockResolvedValue(undefined);
+  // The submitter has no bottle of the wine unless a test says so.
+  liveBottleLink.mockResolvedValue(null);
   WineCorrectionProposal.updateMany.mockResolvedValue({ modifiedCount: 1 });
   found([]);
 });
@@ -54,6 +58,38 @@ describe('notifyProposer', () => {
     expect(title).toBe('Wine correction not applied');
     expect(message).toBe('Your suggested fix for Pira — Barolo (producer, grapes) was not applied.\n\nThe estate site still says Pira.');
     expect(link).toBeNull();
+  });
+
+  // The wine's public page has no way to act on a refusal; the member's own
+  // bottle page has both: the record to correct again, and "Change wine".
+  test('not applied: the notification opens the submitter\'s own bottle of the wine', async () => {
+    liveBottleLink.mockResolvedValue('/cellars/c1/bottles/b1');
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, false, 'This record is the white; your bottle is the red.');
+    await flush();
+    expect(liveBottleLink).toHaveBeenCalledWith(USER, SOURCE);
+    expect(createNotification.mock.calls[0][4]).toBe('/cellars/c1/bottles/b1');
+  });
+
+  test('not applied, and the submitter has no bottle of the wine left: the wine page', async () => {
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, false, 'No source.');
+    await flush();
+    expect(createNotification.mock.calls[0][4]).toBe(`/wines/${SOURCE}`);
+  });
+
+  test('not applied, and the bottle look-up fails: still told, with the wine page', async () => {
+    liveBottleLink.mockRejectedValue(new Error('db down'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, false, 'No source.');
+    await flush();
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(createNotification.mock.calls[0][4]).toBe(`/wines/${SOURCE}`);
+    warn.mockRestore();
+  });
+
+  test('applied: no bottle is looked up; the wine page shows the result', async () => {
+    notifyProposer(row(), { _id: SOURCE, producer: 'Pira', name: 'Barolo' }, ADMIN, true);
+    await flush();
+    expect(liveBottleLink).not.toHaveBeenCalled();
   });
 
   test.each([
