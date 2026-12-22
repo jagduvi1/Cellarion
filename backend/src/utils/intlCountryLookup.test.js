@@ -81,6 +81,18 @@ describe('intlCountryLookup', () => {
     expect(lookup('nothing by this name')).toBeUndefined();
     expect(fold.mock.calls.length).toBe(calls);
   });
+
+  test('on a Node without Intl.DisplayNames it reads no name in another language, and does not throw', () => {
+    const real = Intl.DisplayNames;
+    Intl.DisplayNames = undefined;
+    try {
+      const lookup = intlCountryLookup({ normalizeString, countryNames: RECOGNIZED_COUNTRY_NAMES, aliases: ALIASES });
+      expect(lookup('allemagne')).toBeUndefined();
+      expect(lookup('italia')).toBeUndefined();
+    } finally {
+      Intl.DisplayNames = real;
+    }
+  });
 });
 
 describe('resolveCountryName with the names ICU holds', () => {

@@ -118,7 +118,11 @@ function buildIntlCountryIndex({ normalizeString, countryNames, aliases }) {
 function intlCountryLookup(deps) {
   let index = null;
   return (key) => {
-    if (!index) index = buildIntlCountryIndex(deps);
+    if (!index) {
+      // A Node built without Intl reads no country name in another language;
+      // the English names and the aliases still resolve before this look-up.
+      try { index = buildIntlCountryIndex(deps); } catch { index = new Map(); }
+    }
     return index.get(key);
   };
 }

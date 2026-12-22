@@ -428,7 +428,8 @@ describe('extendAnswerWindows', () => {
     const wholeWindow = { $add: ['$createdAt', ANSWER_WINDOW_MS] };
     // Closed and resolved inquiries are never reopened or moved.
     expect(filter.status).toEqual({ $in: ['open', 'answered'] });
-    expect(filter.$expr).toEqual({ $lt: ['$expiresAt', wholeWindow] });
+    // A minute of slack: a question asked under this window is milliseconds short of it by birth.
+    expect(filter.$expr).toEqual({ $lt: ['$expiresAt', { $subtract: [wholeWindow, 60 * 1000] }] });
     expect(update).toEqual([{ $set: { expiresAt: wholeWindow } }]);
     expect(logAudit).toHaveBeenCalledWith(null, 'admin.wine.ownerInquiry.extend', {},
       { reason: 'answer_window', days: ANSWER_WINDOW_DAYS, count: 4 });

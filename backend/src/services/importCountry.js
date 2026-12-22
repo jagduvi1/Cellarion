@@ -32,6 +32,10 @@ const { logger } = require('./audit');
 
 // Longer than any place name; a longer cell is not looked up.
 const MAX_PLACE_LENGTH = 120;
+// Distinct values looked up for one file. A real file names a handful of
+// places in its country column; the ceiling bounds the queries a file full
+// of different junk values can cost, and the values past it stay as they came.
+const MAX_PLACE_LOOKUPS = 200;
 
 // A producer's country is read from its published wines only when there are
 // this many: a single wine may itself have come from one member's file.
@@ -187,7 +191,10 @@ async function readCountryColumns(items) {
       if (!value || value.length > MAX_PLACE_LENGTH || isUnknownName(value) || isRecognizedCountry(value)) continue;
       const key = normalizeString(value);
       if (!key) continue;
-      if (!places.has(key)) places.set(key, await placeNamed(value));
+      if (!places.has(key)) {
+        if (places.size >= MAX_PLACE_LOOKUPS) continue;
+        places.set(key, await placeNamed(value));
+      }
       const place = places.get(key);
       if (!place) continue;
       item.country = place.country;

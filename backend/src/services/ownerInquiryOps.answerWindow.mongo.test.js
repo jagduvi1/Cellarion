@@ -106,4 +106,23 @@ describeWithMongo('extendAnswerWindows (real MongoDB)', () => {
 
     expect(await ops.extendAnswerWindows()).toBe(0);
   });
+
+  test('a question asked under the current window is left alone on every later boot', async () => {
+    // Built by the model, as ask_bottle_owner does: its end is set before
+    // Mongoose stamps createdAt, so it is a few milliseconds short of asked + window.
+    const fresh = [];
+    for (let i = 0; i < 25; i += 1) {
+      fresh.push(await WineOwnerInquiry.create({
+        wineDefinition: oid(), askedBy: null, askedVia: 'mcp', question: QUESTION,
+        recipients: [{ user: oid(), bottle: oid() }],
+      }));
+    }
+    // Raw too: the same few milliseconds, stated outright.
+    const asked = daysAgo(1);
+    const bornShort = await insert({ status: 'open', createdAt: asked, expiresAt: new Date(endOf(asked).getTime() - 4) });
+
+    expect(await ops.extendAnswerWindows()).toBe(0);
+    expect((await stored(bornShort)).expiresAt).toEqual(new Date(endOf(asked).getTime() - 4));
+    for (const doc of fresh) expect((await stored(doc._id)).expiresAt).toEqual(doc.expiresAt);
+  });
 });
