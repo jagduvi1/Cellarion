@@ -59,7 +59,7 @@ describeWithMongo('deferring a wine that waits for a check (real MongoDB)', () =
     require('../models/Country'); require('../models/Region'); require('../models/Grape');
     WineDefinition = require('../models/WineDefinition');
     AuditLog = require('../models/AuditLog');
-    await WineDefinition.init();
+    await WineDefinition.syncIndexes();
     ({ findOrCreateWine } = require('./findOrCreateWine'));
     ops = require('./pendingWineOps');
 

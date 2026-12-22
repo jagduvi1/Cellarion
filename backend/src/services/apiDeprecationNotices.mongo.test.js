@@ -80,7 +80,7 @@ describeWithMongo('deprecation notices against MongoDB', () => {
     await mongoose.connect(URI);
     assertTestDb();
     await mongoose.connection.dropDatabase();
-    await ApiToken.init();
+    await ApiToken.syncIndexes();
     // Loads nearly every model; outside the test's own time budget.
     registry = require('./userDataRegistry');
   }, 180000);

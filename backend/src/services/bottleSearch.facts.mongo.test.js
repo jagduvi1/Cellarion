@@ -66,7 +66,7 @@ describeWithMongo('the cellar search reads a bottle\'s extra facts (real MongoDB
     ({ getDataVersion } = require('./dataVersion'));
     require('../mcp/tools');
     ({ allTools } = require('../mcp/registry'));
-    await Promise.all([RegistryDataValue.init(), RegistryDataKey.init(), PersonalDataKey.init()]);
+    await Promise.all([RegistryDataValue.syncIndexes(), RegistryDataKey.syncIndexes(), PersonalDataKey.syncIndexes()]);
 
     owner = await User.create({ username: 'owner', email: 'owner@facts.test', password: PASSWORD });
     member = await User.create({ username: 'member', email: 'member@facts.test', password: PASSWORD });

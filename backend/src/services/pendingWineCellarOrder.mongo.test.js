@@ -60,7 +60,7 @@ describeWithMongo('wines waiting for a check: bottles in a cellar first (real Mo
     await mongoose.connection.dropDatabase();
     require('../models/Country'); require('../models/Region'); require('../models/Grape');
     WineDefinition = require('../models/WineDefinition');
-    await WineDefinition.init();
+    await WineDefinition.syncIndexes();
     ({ findOrCreateWine } = require('./findOrCreateWine'));
     ops = require('./pendingWineOps');
 

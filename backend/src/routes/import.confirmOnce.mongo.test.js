@@ -88,7 +88,7 @@ describeWithMongo('an import confirm adds its bottles once (real MongoDB)', () =
     Bottle = require('../models/Bottle');
     ImportSession = require('../models/ImportSession');
     IdempotencyRecord = require('../models/IdempotencyRecord');
-    await IdempotencyRecord.init();
+    await IdempotencyRecord.syncIndexes();
     const db = mongoose.connection;
     await db.collection('users').insertOne({ _id: USER, username: 'importer', email: 'importer@example.invalid' });
     await db.collection('cellars').insertOne({ _id: CELLAR, user: USER, name: 'Cellar', members: [], deletedAt: null });

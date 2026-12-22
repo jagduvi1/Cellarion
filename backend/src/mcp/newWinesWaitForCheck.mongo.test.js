@@ -64,7 +64,7 @@ describeWithMongo('MCP new wines wait for a curator\'s check (real MongoDB)', ()
     require('../models/Country'); require('../models/Region'); require('../models/Grape');
     WineDefinition = require('../models/WineDefinition');
     Bottle = require('../models/Bottle');
-    await WineDefinition.init();
+    await WineDefinition.syncIndexes();
     const db = mongoose.connection;
     await db.collection('users').insertMany([ANNA, BEN].map((_id, i) => ({ _id, username: `u${i}`, email: `u${i}@example.invalid` })));
     await db.collection('cellars').insertMany([ANNA, BEN].map((user) => ({ _id: cellars[user], user, name: 'Cellar', members: [], deletedAt: null })));

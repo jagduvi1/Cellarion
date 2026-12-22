@@ -83,8 +83,9 @@ describeWithMongo('Registry API contract', () => {
     assertContractDb();
     await mongoose.connection.dropDatabase();
     world = await seedContractData();
+    const WineDefinition = require('../models/WineDefinition');
     // The search fallback needs the text index to exist.
-    await require('../models/WineDefinition').init();
+    await WineDefinition.syncIndexes();
     const BridgeKey = require('../models/BridgeKey');
     const { CURRENT_REGISTRY_TERMS_VERSION } = require('../config/legal');
     const mint = async (user, name) => {

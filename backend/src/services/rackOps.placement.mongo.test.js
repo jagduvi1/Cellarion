@@ -51,7 +51,7 @@ describeWithMongo('placing a bottle in a rack slot (real MongoDB)', () => {
     Cellar = require('../models/Cellar');
     Rack = require('../models/Rack');
     Bottle = require('../models/Bottle');
-    await Rack.init(); // the unique slots.bottle index
+    await Rack.syncIndexes(); // the unique slots.bottle index
     rackOps = require('./rackOps');
     bottleOps = require('./bottleOps');
     user = await User.create({ username: 'racer', email: 'racer@contract.test', password: 'Contract-Test-Passw0rd!' });

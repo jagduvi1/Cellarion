@@ -50,7 +50,7 @@ describeWithMongo('runSmtpPassExpiryCheck (real MongoDB)', () => {
   beforeAll(async () => {
     await mongoose.connect(URI);
     await mongoose.connection.dropDatabase();
-    await SiteConfig.init();
+    await SiteConfig.syncIndexes();
   });
   afterAll(async () => {
     await mongoose.connection.dropDatabase();
