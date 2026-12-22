@@ -14,7 +14,10 @@ jest.mock('../services/tastingPeopleOps', () => ({
 }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
-jest.mock('../services/tastingShared', () => ({ asMember: (id) => ({ userId: String(id) }) }));
+jest.mock('../services/tastingShared', () => ({
+  ...jest.requireActual('../services/tastingShared'),
+  asMember: (id) => ({ userId: String(id) }),
+}));
 
 const ops = require('../services/tastingOps');
 const people = require('../services/tastingPeopleOps');

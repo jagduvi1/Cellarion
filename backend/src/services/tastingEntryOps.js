@@ -24,7 +24,7 @@ const { consumeBottle, updateBottleFields } = require('./bottleOps');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS } = require('../config/tastings');
 const {
-  REFUSE, invalid, asMember, loadFor, auditDetail, wineByLetter,
+  REFUSE, invalid, asMember, loadFor, auditDetail, wineByLetter, wineLine,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -200,7 +200,7 @@ async function saveNotes({ req, via }, id, save) {
     const pairings = scored.map(({ wine, entry }) => ({
       bottle: wine.bottle || null,
       wine: wine.wineDefinition || null,
-      wineName: [wine.label?.producer, wine.label?.name].filter(Boolean).join(' '),
+      wineName: wineLine(wine.label),
       vintage: wine.label?.vintage || '',
       notes: [scoreText(entry), entry.note].filter(Boolean).join(' — '),
     }));

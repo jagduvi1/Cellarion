@@ -196,6 +196,8 @@ function buildView(tasting, me, ctx) {
     },
     tasters: visibleTasters.map((t) => ({
       id: t._id, name: nameOf(t), role: t.role, state: t.state, guest: !t.user, me: sameId(t._id, me._id),
+      // The host invites by account: they are told which accounts are in already.
+      ...(isHost && t.user ? { userId: t.user } : {}),
     })),
     flight,
     glasses,

@@ -474,7 +474,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(entry).toMatchObject({ title: 'Friday flight', occasion: 'tasting', visibility: 'private' });
       expect(String(entry.user)).toBe(String(ANNA));
       expect(entry.pairings).toHaveLength(1);
-      expect(entry.pairings[0]).toMatchObject({ wineName: 'Brovia Barolo Cannubi', vintage: '2016', notes: '92/100 — tar, roses, long' });
+      expect(entry.pairings[0]).toMatchObject({ wineName: 'Brovia — Barolo Cannubi', vintage: '2016', notes: '92/100 — tar, roses, long' });
       expect(String(entry.pairings[0].wine)).toBe(String(BAROLO));
       // Anna cannot open the host's bottle, so her entry does not point at it.
       expect(entry.pairings[0].bottle).toBeNull();
@@ -691,7 +691,9 @@ describeWithMongo('tastings (real MongoDB)', () => {
       // The export of one member holds their own entry and nobody else's.
       const row = tastingExportRow(await Tasting.findById(shared).lean(), String(TEMP_TASTER));
       expect(row.myEntries).toEqual([expect.objectContaining({ letter: 'A', score: 77, note: 'mine' })]);
-      expect(JSON.stringify(row)).not.toMatch(/hers|88|66|Anna|Temp Host/);
+      // (Their scores are not looked for as bare digits: a timestamp can hold any two.)
+      expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
+      expect(Object.keys(row).sort()).toEqual(['createdAt', 'date', 'hostedByMe', 'joinedAt', 'mode', 'myEntries', 'name', 'notesSaved', 'place', 'role', 'scale', 'state', 'status', 'theme', 'wines']);
 
       expect(await eraseMemberFromTastings(TEMP_TASTER)).toMatchObject({ left: 1 });
       let stored = await Tasting.findById(shared).lean();

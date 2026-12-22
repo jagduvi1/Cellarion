@@ -11,7 +11,7 @@ const { z } = require('zod');
 const { registerTool } = require('../registry');
 const { ok, fail, objectId, writtenByOthers } = require('../toolUtil');
 const { siteBaseUrl } = require('../../utils/siteUrl');
-const { asMember } = require('../../services/tastingShared');
+const { asMember, wineLine } = require('../../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../../services/tastingView');
 const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines,
@@ -30,7 +30,7 @@ const failFrom = (error) => fail(CODE[error.status] || 'error', error.message);
 const op = (ctx) => ({ req: ctx.req, via: 'mcp' });
 const who = (ctx) => asMember(ctx.user.id);
 
-const wineText = (wine) => (wine ? [wine.producer, wine.name].filter(Boolean).join(' — ') : null);
+const wineText = (wine) => (wine ? wineLine(wine) : null);
 const joinUrl = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
 
 // Text in a tasting that someone other than the caller may have written:

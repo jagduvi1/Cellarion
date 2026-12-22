@@ -105,6 +105,20 @@ async function displayNames(userIds) {
   return new Map(users.map((u) => [String(u._id), u.displayName || u.username || '']));
 }
 
+/**
+ * "Brovia — Barolo Cannubi", from a wine's name and producer; a name that
+ * already carries its producer is said once. The screens' twin is
+ * frontend config/tastings wineLine. MCP results and the journal lines of
+ * saved notes use it.
+ */
+function wineLine(wine) {
+  if (!wine) return '';
+  const name = wine.name || '';
+  const producer = wine.producer || '';
+  const repeated = producer && name.toLowerCase().includes(producer.toLowerCase());
+  return producer && name && !repeated ? `${producer} — ${name}` : name || producer;
+}
+
 /** The glass with this letter, however the letter was typed. */
 const wineByLetter = (tasting, letter) => {
   const wanted = typeof letter === 'string' ? letter.trim().toUpperCase() : '';
@@ -114,5 +128,5 @@ const wineByLetter = (tasting, letter) => {
 module.exports = {
   REFUSE, invalid, refuse,
   isGuestKey, hashGuestKey, mintGuestKey, asMember, asGuest,
-  meIn, tasterMatch, loadFor, loadForHost, auditDetail, wineByLetter, displayNames,
+  meIn, tasterMatch, loadFor, loadForHost, auditDetail, wineByLetter, wineLine, displayNames,
 };
