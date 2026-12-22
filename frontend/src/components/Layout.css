@@ -180,9 +180,6 @@
   color: #065f46;
 }
 
-/* Unread blog posts. Deliberately the brand colour rather than the danger red
-   the notification bell uses — an unread announcement is an invitation, not an
-   alert, and borrowing the alert colour would train people to ignore both. */
 /* ── Counters: a number in a pill (tabs, filters, unread, the bell, ×n on a
    bottle card). One shape; the colour says what the number is: neutral for a
    plain count, brand for something to look at, alert for something to act on. */

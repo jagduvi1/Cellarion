@@ -428,17 +428,13 @@
 }
 
 /* ── Grouped identical bottles (same wine + vintage) ── */
-/* Count badge — overlaid (card grid) and inline (list). */
+/* Where the count sits: over the card's corner (grid) and after the name
+   (list). The pill itself is .count in Layout.css. */
 .bottle-count-badge {
   position: absolute;
   top: 0.4rem;
   left: 0.4rem;
   z-index: 2;
-  background: var(--color-primary);
-  color: #fff;
-  font: var(--text-badge);
-  padding: 0.1rem 0.45rem;
-  border-radius: var(--radius-full);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 .bottle-count-pill {
