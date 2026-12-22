@@ -191,7 +191,12 @@
       "lights_suggest_needs_rows": "Markiere zuerst die erste und die letzte LED der Reihen 1 und 2.",
       "lights_probe_led_invalid": "Wähle eine LED von 0 bis {{max}}.",
       "lights_probe_place_not_mapped": "Platz {{place}} liegt in keiner Reihe, deren LEDs schon markiert sind.",
-      "lights_scene_invalid": "Das kann die Beleuchtung nicht zeigen. Lade die Seite neu und versuche es erneut."
+      "lights_scene_invalid": "Das kann die Beleuchtung nicht zeigen. Lade die Seite neu und versuche es erneut.",
+      "image_not_found": "Dieses Foto existiert nicht mehr.",
+      "photo_not_ready": "Dieses Foto wird gerade verarbeitet. Versuche es in einer Minute erneut.",
+      "photo_changed": "Dieses Foto wurde zwischenzeitlich geändert. Lade die Seite neu und versuche es erneut.",
+      "label_crop_not_yours": "Nur die Person die das Foto erstellt hat kann den Labelausschnitt ändern. Melde das Foto wenn der Ausschnitt nicht passt.",
+      "label_crop_failed": "Der Labelausschnitt für dieses Foto konnte nicht erstellt werden. Versuche es erneut, oder melde das Foto."
     }
   },
   "auth": {
@@ -863,7 +868,11 @@
       "leds_other": "{{count}} LEDs",
       "ledsOnStrips_one": "{{leds}} LEDs auf {{count}} Streifen",
       "ledsOnStrips_other": "{{leds}} LEDs auf {{count}} Streifen"
-    }
+    },
+    "cardImage": "Flaschenbilder",
+    "cardImageHint": "Karten und Listen können den Labelausschnitt statt der ganzen Flasche zeigen, damit die Weine leichter unterscheidbar sind. Wenn kein Label gefunden wurde wird die ganze Flasche angezeigt.",
+    "cardImageBottle": "Ganze Flasche",
+    "cardImageLabel": "Labelausschnitt"
   },
   "climate": {
     "title": "Klima",
@@ -1187,7 +1196,8 @@
     "sweetnessNotStated": "Nicht angegeben",
     "sweetnessNotStatedChip": "Süße nicht angegeben",
     "sortProducerAZ": "Erzeuger A-Z",
-    "sortProducerZA": "Erzeuger Z-A"
+    "sortProducerZA": "Erzeuger Z-A",
+    "drunkRatingsHint": "Eine unbewertete Flasche wird mit den Bewertungen anderer Flaschen des gleichen Weins und Jahrgangs gezeigt. Dies gilt auch für die Sortierung nach Bewertung."
   },
   "addBottle": {
     "title": "Flasche hinzufügen",
@@ -2358,7 +2368,10 @@
       "linkSearchLabel": "Weinregister durchsuchen",
       "linkSearchPlaceholder": "Suche nach Name oder Erzeuger…",
       "selectedId": "Ausgewählte ID:",
-      "backLabel": "Rücketikett"
+      "backLabel": "Rücketikett",
+      "addBackPhoto": "Füge das Rücketikett zum öffentlichen Weinregister hinzu",
+      "grapes": "Trauben",
+      "phasePeak": "Höhepunkt"
     },
     "bottleSizes": {
       "normalizeAll": "Alle normalisieren",
@@ -2453,7 +2466,15 @@
       "grapeDescriptionPlaceholder": "Schreibe eine sorgfältig ausgearbeitete Beschreibung dieser Rebsorte. Mindestens 100 verschiedene Wörter für den SEO-Wert.",
       "prestigeLevelPlaceholder": "Premier Cru, Grand Cru...",
       "regionDescriptionPlaceholder": "Schreibe eine sorgfältig ausgearbeitete Beschreibung dieser Weinregion. Mindestens 100 verschiedene Wörter für den SEO-Wert.",
-      "stylesPlaceholder": "Rot, Weiß, Rosé"
+      "stylesPlaceholder": "Rot, Weiß, Rosé",
+      "classificationDescriptionLabel": "Beschreibung",
+      "pendingClassificationTitle": "Von einem Mitglied hinzugefügt - noch nicht freigegeben",
+      "scale": {
+        "sparkling": "Schaumwein"
+      },
+      "band": {
+        "dry": "Trocken"
+      }
     },
     "wines": {
       "title": "Admin: Weinbibliothek",
