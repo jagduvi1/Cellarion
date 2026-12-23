@@ -31,9 +31,14 @@ jest.mock('./audit', () => ({
 jest.mock('./restockChecker', () => ({ checkRestockGap: jest.fn(async () => {}) }));
 jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.fixtures')
   .notifyThatCanBeAwaited(jest.requireActual('./tastingNotify')));
+// The real one, counted: it is called once for each tasting a search looks into.
+jest.mock('./tastingSearch', () => {
+  const actual = jest.requireActual('./tastingSearch');
+  return { ...actual, winesNamedIn: jest.fn(actual.winesNamedIn) };
+});
 
 const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
-const { LIMITS } = require('../config/tastings');
+const { LIMITS, RATE } = require('../config/tastings');
 
 jest.setTimeout(120000);
 
@@ -42,7 +47,7 @@ const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('services/tastingSearch.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('finding a tasting again (real MongoDB)', () => {
-  const { api, HOST, ANNA, BEN, OUTSIDER, newTasting, openLink, withHelper, clearTastings } = suite;
+  const { api, models, HOST, ANNA, BEN, CARL, OUTSIDER, newTasting, openLink, withHelper, clearTastings } = suite;
 
   beforeAll(suite.start);
   afterAll(suite.stop);
@@ -154,6 +159,70 @@ describeWithMongo('finding a tasting again (real MongoDB)', () => {
       expect([mode, await askAll()]).toEqual([mode, { host: [id], anna: [id], ben: [id] }]);
       await clearTastings();
     }
+  });
+
+  test('a wine is found as the screens write it, with its vintage, by those who may know it', async () => {
+    const id = await newTasting({ name: 'Friday' });
+    await joinAs(id, ANNA);
+    await start(id);
+    for (const text of ['Barolo Cannubi 2016', 'Brovia — Barolo Cannubi 2016', 'cannubi 2016', 'Chablis Les Clos 2020', '2020']) {
+      expect([text, await found(HOST, text)]).toEqual([text, [id]]);
+      expect([text, await found(ANNA, text)]).toEqual([text, []]);
+    }
+    // Another year of that wine is another wine.
+    expect(await found(HOST, 'Barolo Cannubi 2017')).toEqual([]);
+    await reveal(id, [await letterOf(id, 'Barolo Cannubi')]);
+    expect(await found(ANNA, 'Barolo Cannubi 2016')).toEqual([id]);
+    expect(await found(ANNA, '2020')).toEqual([]);
+  });
+
+  test('a search that leaves a tasting out does not claim that older ones were not searched', async () => {
+    const barolo = await newTasting({ name: 'Barolo night', wines: [] });
+    await newTasting({ name: 'Friday flight', wines: [] });
+    const res = await api('GET', '?q=barolo', HOST);
+    expect(res.body.tastings.map((t) => t.id)).toEqual([barolo]);
+    expect(res.body.truncated).toBe(false);
+  });
+
+  test('a search through many tastings lets the others on the server have their turn', async () => {
+    const one = await models.Tasting.findById(await newTasting()).lean();
+    await models.Tasting.collection.insertMany(Array.from({ length: 120 }, () => ({ ...one, _id: suite.oid() })));
+    const { winesNamedIn } = require('./tastingSearch');
+    const { listTastings } = require('./tastingView');
+    const actual = winesNamedIn.getMockImplementation();
+    // How many tastings in a row are looked into before anything else gets to run.
+    let inARow = 0;
+    let longest = 0;
+    winesNamedIn.mockImplementation((view) => {
+      inARow += 1;
+      longest = Math.max(longest, inARow);
+      return actual(view);
+    });
+    let over = false;
+    const somebodyElse = () => { inARow = 0; if (!over) setImmediate(somebodyElse); };
+    setImmediate(somebodyElse);
+    try {
+      expect((await listTastings(HOST, { query: 'nowhere to be found' })).tastings).toEqual([]);
+    } finally {
+      over = true;
+      winesNamedIn.mockImplementation(actual);
+    }
+    expect(longest).toBeGreaterThan(0);
+    expect(longest).toBeLessThanOrEqual(25);
+  });
+
+  test('searching has a small budget of its own; past it the plain list and the open tasting still answer', async () => {
+    const id = await newTasting();
+    await joinAs(id, CARL);
+    const statuses = [];
+    for (let i = 0; i <= RATE.searchesPerPerson; i += 1) statuses.push((await api('GET', '?q=barolo', CARL)).status);
+    expect(new Set(statuses.slice(0, -1))).toEqual(new Set([200]));
+    expect(statuses.at(-1)).toBe(429);
+    for (const path of ['', '?q=', `/${id}`, `/${id}?v=1`]) expect([path, (await api('GET', path, CARL)).status]).toEqual([path, 200]);
+    // Nobody else's search is held up by it.
+    expect(await found(HOST, 'barolo')).toEqual([id]);
+    // It is worth having only while it is far below what a person may read.
+    expect(RATE.searchesPerPerson).toBeLessThanOrEqual(RATE.readsPerPerson / 5);
   });
 
   test('without a text the list is whole, and a malformed or overlong one breaks nothing', async () => {

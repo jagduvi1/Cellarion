@@ -7,6 +7,7 @@ import { createTasting, getTastings, respondToTasting } from '../../api/tastings
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
 import { LIMITS, modeText, statusText } from '../../config/tastings';
+import LoadError from '../../components/LoadError';
 import './Tastings.css';
 
 // A list this long is read at a glance; a longer one gets a search field.
@@ -35,6 +36,9 @@ export default function Tastings() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  // Why the list, or the search through it, could not be fetched. What is on
+  // the page stays there.
+  const [listError, setListError] = useState('');
   const [closedHere, setClosedHere] = useState(false);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -48,16 +52,15 @@ export default function Tastings() {
       if (mine !== seq.current) return;
       // The server does not offer tastings at all (the flag is off there).
       if (res.status === 404) { setClosedHere(true); return; }
-      if (!res.ok) { setError(messageForResponse(res, body, null, t)); setShown({ tastings: [], query }); return; }
+      if (!res.ok) { setListError(messageForResponse(res, body, null, t)); return; }
       const tastings = body.tastings || [];
-      setError('');
+      setListError('');
       setShown({ tastings, query });
       // How many there are is only seen in the whole list.
       if (!query) setMany(tastings.length > AT_A_GLANCE);
     } catch (err) {
       if (mine !== seq.current) return;
-      setError(friendlyError(err, t));
-      setShown({ tastings: [], query });
+      setListError(friendlyError(err, t));
     }
   }, [apiFetch, t, query]);
 
@@ -70,6 +73,16 @@ export default function Tastings() {
     const timer = setTimeout(() => setQuery(search.trim()), SEARCH_AFTER_MS);
     return () => clearTimeout(timer);
   }, [search]);
+
+  const loadAgain = () => { setListError(''); load(); };
+  // Enter: now, not after the pause; and the same text once more, where it is
+  // the connection that has changed.
+  const searchNow = (e) => {
+    e.preventDefault();
+    const typed = search.trim();
+    if (typed === query) loadAgain();
+    else setQuery(typed);
+  };
 
   const create = async (e) => {
     e.preventDefault();
@@ -141,7 +154,7 @@ export default function Tastings() {
       )}
 
       {(many || search) && (
-        <div className="tastings-search" role="search">
+        <form className="tastings-search" role="search" onSubmit={searchNow}>
           <input
             className="input"
             type="search"
@@ -152,14 +165,16 @@ export default function Tastings() {
             aria-label={t('tastings.list.search', 'Search by name, place or wine')}
             autoComplete="off"
           />
-        </div>
+        </form>
       )}
 
+      {listError && <LoadError message={listError} onRetry={loadAgain} />}
+
       {shown === null ? (
-        <p className="loading">{t('common.loading', 'Loading…')}</p>
+        !listError && <p className="loading">{t('common.loading', 'Loading…')}</p>
       ) : groups.length === 0 ? (
         // A list that could not be fetched is not an empty one: the error above says it all.
-        !error && <p className="empty-state">{shown.query ? t('tastings.list.noMatch', 'No tasting found.') : t('tastings.list.none', 'No tastings yet.')}</p>
+        !listError && <p className="empty-state">{shown.query ? t('tastings.list.noMatch', 'No tasting found.') : t('tastings.list.none', 'No tastings yet.')}</p>
       ) : groups.map((group) => (
         <section key={group.key} className="tastings-group">
           <h2>{group.title}</h2>

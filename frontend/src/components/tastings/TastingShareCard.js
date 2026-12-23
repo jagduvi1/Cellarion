@@ -14,6 +14,11 @@ import { scoreText } from './ScoreInput';
  * It is made to leave the group, so it says what the group thought and never
  * who was there: no taster, no host, nobody's own score, note or guess, not
  * who brought a wine. `podium` is the results' first three glasses, best first.
+ *
+ * Nobody can look up what was meant either, so nothing goes missing in
+ * silence: a name too long for its lines ends in an ellipsis (cutToFit, on
+ * what is marked tasting-share-cut), the vintage stands beside the figure,
+ * where it is never cut, and a place more wines share than are shown says so.
  */
 const TastingShareCard = forwardRef(function TastingShareCard({ tasting, podium }, ref) {
   const { t } = useTranslation();
@@ -28,20 +33,31 @@ const TastingShareCard = forwardRef(function TastingShareCard({ tasting, podium 
   const figure = ({ average }) => (tasting.method === 'rank'
     ? averageRank(average)
     : `${scoreText(average, tasting.scale)}${SCALE_META[tasting.scale]?.suffix || ''}`);
+  const last = podium[podium.length - 1];
+  const sharing = (glasses) => glasses.filter((g) => g.revealed && g.result?.rank === last.result.rank).length;
+  const unshown = sharing(tasting.glasses) - sharing(podium);
+  const factsOf = (g) => [
+    g.wine.vintage,
+    figure(g.result),
+    g === last && unshown > 0 && t('cellarDetail.showMore', { count: unshown, defaultValue: '+{{count}} more' }),
+  ].filter(Boolean).join(' · ');
+  // The day it was held, where the host never gave it a date.
+  const day = tasting.date || tasting.startedAt;
   return (
     <div className="tasting-share-card" ref={ref}>
       <p className="tasting-share-mark">Cellarion</p>
       <div>
-        <p className="tasting-share-name">{tasting.name}</p>
-        {tasting.date && <p className="tasting-share-date">{formatDate(tasting.date, { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
+        <p className="tasting-share-name tasting-share-cut">{tasting.name}</p>
+        {day && <p className="tasting-share-date">{formatDate(day, { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
       </div>
       <ol className="tasting-share-podium">
         {podium.map((g) => (
           <li key={g.letter}>
             <span className="tasting-share-rank">{g.result.rank}</span>
             <span className="tasting-share-wine">
-              <span className="tasting-share-wine-name">{wineLine(g.wine)}</span>
-              <span className="tasting-share-figure">{figure(g.result)}</span>
+              <span className="tasting-share-wine-name tasting-share-cut">{wineLine({ ...g.wine, vintage: '' })}</span>
+              {' '}
+              <span className="tasting-share-figure">{factsOf(g)}</span>
             </span>
           </li>
         ))}

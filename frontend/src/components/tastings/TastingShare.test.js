@@ -104,6 +104,61 @@ describe('the picture', () => {
     expect(card.textContent).not.toContain('pts');
   });
 
+  test('of a vertical says which year came where: a vintage never stands in the text that can be cut', async () => {
+    const tasting = finished();
+    const names = { name: 'Grand Vin de Léoville du Marquis de Las Cases', producer: 'Château Léoville Las Cases' };
+    ['2005', '2010', '2000', '1996'].forEach((vintage, i) => { tasting.glasses[i].wine = { ...names, vintage }; });
+    renderResults(tasting);
+    const card = await pressed();
+    const rows = [...card.querySelectorAll('li')];
+    // B, D and A, in the order of the results.
+    expect(rows.map((li) => li.querySelector('.tasting-share-figure').textContent)).toEqual(['2010 · 93pts', '1996 · 88pts', '2005 · 84pts']);
+    for (const li of rows) expect(li.querySelector('.tasting-share-wine-name').textContent).toBe(`${names.producer} — ${names.name}`);
+  });
+
+  test('of a wine or an evening whose name is too long for its lines ends it with an ellipsis; one that fits stays whole', async () => {
+    // A browser at 20 characters a line, three lines to a box: jsdom lays nothing out.
+    const box = (lines) => ({ configurable: true, get() { return 20 * lines(Math.ceil(this.textContent.length / 20)); } });
+    const layout = [['scrollHeight', box((n) => n)], ['clientHeight', box((n) => Math.min(n, 3))]];
+    layout.forEach(([key, value]) => Object.defineProperty(HTMLElement.prototype, key, value));
+    try {
+      const long = 'Zeltinger Sonnenuhr Riesling Trockenbeerenauslese Goldkapsel Versteigerung';
+      const tasting = finished({ name: 'The evening of all the wines that we kept for far too long together' });
+      tasting.glasses[1].wine = { name: long, producer: 'Markus Molitor', vintage: '2015' };
+      renderResults(tasting);
+      const card = await pressed();
+      const [first, second] = [...card.querySelectorAll('.tasting-share-wine-name')].map((el) => el.textContent);
+      expect(first).toMatch(/^Markus Molitor — Zeltinger Sonnenuhr .+…$/);
+      expect(first.length).toBeGreaterThan(50);
+      expect(first.length).toBeLessThanOrEqual(60);
+      expect(second).toBe('Dauvissat — Chablis Les Clos');
+      expect(card.querySelector('.tasting-share-name').textContent).toMatch(/^The evening of all the wines that .+…$/);
+    } finally {
+      layout.forEach(([key]) => delete HTMLElement.prototype[key]);
+    }
+  });
+
+  test('of a place shared by more wines than there is room for says so', async () => {
+    const tasting = finished();
+    tasting.glasses = tasting.glasses.map((g) => ({ ...g, result: { ...g.result, rank: 1, average: 90 } }));
+    const { unmount } = renderResults(tasting);
+    const figures = [...(await pressed()).querySelectorAll('.tasting-share-figure')].map((el) => el.textContent);
+    expect(figures).toEqual(['2011 · 90pts', '2016 · 90pts', '2021 · 90pts · +1 more']);
+    unmount();
+
+    // Two wines that share a place and both stand on the card: nothing is missing.
+    toBlob.mockClear();
+    const pair = finished();
+    pair.glasses = pair.glasses.map((g) => (g.letter === 'A' ? { ...g, result: { ...g.result, rank: 2, average: 88 } } : g));
+    renderResults(pair);
+    expect((await pressed()).textContent).not.toContain('more');
+  });
+
+  test('of a tasting nobody gave a date says the day it was held', async () => {
+    renderResults(finished({ date: null, startedAt: '2026-11-07T18:00:00.000Z' }));
+    expect((await pressed()).textContent).toMatch(/November 7, 2026|7 November 2026/);
+  });
+
   test('of a tasting whose guests have been deleted still counts the tasters who scored', async () => {
     renderResults(finished({ status: 'closed', counts: { wines: 4, flights: 1, tasters: 1, revealed: 4 } }));
     expect((await pressed()).textContent).toContain('4 wines · 3 tasters');

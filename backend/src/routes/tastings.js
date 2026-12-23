@@ -1,7 +1,7 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
-const { addressLimiter, personLimiters } = require('../middleware/tastingLimits');
+const { addressLimiter, personLimiters, searchLimiter } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
 const { coerceStringQuery } = require('../utils/validation');
 const { asMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
@@ -51,7 +51,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 
 // GET /api/tastings[?q=<text>] — the member's tastings and invitations, or
 // those of them the text is found in → { tastings, truncated }.
-router.get('/', handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
+router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
 // POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, scale?, ownScale?, revealStep?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));

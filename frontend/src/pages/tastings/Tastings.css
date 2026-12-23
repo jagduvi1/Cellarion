@@ -42,6 +42,10 @@
   font: var(--text-ui);
 }
 
+.tastings-search {
+  margin: 0 0 1rem;
+}
+
 .tastings-search .input {
   width: 100%;
 }
@@ -817,15 +821,27 @@
   pointer-events: none;
 }
 
-/* A fixed size: this is a picture, not a part of the page. */
+/* A fixed size: this is a picture, not a part of the page. So is its text:
+   the type scale is said again in pixels, or the size of text a browser is set
+   to would grow it out of the box. The roles are repeated because the ones of
+   :root hold the sizes of :root, and the card's own font is set because every
+   line on it is at least that high. */
 .tasting-share-card {
+  --font-size-200: 14px;
+  --font-size-400: 18px;
+  --font-size-500: 22px;
+  --text-meta: 400 var(--font-size-200)/1.4 var(--font-body);
+  --text-ui: 500 var(--font-size-200)/1.4 var(--font-body);
+  --text-title: 600 var(--font-size-400)/1.3 var(--font-body);
+  --text-h1: 600 var(--font-size-500)/1.25 var(--font-heading);
+  font: var(--text-meta);
   box-sizing: border-box;
   width: 360px;
   height: 450px;
   padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   overflow: hidden;
   text-align: left;
   background: var(--color-btn-primary-bg);
@@ -842,18 +858,20 @@
   font-family: var(--font-heading);
 }
 
-/* Two lines are what there is room for, of the name and of each wine. */
-.tasting-share-name,
-.tasting-share-wine-name {
+/* What there is room for: two lines of the tasting's name and three of each
+   wine's. components/tastings/cutToFit puts the ellipsis into a longer one. */
+.tasting-share-cut {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 
 .tasting-share-name {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font: var(--text-h1);
 }
 
@@ -867,7 +885,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tasting-share-podium li {
@@ -894,7 +912,7 @@
 }
 
 .tasting-share-wine-name {
-  font: var(--text-body);
+  font: var(--text-ui);
   font-weight: 600;
 }
 

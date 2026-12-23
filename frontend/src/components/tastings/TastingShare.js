@@ -5,6 +5,7 @@ import { toBlob } from 'html-to-image';
 import { Share2 } from 'lucide-react';
 import Icon from '../Icon';
 import TastingShareCard from './TastingShareCard';
+import cutToFit from './cutToFit';
 
 // 360 × 450 CSS px at 3× = 1080 × 1350 (components/tastings/TastingShareCard).
 const EXPORT = { pixelRatio: 3, cacheBust: true };
@@ -38,6 +39,7 @@ export default function TastingShare({ tasting, podium }) {
     setWorking(true);
     setFailed(false);
     try {
+      cardRef.current.querySelectorAll('.tasting-share-cut').forEach(cutToFit);
       const blob = await toBlob(cardRef.current, EXPORT);
       if (!blob) throw new Error('No picture');
       const file = new File([blob], FILE_NAME, { type: 'image/png' });

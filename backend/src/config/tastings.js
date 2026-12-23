@@ -116,6 +116,10 @@ const WRITES_PER_PERSON = 400;
 const RATE = Object.freeze({
   windowMs: WINDOW_MS,
   readsPerPerson: 900,
+  // Of these, searches through the list. Each looks into every tasting the
+  // member has, where a poll reads one number. The page sends one at a pause in
+  // the typing, so this is eight pauses a minute, all window long.
+  searchesPerPerson: 120,
   writesPerPerson: WRITES_PER_PERSON,
   perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON),
   joinsPerAddress: LIMITS.tasters * 2 * 2,

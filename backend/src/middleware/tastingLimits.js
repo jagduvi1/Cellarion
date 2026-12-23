@@ -1,5 +1,6 @@
 const rateLimit = require('express-rate-limit');
 const { rateLimitKey } = require('../utils/clientIp');
+const { coerceStringQuery } = require('../utils/validation');
 const { logAudit } = require('../services/audit');
 const { RATE } = require('../config/tastings');
 
@@ -43,4 +44,7 @@ function personLimiters(personKey) {
   ];
 }
 
-module.exports = { addressLimiter, joinLimiter, personLimiters };
+/** One member's searches through their list (?q=), on top of being a read; the list without a text is not counted. */
+const searchLimiter = limiter('tastingSearches', RATE.searchesPerPerson, (req) => `s:${req.user.id}`, (req) => !coerceStringQuery(req.query.q).trim());
+
+module.exports = { addressLimiter, joinLimiter, personLimiters, searchLimiter };

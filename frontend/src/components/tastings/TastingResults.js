@@ -4,17 +4,16 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SCALE_META, convertRating } from '../../utils/ratingUtils';
 import { formatDay, formatNumber } from '../../utils/appLocale';
+import { importOptional } from '../../utils/chunkReload';
 import { scoreText } from './ScoreInput';
 import { factsLine } from './WineFacts';
 import { wineLine } from '../../config/tastings';
 
 // The picture to share needs html-to-image, which nobody at the table should
-// have to fetch: its code comes with the finished results. It is an extra, so
-// where it cannot be fetched the results stand without it. A failed fetch
-// answers with an error or, when index.js cancels it to reload the app once,
-// with nothing.
+// have to fetch: its code comes with the finished results. Nobody has asked for
+// it then, so where it cannot be fetched the results stand without the button.
 const NO_SHARE = { default: () => null };
-const TastingShare = lazy(() => import('./TastingShare').then((mod) => mod || NO_SHARE, () => NO_SHARE));
+const TastingShare = lazy(() => importOptional(() => import('./TastingShare')).then((mod) => (mod && mod.default ? mod : NO_SHARE)));
 
 const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
   || (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);

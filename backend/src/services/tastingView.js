@@ -452,6 +452,15 @@ async function loadForProbe(who, id) {
 
 const STATUS_ORDER = { running: 0, planned: 1, revealed: 2, closed: 3 };
 
+// How many tastings a search looks into before the server sees to everybody
+// else: for a list at its longest the whole takes a good part of a second.
+const LOOKED_INTO_IN_A_ROW = 10;
+const othersTurn = () => new Promise((resolve) => { setImmediate(resolve); });
+
+// A wine as the screens write it, its vintage last (frontend config/tastings
+// wineLine): what a member reads there, or pastes from there, is found.
+const asShown = (wine) => [wineLine(wine), wine.vintage].filter(Boolean).join(' ');
+
 /**
  * The rows a member's search text is found in: by their name or place, else
  * by a wine the member's own view of that tasting names to them.
@@ -460,7 +469,11 @@ async function rowsWith(matches, rows, userId) {
   const others = rows.filter((row) => !matches(row.name) && !matches(row.place));
   const ctx = { names: new Map(), wines: await openWines(others.flatMap((row) => row.wines || [])), askDrunk: new Set() };
   const viewOfRow = (row) => buildView({ ...row, entries: [] }, meIn(row, asMember(userId)), ctx);
-  const without = new Set(others.filter((row) => !winesNamedIn(viewOfRow(row)).some((wine) => matches(wineLine(wine)))));
+  const without = new Set();
+  for (const [i, row] of others.entries()) {
+    if (i && i % LOOKED_INTO_IN_A_ROW === 0) await othersTurn();
+    if (!winesNamedIn(viewOfRow(row)).some((wine) => matches(asShown(wine)))) without.add(row);
+  }
   return rows.filter((row) => !without.has(row));
 }
 
@@ -477,10 +490,13 @@ async function listTastings(userId, { query } = {}) {
   const matches = textMatcher(query);
   // One more than is listed, to know whether any was left out.
   const found = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
-    // A search builds the member's view of each: all of it, but for what the tasters entered.
-    .select(matches ? '-entries' : 'name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
+    // A search builds the member's view of each, and leaves out what no view
+    // takes a wine's name from: the entries, the results, the guessing's answers.
+    .select(matches ? '-entries -wines.answer -wines.result' : 'name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
     .sort({ updatedAt: -1 })
     .limit(LIMITS.listed + 1)
+    // A batch is made into objects in one go, and whole tastings are large.
+    .batchSize(50)
     .lean();
   const read = found.slice(0, LIMITS.listed);
   const rows = matches ? await rowsWith(matches, read, userId) : read;

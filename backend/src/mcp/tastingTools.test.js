@@ -280,6 +280,9 @@ describe('list_tastings', () => {
     expect(query.safeParse(undefined).success).toBe(true);
     // A model must not read "nothing found" as "not in the flight".
     expect(tool('list_tastings').description).toMatch(/no result for a wine does not mean/);
+    // It may pass the user's words on as they are: a wine is searched with its vintage.
+    expect(tool('list_tastings').description).toMatch(/producer, name and vintage/);
+    expect(query.description).toMatch(/vintage/);
     expect(instructionsNow()).toMatch(/list_tastings \(query finds one by/);
   });
 });

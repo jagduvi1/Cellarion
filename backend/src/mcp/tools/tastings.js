@@ -248,13 +248,14 @@ registerTool({
     'The user\'s tastings: the ones they host and the ones they are in or invited to (not the ones they declined), running first, then planned, '
     + 'then revealed, then closed. Each with its status (planned, running, revealed, closed), mode, the user\'s role and whether an invitation '
     + `still waits for an answer (state invited). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out. `
-    + 'query keeps the ones whose name or place holds that text, or that hold a wine whose name or producer does. Only wines the user may know to '
-    + 'be in a tasting are searched (as get_tasting names them to the user): no result for a wine does not mean that a blind tasting of theirs is without it.',
+    + 'query keeps the ones whose name or place holds that text, or that hold a wine whose producer, name and vintage, written in that order, do. '
+    + 'Only wines the user may know to be in a tasting are searched (as get_tasting names them to the user): no result for a wine does not mean '
+    + 'that a blind tasting of theirs is without it.',
   scope: 'read',
   feature: FEATURE,
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
-    query: z.string().max(LIMITS.search).optional().describe('Part of a tasting\'s name or place, or of the name or the producer of a wine in it; case and accents do not matter. One piece of text, not several words to match apart'),
+    query: z.string().max(LIMITS.search).optional().describe('Part of a tasting\'s name or place, or of a wine in it as "producer name vintage"; case and accents do not matter. One piece of text, not several words to match apart'),
   },
   handler: async (args, ctx) => {
     const { tastings, truncated } = await listTastings(ctx.user.id, { query: args.query });

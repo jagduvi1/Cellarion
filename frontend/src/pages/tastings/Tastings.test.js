@@ -103,6 +103,59 @@ test('a search that fails says why, and not that nothing was found', async () =>
   expect(field().value).toBe('barolo');
 });
 
+describe('a list that could not be fetched', () => {
+  const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  test('a search that fails leaves the tastings on the page, and is sent again without the text being changed', async () => {
+    let connected = false;
+    auth.apiFetch = vi.fn((url) => {
+      if (!url.includes('?q=')) return Promise.resolve(list(rows(7)));
+      return connected ? Promise.resolve(list([row(3)])) : offline();
+    });
+    renderPage();
+    await screen.findByText('Evening 7');
+    fireEvent.change(field(), { target: { value: 'barolo' } });
+    await pause();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Evening 7')).toBeTruthy();
+
+    connected = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText('Evening 7')).toBeNull());
+    expect(screen.getByText('Evening 3')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(asked().at(-1)).toBe('/api/tastings?q=barolo');
+  });
+
+  test('Enter sends the search too: at once, and once more where it failed', async () => {
+    auth.apiFetch = vi.fn((url) => (url.includes('?q=') ? offline() : Promise.resolve(list(rows(7)))));
+    renderPage();
+    await screen.findByText('Evening 7');
+    fireEvent.change(field(), { target: { value: 'barolo' } });
+    fireEvent.submit(screen.getByRole('search'));
+    // Not after the pause: now.
+    expect(asked()).toEqual(['/api/tastings', '/api/tastings?q=barolo']);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await pause();
+    expect(asked()).toHaveLength(2);
+    fireEvent.submit(screen.getByRole('search'));
+    expect(asked()).toEqual(['/api/tastings', '/api/tastings?q=barolo', '/api/tastings?q=barolo']);
+  });
+
+  test('the first one can be fetched again, and does not read as having no tastings', async () => {
+    let connected = false;
+    auth.apiFetch = vi.fn(() => (connected ? Promise.resolve(list(rows(7))) : offline()));
+    renderPage();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText('No tastings yet.')).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
+    connected = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Evening 7')).toBeTruthy();
+    expect(field()).toBeTruthy();
+  });
+});
+
 test('a member without a tasting is told so', async () => {
   auth.apiFetch = vi.fn(async () => list([]));
   renderPage();
