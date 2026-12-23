@@ -225,6 +225,18 @@
       "tasting_not_your_bottle": "Diese Flasche kannst du nicht als getrunken markieren: Sie gehört nicht dir, oder ihr Wein ist noch nicht aufgedeckt.",
       "tasting_bottle_gone": "Diese Flasche liegt nicht mehr in einem Keller, den du bearbeiten kannst.",
       "tasting_changed": "Die Verkostung hat sich in der Zwischenzeit geändert. Sieh sie dir noch einmal an und versuche es dann erneut.",
+      "addon_not_found": "Add-on nicht gefunden",
+      "addon_limit": "Ein Konto kann {{max}} Add-ons haben. Entferne eines, um ein weiteres hinzuzufügen.",
+      "addon_rules_required": "Akzeptiere zuerst die Add-on-Regeln.",
+      "addon_name_invalid": "Gib dem Add-on einen Namen mit {{min}} bis {{max}} Zeichen.",
+      "addon_name_reserved": "Der Name des Add-ons und der Name des Betreibers dürfen „Cellarion“ nicht enthalten.",
+      "addon_name_characters": "Der Name des Add-ons oder des Betreibers enthält ein unsichtbares Zeichen (manche Emojis haben eines) oder mischt zwei Alphabete. Verwende nur ein Alphabet.",
+      "addon_name_taken": "Ein anderes Add-on hat schon diesen Namen oder einen, der genauso aussieht.",
+      "addon_field_invalid": "Ein Feld ist leer, zu kurz, zu lang oder enthält ein unsichtbares Zeichen (manche Emojis haben eines): {{field}}",
+      "addon_https_required": "Die Website und die Datenschutzrichtlinie müssen Adressen sein, die mit https:// beginnen",
+      "addon_email_invalid": "Gib eine gültige Kontakt-E-Mail-Adresse ein.",
+      "addon_return_addresses_invalid": "Gib 1 bis {{max}} Rücksprungadressen an, die mit https:// beginnen (http:// nur für localhost), ohne # und ohne Benutzernamen.",
+      "addon_incomplete": "Dieses Add-on wurde nicht vollständig entfernt. Entferne es noch einmal.",
       "image_not_found": "Dieses Foto existiert nicht mehr.",
       "photo_not_ready": "Dieses Foto wird gerade verarbeitet. Versuche es in einer Minute erneut.",
       "photo_changed": "Dieses Foto wurde zwischenzeitlich geändert. Lade die Seite neu und versuche es erneut.",
@@ -865,6 +877,42 @@
       "revokeTitle": "App-Schlüssel widerrufen",
       "revokeConfirm": "„{{name}}“ widerrufen? Die App, die ihn nutzt, verliert sofort den Zugriff auf das Register; bereits gespeicherte Weine behält sie.",
       "errorLoad": "Die App-Schlüssel konnten nicht geladen werden."
+    },
+    "addOns": {
+      "title": "Add-on entwickeln",
+      "hint": "Entwickelst du eine App oder einen Dienst als Ergänzung zu Cellarion? Registriere dein Projekt hier als Add-on. Mitglieder sehen, was es darf, und entscheiden selbst, ob sie es verbinden.",
+      "empty": "Du hast noch keine Add-ons.",
+      "registerBtn": "Add-on registrieren",
+      "registering": "Wird registriert…",
+      "registered": "Dein Add-on ist registriert. Mit dieser Client-ID verbindet es sich mit Cellarion.",
+      "clientId": "Client-ID",
+      "clientSecret": "Client-Secret",
+      "secretOnce": "Kopiere das Secret jetzt. Es wird nicht noch einmal angezeigt. Bewahre es auf deinem Server auf, nie in einer App oder auf einer Webseite.",
+      "whoSees": "Mitglieder können sehen, was du hier einträgst, außer der Kontakt-E-Mail. Die sieht nur Cellarion.",
+      "purposeLabel": "Was es zusätzlich bietet",
+      "purposeHint": "Ein Satz, der sagt, was ein Mitglied davon hat.",
+      "operatorLabel": "Wer es betreibt",
+      "operatorHint": "Dein eigener Name oder der Name deiner Firma.",
+      "websiteLabel": "Website",
+      "privacyLabel": "Datenschutzrichtlinie",
+      "emailLabel": "Kontakt-E-Mail",
+      "costLabel": "Was es kostet",
+      "costHint": "In deinen eigenen Worten. „Kostenlos“ ist auch eine Antwort.",
+      "runsOnLabel": "Wo es läuft",
+      "runsOnServer": "Auf einem Server",
+      "runsOnDevice": "In einer Handy- oder Desktop-App, ohne eigenen Server",
+      "runsOnHint": "Das kannst du später nicht mehr ändern. Ein Add-on auf einem Server bekommt zusätzlich ein Secret. Eine Webseite ohne Server kann sich nicht verbinden.",
+      "rightsLabel": "Was es darf",
+      "rightsHint": "Genau diese Texte lesen Mitglieder, bevor sie dein Add-on verbinden. Wähle nur aus, was es braucht.",
+      "rightsEditHint": "Was du wegnimmst, endet sofort für alle, die dein Add-on verbunden haben. Was du hinzufügst, gilt für jedes Mitglied erst, wenn es das Add-on erneut verbindet.",
+      "redirectLabel": "Rücksprungadressen",
+      "redirectHint": "Dorthin werden Mitglieder geleitet, wenn sie dein Add-on verbunden haben. Schreib jede Adresse in eine eigene Zeile.",
+      "acceptRules": "Ich akzeptiere die Add-on-Regeln",
+      "editTitle": "Add-on bearbeiten",
+      "newSecretBtn": "Neues Secret",
+      "secretConfirm": "Ein neues Secret für „{{name}}“ erstellen? Das alte funktioniert dann sofort nicht mehr, hinterlege das neue also gleich auf deinem Server. Mitglieder bleiben verbunden.",
+      "removeTitle": "Add-on entfernen",
+      "removeConfirm": "„{{name}}“ entfernen? Alle, die es verbunden haben, verlieren sofort die Verbindung. Das kann nicht rückgängig gemacht werden."
     },
     "lightControllers": {
       "title": "Lichtsteuerungen",
@@ -6307,6 +6355,11 @@
         "name": "Verkostungen",
         "description": "Verkoste Weine allein oder in der Gruppe, offen oder blind. Alle bewerten auf dem eigenen Handy, Gäste nehmen per Link oder QR-Code ohne Konto teil, du entscheidest, wann welcher Wein aufgedeckt wird, und die Ergebnisse werden für dich ausgewertet. Danach kannst du deine Notizen in dein Weinjournal und zu deinen eigenen Flaschen übernehmen.",
         "where": "Im Menü: „Verkostungen“, neben „Weinjournal“."
+      },
+      "addOns": {
+        "name": "Add-ons",
+        "description": "Entwickelst du eine App oder einen Dienst für Weinfreunde? Registriere dein Projekt als Add-on, damit Mitglieder es mit ihrem Konto verbinden können. Es kann Cellarion um etwas ergänzen, aber nie ändern oder löschen, was ein Mitglied hat.",
+        "where": "In den Einstellungen unter „KI & Verbindungen“: „Add-on entwickeln“."
       }
     }
   },
@@ -6840,6 +6893,26 @@
     "title": "Verkostungen",
     "wineCount_one": "{{count}} Wein",
     "wineCount_other": "{{count}} Weine"
+  },
+  "addOns": {
+    "rights": {
+      "identity": {
+        "label": "Deinen Benutzernamen, deine Sprache, Währung und Bewertungsskala sehen",
+        "hint": "Deine E-Mail-Adresse und alles in deinen Kellern gehören nicht dazu."
+      },
+      "wishlist_add": {
+        "label": "Weine auf deine Wunschliste setzen",
+        "hint": "Was schon auf der Liste steht, kann es weder sehen noch ändern noch entfernen."
+      },
+      "bottles_add": {
+        "label": "Die Namen deiner Keller sehen und Flaschen zu dem Keller hinzufügen, den du auswählst",
+        "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
+      },
+      "wine_match": {
+        "label": "Zu jeweils einem Wein abfragen, ob du ihn besitzt oder bewertet hast und wie gut er zu deinem Geschmack passt",
+        "hint": "Eine Liste deiner Weine bekommt es damit nicht."
+      }
+    }
   },
   "volumeUnits": {
     "litre": "l",
