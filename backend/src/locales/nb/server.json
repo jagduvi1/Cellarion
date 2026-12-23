@@ -56,6 +56,76 @@
         "message_one": "Én bestilt flaske skulle vært levert nå: {{wine}}. Er den levert? Merk den som levert, eller endre forventet måned.",
         "message_other": "{{count}} bestilte flasker skulle vært levert nå, blant dem {{wine}}. Er de levert? Merk dem som levert, eller endre forventet måned."
       }
+    },
+    "cellar": {
+      "restock": {
+        "title": "Forslag til påfyll",
+        "message": "Du har nettopp tatt ut den siste flasken du hadde som ligner på {{wine}}. På tide å fylle på?",
+        "messageWithProducer": "Du har nettopp tatt ut den siste flasken du hadde som ligner på {{wine}} fra {{producer}}. På tide å fylle på?",
+        "someWine": "en vin"
+      },
+      "movedToOther": {
+        "title": "En drikk i kjelleren din er flyttet til «Annet»",
+        "message": "«{{wine}}» er merket som ikke vin av et annet medlem som har den. Flaskene dine er uendret, men vises nå under «Annet».",
+        "messageWithProducer": "«{{wine}}» fra {{producer}} er merket som ikke vin av et annet medlem som har den. Flaskene dine er uendret, men vises nå under «Annet»."
+      },
+      "priceTracked": {
+        "title": "Markedsprisen er oppdatert",
+        "message": "En sommelier har nettopp lagt inn en markedspris for {{wine}} {{vintage}}: {{price}} {{currency}}.",
+        "someWine": "en vin"
+      },
+      "priceDeclined": {
+        "title": "Forespørselen om markedspris er avslått",
+        "message": "En sommelier har avslått forespørselen din om markedspris for {{wine}} {{vintage}}. Begrunnelse: {{reason}}",
+        "someWine": "denne vinen"
+      }
+    },
+    "climate": {
+      "readings": {
+        "temperature": "temperatur",
+        "humidity": "luftfuktighet"
+      },
+      "offline": {
+        "title": "Sensoren er frakoblet: {{device}}",
+        "message_one": "Ingen målinger på ett minutt. Sjekk strømmen og wifi-tilkoblingen.",
+        "message_other": "Ingen målinger på {{count}} minutter. Sjekk strømmen og wifi-tilkoblingen.",
+        "messageInCellar_one": "Ingen målinger fra sensoren i «{{cellar}}» på ett minutt. Sjekk strømmen og wifi-tilkoblingen.",
+        "messageInCellar_other": "Ingen målinger fra sensoren i «{{cellar}}» på {{count}} minutter. Sjekk strømmen og wifi-tilkoblingen."
+      },
+      "backOnline": {
+        "title": "Sensoren er tilkoblet igjen: {{device}}",
+        "message": "Sensoren sender målinger igjen."
+      },
+      "alert": {
+        "title": "Klimavarsel: {{cellar}}",
+        "message": "«{{channel}}»: {{reading}} er {{value}} {{unit}}, utenfor det tillatte området {{min}}–{{max}} {{unit}}."
+      },
+      "recovered": {
+        "title": "Klimaet er normalt igjen: {{cellar}}",
+        "message": "«{{channel}}»: {{reading}} er innenfor området igjen ({{value}} {{unit}})."
+      }
+    },
+    "sharing": {
+      "someone": "Noen",
+      "roles": {
+        "viewer": "kan se",
+        "editor": "kan redigere"
+      },
+      "cellarShared": {
+        "title": "En kjeller er delt med deg",
+        "message": "{{who}} har delt kjelleren «{{cellar}}» med deg ({{role}})."
+      },
+      "ownershipReceived": {
+        "title": "Du er nå eier av en kjeller",
+        "message_one": "«{{cellar}}» er overført til deg, med én flaske. Den forrige eieren kan fortsatt redigere.",
+        "message_other": "«{{cellar}}» er overført til deg, med {{count}} flasker. Den forrige eieren kan fortsatt redigere."
+      },
+      "recommendation": {
+        "title": "Vinanbefaling",
+        "message": "{{who}} anbefaler «{{wine}}»",
+        "messageWithNote": "{{who}} anbefaler «{{wine}}»: «{{note}}»",
+        "someWine": "en vin"
+      }
     }
   }
 }

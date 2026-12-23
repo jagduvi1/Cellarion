@@ -181,7 +181,10 @@
       "photo_changed": "Bildet er endret i mellomtiden. Last inn siden på nytt, og prøv igjen.",
       "label_crop_not_yours": "Bare den som tok bildet, kan endre etikettutsnittet. Rapporter bildet hvis utsnittet er feil.",
       "label_crop_registry_photo": "Dette er bildet alle ser av vinen, så etikettutsnittet kan ikke endres her. Rapporter bildet, så retter en kurator det.",
-      "label_crop_failed": "Kunne ikke klippe ut etiketten fra bildet. Prøv igjen, eller rapporter bildet."
+      "label_crop_failed": "Kunne ikke klippe ut etiketten fra bildet. Prøv igjen, eller rapporter bildet.",
+      "cabinet_edit_bottles_without_place_one": "Endringen ville gitt én flaske uten plass, på hylle {{shelves}} (regnet ovenfra, slik vinskapet er nå). Flytt den først, og endre hyllene etterpå.",
+      "cabinet_edit_bottles_without_place_other": "Endringen ville gitt {{count}} flasker uten plass, på hylle {{shelves}} (regnet ovenfra, slik vinskapet er nå). Flytt dem først, og endre hyllene etterpå.",
+      "rack_renumbered_since_read": "Reolen fikk nye plassnummer etter at du åpnet den, så endringen ble ikke lagret. Reolen vises slik den er nå. Endringen din kan allerede være med, så sjekk før du gjør den på nytt."
     }
   },
   "auth": {
@@ -1473,7 +1476,8 @@
     "switchCamera": "Bytt kamera",
     "scanRegistryResults": "I det felles registeret: velg vinen for å kopiere den inn, med smaksprofil og drikkevinduer",
     "ratingFromDrunk_one": "La feltet stå tomt for å vise {{rating}}, vurderingen du ga flasken av denne årgangen som du har drukket.",
-    "ratingFromDrunk_other": "La feltet stå tomt for å vise {{rating}}, snittet av vurderingene dine for de {{count}} flaskene av denne årgangen som du har drukket."
+    "ratingFromDrunk_other": "La feltet stå tomt for å vise {{rating}}, snittet av vurderingene dine for de {{count}} flaskene av denne årgangen som du har drukket.",
+    "photoReadyHint": "Bildet er lastet opp. Det lagres med flasken når du legger den til nedenfor."
   },
   "bottleDetail": {
     "producerPending": "produsenten bekreftes",
@@ -1651,7 +1655,14 @@
       "replyIntro": "Du svarte på et spørsmål om denne vinen, og her ser du hva det førte til. Takk: det felles registeret er riktigere fordi du sjekket.",
       "yourAnswer": "Svaret ditt",
       "curatorReply": "Svaret fra kuratoren",
-      "answerAbout": "Svaret ditt om {{wine}}"
+      "answerAbout": "Svaret ditt om {{wine}}",
+      "otherWine": "Er denne flasken en annen vin enn den som står på siden?",
+      "suggestedWine": "Kuratorene tror denne flasken kan være:",
+      "suggestedWineElsewhere": "Kuratorene tror flasken din kan være:",
+      "moveTo": "Flytt flasken til denne vinen …",
+      "moveFromBottle": "Gå til flasken for å flytte den dit.",
+      "moved": "Du har flyttet flasken din til {{wine}}. Takk.",
+      "answeredTitle": "Du har svart på et spørsmål fra en kurator om denne vinen"
     },
     "provenanceAiTitle": "Skrevet av KI ut fra navn og produsent. Et utgangspunkt, ikke en fasit",
     "provenanceCuratorTitle": "En sommelier har bekreftet denne profilen",
@@ -1679,7 +1690,11 @@
     "windowSaveFailed": "Kunne ikke lagre drikkevinduet. Prøv igjen.",
     "contributePhotoMsgUnreviewed": "Denne vinen har ikke noe bilde ennå. Legger du til et, blir den lettere å kjenne igjen for alle på denne serveren.",
     "imageNoticeUnreviewed": "Bildene legges i vinregisteret med en gang du laster dem opp. Der kan alle på denne serveren se dem.",
-    "notWineAppliedDraft": "Flyttet til «Annet». Den blir i kjelleren din og kommer aldri inn i det felles vinregisteret."
+    "notWineAppliedDraft": "Flyttet til «Annet». Den blir i kjelleren din og kommer aldri inn i det felles vinregisteret.",
+    "declinedFix": {
+      "title": "Rettelsen du foreslo, ble ikke tatt i bruk",
+      "otherWine": "Kuratorene mener at flasken er:"
+    }
   },
   "history": {
     "title": "Historikk",
@@ -1993,7 +2008,36 @@
     "casePlaceBtn_other": "Plasser {{count}} flasker",
     "disabledSlotLabel": "Plass {{position}}: ubrukbar",
     "rackLabel": "Reol: {{name}}",
-    "rackMapLabel": "Reolkart: {{name}}"
+    "rackMapLabel": "Reolkart: {{name}}",
+    "cabinetPresetGroup_lecavist": "LeCavist",
+    "cabinetPreset_lecavistMaison168": "Maison 168 (LEK168PV): 161 flasker ved levering, opptil 168",
+    "cabinetPreset_lecavistMaison140": "Maison 140 (LEK1403ZPV): 140 flasker, 3 soner",
+    "cabinetPreset_lecavistMaison105": "Maison 105 (LEK1052ZPV): 98 flasker ved levering, opptil 105, 2 soner",
+    "cabinetPreset_lecavistPrecision44": "Précision 44 (LJ44VN2ZBU): 44 flasker, 2 soner",
+    "cabinetPreset_lecavistPrecision52": "Précision 52 (LJ52VNBU): 52 flasker",
+    "cabinetPreset_lecavistOenophile300": "Oenophile 300 (LCS300VN2Z1D): 303 flasker, 2 soner",
+    "cabinetPreset_lecavistLcs140": "LCS140VN2Z2D: 220 flasker, 2 soner",
+    "cabinetShelfTwoDeepShort": "to i dybden",
+    "cabinetShelfTwoDeepHelp": "To i dybden: flaskene på hyllen ligger hals mot hals, to rader per nivå. Fjern haken for en hylle med én rad per nivå.",
+    "cabinetAlternateEveryShelfHelp": "Det første nivået har en full rad foran og én flaske færre bak. Nivået over ligger i forsenkningene, med én færre foran en full rad, og så videre, som bikakemønsteret i en Liebherr GrandCru-hylle. Dette gjelder alle hyllene samtidig, men du kan fjerne haken for enkelthyller over. Det endrer hvor mange flasker vinskapet har plass til.",
+    "cabinetEditRack": "Endre navn, gruppe eller hyller for vinskapet",
+    "cabinetEditTitle": "Vinskap: navn, gruppe og hyller",
+    "cabinetEditLegend": "Hyllene",
+    "cabinetEditShelvesHint": "Endre hyllene så de stemmer med vinskapet ditt. Hver flaske beholder hyllen, raden og plassen sin i raden.",
+    "cabinetShelfNew": "ny",
+    "cabinetShelfWas": "var hylle {{n}}",
+    "cabinetShelfHolds_one": "{{count}} flaske",
+    "cabinetShelfHolds_other": "{{count}} flasker",
+    "cabinetShelfLost_one": "Én flaske på denne hyllen ville ikke hatt noen plass etter endringen: plass {{slots}}. Flytt den først.",
+    "cabinetShelfLost_other": "{{count}} flasker på denne hyllen ville ikke hatt noen plass etter endringen: plassene {{slots}}. Flytt dem først.",
+    "cabinetShelfMoveUp": "Flytt hylle {{n}} opp",
+    "cabinetShelfMoveDown": "Flytt hylle {{n}} ned",
+    "cabinetShelfRemove": "Fjern hylle {{n}}",
+    "cabinetShelfAdd": "Legg til en hylle",
+    "cabinetShelfEditHelp": "Pilene flytter en hylle opp eller ned, med flaskene. En hylle kan fjernes når den er tom. En ny hylle legges til nederst.",
+    "cabinetTwoDeepWhat": "Flaskene ligger hals mot hals, to rader per nivå. På de fleste hyllene endrer dette bare hvordan vinskapet tegnes. På en hylle med vekslende rader, eller med en flaske på tvers foran en stablet hylle, endrer det også hvor mange flasker hyllen har plass til.",
+    "cabinetTwoDeepEveryShelf": "Gjelder alle hyllene samtidig. Endre enkelthyller over.",
+    "shelfLit": "Lyser på hyllen."
   },
   "serving": {
     "label": "Servering",
@@ -2060,23 +2104,33 @@
         "high": "Høy",
         "dry": "Tørr",
         "offdry": "Halvtørr",
-        "sweet": "Søt"
+        "sweet": "Søt",
+        "mediumMinus": "Middels(−)",
+        "mediumPlus": "Middels(+)",
+        "mediumdry": "Middels tørr",
+        "mediumsweet": "Halvsøt"
       },
       "structure": {
         "body": {
           "light": "Lett",
           "medium": "Middels fylde",
-          "full": "Fyldig"
+          "full": "Fyldig",
+          "mediumMinus": "Middels(−) fylde",
+          "mediumPlus": "Middels(+) fylde"
         },
         "tannin": {
           "low": "Lavt garvestoff",
           "medium": "Middels garvestoff",
-          "high": "Høyt garvestoff"
+          "high": "Høyt garvestoff",
+          "mediumMinus": "Middels(−) garvestoff",
+          "mediumPlus": "Middels(+) garvestoff"
         },
         "acidity": {
           "low": "Lav syre",
           "medium": "Middels syre",
-          "high": "Høy syre"
+          "high": "Høy syre",
+          "mediumMinus": "Middels(−) syre",
+          "mediumPlus": "Middels(+) syre"
         }
       }
     },
@@ -2800,7 +2854,8 @@
   "rackView": {
     "reservedAria": "reservert",
     "neckForwardAria": "halsen frem",
-    "sidewaysAria": "ligger på tvers"
+    "sidewaysAria": "ligger på tvers",
+    "noBackRow": "Én i dybden: ingen bakre rad"
   },
   "grapePicker": {
     "removeGrape": "Fjern {{name}}",
@@ -3326,7 +3381,8 @@
     "styleReviewed": "En kurator går gjennom den før den publiseres.",
     "categoryFromName": "ut fra navnet",
     "categoryFromTier": "ut fra kvalitetsnivået",
-    "categoryFromType": "dessertvin"
+    "categoryFromType": "dessertvin",
+    "otherWineHint": "Er flasken din en annen vin enn denne, for eksempel den røde når oppføringen er den hvite, eller en annen cuvée? La i så fall oppføringen stå som den er, for andre medlemmer har også denne vinen. Flytt heller flasken din til riktig vin."
   },
   "priceTracking": {
     "trigger": "Be om markedspris",
@@ -4794,7 +4850,9 @@
     "error": "Kunne ikke bytte vin. Prøv igjen.",
     "done": "Vinen er byttet. Flasken har beholdt alle opplysningene sine.",
     "doneMany_one": "Vinen er byttet for {{count}} flaske. Den har beholdt alle opplysningene sine.",
-    "doneMany_other": "Vinen er byttet for {{count}} flasker. De har beholdt alle opplysningene sine."
+    "doneMany_other": "Vinen er byttet for {{count}} flasker. De har beholdt alle opplysningene sine.",
+    "notListed": "Står den ikke i listen? Legg til riktig vin med «Legg til flaske», og fjern denne flasken fra ⋮-menyen.",
+    "suggested": "Kuratorene foreslår denne vinen for flasken din. Sjekk at det er den som står på etiketten, og flytt så flasken."
   },
   "earlyAccess": {
     "badge": "Beta",
