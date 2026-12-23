@@ -52,7 +52,18 @@ describe('mergeWindow', () => {
     expect(ops.mergeWindow(row({ peakFrom: 2030 }), { peakUntil: 2025 })).toEqual({ ok: false, code: 'invalid_input', message: 'peakUntil cannot be before peakFrom' });
     expect(ops.mergeWindow(row(), { earlyFrom: 2030, peakFrom: 2025 })).toEqual({ ok: false, code: 'invalid_input', message: 'peak_from cannot be before early_from' });
     expect(ops.mergeWindow(row(), { peakFrom: 2030, lateFrom: 2025 })).toEqual({ ok: false, code: 'invalid_input', message: 'late_from cannot be before peak_from' });
-    expect(ops.mergeWindow(row({ vintage: 'NV' }), { earlyFrom: 0, earlyUntil: 0 })).toMatchObject({ ok: true });
+    expect(ops.mergeWindow(row({ vintage: 'NV' }), { earlyFrom: 0, earlyUntil: 0, peakFrom: 0, peakUntil: 1 })).toMatchObject({ ok: true });
+  });
+
+  test('a window without a whole peak is refused: empty, early alone, half a peak, or a stored peak cleared', () => {
+    const refused = { ok: false, code: 'invalid_input', message: expect.stringMatching(/needs its peak.*defer_maturity_row/) };
+    expect(ops.mergeWindow(row(), {})).toEqual(refused);
+    expect(ops.mergeWindow(row(), { earlyFrom: 2024, earlyUntil: 2026 })).toEqual(refused);
+    expect(ops.mergeWindow(row(), { peakFrom: 2024 })).toEqual(refused);
+    expect(ops.mergeWindow(row({ peakFrom: 2024, peakUntil: 2030 }), { peakUntil: null })).toEqual(refused);
+    // A stored peak counts, and 0 is a real NV offset.
+    expect(ops.mergeWindow(row({ peakFrom: 2024, peakUntil: 2030 }), {})).toMatchObject({ ok: true });
+    expect(ops.mergeWindow(row({ vintage: 'NV' }), { peakFrom: 0, peakUntil: 0 })).toMatchObject({ ok: true });
   });
 });
 
@@ -68,6 +79,12 @@ describe('checkWindow', () => {
     expect(ops.checkWindow(p, { lateFrom: 2020 })).toEqual({ ok: false, code: 'invalid_input', rule: 'order', relative: false, field: 'lateFrom', after: 'peakFrom' });
     expect(ops.checkWindow(row({ vintage: 'NV', peakFrom: 2024 }), { earlyFrom: 0 }))
       .toEqual({ ok: false, code: 'conflict', rule: 'retained', relative: true, field: 'peakFrom', value: 2024 });
+  });
+
+  test('a whole peak is asked for only by a writer that marks the row reviewed: a proposed window may lack one', () => {
+    expect(ops.checkWindow(row(), { earlyFrom: 2024 })).toMatchObject({ ok: true });
+    expect(ops.checkWindow(row(), { peakFrom: 2024 }, { complete: true }))
+      .toEqual({ ok: false, code: 'invalid_input', rule: 'peak', relative: false, field: 'peakUntil' });
   });
 });
 
