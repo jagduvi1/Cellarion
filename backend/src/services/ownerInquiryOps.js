@@ -28,6 +28,7 @@ const { stripHtml } = require('../utils/sanitize');
 const { isValidId } = require('../utils/validation');
 const { ANSWER_WINDOW_DAYS, ANSWER_WINDOW_MS } = require('../config/ownerInquiries');
 const { MOVE_TARGET_SELECT, findMoveTarget, moveTargetView } = require('./moveTarget');
+const { releaseDeferred } = require('./maturityOps');
 
 // What every recipient read loads next to the row: the wine's label, and the
 // two wines the curator may have suggested the bottle belongs to.
@@ -670,6 +671,8 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, moveTo
       ...(target.wine ? { moveToWineId: target.wine._id } : {}),
       ...(via === 'mcp' ? { via: 'mcp' } : {}),
     });
+  // The question is settled, and with it what the wine's maturity rows waited for.
+  await releaseDeferred([inquiry.wineDefinition?._id || inquiry.wineDefinition]);
 
   if (answered.length === 0) {
     return { ok: true, inquiry, notified: 0, replySent: cleanReply || null, moveTo: target.wine };

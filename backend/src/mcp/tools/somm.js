@@ -18,7 +18,8 @@
 // pulls in the Meili client and half the model layer, which every consumer of
 // the tool registry would then have to stand up (registry.test.js does not).
 
-// list_maturity_queue, set_vintage_maturity, reset_maturity_row, remove_from_maturity_queue
+// list_maturity_queue, set_vintage_maturity, reset_maturity_row, remove_from_maturity_queue,
+// defer_maturity_row
 require('./somm/maturity');
 // set_wine_profile
 require('./somm/wineProfile');

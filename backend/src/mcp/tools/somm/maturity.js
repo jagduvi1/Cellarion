@@ -1,5 +1,6 @@
 // Sommelier tools: drink windows — the maturity queue, setting a vintage's
-// window, withdrawing one and removing a pair the wine was never released in.
+// window, withdrawing one, removing a pair the wine was never released in and
+// deferring a row that cannot be settled yet.
 // Thin tools over services/maturityOps, the body the REST routes share.
 //
 // Registered where its block sat in somm.js, so the tool order is unchanged.
@@ -7,10 +8,11 @@ const { z } = require('zod');
 const WineDefinition = require('../../../models/WineDefinition');
 const WineVintageProfile = require('../../../models/WineVintageProfile');
 const { registerTool } = require('../../registry');
-const { ok, fail, objectId, pageParams, SOMM_ROLES, requireSomm } = require('../../toolUtil');
+const { ok, fail, objectId, pageParams, SOMM_ROLES, requireSomm, writtenByOthers } = require('../../toolUtil');
 const { logAction } = require('../../actionLedger');
 const maturityOps = require('../../../services/maturityOps');
 const { PHASE_FIELDS } = maturityOps;
+const { labelEvidenceFor } = require('../../../services/labelEvidence');
 const { hasProfileContent, UNPROFILED_QUERY } = require('../../../utils/profileReview');
 const { wineLite, profileLite } = require('./shared');
 
@@ -18,8 +20,13 @@ registerTool({
   name: 'list_maturity_queue',
   title: 'Sommelier: list the maturity queue',
   description:
-    'Lists wine+vintage pairs awaiting drink-window review (every added bottle seeds one). Pending first, newest ' +
-    'first. Call when the somm asks "anything in my maturity queue?" or before a review session. Pass wine_id ' +
+    'Lists wine+vintage pairs awaiting drink-window review (every added bottle seeds one). Pending first: the rows ' +
+    'nobody has deferred, newest first, then the ones a curator could not settle (defer_maturity_row), least recently ' +
+    'deferred first, each with deferred = how many times, when and why; start from that reason instead of repeating ' +
+    'its searches. label_photos says whether there is a label to look at, and null means there is none: label_scan = ' +
+    'the owner\'s own scan, which is deleted after label_scan_until, public_photo = a published picture. When a row ' +
+    'has one, open it with get_pending_wine_images before searching the web: the label is the best evidence of which ' +
+    'wine it is. Call when the somm asks "anything in my maturity queue?" or before a review session. Pass wine_id ' +
     '(and optionally vintage) to fetch ONE wine\'s rows — including curator notes, which drink_window_for ' +
     'deliberately omits; a wine-scoped call defaults to status "all" so reviewed rows show without paginating the ' +
     'whole queue. Use the returned profile_id with set_vintage_maturity (which also accepts wine_id + vintage directly). ' +
@@ -40,6 +47,8 @@ registerTool({
   inputSchema: {
     status: z.enum(['pending', 'reviewed', 'all']).optional()
       .describe('Default: "pending" — or "all" when wine_id is given (a wine lookup wants every row)'),
+    deferred: z.boolean().optional()
+      .describe('With status "pending": true lists only the rows a curator deferred, false only the ones nobody has. Omit for both.'),
     wine_id: objectId.optional().describe('Scope to one registry wine (from search_registry/get_wine/drink_window_for)'),
     vintage: z.string().min(1).max(10).optional().describe('With wine_id: one vintage, e.g. "2019" or "NV"'),
     unprofiled: z.boolean().optional().describe(
@@ -58,6 +67,10 @@ registerTool({
     // Unscoped calls keep the pending-queue default.
     const status = args.status || (args.wine_id ? 'all' : 'pending');
     const filter = status === 'all' ? {} : { status };
+    if (typeof args.deferred === 'boolean') {
+      if (status !== 'pending') return fail('invalid_input', 'deferred goes with status "pending": only a pending row can be deferred.');
+      filter['deferral.at'] = { $exists: args.deferred };
+    }
     if (args.wine_id) {
       filter.wineDefinition = args.wine_id;
       if (args.vintage) {
@@ -77,25 +90,38 @@ registerTool({
       const bare = await WineDefinition.find(UNPROFILED_QUERY).select('_id').lean();
       filter.wineDefinition = { $in: bare.map((w) => w._id) };
     }
-    const [total, pending, profiles] = await Promise.all([
+    const [total, pending, deferredTotal, profiles] = await Promise.all([
       WineVintageProfile.countDocuments(filter),
       WineVintageProfile.countDocuments({ status: 'pending' }),
+      WineVintageProfile.countDocuments({ status: 'pending', 'deferral.at': { $exists: true } }),
       WineVintageProfile.find(filter)
-        .sort({ status: 1, createdAt: -1 })
+        .sort(maturityOps.QUEUE_SORT)
         .skip(offset).limit(limit)
         // grapes rides along for identityDataSufficient, which decides whether
         // an absent profile is "yours to write" or merely "not yet enriched".
         // grapes populated to NAMES, not just selected as ids: the queue row
         // is where the curator decides whether a wine needs work, and grapes
         // invisible here read as a phantom writer filling them in later.
-        .populate({ path: 'wineDefinition', select: 'name producer type appellation aiProfile grapes identityProvenance labelSweetness sweetnessStyle', populate: ['country', 'region', { path: 'grapes', select: 'name' }, { path: 'labelSweetness', select: 'name band scale regulated -_id' }, { path: 'sweetnessStyle.term', select: 'name band scale regulated' }] })
+        .populate({ path: 'wineDefinition', select: 'name producer type appellation aiProfile grapes identityProvenance labelSweetness sweetnessStyle scanImage scanImageBack pendingIdentity draft', populate: ['country', 'region', { path: 'grapes', select: 'name' }, { path: 'labelSweetness', select: 'name band scale regulated -_id' }, { path: 'sweetnessStyle.term', select: 'name band scale regulated' }] })
         .lean(),
     ]);
+    const evidence = await labelEvidenceFor(profiles.map((p) => p.wineDefinition));
+    const labelPhotos = (wine) => {
+      const e = wine && evidence.get(String(wine._id));
+      return e ? { label_scan: e.scan, label_scan_until: e.scanUntil, public_photo: e.publicPhoto } : null;
+    };
     const data = profiles.map((p) => ({
       profile_id: p._id,
       wine: wineLite(p.wineDefinition, { termLoaded: true, styleLoaded: true }),
       vintage: p.vintage,
       status: p.status,
+      in_queue_since: p.createdAt || null,
+      // A curator's earlier "could not settle it" (defer_maturity_row).
+      // Omitted on a row nobody has deferred.
+      ...(p.status === 'pending' && p.deferral?.at
+        ? { deferred: { times: p.deferral.count || 1, last_at: p.deferral.at, reason: p.deferral.reason || null } }
+        : {}),
+      label_photos: labelPhotos(p.wineDefinition),
       relative_nv: !!p.relative,
       phases: PHASE_FIELDS.reduce((acc, f) => ((acc[f] = p[f] ?? null), acc), {}),
       // Never part of phases: a curator who sets only some phases must not
@@ -116,8 +142,10 @@ registerTool({
       // Kept out of drink_window_for, which any reader may call — see publicContent.js.
       somm_notes: p.sommNotes || null,
     }));
-    return ok(`${pending} pending in the maturity queue (showing ${data.length} of ${total} ${status})`, data, {
+    return ok(`${pending} pending in the maturity queue${deferredTotal ? ` (${deferredTotal} of those deferred)` : ''} (showing ${data.length} of ${total} ${status})`, data, {
       page: { limit, offset, total },
+      // A deferral's reason is another curator's text.
+      ...writtenByOthers('deferred.reason'),
     });
   },
 });
@@ -333,6 +361,62 @@ registerTool({
       action: 'somm_maturity_remove',
       detail: { profileId: String(profile._id), vintage: profile.vintage },
       prev,
+      result: envelope,
+    });
+    return ok(envelope.summary, envelope.data);
+  },
+});
+
+registerTool({
+  name: 'defer_maturity_row',
+  title: 'Sommelier: leave a maturity row you cannot settle, and say why',
+  description:
+    'For a PENDING wine+vintage you looked at and cannot settle this time: no label photo and no source confirms which ' +
+    'wine it is, only its owner can tell two wines apart, or an identity proposal has to be decided first. Records why ' +
+    'and moves the row behind every row nobody has deferred, so the next list_maturity_queue from the top reaches those ' +
+    'instead of showing you this one again; it then carries deferred (how many times, when, why) for whoever looks ' +
+    'next. Call it for every row you leave. The row comes back to the front by itself when the wine\'s record is ' +
+    'edited or merged, a proposal on it is rejected or an owner question about it is resolved, and the deferral goes ' +
+    'when a window is set. The wine, its bottles and its owners are untouched. Not for a wine you can verify (write the ' +
+    'profile and set_vintage_maturity), nor for a vintage the wine was never released in (remove_from_maturity_queue). ' +
+    'A row deferred more than once is one to ask its owners about (ask_bottle_owner).',
+  scope: 'write',
+  requireRole: SOMM_ROLES,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  inputSchema: {
+    profile_id: objectId.describe('The pending row, from list_maturity_queue'),
+    reason: z.string().min(1).max(maturityOps.DEFER_REASON_MAX)
+      .describe('Why it cannot be settled yet, for the next curator: what you looked at and searched, and the one fact that would settle it, e.g. "No photo; the estate makes a Côtes du Rhône and a Châteauneuf, the record names neither"'),
+  },
+  handler: async (args, ctx) => {
+    const denied = requireSomm(ctx);
+    if (denied) return denied;
+    const profile = await WineVintageProfile.findById(args.profile_id).populate('wineDefinition', 'name producer');
+    if (!profile) return fail('not_found', 'No such maturity profile. Use list_maturity_queue for valid ids.');
+    if (profile.status === 'reviewed') {
+      return fail('conflict', 'This vintage is already reviewed — only a pending row can be deferred.');
+    }
+
+    const deferred = await maturityOps.deferRow(profile, args.reason, { req: ctx.req, via: 'mcp' });
+    if (!deferred.ok) return fail(deferred.code, deferred.message);
+
+    const wine = profile.wineDefinition;
+    const label = [wine?.producer, wine?.name].filter(Boolean).join(' — ') || 'wine';
+    const envelope = {
+      summary: `${label} ${profile.vintage}: left in the queue (deferred ${deferred.count} time(s)) — listed after the rows nobody has deferred`,
+      data: {
+        profile_id: String(profile._id),
+        vintage: profile.vintage,
+        deferred: { times: deferred.count, last_at: deferred.at },
+        note: deferred.count > 1
+          ? 'Deferred before: ask its owners (ask_bottle_owner) what the label says.'
+          : 'Still pending. Continue with the next row in list_maturity_queue.',
+      },
+    };
+    await logAction(ctx, {
+      tool: 'defer_maturity_row',
+      action: 'somm_maturity_defer',
+      detail: { profileId: String(profile._id), vintage: profile.vintage, count: deferred.count },
       result: envelope,
     });
     return ok(envelope.summary, envelope.data);

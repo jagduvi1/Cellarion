@@ -33,6 +33,7 @@ jest.mock('./notifications', () => ({
   createNotification: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('./maturityOps', () => ({ releaseDeferred: jest.fn(async () => 0) }));
 jest.mock('./ownerInquiryEmail', () => ({
   emailInquiryRecipients: jest.fn().mockResolvedValue({ emailed: 0 }),
 }));
@@ -358,6 +359,8 @@ describe('resolveOwnerInquiry', () => {
     });
 
     expect(res.ok).toBe(true);
+    // A maturity row that waited for the answer goes back to the front of the queue.
+    expect(require('./maturityOps').releaseDeferred).toHaveBeenCalledTimes(1);
     const [filter, update] = WineOwnerInquiry.findOneAndUpdate.mock.calls[0];
     expect(filter.status).toEqual({ $in: ['open', 'answered'] });
     expect(update.$set.status).toBe('resolved');

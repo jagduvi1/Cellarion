@@ -61,8 +61,8 @@ test('a member gets the window without who set it', async () => {
   expect(res.status).toBe(200);
   expect(res.body.profile).toEqual({ status: 'reviewed', peakFrom: 2024, peakUntil: 2030 });
   expect(WineVintageProfile.findOne).toHaveBeenCalledWith({ wineDefinition: WINE_ID, vintage: '2018' });
-  // Neither who set the window nor an install's suggestion behind it.
-  expect(q.select).toHaveBeenCalledWith('-setBy -suggestion');
+  // Not who set the window, an install's suggestion, or why a curator left the row.
+  expect(q.select).toHaveBeenCalledWith('-setBy -suggestion -deferral');
   expect(q.populate).not.toHaveBeenCalled();
 });
 

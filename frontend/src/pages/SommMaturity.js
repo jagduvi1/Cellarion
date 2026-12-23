@@ -375,6 +375,14 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
           {/* A window proposed from outside curation (a self-hosted install
               that contributed the wine). Beside the form, never in it: it
               becomes the window only through this curator's own save. */}
+          {profile.status === 'pending' && profile.deferral?.at && (
+            <div className="somm-form-hint-row">
+              <p className="somm-form-hint">
+                {t('somm.maturity.deferredOn', { date: formatDate(profile.deferral.at) })}{' '}
+                {profile.deferral.reason}
+              </p>
+            </div>
+          )}
           {profile.suggestion && (
             <div className="somm-form-hint-row">
               <p className="somm-form-hint">

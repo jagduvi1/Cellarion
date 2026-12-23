@@ -79,6 +79,20 @@ const wineVintageProfileSchema = new mongoose.Schema({
     default: undefined
   },
 
+  // A curator looked at this pending row and could not settle it this time: no
+  // source confirms the wine, or only its label can say which wine it is.
+  // Written by services/maturityOps.deferRow; the queue lists the rows nobody
+  // has deferred first and these after them, least recently deferred first.
+  // Meaningful only while the row is pending, and only for the wine as it
+  // stood: applyWindow and resetWindow drop it, and releaseDeferred drops it
+  // when the record changes or the question behind it is settled. A curation
+  // note about the wine, never about an owner.
+  deferral: {
+    at:     { type: Date },
+    count:  { type: Number },
+    reason: { type: String, maxlength: 300 }
+  },
+
   // Optional notes from the somm
   sommNotes: {
     type: String,

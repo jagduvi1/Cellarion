@@ -83,7 +83,7 @@ router.get('/', requireSommOrAdmin, async (req, res) => {
           ]
         })
         .populate({ path: 'setBy', select: 'username' })
-        .sort({ status: 1, createdAt: -1 }) // pending first, then newest
+        .sort(maturityOps.QUEUE_SORT)
         .skip(offset)
         .limit(limit)
         .lean(),
@@ -119,9 +119,10 @@ router.get('/lookup', async (req, res) => {
       wineDefinition: String(wine),
       vintage: String(vintage)
     });
-    // A member sees the window, never the curation behind it: who set it, or
-    // an install's suggestion (which names the wine request it came with).
-    const profile = await (curator ? query.populate({ path: 'setBy', select: 'username' }) : query.select('-setBy -suggestion'));
+    // A member sees the window, never the curation behind it: who set it, an
+    // install's suggestion (which names the wine request it came with), or why
+    // a curator could not settle the row.
+    const profile = await (curator ? query.populate({ path: 'setBy', select: 'username' }) : query.select('-setBy -suggestion -deferral'));
 
     if (!profile) {
       return res.json({ profile: null });

@@ -220,7 +220,7 @@ describe('adoptWine', () => {
     expect(r.wine.save).toHaveBeenCalled();
     expect(WineVintageProfile.findOneAndUpdate).toHaveBeenCalledWith(
       { wineDefinition: 'new1', vintage: '2019' },
-      { $set: expect.objectContaining({ relative: false, earlyFrom: 2022, peakFrom: 2024, peakUntil: 2030, lateUntil: 2034, status: 'reviewed', setBy: USER }) },
+      { $set: expect.objectContaining({ relative: false, earlyFrom: 2022, peakFrom: 2024, peakUntil: 2030, lateUntil: 2034, status: 'reviewed', setBy: USER }), $unset: { deferral: '' } },
       expect.objectContaining({ upsert: true })
     );
     expect(RegistryDataKey.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'ABV', type: 'decimal', unit: '%', status: 'accepted', proposedBy: USER }));

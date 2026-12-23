@@ -51,6 +51,7 @@ const { stripHtml } = require('../utils/sanitize');
 // same notification.
 const { notifyProposer } = require('./wineCorrectionNotify');
 const { findMoveTarget } = require('./moveTarget');
+const { releaseDeferred } = require('./maturityOps');
 const { awardProposal, settleNonWineProposals } = require('./suggestionCred');
 
 const REJECT_REASON_MIN = 5;
@@ -643,6 +644,8 @@ async function rejectProposal(proposalId, reason, req, { moveToWineId } = {}) {
   logAudit(req, 'admin.wineProposal.reject',
     { type: 'WineCorrectionProposal', id: proposal._id },
     { kind: proposal.kind, wineDefinitionId: proposal.wineDefinition, reason, ...(moveTo ? { moveToWineId: moveTo._id } : {}) });
+  // The record stands as it is, which settles what its maturity rows waited for.
+  await releaseDeferred([proposal.wineDefinition]);
 
   // Only the label is needed — and only when there is somebody to tell. The
   // decision is ALREADY recorded and audited above, so a failed label read must

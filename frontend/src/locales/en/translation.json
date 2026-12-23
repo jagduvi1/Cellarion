@@ -3226,7 +3226,8 @@
       "removing": "Removing…",
       "removeError": "Failed to remove from the queue",
       "suggestionFromInstall": "Suggested by the self-hosted install that contributed this wine:",
-      "useSuggestion": "Use as a starting point"
+      "useSuggestion": "Use as a starting point",
+      "deferredOn": "Set aside on {{date}}, could not be settled:"
     },
     "prices": {
       "title": "Price Queue",

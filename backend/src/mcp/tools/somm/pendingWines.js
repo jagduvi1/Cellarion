@@ -168,7 +168,7 @@ registerTool({
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
-    wine_id: objectId.describe('From list_pending_wines'),
+    wine_id: objectId.describe('From list_pending_wines, or from a list_maturity_queue row whose label_photos is not null'),
   },
   handler: async (args, ctx) => {
     const denied = requireSomm(ctx);
