@@ -13,6 +13,7 @@ import AnnouncementBanner from './AnnouncementBanner';
 import DemoBanner from './DemoBanner';
 import OfflineBanner from './OfflineBanner';
 import { getQueueStatus } from '../utils/offlineQueue';
+import { countUnsent } from '../utils/tastingStore';
 import OfflinePageNotice from './OfflinePageNotice';
 import OfflinePrompt from './OfflinePrompt';
 import { useOfflineNow, isOfflineCapablePage } from '../utils/useOfflineNow';
@@ -56,9 +57,10 @@ function Layout({ children }) {
 
   const handleLogout = () => {
     // Offline mode: logging out deletes changes made offline that
-    // haven't reached the server yet — say so before they are lost.
+    // haven't reached the server yet — say so before they are lost. So it
+    // does with what was entered in a tasting and is still on this device.
     const { pending, attention } = getQueueStatus();
-    const waiting = pending + attention;
+    const waiting = pending + attention + countUnsent();
     if (waiting > 0 && !window.confirm(t('offline.logoutConfirm', { count: waiting }))) return;
     logout();
     navigate('/login');

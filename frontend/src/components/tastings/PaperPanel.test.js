@@ -219,12 +219,12 @@ test('among the people they are marked as on paper, can be taken out, and are no
   expect(within(row).getByRole('button', { name: 'Remove Olga' })).toBeTruthy();
 });
 
-test('once the tasting is closed the host can still take out somebody on paper, who has no way to leave by themselves', async () => {
+test('once the tasting is closed the host can still take out somebody on paper, who has no way to leave by themselves, and a guest', async () => {
   const view = plannedHostView({ status: 'closed', can: { ...plannedHostView().can, invite: false } });
   const carla = { ...OLGA, id: 't-carla', name: 'Carla', paper: undefined };
   render(<PeoplePanel tasting={{ ...view, tasters: [...view.tasters, carla, OLGA] }} act={act_} />);
-  // A guest with a phone leaves by themselves, a member too.
-  expect(screen.getAllByRole('button', { name: /^Remove/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Remove Olga']);
+  // A guest too, who may have lost the page that lets them. A member leaves by themselves.
+  expect(screen.getAllByRole('button', { name: /^Remove/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Remove Carla', 'Remove Olga']);
   fireEvent.click(screen.getByRole('button', { name: 'Remove Olga' }));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remove' })); });
   expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/tasters/t-olga', { method: 'DELETE' });

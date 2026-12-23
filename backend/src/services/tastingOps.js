@@ -589,9 +589,11 @@ async function putInFlight(tasting, me, rows, clauses = []) {
  * tasting each also gets the next letter, for the bottle that turns up late.
  * Where each taster brings a bottle these are the host's own.
  *
- * `shown` is what the host's screen said of the tasting (readShown). Where the
- * host does not hold the key a wine that got its letter stays, so there one
- * sent from a device that has not heard of the start is refused.
+ * `shown` is what the host's screen said of the tasting (readShown). One sent
+ * from a device that has not heard of the start is refused where it could not
+ * be made undone: a wine that got its letter stays where the host does not hold
+ * the key, and in a semi-blind tasting everyone has read by then which wine is
+ * in the new glass.
  * REST POST /api/tastings/:id/wines and MCP update_tasting.
  * → { tasting, added, skipped } | { error }
  */
@@ -604,7 +606,8 @@ async function addWines({ req, via }, id, inputs, { shown } = {}) {
   if (tasting.status !== 'planned' && tasting.status !== 'running') {
     return tasting.status === 'closed' ? REFUSE.closed() : REFUSE.notRunning();
   }
-  if (seen.shown && tasting.keyHolder !== 'host' && movedOnFrom(tasting, seen.shown)) return REFUSE.changed();
+  const final = tasting.keyHolder !== 'host' || tasting.mode === 'semi_blind';
+  if (seen.shown && final && movedOnFrom(tasting, seen.shown)) return REFUSE.changed();
   const resolved = await resolveWineInputs(req, inputs, knownBottles(tasting, me));
   if (resolved.error) return resolved;
   const { skipped } = resolved;

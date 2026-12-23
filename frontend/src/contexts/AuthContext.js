@@ -20,6 +20,7 @@ import i18n, { chooseLanguage, hasLanguagePreview } from '../i18n';
 import { getSignupSource } from '../utils/signupSource';
 import { markSessionExpired, clearSessionExpired } from '../utils/sessionExpired';
 import { removeStored } from '../utils/safeStorage';
+import { forgetUnsent } from '../utils/tastingStore';
 import { track } from '../utils/track';
 import { guessCurrency, guessTemperatureUnit } from '../utils/localeDefaults';
 import { saveLocaleDefaults } from '../api/auth';
@@ -308,6 +309,9 @@ export const AuthProvider = ({ children }) => {
     await clearApiCaches();
     clearOfflineUser();
     await clearOfflineData({ keepQueue }); // the saved cellar copy, its photos, queued changes
+    // What was entered in a tasting and never got through, also what a host
+    // typed in for others: last, so that no page still open puts it back.
+    if (!keepQueue) forgetUnsent();
     clearToken();
     setOfflineSession(false);
     setUser(null);

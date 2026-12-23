@@ -27,7 +27,10 @@ import { Helmet } from 'react-helmet-async';
 //
 // Tastings are excluded whole. A join link carries its code in the path,
 // which no attribute strips, and the code lets anyone in as a guest; a guest
-// has no account and is told that only a name is stored.
+// has no account and is told that only a name is stored. The list below only
+// says whether the tracker is loaded at all, by the page a visit starts on.
+// Once loaded it follows every page after it, so it also asks, before each
+// report, whether that one may go (data-before-send → withoutTastings).
 
 const EXCLUDED_PREFIXES = [
   '/admin',
@@ -41,6 +44,23 @@ const EXCLUDED_PREFIXES = [
   '/connect-ai/authorize',
   '/tastings',
 ];
+
+const TASTINGS = /^\/tastings(\/|$)/;
+const inTastings = (address) => {
+  try { return TASTINGS.test(new URL(address, window.location.origin).pathname); } catch { return true; }
+};
+
+/**
+ * What the tracker asks before it reports anything: a page view or an event of
+ * a tasting page is not sent (null), and the page after one does not say where
+ * the visitor came from.
+ */
+export function withoutTastings(type, payload) {
+  if (!payload || inTastings(payload.url || window.location.pathname)) return null;
+  return payload.referrer && inTastings(payload.referrer) ? { ...payload, referrer: '' } : payload;
+}
+// The tracker finds it by its name on the window.
+const ASKS = 'cellarionBeforeSend';
 
 export default function Analytics() {
   const url = import.meta.env.VITE_UMAMI_URL;
@@ -71,6 +91,7 @@ export default function Analytics() {
   const path = window.location.pathname;
   if (EXCLUDED_PREFIXES.some(prefix => path.startsWith(prefix))) return null;
 
+  window[ASKS] = withoutTastings;
   return (
     <Helmet>
       <script
@@ -80,6 +101,7 @@ export default function Analytics() {
         data-website-id={websiteId}
         data-exclude-search="true"
         data-exclude-hash="true"
+        data-before-send={ASKS}
       />
     </Helmet>
   );

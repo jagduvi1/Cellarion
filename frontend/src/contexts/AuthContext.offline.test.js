@@ -134,6 +134,34 @@ describe('AuthProvider offline start', () => {
   });
 });
 
+describe('what was entered in a tasting and never got through', () => {
+  const signedIn = async (routes) => {
+    localStorage.setItem('cellarion.tasting.drafts.t1.paper', JSON.stringify({ 'olga/C': { note: 'her words', at: 1 } }));
+    stubFetch(routes);
+    renderAuth();
+    expect(await screen.findByText('user:anna')).toBeInTheDocument();
+  };
+  const routes = {
+    '/api/auth/refresh': () => Promise.resolve(json(200, { token: 'T1' })),
+    '/api/auth/me': () => Promise.resolve(json(200, { user: SERVER_USER })),
+    '/api/auth/logout': () => Promise.resolve(json(200, {})),
+  };
+
+  it('is gone from the device once the person signs out', async () => {
+    await signedIn(routes);
+    await act(async () => { await ctx.logout(); });
+    expect(await screen.findByText('no user')).toBeInTheDocument();
+    expect(localStorage.getItem('cellarion.tasting.drafts.t1.paper')).toBeNull();
+  });
+
+  it('stays when the session only ran out: the same person signs in again, and it is sent', async () => {
+    await signedIn(routes);
+    await act(async () => { await ctx.logout({ keepQueue: true, sessionExpired: true }); });
+    expect(await screen.findByText('no user')).toBeInTheDocument();
+    expect(localStorage.getItem('cellarion.tasting.drafts.t1.paper')).not.toBeNull();
+  });
+});
+
 describe('apiFetch when a refresh gets no answer', () => {
   it('does not log the user out (a dropped signal is not a dead session)', async () => {
     const routes = {

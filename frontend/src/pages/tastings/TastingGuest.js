@@ -73,6 +73,7 @@ export default function TastingGuest() {
         backLabel="Cellarion"
         onGone={() => { forgetGuestSeat(id); navigate('/'); }}
         onSeatGone={() => forgetGuestSeat(id)}
+        moving={claiming}
       >
         {({ flushEntries }) => user && (
           <div className="tasting-ask">

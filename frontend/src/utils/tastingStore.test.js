@@ -1,6 +1,6 @@
 import { memoryStorage, blockedStorage } from '../components/tastings/__fixtures__/tasting';
 import {
-  readGuestKey, writeGuestKey, readJoinedTasting, writeJoinedTasting, forgetGuestSeat, readDrafts, writeDrafts, readUnsentForms, keepUnsent,
+  readGuestKey, writeGuestKey, readJoinedTasting, writeJoinedTasting, forgetGuestSeat, readDrafts, writeDrafts, readUnsentForms, keepUnsent, forgetUnsent, countUnsent,
 } from './tastingStore';
 
 // What a tasting keeps on the device: a guest's seat (the key, and where the
@@ -52,6 +52,25 @@ describe('with storage that works', () => {
     expect(readUnsentForms('t1')).toEqual({ 'answer.w1': { price: 45 } });
     keepUnsent('t1', 'answer.w1', undefined);
     expect(window.localStorage.size).toBe(0);
+  });
+
+  test('what was not sent is counted, and forgotten for one tasting or for all of them; a seat is no draft', () => {
+    writeDrafts('t1', 'me', { C: { score: 90, at: 1 }, D: { note: 'tar', at: 2 } });
+    writeDrafts('t1', 'paper', { 'olga/C': { note: 'her words', at: 3 } });
+    keepUnsent('t1', 'setting.name', 'Barolo night');
+    writeDrafts('t10', 'me', { A: { score: 80, at: 4 } });
+    writeGuestKey('t1', KEY);
+    window.localStorage.setItem('theme', 'dark');
+    expect(countUnsent()).toBe(5);
+
+    // Not the tasting whose id only begins the same.
+    forgetUnsent('t1');
+    expect(countUnsent()).toBe(1);
+    expect(readDrafts('t10', 'me')).toEqual({ A: { score: 80, at: 4 } });
+    forgetUnsent();
+    expect(countUnsent()).toBe(0);
+    expect(readGuestKey('t1')).toBe(KEY);
+    expect(window.localStorage.getItem('theme')).toBe('dark');
   });
 
   test('what another page stored is read, not an older copy of this page\'s own', () => {

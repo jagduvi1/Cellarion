@@ -104,7 +104,7 @@ const guestFetch = (path, { guestKey, ...options } = {}) => fetch(`${API_URL}/ap
   headers: { ...(options.headers || {}), ...(guestKey ? { Authorization: `Bearer ${guestKey}` } : {}) },
 });
 
-/** What a join link leads to: { invite: { name, host, date, place, started } }. */
+/** What a join link leads to: { invite: { name, host, date, place, started, bring } }. */
 export const getTastingInvite = (code, { signal } = {}) => guestFetch(`/invite/${encodeURIComponent(code)}`, { signal });
 
 /** → 201 { tastingId, guestKey, tasting }. The key is in this answer and nowhere else. */

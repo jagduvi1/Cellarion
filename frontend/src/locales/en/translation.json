@@ -7604,7 +7604,7 @@
       "title": "People"
     },
     "print": {
-      "kept": "The host types in what you write here. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.",
+      "kept": "The host types in what you write here, in Cellarion. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host. More: {{address}}",
       "results": "Print the results",
       "sheets": "Print scoring sheets"
     },

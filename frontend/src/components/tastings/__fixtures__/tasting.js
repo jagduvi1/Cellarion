@@ -115,6 +115,8 @@ export function memoryStorage() {
     removeItem: (key) => { map.delete(key); },
     clear: () => { map.clear(); },
     get size() { return map.size; },
+    get length() { return map.size; },
+    key: (i) => [...map.keys()][i] ?? null,
     keys: () => [...map.keys()],
   };
 }

@@ -182,8 +182,9 @@ export default function PeoplePanel({ tasting, act }) {
               </button>
             )}
             {/* A member who said no stays on the list, so they are not asked again: the server keeps that row.
-                After the closing everyone else leaves by themselves; for somebody on paper the host does it. */}
-            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.paper) && (
+                After the closing a member leaves by themselves. A guest may have lost the page that lets them, and
+                somebody on paper never had one: for them the host does it as long as they are listed. */}
+            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.guest) && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>

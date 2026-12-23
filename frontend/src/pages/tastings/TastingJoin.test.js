@@ -59,7 +59,10 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   // In words that hold whether the wines are scored or ranked, which the link does not say.
   const told = screen.getByText(/What you enter for a wine is shown to everyone in the tasting when the host reveals it\. Your name and what you entered are kept with this tasting/);
   expect(told.textContent).not.toMatch(/scores?\b/i);
-  expect(screen.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('/privacy');
+  // The part about tastings, in a tab of its own: the name already typed is still there.
+  const policy = screen.getByRole('link', { name: 'Privacy Policy' });
+  expect(policy.getAttribute('href')).toBe('/privacy#tastings');
+  expect(policy.getAttribute('target')).toBe('_blank');
 
   const join = screen.getByRole('button', { name: 'Join the tasting' });
   expect(join.disabled).toBe(true);

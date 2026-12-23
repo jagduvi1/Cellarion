@@ -32,7 +32,8 @@ router.use(addressLimiter);
 const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
 
 // GET /api/tasting-guest/invite/:code — what a join link leads to: the
-// tasting's name, host, date and place, before anyone joins.
+// tasting's name, host, date and place, whether it has started and whether
+// each taster brings a bottle, before anyone joins.
 router.get('/invite/:code', joinLimiter, asyncHandler(async (req, res) => {
   const result = await peekJoinLink(req.params.code);
   if (result.error) return sendError(res, result.error);

@@ -19,14 +19,15 @@ vi.mock('../WinePicker', () => ({
 }));
 
 const { default: TastingRoom } = await import('./TastingRoom');
+const { countUnsent, readDrafts, writeDrafts } = await import('../../utils/tastingStore');
 
 let view;
 let session;
 let onGone;
 let onSeatGone;
-const renderRoom = () => render(
+const renderRoom = (props) => render(
   <MemoryRouter>
-    <TastingRoom session={session} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} onSeatGone={onSeatGone} />
+    <TastingRoom session={session} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} onSeatGone={onSeatGone} {...props} />
   </MemoryRouter>,
 );
 // The server for a poll: the whole tasting, or "nothing moved" for a screen that holds the version it has.
@@ -559,6 +560,52 @@ describe('a session that ran out, and a seat that is gone', () => {
     renderRoom();
     expect(await screen.findByText(/not here any more/)).toBeTruthy();
     await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
+  });
+
+  test('nothing entered and not sent stays on the phone once the seat is gone, also what an earlier visit left', async () => {
+    writeDrafts('tasting1', 't-me', { C: { note: 'mine', at: 1 } });
+    writeDrafts('tasting1', 'paper', { 'olga/C': { note: 'hers', at: 2 } });
+    writeDrafts('tasting2', 't-me', { A: { score: 80, at: 3 } });
+    session.load = vi.fn(async () => answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
+    renderRoom();
+    await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
+    expect(countUnsent()).toBe(1);
+    expect(readDrafts('tasting2', 't-me')).toEqual({ A: { score: 80, at: 3 } });
+  });
+
+  test('a seat taken away while a note waits for a connection takes the note along, and it does not come back', async () => {
+    vi.useFakeTimers();
+    let there = true;
+    session.load = vi.fn(async (...args) => (there ? serve(...args) : answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404)));
+    session.saveEntry = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    await tick(1000);
+    expect(countUnsent()).toBe(1);
+    there = false;
+    await tick(5000);
+    expect(onSeatGone).toHaveBeenCalledTimes(1);
+    expect(countUnsent()).toBe(0);
+    await tick(20000);
+    expect(countUnsent()).toBe(0);
+  });
+
+  test('while the seat is moving to an account, what was not sent stays for the account\'s own page', async () => {
+    writeDrafts('tasting1', 't-me', { C: { note: 'mine', at: 1 } });
+    session.guest = true;
+    session.load = vi.fn(async () => answer({ error: 'Not a guest here' }, 401));
+    renderRoom({ moving: true });
+    await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
+    expect(readDrafts('tasting1', 't-me')).toEqual({ C: { note: 'mine', at: 1 } });
+  });
+
+  test('a server that no longer has tastings says nothing about the seat: what was not sent stays', async () => {
+    writeDrafts('tasting1', 't-me', { C: { note: 'mine', at: 1 } });
+    session.load = vi.fn(async () => answer({ error: 'Route not found' }, 404));
+    renderRoom();
+    expect(await screen.findByText(/not here any more/)).toBeTruthy();
+    expect(countUnsent()).toBe(1);
   });
 });
 

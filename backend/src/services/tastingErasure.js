@@ -10,7 +10,8 @@
  * without them it does not take place. Where each taster brings a bottle, what
  * the others said they would bring goes with it; the bottles are in their
  * cellars as they were. One that started goes to the member who has been in it
- * longest, without what the erased host's bottles cost, or is deleted when no
+ * longest, without its place, which is often the erased host's home, and
+ * without what their bottles cost, or is deleted when no
  * other member is in it (its guests' entries with it). Where that member was
  * the helper, who holds the key of a double-blind tasting, it goes on as a
  * blind one, whose host holds it. The figures frozen on a
@@ -67,7 +68,7 @@ async function passOnOrDelete(tastingId, uid) {
     const handed = await Tasting.updateOne(
       { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
       {
-        $set: { ...$set, host: heir.user, 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $set: { ...$set, host: heir.user, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
         $inc: { version: 1 },
       },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },

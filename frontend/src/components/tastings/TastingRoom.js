@@ -23,6 +23,7 @@ import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
 import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
+import { forgetUnsent } from '../../utils/tastingStore';
 import { isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
 
@@ -35,12 +36,14 @@ import '../../pages/tastings/Tastings.css';
  * `onGone` is called when the person is no longer in the tasting by their
  * own doing (declined, left, deleted it); `onSeatGone` when the server says
  * they have no seat in it any more (removed by the host, the tasting
- * deleted). `children` is shown above the stage, for what only the page
+ * deleted). What was entered and not sent goes from this device with the seat,
+ * except while the seat is `moving` to the person's account, whose own page
+ * sends the rest. `children` is shown above the stage, for what only the page
  * around it knows (a guest's "move these scores to your account"): a node,
  * or a function of { flushEntries }, which sends what is still kept on the
  * phone and resolves when it has an answer.
  */
-export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, children }) {
+export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, moving = false, children }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { tasting, error, gone, seatGone, offline, reload, apply, show } = useTasting(session, id);
@@ -121,14 +124,21 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
 
   const seatGoneRef = useRef(onSeatGone);
   seatGoneRef.current = onSeatGone;
-  // The words of the tasters on paper are not this phone's to keep once the tasting is gone.
+  const movingRef = useRef(moving);
+  movingRef.current = moving;
   const discardPaper = paper.discard;
+  const discardEntries = entries.discard;
   useEffect(() => {
     if (!seatGone) return;
-    discardPaper();
-    discardForms();
+    if (!movingRef.current) {
+      discardEntries();
+      discardPaper();
+      discardForms();
+      // And what an earlier visit left, where the page never got to see the tasting.
+      forgetUnsent(id);
+    }
     if (seatGoneRef.current) seatGoneRef.current();
-  }, [seatGone, discardPaper, discardForms]);
+  }, [seatGone, id, discardEntries, discardPaper, discardForms]);
 
   const back = <Link to={backTo} className="back-link"><Icon icon={ChevronLeft} /> {backLabel}</Link>;
   if (gone) {
@@ -316,5 +326,6 @@ TastingRoom.propTypes = {
   backLabel: PropTypes.string.isRequired,
   onGone: PropTypes.func.isRequired,
   onSeatGone: PropTypes.func,
+  moving: PropTypes.bool,
   children: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
 };

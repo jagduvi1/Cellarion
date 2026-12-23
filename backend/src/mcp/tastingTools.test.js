@@ -5,6 +5,7 @@
  * update_tasting doing several changes in one call, the confirms, and which
  * fields of a result hold other people's text.
  */
+jest.mock('./actionLedger', () => ({ logAction: jest.fn(), replay: jest.fn() })); // the trail: tastingTools.trail.test.js
 jest.mock('../services/tastingOps', () => ({
   createTasting: jest.fn(), updateTasting: jest.fn(), addWines: jest.fn(), removeWine: jest.fn(), arrangeWines: jest.fn(), setWineAnswer: jest.fn(),
   startTasting: jest.fn(), revealWines: jest.fn(), closeTasting: jest.fn(), deleteTasting: jest.fn(),

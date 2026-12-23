@@ -4,6 +4,7 @@
  * paper_entries onto the services, whose rules are covered in
  * services/tastingPaperOps.mongo.test.js and services/tastingPaperView.test.js.
  */
+jest.mock('./actionLedger', () => ({ logAction: jest.fn(), replay: jest.fn() })); // the trail: tastingTools.trail.test.js
 jest.mock('../services/tastingPaperOps', () => ({ addPaperTasters: jest.fn() }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));

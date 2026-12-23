@@ -101,7 +101,7 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect((await api('GET', '', ANNA)).body.tastings).toEqual([]);
   });
 
-  test('a started one goes to the member who has been in it longest, without what the host\'s bottles cost', async () => {
+  test('a started one goes to the member who has been in it longest, without its place and without what the host\'s bottles cost', async () => {
     const leaving = await leavingHost();
     const { id } = await hostedBy(leaving);
     await api('POST', `/${id}/start`, leaving.user);
@@ -120,6 +120,9 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(stored.wines[0].answer).toMatchObject({ vintage: '2016', producer: 'Brovia', country: { name: 'Italy' } });
     expect(stored.version).toBeGreaterThan(before.version);
     expect(JSON.stringify(stored)).not.toContain(String(leaving.user));
+    // Where it was is often the home of who left; what the evening was stays.
+    expect(before.place).toBe('Storgatan 5');
+    expect(stored).toMatchObject({ place: '', name: 'The last one' });
 
     const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
     expect(anna.can).toMatchObject({ reveal: true, close: true, delete: true });

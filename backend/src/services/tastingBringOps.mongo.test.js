@@ -445,6 +445,14 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       const own = await newTasting({ mode: 'blind' });
       await api('POST', `/${own}/start`, HOST);
       expect((await add(own, LOBBY)).body.added).toBe(1);
+
+      // In a semi-blind one everybody reads at once which wine is in the new glass, so taking it out again undoes nothing.
+      const matching = await newTasting({ mode: 'semi_blind' });
+      await api('POST', `/${matching}/start`, HOST);
+      const { wines } = await stored(matching);
+      expect(await add(matching, { ...LOBBY, mode: 'semi_blind' })).toMatchObject(changed);
+      expect((await stored(matching)).wines).toHaveLength(wines.length);
+      expect((await add(matching, { status: 'running', mode: 'semi_blind' })).body.added).toBe(1);
     });
 
     test('what a person was shown is a stage and a mode there are, or it is a wrong value', async () => {

@@ -61,6 +61,9 @@ describe('the scoring sheet', () => {
     sheets();
     expect(paper().textContent).toMatch(/Your name and what you write are kept with the tasting/);
     expect(paper().textContent).toMatch(/deleted 30 days after it closes, or sooner if you ask the host/);
+    // By whom, and where to read more: a sheet has no link to tap.
+    expect(paper().textContent).toMatch(/types in what you write here, in Cellarion/);
+    expect(paper().textContent).toContain(`More: ${window.location.host}/privacy`);
     // Before the glasses: a long flight takes what stands below it to a second page.
     const told = [...paper().querySelectorAll('p')].find((p) => /are kept with the tasting/.test(p.textContent));
     expect(told.compareDocumentPosition(tables()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

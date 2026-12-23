@@ -1,4 +1,4 @@
-import { readStored, writeStored, removeStored } from './safeStorage';
+import { readStored, writeStored, removeStored, storedKeys } from './safeStorage';
 
 // What a tasting keeps on this device, all through the guarded storage
 // helpers (a blocked storage reads as empty and never throws):
@@ -18,6 +18,9 @@ import { readStored, writeStored, removeStored } from './safeStorage';
 //   unsent forms      the same for what a form saves in one piece: a setting
 //                     of the tasting, or what a wine is
 //
+// What is unsent goes when it can no longer be sent: when the seat it was
+// entered from is gone, and when the person signs out.
+//
 // A browser that blocks site storage can still take part for as long as the
 // page stays open: what storage did not take is held in memory, and memory is
 // read first. Where storage holds a value there is no second copy, so a page
@@ -26,7 +29,8 @@ import { readStored, writeStored, removeStored } from './safeStorage';
 const guestKeyName = (tastingId) => `cellarion.tasting.guest.${tastingId}`;
 const joinedName = (code) => `cellarion.tasting.joined.${code}`;
 const linkName = (tastingId) => `cellarion.tasting.link.${tastingId}`;
-const draftsName = (tastingId, tasterId) => `cellarion.tasting.drafts.${tastingId}.${tasterId}`;
+const DRAFTS = 'cellarion.tasting.drafts.';
+const draftsName = (tastingId, tasterId) => `${DRAFTS}${tastingId}.${tasterId}`;
 
 const held = new Map();
 const read = (name) => (held.has(name) ? held.get(name) : readStored(name));
@@ -83,6 +87,25 @@ export function writeDrafts(tastingId, tasterId, drafts) {
   if (!drafts || !Object.keys(drafts).length) forget(draftsName(tastingId, tasterId));
   else keep(draftsName(tastingId, tasterId), JSON.stringify(drafts));
 }
+
+// Where the unsent entries and forms are, of one tasting or of all of them.
+const unsentNames = (tastingId) => {
+  const start = tastingId ? `${DRAFTS}${tastingId}.` : DRAFTS;
+  return [...new Set([...storedKeys(start), ...[...held.keys()].filter((name) => name.startsWith(start))])];
+};
+
+/**
+ * Nothing that was entered and not sent stays on this device, whoever it was
+ * entered for: of one tasting, whose seat here is gone, or of every one at
+ * sign-out.
+ */
+export const forgetUnsent = (tastingId) => unsentNames(tastingId).forEach(forget);
+
+/** How many things on this device are entered in a tasting and not sent yet: a glass, a flight's order, a form. */
+export const countUnsent = () => unsentNames().reduce((n, name) => {
+  const [tastingId, tasterId] = name.slice(DRAFTS.length).split('.');
+  return n + Object.keys(readDrafts(tastingId, tasterId)).length;
+}, 0);
 
 /** What the forms of a tasting saved and got no answer for, by the name of each: { [name]: value } (hooks/useUnsentForms). */
 export const readUnsentForms = (tastingId) => readDrafts(tastingId, 'forms');

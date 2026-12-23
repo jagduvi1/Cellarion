@@ -17,7 +17,8 @@ import './Tastings.css';
  *
  * A guest is a person whose data we hold, so the page says before they join
  * what is stored and for how long, and that what they enter is shown to the
- * whole table at the reveal, with the Privacy Policy one tap away. A member
+ * whole table at the reveal, with that part of the Privacy Policy one tap away,
+ * in a tab of its own so a name already typed is still there. A member
  * is told that too: joining a tasting that is running takes them straight to
  * the table. The link does not say whether the wines are scored or ranked, so
  * the words hold for both.
@@ -115,7 +116,7 @@ export default function TastingJoin() {
                 <button type="submit" className="btn btn-primary tasting-wide-btn" disabled={!name.trim() || joining}>{t('tastings.join.join', 'Join the tasting')}</button>
                 <p className="help-text">
                   {t('tastings.join.privacy', 'No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.')}
-                  {' '}<Link to="/privacy">{t('tastings.join.privacyLink', 'Privacy Policy')}</Link>
+                  {' '}<Link to="/privacy#tastings" target="_blank" rel="noopener">{t('tastings.join.privacyLink', 'Privacy Policy')}</Link>
                 </p>
               </form>
               <p className="tasting-join-signin">

@@ -4,10 +4,13 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
+import SITE_URL from '../../config/siteUrl';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { appLocale, formatDateTime } from '../../utils/appLocale';
 import { averageRankText, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
+// Where a sheet of paper, which has no link to tap, says there is more to read.
+const POLICY = `${SITE_URL.replace(/^https?:\/\//, '')}/privacy`;
 // As many wines side by side as a sheet of paper has room for.
 const WINES_ACROSS = 12;
 // And as many things to guess, before the sheet is turned on its side.
@@ -77,7 +80,10 @@ function Sheet({ tasting, rows: all }) {
   return (
     <>
       <p className="tasting-print-name">{t('common.name', 'Name')}: <span /></p>
-      <p>{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)} {t('tastings.print.kept', 'The host types in what you write here. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.')}</p>
+      <p>{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)} {t('tastings.print.kept', {
+        address: POLICY,
+        defaultValue: 'The host types in what you write here, in Cellarion. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host. More: {{address}}',
+      })}</p>
       {byFlight(tasting, all).map(({ flight, rows }) => (
         <Fragment key={flight}>
           <FlightTitle tasting={tasting} flight={flight} />
