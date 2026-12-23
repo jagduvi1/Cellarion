@@ -14,6 +14,7 @@ const { coerceStringQuery } = require('../utils/validation');
 const { WINE_POPULATE_LIST, HISTORY_SORTS } = require('../config/constants');
 const { byWineName } = require('./cellarGroupedPage');
 const { producerOrderKey, compareProducerOrder } = require('../utils/producerOrder');
+const { bottleRating } = require('../utils/ratingUtils');
 const { buildProfileMap, buildMaturitySortKeys, compareMaturitySortKeys } = require('../utils/maturityUtils');
 
 // Populate bottles by id, in the given (ranked) order.
@@ -55,7 +56,8 @@ function historyOrder(a, b) {
 }
 
 // The orders a history can be asked for are config/constants HISTORY_SORTS:
-// the cellar list's, with newest and oldest by the day a bottle left.
+// the cellar list's, with newest and oldest by the day a bottle left, and by
+// rating.
 const DEFAULT_HISTORY_SORT = '-consumedAt';
 function parseHistorySort(value) {
   const sort = coerceStringQuery(value);
@@ -90,10 +92,13 @@ function groupKeyOf(b) {
  * the cellar list's rules for name, producer, vintage, price and maturity.
  * 'quantity' counts identical bottles within the bottle's own section (six of
  * one wine drunk, two given away), as a card in the cellar counts its
- * bottles. Every order ends in historyOrder, so the same bottles always take
- * the same places and a page boundary holds. The bottles carry the wine's
- * name and producer (HISTORY_ORDER_FIELDS, or the list populate); 'maturity'
- * reads the reviewed drink windows in one query. Returns the array.
+ * bottles. 'rating' reads bottleRating (utils/ratingUtils: the rating given
+ * when the bottle left, else the one it had in the cellar) across scales, and
+ * keeps unrated bottles last both ways. Every order ends in historyOrder, so
+ * the same bottles always take the same places and a page boundary holds. The
+ * bottles carry the wine's name and producer (HISTORY_ORDER_FIELDS, or the
+ * list populate); 'maturity' reads the reviewed drink windows in one query.
+ * Returns the array.
  */
 async function sortHistory(bottles, sort = DEFAULT_HISTORY_SORT) {
   const dir = sort.startsWith('-') ? -1 : 1;
@@ -112,6 +117,14 @@ async function sortHistory(bottles, sort = DEFAULT_HISTORY_SORT) {
     compare = (a, b) => compareProducerOrder(keys.get(a), keys.get(b), dir);
   } else if (field === 'vintage' || field === 'price') {
     compare = (a, b) => dir * compareField(a[field], b[field]);
+  } else if (field === 'rating') {
+    const ratings = new Map(bottles.map((b) => [b, bottleRating(b)]));
+    compare = (a, b) => {
+      const x = ratings.get(a);
+      const y = ratings.get(b);
+      if (x === null || y === null) return (x === null) - (y === null);
+      return dir * (x - y);
+    };
   } else if (field === 'quantity') {
     const counts = new Map();
     const keyOf = (b) => `${reasonOf(b)}|${groupKeyOf(b)}`;
@@ -128,7 +141,7 @@ async function sortHistory(bottles, sort = DEFAULT_HISTORY_SORT) {
 
 // What sortHistory reads besides the wine's name and producer, for an order
 // other than the default (which reads only the four fields pageHistory selects).
-const HISTORY_ORDER_FIELDS = '_id consumedAt consumedReason status wineDefinition pendingWineRequest vintage bottleSize price drinkFrom drinkTo peakFrom peakUntil purchaseDate createdAt';
+const HISTORY_ORDER_FIELDS = '_id consumedAt consumedReason status wineDefinition pendingWineRequest vintage bottleSize price rating ratingScale consumedRating consumedRatingScale drinkFrom drinkTo peakFrom peakUntil purchaseDate createdAt';
 
 /**
  * Every bottle `match` selects (up to 10,000, the most recently gone), in the

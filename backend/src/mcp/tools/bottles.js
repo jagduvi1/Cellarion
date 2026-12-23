@@ -511,7 +511,8 @@ registerTool({
     cellar_id: objectId.optional(),
     year: z.number().int().min(1900).max(2100).optional().describe('Calendar year the bottle was consumed'),
     sort: z.enum(HISTORY_SORTS).default(DEFAULT_HISTORY_SORT).describe(
-      'Order: -consumedAt newest gone first (default), consumedAt oldest first, name / producer / vintage / price ' +
+      'Order: -consumedAt newest gone first (default), consumedAt oldest first, -rating best rated first (rating: ' +
+      'lowest first; unrated bottles last both ways), name / producer / vintage / price ' +
       '(a leading "-" is descending), -quantity the wines with the most identical bottles first, counted per ' +
       'reason (drunk, gifted, sold, other; quantity: fewest first), maturity by drink window today, drink-soon first'),
     limit: z.number().int().min(1).max(50).default(20),
