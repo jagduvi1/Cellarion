@@ -19,6 +19,7 @@ import LanguagePicker from '../components/LanguagePicker';
 import AiConnectSection from '../components/AiConnectSection';
 import SelfHostedBridgeSection from '../components/SelfHostedBridgeSection';
 import RegistryAppKeysSection from '../components/RegistryAppKeysSection';
+import BuildAddOnSection from '../components/BuildAddOnSection';
 import RegistryConnectionSection from '../components/RegistryConnectionSection';
 import { isHostedOrigin } from '../utils/mcpConnect';
 import { PASSWORD_POLICY } from '../utils/accountRules';
@@ -936,6 +937,8 @@ function Settings() {
         {isHostedOrigin(window.location.origin) ? <SelfHostedBridgeSection /> : <RegistryConnectionSection />}
         {/* App keys for the Registry API are issued by cellarion.app, like bridge keys */}
         {isHostedOrigin(window.location.origin) && <RegistryAppKeysSection />}
+        {/* Shows itself only while the feature is on */}
+        <BuildAddOnSection />
         <ClimateDevicesSection />
         <LightControllersSection />
       </SettingsGroup>

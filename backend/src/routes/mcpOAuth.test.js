@@ -20,6 +20,7 @@ jest.mock('../models/ApiToken', () => ({
   create: jest.fn(),
   findOne: jest.fn(),
   findOneAndUpdate: jest.fn(),
+  updateOne: jest.fn(),
   countDocuments: jest.fn(),
   generateToken: () => 'cel_' + require('crypto').randomBytes(32).toString('hex'),
   generateRefreshToken: () => require('crypto').randomBytes(32).toString('hex'),
@@ -28,6 +29,7 @@ jest.mock('../models/ApiToken', () => ({
 jest.mock('../models/OAuthClient', () => ({
   create: jest.fn(),
   findOne: jest.fn(),
+  exists: jest.fn(),
   updateOne: jest.fn(() => Promise.resolve()),
   generateClientId: () => 'mcpc_' + require('crypto').randomBytes(24).toString('hex'),
   generateClientSecret: () => require('crypto').randomBytes(32).toString('hex'),
@@ -52,6 +54,8 @@ const jwt = require('jsonwebtoken');
 const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
+const { logAudit } = require('../services/audit');
+const featureFlags = require('../config/featureFlags');
 const router = require('./mcpOAuth');
 
 // RFC 7636 vector.
@@ -841,6 +845,9 @@ describe('client_secret_basic — client credentials in the Authorization header
       expect(r.status).toBe(200);
       expect(save).toHaveBeenCalled();
       expect(ApiToken.findOne.mock.calls[0][0]).toMatchObject({ oauthClientId: BASIC_CLIENT.clientId, origin: 'oauth' });
+      // Every kind of connection: the answer is 200 for a key that is not found
+      // too, so an add-on left out here would never learn its key still works.
+      expect(ApiToken.findOne.mock.calls[0][0]).not.toHaveProperty('audience');
     });
 
     test('a wrong secret in the header → 401 with a Basic challenge; nothing is looked up', async () => {
@@ -931,5 +938,314 @@ describe('client_secret_basic — client credentials in the Authorization header
       expect(logged).not.toContain(BASIC_SECRET);
       expect(logged).not.toContain(header.slice('Basic '.length));
     });
+  });
+});
+
+// The client's own row decides what a key is for: the MCP endpoint, or the REST
+// API when the row carries `audience: 'api'`. Neither the request nor the
+// browser may move a client from one to the other.
+const API_URL = 'https://cellarion.app/api';
+const signedIn = () => ({ Authorization: `Bearer ${jwtFor()}` });
+
+describe('a client whose row has no audience gets keys for the MCP endpoint only', () => {
+  const approve = (extra = {}) => jsonPost('/approve', {
+    client_id: CLIENT.clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE,
+    code_challenge_method: 'S256', scope: 'read write', scopes: ['read'], approved: true, ...extra,
+  }, signedIn());
+  const storedCode = (over = {}) => ({
+    clientId: CLIENT.clientId, redirectUri: REDIRECT, codeChallenge: CHALLENGE,
+    scopes: ['read'], resource: RESOURCE, user: USER, ...over,
+  });
+  const exchange = (code, extra = {}) => {
+    OAuthAuthCode.findOneAndUpdate.mockResolvedValue(code);
+    return formPost('/token', { grant_type: 'authorization_code', client_id: CLIENT.clientId, code: 'rawcode', code_verifier: VERIFIER, redirect_uri: REDIRECT, ...extra });
+  };
+
+  beforeEach(() => {
+    OAuthClient.findOne.mockResolvedValue(CLIENT);
+    OAuthAuthCode.create.mockResolvedValue({});
+    ApiToken.countDocuments.mockResolvedValue(0);
+    ApiToken.create.mockResolvedValue({ _id: 't1' });
+  });
+
+  test('/authorize with the API URL as resource → back to the client with invalid_target, no consent page', async () => {
+    const query = new URLSearchParams({
+      client_id: CLIENT.clientId, redirect_uri: REDIRECT, response_type: 'code',
+      code_challenge: CHALLENGE, code_challenge_method: 'S256', state: 'xyz', resource: API_URL,
+    });
+    const r = await fetch(`${base}/api/mcp/oauth/authorize?${query}`, { redirect: 'manual' });
+    expect(r.status).toBe(302);
+    const loc = new URL(r.headers.get('location'));
+    expect(loc.origin + loc.pathname).toBe(REDIRECT);
+    expect(loc.searchParams.get('error')).toBe('invalid_target');
+    expect(loc.searchParams.get('error_description')).toBe('resource must be the MCP endpoint URL');
+    expect(loc.searchParams.get('state')).toBe('xyz');
+  });
+
+  test('/approve with the API URL as resource → 400 and no code', async () => {
+    const r = await approve({ resource: API_URL });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe('invalid resource');
+    expect(OAuthAuthCode.create).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['names the MCP URL', RESOURCE],
+    ['names no resource', null],
+  ])('/token with the API URL as resource, for a code that %s → invalid_target and no token', async (_l, resource) => {
+    const r = await exchange(storedCode({ resource }), { resource: API_URL });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe('invalid_target');
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
+  test('a request that names no resource is stored as the MCP URL, on the code and on the token', async () => {
+    expect((await approve()).status).toBe(200);
+    expect(OAuthAuthCode.create.mock.calls[0][0].resource).toBe(RESOURCE);
+    // The token names it even when the code does not.
+    expect((await exchange(storedCode({ resource: null }))).status).toBe(200);
+    expect(ApiToken.create.mock.calls[0][0].resource).toBe(RESOURCE);
+  });
+
+  test('the token is created without an audience field, also when the request names one', async () => {
+    expect((await exchange(storedCode(), { audience: 'api' })).status).toBe(200);
+    // Not even an undefined one: absent is what holds the key to the MCP endpoint.
+    expect(ApiToken.create.mock.calls[0][0]).not.toHaveProperty('audience');
+  });
+
+  test('/register ignores audience, scope and scopes in the body', async () => {
+    OAuthClient.create.mockImplementation(async (doc) => ({ _id: 'c1', createdAt: new Date(), ...doc }));
+    const r = await jsonPost('/register', {
+      redirect_uris: [REDIRECT], client_name: 'Claude',
+      audience: 'api', scope: 'identity cellar_read', scopes: ['identity', 'cellar_read'],
+    });
+    expect(r.status).toBe(201);
+    const created = OAuthClient.create.mock.calls[0][0];
+    for (const field of ['audience', 'scope', 'scopes']) expect(created).not.toHaveProperty(field);
+  });
+});
+
+// Exactly what an assistant is answered, and what is stored for it. Its code
+// here names scopes out of order and an address the client does not list, so
+// that a rule meant for add-ons would show.
+describe.each(['off', 'beta', 'everyone'])('an AI connection is answered the same with add-ons %s', (state) => {
+  beforeAll(() => featureFlags.set({ addOns: { state } }));
+  afterAll(() => featureFlags.set({}));
+
+  /** The whole answer, with the two random credentials taken out and checked. */
+  const answerOf = async (r) => {
+    const text = await r.text();
+    const { access_token: access, refresh_token: refreshed } = JSON.parse(text);
+    expect(access).toMatch(/^cel_[a-f0-9]{64}$/);
+    expect(refreshed).toMatch(/^[a-f0-9]{64}$/);
+    return {
+      status: r.status, cache: r.headers.get('cache-control'), hashes: { tokenHash: sha256(access), refreshTokenHash: sha256(refreshed) },
+      text: text.replace(access, 'ACCESS').replace(refreshed, 'REFRESH'),
+    };
+  };
+
+  beforeEach(() => OAuthClient.findOne.mockResolvedValue(CLIENT));
+
+  test('code exchange', async () => {
+    OAuthAuthCode.findOneAndUpdate.mockResolvedValue({
+      clientId: CLIENT.clientId, redirectUri: 'https://moved.example/callback', codeChallenge: CHALLENGE,
+      scopes: ['write', 'read'], resource: RESOURCE, user: USER,
+    });
+    ApiToken.countDocuments.mockResolvedValue(0);
+    ApiToken.create.mockResolvedValue({ _id: 't1' });
+    const r = await formPost('/token', { grant_type: 'authorization_code', client_id: CLIENT.clientId, code: 'rawcode', code_verifier: VERIFIER });
+
+    const { hashes, ...answer } = await answerOf(r);
+    expect(answer).toEqual({
+      status: 200, cache: 'no-store',
+      text: '{"access_token":"ACCESS","token_type":"bearer","expires_in":3600,"refresh_token":"REFRESH","scope":"write read"}',
+    });
+    expect(ApiToken.create.mock.calls).toStrictEqual([[{
+      user: USER, name: 'Claude (AI)', scopes: ['write', 'read'], origin: 'oauth', oauthClientId: CLIENT.clientId,
+      resource: RESOURCE, ...hashes, expiresAt: expect.any(Date),
+    }]]);
+    expect(logAudit.mock.calls.map(([, ...rest]) => rest)).toEqual([
+      ['oauth.token_issued', { type: 'apiToken', id: 't1' }, { clientId: CLIENT.clientId, scopes: ['write', 'read'] }],
+    ]);
+    expect(OAuthClient.findOne.mock.calls).toEqual([[{ clientId: CLIENT.clientId }]]);
+  });
+
+  test('refresh', async () => {
+    ApiToken.findOne.mockResolvedValue({ _id: 't1', oauthClientId: CLIENT.clientId, refreshTokenHash: sha256('current') });
+    ApiToken.findOneAndUpdate.mockResolvedValue({ _id: 't1', scopes: ['write', 'consume'] });
+    const r = await formPost('/token', { grant_type: 'refresh_token', client_id: CLIENT.clientId, refresh_token: 'current' });
+
+    const { hashes, ...answer } = await answerOf(r);
+    expect(answer).toEqual({
+      status: 200, cache: 'no-store',
+      text: '{"access_token":"ACCESS","token_type":"bearer","expires_in":3600,"refresh_token":"REFRESH","scope":"write consume"}',
+    });
+    expect(ApiToken.findOneAndUpdate.mock.calls).toStrictEqual([[
+      { _id: 't1', refreshTokenHash: sha256('current'), revokedAt: null },
+      { $set: { ...hashes, expiresAt: expect.any(Date), prevRefreshTokenHash: sha256('current'), refreshRotatedAt: expect.any(Date) } },
+      { new: true },
+    ]]);
+    expect(OAuthClient.findOne.mock.calls).toEqual([[{ clientId: CLIENT.clientId }]]);
+  });
+});
+
+const ADDON_CLIENT = {
+  _id: 'c9', clientId: 'mcpc_addon', clientName: 'Wine Journal', redirectUris: ['https://addon.example/callback'],
+  tokenEndpointAuthMethod: 'none', audience: 'api', scopes: ['wishlist_add', 'cellar_read'],
+};
+
+describe('an add-on consent is an explicit choice inside its own rights', () => {
+  beforeAll(() => featureFlags.set({ addOns: { state: 'everyone' } }));
+  afterAll(() => featureFlags.set({}));
+
+  // The scope string reaches /approve from the browser, so it asks here for
+  // more than the row allows: only the row can be what refuses the rest.
+  const approve = (extra) => jsonPost('/approve', {
+    client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], code_challenge: CHALLENGE,
+    code_challenge_method: 'S256', scope: 'read identity wishlist_add bottles_add cellar_read', approved: true, ...extra,
+  }, signedIn());
+
+  beforeEach(() => {
+    OAuthClient.findOne.mockResolvedValue(ADDON_CLIENT);
+    OAuthAuthCode.create.mockResolvedValue({});
+  });
+
+  test.each([
+    ['no choice at all', {}, 'scopes must be a non-empty array of scope strings'],
+    ['the read scope of an AI connection', { scopes: ['read'] }, 'scopes not requested by the client: read'],
+    ['a right that is not on its row', { scopes: ['identity', 'bottles_add'] }, 'scopes not requested by the client: bottles_add'],
+    ['a choice without identity', { scopes: ['wishlist_add'] }, 'the identity scope is required'],
+    ['the MCP URL as resource', { scopes: ['identity'], resource: RESOURCE }, 'invalid resource'],
+  ])('%s → 400 and no code', async (_l, extra, error) => {
+    const r = await approve(extra);
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe(error);
+    expect(OAuthAuthCode.create).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['no resource', undefined],
+    ['the API URL as resource', API_URL],
+  ])('the chosen rights are stored in their fixed order, for the API URL, with %s', async (_l, resource) => {
+    const r = await approve({ scopes: ['cellar_read', 'identity'], resource });
+    expect(r.status).toBe(200);
+    const stored = OAuthAuthCode.create.mock.calls[0][0];
+    expect(stored.scopes).toEqual(['identity', 'cellar_read']);
+    expect(stored.resource).toBe(API_URL);
+  });
+});
+
+// A builder can edit an add-on while a member's code or key is out. What they
+// took away must not come back through either grant.
+describe('an add-on edited after the consent', () => {
+  beforeAll(() => featureFlags.set({ addOns: { state: 'everyone' } }));
+  afterAll(() => featureFlags.set({}));
+
+  const codeDoc = {
+    clientId: ADDON_CLIENT.clientId, redirectUri: ADDON_CLIENT.redirectUris[0], codeChallenge: CHALLENGE,
+    scopes: ['identity', 'wishlist_add', 'cellar_read'], resource: API_URL, user: USER,
+  };
+  const exchangeWith = (client, { stillThere = true } = {}) => {
+    OAuthClient.findOne.mockResolvedValue({ ...ADDON_CLIENT, ...client });
+    OAuthClient.exists.mockResolvedValue(stillThere ? { _id: ADDON_CLIENT._id } : null);
+    OAuthAuthCode.findOneAndUpdate.mockResolvedValue(codeDoc);
+    ApiToken.countDocuments.mockResolvedValue(0);
+    ApiToken.create.mockResolvedValue({ _id: 't9' });
+    return formPost('/token', { grant_type: 'authorization_code', client_id: ADDON_CLIENT.clientId, code: 'rawcode', code_verifier: VERIFIER });
+  };
+
+  test.each([
+    ['nothing changed', ['wishlist_add', 'cellar_read'], ['identity', 'wishlist_add', 'cellar_read']],
+    ['an approved right is gone', ['cellar_read'], ['identity', 'cellar_read']],
+    ['a right was added that the member never saw', ['bottles_add', 'cellar_read'], ['identity', 'cellar_read']],
+    ['no right is left', [], ['identity']],
+  ])('code exchange, %s: the key, the answer and the audit row carry what is left', async (_label, onTheRow, left) => {
+    const r = await exchangeWith({ scopes: onTheRow });
+    expect(r.status).toBe(200);
+    expect((await r.json()).scope).toBe(left.join(' '));
+    expect(ApiToken.create.mock.calls[0][0]).toMatchObject({ audience: 'api', oauthClientId: ADDON_CLIENT.clientId, scopes: left });
+    expect(logAudit.mock.calls.map(([, ...rest]) => rest)).toEqual([
+      ['oauth.token_issued', { type: 'apiToken', id: 't9' }, { clientId: ADDON_CLIENT.clientId, scopes: left }],
+    ]);
+  });
+
+  test('an add-on removed while the code is exchanged: no key is answered, and the one just stored is ended', async () => {
+    const r = await exchangeWith({}, { stillThere: false });
+    expect([r.status, (await r.json()).error]).toEqual([400, 'invalid_grant']);
+    expect(ApiToken.updateOne).toHaveBeenCalledWith({ _id: 't9' }, { $set: { revokedAt: expect.any(Date) } });
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  test('a code sent to a return address that is gone gives no key', async () => {
+    const r = await exchangeWith({ redirectUris: ['https://addon.example/new-callback'] });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe('invalid_grant');
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
+  test('a refresh answers only the rights that are left, and stores no scopes', async () => {
+    OAuthClient.findOne.mockResolvedValue({ ...ADDON_CLIENT, scopes: ['bottles_add', 'cellar_read'] });
+    ApiToken.findOne.mockResolvedValue({ _id: 't9', oauthClientId: ADDON_CLIENT.clientId, refreshTokenHash: sha256('current') });
+    ApiToken.findOneAndUpdate.mockResolvedValue({ _id: 't9', scopes: codeDoc.scopes });
+    const r = await formPost('/token', { grant_type: 'refresh_token', client_id: ADDON_CLIENT.clientId, refresh_token: 'current' });
+    expect(r.status).toBe(200);
+    expect((await r.json()).scope).toBe('identity cellar_read');
+    // Writing the list back could undo an edit saved in the same moment.
+    expect(JSON.stringify(ApiToken.findOneAndUpdate.mock.calls[0][1])).not.toContain('scopes');
+  });
+});
+
+describe('add-ons switched off', () => {
+  beforeAll(() => featureFlags.set({ addOns: { state: 'off' } }));
+  afterAll(() => featureFlags.set({}));
+
+  const SECRET = crypto.randomBytes(32).toString('hex');
+  const SERVER_ADDON = { ...ADDON_CLIENT, tokenEndpointAuthMethod: 'client_secret_basic', clientSecretHash: sha256(SECRET) };
+  const basic = { Authorization: `Basic ${Buffer.from(`${ADDON_CLIENT.clientId}:${SECRET}`).toString('base64')}` };
+
+  const query = new URLSearchParams({
+    client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], response_type: 'code',
+    code_challenge: CHALLENGE, code_challenge_method: 'S256', scope: 'identity', state: 'xyz',
+  });
+  const consent = {
+    client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], code_challenge: CHALLENGE,
+    code_challenge_method: 'S256', scope: 'identity', scopes: ['identity'],
+  };
+  const code = { grant_type: 'authorization_code', client_id: ADDON_CLIENT.clientId, code: 'rawcode', code_verifier: VERIFIER };
+  const refresh = { grant_type: 'refresh_token', client_id: ADDON_CLIENT.clientId, refresh_token: 'current' };
+
+  const answerOf = async (r) => ({
+    status: r.status, body: await r.text(), location: r.headers.get('location'),
+    challenge: r.headers.get('www-authenticate'), cache: r.headers.get('cache-control'),
+  });
+
+  test.each([
+    ['/authorize', ADDON_CLIENT, () => fetch(`${base}/api/mcp/oauth/authorize?${query}`, { redirect: 'manual' }), 400],
+    ['/approve, a yes', ADDON_CLIENT, () => jsonPost('/approve', { ...consent, approved: true }, signedIn()), 400],
+    ['/approve, a no', ADDON_CLIENT, () => jsonPost('/approve', { ...consent, approved: false }, signedIn()), 400],
+    ['/token with a code', ADDON_CLIENT, () => formPost('/token', code), 401],
+    ['/token with a refresh token', ADDON_CLIENT, () => formPost('/token', refresh), 401],
+    ['/token with a code and the right secret in a header', SERVER_ADDON, () => formPost('/token', code, basic), 401],
+  ])('%s answers an add-on as it answers an unknown client', async (_label, client, send, status) => {
+    OAuthClient.findOne.mockResolvedValue(null);
+    const unknown = await answerOf(await send());
+    expect(unknown.status).toBe(status);
+
+    OAuthClient.findOne.mockResolvedValue(client);
+    expect(await answerOf(await send())).toEqual(unknown);
+    // Nothing is spent either: the code and the key still work once it is on again.
+    expect(OAuthAuthCode.create).not.toHaveBeenCalled();
+    expect(OAuthAuthCode.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(ApiToken.findOne).not.toHaveBeenCalled();
+  });
+
+  test('/revoke still ends an add-on\'s key', async () => {
+    OAuthClient.findOne.mockResolvedValue(SERVER_ADDON);
+    const doc = { _id: 't9', save: jest.fn().mockResolvedValue() };
+    ApiToken.findOne.mockResolvedValue(doc);
+    const r = await formPost('/revoke', { token: 'cel_whatever' }, basic);
+    expect(r.status).toBe(200);
+    expect(doc.save).toHaveBeenCalled();
+    expect(doc.revokedAt).toBeInstanceOf(Date);
   });
 });

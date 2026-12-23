@@ -89,6 +89,7 @@ const taxonomyRoute = require('./routes/taxonomy');
 const exchangeRatesRoute = require('./routes/exchangeRates');
 const stripeRoute = require('./routes/stripe');
 const tokensRoute = require('./routes/tokens');
+const addOnsRoute = require('./routes/addOns');
 const bridgeKeysRoute = require('./routes/bridgeKeys');
 const bridgeV1Route = require('./routes/bridgeV1');
 const bridgeLocalRoute = require('./routes/bridge');
@@ -496,6 +497,7 @@ app.use('/api/wine-lists', wineListsRoute);
 app.use('/api/pick-lists', pickListsRoute);
 app.use('/api/stripe', stripeRoute);
 app.use('/api/tokens', tokensRoute);
+app.use('/api/add-ons', addOnsRoute);
 app.use('/api/bridge/keys', bridgeKeysRoute);
 app.use('/api/bridge/v1', bridgeV1Route);
 // The Registry API for other apps: the same protocol, where an app key's

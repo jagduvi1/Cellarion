@@ -1,0 +1,157 @@
+/**
+ * /api/add-ons — who may reach the routes, and how the service's answers leave
+ * them.
+ *
+ * WHY THIS TEST EXISTS:
+ * The routes are thin, and what they add is what keeps strangers and mistakes
+ * out: closed while the feature is off, a signed-in member and never a visitor
+ * of the public demo, one limit on password guesses shared by the four that
+ * take a password. Two answers hold a secret that is shown once, so no cache
+ * may keep them. And a refusal has to arrive with its code, or the app cannot
+ * say it in the member's language.
+ *
+ * The real router, flag and limiter; the service (services/addOnOps, its own
+ * suite) and the session are mocked.
+ */
+
+process.env.JWT_SECRET = 'test-secret';
+
+jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
+jest.mock('../services/addOnOps', () => ({
+  listAddOns: jest.fn(), registerAddOn: jest.fn(), updateAddOn: jest.fn(), replaceSecret: jest.fn(), removeAddOn: jest.fn(),
+}));
+let mockAuthMax = 1000;
+jest.mock('../config/rateLimits', () => ({
+  get: () => ({ auth: { max: mockAuthMax }, api: { max: 1000 }, write: { max: 1000 } }),
+}));
+// A request sent with x-demo plays an account of the public demo.
+jest.mock('../middleware/auth', () => ({
+  requireAuth: (req, res, next) => {
+    if (!req.headers.authorization) return res.status(401).json({ error: 'No token provided' });
+    req.user = { id: 'u1', roles: ['user'], isDemo: req.headers['x-demo'] === '1' };
+    next();
+  },
+  requireNonDemo: (req, res, next) => (req.user.isDemo ? res.status(403).json({ error: 'Not available in the demo' }) : next()),
+}));
+
+const express = require('express');
+const http = require('http');
+const featureFlags = require('../config/featureFlags');
+const ops = require('../services/addOnOps');
+const addOnsRouter = require('./addOns');
+
+let server; let baseUrl;
+beforeAll((done) => {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(express.json());
+  app.use('/api/add-ons', addOnsRouter);
+  // The app's last handler answers what a route let through (app.js).
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => res.status(500).json({ error: 'Internal server error' }));
+  server = http.createServer(app);
+  server.listen(0, () => { baseUrl = `http://127.0.0.1:${server.address().port}`; done(); });
+});
+afterAll((done) => { server.close(done); });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockAuthMax = 1000;
+  featureFlags.set({ addOns: { state: 'beta' } });
+});
+afterAll(() => featureFlags.set({}));
+
+let ip = 0;
+async function call(method, path, { body, headers = {}, from } = {}) {
+  ip += 1;
+  const res = await fetch(`${baseUrl}/api/add-ons${path}`, {
+    method,
+    headers: {
+      Authorization: 'Bearer session', 'X-Forwarded-For': from || `10.1.${ip >> 8}.${ip & 255}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers,
+    },
+    body: body && JSON.stringify(body),
+  });
+  return { status: res.status, headers: res.headers, body: await res.json() };
+}
+
+const ID = 'a'.repeat(24);
+// Every route: how it is called, what the service answers, and the status of that answer.
+const ROUTES = [
+  ['the list', 'GET', '', 'listAddOns', { addOns: [], max: 5, rules: { version: '2026-12' } }, 200],
+  ['registering', 'POST', '', 'registerAddOn', { addOn: { id: ID }, clientSecret: 's3cret' }, 201],
+  ['changing', 'PATCH', `/${ID}`, 'updateAddOn', { addOn: { id: ID } }, 200],
+  ['a new secret', 'POST', `/${ID}/secret`, 'replaceSecret', { addOn: { id: ID }, clientSecret: 's3cret' }, 200],
+  ['removing', 'DELETE', `/${ID}`, 'removeAddOn', { message: 'Add-on removed' }, 200],
+];
+const WITH_PASSWORD = ROUTES.slice(1);
+const bodyFor = (method) => (method === 'GET' ? undefined : { password: 'pw', name: 'Cellar Planner' });
+const noOpRan = () => Object.values(ops).every((fn) => fn.mock.calls.length === 0);
+
+describe.each(ROUTES)('%s', (_label, method, path, op, answer, status) => {
+  const send = (over = {}) => call(method, path, { body: bodyFor(method), ...over });
+
+  test('answers what the service answers, for the signed-in member', async () => {
+    ops[op].mockResolvedValue(answer);
+    const res = await send();
+    expect([res.status, res.body]).toEqual([status, answer]);
+    const args = ops[op].mock.calls[0];
+    if (op === 'listAddOns') {
+      expect(args).toEqual(['u1']);
+    } else {
+      // The request is handed on for the audit row: who, from where.
+      expect(args[0].req.user.id).toBe('u1');
+      expect(args.slice(1)).toEqual(['u1', ...(path ? [ID] : []), bodyFor(method)]);
+    }
+  });
+
+  test('a refusal arrives with its status, its words, its code and its values', async () => {
+    ops[op].mockResolvedValue({ error: { status: 409, message: 'Taken.', code: 'addon_limit', max: 5 } });
+    const res = await send();
+    expect([res.status, res.body]).toEqual([409, { error: 'Taken.', code: 'addon_limit', max: 5 }]);
+  });
+
+  test('a fault is the app\'s ordinary 500 and says nothing about itself', async () => {
+    ops[op].mockRejectedValue(new Error('hash 1234'));
+    const res = await send();
+    expect([res.status, res.body]).toEqual([500, { error: 'Internal server error' }]);
+  });
+
+  test('does not exist while the feature is off, for a signed-in member either', async () => {
+    featureFlags.set({ addOns: { state: 'off' } });
+    const res = await send();
+    expect([res.status, res.body]).toEqual([404, { error: 'Route not found' }]);
+    expect(noOpRan()).toBe(true);
+  });
+
+  test('needs a session, and one that is not the public demo\'s', async () => {
+    expect((await send({ headers: { Authorization: '' } })).status).toBe(401);
+    expect((await send({ headers: { 'x-demo': '1' } })).status).toBe(403);
+    expect(noOpRan()).toBe(true);
+  });
+});
+
+test('a request without a body is answered, not crashed on', async () => {
+  for (const [, method, path, op, answer, status] of WITH_PASSWORD) {
+    ops[op].mockResolvedValue(answer);
+    expect([op, (await call(method, path)).status]).toEqual([op, status]);
+    expect(ops[op].mock.calls[0].at(-1)).toEqual({});
+  }
+});
+
+test('the two answers that can hold a secret are kept by no cache', async () => {
+  for (const [, , , op, answer] of ROUTES) ops[op].mockResolvedValue(answer);
+  expect((await call('POST', '', { body: { password: 'pw' } })).headers.get('cache-control')).toBe('no-store');
+  expect((await call('POST', `/${ID}/secret`, { body: { password: 'pw' } })).headers.get('cache-control')).toBe('no-store');
+});
+
+test('the four that take a password share one count of tries; the list is not counted', async () => {
+  mockAuthMax = 3;
+  for (const [, , , op, answer] of ROUTES) ops[op].mockResolvedValue(answer);
+  const from = '203.0.113.9';
+  const statuses = [];
+  for (const [, method, path] of WITH_PASSWORD) statuses.push((await call(method, path, { body: bodyFor(method), from })).status);
+  expect(statuses).toEqual([201, 200, 200, 429]);
+  expect(ops.removeAddOn).not.toHaveBeenCalled();
+  expect((await call('GET', '', { from })).status).toBe(200);
+});

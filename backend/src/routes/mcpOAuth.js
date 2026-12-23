@@ -71,11 +71,12 @@ const oauthLimiter = rateLimit({
 });
 const eventBus = require('../services/eventBus');
 const {
-  CLIENT_AUTH_METHODS, issuer, resourceUrl, verifyPkce, grantedScopes, redirectUriRegistered,
-  parseClientBasicAuth, rotateCredentials, tokenResponse,
+  CLIENT_AUTH_METHODS, issuer, clientTerms, isSwitchedOffAddOn, scopesLeft, connectionFilter, verifyPkce,
+  isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, tokenResponse,
 } = require('../services/mcpOAuth');
 
-// The OAuth 2.1 authorization server for the MCP connector (docs/mcp-oauth.md).
+// The OAuth 2.1 authorization server (docs/mcp-oauth.md): the MCP connector's,
+// and an add-on's when the client's row says so.
 // Mounted at /api/mcp/oauth. Endpoints:
 //   POST /register   RFC 7591 Dynamic Client Registration (public, rate-limited)
 //   GET  /authorize  validate the request, then bounce the browser to the
@@ -85,8 +86,10 @@ const {
 //   POST /revoke     RFC 7009 token revocation
 //
 // The issued access token is a scoped, EXPIRING cel_ ApiToken (origin:'oauth'),
-// so /api/mcp auth, the SCOPE_ALLOWLIST, instant revoke and the connected-tokens
-// UI treat it as any other token (middleware/apiTokenAuth.js).
+// so bearer auth, instant revoke and the connected-tokens UI treat it as any
+// other token. What it is for, the MCP endpoint or the REST API, is decided by
+// the client's own row (clientTerms in services/mcpOAuth), never by the request
+// or the browser, and enforced by middleware/apiTokenAuth.js on every call.
 
 // /token and /revoke are application/x-www-form-urlencoded (RFC 6749 §4.1.3 /
 // RFC 7009). The global express.json() skips those content-types, so add a
@@ -102,7 +105,10 @@ router.use(express.urlencoded({ extended: false }));
 const MAX_REDIRECT_URIS = 10;
 const MAX_REDIRECT_URI_LEN = 2048;
 const MAX_REDIRECT_URIS_TOTAL_LEN = 5 * MAX_REDIRECT_URI_LEN;
-const MAX_OAUTH_CONNECTIONS_PER_USER = 20; // Claude + ChatGPT + Desktop + … — generous, but bounded.
+// Per kind of connection: AI connections (Claude + ChatGPT + Desktop + …) and
+// add-ons are counted apart, so neither can lock the other out. Generous, but
+// bounded.
+const MAX_OAUTH_CONNECTIONS_PER_USER = 20;
 // A refresh token that was just rotated away is honoured once more for this
 // long after the rotation (OAUTH_REFRESH_GRACE_S seconds; 0 = never). A
 // client whose rotation response was lost in transit, or a second process of
@@ -146,15 +152,6 @@ function redirectError(res, redirectUri, error, description, state) {
   return res.redirect(302, u.toString());
 }
 
-function isValidRedirectUri(uri) {
-  let u;
-  try { u = new URL(uri); } catch { return false; }
-  if (u.protocol === 'https:') return true;
-  // Loopback for native clients (RFC 8252) — http only on localhost/127.0.0.1/::1.
-  if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname)) return true;
-  return false;
-}
-
 // ── POST /register — Dynamic Client Registration (RFC 7591) ──────────────────
 router.post('/register', registerLimiter, async (req, res) => {
   try {
@@ -169,7 +166,7 @@ router.post('/register', registerLimiter, async (req, res) => {
     if (redirectUris.reduce((sum, u) => sum + u.length, 0) > MAX_REDIRECT_URIS_TOTAL_LEN) {
       return oauthError(res, 400, 'invalid_redirect_uri', `redirect_uris may hold at most ${MAX_REDIRECT_URIS_TOTAL_LEN} characters in all`);
     }
-    if (!redirectUris.every(isValidRedirectUri)) {
+    if (!redirectUris.every(isAllowedRedirectUri)) {
       return oauthError(res, 400, 'invalid_redirect_uri', 'redirect_uris must all be https, or http on a loopback host');
     }
     // Only the methods the token endpoint implements and the AS metadata
@@ -191,6 +188,8 @@ router.post('/register', registerLimiter, async (req, res) => {
       clientSecretHash = OAuthClient.hashSecret(rawSecret);
     }
 
+    // A fixed list of fields, never a spread of the body: this request is
+    // anonymous, and `audience` and `scopes` would make the row an add-on's.
     const client = await OAuthClient.create({
       clientId,
       clientName: typeof body.client_name === 'string' ? body.client_name.slice(0, 200) : null,
@@ -235,7 +234,7 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     // redirect / code-leak guard) — these fail with a plain 400.
     if (!client_id || typeof client_id !== 'string') return oauthError(res, 400, 'invalid_request', 'client_id is required');
     const client = await OAuthClient.findOne({ clientId: client_id });
-    if (!client) return oauthError(res, 400, 'invalid_client', 'unknown client_id');
+    if (!client || isSwitchedOffAddOn(client)) return oauthError(res, 400, 'invalid_client', 'unknown client_id');
     if (!redirect_uri || !redirectUriRegistered(client, redirect_uri)) {
       return oauthError(res, 400, 'invalid_request', 'redirect_uri does not match a registered URI');
     }
@@ -245,8 +244,9 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     if (!code_challenge || code_challenge_method !== 'S256') {
       return redirectError(res, redirect_uri, 'invalid_request', 'PKCE code_challenge with method S256 is required', state);
     }
-    if (resource && resource !== resourceUrl()) {
-      return redirectError(res, redirect_uri, 'invalid_target', 'resource must be the MCP endpoint URL', state);
+    const terms = clientTerms(client);
+    if (resource && resource !== terms.resource) {
+      return redirectError(res, redirect_uri, 'invalid_target', `resource must be ${terms.resourceName}`, state);
     }
 
     // Hand off to the frontend consent screen, carrying the (validated) request.
@@ -282,7 +282,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     // /authorize and /token.
     if (typeof client_id !== 'string') return res.status(400).json({ error: 'unknown client' });
     const client = await OAuthClient.findOne({ clientId: client_id });
-    if (!client) return res.status(400).json({ error: 'unknown client' });
+    if (!client || isSwitchedOffAddOn(client)) return res.status(400).json({ error: 'unknown client' });
     if (typeof redirect_uri !== 'string') return res.status(400).json({ error: 'redirect_uri does not match a registered URI' });
     if (!redirect_uri || !redirectUriRegistered(client, redirect_uri)) {
       return res.status(400).json({ error: 'redirect_uri does not match a registered URI' });
@@ -299,7 +299,8 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     if (!code_challenge || code_challenge_method !== 'S256') {
       return res.status(400).json({ error: 'PKCE S256 challenge required' });
     }
-    if (resource && resource !== resourceUrl()) {
+    const terms = clientTerms(client);
+    if (resource && resource !== terms.resource) {
       return res.status(400).json({ error: 'invalid resource' });
     }
 
@@ -307,13 +308,15 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     // requested scopes ("connect read-only" is a promise the launch post
     // makes, and the consent moment is where it belongs). Rules: the choice
     // must be a subset of what the client requested (offered = requested ∩
-    // grantable), and 'read' is the floor — every flow starts with lookups,
-    // so a read-less grant would just be a broken connector. `scopes` absent
-    // (older consent pages, direct API callers) → the full intersection,
-    // exactly the previous behavior.
-    const offered = grantedScopes(scope);
+    // grantable), and the floor must be in it: 'read' for an assistant —
+    // every flow starts with lookups, so a read-less grant would just be a
+    // broken connector — and 'identity' for an add-on. `scopes` absent (older
+    // consent pages, direct API callers) → the full intersection, for an
+    // assistant only. An add-on's consent is always an explicit list: a page
+    // that does not show its rights must not be able to grant them.
+    const offered = terms.offered(scope);
     let scopes = offered;
-    if (req.body.scopes !== undefined) {
+    if (req.body.scopes !== undefined || terms.audience) {
       const chosen = req.body.scopes;
       if (!Array.isArray(chosen) || chosen.length === 0 || chosen.some((s) => typeof s !== 'string')) {
         return res.status(400).json({ error: 'scopes must be a non-empty array of scope strings' });
@@ -322,8 +325,8 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       if (invalid.length) {
         return res.status(400).json({ error: `scopes not requested by the client: ${invalid.join(', ')}` });
       }
-      if (!chosen.includes('read')) {
-        return res.status(400).json({ error: 'the read scope is required' });
+      if (!chosen.includes(terms.floor)) {
+        return res.status(400).json({ error: `the ${terms.floor} scope is required` });
       }
       scopes = offered.filter((s) => chosen.includes(s)); // canonical order, deduped
     }
@@ -336,7 +339,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       codeChallenge: code_challenge,
       codeChallengeMethod: 'S256',
       scopes,
-      resource: resource || resourceUrl(),
+      resource: resource || terms.resource,
       expiresAt: new Date(Date.now() + OAuthAuthCode.AUTH_CODE_TTL_MS),
     });
 
@@ -425,8 +428,9 @@ router.post('/token', oauthLimiter, async (req, res) => {
     const auth = await authenticateClient(req);
     viaHeader = auth.viaHeader;
     const { client } = auth;
-    if (!client) {
-      logRefusal(null, 401, 'invalid_client');
+    // Asked here and not in authenticateClient, which /revoke shares.
+    if (!client || isSwitchedOffAddOn(client)) {
+      logRefusal(client, 401, 'invalid_client');
       return invalidClient(res, viaHeader);
     }
 
@@ -453,29 +457,47 @@ router.post('/token', oauthLimiter, async (req, res) => {
       if (codeDoc.clientId !== client.clientId) return refuse(client, 400, 'invalid_grant', 'code was issued to a different client');
       if (redirect_uri && redirect_uri !== codeDoc.redirectUri) return refuse(client, 400, 'invalid_grant', 'redirect_uri mismatch');
       if (!verifyPkce(code_verifier, codeDoc.codeChallenge)) return refuse(client, 400, 'invalid_grant', 'PKCE verification failed');
-      if (resource && resource !== (codeDoc.resource || resourceUrl())) return refuse(client, 400, 'invalid_target', 'resource mismatch');
+      // The key's audience comes from the client just authenticated, not from
+      // the code: the code is bound to that client and a client's audience
+      // cannot change, so a second copy could only disagree.
+      const terms = clientTerms(client);
+      if (resource && resource !== (codeDoc.resource || terms.resource)) return refuse(client, 400, 'invalid_target', 'resource mismatch');
+      // An add-on can be edited between the consent and this request; the
+      // client of an AI connection cannot.
+      if (terms.audience && !redirectUriRegistered(client, codeDoc.redirectUri)) {
+        return refuse(client, 400, 'invalid_grant', 'redirect_uri is no longer registered');
+      }
+      const scopes = scopesLeft(client, codeDoc.scopes);
 
-      // Bound how many live AI connections one account can accrue.
-      const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, origin: 'oauth', revokedAt: null });
+      // Bound how many live connections of this kind one account can accrue.
+      const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, ...connectionFilter(terms.audience), revokedAt: null });
       if (activeConnections >= MAX_OAUTH_CONNECTIONS_PER_USER) {
-        return refuse(client, 400, 'invalid_grant', `too many active AI connections (max ${MAX_OAUTH_CONNECTIONS_PER_USER}); revoke one in Settings`);
+        return refuse(client, 400, 'invalid_grant', `too many ${terms.connectionsLabel} (max ${MAX_OAUTH_CONNECTIONS_PER_USER}); revoke one in Settings`);
       }
 
       const cred = rotateCredentials();
       const token = await ApiToken.create({
         user: codeDoc.user,
-        name: client.clientName ? `${client.clientName} (AI)` : 'Connected AI',
-        scopes: codeDoc.scopes,
+        name: terms.connectionName,
+        scopes,
         origin: 'oauth',
         oauthClientId: client.clientId,
-        resource: codeDoc.resource || resourceUrl(),
+        resource: codeDoc.resource || terms.resource,
+        ...(terms.audience ? { audience: terms.audience } : {}),
         ...cred.fields,
       });
+      // An add-on can be removed while this request runs, after its keys were
+      // looked up to be ended. This key would open nothing (middleware/
+      // apiTokenAuth) but stay in the member's list as a live connection.
+      if (terms.audience && !(await OAuthClient.exists({ _id: client._id }))) {
+        await ApiToken.updateOne({ _id: token._id }, { $set: { revokedAt: new Date() } });
+        return refuse(client, 400, 'invalid_grant', 'the client is no longer registered');
+      }
       // Mark used → make the client permanent (drop the never-used TTL).
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});
-      logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes: codeDoc.scopes });
+      logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, codeDoc.scopes));
+      return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopes));
     }
 
     if (grantType === 'refresh_token') {
@@ -549,7 +571,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
       if (!rotated) return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
       logAudit(req, 'oauth.token_refreshed', { type: 'apiToken', id: token._id }, { clientId: client.clientId, ...(graced ? { graced: true } : {}) });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, rotated.scopes));
+      return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopesLeft(client, rotated.scopes)));
     }
 
     return refuse(client, 400, 'unsupported_grant_type', 'only authorization_code and refresh_token are supported');

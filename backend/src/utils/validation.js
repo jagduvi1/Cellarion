@@ -44,6 +44,17 @@ function scalarOf(value) {
   return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) ? value : undefined;
 }
 
+// The pattern of <input type="email"> in the HTML standard, with a dot in the
+// host required: what the form's own field accepts. ASCII only and without
+// spaces, commas or angle brackets, so the address is safe in a mail header.
+const EMAIL_RX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+const EMAIL_MAX = 254;
+
+/** Whether a value is an email address a mail could be sent to: a string of the right shape, at most EMAIL_MAX characters. */
+function isValidEmail(value) {
+  return typeof value === 'string' && value.length <= EMAIL_MAX && EMAIL_RX.test(value);
+}
+
 // Lower bound: oldest plausible drinkable vintage. Tightening this to ~1900
 // keeps obvious typos like "1001" out of the maturity queue without
 // excluding fortified/aged wines that occasionally surface from old cellars.
@@ -205,6 +216,6 @@ function importablePurchaseDate(raw, { now = new Date() } = {}) {
 }
 
 module.exports = {
-  isValidId, coerceStringQuery, scalarOf, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, parsePurchaseDate,
+  isValidId, coerceStringQuery, scalarOf, isValidEmail, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, parsePurchaseDate,
   importablePurchaseDate, DRINK_YEAR_MIN, DRINK_YEAR_MAX,
 };
