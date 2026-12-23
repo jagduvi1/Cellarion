@@ -106,10 +106,11 @@ async function checkPhotoLabel({ req, user = req.user, via }, imageId, { decisio
 
 /**
  * A curator published a PENDING photo (MCP review_image) with its close-up
- * drawn on it and left the close-up as it was: the uploader's change to it needs
- * no second look on the list. Not for a photo that was already public: any
- * member may have moved its close-up after the curator listed it. Records the
- * same activity row as "keep" when a change was waiting. Returns nothing.
+ * drawn on it and left the close-up as it was: a change waiting on it needs no
+ * second look on the list. Not for a photo that was already public: any member
+ * may have moved its close-up after the curator listed it. Records an
+ * image.labelCheck row like "keep", marked atPhotoReview, when a change was
+ * waiting. Returns nothing.
  */
 async function closeUpSeen({ req, via }, imageId) {
   // The row as it was, or null when no change was waiting.

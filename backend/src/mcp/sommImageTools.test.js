@@ -376,6 +376,11 @@ describe('review_image', () => {
         const res = await tool('review_image').handler({ image_id: oid('1'), decision }, SOMM_CTX);
         expect(parse(res).data).toMatchObject({ decision, was: 'reported' });
       }
+      reportedPhoto('private');
+      ops.setImageVisibility.mockResolvedValue(approved());
+      const res = await tool('review_image').handler({ image_id: oid('1'), decision: 'public' }, SOMM_CTX);
+      expect(parse(res).data).toMatchObject({ decision: 'public', was: 'reported' });
+      expect(ops.setImageVisibility).toHaveBeenCalledWith(expect.objectContaining({ visibility: 'public', clearReport: true }));
       expect(closeUpSeen).not.toHaveBeenCalled();
       expect(BottleImage.updateOne).not.toHaveBeenCalled();
     });
