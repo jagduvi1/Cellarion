@@ -104,6 +104,25 @@ describe('prepareReceiptContent', () => {
     await expect(prepareReceiptContent(many)).rejects.toMatchObject({ status: 400, code: 'too_many_files' });
   });
 
+  it('refuses a HEIF photo whose header reads but whose pixels do not decode', async () => {
+    const heif = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#fff' } }).avif().toBuffer();
+    heif.fill(0, heif.indexOf('mdat') + 4); // the boxes stay whole, the picture data is gone
+    expect((await sharp(heif).metadata()).format).toBe('heif');
+    await expect(prepareReceiptContent([file(heif, 'image/heic')])).rejects.toMatchObject({
+      status: 400,
+      code: 'unreadable_image',
+      message: 'The photo could not be read. Upload a JPEG, PNG, WebP or HEIC image.',
+    });
+  });
+
+  it('reads an ordinary JPEG photo', async () => {
+    const jpeg = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#fff' } }).jpeg().toBuffer();
+    const { blocks, stats } = await prepareReceiptContent([file(jpeg, 'image/jpeg')]);
+    expect(stats).toEqual({ pdf: false, files: 1, images: 1 });
+    const meta = await sharp(Buffer.from(blocks[0].source.data, 'base64')).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 400, 600]);
+  });
+
   it('sends a PDF as one document block on Anthropic', async () => {
     const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF');
     const { blocks, stats, archive } = await prepareReceiptContent([file(pdf, 'application/pdf')]);

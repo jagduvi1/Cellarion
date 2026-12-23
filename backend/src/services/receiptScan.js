@@ -135,10 +135,19 @@ async function prepareImage(buffer) {
 
   // `data` is the photo upright and metadata-free at full size — the frames
   // are cut from it, and it is what the beta archive keeps (receiptArchive).
-  const { data, info } = await sharp(buffer, { limitInputPixels: MAX_PIXELS })
-    .rotate()
-    .jpeg({ quality: 95 })
-    .toBuffer({ resolveWithObject: true });
+  // This is the first full decode: a file whose header reads can still hold
+  // pixels the image library cannot decode, such as an iPhone HEIC, because
+  // the prebuilt library has no HEVC decoder.
+  let data;
+  let info;
+  try {
+    ({ data, info } = await sharp(buffer, { limitInputPixels: MAX_PIXELS })
+      .rotate()
+      .jpeg({ quality: 95 })
+      .toBuffer({ resolveWithObject: true }));
+  } catch {
+    throw unreadable();
+  }
 
   const frames = [];
   for (const slice of planSlices(info.width, info.height)) {
