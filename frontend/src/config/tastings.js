@@ -50,6 +50,12 @@ export const askedOf = (tasting) => tasting.guessFields.map((f) => f.field)
 // the score stored.
 export const SCORE_STEP = { 100: 1, 20: 0.5, 5: 0.1 };
 
+/** The letter of the glass at `index` (0 → A, 25 → Z, 26 → AA), as the server deals them. */
+export function letterAt(index) {
+  const last = String.fromCharCode(65 + (index % 26));
+  return index < 26 ? last : letterAt(Math.floor(index / 26) - 1) + last;
+}
+
 /** What a mode is called and what it means for the people at the table. */
 export function modeText(t, mode) {
   switch (mode) {

@@ -264,7 +264,8 @@ describe('a flight that changes under a ranking', () => {
 
 test('a flight is ranked beside the notes of its wines and beside another flight: each goes its own way', async () => {
   const view = rankedView({ glasses: [hiddenGlass('A'), hiddenGlass('B'), hiddenGlass('C', 2), hiddenGlass('D', 2)] });
-  saveRanking.mockImplementationOnce(noConnection);
+  // The server is reached, and stumbles over this one alone.
+  saveRanking.mockImplementationOnce(async () => answer({ error: 'Something went wrong' }, 500));
   const { result } = setup(view);
   act(() => { result.current.rank(1, ['B', 'A']); });
   act(() => { result.current.edit('A', { note: 'tar' }); });
@@ -275,6 +276,33 @@ test('a flight is ranked beside the notes of its wines and beside another flight
   // The one that did not get through is all that is left.
   expect(Object.keys(stored())).toEqual(['flight-1']);
   expect(result.current.rankingOf(1)).toMatchObject({ order: ['B', 'A'], state: 'waiting' });
+});
+
+test('without a connection one send finds that out for the notes and the other flight too; an order that waits for a wine still says for what', async () => {
+  const view = rankedView({ glasses: [hiddenGlass('A'), hiddenGlass('B'), hiddenGlass('C', 2), hiddenGlass('D', 2), hiddenGlass('E', 3), hiddenGlass('F', 3)] });
+  saveRanking.mockImplementationOnce(noConnection);
+  const { result, rerender } = setup(view);
+  act(() => { result.current.rank(1, ['B', 'A']); });
+  act(() => { result.current.edit('A', { note: 'tar' }); });
+  act(() => { result.current.rank(2, ['D', 'C']); });
+  act(() => { result.current.rank(3, ['F', 'E']); });
+  // A bottle joins the third flight before its order is sent.
+  const joined = moved(view, [...view.glasses, hiddenGlass('G', 3)]);
+  rerender({ view: joined });
+  await tick(900);
+  expect(saveRanking).toHaveBeenCalledTimes(1);
+  expect(saveEntry).not.toHaveBeenCalled();
+  expect([result.current.rankingOf(1).state, result.current.stateOf('A'), result.current.rankingOf(2).state, result.current.rankingOf(3).state])
+    .toEqual(['waiting', 'waiting', 'waiting', 'held']);
+
+  await tick(6000);
+  expect(saveEntry).toHaveBeenCalledWith('tasting1', 'A', { note: 'tar' });
+  expect(saveRanking.mock.calls.slice(1)).toEqual([['tasting1', 1, ['B', 'A']], ['tasting1', 2, ['D', 'C']]]);
+  expect(Object.keys(stored())).toEqual(['flight-3']);
+  act(() => { result.current.rank(3, ['F', 'G', 'E']); });
+  await tick(900);
+  expect(saveRanking).toHaveBeenLastCalledWith('tasting1', 3, ['F', 'G', 'E']);
+  expect(stored()).toEqual({});
 });
 
 test('an order changed while the last one was on its way goes out too, and an empty one clears the ranking', async () => {

@@ -32,6 +32,7 @@ const {
   inviteMembers, memberIdsByUsername, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember,
 } = require('../../services/tastingPeopleOps');
+const { addPaperTasters } = require('../../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../../services/tastingEntryOps');
 const { saveRanking } = require('../../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../../services/tastingBringOps');
@@ -111,10 +112,11 @@ const factsFrom = (args) => {
 // (the host, the tasters, a guest's typed name, also where they stand for
 // who has scored, who brought a wine or who leads the guessing); the wines'
 // names; a wine's answer, which its host or its bringer can type; and the
-// tasters' notes and guesses.
+// tasters' notes and guesses (in paper_entries the ones a host typed in from
+// somebody's sheet).
 const OTHERS_IN_TASTING = writtenByOthers(
   'name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-  'glasses.brought_by', 'my_wines.wine', 'my_wines.answer',
+  'glasses.brought_by', 'glasses.paper_entries', 'my_wines.wine', 'my_wines.answer',
 );
 const OTHERS_IN_RESULTS = writtenByOthers(
   'name', 'wines.wine', 'wines.answer', 'wines.brought_by', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess', 'guess_leaderboard.taster',
@@ -169,7 +171,7 @@ function tastingOut(view) {
     // What the caller may do now.
     allowed: Object.entries(view.can).filter(([, yes]) => yes).map(([name]) => name),
     counts: view.counts,
-    tasters: view.tasters.map((t) => ({ taster_id: t.id, name: t.name, role: t.role, state: t.state, guest: t.guest, me: t.me })),
+    tasters: view.tasters.map((t) => ({ taster_id: t.id, name: t.name, role: t.role, state: t.state, guest: t.guest, me: t.me, ...(t.paper ? { paper: true } : {}) })),
     // The wines by what they are, where the view lists them that way for the caller; else null.
     flight: view.flight
       ? view.flight.map((row) => ({
@@ -202,6 +204,12 @@ function tastingOut(view) {
           ...(view.guessFields.length ? { my_guess: g.my ? factsOut(g.my.guess) : null } : {}),
           ...(g.scoredBy ? { scored_by: g.scoredBy.map((id) => nameOf.get(String(id)) || 'a taster') } : {}),
           ...('broughtBy' in g ? { brought_by: g.broughtBy } : {}),
+          // What the host typed in for the tasters on paper, to check and correct before the reveal.
+          ...(g.paper ? { paper_entries: g.paper.map((e) => ({
+            taster_id: e.taster, taster: nameOf.get(String(e.taster)) || 'a taster',
+            ...(isRanked(view) ? { rank: e.rank } : { score: e.score, scale: e.scale }), note: e.note || null,
+            ...(view.guessFields.length ? { guess: factsOut(e.guess) } : {}),
+          })) } : {}),
           ...(g.askDrunk ? { ask_mark_drunk: true } : {}),
         }))
       : null,
@@ -313,7 +321,8 @@ registerTool({
     + 'brought has brought_by and no wine until it is revealed, unless the mode is open, and from the start on nothing else either (no entry '
     + 'id, bag number or flight: those rows stand last, by name, and say nothing about the glasses); and a revealed '
     + 'glass says brought_by. The host also gets scored_by on a hidden glass (who is done with '
-    + 'it: a score, a rank or a guess, never what they entered) and join_link. relabel_card (the helper of a split double_blind tasting, from the start '
+    + 'it: a score, a rank or a guess, never what they entered) and join_link, and for the tasters on paper (tasters → paper: true, people without a '
+    + 'phone) paper_entries: what the host typed in for them on a hidden glass, theirs alone. relabel_card (the helper of a split double_blind tasting, from the start '
     + 'until it is closed) says which letter goes on each numbered bag. `allowed` lists what the user may do now; ask_save_notes and, on a '
     + 'glass, ask_mark_drunk are the two questions to put to the user after the evening (save_tasting_notes). An invitation not yet accepted '
     + 'shows what the tasting is and its host, not who else is coming. For the group\'s figures and everybody\'s scores use tasting_results.',
@@ -440,7 +449,8 @@ registerTool({
   title: 'Change a tasting',
   description:
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines; the '
-    + 'wines\' answers; a new flight order; invite members by username; remove tasters; choose the helper; the join link; start; close; delete. '
+    + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; choose the helper; the join link; '
+    + 'start; close; delete. '
     + 'A step that fails stops the call, and its message lists what was applied before it. The name, date, place, theme, reveal step and '
     + 'show_prices can change until the tasting is closed; the mode, the key holder, bring, the method (scored or ranked), the scales, what is guessed, the flight '
     + 'order, the helper and, where the price is guessed, the currency only before the start (where no price is guessed the currency can change until the tasting is closed). A '
@@ -451,7 +461,8 @@ registerTool({
     + 'start:true deals each wine one letter and lets the tasters score (a double_blind tasting needs its helper to have joined first, unless '
     + 'bring is on, and one that asks for the price needs its currency). join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
     + 'it, people without an account join as guests with a name, and it lets people in only while the tasting is planned or running; never post '
-    + 'the link anywhere yourself. close:true '
+    + 'the link anywhere yourself. add_paper_tasters seats people without a phone by name: they get no screen, the host types in what they '
+    + 'wrote (score_wine for_taster_id), and in everything else they are guests. close:true '
     + `ends it for good (every wine is revealed, the figures are frozen, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
     + 'removes it with everything in it. These cannot be undone and need confirm:true, sent only after the user said yes to exactly '
     + 'that: start (it fixes the mode, the key holder, bring, the method, the scales, what is guessed and the currency of a price guess, and deals the '
@@ -473,6 +484,7 @@ registerTool({
     order: z.array(z.object({ wine_entry_id: objectId, flight: z.number().int().min(1).max(LIMITS.flights).optional() })).max(LIMITS.wines).optional()
       .describe('Before the start: every wine of the flight once, in pouring order (the order the bags are numbered in), each with its flight. Where each taster brings a bottle and the mode is not open, the flights of the others\' bottles say how many of them go in each: the start deals which, so that no glass is anybody\'s by its flight'),
     invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),
+    add_paper_tasters: z.array(z.string().min(1).max(LIMITS.guestName)).max(LIMITS.guests).optional().describe('Names of people at the table without a phone, until the tasting is closed: all of them are added or none. A name another guest has gets a number. None of them can be the helper. Their taster_id, for score_wine, is in the answer\'s tasters (paper: true)'),
     remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Not the host, and not a member who declined: that row stays'),
     helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away'),
     join_link: z.enum(['open', 'closed', 'reset']).optional().describe('reset replaces the link, cutting off whoever holds the old one and has not joined yet'),
@@ -544,6 +556,10 @@ registerTool({
         done.invited = { invited: 0, unknown_usernames: unknown };
       }
     }
+    if (args.add_paper_tasters?.length) {
+      const failed = await step('paper_tasters_added', await addPaperTasters(op(ctx), id, args.add_paper_tasters), (r) => r.added);
+      if (failed) return failed;
+    }
     for (const tasterId of args.remove_taster_ids || []) {
       const failed = await step('tasters_removed', await removeTaster(op(ctx), id, tasterId), () => (done.tasters_removed || 0) + 1);
       if (failed) return failed;
@@ -574,7 +590,7 @@ registerTool({
       if (res.error) return failAfter(res.error);
       return ok('Tasting deleted', { tasting_id: id, deleted: true, ...done });
     }
-    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, tasters to remove, a helper, join_link, start, close or delete.');
+    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove, a helper, join_link, start, close or delete.');
     // Every step answered with the tasting except an invitation that named nobody known.
     const result = last ? { tasting: last } : await getView(who(ctx), id);
     if (result.error) return failAfter(result.error);
@@ -591,13 +607,17 @@ registerTool({
     + `(get_tasting → guess_fields), with at most ${LIMITS.guessGrapes} grapes and a price in the tasting\'s currency. An entry left with nothing in it is removed. The `
     + 'scale is the tasting\'s, or the user\'s own where the tasting allows it (own_scale). All of it can change until the host reveals that '
     + 'wine, never after. Where the wines are ranked (get_tasting → method rank) a score is refused: rank_wines puts a flight in order, and '
-    + 'this tool still takes the note and the guess. Send what the user said: never a score, a note or a guess of your own making.',
+    + 'this tool still takes the note and the guess. Send what the user said: never a score, a note or a guess of your own making. With for_taster_id the same is saved '
+    + 'for a taster on paper instead of the user, under the same rules: only the host may, and only for a person added without a phone '
+    + '(add_paper_tasters; get_tasting → tasters with paper: true), never for the host themselves or for anyone who scores on a screen of '
+    + 'their own. Send what that person wrote on their sheet, as the user reads it out.',
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
     tasting_id: objectId.describe('From list_tastings'),
     letter: z.string().min(1).max(3).describe('The glass, as get_tasting → glasses names it (A, B, C …)'),
+    for_taster_id: objectId.optional().describe('Host only, for a taster on paper only: the taster_id (get_tasting → tasters, paper: true) whose sheet this is from. Leave it out for the user\'s own entry'),
     score: z.number().nullable().optional(),
     scale: z.enum(SCALES).optional().describe('Only where the tasting lets each taster choose (own_scale). It is remembered for the glasses that follow, also when sent with nothing else'),
     note: z.string().max(LIMITS.note).nullable().optional(),
@@ -610,7 +630,8 @@ registerTool({
     if (args.guess !== undefined) {
       fields.guess = args.guess === null ? null : { ...factsFrom(args.guess), ...(args.guess.lineup_id ? { wine: args.guess.lineup_id } : {}) };
     }
-    const res = await saveEntry(op(ctx), who(ctx), args.tasting_id, args.letter, fields);
+    const forTaster = args.for_taster_id;
+    const res = await saveEntry(op(ctx), who(ctx), args.tasting_id, args.letter, fields, ...(forTaster ? [{ forTaster }] : []));
     if (res.error) return failFrom(res.error);
     const { entry } = res;
     const onlyScale = Object.keys(fields).length === 1 && fields.scale !== undefined;
@@ -620,11 +641,13 @@ registerTool({
     const verdict = ranked ? (entry.rank === null ? 'not ranked' : `ranked ${entry.rank}`) : entry?.score ?? 'no score';
     return ok(entry ? `Wine ${entry.letter}: ${verdict}${entry.note ? ', with a note' : ''}` : cleared, {
       tasting_id: args.tasting_id,
+      ...(forTaster ? { for_taster_id: forTaster } : {}),
       letter: entry ? entry.letter : args.letter.toUpperCase(),
       ...(ranked ? { rank: entry.rank } : { score: entry ? entry.score : null, scale: entry ? entry.scale : null }),
       note: entry ? entry.note || null : null,
       ...(entry && entry.guess ? { guess: factsOut(entry.guess) } : {}),
-    });
+      // From somebody's sheet, and possibly typed in earlier: not the user's own words.
+    }, forTaster ? writtenByOthers('note', 'guess') : undefined);
   },
 });
 

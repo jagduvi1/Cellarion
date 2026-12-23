@@ -17,7 +17,8 @@ import { isRanked, onlyShowsPrices, placeText, wineLine } from '../../config/tas
 const NO_SHARE = { default: () => null };
 const TastingShare = lazy(() => importOptional(() => import('./TastingShare')).then((mod) => (mod && mod.default ? mod : NO_SHARE)));
 
-const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
+/** Best first; the wines without a rank last, by letter. Also the order of the print-out (TastingPrint). */
+export const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
   || (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
 /** Where the wines are ranked, a place is a place in the wine's flight: flight by flight, best first. */

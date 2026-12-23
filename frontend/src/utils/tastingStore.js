@@ -61,8 +61,11 @@ export function forgetGuestSeat(tastingId) {
 }
 
 /**
- * The unsent entries of one taster in one tasting: { [letter]: { score?, scale?, note?, guess?, at } },
- * and beside them each flight's unsent ranking: { [rankingKey(flight)]: { order, at } } (utils/tastingRanking).
+ * The unsent entries of one taster in one tasting: { [letter]: { score?,
+ * scale?, note?, guess?, at } }, and beside them each flight's unsent ranking:
+ * { [rankingKey(flight)]: { order, at } } (utils/tastingRanking). What a host
+ * typed in for the tasters on paper is kept the same way, all of it under
+ * 'paper' (hooks/usePaperEntries).
  */
 export function readDrafts(tastingId, tasterId) {
   try {

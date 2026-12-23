@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
+import PaperPanel from './PaperPanel';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
@@ -63,9 +64,11 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
 
 /**
  * The host's side of a running tasting: who has scored what (never what they
- * scored), the reveal, the key, a late bottle, the people, and closing.
+ * scored), the reveal, the key, a late bottle, the people, with a phone and
+ * without, and closing. `paper` is what is typed in for the tasters on paper
+ * (hooks/usePaperEntries).
  */
-export default function HostPanel({ tasting, act, vocabulary }) {
+export default function HostPanel({ tasting, act, vocabulary, paper }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // Which reveal the host is being asked to confirm, by its key: what it
@@ -96,6 +99,12 @@ export default function HostPanel({ tasting, act, vocabulary }) {
   const main = options.find((o) => o.key === tasting.revealStep) || options[options.length - 1];
   const others = options.filter((o) => o !== main);
   const reveal = (tasting.can.reveal && options.find((o) => o.key === asking)) || null;
+
+  // What locks a score waits for the ones typed in off a sheet and not sent yet.
+  const locking = async (request) => {
+    if (paper) await paper.flush();
+    return act(request());
+  };
 
   const stillToScore = (list) => list
     .map((g) => ({ letter: g.letter, names: waitingFor(g) }))
@@ -142,6 +151,8 @@ export default function HostPanel({ tasting, act, vocabulary }) {
         <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
       </div>
 
+      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />}
+
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
         <PeoplePanel tasting={tasting} act={act} />
@@ -175,7 +186,7 @@ export default function HostPanel({ tasting, act, vocabulary }) {
           )}
           confirmLabel={t('tastings.reveal.yes', 'Reveal')}
           confirmClass="btn btn-primary btn-small"
-          onConfirm={async () => { await act(revealTasting(apiFetch, tasting.id, reveal.what)); setAsking(null); }}
+          onConfirm={async () => { await locking(() => revealTasting(apiFetch, tasting.id, reveal.what)); setAsking(null); }}
           onCancel={() => setAsking(null)}
         />
       )}
@@ -185,7 +196,7 @@ export default function HostPanel({ tasting, act, vocabulary }) {
           message={t('tastings.close.confirm', 'Every wine still hidden is revealed and the results are final. This cannot be undone.')}
           confirmLabel={t('tastings.close.yes', 'Close it')}
           confirmClass="btn btn-primary btn-small"
-          onConfirm={async () => { await act(closeTasting(apiFetch, tasting.id)); setClosing(false); }}
+          onConfirm={async () => { await locking(() => closeTasting(apiFetch, tasting.id)); setClosing(false); }}
           onCancel={() => setClosing(false)}
         />
       )}
@@ -197,4 +208,5 @@ HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
+  paper: PropTypes.object,
 };

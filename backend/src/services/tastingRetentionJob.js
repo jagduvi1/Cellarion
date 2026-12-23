@@ -1,8 +1,8 @@
 /**
  * The retention of tastings, run daily by services/scheduler.
  *
- * A guest is a person without an account: a display name and their scores
- * and notes in one tasting. They are deleted GUEST_RETENTION_DAYS after the
+ * A guest is a person without an account, with a phone or on paper: a display
+ * name and their scores and notes in one tasting. They are deleted GUEST_RETENTION_DAYS after the
  * tasting closed, which is what the join page tells a guest (the Privacy
  * Policy has to say it too before the `tastings` flag leaves off:
  * config/featureFlags), unless the guest signed in and took the seat along

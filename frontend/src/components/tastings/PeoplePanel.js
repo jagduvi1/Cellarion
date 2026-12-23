@@ -169,10 +169,10 @@ export default function PeoplePanel({ tasting, act }) {
             <span className="tasting-person-name">{taster.name || t('tastings.people.formerMember', 'Former member')}</span>
             {taster.role === 'host' && <span className="tasting-tag">{t('tastings.people.host', 'Host')}</span>}
             {taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
-            {taster.guest && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.guest', 'Guest')}</span>}
+            {taster.guest && <span className="tasting-tag tasting-tag--quiet">{taster.paper ? t('tastings.people.paper', 'On paper') : t('tastings.people.guest', 'Guest')}</span>}
             {taster.state === 'invited' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.invited', 'Invited')}</span>}
             {taster.state === 'declined' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.declined', 'Declined')}</span>}
-            {canChooseHelper && taster.role !== 'host' && taster.state !== 'declined' && (
+            {canChooseHelper && taster.role !== 'host' && taster.state !== 'declined' && !taster.paper && (
               <button
                 type="button"
                 className="tasting-link-btn"
@@ -181,8 +181,9 @@ export default function PeoplePanel({ tasting, act }) {
                 {taster.role === 'helper' ? t('tastings.people.notHelper', 'Not the helper') : t('tastings.people.makeHelper', 'Make helper')}
               </button>
             )}
-            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row. */}
-            {taster.role !== 'host' && taster.state !== 'declined' && tasting.can.invite && (
+            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row.
+                After the closing everyone else leaves by themselves; for somebody on paper the host does it. */}
+            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.paper) && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>

@@ -504,3 +504,36 @@ describe('the page around a tasting', () => {
     expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { score: 85 });
   });
 });
+
+describe('what the page offers to print', () => {
+  const sheets = () => screen.queryByRole('button', { name: 'Print scoring sheets' });
+  const planned = (over = {}) => tastingView({ status: 'planned', glasses: null, can: { ...tastingView().can, score: false }, ...over });
+
+  test('a taster at the table gets the scoring sheets, and the results once a wine is revealed', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    expect(sheets()).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Print the results' })).toBeTruthy();
+  });
+
+  test('the host gets the sheets before the start, to have them ready, and so does a taster who has joined', async () => {
+    view = hostView({ status: 'planned', glasses: null, can: { ...hostView().can, arrange: true, start: true, reveal: false, score: false } });
+    const { unmount } = renderRoom();
+    await screen.findByText('The evening');
+    expect(sheets()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Print the results' })).toBeNull();
+    unmount();
+
+    view = planned();
+    renderRoom();
+    await screen.findByText(/The host has not started yet/);
+    expect(sheets()).toBeTruthy();
+  });
+
+  test('somebody who is only invited gets none: they are not in the tasting yet', async () => {
+    view = planned({ me: { ...tastingView().me, state: 'invited' } });
+    renderRoom();
+    await screen.findByText('Hanna invites you to this tasting.');
+    expect(sheets()).toBeNull();
+  });
+});

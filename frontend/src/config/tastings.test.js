@@ -12,7 +12,7 @@
  * backend cannot load this ES module.
  */
 import backend from '../../../backend/src/config/tastings.js';
-import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS } from './tastings';
+import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS, letterAt } from './tastings';
 import { SCALE_META } from '../utils/ratingUtils';
 
 test('the same modes, each with the same choice of key holder', () => {
@@ -38,6 +38,11 @@ test('the same things to guess, for the same points', () => {
 
 test('no field on a screen is longer than the server stores', () => {
   for (const [field, max] of Object.entries(LIMITS)) expect(max).toBe(backend.LIMITS[field]);
+});
+
+test('the same letters, so a sheet printed before the start has the letters the start deals', () => {
+  const upTo = Array.from({ length: 800 }, (_, i) => i);
+  expect(upTo.map(letterAt)).toEqual(upTo.map(backend.letterAt));
 });
 
 test('a score moves in steps its scale can hold', () => {

@@ -62,6 +62,12 @@ test('a device that never joined is told so', () => {
   expect(screen.getByText(/This device has not joined this tasting/)).toBeTruthy();
 });
 
+test('a guest can print the scoring sheets like everyone in the tasting', async () => {
+  renderPage();
+  await screen.findByText('Wine C');
+  expect(screen.getByRole('button', { name: 'Print scoring sheets' })).toBeTruthy();
+});
+
 test('a guest whose seat is gone is told, and the browser forgets the seat whole: the same link offers to join again', async () => {
   fetchMock.mockImplementation(async () => answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
   renderPage();

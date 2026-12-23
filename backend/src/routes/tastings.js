@@ -15,6 +15,7 @@ const {
   inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
+const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
@@ -31,7 +32,7 @@ const router = express.Router();
 router.use(requireFeatureOpen('tastings'));
 router.use(addressLimiter);
 router.use(requireAuth);
-router.use(personLimiters((req) => `u:${req.user.id}`));
+router.use(personLimiters((req) => `u:${req.user.id}`, { paper: true }));
 
 const ctx = (req) => ({ req, via: 'rest' });
 const who = (req) => asMember(req.user.id);
@@ -113,6 +114,9 @@ router.post('/:id/respond', handle((req) => respondToInvitation(ctx(req), req.pa
 // PUT /api/tastings/:id/helper { tasterId | null }
 router.put('/:id/helper', handle((req) => setHelper(ctx(req), req.params.id, req.body?.tasterId ?? null)));
 
+// POST /api/tastings/:id/paper-tasters { names } — the host adds people without a phone.
+router.post('/:id/paper-tasters', handle((req) => addPaperTasters(ctx(req), req.params.id, req.body?.names)));
+
 // DELETE /api/tastings/:id/tasters/:tasterId — the host takes someone out.
 router.delete('/:id/tasters/:tasterId', handle((req) => removeTaster(ctx(req), req.params.id, req.params.tasterId)));
 
@@ -149,8 +153,11 @@ router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, 
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
-// PUT /api/tastings/:id/entries/:letter { score?, scale?, note? } → { entry, version }
-router.put('/:id/entries/:letter', handle((req) => saveEntry(ctx(req), who(req), req.params.id, req.params.letter, req.body || {})));
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version }
+// The member's own entry; with ?for= the host types in that of a taster on paper.
+router.put('/:id/entries/:letter', handle((req) => saveEntry(
+  ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },
+)));
 
 // PUT /api/tastings/:id/ranking { flight, order: [letters, best first] } → { ranking, version }
 router.put('/:id/ranking', handle((req) => saveRanking(ctx(req), who(req), req.params.id, req.body || {})));

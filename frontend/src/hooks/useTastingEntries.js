@@ -267,6 +267,13 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       } else {
         failed.current.add(letter);
         retry = true;
+        // No connection, or too many requests: the rest would fare the same,
+        // each after a wait of its own. They are tried again together.
+        if (!res || res.status === 429) {
+          Object.keys(drafts.current).forEach((other) => failed.current.add(other));
+          store();
+          break;
+        }
       }
       store(done);
     }

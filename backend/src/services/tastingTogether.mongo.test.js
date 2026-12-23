@@ -1,8 +1,9 @@
 /**
  * Where the parts of a tasting meet: a tasting each taster brings a bottle to
- * whose wines are ranked, or whose prices the host shows, through both routers
- * against a REAL MongoDB. Each part has a suite of its own beside its service;
- * here is what neither of two can say alone.
+ * whose wines are ranked, or whose prices the host shows, and people who taste
+ * on paper in either, through both routers against a REAL MongoDB. Each part
+ * has a suite of its own beside its service; here is what neither of two can
+ * say alone.
  *
  * WHY THIS TEST EXISTS:
  * One rule is held by a write of another part: a bottle somebody brings goes
@@ -125,6 +126,40 @@ describeWithMongo('the parts of a tasting together (real MongoDB)', () => {
       expect((await api('PATCH', `/${id}/my-wines/${bravo}`, ANNA, { answer: { price: 400 } })).status).toBe(200);
       expect((await wineIn(id, 'Bravo')).answer).toMatchObject({ price: 400, currency: 'SEK' });
       expect((await api('PATCH', `/${id}/my-wines/${bravo}`, ANNA, { answer: { producer: 'Another' } })).body.code).toBe('tasting_wine_revealed');
+    });
+  });
+
+  describe('people who taste on paper', () => {
+    const typeIn = (id, letter, tasterId, body) => api('PUT', `/${id}/entries/${letter}?for=${tasterId}`, HOST, body);
+    const addOnPaper = async (id, name) => (await api('POST', `/${id}/paper-tasters`, HOST, { names: [name] })).body.tasting.tasters.find((t) => t.name === name).id;
+
+    test('where the wines are ranked their notes are typed in and a score is not; the host reads the note back with no rank', async () => {
+      const id = await newTasting({ mode: 'open', method: 'rank', wines: [{ name: 'Alfa' }, { name: 'Bravo' }] });
+      const olga = await addOnPaper(id, 'Olga');
+      await api('POST', `/${id}/start`, HOST);
+      expect((await typeIn(id, 'A', olga, { score: 90 })).status).toBe(400);
+      expect(await typeIn(id, 'A', olga, { note: 'cherries' })).toMatchObject({ status: 200, body: { entry: { score: null, rank: null, note: 'cherries' } } });
+      const [a] = (await viewOf(id, HOST)).glasses;
+      expect(a.paper).toEqual([{ taster: olga, score: null, scale: '100', rank: null, note: 'cherries' }]);
+      // A note alone is not a glass they are done with.
+      expect(a.scoredBy).toEqual([]);
+    });
+
+    test('where each taster brings a bottle the host types in for them and is told nothing more of the bottles; taken out, they leave no wine without its bringer', async () => {
+      const { id } = await table({ guessFields: [{ field: 'producer', points: 10 }] });
+      const olga = await addOnPaper(id, 'Olga');
+      await api('POST', `/${id}/start`, HOST);
+      const [{ letter }] = (await stored(id)).wines.filter((w) => w.label.name === 'Bravo');
+      const saved = await typeIn(id, letter, olga, { score: 88, guess: { producer: 'Brovia' } });
+      expect(saved.status).toBe(200);
+      const host = await viewOf(id, HOST);
+      expect(host.glasses.find((g) => g.letter === letter)).toMatchObject({ wine: null, scoredBy: [olga], paper: [{ taster: olga, score: 88, guess: { producer: 'Brovia' } }] });
+      expect(JSON.stringify([saved.body, host])).not.toMatch(/Bravo|Charlie/);
+
+      await api('DELETE', `/${id}/tasters/${olga}`, HOST);
+      const doc = await stored(id);
+      expect(doc.wines.filter((w) => !w.broughtBy)).toEqual([]);
+      expect(doc.entries).toEqual([]);
     });
   });
 });
