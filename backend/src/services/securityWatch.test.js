@@ -208,6 +208,26 @@ test('what happens to a staff account is told: password, reset request, lockout,
   ]);
 });
 
+// routes/auth.js writes this row when a reset is asked for, or a reset link is
+// used on, a staff account that signs in with a provider only.
+test('a password reset refused for a staff account is told, once per account while it repeats', async () => {
+  started();
+  audit(
+    row('auth.password_reset.refused', T0 + 1000, { about: ADMIN, detail: { username: 'anna', reason: 'staff_provider_only', step: 'request' } }),
+    row('auth.password_reset.refused', T0 + 2000, { about: ADMIN, detail: { username: 'anna', reason: 'staff_provider_only', step: 'link' } }),
+    row('auth.password_reset.refused', T0 + 3000, { about: SOMM, detail: { username: 'sam', reason: 'staff_provider_only', step: 'request' } }),
+    row('auth.password_reset.refused', T0 + 4000, { about: MEMBER }),
+  );
+
+  await runSecurityWatch(T0 + MIN);
+  expect(emails()[0].lines.map((l) => [l.kind, l.title, l.count, l.text])).toEqual([
+    ['password_reset_refused', 'password reset refused for a staff account', 2,
+      'A password reset for the admin account "anna" was refused: it signs in with a provider only, and a reset never gives such an account a password.'],
+    ['password_reset_refused', 'password reset refused for a staff account', 1,
+      'A password reset for the sommelier account "sam" was refused: it signs in with a provider only, and a reset never gives such an account a password.'],
+  ]);
+});
+
 test('a token presented twice is told when the token belongs to a staff account, also when the row names only the token', async () => {
   started();
   mockDb.tokens = [

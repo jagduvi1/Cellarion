@@ -66,6 +66,8 @@ const STAFF_EVENTS = {
   'auth.change_password': 'password_changed',
   'auth.password_reset': 'password_changed',
   'auth.password_reset_requested': 'password_reset_requested',
+  // Written only for a staff account that signs in with a provider only (routes/auth.js).
+  'auth.password_reset.refused': 'password_reset_refused',
   'auth.account_locked': 'account_locked',
   'token.created': 'token_created',
   'oauth.consent_granted': 'assistant_connected',
@@ -121,6 +123,10 @@ const KINDS = {
   password_reset_requested: {
     title: 'password reset requested for a staff account',
     text: ({ who }) => `A password reset was requested for ${lower(who)}.`,
+  },
+  password_reset_refused: {
+    title: 'password reset refused for a staff account',
+    text: ({ who }) => `A password reset for ${lower(who)} was refused: it signs in with a provider only, and a reset never gives such an account a password.`,
   },
   account_locked: {
     title: 'staff account locked',

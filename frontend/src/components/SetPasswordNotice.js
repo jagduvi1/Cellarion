@@ -9,7 +9,9 @@ import { requestPasswordReset } from '../api/auth';
  * to email a set-password link — the SAME battle-tested reset flow the login
  * page uses, so control of the INBOX (not just this browser session) is what
  * mints the first password. A hijacked session must not be able to grant
- * itself a password silently.
+ * itself a password silently. For a staff account the server sends no link
+ * (backend routes/auth.js): a reset never adds a password to one, and the
+ * answer here is the same.
  *
  * Pass `text` to override the default "this action asks for a password"
  * explanation (e.g. the Settings card supplies its own hint).

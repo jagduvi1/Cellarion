@@ -19,6 +19,7 @@ const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttem
 const { rateLimitKey } = require('../utils/clientIp');
 const { sanitizeSignupSource } = require('../utils/signupSource');
 const { isReservedUsername } = require('../utils/deletedUser');
+const { isStaffAccount, signsInWithProviderOnly } = require('../utils/staffAccount');
 // Token issuance + refresh-cookie handling and pending-share resolution are
 // extracted to services so the password flow (here) and the SSO flow
 // (routes/oauth.js) share one implementation.
@@ -59,6 +60,15 @@ async function equalizeLookupTiming() {
     );
   } catch { /* timing parity only — swallow */ }
 }
+
+// The reset flow gives a new password to an account that has one, and a first
+// password to a member who signs in with a provider only. It never ADDS a
+// password to a staff account that signs in with a provider only: that
+// account's one way in stays its provider. /forgot-password stores and sends
+// no link for it, and /reset-password honours no link it may still hold.
+const resetWouldAddStaffPassword = (user) => isStaffAccount(user) && signsInWithProviderOnly(user);
+const RESET_REFUSED = 'auth.password_reset.refused';
+const refusedResetDetail = (user, step) => ({ username: user.username, reason: 'staff_provider_only', step });
 
 // Rate limiter for auth endpoints — default 10 per 15 min (admin-configurable)
 const authLimiter = rateLimit({
@@ -827,6 +837,15 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
       return res.status(200).json(genericResponse);
     }
 
+    // No link for a staff account that signs in with a provider only
+    // (resetWouldAddStaffPassword): the answer and its cost are those of an
+    // unknown address, and the audit row is what tells an admin.
+    if (resetWouldAddStaffPassword(user)) {
+      await equalizeLookupTiming();
+      logAudit(req, RESET_REFUSED, { type: 'user', id: user._id }, refusedResetDetail(user, 'request'));
+      return res.status(200).json(genericResponse);
+    }
+
     const resetToken = user.setPasswordResetToken();
     await user.save();
 
@@ -863,6 +882,18 @@ router.post('/reset-password', authLimiter, async (req, res) => {
     const user = await User.findOne({ passwordResetTokenHash: tokenHash });
 
     if (!user || isReservedUsername(user.username) || !user.validatePasswordResetToken(token)) {
+      return res.status(400).json(errorBody('reset_token_invalid'));
+    }
+
+    // A link held by a staff account that signs in with a provider only (it
+    // was given the link while it held no role) sets no password: it is
+    // answered like an invalid link, and removed.
+    if (resetWouldAddStaffPassword(user)) {
+      await User.updateOne(
+        { _id: user._id },
+        { $set: { passwordResetTokenHash: null, passwordResetExpiresAt: null } }
+      );
+      logAudit(req, RESET_REFUSED, { type: 'user', id: user._id }, refusedResetDetail(user, 'link'));
       return res.status(400).json(errorBody('reset_token_invalid'));
     }
 
