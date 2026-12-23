@@ -12,7 +12,8 @@
 // brought (only they can put it back) or the last wine still hidden (that
 // reveals the tasting), replacing the join link (the old one is dead), a seat
 // that somebody on the waiting list was given (nobody can be put back in the
-// line, so more seats while people wait are one of these too) and the
+// line, so more seats while people wait are one of these too), the shares of
+// the cost that people left behind once they are taken out, and the
 // answers to the two questions after the evening; a member who declined is not
 // invited a second time. Each of those asks for confirm:true, except the two
 // answers, which are the user's own yes or no. Other settings, the user's own wines
@@ -47,6 +48,7 @@ const { addPaperTasters } = require('../../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../../services/tastingEntryOps');
 const { saveRanking } = require('../../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../../services/tastingBringOps');
+const { setCost } = require('../../services/tastingCostOps');
 const { RESTORE_WINDOW_MS } = require('../../services/bottleOps');
 const {
   MODES, KEY_HOLDERS, SCALES, METHODS, isRanked, REVEAL_STEPS, GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS,
@@ -127,7 +129,7 @@ const factsFrom = (args) => {
 // somebody's sheet).
 const OTHERS_IN_TASTING = writtenByOthers(
   'name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-  'glasses.brought_by', 'glasses.paper_entries', 'lineup.wine', 'my_wines.wine', 'my_wines.answer',
+  'glasses.brought_by', 'glasses.paper_entries', 'lineup.wine', 'my_wines.wine', 'my_wines.answer', 'cost.people.name',
 );
 const OTHERS_IN_RESULTS = writtenByOthers(
   'name', 'wines.wine', 'wines.answer', 'wines.brought_by', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess', 'guess_leaderboard.taster',
@@ -156,6 +158,31 @@ function statisticsOut(stats, nameOf) {
 
 // How many glasses there are of a wine of the line-up, where it is more than one, and the ones of it that are revealed.
 const pouredOut = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
+
+/**
+ * What the evening cost, as the caller may read it (services/tastingCost
+ * costFor): the host the whole of it, with what the wines of their own flight
+ * cost, to add up; a taster their share, once the view has it for them.
+ */
+function costOut(view, nameOf) {
+  const { cost } = view;
+  if (!cost) return null;
+  return {
+    total: cost.total,
+    currency: view.currency,
+    people_sharing: cost.heads,
+    share_each: cost.share,
+    my_share: cost.mine.inSplit ? cost.share : null,
+    my_share_paid: cost.mine.paid,
+    ...(cost.people ? {
+      left_shares: cost.gone,
+      people: cost.people.map((one) => ({ taster_id: one.id, name: nameOf.get(String(one.id)) || 'a taster', in_split: one.inSplit, paid: one.paid })),
+      // A bottle somebody else brought is not part of what the host paid.
+      wine_prices: (view.flight || []).filter((row) => !('broughtBy' in row) && row.answer && row.answer.price > 0)
+        .map((row) => ({ wine_entry_id: row.id, price: row.answer.price, currency: row.answer.currency || view.currency })),
+    } : {}),
+  };
+}
 
 /** The tasting as the caller may see it (services/tastingView), in the tools' own names. */
 function tastingOut(view) {
@@ -246,6 +273,7 @@ function tastingOut(view) {
       ...(view.guessFields.length || view.showPrices ? { answer: factsOut(mine.answer) } : {}),
     })) } : {}),
     ...(view.card ? { relabel_card: view.card } : {}),
+    ...(view.cost ? { cost: costOut(view, nameOf) } : {}),
     ...(view.join ? { join_link: { open: view.join.open, url: view.join.open ? joinUrlOf(view.join.code) : null } } : {}),
     ask_save_notes: view.prompts.notes,
     guests_deleted_at: view.guestsDeletedAt,
@@ -270,7 +298,7 @@ const settingsShape = {
   bring: z.boolean().optional().describe('true = each taster brings a bottle and puts it in the flight themselves (bring_wine, or on their own screen), and the host is a taster like the others. Unless the mode is open nobody, the host included, is told what another taster brought before its reveal. In a semi_blind tasting everyone matches the glasses to one list of the wines, which says of none who brought it: the tasters read it as it fills, the host once the tasting has started. Only before the start; while a bottle somebody else brought is in the flight it cannot be turned off, nor the mode set to one that tells more of the wines than it did when that bottle was put in (open tells the most, then semi_blind, then blind and double_blind alike)'),
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, the host among them, each field with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
-  currency: z.string().length(3).nullable().optional().describe('The currency the prices are in (EUR, SEK …): a price the user sets is stored in it, and a price is guessed and judged in it. null clears it, or gives the user\'s own back while the prices are shown. Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers), or whoever brought the wine does (bring_wine → answers)'),
+  currency: z.string().length(3).nullable().optional().describe('The currency the prices are in (EUR, SEK …): a price the user sets is stored in it, and a price is guessed and judged in it. null clears it, or gives the user\'s own back while the prices are shown or the evening has a cost, which is in it too. Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers), or whoever brought the wine does (bring_wine → answers)'),
   show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what the user\'s own bottle was bought for, or the price the user set (update_tasting → answers); of a wine another taster brought only the price that taster said (bring_wine → answers), never what their bottle cost. It is off until the USER asks for it, and until then a price is read by the host, and of a wine another taster brought by that taster alone. A tasting that has no currency yet takes the user\'s own with it (currency chooses another). Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect. Not wine where the wines are ranked'),
   seats: z.number().int().min(1).max(LIMITS.tasters).nullable().optional().describe('How many people taste, the host included; null = no limit. When every seat is taken a yes becomes a place on the waiting list; until something is entered for a glass, a seat that comes free passes to the first in line by itself, after that the host gives it (update_tasting → seat_taster_ids). Can change until the tasting is closed: fewer takes nobody\'s seat away, more (or null) seats the first in line, and nobody goes back to the line, so while people wait that needs confirm:true'),
@@ -363,7 +391,9 @@ registerTool({
     + 'me.offer says what a yes gets: seat, waiting (every seat is taken, or people wait for the free one: a place on the waiting list) or none. '
     + 'seats: limit (null = none) and taken, for everyone; how many wait, and which tasters do (state waiting, in the order of waiting_place), is told to '
     + 'the host alone, and from_waiting_list marks who has their seat from the line: a guest gets no notification, so the host tells them. A user who '
-    + 'waits (me.state waiting) reads their own me.waiting_place and what an invited member reads. For the '
+    + 'waits (me.state waiting) reads their own me.waiting_place and what an invited member reads. '
+    + 'cost is there for the host at any time and for a taster once every wine is revealed: what the evening cost, how many share it, the share of '
+    + 'each and whether the user\'s own is marked paid; only the host gets people (who shares it, who has paid), left_shares and wine_prices. For the '
     + 'group\'s figures and everybody\'s scores use tasting_results.',
   scope: 'read',
   feature: FEATURE,
@@ -519,9 +549,9 @@ registerTool({
   description:
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines '
     + '(the other way round only where the last hidden wine of a running tasting is taken out); the '
-    + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; give seats; choose the helper; the join link; '
+    + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; give seats; choose the helper; the join link; the cost; '
     + 'start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
-    + 'applied in the answer says what each step did: unchanged, or an empty list of settings, where it was so already. '
+    + 'applied in the answer says what each step did: unchanged, or an empty list of settings or of cost, where it was so already. '
     + 'Settings: the name, date, place, theme, reveal step, show_prices and seats can change until the tasting is closed; the mode, the key holder, '
     + 'bring, the method (scored or ranked), the scales, what is guessed, the flight order, the helper and, where the price is guessed, the '
     + 'currency only before the start (where no price is guessed the currency can change until the tasting is closed). '
@@ -536,6 +566,11 @@ registerTool({
     + 'the link anywhere yourself. add_paper_tasters seats people without a phone by name: they get no screen, the host types in what they '
     + 'wrote (score_wine and rank_wines, for_taster_id), and in everything else they are guests; they bring no bottle of their own, and sit down '
     + 'at once, also where every seat is taken. '
+    + 'cost is the host\'s note of what the evening cost, at every stage and also after it is closed: total in the tasting\'s currency (null clears it; pass currency the '
+    + 'first time when the tasting has none), per person in_split and paid, and drop_left_shares to take out the shares of people who are no longer in the '
+    + 'tasting. It is split evenly between the people in_split, and a taster sees their own share only once every wine is revealed. Cellarion moves no money: never '
+    + 'offer to collect, request, send or link a payment; mark someone paid only on the user\'s word; never tell another taster who has or has not '
+    + 'paid; in a tasting with wines still hidden never state the cost where a taster could read it before the reveal. '
     + 'start:true deals each wine one letter and lets the tasters score or rank (a double_blind tasting needs its helper to have joined first, unless '
     + 'bring is on, and one that asks for the price needs its currency). close:true '
     + `ends it for good (every wine is revealed, the figures are frozen, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
@@ -546,7 +581,8 @@ registerTool({
     + 'were bringing), close and delete; remove_wine_entry_ids for a bottle somebody else brought (its row has brought_by: only they can put it '
     + 'back, and nobody tells them it is gone), and where it takes out the last hidden wine of a running tasting and add_wines puts none in; '
     + 'join_link reset (the old link is dead for good, also for those it was sent to); seat_taster_ids, and more seats (or null) while people wait for '
-    + 'one (whoever gets a seat is told so and is not put back in the line); and add_wines while the tasting runs and the key_holder is '
+    + 'one (whoever gets a seat is told so and is not put back in the line); cost drop_left_shares (they do not come back, and everybody else\'s share '
+    + 'grows); and add_wines while the tasting runs and the key_holder is '
     + 'not the host (the wine stays). Without it nothing of the call is applied.',
   scope: 'write',
   feature: FEATURE,
@@ -566,10 +602,17 @@ registerTool({
     seat_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values with state waiting (get_tasting → tasters): gives each a seat while the tasting is planned or running, first in line or not; not bound by seats. It needs confirm:true: ask the user first, by name'),
     helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away, and so does a setting that leaves nothing for a helper to do (another mode, or bring on)'),
     join_link: z.enum(['open', 'closed', 'reset']).optional().describe('reset replaces the link, cutting off for good whoever holds the old one and has not joined yet: it needs confirm:true'),
+    cost: z.object({
+      total: z.number().min(0).max(LIMITS.cost).nullable().optional().describe('What it all cost, in the tasting\'s currency; get_tasting → cost → wine_prices has what the user\'s wines cost, to add up with the user. null clears it'),
+      currency: z.string().length(3).optional().describe('The tasting\'s currency, where it has none yet or another one. Not another one once a tasting that asks for the price has started, nor in a closed one that shows its prices'),
+      people: z.array(z.object({ taster_id: objectId, in_split: z.boolean().optional(), paid: z.boolean().optional() })).max(LIMITS.tasters).optional()
+        .describe('Only people with a seat (state joined). in_split says whether they share the cost: by itself everyone does who had a seat before the results were out. paid:true needs a total and somebody in_split'),
+      drop_left_shares: z.literal(true).optional().describe('Takes out the shares of people who are no longer in the tasting (get_tasting → cost → left_shares): needs confirm:true'),
+    }).optional().describe('The host\'s note of what the evening cost; only what is sent changes'),
     start: z.boolean().optional().describe('Needs confirm:true'),
     close: z.boolean().optional().describe('Needs confirm:true'),
     delete: z.boolean().optional().describe('Needs confirm:true'),
-    confirm: z.boolean().optional().describe('Needed for start, remove_taster_ids, seat_taster_ids, close, delete and join_link reset, for more seats while people wait, for taking out a bottle somebody else brought or the last hidden wine of a running tasting, and for add_wines in a running tasting whose key_holder is not the host: true only after the user said yes to exactly that'),
+    confirm: z.boolean().optional().describe('Needed for start, remove_taster_ids, seat_taster_ids, close, delete and join_link reset, for more seats while people wait, for cost drop_left_shares, for taking out a bottle somebody else brought or the last hidden wine of a running tasting, and for add_wines in a running tasting whose key_holder is not the host: true only after the user said yes to exactly that'),
   },
   handler: trailed('update_tasting', changedInWords, async (args, ctx, done) => {
     const id = args.tasting_id;
@@ -579,7 +622,8 @@ registerTool({
     const removing = new Set((args.remove_wine_entry_ids || []).map((wineId) => wineId.toLowerCase()));
     // Whether a change to the flight can be undone the tasting itself says. One
     // the caller cannot read is answered by the step that asks for it.
-    const { view: now } = adding.length || removing.size || args.seats !== undefined ? await getView(who(ctx), id) : {};
+    const dropping = Boolean(args.cost?.drop_left_shares);
+    const { view: now } = adding.length || removing.size || args.seats !== undefined || dropping ? await getView(who(ctx), id) : {};
     const running = now?.status === 'running';
     const hidden = (now?.flight || []).filter((row) => !row.revealed);
     // With none left hidden the tasting is revealed (services/tastingOps.removeWine).
@@ -599,6 +643,7 @@ registerTool({
       ['seats (people are waiting, and the first of them get a seat)', seating.length],
       ['seat_taster_ids', args.seat_taster_ids?.length],
       ['join_link "reset"', args.join_link === 'reset'],
+      ['cost drop_left_shares', dropping && now?.cost?.gone],
       ['start', args.start], ['close', args.close], ['delete', args.delete],
     ].filter(([, asked]) => asked).map(([name]) => name);
     if (final.length && args.confirm !== true) {
@@ -712,6 +757,19 @@ registerTool({
       });
       if (failed) return failed;
     }
+    if (args.cost) {
+      const { total, currency, people } = args.cost;
+      const res = await setCost(op(ctx), id, {
+        total, currency, people: people?.map((one) => ({ id: one.taster_id, inSplit: one.in_split, paid: one.paid })), gone: dropping ? 0 : undefined,
+      }, dropping && now?.cost ? { shown: { gone: now.cost.gone } } : {});
+      // To a screen that is behind this is a tasting that moved on; here it is as often a person the cost is not shared with.
+      if (res.error?.code === 'tasting_changed') {
+        return failAfter(res.error, codeFor(res.error), 'The cost was not changed. A person can only be marked who has a seat (state joined), and as paid only where there is a total and they are in_split; '
+          + 'or the tasting changed in the same moment. Read get_tasting → cost and send it again.');
+      }
+      const failed = await step('cost', res, (r) => r.changed);
+      if (failed) return failed;
+    }
     if (args.start) {
       const failed = await step('started', await startTasting(op(ctx), id), () => true);
       if (failed) return failed;
@@ -726,7 +784,7 @@ registerTool({
       done.deleted = true;
       return ok('Tasting deleted', { tasting_id: id, ...done });
     }
-    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove or to seat, a helper, join_link, start, close or delete.');
+    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove or to seat, a helper, join_link, cost, start, close or delete.');
     // Every step answered with the tasting except an invitation that named nobody known.
     const result = last ? { tasting: last } : await getView(who(ctx), id);
     if (result.error) return failAfter(result.error);

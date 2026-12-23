@@ -59,6 +59,7 @@ export function tastingView(over = {}) {
     ],
     myWines: [],
     card: null,
+    cost: null,
     join: null,
     prompts: { notes: false, notesSaved: false },
     guestsDeletedAt: null,

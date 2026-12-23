@@ -24,12 +24,15 @@
  * The group's figures are frozen when a tasting closes, the votes between the
  * first two wines with them, so the record of the evening reads the same after
  * its guests are gone; only who judged alike then compares the tasters who are
- * left (services/tastingStats).
+ * left (services/tastingStats). A guest's share of what the evening cost stays
+ * as a count too, so that nobody's own changes a month later; whether it was
+ * paid goes with the guest (services/tastingCost).
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
+const { sharesStay } = require('./tastingCost');
 const { fillSeats, lineIsDue } = require('./tastingSeats');
 const { notifyGuestSeated } = require('./tastingNotify');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
@@ -103,9 +106,10 @@ async function deleteOldGuests(now) {
       await freezeResults(tasting);
       let deleted = 0;
       for (const seat of tasting.tasters.filter((t) => !t.user)) {
+        const them = { $eq: ['$$row._id', seat._id] };
         const result = await Tasting.updateOne(
           { _id: tasting._id, status: 'closed', tasters: { $elemMatch: { _id: seat._id, user: null } } },
-          withoutTasters({ $eq: ['$$row._id', seat._id] }),
+          [...sharesStay(them), ...withoutTasters(them)],
         );
         deleted += result.modifiedCount;
       }

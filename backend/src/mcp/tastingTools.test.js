@@ -173,6 +173,7 @@ describe('written_by_others names every field that holds other people\'s text', 
       },
     ],
     leaderboard: [{ taster: TASTER_ANNA, points: 0, of: 70 }],
+    cost: { total: 100, heads: 2, share: 50, gone: 0, mine: { inSplit: true, paid: false }, people: [{ id: TASTER_ANNA, inSplit: true, paid: false }] },
     stats: {
       winner: { first: 'A', second: 'B', forFirst: 1, forSecond: 0, undecided: 0, clear: false }, value: null,
       palates: {
@@ -187,7 +188,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
     for (const path of ['name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-      'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region']) {
+      'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'cost.people.name', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region']) {
       expect(found).toContain(path);
     }
     expect(unmarked(res)).toEqual([]);

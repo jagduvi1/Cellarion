@@ -63,6 +63,12 @@ export const removeTaster = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/
 /** The host gives a seat to somebody on the waiting list, first in line or not. */
 export const giveTastingSeat = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/tasters/${tasterId}/seat`, { method: 'PUT' });
 
+/**
+ * The host's note of what the evening cost: { total?, currency?, people?: [{ id, inSplit?, paid? }] }, only what is sent
+ * changes; or { gone: 0, shown: { gone } }, which takes out the shares of people who left, as many as the host was shown.
+ */
+export const setTastingCost = (apiFetch, id, cost) => apiFetch(`/api/tastings/${id}/cost`, json('PATCH', cost));
+
 export const leaveTasting = (apiFetch, id, { signal } = {}) => apiFetch(`/api/tastings/${id}/me`, { method: 'DELETE', signal });
 
 export const setTastingJoinLink = (apiFetch, id, { open, reset = false }) =>

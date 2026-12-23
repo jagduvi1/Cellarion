@@ -16,6 +16,7 @@ const {
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
 const { seatTaster } = require('../services/tastingSeats');
+const { setCost } = require('../services/tastingCostOps');
 const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
@@ -125,6 +126,10 @@ router.delete('/:id/tasters/:tasterId', handle((req) => removeTaster(ctx(req), r
 
 // PUT /api/tastings/:id/tasters/:tasterId/seat — the host gives a seat to somebody on the waiting list.
 router.put('/:id/tasters/:tasterId/seat', handle((req) => seatTaster(ctx(req), req.params.id, req.params.tasterId)));
+
+// PATCH /api/tastings/:id/cost { total?, currency?, people?: [{ id, inSplit?, paid? }], gone?: 0, shown? } → { tasting, changed }
+// The host's note of what the evening cost. With `gone`, `shown` is { gone }: how many shares left behind the page showed.
+router.patch('/:id/cost', handle((req) => setCost(ctx(req), req.params.id, req.body || {}, { shown: req.body?.shown })));
 
 // DELETE /api/tastings/:id/me — leave.
 router.delete('/:id/me', handle((req) => leaveTasting(ctx(req), who(req), req.params.id)));

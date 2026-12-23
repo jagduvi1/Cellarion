@@ -11,6 +11,7 @@ import TastingResults from './TastingResults';
 import TastingSetup from './TastingSetup';
 import TastingLobby from './TastingLobby';
 import HostPanel, { KeyCard } from './HostPanel';
+import { COST_FORM } from './TastingCost';
 import YourBottle from './YourBottle';
 import TastingPrint from './TastingPrint';
 import useTasting from '../../hooks/useTasting';
@@ -122,9 +123,9 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // The results are what everyone came for: when they are in, show them.
   const status = tasting?.status;
   useEffect(() => { if (status === 'revealed' || status === 'closed') setTab('results'); }, [status]);
-  // Nothing is changed in a closed tasting: what a form still kept has nowhere to go.
+  // Nothing is changed in a closed tasting but what it cost: what another form still kept has nowhere to go.
   const discardForms = forms.discard;
-  useEffect(() => { if (status === 'closed') discardForms(); }, [status, discardForms]);
+  useEffect(() => { if (status === 'closed') discardForms({ except: COST_FORM }); }, [status, discardForms]);
 
   const seatGoneRef = useRef(onSeatGone);
   seatGoneRef.current = onSeatGone;
@@ -183,8 +184,8 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // own entries too, and then the tasting is asked for, not waited for.
   const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
-    // Nothing moves in a closed tasting, and it is not asked about any more.
-    if (key === 'host' && tasting.status !== 'closed') lookAgain();
+    // Also a closed tasting, which nothing else asks about: who shares its cost is settled there, and people still leave it.
+    if (key === 'host') lookAgain();
     if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
     setTab(key);

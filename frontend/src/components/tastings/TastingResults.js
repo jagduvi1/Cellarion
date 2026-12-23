@@ -8,6 +8,7 @@ import { importOptional } from '../../utils/chunkReload';
 import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
 import TastingStats from './TastingStats';
+import TastingCostShare from './TastingCostShare';
 import { factsLine } from './WineFacts';
 import { averageRankText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
 
@@ -64,8 +65,8 @@ Spread.propTypes = { glass: PropTypes.object.isRequired, valueOf: PropTypes.func
  * and how far apart they were; each row opens to everybody's score and note.
  * Where the wines were ranked the figures are ranks, lower is better, and the
  * line runs from first to last place in the flight.
- * Above them, the questions a member is asked once after the evening, and for
- * a guest what happens to their scores.
+ * Above them, the questions a member is asked once after the evening, for a
+ * guest what happens to their scores, and what the reader pays of its cost.
  *
  * `answers` is null for a guest; for a member it holds the two callbacks,
  * each of which resolves when the answer has been stored.
@@ -157,6 +158,8 @@ export default function TastingResults({ tasting, answers }) {
           <Link className="btn btn-secondary btn-small" to="/login?mode=register" state={{ from: location.pathname }}>{t('tastings.guest.signUp', 'Create an account')}</Link>
         </div>
       )}
+
+      <TastingCostShare tasting={tasting} />
 
       {guessers.length > 0 && (
         <div className="tasting-card">

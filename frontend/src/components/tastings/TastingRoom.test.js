@@ -414,14 +414,16 @@ describe('the host', () => {
       expect(auth.apiFetch).toHaveBeenCalledTimes(1);
     });
 
-    test('a closed tasting is not asked about any more', async () => {
+    test('a closed tasting is asked about once more when the host turns to their side, where its cost is settled, and by no clock', async () => {
       view = hostView({ status: 'closed', can: { ...hostView().can, reveal: false, close: false } });
       renderRoom();
       await tick(0);
       session.load.mockClear();
-      await press('Host', 'tab');
-      await tick(0);
+      await tick(60000);
       expect(session.load).not.toHaveBeenCalled();
+      await press('Host', 'tab');
+      await tick(60000);
+      expect(session.load).toHaveBeenCalledTimes(1);
     });
   });
 

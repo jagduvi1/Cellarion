@@ -58,3 +58,20 @@ test('once discarded it keeps nothing more', async () => {
   await put(page, 'Barolo night', noAnswer);
   expect([onPhone(), page.result.current.of('setting.name')]).toEqual([{}, null]);
 });
+
+test('the one form that is left out of it goes on, until that one is discarded too', async () => {
+  const page = open();
+  const discard = async (...args) => { await act(async () => { page.result.current.discard(...args); }); };
+  const total = async (value) => { await act(async () => { page.result.current.put('cost', { total: value }, noAnswer); }); };
+  await put(page, 'Barolo', noAnswer);
+  await total(1000);
+  await discard({ except: 'cost' });
+  expect(onPhone()).toEqual({ cost: { total: 1000 } });
+  await put(page, 'Barolo night', noAnswer);
+  await total(2000);
+  expect(onPhone()).toEqual({ cost: { total: 2000 } });
+  await discard();
+  await discard({ except: 'cost' });
+  await total(3000);
+  expect([onPhone(), page.result.current.of('cost')]).toEqual([{}, null]);
+});

@@ -240,3 +240,33 @@ describe('setting a tasting up without a connection', () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe('the bill of a closed evening, kept without a connection', () => {
+  const amount = () => screen.getByLabelText('Cost of the evening', { selector: 'input' });
+  const NO_COST = { total: null, heads: 3, share: null, gone: 0, mine: { inSplit: true, paid: false }, people: plannedHostView().tasters.map(({ id }) => ({ id, inSplit: true, paid: false })) };
+
+  test('is sent when it is back, also on the next visit, though every other form is done with', async () => {
+    view = plannedHostView({ status: 'closed', currency: 'SEK', glasses: [], can: { cost: true, delete: true }, cost: NO_COST });
+    auth.apiFetch.mockImplementation(async (path, options = {}) => {
+      if (!online) throw new TypeError('Failed to fetch');
+      if (options.method !== 'PATCH') return answer({ tasting: view });
+      const body = JSON.parse(options.body);
+      sent.push([path.replace('/api/tastings/tasting1', ''), body]);
+      view = { ...view, version: view.version + 1, cost: { ...view.cost, ...body, share: body.total / 3 } };
+      return answer({ tasting: view });
+    });
+    const toHost = async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); await tick(0); };
+    await openPage();
+    await toHost();
+    online = false;
+    await enter(amount(), '300');
+    expect([amount().value, screen.getByText(KEPT) !== null]).toEqual(['300', true]);
+    page.unmount();
+    online = true;
+    await openPage();
+    await toHost();
+    expect(sent).toEqual([['/cost', { total: 300 }]]);
+    expect(screen.getByText('300 SEK between 3 people, 100 SEK each')).toBeTruthy();
+    expect(onPhone()).toBe('');
+  });
+});

@@ -29,6 +29,7 @@ const { notifyInvited, notifyDropout } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const { withoutTasters } = require('./tastingBringers');
 const { peopleIn, offerIn, noPlaceRefusal, takePlace, fillSeats } = require('./tastingSeats');
+const { sharesStay } = require('./tastingCost');
 const {
   REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
   tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, linkAdmits, JOIN_CODE, displayNames,
@@ -246,6 +247,9 @@ async function setHelper({ req, via }, id, tasterId) {
 // taster (services/tastingErasure), and nobody would be left to run it.
 // Out of a closed tasting nobody goes before the group's figures are frozen:
 // counted without them they would be another result than the table saw.
+// Where they go by themselves (`leaving`) their share of the evening's cost
+// stays as a count once the results are out (services/tastingCost.sharesStay),
+// in the same write: whom the host takes out takes it along.
 // What went is read off the tasting as the write found it: somebody who waited
 // may have been given a seat since they were read, and that one is free now.
 // → { tasting, row, detail }, or null where the write found no such row
@@ -253,11 +257,12 @@ async function setHelper({ req, via }, id, tasterId) {
 //   row       theirs, as it went
 //   detail    for the activity log: whose row, whether it held a seat, and how
 //             many bottles went with it
-async function pullTaster(tasting, tasterId) {
+async function pullTaster(tasting, tasterId, { leaving = false } = {}) {
   await freezeResults(tasting);
+  const them = { $eq: ['$$row._id', tasterId] };
   const before = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
-    withoutTasters({ $eq: ['$$row._id', tasterId] }),
+    [...(leaving ? sharesStay(them) : []), ...withoutTasters(them)],
   ).lean();
   if (!before) return null;
   const row = rowById(before.tasters, String(tasterId));
@@ -269,7 +274,8 @@ async function pullTaster(tasting, tasterId) {
 /**
  * The host takes someone out of the tasting, with their scores and notes, and
  * before the start with a bottle they were going to bring; or somebody off the
- * waiting list. The seat they had goes to the first in line.
+ * waiting list. The seat they had goes to the first in line, and their share of
+ * the evening's cost to nobody.
  * Not a member who declined: their row is what keeps them from being invited
  * a second time, and they can still come in by the link.
  * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
@@ -307,7 +313,8 @@ async function removeTaster({ req, via }, id, tasterId) {
  * about them. A seat that comes free goes to the first on the waiting list, and
  * the host is told (services/tastingNotify.notifyDropout). Whoever waits gives
  * up their place in the line the same way, and whoever is invited the
- * invitation. The host cannot leave.
+ * invitation. The host cannot leave. Nobody else's share of the cost moves for
+ * it once the results are out (services/tastingCost.sharesStay).
  * REST DELETE /api/tastings/:id/me, DELETE /api/tasting-guest/:id/me and MCP
  * respond_to_tasting. → { left: true } | { error }
  */
@@ -320,7 +327,7 @@ async function leaveTasting({ req, via }, who, id) {
   const found = await read();
   if (found.error) return found;
   const { tasting, me } = found;
-  const gone = await pullTaster(tasting, me._id);
+  const gone = await pullTaster(tasting, me._id, { leaving: true });
   if (!gone) {
     // The guard said no: they are gone already, or the tasting is theirs to host now.
     const again = await read();

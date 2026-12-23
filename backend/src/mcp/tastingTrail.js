@@ -5,9 +5,10 @@
 // A row says what changed, and in which tasting. A call that found everything
 // as it was asked for (an invitation accepted before, a score sent a second
 // time) leaves none: the services say so in what they return. A row names
-// nobody and holds no score, rank, note or guess: those are deleted with a
-// taster's seat, and the trail is not. The one free text in it is what the host
-// called the tasting. None of it is undo-eligible.
+// nobody and holds no score, rank, note, guess or amount of money: those are
+// deleted with a taster's seat, or are the host's to clear, and the trail is
+// not. The one free text in it is what the host called the tasting. None of it
+// is undo-eligible.
 const { logAction } = require('./actionLedger');
 
 /** What the caller was told the tasting is called: null in a refusal, and in an answer that does not say. */
@@ -56,6 +57,8 @@ const UNCHANGED = 'unchanged';
 
 const LINK = { open: 'join link opened', closed: 'join link closed', reset: 'join link replaced' };
 const HELPER = { set: 'helper set', cleared: 'helper cleared' };
+// What setCost names as changed (services/tastingCost.planCost): never how much, nor whose.
+const COST = { total: 'the total', currency: 'the currency', split: 'who shares it', paid: 'who has paid', gone: 'shares of people who left' };
 
 /** update_tasting, from the steps it applied. */
 const changedInWords = (done) => [
@@ -71,6 +74,7 @@ const changedInWords = (done) => [
   done.tasters_seated && `${done.tasters_seated} seat(s) given from the waiting list`,
   HELPER[done.helper],
   LINK[done.join_link],
+  done.cost && done.cost.length && `cost of the evening changed (${done.cost.map((what) => COST[what]).join(', ')})`,
   done.started && 'started',
   done.closed && 'closed',
   done.deleted && 'deleted',

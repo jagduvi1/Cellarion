@@ -9,6 +9,7 @@ import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
+import CostPanel from './TastingCost';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
@@ -81,7 +82,7 @@ SteadyList.propTypes = { children: PropTypes.node };
 /**
  * The host's side of a running tasting: who has scored what (never what they
  * scored), the reveal, the key, a late bottle, the people, with a phone and
- * without, closing, and deleting it. `paper` is what is typed in for the
+ * without, what it cost, closing, and deleting it. `paper` is what is typed in for the
  * tasters on paper (hooks/usePaperEntries).
  *
  * What a reveal would lock somebody out of is said before it, on the list and
@@ -114,6 +115,10 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
     const unfinished = (taster) => Boolean(taster.paper && paper && paper.unfinished(taster.id, glass.letter));
     return joined.filter((taster) => !scored.has(String(taster.id)) || unfinished(taster)).map((taster) => nameOf.get(String(taster.id)));
   };
+
+  // What is left to do once the results are out; before that it waits below the people it is about.
+  const costFirst = tasting.status === 'revealed' || tasting.status === 'closed';
+  const cost = tasting.can.cost && tasting.cost ? <CostPanel tasting={tasting} act={act} lookAgain={lookAgain} /> : null;
 
   const next = hidden[0];
   const nextFlight = hidden.length ? Math.min(...hidden.map((g) => g.flight)) : null;
@@ -158,6 +163,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 
   return (
     <section className="tasting-host">
+      {costFirst && cost}
       {tasting.can.reveal && (
         <div className="tasting-card">
           <h2>{t('tastings.reveal.title', 'Reveal')}</h2>
@@ -204,6 +210,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
         <h2>{t('tastings.people.title', 'People')}</h2>
         <PeoplePanel tasting={tasting} act={act} lookAgain={lookAgain} />
       </div>
+      {!costFirst && cost}
 
       {tasting.can.close && (
         <div className="tasting-card">

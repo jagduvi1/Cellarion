@@ -590,8 +590,9 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect(after.flight).toHaveLength(before.flight.length + 1);
       const named = (view) => view.flight.map((row) => row.broughtBy).filter(Boolean);
       expect(named(after)).toEqual(named(before));
-      // That Ben is at the table is all the answer says of him.
-      const { tasters, ...rest } = { ...after, join: null };
+      // That Ben is at the table, and shares its cost as he did before, is all the answer says of him.
+      const { tasters, cost, ...rest } = { ...after, join: null };
+      expect(cost).toEqual(before.cost);
       const ben = tasters.find((t) => t.name === 'Ben').id;
       expect(JSON.stringify(rest)).not.toMatch(new RegExp(`Ben|${ben}`));
     });

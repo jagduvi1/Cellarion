@@ -108,6 +108,8 @@ const LIMITS = Object.freeze({
   labelText: 200,
   // Grape varieties one guess may name: enough for a blend, too few to list them all.
   guessGrapes: 3,
+  // What an evening may have cost, in whatever currency.
+  cost: 9999999,
 });
 
 // A guest is a person without an account: only a display name and their

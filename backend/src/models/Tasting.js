@@ -108,6 +108,15 @@ const headToHeadSchema = new mongoose.Schema({
   clear: { type: Boolean, default: false },
 }, { _id: false });
 
+// The host's note of what the evening cost, for the people who share it to pay
+// each other (services/tastingCost). No money moves through here.
+const costSchema = new mongoose.Schema({
+  // One figure the host typed, in the tasting's currency. Null: nothing is shared.
+  total: { type: Number, min: 0, max: LIMITS.cost, default: null },
+  // The shares of people whose rows were deleted once the results were out: a count that names nobody.
+  gone: { type: Number, min: 0, default: 0 },
+}, { _id: false });
+
 const wineSchema = new mongoose.Schema({
   flight: { type: Number, min: 1, max: LIMITS.flights, default: 1 },
   letter: { type: String, maxlength: 3, default: null },
@@ -173,6 +182,13 @@ const tasterSchema = new mongoose.Schema({
   // "Save your notes to your cellar?" is asked once; this is when it was answered.
   notesAnsweredAt: { type: Date, default: null },
   notesSaved: { type: Boolean, default: false },
+  // The shares of the evening's cost this person carries: 0 = the host took
+  // them out, 1 = the host put them in, null = as it goes by itself, in when
+  // they had their seat before the results were out (services/tastingCost.inSplit).
+  // A number, so that "pays for two" is a wider range and not a second field.
+  costParts: { type: Number, min: 0, default: null },
+  // The host ticked this person's share as paid.
+  costPaid: { type: Boolean, default: false },
 });
 
 const entrySchema = new mongoose.Schema({
@@ -226,6 +242,8 @@ const tastingSchema = new mongoose.Schema({
   // is a taster row in the state 'joined', and there can be more of them than
   // this by the host's own hand (services/tastingSeats).
   seats: { type: Number, min: 1, max: LIMITS.tasters, default: null },
+  // Never set to null as a whole: its fields are written by path.
+  cost: { type: costSchema, default: () => ({}) },
   status: { type: String, enum: STATUSES, default: 'planned' },
   // Counts every change another taster's screen has to show; a poll that
   // sends the number it holds gets the tasting back only when it moved.

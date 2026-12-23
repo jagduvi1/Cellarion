@@ -46,6 +46,10 @@
  * does, the host and themselves, with their own place in the line. Who waits is
  * for the host alone to see; somebody seated is not told that anybody does. The
  * key and the card are for somebody seated.
+ *
+ * `cost` is what the evening cost, as services/tastingCost lets this person read
+ * it: a total is a sum of prices, so nobody but the host is told that there is
+ * one while a wine is hidden.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -61,6 +65,7 @@ const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const { seatedIn, waitingIn, placeOf, offerIn } = require('./tastingSeats');
+const { costFor } = require('./tastingCost');
 const { REFUSE, asMember, meIn, loadFor, displayNames, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -416,6 +421,8 @@ function buildView(tasting, me, ctx) {
       start: isHost && tasting.status === 'planned',
       reveal: isHost && tasting.status === 'running',
       close: isHost && !closed,
+      // Note what it cost and who has paid, also once it is closed.
+      cost: isHost,
       delete: isHost,
       score: joined && tasting.status === 'running',
       respond: me.state === 'invited',
@@ -446,6 +453,7 @@ function buildView(tasting, me, ctx) {
     leaderboard,
     stats: glasses && nothingHidden ? tastingStats(tasting, me._id) : null,
     card,
+    cost: costFor(tasting, me),
     // Open as long as it lets people in: not once every wine is revealed.
     join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,
     prompts: {

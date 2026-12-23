@@ -147,15 +147,16 @@ function fitKeyHolder(settings, current = {}) {
 /**
  * Prices that are shown are in some currency: a price is stored in the
  * tasting's, and without one the tasters read a bare number and nothing can be
- * compared. Where the settings would leave a tasting that shows its prices
- * without one it takes the host's own (User.preferences.currency).
+ * compared. So is what the evening cost (services/tastingCost). Where the
+ * settings would leave a tasting that has either without one it takes the
+ * host's own (User.preferences.currency).
  * → { currency } | {}
  */
 async function fitCurrency(settings, userId, current = {}) {
   if (settings.showPrices === undefined && settings.currency === undefined) return {};
-  const shows = settings.showPrices ?? current.showPrices;
+  const needsOne = (settings.showPrices ?? current.showPrices) || current.cost?.total;
   const has = settings.currency === undefined ? current.currency : settings.currency;
-  if (!shows || has) return {};
+  if (!needsOne || has) return {};
   const User = require('../models/User');
   const user = await User.findById(userId).select('preferences.currency').lean();
   return { currency: user?.preferences?.currency || 'USD' };
@@ -467,8 +468,8 @@ function readShownSeated(raw) {
  * their screen was behind or what they said has only now got through, it is
  * refused and nothing is changed.
  *
- * A tasting that shows its prices and has no currency gets the host's own
- * (fitCurrency). The first currency a tasting gets is also that of the prices
+ * A tasting that shows its prices, or has a cost, and has no currency gets the
+ * host's own (fitCurrency). The first currency a tasting gets is also that of the prices
  * said before it had one. REST PATCH /api/tastings/:id and MCP update_tasting.
  * → { tasting, changed } | { error }: `changed` names the settings that differ
  * from before, the ones that came along with those sent among them; `seated` is
@@ -532,6 +533,8 @@ async function updateTasting({ req, via }, id, body = {}, { shown } = {}) {
   // And so are showing the prices and the currency they are in.
   if (settings.showPrices && settings.currency === undefined) guard.currency = tasting.currency || null;
   if (settings.currency === null && settings.showPrices === undefined) guard.showPrices = tasting.showPrices ? true : { $ne: true };
+  // The same for a cost that is noted while its currency is cleared.
+  if (settings.currency === null) guard['cost.total'] = tasting.cost?.total ?? null;
   Object.assign(settings, await fitCurrency(settings, req.user.id, tasting));
   if (!Object.keys(settings).length) return invalid('Nothing to change');
   const firstCurrency = settings.currency && !tasting.currency;

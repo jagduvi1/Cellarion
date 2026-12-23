@@ -17,7 +17,10 @@
  * the helper, who holds the key of a double-blind tasting, it goes on as a
  * blind one, whose host holds it. The figures frozen on a
  * closed tasting are the group's, not a person's, and stay as they are; one
- * whose close was cut short before that gets them first.
+ * whose close was cut short before that gets them first. The same goes for the
+ * share of the cost somebody carried in another host's tasting: it stays as a
+ * count (services/tastingCost). What an erased host had noted of the cost, and
+ * of who had paid them, is theirs and goes: whoever gets the tasting starts anew.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -31,6 +34,7 @@ const { buildView } = require('./tastingView');
 const { freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
 const { fillSeats } = require('./tastingSeats');
+const { sharesStay, COST_FORGOTTEN } = require('./tastingCost');
 const { notifyDropout } = require('./tastingNotify');
 
 const sameId = (a, b) => String(a) === String(b);
@@ -73,7 +77,7 @@ async function passOnOrDelete(tastingId, uid) {
     const handed = await Tasting.updateOne(
       { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
       {
-        $set: { ...$set, host: heir.user, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $set: { ...$set, ...COST_FORGOTTEN, host: heir.user, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
         $inc: { version: 1 },
       },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
@@ -110,7 +114,8 @@ async function eraseMemberFromTastings(userId) {
   const theirsIn = await Tasting.find({ 'tasters.user': uid }).select('_id').lean();
   for (const { _id } of theirsIn) {
     // As it was when the row went, which says whether that held a seat.
-    const before = await Tasting.findOneAndUpdate({ _id, 'tasters.user': uid }, withoutTasters({ $eq: ['$$row.user', uid] })).lean();
+    const them = { $eq: ['$$row.user', uid] };
+    const before = await Tasting.findOneAndUpdate({ _id, 'tasters.user': uid }, [...sharesStay(them), ...withoutTasters(them)]).lean();
     counts.left++;
     const seat = before && before.tasters.find((t) => t.user && sameId(t.user, uid) && t.state === 'joined');
     if (!seat) continue;
@@ -235,6 +240,13 @@ function tastingExportRow(tasting, userId) {
     })),
     // Where each taster brings a bottle: the member's own, with its letter.
     ...(view.bring ? { myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })) } : {}),
+    // What the evening cost and the member's own share of it, where their screen says so; of who else shares it or has paid, nothing.
+    cost: view.cost && view.cost.total !== null
+      ? {
+          total: view.cost.total, currency: view.currency, people: view.cost.heads, share: view.cost.share,
+          inSplit: view.cost.mine.inSplit, paid: view.cost.mine.paid,
+        }
+      : null,
     startedAt: view.startedAt,
     revealedAt: view.revealedAt,
     closedAt: view.closedAt,

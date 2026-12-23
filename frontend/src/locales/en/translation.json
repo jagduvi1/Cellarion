@@ -7448,6 +7448,17 @@
       "title": "Close the tasting",
       "yes": "Close it"
     },
+    "cost": {
+      "direct": "You pay each other directly. No money moves through Cellarion.",
+      "fromWines": "Use the wines' prices: {{amount}}",
+      "gone": "No longer in the tasting: {{n}}",
+      "help": "Split evenly between the people ticked. Each sees their own share once every wine is revealed. Only you see who has paid.",
+      "mine": "Your share: {{amount}}",
+      "paid": "Paid",
+      "split_one": "{{total}} for {{count}} person",
+      "split_other": "{{total}} between {{count}} people, {{share}} each",
+      "title": "Cost of the evening"
+    },
     "facts": {
       "remove": "Remove {{name}}",
       "type": "Type to search"

@@ -19,6 +19,7 @@ jest.mock('../services/tastingSeats', () => ({ seatTaster: jest.fn() }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingBringOps', () => ({ bringWines: jest.fn(), takeWineBack: jest.fn(), setMyWineAnswer: jest.fn() }));
+jest.mock('../services/tastingCostOps', () => ({ setCost: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 
 const { logAction, replay } = require('./actionLedger');
@@ -29,6 +30,7 @@ const { seatTaster } = require('../services/tastingSeats');
 const entries = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const bringing = require('../services/tastingBringOps');
+const { setCost } = require('../services/tastingCostOps');
 const views = require('../services/tastingView');
 const featureFlags = require('../config/featureFlags');
 require('./tools/tastings');
@@ -85,6 +87,8 @@ const DID = [
     ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['seats'], seated: 2 });
     seatTaster.mockResolvedValueOnce(tasting).mockResolvedValueOnce({ ...tasting, already: true });
   }, 'Tasting "Friday flight": settings changed (seats), 3 seat(s) given from the waiting list'],
+  ['update_tasting', { cost: { total: 91, people: [{ taster_id: OLGA, paid: true }], drop_left_shares: true } }, () => setCost.mockResolvedValue({ ...tasting, changed: ['total', 'split', 'paid', 'gone'] }),
+    'Tasting "Friday flight": cost of the evening changed (the total, who shares it, who has paid, shares of people who left)'],
   ['update_tasting', { delete: true, confirm: true }, () => ops.deleteTasting.mockResolvedValue({ deleted: true }), 'Tasting: deleted'],
   ['score_wine', { letter: 'c', score: 91, note: 'tar and roses' }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: 91, scale: '100', note: 'tar and roses' }, saved: ['score', 'note'], cleared: [] }),
     'Tasting: wine C, score and note saved'],
@@ -148,6 +152,8 @@ test('a call that was refused leaves nothing, and neither does an answer that ha
   await call('update_tasting', { seat_taster_ids: [OLGA], confirm: true });
   people.respondToInvitation.mockResolvedValue({ ...tasting, waiting: true, already: true });
   await call('respond_to_tasting', { action: 'accept' });
+  setCost.mockResolvedValue({ ...tasting, changed: [] });
+  await call('update_tasting', { cost: { people: [{ taster_id: OLGA, paid: true }] } });
   expect(read()).toEqual([]);
 });
 
