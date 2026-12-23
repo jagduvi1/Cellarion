@@ -237,7 +237,7 @@
       "addon_rules_required": "Acceptez d'abord les règles des modules complémentaires.",
       "addon_name_invalid": "Donnez au module complémentaire un nom de {{min}} à {{max}} caractères.",
       "addon_name_reserved": "Ni le nom du module complémentaire, ni celui de la personne ou de la société qui le gère ne peuvent contenir « Cellarion ».",
-      "addon_name_characters": "Le nom du module complémentaire, ou celui de la personne ou de la société qui le gère, contient un caractère invisible (certains emojis en ont un) ou mélange deux alphabets. N'utilisez qu'un seul alphabet.",
+      "addon_name_characters": "Le nom du module complémentaire, ou celui de la personne ou de la société qui le gère, contient un emoji ou un caractère invisible, ou mélange deux alphabets. Utilisez les lettres d'un seul alphabet.",
       "addon_name_taken": "Un autre module complémentaire porte déjà ce nom, ou un nom d'apparence identique.",
       "addon_field_invalid": "Un champ est vide, trop court, trop long, ou contient un caractère invisible (certains emojis en ont un) : {{field}}",
       "addon_https_required": "Le site web et la politique de confidentialité doivent être des adresses qui commencent par https://",
