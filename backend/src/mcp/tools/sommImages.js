@@ -436,8 +436,10 @@ registerTool({
       labelResult = set.error
         ? { label_not_set: `${set.error.body.error} The decision stands; try the close-up again with set_photo_label.` }
         : { label: { box: set.label.box } };
-    } else if (publishes) {
-      await closeUpSeen(args.image_id);
+    } else if (publishes && state === 'pending') {
+      // On a photo already published the close-up is everyone's to change, so a
+      // change there waits for the "label_crop" list.
+      await closeUpSeen({ req: ctx.req, via: 'mcp' }, args.image_id);
     }
 
     const image = result.image;

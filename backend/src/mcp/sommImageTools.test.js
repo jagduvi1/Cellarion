@@ -333,7 +333,8 @@ describe('review_image', () => {
     test('left out, the close-up stays and counts as looked at; a private photo\'s does not', async () => {
       expect(parse(await review({ decision: 'public' })).data).not.toHaveProperty('label');
       expect(setPhotoLabel).not.toHaveBeenCalled();
-      expect(closeUpSeen).toHaveBeenCalledWith(oid('1'));
+      expect(closeUpSeen).toHaveBeenCalledTimes(1);
+      expect(closeUpSeen).toHaveBeenCalledWith({ req: SOMM_CTX.req, via: 'mcp' }, oid('1'));
       closeUpSeen.mockClear();
       await review({ decision: 'private' });
       expect(closeUpSeen).not.toHaveBeenCalled();
@@ -365,6 +366,18 @@ describe('review_image', () => {
       const res = await tool('review_image').handler({ image_id: oid('1'), decision: 'public' }, SOMM_CTX);
       expect(ops.dismissImageReport).toHaveBeenCalled();
       expect(parse(res).data).toMatchObject({ was: 'reported', uploader_notified: false });
+    });
+
+    test('a waiting close-up change stays for the label_crop list, whichever way it is published', async () => {
+      reportedPhoto();
+      ops.dismissImageReport.mockResolvedValue(approved());
+      ops.setOfficialImage.mockResolvedValue(approved({ replacedImage: null }));
+      for (const decision of ['public', 'public_main']) {
+        const res = await tool('review_image').handler({ image_id: oid('1'), decision }, SOMM_CTX);
+        expect(parse(res).data).toMatchObject({ decision, was: 'reported' });
+      }
+      expect(closeUpSeen).not.toHaveBeenCalled();
+      expect(BottleImage.updateOne).not.toHaveBeenCalled();
     });
 
     test('"private" takes it out of the gallery and answers the report', async () => {

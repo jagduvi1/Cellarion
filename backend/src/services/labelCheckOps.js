@@ -16,6 +16,10 @@ const LABEL_REASON = 'label-crop';
 const PUBLISHED = { kind: { $ne: 'label-scan' }, status: 'approved', visibility: 'public', processedUrl: { $type: 'string' } };
 // Open reports are few; a flood of them must not turn into an endless $in.
 const REPORTED_MAX = 500;
+// On some rows reportedAt was stamped a moment after the createdAt of the
+// report that set it. No answered report can be this close to a newer
+// reportedAt: a curator's answer and another member's report lie between them.
+const REPORTED_AT_SLACK_MS = 1000;
 
 const fail = (code, message) => ({ ok: false, code, message });
 
@@ -26,7 +30,7 @@ const fail = (code, message) => ({ ok: false, code, message });
  */
 function reportedForLabelOnly(img) {
   if (!img || !img.reportedAt) return false;
-  const since = new Date(img.reportedAt).getTime();
+  const since = new Date(img.reportedAt).getTime() - REPORTED_AT_SLACK_MS;
   const open = (img.reports || []).filter((r) => new Date(r.createdAt).getTime() >= since);
   return open.length > 0 && open.every((r) => r.reason === LABEL_REASON);
 }
@@ -101,12 +105,23 @@ async function checkPhotoLabel({ req, user = req.user, via }, imageId, { decisio
 }
 
 /**
- * A curator published a photo (MCP review_image) with its close-up drawn on it
- * and left the close-up as it was: a change the uploader made before that needs
- * no second look on the list.
+ * A curator published a PENDING photo (MCP review_image) with its close-up
+ * drawn on it and left the close-up as it was: the uploader's change to it needs
+ * no second look on the list. Not for a photo that was already public: any
+ * member may have moved its close-up after the curator listed it. Records the
+ * same activity row as "keep" when a change was waiting. Returns nothing.
  */
-async function closeUpSeen(imageId) {
-  await BottleImage.updateOne({ _id: imageId, 'labelChange.at': { $type: 'date' } }, { $set: { labelChange: null } });
+async function closeUpSeen({ req, via }, imageId) {
+  // The row as it was, or null when no change was waiting.
+  const image = await BottleImage.findOneAndUpdate(
+    { _id: imageId, 'labelChange.at': { $type: 'date' } },
+    { $set: { labelChange: null } },
+    { returnDocument: 'before', projection: { label: 1 } }
+  ).lean();
+  if (!image) return;
+  logAudit(req, 'image.labelCheck', { type: 'image', id: image._id }, {
+    via, decision: 'keep', changed: true, reported: false, whole: !(image.label && image.label.box), atPhotoReview: true,
+  });
 }
 
 module.exports = { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly, closeUpSeen };
