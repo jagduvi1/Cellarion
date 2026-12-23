@@ -23,12 +23,13 @@ const { isValidId, parseAndValidateVintage, scalarOf } = require('../utils/valid
 const { stripHtml } = require('../utils/sanitize');
 const { findVisibleWine } = require('./wineVisibility');
 const { logAudit } = require('./audit');
-const { tallyWines } = require('./tastingTally');
+const { tallyFor } = require('./tastingTally');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
+const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, LIMITS, letterAt,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, letterAt,
 } = require('../config/tastings');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
 
@@ -38,7 +39,7 @@ const sameId = (a, b) => String(a) === String(b);
 // ── Settings ────────────────────────────────────────────────────────────────
 
 const TEXT_FIELDS = [['place', LIMITS.place], ['theme', LIMITS.theme]];
-const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['scale', SCALES], ['revealStep', REVEAL_STEPS]];
+const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['method', METHODS], ['scale', SCALES], ['revealStep', REVEAL_STEPS]];
 
 /** The settings a body names, checked. → { settings } | { error }. */
 function parseSettings(body = {}, { creating = false } = {}) {
@@ -318,6 +319,8 @@ async function createTasting({ req, via }, body = {}) {
   if (key.error) return key;
   const guessing = fitGuessFields(parsed.settings);
   if (guessing.error) return guessing;
+  const step = fitRevealStep(parsed.settings);
+  if (step.error) return step;
 
   // Two caps with two ways out: closing one helps against the first, only
   // deleting one against the second.
@@ -355,11 +358,12 @@ const withGuessFields = (fields) => (fields.length
 
 /**
  * Change a tasting's settings. The name, date, place, theme and reveal step
- * can change until it is closed; the mode, the key holder, the scales and
- * what is guessed only before it starts, since they decide what the tasters
- * were told and how they scored. Where the price is guessed the currency is
- * one of those: a price is judged in it, so another one would judge the
- * guesses anew. REST PATCH /api/tastings/:id and MCP update_tasting.
+ * can change until it is closed; the mode, the key holder, whether the wines
+ * are scored or ranked, the scales and what is guessed only before it starts,
+ * since they decide what the tasters were told and how they judged. Where the
+ * price is guessed the currency is one of those: a price is judged in it, so
+ * another one would judge the guesses anew. REST PATCH /api/tastings/:id and
+ * MCP update_tasting.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -371,6 +375,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   const { settings } = parsed;
   const storedGuessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
   const structural = ['mode', 'keyHolder', 'scale', 'ownScale'].filter((k) => settings[k] !== undefined && settings[k] !== tasting[k]);
+  if (settings.method !== undefined && isRanked(settings) !== isRanked(tasting)) structural.push('method');
   // What is guessed, and for how many points, is part of the rules too.
   if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify(storedGuessFields)) {
     structural.push('guessFields');
@@ -399,6 +404,12 @@ async function updateTasting({ req, via }, id, body = {}) {
     Object.assign(settings, guessing);
     Object.assign(guard, { mode: tasting.mode }, withGuessFields(storedGuessFields));
   }
+  // The method and the reveal step are such a pair.
+  const step = fitRevealStep(settings, tasting);
+  if (step.error) return step;
+  if (settings.method !== undefined) guard.revealStep = tasting.revealStep;
+  if (settings.revealStep !== undefined) guard.method = tasting.method ?? null;
+  Object.assign(settings, step);
   if (!Object.keys(settings).length) return invalid('Nothing to change');
 
   const updated = await Tasting.findOneAndUpdate(
@@ -415,8 +426,9 @@ async function updateTasting({ req, via }, id, body = {}) {
  * Add wines to the flight (see resolveWineInputs for what a wine may be).
  * Before the start they go to the end of the flight order; in a running
  * tasting each also gets the next letter and bag number that were never
- * dealt, for the bottle that turns up late. REST POST /api/tastings/:id/wines
- * and MCP update_tasting. → { tasting, added, skipped } | { error }
+ * dealt, for the bottle that turns up late; where the wines are ranked, a
+ * flight that is revealed takes none. REST POST /api/tastings/:id/wines and
+ * MCP update_tasting. → { tasting, added, skipped } | { error }
  */
 async function addWines({ req, via }, id, inputs) {
   const loaded = await loadForHost(req.user.id, id);
@@ -443,6 +455,11 @@ async function addWines({ req, via }, id, inputs) {
     // it, and this one is told to look again.
     filter.lettersDealt = tasting.lettersDealt ?? null;
     update.$set = { lettersDealt: dealt + wines.length };
+    if (isRanked(tasting)) {
+      const open = openFlights(tasting, wines.map((w) => w.flight));
+      if (open.error) return open;
+      Object.assign(filter.wines, open.filter);
+    }
   }
   const updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
   if (!updated) return REFUSE.changed();
@@ -630,7 +647,7 @@ function winesToReveal(tasting, what = {}) {
   const inLetterOrder = (list) => list.slice()
     .sort((a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter));
   if (what.all === true) return { wines: hidden };
-  if (what.next === true) return { wines: inLetterOrder(hidden).slice(0, 1) };
+  if (what.next === true) return { wines: isRanked(tasting) ? nextFlight(hidden) : inLetterOrder(hidden).slice(0, 1) };
   // A flight sent as null names no flight (parseFlight would read it as the first).
   if (what.flight !== undefined && what.flight !== null) {
     const flight = parseFlight(what.flight);
@@ -654,6 +671,8 @@ function winesToReveal(tasting, what = {}) {
  * Reveal wines: their names and what the group thought of them. From then
  * on their scores cannot change. `what` is { letters: [...] }, { next: true }
  * (the next hidden glass in letter order), { flight: n } or { all: true }.
+ * Where the wines are ranked a reveal goes by whole flights: "next" is the
+ * next flight, and letters that leave out a hidden wine of one are refused.
  * When the last wine is revealed the tasting is "revealed".
  * REST POST /api/tastings/:id/reveal and MCP reveal_tasting.
  * → { tasting, revealed: [letters], complete } | { error }
@@ -666,10 +685,12 @@ async function revealWines({ req, via }, id, what) {
   const target = winesToReveal(tasting, what);
   if (target.error) return target;
   if (!target.wines.length) return { tasting, revealed: [], complete: false };
+  const whole = isRanked(tasting) ? wholeFlights(tasting, target.wines) : null;
+  if (whole && whole.error) return whole;
 
   const now = new Date();
   let updated = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, status: 'running' },
+    { _id: tasting._id, status: 'running', ...(whole ? { wines: whole.filter } : {}) },
     { $set: { 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
     { new: true, arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
   ).lean();
@@ -683,7 +704,7 @@ async function revealWines({ req, via }, id, what) {
 
 /** The $set and arrayFilters that write each wine's frozen figures. */
 function resultWrites(tasting) {
-  const tally = tallyWines(tasting.wines.map((w) => ({ ...w, result: null })), tasting.entries, tasting.scale);
+  const tally = tallyFor(tasting, tasting.wines.map((w) => ({ ...w, result: null })));
   const $set = {};
   const arrayFilters = [];
   tasting.wines.forEach((wine, i) => {

@@ -10,6 +10,10 @@ export const KEY_HOLDERS_BY_MODE = {
   double_blind: ['helper', 'split'],
 };
 export const SCALES = ['100', '20', '5'];
+// How the wines are judged: each taster scores them, or puts the wines of a
+// flight in order, best first.
+export const METHODS = ['score', 'rank'];
+export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
 export const LIMITS = { wines: 40, flights: 10, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
 
@@ -64,6 +68,13 @@ export function keyHolderText(t, keyHolder) {
       };
 }
 
+export function methodText(t, method) {
+  return method === 'rank' ? t('tastings.method.rank', 'Ranking') : t('tastings.method.score', 'Scores');
+}
+
+/** "2 of 6": where a wine stands in its flight. */
+export const placeText = (t, n, total) => t('tastings.table.place', { n, total, defaultValue: '{{n}} of {{total}}' });
+
 /**
  * What every taster is told before they write: a score and a note are read
  * by the whole table once the host reveals the wine. Said where a taster
@@ -71,6 +82,9 @@ export function keyHolderText(t, keyHolder) {
  * card, and by the note at the table.
  */
 export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'Your score and note for a wine are shown to everyone in the tasting when the host reveals it.');
+
+/** The same where the wines are ranked, with what a ranking is: in the lobby, and by the note at the table. */
+export const rankedAtRevealText = (t) => t('tastings.rank.shownAtReveal', 'You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.');
 
 export function guessFieldText(t, field) {
   switch (field) {

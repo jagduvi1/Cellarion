@@ -7,7 +7,7 @@ import WinePicker from '../WinePicker';
 import { useAuth } from '../../contexts/AuthContext';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
-import { LIMITS, guessFieldText, wineLine } from '../../config/tastings';
+import { LIMITS, guessFieldText, isRanked, wineLine } from '../../config/tastings';
 
 const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
 
@@ -154,6 +154,10 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const planned = tasting.can.arrange;
   const canRemove = tasting.can.addWines && !(tasting.status === 'running' && tasting.keyHolder !== 'host');
   const lastFlight = rows.length ? Math.max(...rows.map((r) => r.flight)) : 1;
+  // Where the wines are ranked, a flight that is revealed takes no late
+  // bottle: it goes to the last flight with a wine still hidden.
+  const openFlights = rows.filter((r) => !r.revealed).map((r) => r.flight);
+  const joins = isRanked(tasting) && openFlights.length ? Math.max(...openFlights) : lastFlight;
   const flightChoices = Array.from({ length: Math.min(LIMITS.flights, lastFlight + 1) }, (_, i) => i + 1);
   const full = rows.length >= LIMITS.wines;
   // "Which wine of the line-up" has no answer to set: the wine is the answer.
@@ -181,7 +185,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const add = async (wine, { afterTheOneOnItsWay = false } = {}) => {
     setNotice('');
     if (afterTheOneOnItsWay) while (onItsWay.current) await onItsWay.current;
-    const body = await change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: lastFlight }]));
+    const body = await change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: joins }]));
     if (!body) return;
     if (body.skipped && body.skipped.length) {
       setNotice(body.skipped[0].reason === 'already_in_flight'

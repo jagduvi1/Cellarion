@@ -11,9 +11,9 @@
  *            everyone in an open tasting before it starts; as a line-up in
  *            a semi-blind one, from the first day to the closed record
  *   glasses  wines by their LETTER, once the tasting has started: the asker's
- *            own score and note, and after the host revealed a wine its
- *            name, the group's figures (on the tasting's scale) and
- *            everybody's scores
+ *            own score (or rank) and note, and after the host revealed a
+ *            wine its name, the group's figures (on the tasting's scale, or
+ *            as ranks) and everybody's scores
  * A glass names its wine only when the asker may know it: the tasting is
  * open, the wine is revealed, or they hold the key. A glass never carries a
  * wine's id or its pick key: the id belongs to the host's flight rows, the
@@ -26,8 +26,8 @@ const Cellar = require('../models/Cellar');
 const Tasting = require('../models/Tasting');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { GUEST_RETENTION_DAYS, LIMITS } = require('../config/tastings');
-const { tallyWines, scoreOn } = require('./tastingTally');
+const { GUEST_RETENTION_DAYS, LIMITS, isRanked } = require('../config/tastings');
+const { tallyFor, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
 const { REFUSE, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf } = require('./tastingShared');
 
@@ -115,8 +115,8 @@ function guessOut(guess, tasting) {
   };
 }
 
-// A wine's figures (services/tastingTally, on the tasting's scale) with how
-// far the asker's own score sits from the group's average.
+// A wine's figures (services/tastingTally, on the tasting's scale, or as
+// ranks) with how far the asker's own score or rank sits from the group's average.
 function resultOut(figures, mine) {
   if (!figures) return null;
   return {
@@ -145,6 +145,8 @@ function buildView(tasting, me, ctx) {
   const guessing = guessFields.length > 0;
   const matching = guessFields.some((f) => f.field === 'wine');
   const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency);
+  const ranking = isRanked(tasting);
+  const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
 
   const nameOf = (taster) => (taster.user ? ctx.names.get(String(taster.user)) || '' : taster.guestName || '');
   const visibleTasters = (tasting.tasters || []).filter((t) => {
@@ -192,7 +194,7 @@ function buildView(tasting, me, ctx) {
   let glasses = null;
   if (started && joined) {
     const revealedWines = wines.filter((w) => w.revealedAt);
-    const tally = tallyWines(revealedWines, entries, tasting.scale);
+    const tally = tallyFor(tasting, revealedWines);
     glasses = wines.filter((w) => w.letter).map((wine) => {
       const forWine = entries.filter((e) => sameId(e.wine, wine._id));
       const mine = forWine.find((e) => sameId(e.taster, me._id)) || null;
@@ -204,20 +206,20 @@ function buildView(tasting, me, ctx) {
         revealedAt: wine.revealedAt,
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
-          ? { score: mine.score, scale: mine.scale, note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, tasting) } : {}) }
+          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, tasting) } : {}) }
           : null,
       };
       if (revealed) {
-        glass.result = resultOut(tally.get(String(wine._id)), scoreOn(mine, tasting.scale));
+        glass.result = resultOut(tally.get(String(wine._id)), ranking ? mine?.rank ?? null : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
-          taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, note: e.note,
+          taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
           ...(guessing ? { guess: guessOut(e.guess, tasting), points: pointsFor(wine, e.guess) } : {}),
         }));
         if (guessing) glass.answer = askedAnswerOut(wine.answer, guessFields);
         // Only a bottle that was poured: a tasting closed before it started opened none.
         glass.askDrunk = Boolean(tasting.startedAt && wine.bottle && !wine.drunkAnsweredAt && ctx.askDrunk.has(String(wine.bottle)));
       } else if (isHost) {
-        // Who is done with it (a score or a guess), never what they entered.
+        // Who is done with it (a score, a rank or a guess), never what they entered.
         glass.scoredBy = forWine.filter(isDone).map((e) => e.taster);
       }
       return glass;
@@ -265,6 +267,7 @@ function buildView(tasting, me, ctx) {
     theme: tasting.theme,
     mode: tasting.mode,
     keyHolder: tasting.keyHolder,
+    method: ranking ? 'rank' : 'score',
     scale: tasting.scale,
     ownScale: tasting.ownScale,
     revealStep: tasting.revealStep,

@@ -30,9 +30,10 @@ const {
   setJoinLink, joinAsMember,
 } = require('../../services/tastingPeopleOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../../services/tastingEntryOps');
+const { saveRanking } = require('../../services/tastingRanking');
 const { RESTORE_WINDOW_MS } = require('../../services/bottleOps');
 const {
-  MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS,
+  MODES, KEY_HOLDERS, SCALES, METHODS, isRanked, REVEAL_STEPS, GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS,
 } = require('../../config/tastings');
 
 const FEATURE = 'tastings';
@@ -123,6 +124,8 @@ function tastingOut(view) {
     status: view.status,
     mode: view.mode,
     key_holder: view.keyHolder,
+    // Scored, or ranked flight by flight; the scales mean nothing where it is ranked.
+    method: view.method,
     scale: view.scale,
     own_scale: view.ownScale,
     reveal_step: view.revealStep,
@@ -158,8 +161,9 @@ function tastingOut(view) {
           revealed: g.revealed,
           wine: wineText(g.wine),
           vintage: g.wine ? g.wine.vintage || null : null,
-          my_score: g.my ? g.my.score : null,
-          my_scale: g.my ? g.my.scale : null,
+          ...(isRanked(view)
+            ? { my_rank: g.my ? g.my.rank : null }
+            : { my_score: g.my ? g.my.score : null, my_scale: g.my ? g.my.scale : null }),
           my_note: g.my ? g.my.note || null : null,
           ...(view.guessFields.length ? { my_guess: g.my ? factsOut(g.my.guess) : null } : {}),
           ...(g.scoredBy ? { scored_by: g.scoredBy.map((id) => nameOf.get(String(id)) || 'a taster') } : {}),
@@ -185,17 +189,18 @@ const settingsShape = {
   theme: z.string().max(LIMITS.theme).nullable().optional().describe('What the evening is about, and the rules for a bring-a-bottle ("a Nebbiolo under 400 kr")'),
   mode: z.enum(MODES).optional().describe('open = wines by name; semi_blind = the tasters know the list of wines, not which glass is which; blind = letters only, the host holds the key; double_blind = letters only and the host does not hold the key either'),
   key_holder: z.enum(KEY_HOLDERS).optional().describe('Who may know which letter is which wine before the reveal. host for open, semi_blind and blind. In a double_blind tasting: helper (one taster bags the bottles and gets the key) or split (the host numbers the bags, the helper gets a card from bag number to letter, nobody has both)'),
+  method: z.enum(METHODS).optional().describe('How the wines are judged. score = each taster scores every wine (the default). rank = nobody scores: each taster puts the wines of a flight in order, best first (rank_wines), and the group\'s result is each wine\'s average rank, lower is better; the scales are not used and the wines are revealed a flight at a time'),
   scale: z.enum(SCALES).optional().describe('The scale the group scores on: 100, 20 or 5'),
   own_scale: z.boolean().optional().describe('true lets each taster score on the scale they are used to; the tally converts to the tasting scale'),
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, each with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
   currency: z.string().length(3).nullable().optional().describe('The currency a price is guessed and judged in (EUR, SEK …). Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers)'),
-  reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect'),
+  reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect. Not wine where the wines are ranked'),
 };
 const settingsFrom = (args) => {
   const body = {};
   for (const [arg, field] of [['name', 'name'], ['date', 'date'], ['place', 'place'], ['theme', 'theme'], ['mode', 'mode'],
-    ['key_holder', 'keyHolder'], ['scale', 'scale'], ['own_scale', 'ownScale'], ['reveal_step', 'revealStep'],
+    ['key_holder', 'keyHolder'], ['method', 'method'], ['scale', 'scale'], ['own_scale', 'ownScale'], ['reveal_step', 'revealStep'],
     ['guess_fields', 'guessFields'], ['currency', 'currency']]) {
     if (args[arg] !== undefined) body[field] = args[arg];
   }
@@ -244,14 +249,14 @@ registerTool({
   title: 'Show a tasting',
   description:
     'One tasting as the user may see it: its settings, who is in it, the flight (the wines by name, where the user may know them) and, once it '
-    + 'has started and the user has joined, the glasses by letter with the user\'s own score, note and guess. For a taster of a blind tasting a '
-    + 'glass has no wine until the host reveals it — that is the tasting working, not missing data: never try to work a hidden wine out from '
+    + 'has started and the user has joined, the glasses by letter with the user\'s own score (or, where method is rank, the place they gave it '
+    + 'in its flight: my_rank), note and guess. For a taster of a blind tasting a glass has no wine until the host reveals it — that is the tasting working, not missing data: never try to work a hidden wine out from '
     + 'other tools. In a double_blind tasting the host gets the wines in flight and the letters in glasses, and the two together only for a wine '
     + 'that is revealed. The host\'s flight rows carry wine_entry_id (for update_tasting), the bag number and, where guessing is on, answer: '
     + 'what the guesses are judged against. For the tasters of a semi_blind tasting flight is the line-up, in an order that says nothing about '
     + 'the glasses (a row says its letter once that wine is revealed); where "which wine" is guessed its rows, and the host\'s, carry '
     + 'lineup_id. The host also gets scored_by on a hidden glass (who is done with '
-    + 'it: a score or a guess, never what they entered) and join_link. relabel_card (the helper of a split double_blind tasting, from the start '
+    + 'it: a score, a rank or a guess, never what they entered) and join_link. relabel_card (the helper of a split double_blind tasting, from the start '
     + 'until it is closed) says which letter goes on each numbered bag. `allowed` lists what the user may do now; ask_save_notes and, on a '
     + 'glass, ask_mark_drunk are the two questions to put to the user after the evening (save_tasting_notes). An invitation not yet accepted '
     + 'shows what the tasting is and its host, not who else is coming. For the group\'s figures and everybody\'s scores use tasting_results.',
@@ -273,7 +278,10 @@ registerTool({
     'What the group thought of the wines the host has revealed, best first: each wine\'s average, lowest and highest score and spread (the '
     + 'standard deviation) on the tasting\'s scale, its rank, the wine the group agreed least on (most_divisive), the user\'s own score on the '
     + 'scale they gave it on (my_score, my_scale) and how far it sits from the group on the tasting\'s scale (my_delta), and every taster\'s '
-    + 'score and note, each score on the scale it was given on. Wines not revealed yet are listed by letter only (not_revealed). Where the host '
+    + 'score and note, each score on the scale it was given on. Where the wines are ranked instead (method rank) the figures are ranks and '
+    + 'LOWER is better: average is the average rank, low the best rank a wine got and high the worst, rank its place among the wines of its own '
+    + 'flight (flight, wines_in_flight), my_rank the place the user gave it, and each taster\'s rank stands where the score would. '
+    + 'Wines not revealed yet are listed by letter only (not_revealed). Where the host '
     + 'turned guessing on: guess_fields and the currency prices are guessed in; on each wine answer, what it is for the fields that are guessed '
     + 'and nothing else (a field with nothing on record is left out and earned nobody points; a price on record in another currency than the '
     + 'tasting\'s is given with that currency and earned nobody points either); each taster\'s guess with its points (guess_points of '
@@ -290,8 +298,13 @@ registerTool({
     const { view } = res;
     const nameOf = new Map(view.tasters.map((t) => [String(t.id), t.name]));
     const glasses = view.glasses || [];
+    const ranked = isRanked(view);
+    const inFlight = (g) => glasses.filter((other) => other.flight === g.flight).length;
+    // Ranked wines go flight by flight: a place is a place in its flight.
+    const best = (a, b) => (ranked ? a.flight - b.flight : 0) || ((a.rank ?? Infinity) - (b.rank ?? Infinity));
     const wines = glasses.filter((g) => g.revealed).map((g) => ({
       letter: g.letter,
+      ...(ranked ? { flight: g.flight, wines_in_flight: inFlight(g) } : {}),
       wine: wineText(g.wine),
       vintage: g.wine ? g.wine.vintage || null : null,
       rank: g.result.rank,
@@ -301,18 +314,19 @@ registerTool({
       spread: g.result.spread,
       scores_counted: g.result.count,
       most_divisive: g.result.mostDivisive,
-      my_score: g.my ? g.my.score : null,
-      // The scale my_score is on; the group's figures and my_delta are on the tasting's.
-      my_scale: g.my ? g.my.scale : null,
+      // my_scale is the scale my_score is on; the group's figures and my_delta are on the tasting's.
+      ...(ranked ? { my_rank: g.my ? g.my.rank : null } : { my_score: g.my ? g.my.score : null, my_scale: g.my ? g.my.scale : null }),
       my_delta: g.result.myDelta,
       ...answerOf(g),
       scores: g.scores.map((s) => ({
-        taster: nameOf.get(String(s.taster)) || 'a taster', score: s.score, scale: s.scale, note: s.note || null,
+        taster: nameOf.get(String(s.taster)) || 'a taster',
+        ...(ranked ? { rank: s.rank } : { score: s.score, scale: s.scale }),
+        note: s.note || null,
         ...(s.points ? { guess: factsOut(s.guess), guess_points: s.points.points, guess_points_of: s.points.of } : {}),
       })),
-    })).sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+    })).sort(best);
     return ok(`"${view.name}" — ${wines.length} of ${view.counts.wines} wine(s) revealed`, {
-      tasting_id: view.id, name: view.name, status: view.status, scale: view.scale, wines,
+      tasting_id: view.id, name: view.name, status: view.status, method: view.method, ...(ranked ? {} : { scale: view.scale }), wines,
       not_revealed: glasses.filter((g) => !g.revealed).map((g) => g.letter),
       // What is guessed, and the currency a price guess is in.
       ...(view.guessFields.length ? { guess_fields: view.guessFields, currency: view.currency } : {}),
@@ -329,7 +343,7 @@ registerTool({
     'Creates a tasting hosted by the user, optionally with its wines: bottles from a cellar they can see (bottle_id), registry wines (wine_id) '
     + 'or wines typed in (name). A bottle or a wine the user cannot see, and a bottle named twice, comes back in skipped with its place in '
     + 'wines. It starts planned: nobody scores until update_tasting start:true (with confirm:true) deals the letters. Tell the user what you '
-    + `set up (mode, scale, wines) before inviting anyone. A member hosts at most ${LIMITS.openPerHost} tastings that are not closed, and ${LIMITS.perHost} in all.`,
+    + `set up (mode, scored or ranked, wines) before inviting anyone. A member hosts at most ${LIMITS.openPerHost} tastings that are not closed, and ${LIMITS.perHost} in all.`,
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -352,17 +366,18 @@ registerTool({
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines; the '
     + 'wines\' answers; a new flight order; invite members by username; remove tasters; choose the helper; the join link; start; close; delete. '
     + 'A step that fails stops the call, and its message lists what was applied before it. The name, date, place, theme and reveal step can '
-    + 'change until the tasting is closed; the mode, the key holder, the scales, what is guessed, the flight order, the helper and, where the '
-    + 'price is guessed, the currency only before the start (where no price is guessed the currency can change until the tasting is closed). A '
+    + 'change until the tasting is closed; the mode, the key holder, the method (scored or ranked), the scales, what is guessed, the flight '
+    + 'order, the helper and, where the price is guessed, the currency only before the start (where no price is guessed the currency can change until the tasting is closed). A '
     + 'wine can be taken out before the start; while the tasting runs only one that is not revealed and that nobody has scored, and none at '
-    + 'all in a double_blind tasting; taking out the last hidden wine reveals the tasting. A wine added while it runs gets the next letter. '
+    + 'all in a double_blind tasting; taking out the last hidden wine reveals the tasting. A wine added while it runs gets the next letter; '
+    + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
     + 'start:true deals each wine one letter and lets the tasters score (a double_blind tasting needs its helper to have joined first, and one '
     + 'that asks for the price needs its currency). join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
     + 'it, people without an account join as guests with a name, and it lets people in only while the tasting is planned or running; never post '
     + 'the link anywhere yourself. close:true '
     + `ends it for good (every wine is revealed, the figures are frozen, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
     + 'removes it with everything in it. Four changes cannot be undone and need confirm:true, sent only after the user said yes to exactly '
-    + 'that: start (it fixes the mode, the key holder, the scales, what is guessed and the currency of a price guess, and deals the letters; '
+    + 'that: start (it fixes the mode, the key holder, the method, the scales, what is guessed and the currency of a price guess, and deals the letters; '
     + 'there is no way back to planned), remove_taster_ids (their scores and notes go with them), close and delete. Without it nothing of '
     + 'the call is applied.',
   scope: 'write',
@@ -489,7 +504,8 @@ registerTool({
     + 'null clears the score, note "" or null the note; a guess is sent whole (null clears it) and keeps only what the tasting asks for '
     + `(get_tasting → guess_fields), with at most ${LIMITS.guessGrapes} grapes and a price in the tasting\'s currency. An entry left with nothing in it is removed. The `
     + 'scale is the tasting\'s, or the user\'s own where the tasting allows it (own_scale). All of it can change until the host reveals that '
-    + 'wine, never after. Send what the user said: never a score, a note or a guess of your own making.',
+    + 'wine, never after. Where the wines are ranked (get_tasting → method rank) a score is refused: rank_wines puts a flight in order, and '
+    + 'this tool still takes the note and the guess. Send what the user said: never a score, a note or a guess of your own making.',
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -513,13 +529,47 @@ registerTool({
     const { entry } = res;
     const onlyScale = Object.keys(fields).length === 1 && fields.scale !== undefined;
     const cleared = onlyScale ? `Scoring on the ${fields.scale}-point scale from here on` : 'Entry cleared';
-    return ok(entry ? `Wine ${entry.letter}: ${entry.score ?? 'no score'}${entry.note ? ', with a note' : ''}` : cleared, {
+    // An entry carries a rank only where the wines are ranked; there it has no score to speak of.
+    const ranked = Boolean(entry && entry.rank !== undefined);
+    const verdict = ranked ? (entry.rank === null ? 'not ranked' : `ranked ${entry.rank}`) : entry?.score ?? 'no score';
+    return ok(entry ? `Wine ${entry.letter}: ${verdict}${entry.note ? ', with a note' : ''}` : cleared, {
       tasting_id: args.tasting_id,
       letter: entry ? entry.letter : args.letter.toUpperCase(),
-      score: entry ? entry.score : null,
-      scale: entry ? entry.scale : null,
+      ...(ranked ? { rank: entry.rank } : { score: entry ? entry.score : null, scale: entry ? entry.scale : null }),
       note: entry ? entry.note || null : null,
       ...(entry && entry.guess ? { guess: factsOut(entry.guess) } : {}),
+    });
+  },
+});
+
+registerTool({
+  name: 'rank_wines',
+  title: 'Rank a flight in a tasting',
+  description:
+    'The user\'s own ranking of one flight, in a running tasting they have joined whose wines are ranked instead of scored (get_tasting → '
+    + 'method rank). order is the letters of the whole flight, best first: every glass of it that is not revealed yet, once each, and no '
+    + 'other. It replaces the ranking they had; an empty order clears it. Notes and guesses stay, and are written with score_wine. It can '
+    + 'change until the host reveals that flight, never after. Send the order the user gave: never fill in a wine they did not place, ask '
+    + 'them where it goes.',
+  scope: 'write',
+  feature: FEATURE,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  inputSchema: {
+    tasting_id: objectId.describe('From list_tastings'),
+    flight: z.number().int().min(1).max(LIMITS.flights).describe('Which flight, as get_tasting → glasses → flight says'),
+    order: z.array(z.string().min(1).max(3)).max(LIMITS.wines).describe('The letters of that flight\'s hidden glasses, best first (["C", "A", "B"]); [] clears the ranking'),
+  },
+  handler: async (args, ctx) => {
+    const res = await saveRanking(op(ctx), who(ctx), args.tasting_id, { flight: args.flight, order: args.order });
+    // To a screen that is behind this is a tasting that moved on; here it is most often a glass left out.
+    if (res.error && res.error.code === 'tasting_changed') {
+      return fail(codeFor(res.error), `The order has to name every glass of flight ${args.flight} that is not revealed yet, once each: one is missing, or the flight just changed. `
+        + 'Read get_tasting → glasses and ask the user where the missing one goes. Nothing was saved.');
+    }
+    if (res.error) return failFrom(res.error);
+    const { ranking } = res;
+    return ok(ranking.order.length ? `Flight ${ranking.flight}, best first: ${ranking.order.join(', ')}` : `The ranking of flight ${ranking.flight} is cleared`, {
+      tasting_id: args.tasting_id, flight: ranking.flight, order: ranking.order,
     });
   },
 });
@@ -530,9 +580,11 @@ registerTool({
   description:
     'Host only, in a running tasting: reveals wines — their names and what the group thought of them — and locks their scores, notes and '
     + 'guesses for good. Name what to reveal in ONE way: letters, next (the next hidden glass in letter order), flight (a flight number) or all. '
+    + 'Where the wines are ranked (method rank) they are revealed by whole flights: next is the next flight with hidden glasses, and letters '
+    + 'that leave out a hidden glass of a flight are refused. '
     + 'When the last wine is revealed the tasting is "revealed", its members are told and the join link lets nobody in any more. Needs '
     + 'confirm:true after the user said which wines: a reveal cannot be taken back. Check get_tasting → glasses → scored_by first and say who '
-    + 'has not scored yet. Not safe to send twice: next reveals another glass on every call, so when an answer did not arrive read get_tasting '
+    + 'has not scored or ranked yet. Not safe to send twice: next reveals another glass on every call, so when an answer did not arrive read get_tasting '
     + 'before sending it again (letters, flight and all name their wines, so a repeat of those reveals nothing more).',
   scope: 'write',
   feature: FEATURE,
@@ -541,7 +593,7 @@ registerTool({
   inputSchema: {
     tasting_id: objectId.describe('From list_tastings'),
     letters: z.array(z.string().min(1).max(3)).max(LIMITS.wines).optional().describe('The glasses to reveal, as get_tasting → glasses names them'),
-    next: z.boolean().optional().describe('true reveals the next hidden glass in letter order: another one on every call'),
+    next: z.boolean().optional().describe('true reveals the next hidden glass in letter order (the next flight where the wines are ranked): another one on every call'),
     flight: z.number().int().min(1).max(LIMITS.flights).optional().describe('Every hidden glass of this flight'),
     all: z.boolean().optional().describe('true reveals every hidden glass'),
     confirm: z.boolean().optional().describe('Needed: true only after the user said which wines to reveal'),
@@ -621,7 +673,8 @@ registerTool({
     'The two questions a member is asked once after a tasting, each answered only with the user\'s own yes or no. save (once the results are '
     + 'out: get_tasting → ask_save_notes): true writes the evening into their journal — one private entry, a wine a line with their score and '
     + 'note (two entries when they scored more wines than one entry holds) — and puts their score on each bottle of the flight that is their '
-    + 'own (one they put in the flight and that belongs to them) and still in the cellar; false writes nothing. bottles answers "mark it as '
+    + 'own (one they put in the flight and that belongs to them) and still in the cellar; where the wines were ranked the line has the rank '
+    + '("2/6", second of six) and no bottle is rated; false writes nothing. bottles answers "mark it as '
     + 'drunk?" for a bottle the user put in the flight, once its wine is revealed (get_tasting → glasses → ask_mark_drunk), by letter: '
     + 'drunk:true marks it as drunk on the day of the tasting with their score and note, as consume_bottle does, and frees its rack slot; '
     + `false leaves it. A bottle marked as drunk comes back with restore_bottle within ${RESTORE_WINDOW_DAYS} days (undo_last does not cover it). Nothing in the cellar `

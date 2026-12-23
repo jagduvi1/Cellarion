@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const {
-  MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
+  MODES, KEY_HOLDERS, SCALES, METHODS, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
 } = require('../config/tastings');
 
 // A tasting: an evening with a host, a flight of wines and a group of
@@ -80,7 +80,9 @@ const guessFieldSchema = new mongoose.Schema({
 // record of the evening stays as it was when a guest's entries are deleted
 // later, or a taster's account is.
 const resultSchema = new mongoose.Schema({
-  // All on the tasting's own scale (services/tastingTally).
+  // All on the tasting's own scale (services/tastingTally). In a tasting that
+  // is ranked they are ranks: average is the average rank, low the best rank
+  // the wine got (the smallest number), high the worst, rank its place.
   average: { type: Number, default: null },
   count: { type: Number, default: 0 },
   spread: { type: Number, default: null },    // standard deviation
@@ -139,6 +141,9 @@ const entrySchema = new mongoose.Schema({
   // The score on the 0–100 scale of utils/ratingUtils, through which a score
   // given on one scale is read on another.
   normalized: { type: Number, default: null },
+  // Where the wines are ranked: this wine's place among the wines of its
+  // flight, 1 the best. A flight is ranked in one update (services/tastingRanking).
+  rank: { type: Number, min: 1, default: null },
   note: { type: String, maxlength: LIMITS.note, default: '' },
   guess: { type: guessSchema, default: null },
   updatedAt: { type: Date, default: Date.now },
@@ -157,6 +162,8 @@ const tastingSchema = new mongoose.Schema({
   theme: { type: String, trim: true, maxlength: LIMITS.theme, default: '' },
   mode: { type: String, enum: MODES, default: 'open' },
   keyHolder: { type: String, enum: KEY_HOLDERS, default: 'host' },
+  // Scored or ranked. Where the wines are ranked the two scale settings stay as they are, unused.
+  method: { type: String, enum: METHODS, default: 'score' },
   scale: { type: String, enum: SCALES, default: '100' },
   // Each taster may score on the scale they are used to; the tally converts.
   ownScale: { type: Boolean, default: false },

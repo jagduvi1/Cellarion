@@ -15,6 +15,7 @@ const {
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
+const { saveRanking } = require('../services/tastingRanking');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
 // tasting services, which the MCP tools share; guests without an account use
@@ -50,7 +51,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // GET /api/tastings — the member's tastings and invitations → { tastings, truncated }.
 router.get('/', handle((req) => listTastings(req.user.id)));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, scale?, ownScale?, revealStep?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, method?, scale?, ownScale?, revealStep?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.
@@ -136,6 +137,9 @@ router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id))
 
 // PUT /api/tastings/:id/entries/:letter { score?, scale?, note? } → { entry, version }
 router.put('/:id/entries/:letter', handle((req) => saveEntry(ctx(req), who(req), req.params.id, req.params.letter, req.body || {})));
+
+// PUT /api/tastings/:id/ranking { flight, order: [letters, best first] } → { ranking, version }
+router.put('/:id/ranking', handle((req) => saveRanking(ctx(req), who(req), req.params.id, req.body || {})));
 
 // POST /api/tastings/:id/notes { save } — the answer to "Save your notes to your cellar?"
 router.post('/:id/notes', handle((req) => saveNotes(ctx(req), req.params.id, req.body?.save)));

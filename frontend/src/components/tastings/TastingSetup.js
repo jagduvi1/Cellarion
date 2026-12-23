@@ -8,8 +8,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { deleteTasting, startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
-  GUESS_FIELDS, GUESS_POINTS, KEY_HOLDERS_BY_MODE, LIMITS, MODES, REVEAL_STEPS, SCALES,
-  guessFieldText, keyHolderText, modeText, revealStepText,
+  GUESS_FIELDS, GUESS_POINTS, KEY_HOLDERS_BY_MODE, LIMITS, METHODS, MODES, REVEAL_STEPS, SCALES,
+  guessFieldText, isRanked, keyHolderText, methodText, modeText, revealStepText,
 } from '../../config/tastings';
 
 const pad = (n, width = 2) => String(n).padStart(width, '0');
@@ -208,7 +208,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
         : '';
 
   const startExplained = () => {
-    if (tasting.mode === 'open') return t('tastings.setup.startOpen', 'Everyone in the tasting can start scoring.');
+    if (tasting.mode === 'open') return t('tastings.setup.startOpen', 'Everyone in the tasting can start tasting.');
     if (tasting.keyHolder === 'helper') return t('tastings.setup.startHelper', { name: helper?.name, defaultValue: 'Each wine gets a letter. {{name}} sees which letter goes on which bottle; you see only letters.' });
     if (tasting.keyHolder === 'split') return t('tastings.setup.startSplit', { name: helper?.name, defaultValue: 'You get the order to number the bags in, and {{name}} a card that turns each number into a letter.' });
     return t('tastings.setup.startBlind', 'Each wine gets a letter, and you get the key: which letter to write on which bottle.');
@@ -262,19 +262,30 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
           </fieldset>
         )}
         <Choice
-          legend={t('tastings.setup.scale', 'Scale')}
-          value={tasting.scale}
-          options={SCALES.map((scale) => ({ value: scale, label: scaleLabel(scale, t) }))}
-          onChange={(scale) => save({ scale })}
+          legend={t('tastings.setup.method', 'How it is judged')}
+          value={isRanked(tasting) ? 'rank' : 'score'}
+          options={METHODS.map((method) => ({ value: method, label: methodText(t, method) }))}
+          onChange={(method) => save({ method })}
         />
-        <label className="tasting-switch">
-          <input type="checkbox" checked={tasting.ownScale} onChange={(e) => save({ ownScale: e.target.checked })} />
-          <span>{t('tastings.setup.ownScale', 'Each taster may score on the scale they are used to')}</span>
-        </label>
+        {!isRanked(tasting) && (
+          <>
+            <Choice
+              legend={t('tastings.setup.scale', 'Scale')}
+              value={tasting.scale}
+              options={SCALES.map((scale) => ({ value: scale, label: scaleLabel(scale, t) }))}
+              onChange={(scale) => save({ scale })}
+            />
+            <label className="tasting-switch">
+              <input type="checkbox" checked={tasting.ownScale} onChange={(e) => save({ ownScale: e.target.checked })} />
+              <span>{t('tastings.setup.ownScale', 'Each taster may score on the scale they are used to')}</span>
+            </label>
+          </>
+        )}
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}
           value={tasting.revealStep}
-          options={REVEAL_STEPS.map((step) => ({ value: step, label: revealStepText(t, step) }))}
+          // Wines that are ranked are revealed a flight at a time.
+          options={REVEAL_STEPS.filter((step) => step !== 'wine' || !isRanked(tasting)).map((step) => ({ value: step, label: revealStepText(t, step) }))}
           onChange={(revealStep) => save({ revealStep })}
         />
         <GuessSetup tasting={tasting} save={save} currency={user?.preferences?.currency} />
@@ -301,7 +312,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
         </button>
         {blocked
           ? <p className="help-text">{blocked}</p>
-          : <p className="help-text">{t('tastings.setup.startHelp', 'You can start ahead of the evening to bag the bottles; the tasters score when they sit down.')}</p>}
+          : <p className="help-text">{t('tastings.setup.startHelp', 'You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.')}</p>}
         <button type="button" className="tasting-link-btn tasting-danger-link" onClick={() => setDeleting(true)}>{t('tastings.setup.delete', 'Delete this tasting')}</button>
       </div>
 
@@ -310,8 +321,8 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
           title={t('tastings.setup.start', 'Start the tasting')}
           message={startExplained()}
           warning={tasting.guessFields.some((f) => f.field === 'price')
-            ? t('tastings.setup.startWarningPrice', 'The mode, the scale and the currency of the prices cannot change after this.')
-            : t('tastings.setup.startWarning', 'The mode and the scale cannot change after this.')}
+            ? t('tastings.setup.startWarningPrice', 'The mode, how the wines are judged and the currency of the prices cannot change after this.')
+            : t('tastings.setup.startWarning', 'The mode and how the wines are judged cannot change after this.')}
           confirmLabel={t('tastings.setup.startYes', 'Start')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await act(startTasting(apiFetch, tasting.id)); setStarting(false); }}

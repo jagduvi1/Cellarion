@@ -14,6 +14,7 @@ jest.mock('../services/tastingPeopleOps', () => ({
   removeTaster: jest.fn(), leaveTasting: jest.fn(), setJoinLink: jest.fn(), joinAsMember: jest.fn(),
 }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
+jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 jest.mock('../services/tastingShared', () => ({
   ...jest.requireActual('../services/tastingShared'),
@@ -23,6 +24,7 @@ jest.mock('../services/tastingShared', () => ({
 const ops = require('../services/tastingOps');
 const people = require('../services/tastingPeopleOps');
 const entries = require('../services/tastingEntryOps');
+const ranking = require('../services/tastingRanking');
 const views = require('../services/tastingView');
 const { z } = require('zod');
 const featureFlags = require('../config/featureFlags');
@@ -32,12 +34,12 @@ const { INSTRUCTIONS, instructionsNow } = require('./instructions');
 const { REFUSE } = require('../services/tastingShared');
 
 const TOOLS = ['list_tastings', 'get_tasting', 'tasting_results', 'create_tasting', 'update_tasting',
-  'score_wine', 'reveal_tasting', 'respond_to_tasting', 'save_tasting_notes'];
+  'score_wine', 'rank_wines', 'reveal_tasting', 'respond_to_tasting', 'save_tasting_notes'];
 const READS = ['list_tastings', 'get_tasting', 'tasting_results'];
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
 const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } }, scopes: ['read', 'write', 'consume'] };
-const SERVICES = [ops, people, entries, views];
+const SERVICES = [ops, people, entries, ranking, views];
 const noServiceRan = () => {
   for (const service of SERVICES) for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
 };
@@ -77,7 +79,7 @@ beforeEach(() => {
 });
 
 describe('where the tools are', () => {
-  test('reads are read-scoped, changes write-scoped (the answers after the evening: write or consume), and all nine belong to the tastings flag', () => {
+  test('reads are read-scoped, changes write-scoped (the answers after the evening: write or consume), and all ten belong to the tastings flag', () => {
     for (const name of TOOLS) {
       expect(tool(name).feature).toBe('tastings');
       const changes = name === 'save_tasting_notes' ? ['write', 'consume'] : 'write';
@@ -105,7 +107,7 @@ describe('where the tools are', () => {
     expect(given.map((t) => t.name).sort()).toEqual([...TOOLS].sort());
     featureFlags.set({});
     for (const t of given) {
-      const res = parse(await t.handler({ tasting_id: T, name: 'x', letter: 'A', score: 90, all: true, action: 'accept', save: true, start: true, confirm: true }, CTX));
+      const res = parse(await t.handler({ tasting_id: T, name: 'x', letter: 'A', score: 90, flight: 1, order: ['A'], all: true, action: 'accept', save: true, start: true, confirm: true }, CTX));
       expect([t.name, res.error.code]).toEqual([t.name, 'unavailable']);
       expect(res.error.message).toMatch(/switched off on this server/);
     }
@@ -491,6 +493,97 @@ describe('score_wine and reveal_tasting', () => {
     const reveal = tool('reveal_tasting');
     expect(reveal.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
     expect(reveal.description).toMatch(/next reveals another glass on every call/);
+  });
+});
+
+describe('a tasting whose wines are ranked', () => {
+  // Two flights: the first revealed, the second still hidden.
+  const ranked = () => view({
+    method: 'rank',
+    glasses: [
+      { ...view().glasses[0], letter: 'A', my: { score: null, scale: '100', rank: 2, note: 'tar' },
+        result: { average: 1.8, low: 1, high: 3, spread: 0.75, count: 2, rank: 2, mostDivisive: false, myDelta: 0.2 },
+        scores: [{ taster: TASTER_ANNA, score: null, scale: '100', rank: 1, note: theirs('note') }, { taster: TASTER_ME, score: null, scale: '100', rank: 2, note: 'tar' }] },
+      { ...view().glasses[0], letter: 'B', my: null,
+        result: { average: 1.2, low: 1, high: 2, spread: 0.4, count: 2, rank: 1, mostDivisive: false, myDelta: null }, scores: [] },
+      { letter: 'C', flight: 2, revealed: false, wine: null, my: { score: null, scale: '100', rank: 1, note: '' } },
+    ],
+  });
+
+  test('the method is a setting of create_tasting and update_tasting, and only the two there are', async () => {
+    ops.createTasting.mockResolvedValue({ tasting: { _id: T }, skipped: [] });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(ranked());
+    await tool('create_tasting').handler({ name: 'Ranked', method: 'rank' }, CTX);
+    expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'Ranked', method: 'rank' });
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, method: 'rank' }, CTX));
+    expect(ops.updateTasting).toHaveBeenCalledWith(expect.anything(), T, { method: 'rank' });
+    expect(res.data).toMatchObject({ method: 'rank', applied: { settings: ['method'] } });
+    const input = z.object(tool('create_tasting').inputSchema);
+    expect(input.safeParse({ name: 'x', method: 'rank' }).success).toBe(true);
+    expect(input.safeParse({ name: 'x', method: 'stars' }).success).toBe(false);
+  });
+
+  test('rank_wines sends the order of one flight as this member, and an empty one clears it', async () => {
+    ranking.saveRanking.mockResolvedValueOnce({ ranking: { flight: 2, order: ['C', 'A', 'B'] }, version: 5 });
+    const res = parse(await tool('rank_wines').handler({ tasting_id: T, flight: 2, order: ['c', 'a', 'b'] }, CTX));
+    expect(ranking.saveRanking).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { userId: 'u1' }, T, { flight: 2, order: ['c', 'a', 'b'] });
+    expect(res.data).toEqual({ tasting_id: T, flight: 2, order: ['C', 'A', 'B'] });
+    expect(res.summary).toBe('Flight 2, best first: C, A, B');
+
+    ranking.saveRanking.mockResolvedValueOnce({ ranking: { flight: 2, order: [] }, version: 6 });
+    expect(parse(await tool('rank_wines').handler({ tasting_id: T, flight: 2, order: [] }, CTX)).summary).toBe('The ranking of flight 2 is cleared');
+    const input = z.object(tool('rank_wines').inputSchema);
+    expect(input.safeParse({ tasting_id: T, flight: 1, order: [] }).success).toBe(true);
+    expect(input.safeParse({ tasting_id: T, order: ['A'] }).success).toBe(false);
+    expect(input.safeParse({ tasting_id: T, flight: 1 }).success).toBe(false);
+  });
+
+  test('an order that leaves a glass out is told what an order is, any other refusal keeps its sentence', async () => {
+    ranking.saveRanking.mockResolvedValueOnce(REFUSE.changed());
+    const short = parse(await tool('rank_wines').handler({ tasting_id: T, flight: 1, order: ['A'] }, CTX));
+    expect(short.error.code).toBe('conflict');
+    expect(short.error.message).toMatch(/every glass of flight 1 that is not revealed yet, once each.*Nothing was saved/);
+    ranking.saveRanking.mockResolvedValueOnce(REFUSE.wineRevealed());
+    const late = parse(await tool('rank_wines').handler({ tasting_id: T, flight: 1, order: ['A'] }, CTX));
+    expect(late.error).toEqual({ code: 'conflict', message: REFUSE.wineRevealed().error.message });
+  });
+
+  test('get_tasting shows the user the place they gave each glass, and no score there is none of', async () => {
+    views.getView.mockResolvedValue({ view: ranked() });
+    const { data } = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
+    expect(data.method).toBe('rank');
+    expect(data.glasses.map((g) => [g.letter, g.my_rank])).toEqual([['A', 2], ['B', null], ['C', 1]]);
+    for (const glass of data.glasses) for (const field of ['my_score', 'my_scale']) expect(glass).not.toHaveProperty(field);
+    expect(JSON.stringify(data)).not.toContain(THEIRS);
+  });
+
+  test('tasting_results gives the average ranks, the lowest first, flight by flight, with everybody\'s rank', async () => {
+    views.getView.mockResolvedValue({ view: ranked() });
+    const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
+    expect(res.data.wines.map((w) => [w.letter, w.flight, w.wines_in_flight, w.rank, w.average, w.my_rank])).toEqual([['B', 1, 2, 1, 1.2, null], ['A', 1, 2, 2, 1.8, 2]]);
+    expect(res.data.wines[1].scores).toEqual([{ taster: 'Anna', rank: 1, note: theirs('note') }, { taster: 'Me', rank: 2, note: 'tar' }]);
+    expect(res.data).toMatchObject({ method: 'rank', not_revealed: ['C'] });
+    expect(res.data).not.toHaveProperty('scale');
+    expect(unmarked(res)).toEqual([]);
+  });
+
+  test('a note saved with score_wine answers with the rank the wine has', async () => {
+    entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', rank: 1, note: 'tar', guess: null }, version: 5 });
+    const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'C', note: 'tar' }, CTX));
+    expect(res.data).toEqual({ tasting_id: T, letter: 'C', rank: 1, note: 'tar' });
+    expect(res.summary).toBe('Wine C: ranked 1, with a note');
+  });
+
+  test('the descriptions and the instructions say that lower is better, that a reveal goes by flights, and whose order it is', () => {
+    expect(tool('tasting_results').description).toMatch(/LOWER is better/);
+    expect(tool('reveal_tasting').description).toMatch(/ranked \(method rank\) they are revealed by whole flights/);
+    expect(tool('rank_wines').description).toMatch(/every glass of it that is not revealed yet, once each/);
+    expect(tool('rank_wines').description).toMatch(/never fill in a wine they did not place/);
+    expect(tool('update_tasting').description).toMatch(/the method \(scored or ranked\)[^.]*only before the start/);
+    const paragraph = INSTRUCTIONS.split('\n').find((line) => line.startsWith('- Tastings'));
+    expect(paragraph).toMatch(/whether the wines are scored or ranked[^.;]* fixed once it starts/);
+    expect(paragraph).toMatch(/lower is better/);
   });
 });
 

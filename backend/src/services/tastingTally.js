@@ -6,13 +6,15 @@
  * is the plain average of their scores. A taster who scores on another scale
  * (where the host allows it) is converted to the tasting's scale first
  * (utils/ratingUtils), so a 100-point taster and a five-star taster land in
- * one table.
+ * one table. Where the wines are ranked the figures are ranks, and lower is
+ * better (tallyRanks).
  *
  * Pure functions over plain objects: no model, no request. Read by
  * services/tastingView (every screen and MCP result that shows results) and
  * by services/tastingOps, which freezes the figures when a tasting closes.
  */
 const { fromNormalized } = require('../utils/ratingUtils');
+const { isRanked } = require('../config/tastings');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -96,4 +98,40 @@ function tallyWines(wines, entries, scale) {
   return out;
 }
 
-module.exports = { scoreOn, statsFor, rank, tallyWines };
+// The "scale" of a rank, for the arithmetic it shares with a score.
+const RANKS = 'rank';
+
+/**
+ * The tally of the given wines of a tasting that is ranked: the same figures,
+ * worked out from each taster's rank. `average` is the average rank, `low`
+ * the best rank a wine got, `high` the worst, and `rank` its place by average
+ * rank, lowest first (a tie shares a place, the next one is skipped).
+ *
+ * A place is a place in the wine's own flight. A taster ranks one flight at a
+ * time, so a rank says where a wine stood among the wines beside it: second
+ * of two and second of eight are the same number and not the same result.
+ * → the Map of tallyWines
+ */
+function tallyRanks(wines, entries) {
+  const list = wines || [];
+  const figures = tallyWines(list, (entries || []).map((e) => ({ wine: e.wine, score: e.rank ?? null, scale: RANKS })), RANKS);
+  // Frozen places are part of the record, like frozen figures.
+  if (list.every((w) => w.result)) return figures;
+  for (const flight of new Set(list.map((w) => w.flight))) {
+    const rows = list.filter((w) => w.flight === flight).map((w) => {
+      const id = String(w._id);
+      const { average } = figures.get(id);
+      // Turned around, because `rank` puts the highest first.
+      return { id, average: average === null ? null : -average };
+    });
+    for (const row of rank(rows)) figures.get(row.id).rank = row.rank;
+  }
+  return figures;
+}
+
+/** The tally of the given wines of a tasting, by scores or by ranks as the tasting is judged. → the Map of tallyWines */
+const tallyFor = (tasting, wines) => (isRanked(tasting)
+  ? tallyRanks(wines, tasting.entries)
+  : tallyWines(wines, tasting.entries, tasting.scale));
+
+module.exports = { scoreOn, statsFor, rank, tallyWines, tallyRanks, tallyFor };

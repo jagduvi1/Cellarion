@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { wineLine } from '../../config/tastings';
+import { isRanked, rankedAtRevealText, wineLine } from '../../config/tastings';
 
 /** What a mode means for someone tasting, in one sentence. */
 function modeForTaster(t, mode) {
@@ -46,7 +46,7 @@ export default function TastingLobby({ tasting, act, onDeclined }) {
         {tasting.theme && <p className="tasting-theme">{tasting.theme}</p>}
         <p>{modeForTaster(t, tasting.mode)}</p>
         <p className="help-text">
-          {tasting.ownScale
+          {isRanked(tasting) ? rankedAtRevealText(t) : tasting.ownScale
             ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>

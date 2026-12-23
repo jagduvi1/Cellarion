@@ -421,7 +421,7 @@ describe('what a taster is told', () => {
     await screen.findByText('Wine C');
     fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
     expect(await screen.findByText(/Wine C was taken out of the tasting/, {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText(/was revealed before your score/)).toBeNull();
+    expect(screen.queryByText(/was revealed before what you entered/)).toBeNull();
   });
 });
 

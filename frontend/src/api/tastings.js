@@ -73,6 +73,10 @@ export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/clos
 export const saveTastingEntry = (apiFetch, id, letter, fields, options = {}) =>
   apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}`, { ...json('PUT', fields), ...options });
 
+/** order: the letters of every wine of the flight that is not revealed, best first; [] clears the ranking. */
+export const saveTastingRanking = (apiFetch, id, flight, order, options = {}) =>
+  apiFetch(`/api/tastings/${id}/ranking`, { ...json('PUT', { flight, order }), ...options });
+
 export const answerTastingNotes = (apiFetch, id, save) => apiFetch(`/api/tastings/${id}/notes`, json('POST', { save }));
 
 export const answerTastingBottle = (apiFetch, id, letter, drunk) =>
@@ -95,6 +99,9 @@ export const getGuestTasting = (guestKey, id, { version, signal } = {}) => guest
 
 export const saveGuestEntry = (guestKey, id, letter, fields, options = {}) =>
   guestFetch(`/${id}/entries/${encodeURIComponent(letter)}`, { guestKey, ...json('PUT', fields), ...options });
+
+export const saveGuestRanking = (guestKey, id, flight, order, options = {}) =>
+  guestFetch(`/${id}/ranking`, { guestKey, ...json('PUT', { flight, order }), ...options });
 
 export const getGuestVocabulary = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/vocabulary`, { guestKey, signal });
 
