@@ -19,6 +19,7 @@ const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttem
 const { rateLimitKey } = require('../utils/clientIp');
 const { sanitizeSignupSource } = require('../utils/signupSource');
 const { isReservedUsername } = require('../utils/deletedUser');
+const { isProviderOnlyStaff, noPasswordError } = require('../utils/staffAccount');
 // Token issuance + refresh-cookie handling and pending-share resolution are
 // extracted to services so the password flow (here) and the SSO flow
 // (routes/oauth.js) share one implementation.
@@ -59,6 +60,17 @@ async function equalizeLookupTiming() {
     );
   } catch { /* timing parity only — swallow */ }
 }
+
+// The audit row of a reset that was not carried out because the account is
+// staff that signs in with a provider only (utils/staffAccount,
+// isProviderOnlyStaff). `step` says where: 'request' when a link was asked
+// for, 'link' when a link the account still held was used.
+const RESET_REFUSED = 'auth.password_reset.refused';
+const refusedResetDetail = (user, step) => ({ username: user.username, reason: 'staff_provider_only', step });
+// All /forgot-password reads to decide what an address gets, as plain data:
+// the read then takes nearly as long for an address with an account as for
+// one without. The whole document is loaded only when a link is stored.
+const RESET_DECISION_FIELDS = 'username email roles password authProviders';
 
 // Rate limiter for auth endpoints — default 10 per 15 min (admin-configurable)
 const authLimiter = rateLimit({
@@ -664,11 +676,11 @@ router.post('/change-password', requireAuth, requireNonDemo, authLimiter, async 
     }
 
     // SSO-only account: there is no current password to verify. The UI hides
-    // this form for hasPassword:false and offers the set-password (reset-email)
-    // flow instead — this guard catches direct API calls with an honest answer.
+    // this form for hasPassword:false and shows SetPasswordNotice instead —
+    // this guard catches direct API calls with an honest answer.
     if (!user.password) {
       return res.status(403).json({
-        error: 'This account signs in with Google and has no password yet. Use "Set a password" to create one.',
+        error: noPasswordError(user, 'This account signs in with Google and has no password yet. Use "Set a password" to create one.'),
         code: 'no_password',
       });
     }
@@ -819,13 +831,27 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
   }
 
   try {
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    const found = await User.findOne({ email: email.trim().toLowerCase() }, RESET_DECISION_FIELDS, { lean: true });
 
     // A system account answers like an unknown address (see resend-verification).
-    if (!user || isReservedUsername(user.username)) {
+    if (!found || isReservedUsername(found.username)) {
       await equalizeLookupTiming(); // match the found-branch write cost
       return res.status(200).json(genericResponse);
     }
+
+    // No link for staff that signs in with a provider only: the answer and
+    // the one write are those of an unknown address. The audit row is what
+    // tells an admin, and it is written once the answer has been sent, so it
+    // adds nothing to the time the answer takes.
+    if (isProviderOnlyStaff(found)) {
+      await equalizeLookupTiming();
+      res.status(200).json(genericResponse);
+      setImmediate(() => logAudit(req, RESET_REFUSED, { type: 'user', id: found._id }, refusedResetDetail(found, 'request')));
+      return;
+    }
+
+    const user = await User.findById(found._id);
+    if (!user) return res.status(200).json(genericResponse);
 
     const resetToken = user.setPasswordResetToken();
     await user.save();
@@ -863,6 +889,18 @@ router.post('/reset-password', authLimiter, async (req, res) => {
     const user = await User.findOne({ passwordResetTokenHash: tokenHash });
 
     if (!user || isReservedUsername(user.username) || !user.validatePasswordResetToken(token)) {
+      return res.status(400).json(errorBody('reset_token_invalid'));
+    }
+
+    // A link held by staff that signs in with a provider only (the account
+    // was given the link while the rule did not apply to it) sets no
+    // password: it is answered like an invalid link, and removed.
+    if (isProviderOnlyStaff(user)) {
+      await User.updateOne(
+        { _id: user._id },
+        { $set: { passwordResetTokenHash: null, passwordResetExpiresAt: null } }
+      );
+      logAudit(req, RESET_REFUSED, { type: 'user', id: user._id }, refusedResetDetail(user, 'link'));
       return res.status(400).json(errorBody('reset_token_invalid'));
     }
 

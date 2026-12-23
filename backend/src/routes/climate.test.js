@@ -468,6 +468,24 @@ describe('POST /api/climate/devices', () => {
     expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'climate.device.create_failed', expect.anything(), { reason: 'no_password' });
   });
 
+  test('a staff account that signs in with a provider only → 403 no_password, told that no password can be added, not to set one', async () => {
+    // Staff, no password, a Google sign-in, on an install that offers Google (utils/staffAccount).
+    const env = jest.replaceProperty(process, 'env', { ...process.env, GOOGLE_CLIENT_ID: 'google-id', GOOGLE_CLIENT_SECRET: 'google-secret' });
+    const staff = { _id: 'u1', roles: ['user', 'admin'], authProviders: [{ provider: 'google', providerId: 'g-1' }] };
+    User.findById.mockResolvedValue({ ...staff, comparePassword: jest.fn() });
+    try {
+      const res = await request('POST', '/api/climate/devices', validBody);
+      expect(res.status).toBe(403);
+      const body = await res.json();
+      expect(body.code).toBe('no_password');
+      expect(body.error).toMatch(/no password can be added/i);
+      expect(body.error).not.toMatch(/set one first|set a password/i);
+    } finally {
+      env.restore();
+    }
+    expect(ClimateDevice.create).not.toHaveBeenCalled();
+  });
+
   test('device cap → 400', async () => {
     User.findById.mockResolvedValue({ _id: 'u1', password: 'bcrypt-hash', comparePassword: jest.fn().mockResolvedValue(true) });
     ClimateDevice.countDocuments.mockResolvedValue(5);

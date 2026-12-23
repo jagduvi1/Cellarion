@@ -18,6 +18,10 @@ export const changePassword = (apiFetch, { currentPassword, newPassword }) =>
 // passwords, and Settings reuses it so an SSO-only account can SET its first
 // password through the same email-verified reset flow (SetPasswordNotice).
 // The response is always the same generic 200 to prevent email enumeration.
+// A staff account that signs in with a provider only gets that 200 and no
+// link: the server never adds a password to one (backend routes/auth.js).
+// Its own JSON says so (canSetPassword false), and SetPasswordNotice then
+// makes no offer.
 export const requestPasswordReset = (email) =>
   fetch('/api/auth/forgot-password', {
     method: 'POST',

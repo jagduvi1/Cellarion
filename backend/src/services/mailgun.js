@@ -1319,7 +1319,7 @@ async function sendSecurityEventsEmail(toEmail, events) {
   const lead = events.length === 1 ? 'This happened on your Cellarion install:' : 'These happened on your Cellarion install:';
   const act = [
     urgent && 'Nobody has a reason to touch a tripwire account. Unless it was you testing it, treat this as someone having read the database, a backup, or the place where its password or token is kept. The audit log shows the address it came from.',
-    events.some((e) => !e.urgent) && 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named.',
+    events.some((e) => !e.urgent) && 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named, if it has one.',
   ].filter(Boolean);
   const footer = 'Sent when an admin-only action happens, or something happens to an account that holds a role. At most one email every 10 minutes; what happens in between comes in the next one. A touched tripwire account is emailed at once.';
 

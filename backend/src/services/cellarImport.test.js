@@ -432,7 +432,7 @@ describe('attachImages sanitization (SECURITY_AUDIT L-13)', () => {
     })
       .jpeg()
       .withMetadata({
-        exif: { IFD0: { Make: 'TestCam' }, GPS: { GPSLatitudeRef: 'N', GPSLongitudeRef: 'E' } },
+        exif: { IFD0: { Make: 'TestCam' }, IFD3: { GPSLatitudeRef: 'N', GPSLongitudeRef: 'E' } },
       })
       .toBuffer();
   }

@@ -152,7 +152,7 @@ export async function syncOfflineShell() {
 // must never be replayed from storage). No token is ever stored.
 const KEPT_FIELDS = [
   '_id', 'id', 'username', 'displayName', 'roles', 'plan', 'planExpiresAt',
-  'preferences', 'isDemo', 'demoExpiresAt', 'hasPassword', 'profileVisibility',
+  'preferences', 'isDemo', 'demoExpiresAt', 'hasPassword', 'canSetPassword', 'profileVisibility',
   'deletionScheduledFor',
 ];
 

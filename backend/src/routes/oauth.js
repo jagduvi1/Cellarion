@@ -11,13 +11,14 @@ const { resolvePendingShares } = require('../services/pendingShares');
 const { CookieStateStore } = require('../services/oauthStateStore');
 const { isReservedUsername } = require('../utils/deletedUser');
 const { envSwitchOn } = require('../utils/envSwitch');
+const { googleOffered, oidcOffered, oidcIssuer } = require('../config/ssoProviders');
 
 const router = express.Router();
 
 // SSO is opt-in per deployment: the strategy only registers, and the routes
 // only work, when both Google credentials are present. Self-hosters without a
 // Google OAuth client keep classic email+password login untouched.
-const GOOGLE_ENABLED = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const GOOGLE_ENABLED = googleOffered();
 
 // The same opt-in shape for a generic OIDC provider, so a self-hoster can point
 // Cellarion at their own identity provider instead of Google. Nothing
@@ -36,14 +37,7 @@ const GOOGLE_ENABLED = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGL
 // silent: the strategy simply never registers and the login button never
 // appears. Explicit endpoints cannot fail that way. They come straight off the
 // provider's /.well-known/openid-configuration, once, by hand.
-const OIDC_ENABLED = Boolean(
-  process.env.OIDC_CLIENT_ID &&
-  process.env.OIDC_CLIENT_SECRET &&
-  process.env.OIDC_ISSUER &&
-  process.env.OIDC_AUTHORIZATION_URL &&
-  process.env.OIDC_TOKEN_URL &&
-  process.env.OIDC_USERINFO_URL
-);
+const OIDC_ENABLED = oidcOffered();
 
 // Label for the login button. Providers are named things to their users
 // ("Continue with Pocket ID"), and "Continue with OIDC" is jargon on a page
@@ -67,7 +61,7 @@ const OIDC_PROVIDER_NAME = process.env.OIDC_PROVIDER_NAME || 'SSO';
 // reused across them would land on the existing account. Being a whole path
 // segment rather than a hostname, that is exactly the case an origin cannot
 // distinguish.
-const OIDC_ISSUER = process.env.OIDC_ISSUER || null;
+const OIDC_ISSUER = oidcIssuer();
 
 // Whether an unverified email from this issuer may link to an existing local
 // account. Default OFF — see the adapter below for why this is the operator's
