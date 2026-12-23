@@ -38,8 +38,9 @@
  *
  * The names: no ':' and no '.', because the labels in Settings are i18next
  * keys built from them and i18next splits a key on both. A name stored on a
- * key cannot be renamed without migrating the keys: revoking saves the row,
- * which validates its scopes again.
+ * key or on an add-on's client row (`scopes` in models/OAuthClient) cannot be
+ * renamed or removed without migrating both collections: saving either row,
+ * as revoking a key does, validates its scopes again.
  *
  * The list is kept apart from MCP_PERSONAL_SCOPES (config/constants) on
  * purpose: that one is advertised to and granted to AI clients.

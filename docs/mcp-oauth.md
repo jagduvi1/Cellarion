@@ -13,8 +13,8 @@ resource indicators (RFC 8707). MCP Authorization spec (2025-06-18).
 
 An OAuth access token **is a scoped, expiring `cel_` `ApiToken`** (`origin:
 'oauth'`). So it flows through the same auth path as a user-minted PAT: the
-per-tool registry filter decides which tools it sees, instant revoke works, and
-it appears in the user's connected-tokens list. The additions are `expiresAt`
+per-tool registry filter decides which tools an AI connection sees, instant
+revoke works, and it appears in the user's connected-tokens list. The additions are `expiresAt`
 (1h access token) + `refreshTokenHash` (rotated every refresh) +
 `oauthClientId` + `resource`, and `audience` on an add-on's key.
 
@@ -32,7 +32,7 @@ decides which. The request and the browser never do.
 | `audience` on the client row and its keys | The key reaches | Rights |
 |---|---|---|
 | absent (an AI connection) | the MCP endpoint only | `read`, `consume`, `write` |
-| `api` (an add-on) | the REST API only, never `/api/mcp` | the list in `config/addOnRights.js`, inside the `scopes` on the client's row |
+| `api` (an add-on) | the REST API only, never `/api/mcp` | from the list in `config/addOnRights.js`: `identity` always, the others only when they are in the `scopes` on the client's row |
 
 Dynamic Client Registration can never set `audience` or `scopes`: `/register`
 stores a fixed list of fields. No other code writes the mark on a client either,

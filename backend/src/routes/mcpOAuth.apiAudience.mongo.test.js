@@ -152,10 +152,10 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     json: { client_id: clientId, redirect_uri: redirectUri, code_challenge: CHALLENGE, code_challenge_method: 'S256', approved: true, ...fields },
   });
 
-  const exchange = (clientId, approved) => call('POST', '/api/mcp/oauth/token', {
+  const exchange = (clientId, approved, extra = {}) => call('POST', '/api/mcp/oauth/token', {
     form: {
       grant_type: 'authorization_code', client_id: clientId, code_verifier: VERIFIER,
-      code: new URL(approved.body.redirect).searchParams.get('code'),
+      code: new URL(approved.body.redirect).searchParams.get('code'), ...extra,
     },
   });
 
@@ -170,7 +170,8 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
       scope: 'identity wishlist_add', resource: API_URL, scopes: ['identity', 'wishlist_add'],
     });
     expect(approved.status).toBe(200);
-    return { clientId, ...(await exchange(clientId, approved)) };
+    // A client that follows RFC 8707 names the resource again here.
+    return { clientId, ...(await exchange(clientId, approved, { resource: API_URL })) };
   };
 
   /** The member connects an assistant; returns the answer of the exchange, with the client id. */
@@ -318,7 +319,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     const forTheApi = await approve(member, clientId, AI_REDIRECT, { scope: scopes.join(' '), scopes, resource: API_URL });
     expect(forTheApi.status).toBe(400);
     expect(forTheApi.body).toEqual({ error: 'invalid resource' });
-    const unnamed = await approve(member, clientId, AI_REDIRECT, { scope: scopes.join(' '), scopes });
+    const unnamed = await approve(member, clientId, AI_REDIRECT, { scope: scopes.join(' '), scopes, audience: 'api' });
     expect(unnamed.status).toBe(400);
     expect(unnamed.body).toEqual({ error: 'scopes not requested by the client: identity, wishlist_add' });
     expect(await OAuthAuthCode.countDocuments({ clientId })).toBe(0);

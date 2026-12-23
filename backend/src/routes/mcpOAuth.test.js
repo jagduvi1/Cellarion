@@ -841,6 +841,9 @@ describe('client_secret_basic — client credentials in the Authorization header
       expect(r.status).toBe(200);
       expect(save).toHaveBeenCalled();
       expect(ApiToken.findOne.mock.calls[0][0]).toMatchObject({ oauthClientId: BASIC_CLIENT.clientId, origin: 'oauth' });
+      // Every kind of connection: the answer is 200 for a key that is not found
+      // too, so an add-on left out here would never learn its key still works.
+      expect(ApiToken.findOne.mock.calls[0][0]).not.toHaveProperty('audience');
     });
 
     test('a wrong secret in the header → 401 with a Basic challenge; nothing is looked up', async () => {
@@ -1000,8 +1003,8 @@ describe('a client whose row has no audience gets keys for the MCP endpoint only
     expect(ApiToken.create.mock.calls[0][0].resource).toBe(RESOURCE);
   });
 
-  test('the token is created without an audience field', async () => {
-    expect((await exchange(storedCode())).status).toBe(200);
+  test('the token is created without an audience field, also when the request names one', async () => {
+    expect((await exchange(storedCode(), { audience: 'api' })).status).toBe(200);
     // Not even an undefined one: absent is what holds the key to the MCP endpoint.
     expect(ApiToken.create.mock.calls[0][0]).not.toHaveProperty('audience');
   });

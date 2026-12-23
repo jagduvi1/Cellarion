@@ -21,8 +21,9 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
  *
  * The row decides what the client's keys are for: `audience: 'api'` marks an
  * add-on, whose keys are for the REST API, and `scopes` is the most it may ask
- * for (clientTerms in services/mcpOAuth). Without the mark the keys are for
- * the MCP endpoint. POST /register sets neither field, so nobody can register
+ * for beside `identity`, which every add-on has whether listed or not
+ * (clientTerms in services/mcpOAuth). Without the mark the keys are for the
+ * MCP endpoint. POST /register sets neither field, so nobody can register
  * an add-on. A marked row holds no user reference either.
  */
 const oauthClientSchema = new mongoose.Schema({

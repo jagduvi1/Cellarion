@@ -11,9 +11,9 @@
  * TABLE holds every sampled route, KINDS every kind of key with the routes it
  * reaches; whatever a kind does not list must be refused. A rule added to the
  * middleware needs a route here, in the group of the scope that opens it, and
- * a kind that holds that scope. The key of an add-on has its own cases below
- * the table: one rule shuts it out of the MCP endpoint, another judges it by
- * its add-on rights alone.
+ * that group in `reaches` of a kind that holds the scope. The key of an add-on
+ * is a kind like the others, with other words for the MCP endpoint; what is
+ * special about it has its own cases below the table.
  */
 
 jest.mock('../models/ApiToken', () => {
@@ -104,6 +104,9 @@ const NOBODY = [
   'GET /api/mcp/activity',
 ];
 
+// The routes of the table at or under the MCP endpoint.
+const UNDER_MCP = [...MCP, 'POST /api/mcp/oauth/approve', 'GET /api/mcp/activity'];
+
 const TABLE = [
   ...MCP,
   ...DOCUMENTED_READS,
@@ -121,6 +124,7 @@ const TABLE = [
 // ---------------------------------------------------------------------------
 const SCOPE_REFUSAL = 'API token scope insufficient for this request';
 const MCP_ONLY_REFUSAL = 'This token is only valid for the MCP endpoint';
+const NOT_FOR_MCP_REFUSAL = 'This token is not valid for the MCP endpoint';
 
 // A personal or device token: the fields of an OAuth connection keep their defaults.
 const ownToken = (...scopes) => ({
@@ -138,6 +142,17 @@ const aiConnection = (fields) => ({
   reaches: MCP,
   refusal: MCP_ONLY_REFUSAL,
 });
+
+// The key of an add-on with every add-on right, and `others` beside them.
+const addOnKey = (...others) => oauthKey({
+  audience: 'api', resource: 'https://cellarion.app/api', scopes: [...others, ...ADDON_SCOPES],
+});
+const ADD_ON = {
+  key: addOnKey(),
+  reaches: SELF_REVOKE,
+  refusal: SCOPE_REFUSAL,
+  mcpRefusal: NOT_FOR_MCP_REFUSAL,
+};
 
 const KINDS = [
   ['a personal read token', {
@@ -178,6 +193,7 @@ const KINDS = [
   ['an AI connection with a null resource', aiConnection({ resource: null })],
   ['an AI connection without a resource', aiConnection({})],
   ['an AI connection that names the REST API', aiConnection({ resource: 'https://cellarion.app/api' })],
+  ['an add-on key with every add-on right', ADD_ON],
 ];
 
 // ---------------------------------------------------------------------------
@@ -231,9 +247,13 @@ async function verdictsOf(key) {
   return verdicts;
 }
 
-/** The verdict the table expects when a key reaches `reaches` and is refused elsewhere. */
-function expectedVerdict(route, { reaches, refusal }) {
-  if (!reaches.includes(route)) return `403 ${refusal}`;
+/**
+ * The verdict the table expects when a key reaches `reaches` and is refused
+ * elsewhere. `mcpRefusal` = the words at and under the MCP endpoint, when they
+ * are not the same as everywhere else.
+ */
+function expectedVerdict(route, { reaches, refusal, mcpRefusal = refusal }) {
+  if (!reaches.includes(route)) return `403 ${UNDER_MCP.includes(route) ? mcpRefusal : refusal}`;
   return DEPRECATED_READS.includes(route) ? 'deprecated' : 'allowed';
 }
 const expectedVerdicts = (kind) => Object.fromEntries(TABLE.map((route) => [route, expectedVerdict(route, kind)]));
@@ -280,26 +300,10 @@ describe('what each kind of key reaches', () => {
 // The key of an add-on, and the mark that makes one
 // ---------------------------------------------------------------------------
 describe('what the key of an add-on reaches', () => {
-  const NOT_FOR_MCP_REFUSAL = 'This token is not valid for the MCP endpoint';
-  // The routes of the table at or under the MCP endpoint.
-  const UNDER_MCP = [...MCP, 'POST /api/mcp/oauth/approve', 'GET /api/mcp/activity'];
-
-  // A key that holds every add-on right, and `others` beside them.
-  const addOnKey = (...others) => oauthKey({
-    audience: 'api', resource: 'https://cellarion.app/api', scopes: [...others, ...ADDON_SCOPES],
-  });
-
-  function addOnVerdict(route) {
-    if (SELF_REVOKE.includes(route)) return 'allowed';
-    return `403 ${UNDER_MCP.includes(route) ? NOT_FOR_MCP_REFUSAL : SCOPE_REFUSAL}`;
-  }
-
-  // The model refuses the second row, but an update query could write it.
-  test.each([
-    ['with every add-on right', addOnKey()],
-    ['with the scopes of all other keys beside them', addOnKey('read', 'consume', 'write', 'climate', 'lights')],
-  ])('an add-on key ends itself and reaches nothing else, %s', async (_scopes, key) => {
-    expect(await verdictsOf(key)).toEqual(Object.fromEntries(TABLE.map((route) => [route, addOnVerdict(route)])));
+  // The model refuses such a row, but an update query could write it.
+  test('the scopes of all other keys on its row open nothing more', async () => {
+    const key = addOnKey('read', 'consume', 'write', 'climate', 'lights');
+    expect(await verdictsOf(key)).toEqual(expectedVerdicts(ADD_ON));
 
     const { req } = await ask(key, 'DELETE /api/tokens/self');
     expect(req.apiToken).toEqual({ id: 't1', scopes: ADDON_SCOPES });

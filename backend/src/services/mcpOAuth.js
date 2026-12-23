@@ -140,8 +140,9 @@ function clientTerms(client) {
       resource: apiResourceUrl(),
       resourceName: 'the API URL',
       floor: ADDON_BASE_SCOPE,
-      // The requested rights inside the row's own list: /approve takes the
-      // scope string from the browser, so the ceiling cannot come from there.
+      // `identity` always, and the requested rights inside the row's own list:
+      // /approve takes the scope string from the browser, so the ceiling cannot
+      // come from there.
       offered: (scopeStr) => {
         const requested = String(scopeStr || '').split(/\s+/);
         return ADDON_SCOPES.filter((s) => s === ADDON_BASE_SCOPE || (requested.includes(s) && ceiling.includes(s)));
