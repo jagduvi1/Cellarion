@@ -7426,9 +7426,9 @@
       "drunkTitle": "Mark your bottles as drunk?",
       "drunkYes": "Drunk",
       "no": "No thanks",
-      "notesRanked": "Your ranks and notes go into your journal as one entry. Nothing is saved unless you say so.",
+      "notesRanked": "Your ranks and notes, and the tasting grid if you filled one in, go into your journal as one entry. Nothing is saved unless you say so.",
       "notesSaved": "Saved to your journal.",
-      "notesText": "Your scores and notes go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.",
+      "notesText": "Your scores and notes, and the tasting grid if you filled one in, go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.",
       "notesTitle": "Save your notes to your cellar?",
       "notesYes": "Save my notes",
       "openJournal": "Open the journal"

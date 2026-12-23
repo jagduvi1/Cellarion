@@ -5,15 +5,16 @@
  *
  * At its reveal a wine shows how many placed it on each step, and beside that
  * its reference: the steps its registry profile gives it, or the ones the host
- * set. The reference is a copy taken when the wine joined the flight
- * (services/tastingOps answerFrom), never read off the registry again, so
+ * set. Whose it is belongs to each level: a host fills in what the profile has
+ * not, and that makes the rest of it, which a model may have written, no more
+ * theirs than it was. The reference is a copy taken when the wine joined the
+ * flight (services/tastingOps answerFrom), never read off the registry again, so
  * nothing of a hidden wine can reach a glass through it and a closed evening
  * reads the same whatever the registry says later.
  *
  * Pure. Read by services/tastingEntryOps (a grid being saved), tastingOps (the
  * settings, the reference, the counts a closing freezes), tastingView (who
- * reads what of it), tastingGuess (who is done with a glass) and journalOps (a
- * grid saved with a member's notes).
+ * reads what of it) and journalOps (a grid saved with a member's notes).
  */
 const { stripHtml } = require('../utils/sanitize');
 const { AXES, LEVEL_AXES, levelField, isLevel, levelFitsWord } = require('../config/profileLevels');
@@ -90,9 +91,6 @@ const gridOut = (grid, asked) => (isEmptyGrid(grid) ? null : Object.fromEntries(
 /** The same with nothing but what is filled in, for a grid that has no tasting to say what was asked (a journal pairing's). */
 const gridFilled = (grid) => (isEmptyGrid(grid) ? null : gridOut(grid, GRID_FIELDS.filter((field) => holds(grid, field))));
 
-/** Has a taster placed the wine on every level that is asked for? Never where none is. */
-const levelsPlaced = (grid, asked) => asked.length > 0 && asked.every((field) => holds(grid, field));
-
 // ── What they are compared with ─────────────────────────────────────────────
 
 const structureOf = (source, levels) => (Object.values(levels).some(Boolean)
@@ -118,25 +116,24 @@ function referenceFrom(aiProfile) {
   return structureOf(aiProfile.source === 'curator' ? 'curator' : 'ai', levels);
 }
 
-const sameReference = (a, b) => (a?.level ?? null) === (b?.level ?? null) && a?.from === b?.from && a?.to === b?.to;
+const sameReference = (a, b) => (a?.level ?? null) === (b?.level ?? null) && a?.from === b?.from && a?.to === b?.to && Boolean(a?.host) === Boolean(b?.host);
 
 /**
  * The steps a host sent for a wine ({ <level>: 1 to 5, or null for none }) laid
- * over the reference it has. One that says what was there already is that one
- * still; any other is the host's from then on.
+ * over the reference it has. Each is marked as the host's, one that was already
+ * is that one still, and the levels that were not sent keep whose they are.
  * → { structure: the reference, or null with no step left } | { error }
  */
 function parseReference(raw, current) {
   if (!isObject(raw)) return fail('structure must be an object');
-  const levels = { ...current };
+  const { source = null, ...levels } = current || {};
   for (const [field, sent] of Object.entries(raw)) {
     if (!GRID_LEVELS.includes(field)) return fail(`structure: each field must be one of ${GRID_LEVELS.join(', ')}`);
     if (sent !== null && !isLevel(sent)) return fail(`structure: ${field} must be a whole number from 1 to 5`);
-    levels[field] = sent === null ? null : { level: sent, from: sent, to: sent };
+    levels[field] = sent === null ? null : { level: sent, from: sent, to: sent, host: true };
   }
-  delete levels.source;
   if (current && Object.keys(raw).every((field) => sameReference(levels[field], current[field]))) return { structure: current };
-  return { structure: structureOf('host', levels) };
+  return { structure: structureOf(source, levels) };
 }
 
 /**
@@ -144,16 +141,18 @@ function parseReference(raw, current) {
  * goes to a member; anybody else (a guest, a public demo session) reads the
  * range its word covers, which is what the wine's public page tells them
  * (services/registryTiering). A step the host set is a range of one, and reads
- * the same for everyone.
- * → { source, levels: { <level>: { from, to } | null } }, or null where no level asked has one
+ * the same for everyone. `source` says whose the level is: 'ai' or 'curator' for
+ * the registry's profile, 'host' for one the host set.
+ * → { levels: { <level>: { from, to, source } | null } }, or null where no level asked has one
  */
 function referenceOut(structure, asked, member = false) {
   const levels = Object.fromEntries(asked.map((field) => {
     const known = structure?.[field];
     if (!known) return [field, null];
-    return [field, member && known.level ? { from: known.level, to: known.level } : { from: known.from, to: known.to }];
+    const [from, to] = member && known.level ? [known.level, known.level] : [known.from, known.to];
+    return [field, { from, to, source: known.host ? 'host' : structure.source }];
   }));
-  return Object.values(levels).some(Boolean) ? { source: structure.source, levels } : null;
+  return Object.values(levels).some(Boolean) ? { levels } : null;
 }
 
 // ── How the group placed a wine ─────────────────────────────────────────────
@@ -220,6 +219,6 @@ function calibrationOf(glasses, asked) {
 }
 
 module.exports = {
-  levelsAsked, parseGridFields, readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut, gridFilled, levelsPlaced,
+  levelsAsked, parseGridFields, readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut, gridFilled,
   referenceFrom, parseReference, referenceOut, countLevels, levelCounts, levelFigures, levelsOut, distance, calibrationOf,
 };

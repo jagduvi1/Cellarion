@@ -27,7 +27,7 @@ const CTX = { user: { id: USER }, req: { user: { id: USER } }, scopes: ['read', 
 const T = '0123456789abcdef01234567';
 const W1 = 'aaaaaaaaaaaaaaaaaaaaaaa1';
 const [ME, ANNA] = ['bbbbbbbbbbbbbbbbbbbbbbb1', 'bbbbbbbbbbbbbbbbbbbbbbb2'];
-const REFERENCE = { source: 'curator', levels: { acidity: { from: 4, to: 5 } } };
+const REFERENCE = { levels: { acidity: { from: 4, to: 5, source: 'curator' } } };
 const result = { average: null, low: null, high: null, spread: null, count: 0, rank: null, mostDivisive: false, myDelta: null };
 
 /** The host's view of a running tasting with a grid: A is revealed, B hidden with what Anna wrote on paper typed in. */
@@ -143,6 +143,10 @@ test('an assistant is told that a level is the user\'s to say, what the steps ar
   expect(tool('update_tasting').description).toMatch(/reveal step, drill and show_prices can change until the tasting is closed/);
   expect(tool('tasting_results').description).toMatch(/Call it the tasting profile, never the right answer/);
   expect(tool('tasting_results').description).toMatch(/both are null under 3 wines/);
+  // Whose each step is, level by level: one the host set does not vouch for the ones a model wrote.
+  for (const name of ['get_tasting', 'tasting_results']) expect(tool(name).description).toMatch(/source on each level says where it is from: ai \(the wine's registry profile, AI-generated and not verified\), curator \(the same, checked by a curator\) or host \(set by the host for this tasting\)/);
+  // And who is done, where the score comes last.
+  expect(tool('get_tasting').description).toMatch(/scored_by \(who is done with it: who scored it or, where there is no grid, guessed at it, [^)]*nor a grid: with one on the score is entered last, so whoever has only filled it in or guessed is still at it/);
   expect(tool('save_tasting_notes').description).toMatch(/their score, note and grid/);
   expect(instructionsNow()).toMatch(/score_wine takes the user's own assessment of the glass as grid/);
   expect(instructionsNow()).toMatch(/with drill on the fields are asked one at a time/);

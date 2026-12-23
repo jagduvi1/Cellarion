@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
-import ProfileSource from './ProfileSource';
+import ProfileSource, { sourceText, sourcesOf } from './ProfileSource';
 import { formatNumber } from '../../utils/appLocale';
 import { LEVEL_STEPS, gridFieldText, gridFieldsOf, gridStepText, levelsOf } from '../../config/tastings';
 import '../../pages/tastings/TastingGrid.css';
@@ -13,12 +13,16 @@ const oneDecimal = (value) => formatNumber(value, { maximumFractionDigits: 1 });
  * the five steps, the reader's own step ringed, a mark at the average, and
  * under it the steps of the wine's profile. That is something to compare with
  * and no answer: a profile can be wrong, and the text never says otherwise.
+ * Whose it is stands with the legend, and where the host set some of its steps
+ * with each level too: the others are not theirs.
  */
 export default function GridCompare({ tasting, glass }) {
   const { t } = useTranslation();
   const levels = levelsOf(gridFieldsOf(tasting));
   if (!levels.length || !glass.levels) return null;
   const { reference } = glass;
+  const sources = sourcesOf(reference?.levels);
+  const mixed = sources.length > 1;
   const you = t('tastings.results.you', 'You');
   const group = t('tastings.results.group', 'Group');
   const profile = t('bottleDetail.tastingProfile', 'Tasting profile');
@@ -28,7 +32,7 @@ export default function GridCompare({ tasting, glass }) {
       <p className="tasting-grid-legend">
         <span className="tasting-grid-key tasting-grid-key--mine">{you}</span>
         <span className="tasting-grid-key tasting-grid-key--mean">{group}</span>
-        {reference && <span className="tasting-grid-key tasting-grid-key--known">{profile} <ProfileSource source={reference.source} /></span>}
+        {reference && <span className="tasting-grid-key tasting-grid-key--known">{profile} <ProfileSource sources={sources} /></span>}
       </p>
       {levels.map((field) => {
         const { counts, answers, average, mine } = glass.levels[field];
@@ -40,7 +44,7 @@ export default function GridCompare({ tasting, glass }) {
           LEVEL_STEPS.map((step) => `${word(step)}: ${counts[step - 1]}`).join(', '),
           mine && `${you}: ${word(mine)}`,
           average !== null && `${group}: ${oneDecimal(average)}`,
-          known && `${profile}: ${known.from === known.to ? word(known.from) : `${word(known.from)} – ${word(known.to)}`}`,
+          known && `${mixed ? `${profile}, ${sourceText(t, known.source)}` : profile}: ${known.from === known.to ? word(known.from) : `${word(known.from)} – ${word(known.to)}`}`,
         ].filter(Boolean).join('. ');
         return (
           <div key={field} className="tasting-grid-compared">
@@ -66,7 +70,11 @@ export default function GridCompare({ tasting, glass }) {
                   <span style={{ left: `${(known.from - 1) * PER_STEP}%`, width: `${(known.to - known.from + 1) * PER_STEP}%` }} />
                 </div>
               )}
-              <div className="tasting-score-ends"><span>{gridStepText(t, field, 1)}</span><span>{gridStepText(t, field, 5)}</span></div>
+              <div className="tasting-score-ends">
+                <span>{gridStepText(t, field, 1)}</span>
+                {mixed && known && <ProfileSource sources={[known.source]} />}
+                <span>{gridStepText(t, field, 5)}</span>
+              </div>
             </div>
           </div>
         );

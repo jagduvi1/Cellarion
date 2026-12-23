@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { gridFieldsOf, isRanked, lineupLine, rankedAtRevealText } from '../../config/tastings';
+import { gridFieldsOf, isRanked, lineupLine, rankedAtRevealText, shownAtRevealText } from '../../config/tastings';
 import { GridFields } from './GridSetup';
 import YourBottle from './YourBottle';
 
@@ -18,7 +18,8 @@ function modeForTaster(t, mode) {
  * Before the tasting starts, for everyone but the host: an invitation to
  * answer, then what to expect and who is coming. The page updates by itself
  * when the host starts. It says before anyone writes that a score and a note
- * are shown to the whole table at the reveal. Where each taster brings a
+ * are shown to the whole table at the reveal, and with a tasting grid that all
+ * they enter is. Where each taster brings a
  * bottle an invitation says so, and once it is accepted this is where they say
  * which.
  */
@@ -55,10 +56,13 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
         {gridFieldsOf(tasting).length > 0 && (
-          <div className="tasting-grid-asked">
-            <span>{t('tastings.grid.title', 'Tasting grid')}</span>
-            <GridFields tasting={tasting} />
-          </div>
+          <>
+            <div className="tasting-grid-asked">
+              <span>{t('tastings.grid.title', 'Tasting grid')}</span>
+              <GridFields tasting={tasting} />
+            </div>
+            <p className="help-text">{shownAtRevealText(t)}</p>
+          </>
         )}
         {invited && tasting.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
         {tasting.flight && tasting.flight.length > 0 ? (

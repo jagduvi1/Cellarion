@@ -32,7 +32,6 @@ const { normalizeString, normalizeAppellation, normalizeAppellationKey, normaliz
 const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
-const { levelsPlaced } = require('./tastingGrid');
 
 const fail = (message) => ({ error: message });
 const text = (raw, what) => {
@@ -147,17 +146,19 @@ function isEmptyGuess(guess) {
 }
 
 /**
- * Is a taster done with a glass? Once they scored it, guessed at it, or placed
- * it on every level of the grid that is asked for (`levels`): the first tap of
- * seven is no answer yet. Where the wines are ranked (`ranked`) only once it
- * has its place: an order counts when it is whole, so somebody who only guessed
- * or filled in the grid still has theirs to give, and a reveal that did not
- * wait for them would lose it.
+ * Is a taster done with a glass? Once they scored it or guessed at it. Where the
+ * tasting has a grid (`grid`) only once they scored it: there the grid comes
+ * first, then the guess, and the score last, so somebody who has given the first
+ * two is still at it. Where the wines are ranked (`ranked`) only once it has its
+ * place: an order counts when it is whole. A reveal that did not wait for a
+ * score or a place that is still to come would lose it for good, while the name
+ * of somebody who means to give none only stands in the question the host is
+ * asked.
  */
-function isDone(entry, { ranked = false, levels = [] } = {}) {
+function isDone(entry, { ranked = false, grid = false } = {}) {
   const given = (value) => value !== null && value !== undefined;
   if (!entry) return false;
-  return given(entry.rank) || (!ranked && (given(entry.score) || !isEmptyGuess(entry.guess) || levelsPlaced(entry.grid, levels)));
+  return given(entry.rank) || (!ranked && (given(entry.score) || (!grid && !isEmptyGuess(entry.guess))));
 }
 
 /**

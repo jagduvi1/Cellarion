@@ -83,7 +83,8 @@ function Sheet({ tasting, rows: all }) {
   return (
     <>
       <p className="tasting-print-name">{t('common.name', 'Name')}: <span /></p>
-      <p>{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)} {t('tastings.print.kept', {
+      {/* What is said of a ranking names no grid, and the lines and boxes of one are shown to everyone too. */}
+      <p>{[ranking && rankedAtRevealText(t), (!ranking || gridFields.length > 0) && shownAtRevealText(t)].filter(Boolean).join(' ')} {t('tastings.print.kept', {
         address: POLICY,
         defaultValue: 'The host types in what you write here, in Cellarion. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host. More: {{address}}',
       })}</p>

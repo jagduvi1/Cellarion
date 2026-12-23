@@ -59,15 +59,12 @@ export const isPlaced = (grid, field) => Boolean(grid && grid[field]);
 
 /**
  * Has a taster nothing left to do at this glass, for the dots and for the
- * glass the table opens on? Once it has its score (or its place, where the
- * wines are ranked), or every level the grid asks for. The host is told by the
- * server's own rule who is done (backend services/tastingGuess isDone).
+ * glass the table opens on? Once it has its score, or its place where the wines
+ * are ranked: what is entered last, after a grid and the guess that goes with
+ * one. The host is told by the server's own rule who is done (backend
+ * services/tastingGuess isDone).
  */
-export function entryDone(entry, tasting) {
-  const levels = levelsOf(gridFieldsOf(tasting));
-  const judged = isRanked(tasting) ? entry?.rank : entry?.score;
-  return (judged ?? null) !== null || (levels.length > 0 && levels.every((field) => isPlaced(entry?.grid, field)));
-}
+export const entryDone = (entry, tasting) => ((isRanked(tasting) ? entry?.rank : entry?.score) ?? null) !== null;
 
 /**
  * The wines a glass can be matched to in a semi-blind tasting, a row for each:
@@ -158,7 +155,10 @@ export const faultyText = (t) => t('tastings.faulty.label', 'Faulty bottle, not 
  * whole table once the host reveals the wine. Said where a taster comes in
  * without passing the lobby or the guest's form: on a member's join card, and
  * by the note at the table. A join link does not say how the wines are
- * judged, so the words hold for scores and for ranks.
+ * judged, so the words hold for scores and for ranks. They hold for a tasting
+ * grid too, which the sentences about scores or a ranking do not name: with one
+ * it is also said in the lobby, before the first field at the table and on a
+ * sheet to rank on.
  */
 export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'What you enter for a wine is shown to everyone in the tasting when the host reveals it.');
 

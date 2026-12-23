@@ -334,6 +334,11 @@
   min-width: 0;
 }
 
+/* The focus comes here with a glass that has no field to take it, so that its letter is read out. */
+.tasting-glass-title:focus {
+  outline: none;
+}
+
 .tasting-glass-letter {
   font-family: var(--font-heading);
   font-weight: 600;

@@ -76,18 +76,44 @@ test('each touch hands on that field alone, for the glass it was made at; the hi
   expect(flush).toHaveBeenCalled();
 });
 
-test('a glass with every level placed counts as done: the table opens on the next one, and its dot says so', () => {
-  const full = { grid: { nose: '', acidity: 4, body: 2 } };
-  const glasses = tastingView().glasses.map((g) => (g.letter === 'B' ? { ...g, my: { score: null, scale: '100', note: '', ...full } } : g));
-  const { unmount } = show({ glasses });
+test('a glass whose levels are all placed still has its score to come: the table opens on it, and its dot does not say that it is scored', () => {
+  const my = { score: null, scale: '100', note: '', grid: { nose: 'roses', acidity: 4, body: 2 } };
+  const withB = (more) => tastingView().glasses.map((g) => (g.letter === 'B' ? { ...g, my: { ...my, ...more } } : g));
+  const { unmount } = show({ glasses: withB({}), guessFields: [{ field: 'vintage', points: 10 }] });
+  expect(letter()).toBe('Wine B');
+  expect([button('Wine B, scored'), Boolean(button('Wine B'))]).toEqual([null, true]);
+  unmount();
+  show({ glasses: withB({ score: 90 }) });
   expect(letter()).toBe('Wine C');
   expect(button('Wine B, scored')).toBeTruthy();
-  expect(button('Wine C')).toBeTruthy();
-  unmount();
-  // Half of it is not all of it.
-  show({ glasses: glasses.map((g) => (g.letter === 'B' ? { ...g, my: { ...g.my, grid: { ...full.grid, body: null } } } : g)) });
-  expect(letter()).toBe('Wine B');
-  expect(button('Wine B, scored')).toBeNull();
+});
+
+describe('who reads what is entered', () => {
+  const SHOWN = 'What you enter for a wine is shown to everyone in the tasting when the host reveals it.';
+  const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  test('a taster is told before the first field of the grid that everyone is shown it, and once', () => {
+    show();
+    expect(before(screen.getByText(SHOWN), document.querySelector('.tasting-grid'))).toBe(true);
+    // The note is described by it too, though it stands further up.
+    expect(document.getElementById(screen.getByRole('textbox', { name: 'Your note' }).getAttribute('aria-describedby')).textContent).toBe(SHOWN);
+  });
+
+  test('one field at a time, it is there from the first card to the last', () => {
+    show({ drill: true, gridFields: ['nose', 'acidity'] });
+    for (const card of ['Aroma / Nose', 'Acidity', 'Your score']) {
+      expect([cardName(), before(screen.getByText(SHOWN), document.querySelector('.tasting-grid-card'))]).toEqual([card, true]);
+      if (button('Next')) fireEvent.click(button('Next'));
+    }
+  });
+
+  test('where the wines are ranked too, beside what a ranking is', () => {
+    render(<Table tasting={rankedView({ gridFields: FIELDS })} mine={{}} />);
+    expect(before(screen.getByText(SHOWN), document.querySelector('.tasting-grid'))).toBe(true);
+    expect(screen.getByText(/Your ranking and notes are shown to everyone/)).toBeTruthy();
+    const said = screen.getByRole('textbox', { name: 'Your note' }).getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent);
+    expect(said).toEqual([SHOWN, expect.stringMatching(/^You put the wines of each flight in order/)]);
+  });
 });
 
 describe('one field at a time', () => {
@@ -166,6 +192,43 @@ describe('one field at a time', () => {
     fireEvent.click(button('Next'));
     // Only the arrow above the glass is left of that name, and it is off.
     expect(screen.getAllByRole('button', { name: 'Next wine' }).map((one) => one.disabled)).toEqual([true]);
+  });
+
+  test('"Next wine" takes the focus along to the first card of the next glass, which says which glass it is', () => {
+    const glasses = tastingView().glasses.map((g) => (g.revealed ? g : { ...g, my: null }));
+    drill({ glasses, gridFields: ['acidity'], guessFields: [] });
+    // Nobody led here: the focus is where it was.
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(button('Next'));
+    const next = screen.getAllByRole('button', { name: 'Next wine' }).at(-1);
+    act(() => { next.focus(); });
+    fireEvent.click(next);
+    const heading = document.querySelector('.tasting-grid-card h3');
+    expect([letter(), heading.textContent, document.activeElement]).toEqual(['Wine C', 'Acidity', heading]);
+    expect(document.getElementById(heading.getAttribute('aria-describedby')).textContent).toBe('Wine C');
+    // The dots stay on the page, and so does the focus on them.
+    const dot = button('Wine B');
+    act(() => { dot.focus(); });
+    fireEvent.click(dot);
+    expect([letter(), document.activeElement]).toEqual(['Wine B', dot]);
+  });
+
+  test('where the next glass is revealed already the focus goes to its letter, not to the top of the page', () => {
+    const [a, b, c] = tastingView().glasses;
+    drill({ glasses: [{ ...b, letter: 'A', my: null }, { ...a, letter: 'B' }, c], gridFields: ['acidity'], guessFields: [] });
+    fireEvent.click(button('Next'));
+    const next = screen.getAllByRole('button', { name: 'Next wine' }).at(-1);
+    act(() => { next.focus(); });
+    fireEvent.click(next);
+    const title = document.querySelector('.tasting-glass-title');
+    expect([letter(), document.activeElement]).toEqual(['Wine B', title]);
+  });
+
+  test('what is entered on the card a glass opened at leaves the taster on it', () => {
+    drill();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aroma / Nose' }), { target: { value: 'r' } });
+    after(1000);
+    expect([cardName(), screen.getByRole('textbox', { name: 'Aroma / Nose' }).value]).toEqual(['Aroma / Nose', 'r']);
   });
 
   test('a grape that is being typed is the taster\'s, whatever they press next', () => {

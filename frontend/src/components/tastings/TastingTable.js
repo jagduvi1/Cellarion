@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
@@ -30,7 +30,9 @@ const SWIPE_PX = 60;
  *
  * Where the tasting has a grid it comes first, then the guess, and the score
  * and the note after them: what a taster finds in the glass, and then what they
- * conclude. With `drill` on it is one field at a time (DrillSteps).
+ * conclude. With `drill` on it is one field at a time (DrillSteps). That
+ * everyone is shown what is entered is then said before the first field: by the
+ * note it would come after most of it is written.
  *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
@@ -45,27 +47,35 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const [where, setWhere] = useState(() => {
     const open = glasses.findIndex((g) => !g.revealed && (ranking || !g.faulty) && !entryDone(g.my, tasting));
     const index = open === -1 ? 0 : open;
-    return { letter: glasses[index] ? glasses[index].letter : null, index };
+    return { letter: glasses[index] ? glasses[index].letter : null, index, led: false };
   });
   const touch = useRef(null);
   const table = useRef(null);
+  const title = useRef(null);
+  const nameId = useId();
+  // "Next wine" on the last card of a glass goes with that glass, and the focus
+  // with it. The first card of the next one takes it (DrillSteps); where there is
+  // none, on a wine that is revealed, the letter does.
+  useEffect(() => {
+    if (where.led && title.current && !table.current.contains(document.activeElement)) title.current.focus({ preventScroll: true });
+  }, [where]);
   // A wine taken out ahead of this one moves its place, not the taster; one
   // taken out from under them leaves them on the glass that took its place.
   const found = glasses.findIndex((g) => g.letter === where.letter);
   const at = found !== -1 ? found : Math.min(where.index, Math.max(0, glasses.length - 1));
   const glass = glasses[at];
-  if (glass && (glass.letter !== where.letter || at !== where.index)) setWhere({ letter: glass.letter, index: at });
+  if (glass && (glass.letter !== where.letter || at !== where.index)) setWhere({ letter: glass.letter, index: at, led: false });
 
   if (!glass) return <p className="empty-state">{t('tastings.table.noWines', 'No wines in this tasting yet.')}</p>;
 
-  const go = (to) => {
+  const go = (to, led = false) => {
     if (to < 0 || to >= glasses.length || to === at) return;
     // A field still being typed in belongs to the glass on screen: leaving
     // it hands its text to that glass before the next one is shown.
     const typingIn = document.activeElement;
     if (typingIn && table.current && table.current.contains(typingIn) && typingIn.matches('input, textarea')) typingIn.blur();
     entries.flush();
-    setWhere({ letter: glasses[to].letter, index: to });
+    setWhere({ letter: glasses[to].letter, index: to, led });
   };
   const onTouchStart = (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
   const onTouchEnd = (e) => {
@@ -95,7 +105,8 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   };
   const myPlace = placeOf(glass);
   const gridFields = gridFieldsOf(tasting);
-  const drilling = Boolean(tasting.drill) && gridFields.length > 0;
+  const gridded = gridFields.length > 0;
+  const drilling = Boolean(tasting.drill) && gridded;
   const onGrid = (grid) => entries.edit(glass.letter, { grid });
   const onGuess = (guess) => entries.edit(glass.letter, { guess });
 
@@ -136,10 +147,12 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
           placeholder={t('tastings.table.notePlaceholder', 'A line about this wine (optional)')}
           onChange={(e) => entries.edit(glass.letter, { note: e.target.value })}
           onBlur={() => entries.flush()}
-          aria-describedby="tasting-note-shown"
+          aria-describedby={[gridded && 'tasting-grid-shown', (ranking || !gridded) && 'tasting-note-shown'].filter(Boolean).join(' ')}
         />
       </label>
-      <p className="help-text tasting-note-shown" id="tasting-note-shown">{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)}</p>
+      {(ranking || !gridded) && (
+        <p className="help-text tasting-note-shown" id="tasting-note-shown">{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)}</p>
+      )}
     </>
   );
   const guessing = asked.length > 0 && (
@@ -155,8 +168,8 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
         <button type="button" className="tasting-glass-step" onClick={() => go(at - 1)} disabled={at === 0} aria-label={t('tastings.table.previous', 'Previous wine')}>
           <Icon icon={ChevronLeft} size={22} />
         </button>
-        <div className="tasting-glass-title">
-          <span className="tasting-glass-letter">{t('tastings.table.wine', { letter: glass.letter, defaultValue: 'Wine {{letter}}' })}</span>
+        <div className="tasting-glass-title" ref={title} tabIndex={-1}>
+          <span className="tasting-glass-letter" id={nameId}>{t('tastings.table.wine', { letter: glass.letter, defaultValue: 'Wine {{letter}}' })}</span>
           <span className="tasting-glass-place">
             {flights
               ? t('tastings.table.placeInFlight', { n: at + 1, total: glasses.length, flight: glass.flight, defaultValue: '{{n}} of {{total}} · flight {{flight}}' })
@@ -191,6 +204,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
         </div>
       ) : canScore ? (
         <div className="tasting-glass-entry" key={glass.letter}>
+          {gridded && <p className="help-text tasting-grid-shown" id="tasting-grid-shown">{shownAtRevealText(t)}</p>}
           {drilling ? (
             <DrillSteps
               tasting={tasting}
@@ -199,7 +213,9 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
               onGrid={onGrid}
               onGuess={onGuess}
               onLeave={() => entries.flush()}
-              onNextWine={at < glasses.length - 1 ? () => go(at + 1) : null}
+              onNextWine={at < glasses.length - 1 ? () => go(at + 1, true) : null}
+              led={where.led}
+              glassName={nameId}
               // Where the wines are ranked no glass has a score: the order is below, and the last card is the note.
               lastName={ranking ? t('tastings.table.note', 'Your note') : t('tastings.score.label', 'Your score')}
               lastDone={ranking ? Boolean(entry.note) : entry.score !== null}
@@ -207,7 +223,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
               {!ranking && scoring}
               {noting}
             </DrillSteps>
-          ) : gridFields.length > 0 ? (
+          ) : gridded ? (
             <>
               <GridInput fields={gridFields} value={entry.grid} onChange={onGrid} onLeave={() => entries.flush()} />
               {guessing}

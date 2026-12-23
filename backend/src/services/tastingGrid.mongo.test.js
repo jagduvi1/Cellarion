@@ -213,14 +213,22 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
       expect(await fill(id, 'B', ANNA, { acidity: 1 })).toMatchObject({ status: 409, body: { code: 'tasting_closed' } });
     });
 
-    test('a grid save moves the version only when it makes the taster done', async () => {
-      const { id } = await table();
+    test('a taster who has placed every level and guessed is still waited for: only their score makes them done, and moves the version', async () => {
+      const { id } = await table({ guessFields: [{ field: 'vintage' }] });
       const { version } = await stored(id);
       const versions = [];
-      for (const grid of [{ nose: 'roses' }, { acidity: 4 }, { body: 2 }, { body: 3 }, { body: null }]) versions.push((await fill(id, 'A', ANNA, grid)).body.version - version);
-      expect(versions).toEqual([0, 0, 1, 1, 2]);
-      // And until then the host is not told that she has begun.
-      expect(glassIn(await viewOf(id, HOST), 'A').scoredBy).toEqual([]);
+      const done = [];
+      const save = async (grid, rest) => {
+        versions.push((await fill(id, 'A', ANNA, grid, rest)).body.version - version);
+        done.push(glassIn(await viewOf(id, HOST), 'A').scoredBy.length);
+      };
+      for (const grid of [{ nose: 'roses' }, { acidity: 4 }, { body: 2 }, { body: null }, { body: 3 }]) await save(grid);
+      await save(undefined, { guess: { vintage: '2016' } });
+      expect([versions, done]).toEqual([[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]);
+      await save(undefined, { score: 91 });
+      await save({ body: null });
+      await save(undefined, { score: null });
+      expect([versions.slice(6), done.slice(6)]).toEqual([[1, 1, 2], [1, 1, 0]]);
     });
   });
 
@@ -235,16 +243,17 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
 
       beforeNextWrite('findOneAndUpdate', () => fill(id, 'A', ANNA, { acidity: 4, body: 2 }));
       expect((await setSteps(id, barolo, { acidity: 4 })).body).toMatchObject({ saved: ['structure'], cleared: [] });
-      expect((await wineIn(id, 'Barolo Cannubi')).answer.structure).toEqual({ ...structure, source: 'host', acidity: { level: 4, from: 4, to: 4 } });
+      expect((await wineIn(id, 'Barolo Cannubi')).answer.structure).toEqual({ ...structure, acidity: { level: 4, from: 4, to: 4, host: true } });
       const rioja = await wineIn(id, 'Mystery Rioja');
-      expect((await setSteps(id, rioja, { acidity: 3 })).body.tasting.flight[2].reference).toEqual({ source: 'host', levels: { acidity: { from: 3, to: 3 }, body: null } });
+      expect((await setSteps(id, rioja, { acidity: 3 })).body.tasting.flight[2].reference).toEqual({ levels: { acidity: { from: 3, to: 3, source: 'host' }, body: null } });
 
       expect((await setSteps(id, barolo, { acidity: 9 })).status).toBe(400);
       expect((await setSteps(id, barolo, { acidity: 1 }, ANNA)).status).toBe(403);
       await api('POST', `/${id}/reveal`, HOST, { letters: ['A'] });
       expect(await setSteps(id, barolo, { acidity: 1 })).toMatchObject({ status: 409, body: { code: 'tasting_wine_revealed' } });
       const glass = glassIn(await viewOf(id, ANNA), 'A');
-      expect(glass.reference).toEqual({ source: 'host', levels: { acidity: { from: 4, to: 4 }, body: { from: 4, to: 4 } } });
+      // The step the host set is theirs; the other is still what a curator checked.
+      expect(glass.reference).toEqual({ levels: { acidity: { from: 4, to: 4, source: 'host' }, body: { from: 4, to: 4, source: 'curator' } } });
       // The log names the field and no step.
       const rows = logAudit.mock.calls.filter(([, action]) => action === 'tasting.wines.answer');
       expect(rows.map(([, , , detail]) => detail)).toEqual([{ fields: ['structure'], via: 'rest' }, { fields: ['structure'], via: 'rest' }]);
@@ -262,6 +271,9 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
       expect([await stored(id), logAudit.mock.calls]).toEqual([before, []]);
       // Beside a price the rest of the answer is written as ever.
       expect((await api('PATCH', `/${id}/wines/${barolo._id}`, HOST, { answer: { vintage: '2017', structure: { alcohol: null } } })).body.saved).toEqual(['vintage', 'structure']);
+      // Nothing is left of what the host set but the acidity: the rest is the profile's as it was.
+      expect((await wineIn(id, 'Barolo Cannubi')).answer.structure).toMatchObject({ source: 'curator', acidity: { level: 3, host: true }, alcohol: null, body: { level: 4, from: 4, to: 5 } });
+      expect((await wineIn(id, 'Barolo Cannubi')).answer.structure.body).not.toHaveProperty('host');
     });
 
     test('a step sent as the wine is revealed is refused, and so is one for a wine somebody else brought', async () => {
@@ -285,14 +297,14 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
       await mongoose.connection.collection('users').insertOne({ _id: demo, username: 'demo1', displayName: 'Demo', email: 'demo1@example.invalid', isDemo: true });
       const as = token(demo, { isDemo: true });
       const created = await api('POST', '', as, { name: 'Trying it', gridFields: FIELDS, wines: [{ wineId: String(BAROLO) }] });
-      const range = { acidity: { from: 4, to: 5 }, body: { from: 4, to: 5 } };
-      expect(created.body.tasting.flight[0].reference).toEqual({ source: 'curator', levels: range });
+      const range = { acidity: { from: 4, to: 5, source: 'curator' }, body: { from: 4, to: 5, source: 'curator' } };
+      expect(created.body.tasting.flight[0].reference).toEqual({ levels: range });
       const { id } = created.body.tasting;
       await api('POST', `/${id}/start`, as);
       const revealed = (await api('POST', `/${id}/reveal`, as, { all: true })).body.tasting;
       expect([revealed.flight[0].reference.levels, revealed.glasses[0].reference.levels, (await viewOf(id, as)).glasses[0].reference.levels]).toEqual([range, range, range]);
       // The same wine added by a member reads to the step.
-      expect((await viewOf(await newTasting({ gridFields: FIELDS }), HOST)).flight[0].reference.levels.acidity).toEqual({ from: 5, to: 5 });
+      expect((await viewOf(await newTasting({ gridFields: FIELDS }), HOST)).flight[0].reference.levels.acidity).toMatchObject({ from: 5, to: 5 });
     });
   });
 
@@ -301,7 +313,7 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
       const { id, guestKey } = await table();
       await guestApi('PUT', `/${id}/entries/A`, guestKey, { grid: { nose: 'Carla smells roses', acidity: 5, body: 1 } });
       await fill(id, 'A', ANNA, { acidity: 3 });
-      expect(glassIn(await viewOf(id, HOST), 'A').scoredBy).toHaveLength(1);
+      expect(glassIn(await viewOf(id, HOST), 'A').scoredBy).toEqual([]);
       await api('POST', `/${id}/close`, HOST);
       const counts = { acidity: [0, 0, 1, 0, 1], body: [1, 0, 0, 0, 0] };
       expect((await wineIn(id, 'Barolo Cannubi')).result.levels).toEqual(counts);
@@ -331,7 +343,7 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
       const { id, guestKey } = await table();
       await guestApi('PUT', `/${id}/entries/A`, guestKey, { grid: { nose: 'roses', acidity: 5 } });
       await api('POST', `/${id}/reveal`, HOST, { letters: ['A'] });
-      expect(glassIn((await guestApi('GET', `/${id}`, guestKey)).body.tasting, 'A').reference.levels.acidity).toEqual({ from: 4, to: 5 });
+      expect(glassIn((await guestApi('GET', `/${id}`, guestKey)).body.tasting, 'A').reference.levels.acidity).toMatchObject({ from: 4, to: 5 });
       const claimed = (await api('POST', `/${id}/claim`, CARL, { guestKey })).body.tasting;
       expect(glassIn(claimed, 'A')).toMatchObject({ my: { grid: { nose: 'roses', acidity: 5 } }, reference: { levels: { acidity: { from: 5, to: 5 } } } });
     });
@@ -344,10 +356,13 @@ describeWithMongo('a tasting with a grid (real MongoDB)', () => {
       expect((await typeIn(HOST, { body: 4 })).body.entry.grid).toEqual({ nose: '', acidity: 2, body: 4 });
       expect(await typeIn(ANNA, { acidity: 5 })).toMatchObject({ status: 403, body: { code: 'tasting_host_only' } });
       const host = glassIn(await viewOf(id, HOST), 'A');
-      expect([host.paper[0].grid, host.scoredBy, host.my]).toEqual([{ nose: '', acidity: 2, body: 4 }, [olga], null]);
+      expect([host.paper[0].grid, host.scoredBy, host.my]).toEqual([{ nose: '', acidity: 2, body: 4 }, [], null]);
       expect(glassIn(await viewOf(id, ANNA), 'A')).not.toHaveProperty('paper');
       const row = logAudit.mock.calls.find(([, action]) => action === 'tasting.score')[3];
       expect(row).toEqual({ taster: olga, guest: true, paper: true, by: 'host', letter: 'A', grid: true, via: 'rest' });
+      // Done when the score off the sheet is typed in too, like everyone.
+      await api('PUT', `/${id}/entries/A?for=${olga}`, HOST, { score: 88 });
+      expect(glassIn(await viewOf(id, HOST), 'A').scoredBy).toEqual([olga]);
     });
 
     test('where the wines are ranked the grid stands beside the order: neither takes the other away, and only the order makes a glass done', async () => {

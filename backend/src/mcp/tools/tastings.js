@@ -129,8 +129,12 @@ const GRID_INPUT = z.object({
 }).strict();
 const STRUCTURE_INPUT = z.object(levelInputs()).strict();
 
+// Whose a step of a tasting profile is, for the tools that show one.
+const STEP_SOURCES = 'source on each level says where it is from: ai (the wine\'s registry profile, AI-generated and not verified), curator (the same, checked by a curator) '
+  + 'or host (set by the host for this tasting)';
+
 const gridOn = (view) => Boolean(view.gridFields && view.gridFields.length);
-// The steps a wine's profile, or its host, gives it: { source, levels: { <level>: { from, to } | null } }, or null.
+// The steps a wine's profile, or its host, gives it: { levels: { <level>: { from, to, source } | null } }, or null.
 const profileOf = (row) => ('reference' in row ? { tasting_profile: row.reference } : {});
 
 // Text in a tasting that someone other than the caller may have written:
@@ -376,9 +380,10 @@ registerTool({
     + 'faulty: true on a glass, for everyone who has joined: the host said its bottle is corked or otherwise faulty, and it gets no rank (update_tasting → '
     + 'faulty_letters says what else that does). It says nothing about which wine it is, and the host\'s flight row has it only where the row has the letter. '
     + 'tasting_profile, on the host\'s flight rows where the grid asks for a level: the steps the tasters\' own are compared with at the reveal (from and to are the '
-    + 'range where the exact step is not known), from the wine\'s registry profile (source ai or curator) or set by the host (source host; update_tasting → answers). No '
+    + 'range where the exact step is not known). ' + STEP_SOURCES + ', which update_tasting → answers does. No '
     + 'hidden glass has it, since it would say what is in it: never tell it to anyone before the reveal. '
-    + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it, guessed at it or placed it on every level the grid asks for, or where method is rank who ranked it, a guess alone not being enough, nor a grid; never what they entered) '
+    + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it or, where there is no grid, guessed at it, or where method is rank who ranked it, a guess alone not being enough, nor a grid: '
+    + 'with one on the score is entered last, so whoever has only filled it in or guessed is still at it; never what they entered) '
     + 'and paper_entries: what the host typed in for the tasters on paper (tasters → paper: true, people without a phone), theirs alone. '
     + 'relabel_card (the helper of a split double_blind tasting, from the start until it is closed) says which letter goes on each numbered bag. '
     + '`allowed` lists what the user may do now; ask_save_notes and, on a glass, ask_mark_drunk are the two questions to put to the user after the '
@@ -435,8 +440,7 @@ registerTool({
     + 'guess_leaderboard, everyone\'s points over the revealed wines, the host\'s too, all out of the same total. '
     + 'With a tasting grid on (get_tasting → grid_fields), each taster\'s grid stands with their score, and each wine has structure: for every level that is asked how many '
     + 'placed it on each step (counts, step 1 first), how many did (answers), the average, and the user\'s own step (mine). The steps: ' + STEPS + '. tasting_profile is what '
-    + 'they are compared with, from and to being the range where the exact step is not known: from the wine\'s registry profile (source ai is unverified, curator checked) '
-    + 'or set by the host. Call it the tasting profile, never the right answer. my_calibration is where the user tends to lie, for each level: vs_group against the others at the table '
+    + 'they are compared with, from and to being the range where the exact step is not known; ' + STEP_SOURCES + '. Call it the tasting profile, never the right answer. my_calibration is where the user tends to lie, for each level: vs_group against the others at the table '
     + 'and vs_profile against the tasting profiles, bias being the average number of steps (minus = the user placed the wines lower) and off how far off either way; both are null '
     + `under ${CALIBRATION_MIN_WINES} wines (wines says how many there were), which is too few to speak of a habit. A faulty wine is not in it. `
     + 'A member who has not accepted the invitation gets no wines. The names, notes, guesses, answers and the words of a grid are other '

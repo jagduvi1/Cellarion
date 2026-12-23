@@ -126,8 +126,8 @@ export default function TastingResults({ tasting, answers }) {
           <p className="tasting-ask-title">{t('tastings.ask.notesTitle', 'Save your notes to your cellar?')}</p>
           <p className="tasting-ask-text">
             {ranking
-              ? t('tastings.ask.notesRanked', 'Your ranks and notes go into your journal as one entry. Nothing is saved unless you say so.')
-              : t('tastings.ask.notesText', 'Your scores and notes go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.')}
+              ? t('tastings.ask.notesRanked', 'Your ranks and notes, and the tasting grid if you filled one in, go into your journal as one entry. Nothing is saved unless you say so.')
+              : t('tastings.ask.notesText', 'Your scores and notes, and the tasting grid if you filled one in, go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.')}
           </p>
           <div className="tasting-ask-actions">
             <button

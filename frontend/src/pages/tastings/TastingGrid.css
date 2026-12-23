@@ -22,6 +22,11 @@
   margin: 0;
 }
 
+/* Who is shown what is entered, before the first field of it. */
+.tasting-grid-shown {
+  margin: 0 0 0.75rem;
+}
+
 /* What a taster concludes, under what they found: set off like the guess is. */
 .tasting-grid-verdict {
   margin: 1rem 0 0;
@@ -273,6 +278,12 @@
 
 .tasting-grid-compared {
   margin: 0 0 0.75rem;
+}
+
+/* Between the two ends, whose the steps above it are: only where they are not all from one. */
+.tasting-grid-compared .tasting-score-ends {
+  align-items: baseline;
+  gap: 0.5rem;
 }
 
 .tasting-grid-strip {

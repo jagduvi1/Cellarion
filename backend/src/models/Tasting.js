@@ -48,14 +48,17 @@ const regionSchema = new mongoose.Schema({
 // with at its reveal (services/tastingGrid): a copy of the registry profile's
 // four, taken when the wine joins the flight, and the host's to correct until
 // then. `from` to `to` is the range of steps the profile's word covers and
-// `level` the step, where one is known; a host's step is a range of one.
+// `level` the step, where one is known; a host's step is a range of one, and is
+// there with `host`. `source` is who wrote the profile the others are from, null
+// for a wine that has none.
 const referenceLevelSchema = new mongoose.Schema({
   level: { type: Number, min: 1, max: 5, default: null },
   from: { type: Number, min: 1, max: 5, required: true },
   to: { type: Number, min: 1, max: 5, required: true },
+  host: { type: Boolean, default: undefined },
 }, { _id: false });
 const structureSchema = new mongoose.Schema({
-  source: { type: String, enum: ['ai', 'curator', 'host'], required: true },
+  source: { type: String, enum: ['ai', 'curator', null], default: null },
   ...Object.fromEntries(GRID_LEVELS.map((field) => [field, { type: referenceLevelSchema, default: null }])),
 }, { _id: false });
 

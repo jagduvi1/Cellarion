@@ -1,6 +1,8 @@
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { answer, deferred, memoryStorage, plannedHostView, tastingView } from './__fixtures__/tasting';
+import { rankedView } from './__fixtures__/ranking';
+import { keepUnsent } from '../../utils/tastingStore';
 
 // The tasting grid around the table: the host chooses its fields, sets what
 // the tasters are compared with and types in what somebody wrote on paper; a
@@ -21,6 +23,7 @@ const { default: TastingResults } = await import('./TastingResults');
 const { default: TastingPrint } = await import('./TastingPrint');
 
 const FIELDS = ['nose', 'acidity', 'body'];
+const SHOWN = 'What you enter for a wine is shown to everyone in the tasting when the host reveals it.';
 let view;
 let session;
 const renderRoom = () => render(
@@ -91,11 +94,35 @@ describe('setting it up', () => {
     renderRoom();
     await screen.findByRole('heading', { name: 'People' });
     expect(screen.queryByText('Tasting grid')).toBeNull();
+    expect(screen.queryByText(SHOWN)).toBeNull();
+  });
+
+  test('the lobby says that the grid is shown to everyone too, whether the wines are scored or ranked', async () => {
+    for (const lobbyView of [tastingView, rankedView]) {
+      view = lobbyView({ status: 'planned', glasses: null, gridFields: FIELDS });
+      const lobby = renderRoom();
+      expect(await screen.findByText(SHOWN)).toBeTruthy();
+      lobby.unmount();
+    }
+  });
+});
+
+describe('at the table again', () => {
+  test('after a reload a glass opens at its first empty field, counting what the phone still holds of it', async () => {
+    const my = { score: null, scale: '100', note: '', guess: null, grid: null };
+    view = tastingView({ gridFields: FIELDS, drill: true, glasses: tastingView().glasses.map((g) => (g.letter === 'B' ? { ...g, my } : g)) });
+    // Entered without a connection, and there is none yet.
+    keepUnsent('u1', 'tasting1', 't-me', 'B', { grid: { nose: 'tar', acidity: 4 }, at: 5 });
+    session.saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderRoom();
+    expect(await screen.findByText('Wine B')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.tasting-grid-card h3').textContent).toBe('Body'));
+    expect(within(document.querySelector('.tasting-grid-dots')).getByRole('button', { name: 'Body' }).getAttribute('aria-current')).toBe('step');
   });
 });
 
 describe('what the tasters are compared with', () => {
-  const reference = { source: 'ai', levels: { acidity: { from: 4, to: 5 }, body: null } };
+  const reference = { levels: { acidity: { from: 4, to: 5, source: 'ai' }, body: { from: 1, to: 2, source: 'ai' } } };
   const planned = (over = {}) => plannedHostView({
     gridFields: FIELDS, flight: plannedHostView().flight.map((row, i) => ({ ...row, reference: [reference, null, null][i] })), ...over,
   });
@@ -109,20 +136,32 @@ describe('what the tasters are compared with', () => {
     renderRoom();
     const first = await openOf('Brovia — Barolo Cannubi 2016');
     expect(first.querySelector('summary').textContent).toMatch(/Tasting profile AI-generated/);
-    expect([...first.querySelectorAll('.tasting-grid-step--known')].map((one) => one.getAttribute('aria-label'))).toEqual(['4 medium+', '5 high']);
+    expect([...first.querySelectorAll('.tasting-grid-step--known')].map((one) => one.getAttribute('aria-label'))).toEqual(['4 medium+', '5 high', '1 light', '2 medium-']);
     expect(within(first).queryAllByRole('radio', { checked: true })).toEqual([]);
     // Words are written, not compared.
     expect(within(first).queryByRole('textbox')).toBeNull();
     auth.apiFetch.mockImplementation(async () => {
-      view = { ...view, version: 6, flight: view.flight.map((row) => (row.id === 'w-a' ? { ...row, reference: { source: 'host', levels: { acidity: { from: 5, to: 5 }, body: null } } } : row)) };
+      view = { ...view, version: 6, flight: view.flight.map((row) => (row.id === 'w-a' ? { ...row, reference: { levels: { ...reference.levels, acidity: { from: 5, to: 5, source: 'host' } } } } : row)) };
       return answer({ tasting: view });
     });
     fireEvent.click(stepOf(first, 'Acidity', 5));
     await waitFor(() => expect(sent()).toEqual([['/api/tastings/tasting1/wines/w-a', { answer: { structure: { acidity: 5 } } }]]));
-    await waitFor(() => expect(first.querySelector('summary').textContent).toMatch(/Host/));
+    // One step is theirs now; the other is still what the AI wrote, and is said to be.
+    await waitFor(() => expect(first.querySelector('summary').textContent).toMatch(/Tasting profile AI-generated Host$/));
     // A tap on the step that is the whole of it leaves that level without any.
     fireEvent.click(stepOf(first, 'Acidity', 5));
     await waitFor(() => expect(sent().at(-1)[1]).toEqual({ answer: { structure: { acidity: null } } }));
+  });
+
+  test('a step that is only taken away makes nothing the host\'s', async () => {
+    view = planned();
+    auth.apiFetch.mockImplementation(() => new Promise(() => {}));
+    renderRoom();
+    const first = await openOf('Brovia — Barolo Cannubi 2016');
+    fireEvent.click(stepOf(first, 'Body', 3));
+    expect(first.querySelector('summary').textContent).toMatch(/AI-generated Host$/);
+    fireEvent.click(stepOf(first, 'Body', 3));
+    expect(first.querySelector('summary').textContent).toMatch(/AI-generated$/);
   });
 
   test('two steps set one right after the other both arrive, and one that did not get through is kept and said', async () => {
@@ -194,6 +233,18 @@ describe('people without a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Print scoring sheets' }));
     expect(document.querySelectorAll('.tasting-print-sheet tbody tr')).toHaveLength(3);
   });
+
+  test('a sheet to rank on says that the lines and the boxes are shown to everyone as well, and one without a grid what it always said', () => {
+    vi.stubGlobal('print', vi.fn());
+    const said = (over) => {
+      const page = render(<TastingPrint tasting={rankedView(over)} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Print scoring sheets' }));
+      const text = document.querySelector('.tasting-print').textContent;
+      page.unmount();
+      return ['Your ranking and notes are shown to everyone', SHOWN].map((sentence) => text.includes(sentence));
+    };
+    expect([said({ gridFields: FIELDS }), said({})]).toEqual([[true, true], [true, false]]);
+  });
 });
 
 describe('the results', () => {
@@ -201,7 +252,7 @@ describe('the results', () => {
   const withGrid = (over = {}) => ({
     ...revealed,
     levels: { acidity: { counts: [0, 1, 0, 0, 2], answers: 3, average: 4, mine: 5 }, body: { counts: [0, 0, 0, 0, 0], answers: 0, average: null, mine: null } },
-    reference: { source: 'curator', levels: { acidity: { from: 4, to: 5 }, body: null } },
+    reference: { levels: { acidity: { from: 4, to: 5, source: 'curator' }, body: null } },
     scores: revealed.scores.map((s) => ({ ...s, grid: s.taster === 't-ben' ? { nose: 'plums and tar', acidity: 2, body: null } : null })),
     ...over,
   });
@@ -225,6 +276,24 @@ describe('the results', () => {
     expect(structure().querySelector('.tasting-grid-legend').textContent).toBe('YouGroupTasting profile Curator-verified');
     // It is something to compare with, and nobody is told that it is right.
     expect(document.body.textContent).not.toMatch(/correct|answer key|right answer/i);
+  });
+
+  test('where the host set a step beside what the AI wrote, each level says whose it is', () => {
+    show({ glasses: [withGrid({ reference: { levels: { acidity: { from: 4, to: 5, source: 'ai' }, body: { from: 3, to: 3, source: 'host' } } } }), ...hidden] });
+    expect(structure().querySelector('.tasting-grid-legend').textContent).toBe('YouGroupTasting profile AI-generated Host');
+    const strips = within(structure()).getAllByRole('img');
+    expect(strips.map((strip) => [...strip.querySelectorAll('.tasting-tag')].map((tag) => tag.textContent))).toEqual([['AI-generated'], ['Host']]);
+    // What the picture shows is said to whoever does not see it.
+    expect(strips.map((strip) => strip.getAttribute('aria-label').split('. ').at(-1))).toEqual(['Tasting profile, AI-generated: 4 medium+ – 5 high', 'Tasting profile, Host: 3 medium']);
+  });
+
+  test('the question before saving to the journal names the grid, which goes along with the scores or the ranks and the notes', () => {
+    const answers = { notes: vi.fn(), bottle: vi.fn() };
+    for (const [asking, words] of [[tastingView, 'scores'], [rankedView, 'ranks']]) {
+      const page = render(<MemoryRouter><TastingResults tasting={asking({ gridFields: FIELDS, prompts: { notes: true, notesSaved: false } })} answers={answers} /></MemoryRouter>);
+      expect(screen.getByText('Save your notes to your cellar?').parentElement.textContent).toContain(`Your ${words} and notes, and the tasting grid if you filled one in, go into your journal as one entry`);
+      page.unmount();
+    }
   });
 
   test('each taster\'s own words and steps stand with their note', () => {

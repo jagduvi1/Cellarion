@@ -25,9 +25,12 @@ const isGuessed = (guess, field) => {
  * is this screen's alone and is kept nowhere.
  *
  * `onGrid` and `onGuess` hear what was entered, `onLeave` that a field was left,
- * and `onNextWine` leads to the next glass; the last one has none.
+ * and `onNextWine` leads to the next glass; the last one has none. `led` says
+ * that this glass was come to that way, from a button that is gone: the focus
+ * goes to its first card, and `glassName`, the id of what names the glass, says
+ * with the card's name which one it is.
  */
-export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess, onLeave, onNextWine = null, lastName, lastDone, children }) {
+export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess, onLeave, onNextWine = null, led = false, glassName, lastName, lastDone, children }) {
   const { t } = useTranslation();
   const nameId = useId();
   const steps = [
@@ -35,15 +38,18 @@ export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess
     ...tasting.guessFields.map(({ field }) => ({ key: `guess.${field}`, field, name: guessFieldText(t, field), done: isGuessed(entry.guess, field) })),
     { key: 'last', name: lastName, done: lastDone },
   ];
-  const [at, setAt] = useState(() => {
-    const open = steps.findIndex((step) => !step.done);
-    return open === -1 ? steps.length - 1 : open;
-  });
+  // The card the taster is on, from when they touch one. Until then it is the
+  // first with nothing in it, also when what this phone still holds of the glass
+  // comes in after the page (hooks/useTastingEntries).
+  const [touched, setTouched] = useState(null);
+  const empty = steps.findIndex((step) => !step.done);
+  const at = touched ?? (empty === -1 ? steps.length - 1 : empty);
+  const stay = () => setTouched(at);
   const card = useRef(null);
   const name = useRef(null);
   const timer = useRef(null);
   // Somebody went to this card, it did not just come up with the glass.
-  const went = useRef(false);
+  const went = useRef(led);
   useEffect(() => () => clearTimeout(timer.current), []);
   // The button that led here has left the page: without this the focus would be nowhere.
   useEffect(() => { if (went.current) name.current.focus({ preventScroll: true }); }, [at]);
@@ -55,10 +61,11 @@ export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess
     if (typingIn && card.current.contains(typingIn)) typingIn.blur();
     onLeave();
     went.current = true;
-    setAt(to);
+    setTouched(to);
   };
   const choose = (field, step) => {
     clearTimeout(timer.current);
+    stay();
     onGrid({ [field]: step });
     if (step !== null) timer.current = setTimeout(() => go(at + 1), MOVE_ON_MS);
   };
@@ -81,8 +88,8 @@ export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess
           </li>
         ))}
       </ol>
-      <div className="tasting-grid-card" key={now.key} ref={card}>
-        <h3 id={nameId} ref={name} tabIndex={-1}>{now.name}</h3>
+      <div className="tasting-grid-card" key={now.key} ref={card} onFocus={stay} onChange={stay}>
+        <h3 id={nameId} ref={name} tabIndex={-1} aria-describedby={glassName}>{now.name}</h3>
         {now.grid && GRID_TEXTS.includes(now.field) && (
           <GridLine field={now.field} value={value} onChange={(text) => onGrid({ [now.field]: text })} onLeave={onLeave} named />
         )}
@@ -121,6 +128,8 @@ DrillSteps.propTypes = {
   onGuess: PropTypes.func.isRequired,
   onLeave: PropTypes.func.isRequired,
   onNextWine: PropTypes.func,
+  led: PropTypes.bool,
+  glassName: PropTypes.string,
   lastName: PropTypes.string.isRequired,
   lastDone: PropTypes.bool,
   children: PropTypes.node,

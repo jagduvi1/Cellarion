@@ -14,7 +14,7 @@ jest.mock('../models/Tasting', () => ({}));
 jest.mock('../models/User', () => ({}));
 
 const { buildView } = require('./tastingView');
-const { referenceFrom } = require('./tastingGrid');
+const { referenceFrom, parseReference } = require('./tastingGrid');
 const { MODES, KEY_HOLDERS_BY_MODE } = require('../config/tastings');
 
 const [HOST, ANNA, BEN] = ['aaaaaaaaaaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaaaaaaaaaa3'];
@@ -105,13 +105,13 @@ describe('a tasting with a grid', () => {
     const t = tasting({ mode: 'open' });
     expect(glass(viewFor(t, T.anna), 'C').wine.name).toBe('Barolo Cannubi');
     expect(text(viewFor(t, T.anna))).not.toMatch(/reference|"from"/);
-    expect(glass(viewFor(revealing(t, 'C'), T.anna), 'C').reference.source).toBe('curator');
+    expect(glass(viewFor(revealing(t, 'C'), T.anna), 'C').reference.levels.body.source).toBe('curator');
   });
 
   test('the host reads each wine\'s reference on the flight, and no flight row gains a letter', () => {
     const read = (view) => view.flight.map((row) => [row.wine.name, row.letter, row.reference]);
-    const barolo = { source: 'curator', levels: { sweetness: { from: 1, to: 1 }, acidity: { from: 5, to: 5 }, body: { from: 4, to: 4 } } };
-    const chablis = { source: 'ai', levels: { sweetness: null, acidity: { from: 4, to: 5 }, body: { from: 1, to: 2 } } };
+    const barolo = { levels: { sweetness: { from: 1, to: 1, source: 'curator' }, acidity: { from: 5, to: 5, source: 'curator' }, body: { from: 4, to: 4, source: 'curator' } } };
+    const chablis = { levels: { sweetness: null, acidity: { from: 4, to: 5, source: 'ai' }, body: { from: 1, to: 2, source: 'ai' } } };
     expect(read(viewFor(tasting(), T.host))).toEqual([['Barolo Cannubi', 'C', barolo], ['Chablis Les Clos', 'A', chablis], ['Mystery', 'B', null]]);
     for (const keyHolder of ['helper', 'split']) {
       expect(read(viewFor(ofKind('double_blind', keyHolder), T.host))).toEqual([['Barolo Cannubi', null, barolo], ['Chablis Les Clos', null, chablis], ['Mystery', null, null]]);
@@ -138,7 +138,7 @@ describe('a tasting with a grid', () => {
     const bring = tasting({ bring: true, keyHolder: 'bringers' });
     bring.wines = bring.wines.map((w, i) => ({ ...w, broughtBy: [T.anna, T.host, T.carla][i], broughtIn: 'blind' }));
     const host = viewFor(bring, T.host);
-    expect(host.flight.map((row) => [row.wine?.name, row.reference?.source])).toEqual([['Chablis Les Clos', 'ai'], [undefined, undefined], [undefined, undefined]]);
+    expect(host.flight.map((row) => [row.wine?.name, row.reference?.levels.body.source])).toEqual([['Chablis Les Clos', 'ai'], [undefined, undefined], [undefined, undefined]]);
     const anna = viewFor(bring, T.anna);
     expect([anna.myWines[0].wine.name, glass(anna, 'C').wine.name]).toEqual(['Barolo Cannubi', 'Barolo Cannubi']);
     expect(text(anna)).not.toMatch(/reference|structure|"from"/);
@@ -157,7 +157,7 @@ describe('a tasting with a grid', () => {
       expect(c.levels.acidity).toEqual({ counts: [0, 0, 2, 1, 2], answers: 5, average: 4, mine: { host: 3, anna: 4, carla: 5 }[who] });
       expect(c.levels.sweetness.counts).toEqual([4, 1, 0, 0, 0]);
       expect(Object.keys(c.levels)).toEqual(['sweetness', 'acidity', 'body']);
-      expect(c.reference.source).toBe('curator');
+      expect(c.reference.levels.acidity.source).toBe('curator');
       // The other glasses are as closed as before.
       expect(text([glass(view, 'A'), glass(view, 'B')])).not.toMatch(/levels|reference|counts/);
     }
@@ -165,11 +165,20 @@ describe('a tasting with a grid', () => {
     expect(glass(viewFor(revealing(tasting(), 'B'), T.anna), 'B')).toMatchObject({ reference: null, levels: { acidity: { counts: [0, 0, 0, 0, 0], answers: 0, average: null, mine: null } } });
   });
 
+  test('once the host has set a step, everyone at the table still reads whose each of the others is', () => {
+    const t = revealing(tasting(), 'C');
+    t.wines[0].answer = { structure: parseReference({ acidity: 3 }, CHABLIS).structure };
+    for (const who of ['host', 'anna', 'carla']) {
+      expect([who, glass(viewFor(t, T[who]), 'C').reference]).toEqual([who, { levels: { sweetness: null, acidity: { from: 3, to: 3, source: 'host' }, body: { from: 1, to: 2, source: 'ai' } } }]);
+    }
+  });
+
   test('a guest and a demo session read the word\'s range where a member reads the step', () => {
     const t = revealing(tasting(), 'C');
     const read = (who, how) => glass(viewFor(t, T[who], how), 'C').reference.levels;
-    const step = { sweetness: { from: 1, to: 1 }, acidity: { from: 5, to: 5 }, body: { from: 4, to: 4 } };
-    const range = { sweetness: { from: 1, to: 1 }, acidity: { from: 4, to: 5 }, body: { from: 4, to: 5 } };
+    const spans = (levels) => Object.fromEntries(Object.entries(levels).map(([field, [from, to]]) => [field, { from, to, source: 'curator' }]));
+    const step = spans({ sweetness: [1, 1], acidity: [5, 5], body: [4, 4] });
+    const range = spans({ sweetness: [1, 1], acidity: [4, 5], body: [4, 5] });
     expect(read('anna')).toEqual(step);
     expect(read('carla')).toEqual(range);
     expect(read('anna', { member: false })).toEqual(range);
@@ -196,9 +205,12 @@ describe('a tasting with a grid', () => {
     expect(glass(viewFor(faulty, T.anna), 'B').levels.acidity.counts).toEqual([0, 0, 1, 0, 1]);
   });
 
-  test('the host sees who is done, never what: a full grid counts, a half-filled one does not', () => {
-    const view = viewFor(tasting(), T.host);
-    expect(glass(view, 'C').scoredBy).toEqual([T.host, T.anna, T.ben, T.carla, T.olga]);
+  test('the host sees who is done, never what: whoever has filled in the grid and guessed still has their score to come', () => {
+    const t = tasting({ guessFields: [{ field: 'vintage', points: 10 }] });
+    t.entries[1].guess = { grapes: [], vintage: '2016' };
+    t.entries[2].score = 90;
+    const view = viewFor(t, T.host);
+    expect(glass(view, 'C').scoredBy).toEqual([T.ben]);
     expect(glass(view, 'A').scoredBy).toEqual([]);
     expect(text(glass(view, 'C'))).not.toMatch(/nose of (anna|ben|carla)/);
     // Where the wines are ranked an order is still to come from them.

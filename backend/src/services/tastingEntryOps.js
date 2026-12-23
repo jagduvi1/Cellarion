@@ -29,7 +29,7 @@ const { consumeBottle, updateBottleFields } = require('./bottleOps');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS, isRanked } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
-const { levelsAsked, readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut } = require('./tastingGrid');
+const { readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut } = require('./tastingGrid');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const {
@@ -223,12 +223,12 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   // Later than what it takes the place of, so two saves in one millisecond are told apart.
   const now = new Date(Math.max(Date.now(), before?.updatedAt ? before.updatedAt.getTime() + 1 : 0));
   // The others' screens show who is done with a glass, not what they
-  // entered: only a first score or guess, the last level of a grid placed, or
-  // the last of these going away, is a change for them (nothing here is where
-  // the wines are ranked: a place comes with saveRanking). The taster's own
+  // entered: only what makes this taster done, a first score or guess
+  // (tastingGuess.isDone), or that going away, is a change for them (nothing
+  // here is where the wines are ranked: a place comes with saveRanking). The taster's own
   // screens read the scale they score on from the tasting, so a new one moves the version too; and an entry typed
   // in for a taster on paper is on every screen of the host's.
-  const how = { ranked: ranking, levels: levelsAsked(tasting.gridFields) };
+  const how = { ranked: ranking, grid: Boolean(tasting.gridFields?.length) };
   const bump = isDone(before, how) !== isDone({ ...next, rank }, how) || rememberScale || Boolean(whose.paper);
   // Taken out, changed or added.
   let write = { $push: { entries: { ...mine, ...next, updatedAt: now } } };

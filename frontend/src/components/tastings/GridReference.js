@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import LevelInput from './LevelInput';
-import ProfileSource from './ProfileSource';
+import ProfileSource, { sourcesOf } from './ProfileSource';
 import SaveState from './SaveState';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUnsentForm } from '../../hooks/useUnsentForms';
@@ -23,27 +23,25 @@ export default function GridReference({ tasting, row, act }) {
   const { apiFetch } = useAuth();
   const unsent = useUnsentForm(`structure.${row.id}`, (structure) => act(setTastingWineAnswer(apiFetch, tasting.id, row.id, { structure }), undefined, { kept: true }));
   const chosen = unsent.value || {};
-  const rangeOf = (field) => {
-    if (field in chosen) return chosen[field] ? { from: chosen[field], to: chosen[field] } : null;
-    return row.reference?.levels[field] || null;
-  };
+  // The profile's or the host's as the server has them, and over that what is being set here.
+  const levels = Object.fromEntries(levelsOf(gridFieldsOf(tasting)).map((field) => {
+    if (!(field in chosen)) return [field, row.reference?.levels[field] || null];
+    return [field, chosen[field] ? { from: chosen[field], to: chosen[field], source: 'host' } : null];
+  }));
   return (
     <details className="tasting-answer">
       <summary>
-        {t('bottleDetail.tastingProfile', 'Tasting profile')} <ProfileSource source={unsent.value ? 'host' : row.reference?.source} />
+        {t('bottleDetail.tastingProfile', 'Tasting profile')} <ProfileSource sources={sourcesOf(levels)} />
       </summary>
-      {levelsOf(gridFieldsOf(tasting)).map((field) => {
-        const range = rangeOf(field);
-        return (
-          <LevelInput
-            key={field}
-            field={field}
-            band={range}
-            value={range && range.from === range.to ? range.from : null}
-            onChange={(step) => unsent.put({ ...unsent.now(), [field]: step })}
-          />
-        );
-      })}
+      {Object.entries(levels).map(([field, range]) => (
+        <LevelInput
+          key={field}
+          field={field}
+          band={range}
+          value={range && range.from === range.to ? range.from : null}
+          onChange={(step) => unsent.put({ ...unsent.now(), [field]: step })}
+        />
+      ))}
       {unsent.waiting && <SaveState state="waiting" />}
     </details>
   );
