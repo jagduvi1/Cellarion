@@ -28,6 +28,22 @@ function coerceStringQuery(value) {
   return typeof value === 'string' ? value : '';
 }
 
+/**
+ * A body value that is meant to be a short text or a number, as it was sent:
+ * the string or the finite number itself, otherwise undefined.
+ *
+ * A JSON body can carry an object or an array where such a value belongs.
+ * String() or Number() of one throws when its toString is not a function
+ * (`{"toString":1}`, a 500 where a 400 was meant), and reads an array as its
+ * only element (`[2020]` becomes 2020). Ask here first, convert after.
+ *
+ * @param {*} value
+ * @returns {string|number|undefined}
+ */
+function scalarOf(value) {
+  return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) ? value : undefined;
+}
+
 // Lower bound: oldest plausible drinkable vintage. Tightening this to ~1900
 // keeps obvious typos like "1001" out of the maturity queue without
 // excluding fortified/aged wines that occasionally surface from old cellars.
@@ -189,6 +205,6 @@ function importablePurchaseDate(raw, { now = new Date() } = {}) {
 }
 
 module.exports = {
-  isValidId, coerceStringQuery, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, parsePurchaseDate,
+  isValidId, coerceStringQuery, scalarOf, parseAndValidateVintage, parseDrinkYear, parseSlotPosition, isRealDay, parsePurchaseDate,
   importablePurchaseDate, DRINK_YEAR_MIN, DRINK_YEAR_MAX,
 };

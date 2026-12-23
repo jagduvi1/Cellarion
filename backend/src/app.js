@@ -81,6 +81,8 @@ const helpRoute = require('./routes/help');
 const wineListsRoute = require('./routes/wineLists');
 const pickListsRoute = require('./routes/pickLists');
 const wineListPublicRoute = require('./routes/wineListPublic');
+const tastingsRoute = require('./routes/tastings');
+const tastingGuestRoute = require('./routes/tastingGuest');
 const sitemapRoute = require('./routes/sitemap');
 const ogRoute = require('./routes/og');
 const taxonomyRoute = require('./routes/taxonomy');
@@ -238,6 +240,13 @@ app.use(cors({
 
 // Public wine list PDF — before rate limiter (has its own limiter)
 app.use('/api/wine-lists/public', wineListPublicRoute);
+
+// Tastings — before the rate limiters: a table of tasters shares one address,
+// so both routers count each member and each guest instead (middleware/
+// tastingLimits). The guest router is the one place a person without an
+// account writes; both are closed while the `tastings` flag is off.
+app.use('/api/tastings', tastingsRoute);
+app.use('/api/tasting-guest', tastingGuestRoute);
 
 // Sitemap, OG & IndexNow — before rate limiter so crawlers are never blocked
 app.use('/sitemap.xml', sitemapRoute);

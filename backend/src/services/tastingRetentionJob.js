@@ -1,0 +1,110 @@
+/**
+ * The retention of tastings, run daily by services/scheduler.
+ *
+ * A guest is a person without an account: a display name and their scores
+ * and notes in one tasting. They are deleted GUEST_RETENTION_DAYS after the
+ * tasting closed, which is what the join page tells a guest (the Privacy
+ * Policy has to say it too before the `tastings` flag leaves off:
+ * config/featureFlags), unless the guest signed in and took the seat along
+ * (services/tastingPeopleOps.claimGuestSeat). For that clock to start, a
+ * tasting has to close even when its host never does:
+ *   - one whose wines are all revealed closes AUTO_CLOSE_REVEALED_DAYS later
+ *   - one that holds guests closes AUTO_CLOSE_IDLE_DAYS after the later of
+ *     its last change and its date, whatever stage it stopped at. Never
+ *     before its date: a tasting set up well ahead stands still until the
+ *     evening, and closing it would reveal its wines for good
+ * A tasting of members only that was left unfinished stays as its host left it.
+ *
+ * The group's figures are frozen when a tasting closes, so the record of the
+ * evening reads the same after its guests are gone.
+ */
+const Tasting = require('../models/Tasting');
+const { logAudit, logger } = require('./audit');
+const { closeAsSystem, freezeResults } = require('./tastingOps');
+const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const BATCH = 500;
+const HAS_GUEST = { $elemMatch: { user: null } };
+
+/** Close the tastings nobody closed. → how many. */
+async function closeLeftOpen(now) {
+  const idleSince = new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS);
+  const due = await Tasting.find({
+    $or: [
+      { status: 'revealed', revealedAt: { $lt: new Date(now - AUTO_CLOSE_REVEALED_DAYS * DAY_MS) } },
+      {
+        status: { $in: ['planned', 'running', 'revealed'] },
+        tasters: HAS_GUEST,
+        updatedAt: { $lt: idleSince },
+        // And its date as long ago, where it has one: a date still ahead, or just past, keeps it open.
+        $or: [{ date: null }, { date: { $lt: idleSince } }],
+      },
+    ],
+  }).select('_id').limit(BATCH).lean();
+  let closed = 0;
+  for (const { _id } of due) {
+    try {
+      if (await closeAsSystem(_id)) closed++;
+    } catch (err) {
+      logger.warn({ err, tasting: String(_id) }, 'closing a tasting left open failed');
+    }
+  }
+  return closed;
+}
+
+/**
+ * Delete the guests of tastings closed long enough ago. Each seat goes in an
+ * update of its own that asks for it to be a guest's still: a guest who signs
+ * in and takes the seat along while the pass is at work keeps it, entries and
+ * all. → { tastings, guests }
+ */
+async function deleteOldGuests(now) {
+  const due = await Tasting.find({
+    status: 'closed',
+    closedAt: { $lt: new Date(now - GUEST_RETENTION_DAYS * DAY_MS) },
+    tasters: HAS_GUEST,
+  }).limit(BATCH).lean();
+  let tastings = 0;
+  let guests = 0;
+  for (const tasting of due) {
+    try {
+      // A close that was cut short left no frozen figures: freeze them
+      // while the guests' scores are still there to count.
+      await freezeResults(tasting);
+      let deleted = 0;
+      for (const seat of tasting.tasters.filter((t) => !t.user)) {
+        const result = await Tasting.updateOne(
+          { _id: tasting._id, status: 'closed', tasters: { $elemMatch: { _id: seat._id, user: null } } },
+          { $pull: { tasters: { _id: seat._id, user: null }, entries: { taster: seat._id } }, $inc: { version: 1 } },
+        );
+        deleted += result.modifiedCount;
+      }
+      // Marked once no guest is left in it, by this pass or by a seat taken along.
+      await Tasting.updateOne(
+        { _id: tasting._id, status: 'closed', tasters: { $not: HAS_GUEST } },
+        { $set: { guestsPurgedAt: new Date(now) } },
+      );
+      if (deleted) {
+        tastings++;
+        guests += deleted;
+        logAudit(null, 'tasting.guests.delete', { type: 'tasting', id: tasting._id }, { guests: deleted, via: 'retention' });
+      }
+    } catch (err) {
+      logger.warn({ err, tasting: String(tasting._id) }, 'deleting the guests of a closed tasting failed');
+    }
+  }
+  return { tastings, guests };
+}
+
+/** The whole daily pass. → { closed, tastings, guests } */
+async function runTastingRetention({ now = Date.now() } = {}) {
+  const closed = await closeLeftOpen(now);
+  const { tastings, guests } = await deleteOldGuests(now);
+  if (closed || guests) {
+    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s)`);
+  }
+  return { closed, tastings, guests };
+}
+
+module.exports = { runTastingRetention };

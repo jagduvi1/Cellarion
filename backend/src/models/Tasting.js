@@ -1,0 +1,215 @@
+const mongoose = require('mongoose');
+const {
+  MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
+} = require('../config/tastings');
+
+// A tasting: an evening with a host, a flight of wines and a group of
+// tasters, each of whom scores and notes every wine. One document holds all
+// of it, so "is this wine still open for scores" and the score itself are one
+// atomic update (services/tastingEntryOps), and one read answers a poll.
+//
+// The order of `wines` is the order the host arranged the flight in. A wine
+// gets its letter and its bag number when the tasting starts
+// (services/tastingOps.startTasting); tasters only ever address a glass by
+// that letter, so nothing sent to a blind taster ties a glass to a wine
+// before its reveal. A letter or a bag number is dealt once: a wine that
+// leaves the flight takes its own along, and no other wine ever gets it.
+
+const { ObjectId } = mongoose.Schema.Types;
+
+// What the label said when the wine was put in the flight. The references
+// are the truth while they exist; this keeps the tasting readable after a
+// bottle is deleted or a registry wine is merged away, and it is all there is
+// for a wine that was typed in.
+const labelSchema = new mongoose.Schema({
+  name: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  producer: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  vintage: { type: String, trim: true, maxlength: 12, default: '' },
+  type: { type: String, trim: true, maxlength: 20, default: null },
+}, { _id: false });
+
+// A country, region or grape as a tasting holds it: the taxonomy row's id and
+// its name as it was. Deliberately not a reference: a tasting is a record of
+// one evening, and a variety merged into another next year does not change
+// what was poured or guessed. An id is compared first, the name otherwise.
+const namedSchema = new mongoose.Schema({
+  id: { type: ObjectId, default: null },
+  name: { type: String, trim: true, maxlength: 100, default: '' },
+}, { _id: false });
+const regionSchema = new mongoose.Schema({
+  id: { type: ObjectId, default: null },
+  name: { type: String, trim: true, maxlength: 100, default: '' },
+  // The country the region lies in: half the points go to a wrong region of the right country.
+  country: { type: ObjectId, default: null },
+}, { _id: false });
+
+// What a wine IS, for the guessing: taken from the registry and the bottle
+// when the wine joins the flight, and the host's to correct before the
+// reveal (the registry does not know every wine's region or grapes).
+const answerSchema = new mongoose.Schema({
+  country: { type: namedSchema, default: null },
+  region: { type: regionSchema, default: null },
+  appellation: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  grapes: { type: [namedSchema], default: [] },
+  producer: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  vintage: { type: String, trim: true, maxlength: 12, default: '' },
+  price: { type: Number, min: 0, default: null },
+  currency: { type: String, trim: true, maxlength: 3, default: null },
+}, { _id: false });
+
+// A taster's guess for one glass: the same shapes, plus the wine of the
+// line-up they think it is (a wine's _id in this tasting; sent and shown as
+// that wine's pick key).
+const guessSchema = new mongoose.Schema({
+  wine: { type: ObjectId, default: null },
+  grapes: { type: [namedSchema], default: [] },
+  country: { type: namedSchema, default: null },
+  region: { type: regionSchema, default: null },
+  appellation: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  vintage: { type: String, trim: true, maxlength: 12, default: '' },
+  producer: { type: String, trim: true, maxlength: LIMITS.labelText, default: '' },
+  price: { type: Number, min: 0, default: null },
+}, { _id: false });
+
+const guessFieldSchema = new mongoose.Schema({
+  field: { type: String, enum: GUESS_FIELDS, required: true },
+  points: { type: Number, min: 0, max: GUESS_POINTS.max, default: GUESS_POINTS.standard },
+}, { _id: false });
+
+// The group's figures for one wine, frozen when the tasting closes: the
+// record of the evening stays as it was when a guest's entries are deleted
+// later, or a taster's account is.
+const resultSchema = new mongoose.Schema({
+  // All on the tasting's own scale (services/tastingTally).
+  average: { type: Number, default: null },
+  count: { type: Number, default: 0 },
+  spread: { type: Number, default: null },    // standard deviation
+  low: { type: Number, default: null },
+  high: { type: Number, default: null },
+  rank: { type: Number, default: null },
+}, { _id: false });
+
+const wineSchema = new mongoose.Schema({
+  flight: { type: Number, min: 1, max: LIMITS.flights, default: 1 },
+  letter: { type: String, maxlength: 3, default: null },
+  // The number on the bag the bottle goes in: its place in the flight when
+  // the letters were dealt, and the next free number for a late bottle.
+  bag: { type: Number, min: 1, default: null },
+  // What a taster calls this wine when they pick it from a semi-blind
+  // line-up: random, so that unlike the _id it says nothing about the order
+  // the wines were added in.
+  pick: { type: String, default: null },
+  wineDefinition: { type: ObjectId, ref: 'WineDefinition', default: null },
+  bottle: { type: ObjectId, ref: 'Bottle', default: null },
+  // The member who put the wine in the flight. They are the one asked, once,
+  // whether their bottle should be marked as drunk.
+  addedBy: { type: ObjectId, ref: 'User', default: null },
+  label: { type: labelSchema, default: () => ({}) },
+  answer: { type: answerSchema, default: () => ({}) },
+  revealedAt: { type: Date, default: null },
+  drunkAnsweredAt: { type: Date, default: null },
+  result: { type: resultSchema, default: null },
+});
+
+const tasterSchema = new mongoose.Schema({
+  // A member, or null for a guest: a person without an account who joined by
+  // link. What is kept about a guest is this row (a display name and the
+  // hash of the key their browser holds) and their entries; the activity log
+  // names the row and holds neither their address nor their browser
+  // (services/tastingShared.auditRequestOf).
+  user: { type: ObjectId, ref: 'User', default: null },
+  guestName: { type: String, trim: true, maxlength: LIMITS.guestName, default: null },
+  guestKeyHash: { type: String, default: null },
+  role: { type: String, enum: ROLES, default: 'taster' },
+  state: { type: String, enum: TASTER_STATES, default: 'joined' },
+  // The scale this taster scores on, where the host lets each choose.
+  scale: { type: String, enum: SCALES, default: null },
+  invitedAt: { type: Date, default: null },
+  joinedAt: { type: Date, default: null },
+  // "Save your notes to your cellar?" is asked once; this is when it was answered.
+  notesAnsweredAt: { type: Date, default: null },
+  notesSaved: { type: Boolean, default: false },
+});
+
+const entrySchema = new mongoose.Schema({
+  taster: { type: ObjectId, required: true },
+  wine: { type: ObjectId, required: true },
+  score: { type: Number, default: null },
+  scale: { type: String, enum: SCALES, required: true },
+  // The score on the 0–100 scale of utils/ratingUtils, through which a score
+  // given on one scale is read on another.
+  normalized: { type: Number, default: null },
+  note: { type: String, maxlength: LIMITS.note, default: '' },
+  guess: { type: guessSchema, default: null },
+  updatedAt: { type: Date, default: Date.now },
+}, { _id: false });
+
+const tastingSchema = new mongoose.Schema({
+  host: { type: ObjectId, ref: 'User', required: true },
+  name: {
+    type: String,
+    required: [true, 'A tasting needs a name'],
+    trim: true,
+    maxlength: [LIMITS.name, `Tasting name too long (max ${LIMITS.name} characters)`],
+  },
+  date: { type: Date, default: null },
+  place: { type: String, trim: true, maxlength: LIMITS.place, default: '' },
+  theme: { type: String, trim: true, maxlength: LIMITS.theme, default: '' },
+  mode: { type: String, enum: MODES, default: 'open' },
+  keyHolder: { type: String, enum: KEY_HOLDERS, default: 'host' },
+  scale: { type: String, enum: SCALES, default: '100' },
+  // Each taster may score on the scale they are used to; the tally converts.
+  ownScale: { type: Boolean, default: false },
+  revealStep: { type: String, enum: REVEAL_STEPS, default: 'end' },
+  // What the tasters are asked to guess about each glass, with the points of
+  // each. Empty: a tasting that only scores.
+  guessFields: { type: [guessFieldSchema], default: [] },
+  // The currency the wines' prices are in, for a price guess and for value.
+  currency: { type: String, trim: true, maxlength: 3, default: null },
+  status: { type: String, enum: STATUSES, default: 'planned' },
+  // Counts every change another taster's screen has to show; a poll that
+  // sends the number it holds gets the tasting back only when it moved.
+  version: { type: Number, default: 1 },
+  // The link a host shares so people can join. It only lets someone become a
+  // taster of this one tasting, and the host has to be able to show it again
+  // at the table, so it is kept as it is (as a published wine list keeps its
+  // link). A guest's own key is another matter: only its hash is kept.
+  joinCode: { type: String },
+  joinOpen: { type: Boolean, default: false },
+  // How many letters (and bag numbers) have been dealt in all, the wines
+  // taken out since included: the next late bottle gets the one after.
+  lettersDealt: { type: Number, min: 0, default: 0 },
+  startedAt: { type: Date, default: null },
+  revealedAt: { type: Date, default: null },
+  closedAt: { type: Date, default: null },
+  guestsPurgedAt: { type: Date, default: null },
+  wines: {
+    type: [wineSchema],
+    default: [],
+    validate: { validator: (v) => !v || v.length <= LIMITS.wines, message: `A tasting holds at most ${LIMITS.wines} wines` },
+  },
+  // A seat is a row that has not declined. The row of a member who declined
+  // stays, so they are not invited a second time, and takes no seat
+  // (services/tastingPeopleOps counts the seats in its guarded writes).
+  tasters: {
+    type: [tasterSchema],
+    default: [],
+    validate: {
+      validator: (v) => !v || v.filter((t) => t.state !== 'declined').length <= LIMITS.tasters,
+      message: `A tasting holds at most ${LIMITS.tasters} tasters`,
+    },
+  },
+  entries: { type: [entrySchema], default: [] },
+}, { timestamps: true });
+
+tastingSchema.index({ host: 1, updatedAt: -1 });
+tastingSchema.index({ 'tasters.user': 1, updatedAt: -1 });
+tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $type: 'string' } } });
+tastingSchema.index({ 'tasters.guestKeyHash': 1 }, { partialFilterExpression: { 'tasters.guestKeyHash': { $type: 'string' } } });
+tastingSchema.index({ 'wines.wineDefinition': 1 });
+// Erasing an account clears who added which wine (services/tastingErasure).
+tastingSchema.index({ 'wines.addedBy': 1 });
+// The retention job's two reads: tastings to close, closed ones with guests left.
+tastingSchema.index({ status: 1, updatedAt: 1 });
+
+module.exports = mongoose.model('Tasting', tastingSchema);

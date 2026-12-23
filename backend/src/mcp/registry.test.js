@@ -44,6 +44,63 @@ describe('MCP registry — scope gating (the security-relevant logic)', () => {
     expect(toolsForScopes(['write'], ['user']).map((t) => t.name)).not.toContain('unit_test_gated_tool');
     expect(toolsForScopes(['write'], ['admin']).map((t) => t.name)).toContain('unit_test_gated_tool');
   });
+
+  test('a feature flag that is named but is not one the code knows is refused, never read as "no flag"', () => {
+    const featureFlags = require('../config/featureFlags');
+    const def = (feature) => ({ name: 'unit_test_flagged_tool', scope: 'read', feature, handler: async () => ({}) });
+    for (const bad of [undefined, null, '', 'tasting', 'no_such_flag']) {
+      expect(() => registerTool(def(bad))).toThrow(/feature/);
+    }
+    expect(allTools().some((t) => t.name === 'unit_test_flagged_tool')).toBe(false);
+
+    // A flag the code knows hides the tool while it is off and shows it from beta on.
+    const before = featureFlags.get('tastings').state;
+    registerTool(def('tastings'));
+    try {
+      featureFlags.set({});
+      expect(toolsForScopes(['read']).map((t) => t.name)).not.toContain('unit_test_flagged_tool');
+      featureFlags.set({ tastings: { state: 'beta' } });
+      expect(toolsForScopes(['read']).map((t) => t.name)).toContain('unit_test_flagged_tool');
+    } finally {
+      featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
+    }
+  });
+
+  test('a tool of a flagged feature refuses to run while its flag is off, also on a session that listed it earlier', async () => {
+    const featureFlags = require('../config/featureFlags');
+    const ran = jest.fn(async () => ({ content: [{ type: 'text', text: '{"summary":"ran"}' }] }));
+    const before = featureFlags.get('tastings').state;
+    registerTool({ name: 'unit_test_flagged_run', scope: 'read', feature: 'tastings', handler: ran });
+    const ctx = { user: { id: 'u1' }, scopes: ['read'] };
+    try {
+      featureFlags.set({ tastings: { state: 'beta' } });
+      // The list a session was given at initialize, and keeps.
+      const listed = toolsForScopes(['read']).find((t) => t.name === 'unit_test_flagged_run');
+      await listed.handler({ a: 1 }, ctx);
+      expect(ran).toHaveBeenCalledWith({ a: 1 }, ctx);
+
+      featureFlags.set({});
+      const refused = await listed.handler({ a: 1 }, ctx);
+      expect(refused.isError).toBe(true);
+      const { error } = JSON.parse(refused.content[0].text);
+      expect(error.code).toBe('unavailable');
+      expect(error.message).toMatch(/Tastings.*switched off on this server/);
+      expect(ran).toHaveBeenCalledTimes(1);
+
+      // Switched on again, the same session's tool runs again.
+      featureFlags.set({ tastings: { state: 'everyone' } });
+      await listed.handler({}, ctx);
+      expect(ran).toHaveBeenCalledTimes(2);
+    } finally {
+      featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
+    }
+  });
+
+  test('a tool without a flag keeps the handler it was registered with', () => {
+    const handler = async () => ({ content: [] });
+    registerTool({ name: 'unit_test_unflagged_tool', scope: 'read', handler });
+    expect(allTools().find((t) => t.name === 'unit_test_unflagged_tool').handler).toBe(handler);
+  });
 });
 
 describe('get_source_info handler', () => {

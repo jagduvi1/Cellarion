@@ -1,0 +1,101 @@
+import { JSON_HEADERS, API_URL } from './apiConstants';
+
+// Tastings (backend routes/tastings.js for members, routes/tastingGuest.js
+// for guests). The member functions take `apiFetch` first, like every module
+// here. A guest has no session: the guest functions take the key their
+// browser got when they joined (utils/tastingStore) and use plain fetch,
+// so a guest's request can never trip the member session's refresh.
+
+const json = (method, data) => ({ method, headers: JSON_HEADERS, body: JSON.stringify(data) });
+const since = (version) => (Number.isInteger(version) ? `?v=${version}` : '');
+
+// ── Members ─────────────────────────────────────────────────────────────────
+
+export const getTastings = (apiFetch, options) => apiFetch('/api/tastings', options);
+
+/** The tasting; with `version`, only when it moved since ({ unchanged, version } otherwise). */
+export const getTasting = (apiFetch, id, { version, signal } = {}) =>
+  apiFetch(`/api/tastings/${id}${since(version)}`, { signal });
+
+export const createTasting = (apiFetch, data) => apiFetch('/api/tastings', json('POST', data));
+
+export const updateTasting = (apiFetch, id, settings) => apiFetch(`/api/tastings/${id}`, json('PATCH', settings));
+
+export const deleteTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}`, { method: 'DELETE' });
+
+/** wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }], each with an optional flight. */
+export const addTastingWines = (apiFetch, id, wines) => apiFetch(`/api/tastings/${id}/wines`, json('POST', { wines }));
+
+/** order: every wine once, [{ id, flight }], in pouring order. */
+export const arrangeTastingWines = (apiFetch, id, order) => apiFetch(`/api/tastings/${id}/wines`, json('PUT', { order }));
+
+/** What a wine is, for the guessing: only the fields sent change. */
+export const setTastingWineAnswer = (apiFetch, id, wineId, answer) =>
+  apiFetch(`/api/tastings/${id}/wines/${wineId}`, json('PATCH', { answer }));
+
+/** The countries, regions and grapes a guess is picked from. */
+export const getTastingVocabulary = (apiFetch, { signal } = {}) => apiFetch('/api/tastings/vocabulary', { signal });
+
+export const removeTastingWine = (apiFetch, id, wineId) => apiFetch(`/api/tastings/${id}/wines/${wineId}`, { method: 'DELETE' });
+
+export const inviteToTasting = (apiFetch, id, userIds) => apiFetch(`/api/tastings/${id}/invitations`, json('POST', { userIds }));
+
+export const respondToTasting = (apiFetch, id, accept) => apiFetch(`/api/tastings/${id}/respond`, json('POST', { accept }));
+
+export const setTastingHelper = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/helper`, json('PUT', { tasterId }));
+
+export const removeTaster = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/tasters/${tasterId}`, { method: 'DELETE' });
+
+export const leaveTasting = (apiFetch, id, { signal } = {}) => apiFetch(`/api/tastings/${id}/me`, { method: 'DELETE', signal });
+
+export const setTastingJoinLink = (apiFetch, id, { open, reset = false }) =>
+  apiFetch(`/api/tastings/${id}/join-link`, json('PUT', { open, reset }));
+
+/** The join link as a QR code: { url, dataUrl }. */
+export const getTastingJoinQr = (apiFetch, id) => apiFetch(`/api/tastings/${id}/join-qr`);
+
+export const joinTasting = (apiFetch, code) => apiFetch('/api/tastings/join', json('POST', { code }));
+
+/** A guest who signed in takes their seat, and what they scored, along. */
+export const claimGuestSeat = (apiFetch, id, guestKey) => apiFetch(`/api/tastings/${id}/claim`, json('POST', { guestKey }));
+
+export const startTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/start`, { method: 'POST' });
+
+/** what: { letters: [...] } | { next: true } | { flight: n } | { all: true } */
+export const revealTasting = (apiFetch, id, what) => apiFetch(`/api/tastings/${id}/reveal`, json('POST', what));
+
+export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/close`, { method: 'POST' });
+
+/**
+ * Only the fields sent change: { score?, scale?, note?, guess? }. `options` are
+ * the request's own: `signal`, and `keepalive` for a send on the way out of the page.
+ */
+export const saveTastingEntry = (apiFetch, id, letter, fields, options = {}) =>
+  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}`, { ...json('PUT', fields), ...options });
+
+export const answerTastingNotes = (apiFetch, id, save) => apiFetch(`/api/tastings/${id}/notes`, json('POST', { save }));
+
+export const answerTastingBottle = (apiFetch, id, letter, drunk) =>
+  apiFetch(`/api/tastings/${id}/bottles/${encodeURIComponent(letter)}`, json('POST', { drunk }));
+
+// ── Guests ──────────────────────────────────────────────────────────────────
+
+const guestFetch = (path, { guestKey, ...options } = {}) => fetch(`${API_URL}/api/tasting-guest${path}`, {
+  ...options,
+  headers: { ...(options.headers || {}), ...(guestKey ? { Authorization: `Bearer ${guestKey}` } : {}) },
+});
+
+/** What a join link leads to: { invite: { name, host, date, place, started } }. */
+export const getTastingInvite = (code, { signal } = {}) => guestFetch(`/invite/${encodeURIComponent(code)}`, { signal });
+
+/** → 201 { tastingId, guestKey, tasting }. The key is in this answer and nowhere else. */
+export const joinTastingAsGuest = (code, name) => guestFetch('/join', json('POST', { code, name }));
+
+export const getGuestTasting = (guestKey, id, { version, signal } = {}) => guestFetch(`/${id}${since(version)}`, { guestKey, signal });
+
+export const saveGuestEntry = (guestKey, id, letter, fields, options = {}) =>
+  guestFetch(`/${id}/entries/${encodeURIComponent(letter)}`, { guestKey, ...json('PUT', fields), ...options });
+
+export const getGuestVocabulary = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/vocabulary`, { guestKey, signal });
+
+export const leaveTastingAsGuest = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/me`, { guestKey, method: 'DELETE', signal });

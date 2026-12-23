@@ -90,7 +90,11 @@ const notificationSchema = new mongoose.Schema({
       // One of the member's API tokens still calls routes that stop answering
       // tokens at a sunset (services/apiDeprecationNotices): once on its first
       // such call, then reminders before the date while it still calls them.
-      'api_deprecation'
+      'api_deprecation',
+      // Tastings (services/tastingNotify): a host invited the member to a
+      // tasting, and the results of a tasting the member took part in are out.
+      'tasting_invitation',
+      'tasting_results'
     ],
     required: true
   },

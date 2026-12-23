@@ -78,6 +78,10 @@ const Wishlist             = lazy(() => import('./pages/Wishlist'));
 const AddToWishlist        = lazy(() => import('./pages/AddToWishlist'));
 const PickLists            = lazy(() => import('./pages/PickLists'));
 const PickList             = lazy(() => import('./pages/PickList'));
+const Tastings             = lazy(() => import('./pages/tastings/Tastings'));
+const Tasting              = lazy(() => import('./pages/tastings/Tasting'));
+const TastingGuest         = lazy(() => import('./pages/tastings/TastingGuest'));
+const TastingJoin          = lazy(() => import('./pages/tastings/TastingJoin'));
 const CuratorQuestion      = lazy(() => import('./pages/CuratorQuestion'));
 const CuratorQuestions     = lazy(() => import('./pages/CuratorQuestions'));
 const Unsubscribed         = lazy(() => import('./pages/Unsubscribed'));
@@ -303,6 +307,27 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <Layout><PickLists /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        {/* Tastings. One tasting sits outside Layout: at the table it is the
+            whole screen, and it must stay on screen when the phone goes
+            offline. The join page and the guest's page need no account. */}
+        <Route
+          path="/tastings"
+          element={
+            <ProtectedRoute>
+              <Layout><Tastings /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/tastings/join/:code" element={<TastingJoin />} />
+        <Route path="/tastings/guest/:id" element={<TastingGuest />} />
+        <Route
+          path="/tastings/:id"
+          element={
+            <ProtectedRoute>
+              <Tasting />
             </ProtectedRoute>
           }
         />

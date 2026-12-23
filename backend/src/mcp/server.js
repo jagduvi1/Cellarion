@@ -1,5 +1,5 @@
 const { toolsForScopes, resourcesForScopes, promptsForScopes } = require('./registry');
-const { INSTRUCTIONS, PUBLIC_INSTRUCTIONS } = require('./instructions');
+const { instructionsNow, PUBLIC_INSTRUCTIONS } = require('./instructions');
 const pkg = require('../../package.json');
 require('./tools');     // register all tools (side-effect)
 require('./resources'); // register all resources (side-effect)
@@ -185,7 +185,7 @@ async function buildServer(ctx, opts = {}) {
     // instructions, so a client connected to both never confuses the two.
     { name: ctx.anonymous ? 'cellarion-public' : 'cellarion', version: pkg.version },
     {
-      instructions: ctx.anonymous ? PUBLIC_INSTRUCTIONS : INSTRUCTIONS,
+      instructions: ctx.anonymous ? PUBLIC_INSTRUCTIONS : instructionsNow(),
       ...(opts.session ? { capabilities: { resources: { subscribe: true, listChanged: false } } } : {}),
     }
   );

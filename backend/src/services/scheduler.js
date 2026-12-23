@@ -7,6 +7,7 @@ const { runUserDeletionJob } = require('./userDeletionJob');
 const { runCellarRetentionPurge } = require('./cellarRetentionJob');
 const { runTrashRetentionPurge } = require('./bottleTrash');
 const { runRecommendationEmailScrub } = require('./recommendationRetentionJob');
+const { runTastingRetention } = require('./tastingRetentionJob');
 const { runMcpSnapshotScrub } = require('./mcpSnapshotRetentionJob');
 const { runScanImageRetentionSweep } = require('./scanImageRetentionJob');
 const { runWineDraftExpirySweep } = require('./wineDraftExpiryJob');
@@ -120,6 +121,17 @@ function startScheduler() {
       await runRecommendationEmailScrub();
     } catch (err) {
       console.error('[scheduler] Recommendation email scrub failed:', err);
+    }
+  });
+
+  // Tastings: daily at 04:50 UTC. Closes the tastings nobody closed, and
+  // deletes the guests of tastings closed 30 days ago (services/
+  // tastingRetentionJob says which and why).
+  cron.schedule('50 4 * * *', async () => {
+    try {
+      await runTastingRetention();
+    } catch (err) {
+      console.error('[scheduler] Tasting retention failed:', err);
     }
   });
 

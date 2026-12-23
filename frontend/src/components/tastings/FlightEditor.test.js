@@ -1,0 +1,303 @@
+import { useCallback, useState } from 'react';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
+import { plannedHostView, answer, deferred } from './__fixtures__/tasting';
+
+// The host's flight: a wine's answer is typed in peace and sent once, the
+// buttons cannot be tapped into two requests, and a wine the server would
+// not let go is not offered to be taken out.
+
+vi.mock('react-i18next', async () => {
+  const { englishT: t } = await import('./__fixtures__/tasting');
+  return { useTranslation: () => ({ t, i18n: { language: 'en' } }) };
+});
+
+let auth;
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
+// The wine search has its own tests; here it is a text field, and two bottles that can be picked from it.
+vi.mock('../WinePicker', () => ({
+  default: ({ onChange }) => (
+    <>
+      <input aria-label="wine search" onChange={(e) => onChange({ bottle: null, wine: null, vintage: '', wineName: e.target.value })} />
+      {['b1', 'b2'].map((id) => (
+        <button key={id} type="button" onClick={() => onChange({ bottle: id, wine: null, vintage: '', wineName: id })}>{`pick ${id}`}</button>
+      ))}
+    </>
+  ),
+}));
+
+const { default: FlightEditor } = await import('./FlightEditor');
+
+// The page around the editor: runs a request and shows the tasting its answer carried (TastingRoom's act).
+function Room({ start }) {
+  const [tasting, setTasting] = useState(start);
+  const run = useCallback(async (call) => {
+    try {
+      const res = await call;
+      const body = await res.json().catch(() => null);
+      if (!res.ok) return null;
+      if (body && body.tasting) setTasting(body.tasting);
+      return body || {};
+    } catch {
+      return null;
+    }
+  }, []);
+  return <FlightEditor tasting={tasting} act={run} vocabulary={null} />;
+}
+
+const GUESSING = [{ field: 'producer', points: 10 }, { field: 'appellation', points: 10 }, { field: 'price', points: 10 }];
+let server;
+// The server's side of an answer: only the fields sent change, text is stored trimmed, and a price sent is in the tasting's currency.
+const patchAnswer = (url, options) => {
+  const wineId = url.split('/').pop();
+  const sent = JSON.parse(options.body).answer;
+  const stored = Object.fromEntries(Object.entries(sent).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]));
+  if ('price' in sent) stored.currency = sent.price === null ? null : server.currency;
+  server = { ...server, version: server.version + 1, flight: server.flight.map((row) => (row.id === wineId ? { ...row, answer: { ...row.answer, ...stored } } : row)) };
+  return answer({ tasting: server });
+};
+const rowOf = (text) => screen.getByText(text).closest('li');
+const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+const sentAnswers = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'PATCH').map(([url, options]) => [url, JSON.parse(options.body).answer]);
+
+beforeEach(() => {
+  server = plannedHostView({ guessFields: GUESSING, currency: 'SEK' });
+  auth = { user: { id: 'u1' }, apiFetch: vi.fn(async (url, options = {}) => (options.method === 'PATCH' ? patchAnswer(url, options) : answer({ tasting: server }))) };
+});
+afterEach(() => { vi.useRealTimers(); });
+
+describe('a wine\'s answer', () => {
+  test('is sent a moment after the host stops typing: once, only the field that changed, and the field keeps what was typed', async () => {
+    vi.useFakeTimers();
+    render(<Room start={server} />);
+    const field = within(rowOf('Dauvissat — Chablis Les Clos 2020')).getByLabelText('Appellation');
+    act(() => { field.focus(); });
+    for (const text of ['C', 'Ch', 'Cha', 'Chablis ', 'Chablis G']) fireEvent.change(field, { target: { value: text } });
+    expect(field.value).toBe('Chablis G');
+    expect(auth.apiFetch).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: 'Chablis Grand ' } });
+    await tick(1000);
+    expect(sentAnswers()).toEqual([['/api/tastings/tasting1/wines/w-b', { appellation: 'Chablis Grand ' }]]);
+    // What the server stored is trimmed; the space typed before the next word stays in the field.
+    expect(server.flight[1].answer.appellation).toBe('Chablis Grand');
+    expect(field.value).toBe('Chablis Grand ');
+    fireEvent.change(field, { target: { value: 'Chablis Grand Cru' } });
+    expect(field.value).toBe('Chablis Grand Cru');
+    await tick(1000);
+    expect(sentAnswers()).toHaveLength(2);
+    expect(sentAnswers()[1][1]).toEqual({ appellation: 'Chablis Grand Cru' });
+  });
+
+  test('is sent at once when the host leaves the field', async () => {
+    render(<Room start={server} />);
+    const field = within(rowOf('Tondonia — Rioja 2011')).getByLabelText('Price (SEK)');
+    act(() => { field.focus(); });
+    fireEvent.change(field, { target: { value: '349,5' } });
+    expect(auth.apiFetch).not.toHaveBeenCalled();
+    await act(async () => { field.blur(); });
+    expect(sentAnswers()).toEqual([['/api/tastings/tasting1/wines/w-c', { price: 349.5 }]]);
+  });
+
+  test('follows the tasting again once the host has left the field', async () => {
+    render(<Room start={server} />);
+    const field = within(rowOf('Tondonia — Rioja 2011')).getByLabelText('Appellation');
+    act(() => { field.focus(); });
+    fireEvent.change(field, { target: { value: 'Rioja Alta ' } });
+    await act(async () => { field.blur(); });
+    expect(sentAnswers()).toEqual([['/api/tastings/tasting1/wines/w-c', { appellation: 'Rioja Alta ' }]]);
+    expect(field.value).toBe('Rioja Alta');
+  });
+
+  test('a field left as it was sends nothing', async () => {
+    vi.useFakeTimers();
+    render(<Room start={server} />);
+    const field = within(rowOf('Brovia — Barolo Cannubi 2016')).getByLabelText('Producer');
+    act(() => { field.focus(); });
+    fireEvent.change(field, { target: { value: 'Brovia ' } });
+    act(() => { field.blur(); });
+    await tick(2000);
+    expect(auth.apiFetch).not.toHaveBeenCalled();
+  });
+
+  test('typing in one wine\'s answer never shows in another\'s', () => {
+    render(<Room start={server} />);
+    fireEvent.change(within(rowOf('Tondonia — Rioja 2011')).getByLabelText('Appellation'), { target: { value: 'Rioja Alta' } });
+    expect(within(rowOf('Brovia — Barolo Cannubi 2016')).getByLabelText('Appellation').value).toBe('');
+  });
+
+  test('a grape or a region typed in and left is sent, like one chosen from the list', async () => {
+    server = plannedHostView({ guessFields: [{ field: 'grape', points: 10 }, { field: 'region', points: 10 }] });
+    render(<Room start={server} />);
+    const row = rowOf('Tondonia — Rioja 2011');
+    expect(row.textContent).toContain('Missing: Grape, Region');
+
+    const grape = within(row).getByLabelText('Grape');
+    act(() => { grape.focus(); });
+    fireEvent.change(grape, { target: { value: 'Tempranillo' } });
+    // The host taps elsewhere on the page: the focus leaves the form.
+    await act(async () => { grape.blur(); });
+    expect(sentAnswers()).toEqual([['/api/tastings/tasting1/wines/w-c', { grapes: [{ id: null, name: 'Tempranillo' }] }]]);
+
+    const region = within(row).getByLabelText('Region');
+    act(() => { region.focus(); });
+    fireEvent.change(region, { target: { value: 'Rioja' } });
+    await act(async () => { region.blur(); });
+    expect(sentAnswers()).toHaveLength(2);
+    expect(sentAnswers()[1]).toEqual(['/api/tastings/tasting1/wines/w-c', { region: { id: null, name: 'Rioja' } }]);
+    expect(server.flight[2].answer).toMatchObject({ grapes: [{ id: null, name: 'Tempranillo' }], region: { id: null, name: 'Rioja' } });
+    expect(row.textContent).not.toContain('Missing');
+  });
+
+  test('one request at a time: what is typed while an answer is on its way waits for it, then goes out once with the newest text', async () => {
+    vi.useFakeTimers();
+    const onItsWay = deferred();
+    let first = true;
+    auth.apiFetch = vi.fn(async (url, options = {}) => {
+      if (first) { first = false; await onItsWay.promise; }
+      return patchAnswer(url, options);
+    });
+    render(<Room start={server} />);
+    const field = within(rowOf('Tondonia — Rioja 2011')).getByLabelText('Producer');
+    act(() => { field.focus(); });
+    fireEvent.change(field, { target: { value: 'Lopez' } });
+    await tick(1000);
+    expect(sentAnswers()).toEqual([['/api/tastings/tasting1/wines/w-c', { producer: 'Lopez' }]]);
+
+    // A letter fixed and the field left, with the first request still on its way.
+    fireEvent.change(field, { target: { value: 'López de Heredia' } });
+    act(() => { field.blur(); });
+    await tick(3000);
+    expect(sentAnswers()).toHaveLength(1);
+
+    await act(async () => { onItsWay.resolve(); await vi.advanceTimersByTimeAsync(0); });
+    expect(sentAnswers()).toHaveLength(2);
+    expect(sentAnswers()[1][1]).toEqual({ producer: 'López de Heredia' });
+    await tick(3000);
+    expect(sentAnswers()).toHaveLength(2);
+    expect(server.flight[2].answer.producer).toBe('López de Heredia');
+  });
+});
+
+describe('a price on record in another currency than the tasting\'s', () => {
+  // The bottle was bought in euros; the tasting guesses in kronor.
+  const boughtInEuros = () => {
+    const view = plannedHostView({ guessFields: GUESSING, currency: 'SEK' });
+    view.flight[2] = { ...view.flight[2], answer: { ...view.flight[2].answer, appellation: 'Rioja', price: 300, currency: 'EUR' } };
+    return view;
+  };
+
+  test('is shown with its own currency and named as missing, not passed off as a price in the tasting\'s', () => {
+    server = boughtInEuros();
+    render(<Room start={server} />);
+    const row = rowOf('Tondonia — Rioja 2011');
+    expect(row.textContent).toContain('Missing: Price');
+    expect(within(row).getByText(/On record as 300 EUR/)).toBeTruthy();
+    expect(within(row).getByLabelText('Price (SEK)').value).toBe('');
+  });
+
+  test('is put right by typing the price, the same number included', async () => {
+    server = boughtInEuros();
+    render(<Room start={server} />);
+    const row = rowOf('Tondonia — Rioja 2011');
+    const field = within(row).getByLabelText('Price (SEK)');
+    act(() => { field.focus(); });
+    fireEvent.change(field, { target: { value: '300' } });
+    await act(async () => { field.blur(); });
+    expect(sentAnswers()).toEqual([['/api/tastings/tasting1/wines/w-c', { price: 300 }]]);
+    expect(server.flight[2].answer).toMatchObject({ price: 300, currency: 'SEK' });
+    expect(field.value).toBe('300');
+    expect(within(row).queryByText(/On record as/)).toBeNull();
+    expect(row.textContent).not.toContain('Missing');
+  });
+
+  test('a price in the tasting\'s own currency is shown as it is, with nothing missing', () => {
+    server = boughtInEuros();
+    server.flight[2].answer.currency = 'sek';
+    render(<Room start={server} />);
+    const row = rowOf('Tondonia — Rioja 2011');
+    expect(within(row).getByLabelText('Price (SEK)').value).toBe('300');
+    expect(within(row).queryByText(/On record as/)).toBeNull();
+    expect(row.textContent).not.toContain('Missing');
+  });
+
+  test('before the tasting has a currency, a bottle\'s price is shown with its own and waits for one', () => {
+    server = boughtInEuros();
+    server.currency = null;
+    render(<Room start={server} />);
+    const row = rowOf('Tondonia — Rioja 2011');
+    expect(row.textContent).toContain('Missing: Price');
+    expect(within(row).getByText(/On record as 300 EUR/)).toBeTruthy();
+  });
+});
+
+describe('the buttons of the flight cannot be tapped into two requests', () => {
+  test('a second tap on "add as typed" adds nothing more, and the other buttons wait', async () => {
+    const onItsWay = deferred();
+    auth.apiFetch = vi.fn(() => onItsWay.promise);
+    render(<Room start={server} />);
+    fireEvent.change(screen.getByLabelText('wine search'), { target: { value: 'Dad\'s Rioja' } });
+    const add = screen.getByRole('button', { name: /as typed$/ });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    expect(auth.apiFetch).toHaveBeenCalledTimes(1);
+    expect(add.disabled).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Move down' })[0].disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' }).disabled).toBe(true);
+    await act(async () => { onItsWay.resolve(answer({ tasting: server, skipped: [] })); });
+    expect(screen.getAllByRole('button', { name: 'Move down' })[0].disabled).toBe(false);
+  });
+
+  test('a wine picked from the search while another change is on its way is added when that one is answered', async () => {
+    const first = deferred();
+    const adds = [];
+    auth.apiFetch = vi.fn((url, options = {}) => {
+      adds.push(JSON.parse(options.body).wines[0]);
+      return adds.length === 1 ? first.promise : Promise.resolve(answer({ tasting: server, skipped: [] }));
+    });
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'pick b2' }));
+    expect(adds).toEqual([{ bottleId: 'b1', flight: 1 }]);
+
+    await act(async () => { first.resolve(answer({ tasting: server, skipped: [] })); });
+    await waitFor(() => expect(adds).toEqual([{ bottleId: 'b1', flight: 1 }, { bottleId: 'b2', flight: 1 }]));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Move down' })[0].disabled).toBe(false));
+  });
+
+  test('two quick taps on "move down" send one new order', async () => {
+    const onItsWay = deferred();
+    auth.apiFetch = vi.fn(() => onItsWay.promise);
+    render(<Room start={server} />);
+    const down = screen.getAllByRole('button', { name: 'Move down' })[0];
+    fireEvent.click(down);
+    fireEvent.click(down);
+    expect(auth.apiFetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(auth.apiFetch.mock.calls[0][1].body).order.map((row) => row.id)).toEqual(['w-b', 'w-a', 'w-c']);
+    await act(async () => { onItsWay.resolve(answer({ tasting: server })); });
+  });
+});
+
+describe('taking a wine out', () => {
+  const running = (over) => plannedHostView({
+    status: 'running',
+    can: { ...plannedHostView().can, arrange: false, start: false, reveal: true, score: true },
+    ...over,
+  });
+
+  test('is offered in a running tasting whose host holds the key', () => {
+    render(<Room start={running({ mode: 'blind', keyHolder: 'host' })} />);
+    expect(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' })).toBeTruthy();
+  });
+
+  test('is not offered in a running double-blind tasting: the server lets no wine go there', () => {
+    render(<Room start={running({ mode: 'double_blind', keyHolder: 'helper' })} />);
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    render(<Room start={running({ mode: 'double_blind', keyHolder: 'split' })} />);
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+  });
+
+  test('is offered before the start, also in a double-blind tasting', () => {
+    render(<Room start={plannedHostView({ mode: 'double_blind', keyHolder: 'helper' })} />);
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(3);
+  });
+});

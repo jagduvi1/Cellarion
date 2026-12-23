@@ -1,0 +1,146 @@
+const express = require('express');
+const { requireAuth } = require('../middleware/auth');
+const { requireFeatureOpen } = require('../middleware/featureOpen');
+const { addressLimiter, personLimiters } = require('../middleware/tastingLimits');
+const asyncHandler = require('../utils/asyncHandler');
+const { asMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
+const { getView, viewOf, listTastings } = require('../services/tastingView');
+const {
+  createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
+  startTasting, revealWines, closeTasting, deleteTasting,
+} = require('../services/tastingOps');
+const { vocabulary } = require('../services/tastingVocabulary');
+const {
+  inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
+  setJoinLink, joinAsMember, claimGuestSeat,
+} = require('../services/tastingPeopleOps');
+const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
+
+// Tastings, for members: /api/tastings. Each route is a thin wrapper over the
+// tasting services, which the MCP tools share; guests without an account use
+// routes/tastingGuest.js. A personal API token does not reach these routes
+// (middleware/apiTokenAuth has no entry for them).
+//
+// Closed while the `tastings` flag is off. Mounted ahead of the app's
+// per-address limiters, with its own per-person ones (middleware/tastingLimits).
+
+const router = express.Router();
+router.use(requireFeatureOpen('tastings'));
+router.use(addressLimiter);
+router.use(requireAuth);
+router.use(personLimiters((req) => `u:${req.user.id}`));
+
+const ctx = (req) => ({ req, via: 'rest' });
+const who = (req) => asMember(req.user.id);
+
+const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
+
+// A result that carries the stored tasting is answered with the tasting as
+// this member may see it; whatever else the service said goes along.
+const send = async (req, res, result, okStatus = 200) => {
+  if (result.error) return sendError(res, result.error);
+  const { tasting, ...rest } = result;
+  return res.status(okStatus).json(tasting ? { tasting: await viewOf(tasting, who(req)), ...rest } : rest);
+};
+const handle = (fn, okStatus) => asyncHandler(async (req, res) => send(req, res, await fn(req), okStatus));
+
+// The version a poll holds, from ?v=; anything else means "send it all".
+const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(req.query.v) ? Number(req.query.v) : undefined);
+
+// GET /api/tastings — the member's tastings and invitations → { tastings, truncated }.
+router.get('/', handle((req) => listTastings(req.user.id)));
+
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, scale?, ownScale?, revealStep?, wines? }
+router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
+
+// POST /api/tastings/join { code } — a member joins by link.
+router.post('/join', handle((req) => joinAsMember(ctx(req), req.body?.code)));
+
+// GET /api/tastings/vocabulary — the countries, regions and grapes a guess
+// (or a wine's answer) is picked from.
+router.get('/vocabulary', asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.json((await vocabulary()).body);
+}));
+
+// GET /api/tastings/:id[?v=<version>] — the tasting as this member may see
+// it; { unchanged, version } when ?v= is still its version.
+router.get('/:id', asyncHandler(async (req, res) => {
+  const result = await getView(who(req), req.params.id, { since: sinceOf(req) });
+  if (result.error) return sendError(res, result.error);
+  return res.json(result.unchanged ? result : { tasting: result.view });
+}));
+
+// PATCH /api/tastings/:id — settings.
+router.patch('/:id', handle((req) => updateTasting(ctx(req), req.params.id, req.body || {})));
+
+// DELETE /api/tastings/:id
+router.delete('/:id', handle((req) => deleteTasting(ctx(req), req.params.id)));
+
+// POST /api/tastings/:id/wines { wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }] }
+router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.body?.wines)));
+
+// PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
+router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
+
+// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing.
+router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.params.id, req.params.wineId, req.body?.answer)));
+
+// DELETE /api/tastings/:id/wines/:wineId
+router.delete('/:id/wines/:wineId', handle((req) => removeWine(ctx(req), req.params.id, req.params.wineId)));
+
+// POST /api/tastings/:id/invitations { userIds }
+router.post('/:id/invitations', handle((req) => inviteMembers(ctx(req), req.params.id, req.body?.userIds)));
+
+// POST /api/tastings/:id/respond { accept }
+router.post('/:id/respond', handle((req) => respondToInvitation(ctx(req), req.params.id, req.body?.accept)));
+
+// PUT /api/tastings/:id/helper { tasterId | null }
+router.put('/:id/helper', handle((req) => setHelper(ctx(req), req.params.id, req.body?.tasterId ?? null)));
+
+// DELETE /api/tastings/:id/tasters/:tasterId — the host takes someone out.
+router.delete('/:id/tasters/:tasterId', handle((req) => removeTaster(ctx(req), req.params.id, req.params.tasterId)));
+
+// DELETE /api/tastings/:id/me — leave.
+router.delete('/:id/me', handle((req) => leaveTasting(ctx(req), who(req), req.params.id)));
+
+// PUT /api/tastings/:id/join-link { open, reset? }
+router.put('/:id/join-link', handle((req) => setJoinLink(ctx(req), req.params.id, req.body || {})));
+
+// GET /api/tastings/:id/join-qr — the join link as a QR code (a PNG data
+// URL) for the host to show at the table.
+router.get('/:id/join-qr', asyncHandler(async (req, res) => {
+  const loaded = await loadForHost(req.user.id, req.params.id);
+  if (loaded.error) return sendError(res, loaded.error);
+  const { tasting } = loaded;
+  // A link that lets nobody in has no code to show: the same answer as the link itself gives.
+  if (!linkAdmits(tasting)) return sendError(res, REFUSE.joinClosed().error);
+  const url = joinUrlOf(tasting.joinCode);
+  // Lazy: only this route draws a QR code.
+  const QRCode = require('qrcode');
+  const dataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480 });
+  return res.json({ url, dataUrl });
+}));
+
+// POST /api/tastings/:id/claim { guestKey } — a guest who signed in takes their seat along.
+router.post('/:id/claim', handle((req) => claimGuestSeat(ctx(req), req.params.id, req.body?.guestKey)));
+
+// POST /api/tastings/:id/start
+router.post('/:id/start', handle((req) => startTasting(ctx(req), req.params.id)));
+
+// POST /api/tastings/:id/reveal { letters: [...] } | { next: true } | { flight: n } | { all: true }
+router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, req.body || {})));
+
+// POST /api/tastings/:id/close
+router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
+
+// PUT /api/tastings/:id/entries/:letter { score?, scale?, note? } → { entry, version }
+router.put('/:id/entries/:letter', handle((req) => saveEntry(ctx(req), who(req), req.params.id, req.params.letter, req.body || {})));
+
+// POST /api/tastings/:id/notes { save } — the answer to "Save your notes to your cellar?"
+router.post('/:id/notes', handle((req) => saveNotes(ctx(req), req.params.id, req.body?.save)));
+
+// POST /api/tastings/:id/bottles/:letter { drunk } — the answer to "Mark it as drunk?"
+router.post('/:id/bottles/:letter', handle((req) => answerDrunk(ctx(req), req.params.id, req.params.letter, req.body?.drunk)));
+
+module.exports = router;

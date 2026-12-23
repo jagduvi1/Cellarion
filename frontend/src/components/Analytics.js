@@ -24,6 +24,10 @@ import { Helmet } from 'react-helmet-async';
 // one-time token in the query, and the OAuth consent page carries the request.
 // Those routes are also excluded outright below, so the
 // tracker is not even loaded on them.
+//
+// Tastings are excluded whole. A join link carries its code in the path,
+// which no attribute strips, and the code lets anyone in as a guest; a guest
+// has no account and is told that only a name is stored.
 
 const EXCLUDED_PREFIXES = [
   '/admin',
@@ -35,6 +39,7 @@ const EXCLUDED_PREFIXES = [
   '/verify-email',
   '/delete-account',
   '/connect-ai/authorize',
+  '/tastings',
 ];
 
 export default function Analytics() {

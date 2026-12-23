@@ -20,7 +20,7 @@ const WINE_REF_HANDLED = [
   'Bottle', 'DeletedBottle', 'BottleImage', 'WineVintageProfile', 'WineVintagePrice', 'WineReport',
   'Discussion', 'DiscussionReply', 'Review', 'WishlistItem', 'PriceTrackingRequest', 'PriceTrackingSkip',
   'CommunityWinePrice', 'JournalEntry', 'Recommendation', 'RestockAlert', 'WineRequest', 'WineList',
-  'WineNotDuplicate', 'WineEmbedding', 'PersonalDataEntry', 'RegistryDataValue',
+  'WineNotDuplicate', 'WineEmbedding', 'PersonalDataEntry', 'RegistryDataValue', 'Tasting',
 ];
 
 /** Follow a merge outside reassignWineRefs: the merge routes call these after it. */

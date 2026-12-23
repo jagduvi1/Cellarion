@@ -1,0 +1,126 @@
+/**
+ * Tastings: the fixed words and limits of a tasting, read by the model, the
+ * services (services/tasting*.js), both routers and the MCP tools. The
+ * frontend keeps its own copy of the words in frontend/src/config/tastings.js.
+ */
+
+// What tasters know about the wines before the host reveals them.
+//   open         the wines by name
+//   semi_blind   the list of wines, but not which glass is which
+//   blind        letters only; the host holds the key
+//   double_blind letters only, and the host does not hold the key either
+const MODES = Object.freeze(['open', 'semi_blind', 'blind', 'double_blind']);
+
+// Who can read which letter stands for which wine before the reveal.
+//   host    the host (open, semi_blind and blind)
+//   helper  one taster the host chose, who bags the bottles
+//   split   nobody: the host numbers the bags in flight order, the helper gets
+//           a card that turns each bag number into a letter
+const KEY_HOLDERS = Object.freeze(['host', 'helper', 'split']);
+const KEY_HOLDERS_BY_MODE = Object.freeze({
+  open: Object.freeze(['host']),
+  semi_blind: Object.freeze(['host']),
+  blind: Object.freeze(['host']),
+  double_blind: Object.freeze(['helper', 'split']),
+});
+
+// The rating scales of utils/ratingUtils.
+const SCALES = Object.freeze(['5', '20', '100']);
+
+// How much the host means to reveal at a time. It words the host's button
+// and tells the tasters what to expect; the reveal itself names its wines.
+const REVEAL_STEPS = Object.freeze(['wine', 'flight', 'end']);
+
+// What a taster may be asked to guess about a glass. Each field the host
+// turns on has its points; services/tastingGuess says how a guess earns
+// them. 'wine' is "which wine of the line-up is in this glass", so it only
+// exists where the tasters know the line-up: a semi-blind tasting.
+const GUESS_FIELDS = Object.freeze(['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price']);
+const GUESS_POINTS = Object.freeze({ standard: 10, max: 100 });
+
+const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
+const ROLES = Object.freeze(['host', 'helper', 'taster']);
+const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
+
+const LIMITS = Object.freeze({
+  wines: 40,
+  flights: 10,
+  // Seats at the table: everyone who joined or is invited and still to
+  // answer, guests included. A member who declined holds none.
+  tasters: 60,
+  guests: 40,
+  // Tastings one member may host that are not closed yet, and in all.
+  openPerHost: 25,
+  perHost: 500,
+  // The most tastings one answer lists: all a member can host, and a hundred
+  // they are a taster in. A list cut off there says so.
+  listed: 600,
+  // Members one host may invite in any 24 hours, over all their tastings:
+  // enough to fill the largest table once. Each invitation is a notification
+  // carrying the host's own words, so it has a budget, taken before the
+  // invitation is written (services/tastingInviteBudget); the join link has none.
+  invitesPerDay: 60,
+  name: 120,
+  place: 120,
+  theme: 500,
+  // A taster's note on one wine. With its score in front it has to fit a
+  // journal pairing's notes (services/journalOps), where saved notes land.
+  note: 480,
+  guestName: 40,
+  labelText: 200,
+  // Grape varieties one guess may name: enough for a blend, too few to list them all.
+  guessGrapes: 3,
+});
+
+// A guest is a person without an account: only a display name and their
+// entries, deleted this many days after the tasting closed.
+const GUEST_RETENTION_DAYS = 30;
+
+// A tasting nobody closes still ends, so the guests' clock starts: this many
+// days after everything was revealed, or, for a tasting with guests in it
+// that never got that far, after the later of its last change and its date
+// (services/tastingRetentionJob).
+const AUTO_CLOSE_REVEALED_DAYS = 7;
+const AUTO_CLOSE_IDLE_DAYS = 45;
+
+// Requests a person may send in 15 minutes. A table shares one address, so
+// these count each member and each guest, never the address; the address has
+// a ceiling of its own against a flood, and joining by link is counted by
+// address because nobody is known yet.
+//
+// Both address ceilings are worked out from the largest table there can be,
+// all of it on one Wi-Fi, so that the room is never stopped where no single
+// person is:
+//   perAddress       every taster's screen asks whether anything moved every
+//                    four seconds while the tasting runs (frontend hooks/
+//                    useTasting), 225 times a window, and may spend their
+//                    whole write budget on top: 60 × (225 + 400) = 37,500
+//   joinsPerAddress  looking at the link and joining are one request each,
+//                    and every seat may do both twice over (a reload, a name
+//                    typed again): 60 × 2 × 2 = 240
+const WINDOW_MS = 15 * 60 * 1000;
+const POLLS_PER_WINDOW = WINDOW_MS / 4000;
+const WRITES_PER_PERSON = 400;
+const RATE = Object.freeze({
+  windowMs: WINDOW_MS,
+  readsPerPerson: 900,
+  writesPerPerson: WRITES_PER_PERSON,
+  perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON),
+  joinsPerAddress: LIMITS.tasters * 2 * 2,
+});
+
+/** The letter of the glass at `index` (0 → A, 25 → Z, 26 → AA). */
+function letterAt(index) {
+  let n = index;
+  let out = '';
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
+}
+
+module.exports = {
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
+  GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+};

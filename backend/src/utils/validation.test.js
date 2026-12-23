@@ -1,4 +1,4 @@
-const { isValidId, coerceStringQuery, parseAndValidateVintage } = require('./validation');
+const { isValidId, coerceStringQuery, scalarOf, parseAndValidateVintage } = require('./validation');
 const { escapeRegex } = require('./sanitize');
 
 describe('coerceStringQuery', () => {
@@ -214,5 +214,18 @@ describe('parsePurchaseDate', () => {
     for (const raw of ['2026-02-31', '2026-02-31T10:00:00Z', 'yesterday', 20261120, {}, [], new Date('nope')]) {
       expect([raw, parse(raw)]).toEqual([raw, { ok: false, error: 'purchaseDate is not a valid date' }]);
     }
+  });
+});
+
+describe('scalarOf', () => {
+  test('a string or a finite number is itself', () => {
+    expect(['', ' 2016 ', 'NV', 0, 2016, 12.5].map(scalarOf)).toEqual(['', ' 2016 ', 'NV', 0, 2016, 12.5]);
+  });
+
+  test('anything else is undefined, also what String() would throw on or read as its only element', () => {
+    for (const value of [undefined, null, true, NaN, Infinity, [2020], ['a'], {}, { toString: 1 }, { valueOf: () => 7 }, () => 1]) {
+      expect(scalarOf(value)).toBeUndefined();
+    }
+    expect(() => String({ toString: 1 })).toThrow();
   });
 });

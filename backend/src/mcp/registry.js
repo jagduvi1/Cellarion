@@ -11,7 +11,36 @@
 // …). This mirrors the default-deny philosophy of middleware/apiTokenAuth.js —
 // the tool surface a caller sees is exactly the powers they granted.
 
+const featureFlags = require('../config/featureFlags');
+
 const tools = [];
+
+// A tool may belong to a flagged feature (`feature: '<key>'`, config/
+// featureFlags). While that flag is off the tool is left out of the set a
+// caller is given (toolsForScopes), like a tool the token's scopes do not
+// reach, and its handler refuses to run (whileOpen). From beta on it is there
+// for every caller; who sees the feature's screens is the app's question, and
+// an assistant acts for the member either way.
+//
+// The set is built once for each server, so a stateful session keeps the list
+// it was given at initialize until it ends, as it keeps its roles. A flag
+// that goes back to off therefore stops the tools at their next call, on
+// that session too, while the tools of a flag that turns on are listed only
+// to sessions that start after it: a session opened before needs to be
+// opened again.
+const featureOpen = (key) => {
+  const feature = featureFlags.get(key);
+  return Boolean(feature && feature.state !== 'off');
+};
+
+// The handler of a flagged tool: it asks the flag on every call, and while
+// the flag is off answers `unavailable` (mcp/toolUtil fail) without running.
+const whileOpen = (key, handler) => (args, ctx) => {
+  if (featureOpen(key)) return handler(args, ctx);
+  const message = `The feature "${featureFlags.get(key).title}" is switched off on this server, so this tool does not run. `
+    + 'Tell the user; calling it again does not help until the server\'s administrator switches the feature on.';
+  return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'unavailable', message } }) }] };
+};
 
 /**
  * Deprecation marker (docs/mcp-versioning.md): a deprecated tool/resource/
@@ -38,6 +67,7 @@ function applyDeprecation(def) {
  * @param {object}   [def.inputSchema] zod raw shape ({} = no params)
  * @param {object}   [def.annotations] MCP hints (readOnlyHint, destructiveHint, …)
  * @param {string}   [def.deprecated]  migration message — see docs/mcp-versioning.md
+ * @param {string}   [def.feature]     feature flag key; while that flag is off the tool is not listed and does not run
  * @param {Function} def.handler       async (args, ctx) => ({ content: [...] })
  */
 function registerTool(def) {
@@ -60,10 +90,16 @@ function registerTool(def) {
       throw new Error(`registerTool(${def.name}): requireRole, when given, is a non-empty string[]`);
     }
   }
+  // A flag that is named must be one the code knows: a typo would hide the
+  // tool for good, or (read as "no flag") show it before its feature is on.
+  if ('feature' in def && !featureFlags.FEATURE_KEYS.includes(def.feature)) {
+    throw new Error(`registerTool(${def.name}): feature "${def.feature}" is not a flag in config/featureFlags`);
+  }
   if (tools.some((t) => t.name === def.name)) {
     throw new Error(`registerTool: duplicate tool name "${def.name}"`);
   }
-  tools.push(applyDeprecation({ inputSchema: {}, annotations: {}, ...def }));
+  const handler = 'feature' in def ? whileOpen(def.feature, def.handler) : def.handler;
+  tools.push(applyDeprecation({ inputSchema: {}, annotations: {}, ...def, handler }));
 }
 
 /**
@@ -83,7 +119,9 @@ function scopeSatisfies(tokenScopes, required) {
  * The subset of registered tools a caller may see and call. Filtered by token
  * scope AND, when a tool declares `requireRole: ['somm', 'admin']`, by the
  * caller's roles — role-gated tools are structurally INVISIBLE to callers
- * without the role, not merely rejected. Roles come from the auth layer:
+ * without the role, not merely rejected. A tool of a flagged feature is
+ * invisible the same way while its flag is off, and refuses to run where a
+ * session still lists it (whileOpen). Roles come from the auth layer:
  * fresh from the User document on every `cel_` token request; from the JWT
  * claims for browser sessions (bounded by the 15-minute access-token
  * lifetime, same as REST). Stateful MCP sessions freeze the role set at
@@ -95,6 +133,7 @@ function toolsForScopes(tokenScopes, roles = []) {
   return tools.filter((t) => {
     if (!scopeSatisfies(tokenScopes, t.scope)) return false;
     if (t.requireRole && !t.requireRole.some((r) => roles.includes(r))) return false;
+    if (t.feature && !featureOpen(t.feature)) return false;
     return true;
   });
 }

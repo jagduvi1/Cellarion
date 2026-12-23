@@ -34,6 +34,7 @@ const PriceTrackingRequest = require('../../models/PriceTrackingRequest');
 const PriceTrackingSkip = require('../../models/PriceTrackingSkip');
 const CommunityWinePrice = require('../../models/CommunityWinePrice');
 const JournalEntry = require('../../models/JournalEntry');
+const Tasting = require('../../models/Tasting');
 const Recommendation = require('../../models/Recommendation');
 const RestockAlert = require('../../models/RestockAlert');
 const WineRequest = require('../../models/WineRequest');
@@ -904,7 +905,7 @@ router.delete('/:id', async (req, res) => {
     }
     const id = wine._id;
 
-    const [bottles, recentlyDeletedBottles, wishlistItems, reviews, discussions, discussionReplies, journalEntries, wineLists, recommendations, personalDataEntries] = await Promise.all([
+    const [bottles, recentlyDeletedBottles, wishlistItems, reviews, discussions, discussionReplies, journalEntries, tastings, wineLists, recommendations, personalDataEntries] = await Promise.all([
       Bottle.countDocuments({ wineDefinition: id }),
       // Bottles in a "Recently deleted" (services/bottleTrash) can still be
       // restored onto this wine; a merge re-points them, a delete would strand them.
@@ -914,13 +915,14 @@ router.delete('/:id', async (req, res) => {
       Discussion.countDocuments({ wineDefinition: id }),
       DiscussionReply.countDocuments({ wineDefinition: id }),
       JournalEntry.countDocuments({ 'pairings.wine': id }),
+      Tasting.countDocuments({ 'wines.wineDefinition': id }),
       WineList.countDocuments({ $or: [{ 'sections.entries.wine': id }, { 'autoGroupEntries.wine': id }] }),
       Recommendation.countDocuments({ wine: id }),
       // A member's own typed entries on the wine (bottle-level entries carry
       // no wine ref and follow their bottle).
       PersonalDataEntry.countDocuments({ wineDefinition: id }),
     ]);
-    const references = { bottles, recentlyDeletedBottles, wishlistItems, reviews, discussions, discussionReplies, journalEntries, wineLists, recommendations, personalDataEntries };
+    const references = { bottles, recentlyDeletedBottles, wishlistItems, reviews, discussions, discussionReplies, journalEntries, tastings, wineLists, recommendations, personalDataEntries };
     const blocking = Object.entries(references).filter(([, n]) => n > 0);
     if (blocking.length > 0) {
       return res.status(400).json({

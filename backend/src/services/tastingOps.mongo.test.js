@@ -1,0 +1,339 @@
+/**
+ * What the host does to a tasting (services/tastingOps), through the member
+ * router against a REAL MongoDB: the caps, the refusals a stale screen gets,
+ * two settings saved at once, a reveal by flight, the close that tells the
+ * members, and what a registry merge does to a flight.
+ *
+ * WHY THIS TEST EXISTS:
+ * Every change here is one guarded update, and its guard has to name what the
+ * check before it read. Whether it does only shows when another write lands
+ * between the two, on a stored document; the suite puts one there
+ * (`beforeNextWrite`) and reads what is stored afterwards.
+ *
+ * Needs CONTRACT_MONGO_URI; skipped without it. Shares its members and its
+ * app with routes/tastings.mongo.test.js (routes/tastings.mongo.fixtures.js).
+ */
+// The Meilisearch client is ESM-only (Jest cannot load it); nothing here searches.
+jest.mock('meilisearch', () => ({
+  Meilisearch: class {
+    index() { return {}; }
+    health() { return Promise.reject(new Error('no search in this test')); }
+  },
+}));
+jest.mock('./notifications', () => ({
+  createNotification: jest.fn(async () => {}),
+  createNotifications: jest.fn(async () => {}),
+}));
+jest.mock('./audit', () => ({
+  logAudit: jest.fn(),
+  logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
+  onCellarChange: jest.fn(),
+}));
+jest.mock('./restockChecker', () => ({ checkRestockGap: jest.fn(async () => {}) }));
+jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.fixtures')
+  .notifyThatCanBeAwaited(jest.requireActual('./tastingNotify')));
+
+const mongoose = require('mongoose');
+const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
+const { LIMITS } = require('../config/tastings');
+
+jest.setTimeout(120000);
+
+const suite = tastingSuite('cellarion_contract_tastings_ops');
+const describeWithMongo = suite.uri ? describe : describe.skip;
+if (!suite.uri) console.warn('services/tastingOps.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+
+describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
+  const {
+    oid, api, HOST, ANNA, BEN, CHABLIS, newTasting, openLink, settle, sentNotifications, beforeNextWrite, clearTastings,
+  } = suite;
+
+  let Tasting;
+
+  beforeAll(async () => {
+    await suite.start();
+    ({ Tasting } = suite.models);
+  });
+  afterAll(suite.stop);
+  beforeEach(suite.reset);
+  afterEach(suite.tidy);
+  afterEach(clearTastings);
+
+  /** Tastings of `host`'s written straight into the collection, in `status`. */
+  const seedTastings = (count, host, status, tasters = []) => Tasting.insertMany(Array.from({ length: count }, (_, i) => ({
+    host, name: `Seeded ${status} ${i}`, status, tasters: [{ user: host, role: 'host', state: 'joined', joinedAt: new Date() }, ...tasters],
+  })));
+  const typedWines = (count) => Array.from({ length: count }, (_, i) => ({ name: `Wine ${i + 1}` }));
+
+  describe('the caps', () => {
+    test('a tasting holds at most forty wines, at its creation and after', async () => {
+      const tooMany = { status: 400, body: { code: 'tasting_wines_full', max: LIMITS.wines } };
+      expect(await api('POST', '', HOST, { name: 'Too long', wines: typedWines(LIMITS.wines + 1) })).toMatchObject(tooMany);
+      const full = await api('POST', '', HOST, { name: 'As long as it gets', wines: typedWines(LIMITS.wines) });
+      expect(full.status).toBe(201);
+      expect(await api('POST', `/${full.body.tasting.id}/wines`, HOST, { wines: [{ name: 'One more' }] })).toMatchObject(tooMany);
+      expect((await Tasting.findById(full.body.tasting.id).lean()).wines).toHaveLength(LIMITS.wines);
+    });
+
+    test('a host keeps at most 25 tastings that are not closed, and is told to close one', async () => {
+      await seedTastings(LIMITS.openPerHost - 1, HOST, 'planned');
+      expect((await api('POST', '', HOST, { name: 'The twenty-fifth' })).status).toBe(201);
+      expect(await api('POST', '', HOST, { name: 'One too many' })).toMatchObject({
+        status: 400, body: { code: 'tasting_too_many_open', max: LIMITS.openPerHost },
+      });
+      // Somebody else's count is their own.
+      expect((await api('POST', '', ANNA, { name: 'Anna\'s' })).status).toBe(201);
+    });
+
+    test('a host keeps at most 500 tastings in all, and is told that closing one does not help', async () => {
+      await seedTastings(LIMITS.perHost, HOST, 'closed');
+      const res = await api('POST', '', HOST, { name: 'One too many' });
+      expect(res).toMatchObject({ status: 400, body: { code: 'tasting_too_many_hosted', max: LIMITS.perHost } });
+      expect(res.body.error).toBe('You host 500 tastings, the most there can be. Delete one you no longer need first.');
+      expect(await Tasting.countDocuments({ host: HOST })).toBe(LIMITS.perHost);
+    });
+
+    test('a tasting with no wine does not start', async () => {
+      const { id } = (await api('POST', '', HOST, { name: 'Nothing to pour' })).body.tasting;
+      expect(await api('POST', `/${id}/start`, HOST)).toMatchObject({ status: 400, body: { code: 'tasting_no_wines' } });
+      expect((await Tasting.findById(id).lean()).status).toBe('planned');
+    });
+
+    test('a list that does not hold all of a member\'s tastings says so', async () => {
+      await seedTastings(LIMITS.listed + 1, ANNA, 'closed', [{ user: BEN, role: 'taster', state: 'joined', joinedAt: new Date() }]);
+      const bens = (await api('GET', '', BEN)).body;
+      expect(bens.tastings).toHaveLength(LIMITS.listed);
+      expect(bens.truncated).toBe(true);
+      await newTasting();
+      expect((await api('GET', '', HOST)).body).toMatchObject({ truncated: false, tastings: [{ name: 'Friday flight' }] });
+    });
+  });
+
+  describe('a screen that is out of date', () => {
+    test('a wine that is no longer in the flight: the answer says the tasting changed, not that it is gone', async () => {
+      const id = await newTasting();
+      const stale = { status: 409, body: { code: 'tasting_changed' } };
+      expect(await api('DELETE', `/${id}/wines/${oid()}`, HOST)).toMatchObject(stale);
+      expect(await api('PATCH', `/${id}/wines/${oid()}`, HOST, { answer: { vintage: '2016' } })).toMatchObject(stale);
+      expect(await api('DELETE', `/${id}/wines/not-an-id`, HOST)).toMatchObject(stale);
+      // The tasting itself missing is still that.
+      expect(await api('DELETE', `/${oid()}/wines/${oid()}`, HOST)).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
+    });
+
+    test('a wine that cannot be taken out says why: somebody scored it, or it was revealed in the same moment', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const { flight } = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const wineAt = (letter) => flight.find((row) => row.letter === letter).id;
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 85 });
+      expect(await api('DELETE', `/${id}/wines/${wineAt('A')}`, HOST)).toMatchObject({ status: 400, body: { code: 'tasting_wine_scored' } });
+
+      // B is hidden and unscored when the host taps; a reveal lands before the write does.
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/reveal`, HOST, { letters: ['B'] }));
+      expect(await api('DELETE', `/${id}/wines/${wineAt('B')}`, HOST)).toMatchObject({ status: 409, body: { code: 'tasting_wine_revealed' } });
+      // And C is scored between the tap and the write.
+      beforeNextWrite('findOneAndUpdate', () => api('PUT', `/${id}/entries/C`, HOST, { score: 70 }));
+      expect(await api('DELETE', `/${id}/wines/${wineAt('C')}`, HOST)).toMatchObject({ status: 400, body: { code: 'tasting_wine_scored' } });
+      expect((await Tasting.findById(id).lean()).wines).toHaveLength(3);
+    });
+
+    test('a flight put in order from a screen that is behind: the answer says the tasting changed; what is no order at all is a wrong value', async () => {
+      const id = await newTasting();
+      const ids = (await Tasting.findById(id).lean()).wines.map((w) => String(w._id));
+      const order = (list) => list.map((wineId) => ({ id: wineId }));
+      const stale = { status: 409, body: { code: 'tasting_changed' } };
+      // One wine short of the flight as it is now, and one the flight no longer holds.
+      expect(await api('PUT', `/${id}/wines`, HOST, { order: order(ids.slice(1)) })).toMatchObject(stale);
+      expect(await api('PUT', `/${id}/wines`, HOST, { order: order([...ids.slice(1), String(oid())]) })).toMatchObject(stale);
+      for (const wrong of ['A', [{ id: 'nope' }], order([ids[0], ids[0], ids[1]])]) {
+        expect([wrong, (await api('PUT', `/${id}/wines`, HOST, { order: wrong })).status]).toEqual([wrong, 400]);
+      }
+      expect((await Tasting.findById(id).lean()).wines.map((w) => String(w._id))).toEqual(ids);
+      // The whole flight, turned round, lands.
+      expect((await api('PUT', `/${id}/wines`, HOST, { order: order(ids.slice().reverse()) })).status).toBe(200);
+      expect((await Tasting.findById(id).lean()).wines.map((w) => String(w._id))).toEqual(ids.slice().reverse());
+    });
+  });
+
+  describe('two settings saved at once', () => {
+    test('a mode that leaves semi-blind and a "which wine" guess checked against the old mode cannot both land', async () => {
+      const id = await newTasting({ mode: 'semi_blind', guessFields: ['grape'] });
+      // The guess fields were read as fitting a semi-blind tasting; the mode changes before they are written.
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { mode: 'blind' }));
+      expect(await api('PATCH', `/${id}`, HOST, { guessFields: ['wine', 'grape'] })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      const stored = await Tasting.findById(id).lean();
+      expect([stored.mode, stored.guessFields.map((f) => f.field)]).toEqual(['blind', ['grape']]);
+    });
+
+    test('a key holder checked against a double-blind tasting does not land on one that has just stopped being it', async () => {
+      const id = await newTasting({ mode: 'double_blind' });
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { mode: 'blind' }));
+      expect(await api('PATCH', `/${id}`, HOST, { keyHolder: 'split' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(await Tasting.findById(id).lean()).toMatchObject({ mode: 'blind', keyHolder: 'host' });
+    });
+
+    test('settings that were not checked against one another both land', async () => {
+      const id = await newTasting({ mode: 'semi_blind', guessFields: ['wine'] });
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { place: 'At home' }));
+      expect((await api('PATCH', `/${id}`, HOST, { guessFields: ['wine', 'grape'] })).status).toBe(200);
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { guessFields: ['wine'] }));
+      expect((await api('PATCH', `/${id}`, HOST, { name: 'Renamed' })).status).toBe(200);
+      const stored = await Tasting.findById(id).lean();
+      expect([stored.name, stored.place, stored.guessFields.map((f) => f.field)]).toEqual(['Renamed', 'At home', ['wine']]);
+    });
+  });
+
+  describe('the currency a price is guessed in', () => {
+    const PRICE = [{ field: 'price', points: 10 }];
+
+    test('is fixed at the start where the price is guessed: points already judged stay as they were', async () => {
+      const id = await newTasting({ guessFields: PRICE, currency: 'SEK' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      // Before the start it is the host's to change.
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).status).toBe(200);
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'SEK' })).status).toBe(200);
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const letter = started.flight.find((row) => row.wine.name === 'Barolo Cannubi').letter;
+      await api('PUT', `/${id}/entries/${letter}`, ANNA, { guess: { price: 600 } });
+
+      const notNow = { status: 409, body: { code: 'tasting_not_planned' } };
+      expect(await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).toMatchObject(notNow);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).toMatchObject(notNow);
+      expect(await api('PATCH', `/${id}`, HOST, { currency: null })).toMatchObject(notNow);
+      const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(anna.currency).toBe('SEK');
+      expect(anna.leaderboard).toEqual([{ taster: anna.me.tasterId, points: 10, of: 10 }]);
+      // The currency it has, sent along with something else, is no change to the rules.
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'sek', place: 'At home' })).body.tasting).toMatchObject({ currency: 'SEK', place: 'At home' });
+    });
+
+    test('is not part of the rules where no price is guessed, and can change while the tasting runs', async () => {
+      const id = await newTasting({ mode: 'open', guessFields: [{ field: 'grape', points: 10 }], currency: 'SEK' });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).body.tasting.currency).toBe('EUR');
+    });
+
+    test('a tasting that asks for the price does not start before it says in which currency', async () => {
+      const id = await newTasting({ guessFields: PRICE });
+      const needed = await api('POST', `/${id}/start`, HOST);
+      expect(needed).toMatchObject({ status: 400, body: { code: 'tasting_currency_needed' } });
+      expect(needed.body.error).toBe('Say which currency the prices are in before you start: the price is one of the things guessed.');
+      expect((await Tasting.findById(id).lean()).status).toBe('planned');
+      await api('PATCH', `/${id}`, HOST, { currency: 'sek' });
+      expect((await api('POST', `/${id}/start`, HOST)).body.tasting).toMatchObject({ status: 'running', currency: 'SEK' });
+      // Without a price to guess no currency is asked for.
+      const scoresOnly = await newTasting({ mode: 'open' });
+      expect((await api('POST', `/${scoresOnly}/start`, HOST)).body.tasting.status).toBe('running');
+    });
+
+    test('a change of currency read before the start does not land once the tasting has started', async () => {
+      const id = await newTasting({ guessFields: PRICE, currency: 'SEK' });
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/start`, HOST));
+      expect(await api('PATCH', `/${id}`, HOST, { currency: 'EUR' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(await Tasting.findById(id).lean()).toMatchObject({ status: 'running', currency: 'SEK' });
+    });
+  });
+
+  describe('revealing', () => {
+    test('a flight at a time: its wines are named, the next flight stays hidden', async () => {
+      const id = await newTasting({
+        mode: 'blind', revealStep: 'flight',
+        wines: [{ name: 'First A', flight: 1 }, { name: 'First B', flight: 1 }, { name: 'Second A', flight: 2 }],
+      });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+
+      // A flight sent as null names none: it is not read as the first.
+      expect((await api('POST', `/${id}/reveal`, HOST, { flight: null })).status).toBe(400);
+      expect((await Tasting.findById(id).lean()).wines.every((w) => !w.revealedAt)).toBe(true);
+
+      const first = await api('POST', `/${id}/reveal`, HOST, { flight: 1 });
+      expect(first.body.complete).toBe(false);
+      expect([...first.body.revealed].sort()).toEqual(['A', 'B']);
+      const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
+      expect(anna.glasses.map((g) => [g.letter, g.flight, g.revealed, g.wine && g.wine.name.slice(0, 5)])).toEqual([
+        ['A', 1, true, 'First'], ['B', 1, true, 'First'], ['C', 2, false, null],
+      ]);
+      expect(JSON.stringify(anna)).not.toContain('Second A');
+      // Nothing is left in it, and a flight there is none of is no flight.
+      expect((await api('POST', `/${id}/reveal`, HOST, { flight: 1 })).body).toMatchObject({ revealed: [], complete: false });
+      expect((await api('POST', `/${id}/reveal`, HOST, { flight: 0 })).status).toBe(400);
+
+      const second = await api('POST', `/${id}/reveal`, HOST, { flight: 2 });
+      expect(second.body).toMatchObject({ revealed: ['C'], complete: true, tasting: { status: 'revealed' } });
+    });
+
+    test('letters that are no letters are refused, not an error of the server', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      for (const letters of [[{ toString: 1 }], [7], [['A']]]) {
+        expect([letters, (await api('POST', `/${id}/reveal`, HOST, { letters })).status]).toEqual([letters, 400]);
+      }
+      expect(await api('POST', `/${id}/reveal`, HOST, { letters: ['Q'] })).toMatchObject({ status: 404, body: { code: 'tasting_no_such_glass', letter: 'Q' } });
+      expect((await Tasting.findById(id).lean()).wines.every((w) => !w.revealedAt)).toBe(true);
+    });
+
+    test('a vintage that cannot be turned into text is refused, on a wine and on its answer', async () => {
+      const id = await newTasting();
+      const { flight } = (await api('GET', `/${id}`, HOST)).body.tasting;
+      const broken = { toString: 1 };
+      expect((await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Typed', vintage: broken }] })).status).toBe(400);
+      expect((await api('POST', `/${id}/wines`, HOST, { wines: [{ wineId: String(CHABLIS), vintage: [2020] }] })).status).toBe(400);
+      expect((await api('PATCH', `/${id}/wines/${flight[0].id}`, HOST, { answer: { vintage: broken } })).status).toBe(400);
+      expect((await api('PATCH', `/${id}/wines/${flight[0].id}`, HOST, { answer: { price: broken } })).status).toBe(400);
+      expect((await Tasting.findById(id).lean()).wines).toHaveLength(3);
+      // A year sent as a number is still a year.
+      expect((await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Typed', vintage: 2019 }] })).body.added).toBe(1);
+    });
+  });
+
+  describe('closing', () => {
+    test('a running tasting closed with wines still hidden tells the members the results are in; one already revealed has told them', async () => {
+      const id = await newTasting({ mode: 'blind' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      await api('POST', `/${id}/reveal`, HOST, { letters: ['A'] });
+      await settle();
+      expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
+
+      expect((await api('POST', `/${id}/close`, HOST)).body.tasting.status).toBe('closed');
+      const told = await sentNotifications();
+      expect(told.map((n) => [String(n.userId), n.type, n.link])).toEqual([[String(ANNA), 'tasting_results', `/tastings/${id}`]]);
+
+      jest.clearAllMocks();
+      const other = await newTasting({ mode: 'blind' });
+      await api('POST', '/join', ANNA, { code: await openLink(other) });
+      await api('POST', `/${other}/start`, HOST);
+      await api('POST', `/${other}/reveal`, HOST, { all: true });
+      await sentNotifications();
+      jest.clearAllMocks();
+      await api('POST', `/${other}/close`, HOST);
+      await settle();
+      expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a wine merged into another in the registry', () => {
+    test('takes the other\'s place in every flight it is in, and the label the flight was given stays', async () => {
+      const { reassignWineRefs } = require('./wineMergeOps');
+      // A duplicate nobody holds a bottle of, and the wine it is merged into.
+      const [DUPLICATE, KEEPER] = [oid(), oid()];
+      await mongoose.connection.collection('winedefinitions').insertOne({ _id: DUPLICATE, name: 'Chablis Clos', producer: 'Dauvissat', type: 'white' });
+      const id = await newTasting({
+        wines: [{ wineId: String(DUPLICATE), vintage: '2019' }, { wineId: String(CHABLIS) }, { wineId: String(DUPLICATE), vintage: '2020' }, { name: 'Typed' }],
+      });
+      const untouched = await newTasting();
+      const before = await Tasting.findById(id).lean();
+      const elsewhere = await Tasting.findById(untouched).lean();
+
+      await reassignWineRefs(DUPLICATE, KEEPER);
+
+      const after = await Tasting.findById(id).lean();
+      expect(after.wines.map((w) => [w.label.name, w.label.vintage, String(w.wineDefinition)])).toEqual([
+        ['Chablis Clos', '2019', String(KEEPER)], ['Chablis Les Clos', '', String(CHABLIS)], ['Chablis Clos', '2020', String(KEEPER)], ['Typed', '', 'null'],
+      ]);
+      expect(after.wines.map((w) => [String(w._id), w.pick])).toEqual(before.wines.map((w) => [String(w._id), w.pick]));
+      expect((await Tasting.findById(untouched).lean()).wines).toEqual(elsewhere.wines);
+    });
+  });
+});

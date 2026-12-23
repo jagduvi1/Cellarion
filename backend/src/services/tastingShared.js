@@ -1,0 +1,226 @@
+/**
+ * What every tasting service shares (tastingOps, tastingPeopleOps,
+ * tastingEntryOps, tastingView): who is asking, loading a tasting for them,
+ * and the refusals with their error codes.
+ *
+ * "Who" is a member ({ userId }) or a guest ({ guestKeyHash }): a guest has
+ * no account, only the key their browser got when they joined by link, and
+ * only its hash is stored. A tasting exists for its host, its tasters and its
+ * guests; to anyone else it is not found, the same answer as a missing one.
+ */
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const Tasting = require('../models/Tasting');
+const { errorBody } = require('../config/errorCodes');
+const { isValidId } = require('../utils/validation');
+const { siteBaseUrl } = require('../utils/siteUrl');
+const { getCellarRole } = require('../utils/cellarAccess');
+const { ROLE_LEVELS } = require('../middleware/bottleAccess');
+const { LIMITS } = require('../config/tastings');
+
+const refuse = (status, body) => ({ error: { status, message: body.error, code: body.code || null, body } });
+
+/**
+ * A 400 in plain English with no code, for a request that is malformed: a
+ * field of the wrong type, a value off its list, a step taken out of order
+ * that no screen of ours offers. What a screen can run into (a stale page, a
+ * cap, a tap that comes too early or too late) has a code in REFUSE, so it
+ * can be said in the person's language.
+ */
+const invalid = (message) => refuse(400, { error: message });
+
+// One call of errorBody for each code, each with its status: a code is sent
+// from here and nowhere else, so it keeps its one meaning.
+const REFUSE = {
+  notFound: () => refuse(404, errorBody('tasting_not_found')),
+  hostOnly: () => refuse(403, errorBody('tasting_host_only')),
+  closed: () => refuse(409, errorBody('tasting_closed')),
+  notPlanned: () => refuse(409, errorBody('tasting_not_planned')),
+  notRunning: () => refuse(409, errorBody('tasting_not_running')),
+  wineRevealed: () => refuse(409, errorBody('tasting_wine_revealed')),
+  wineScored: () => refuse(400, errorBody('tasting_wine_scored')),
+  wineLocked: () => refuse(409, errorBody('tasting_wine_locked')),
+  noWines: () => refuse(400, errorBody('tasting_no_wines')),
+  helperNeeded: () => refuse(400, errorBody('tasting_helper_needed')),
+  currencyNeeded: () => refuse(400, errorBody('tasting_currency_needed')),
+  full: () => refuse(409, errorBody('tasting_full')),
+  winesFull: () => refuse(400, errorBody('tasting_wines_full', { max: LIMITS.wines })),
+  tooManyOpen: () => refuse(400, errorBody('tasting_too_many_open', { max: LIMITS.openPerHost })),
+  tooMany: () => refuse(400, errorBody('tasting_too_many_hosted', { max: LIMITS.perHost })),
+  joinClosed: () => refuse(404, errorBody('tasting_join_closed')),
+  guestNameNeeded: () => refuse(400, errorBody('tasting_guest_name_needed')),
+  alreadyIn: () => refuse(409, errorBody('tasting_already_in')),
+  notJoined: () => refuse(409, errorBody('tasting_not_joined')),
+  invitesSpent: () => refuse(429, errorBody('tasting_invites_spent', { max: LIMITS.invitesPerDay })),
+  declinedStays: () => refuse(409, errorBody('tasting_declined_stays')),
+  // The letter as it was asked for, cut to the length a letter can have.
+  noSuchGlass: (letter) => refuse(404, errorBody('tasting_no_such_glass', { letter: typeof letter === 'string' ? letter.slice(0, 3) : '' })),
+  scoreInvalid: (scale) => refuse(400, errorBody('tasting_score_invalid', { scale })),
+  notYourBottle: () => refuse(409, errorBody('tasting_not_your_bottle')),
+  bottleGone: () => refuse(409, errorBody('tasting_bottle_gone')),
+  // The tasting is there, but not as the screen that asked still shows it: a
+  // write that lost a race, a wine or a taster that has left it since.
+  changed: () => refuse(409, errorBody('tasting_changed')),
+};
+
+// A guest's key: shown to their browser once, stored only as its hash.
+const GUEST_KEY_PREFIX = 'ctg_';
+const isGuestKey = (raw) => typeof raw === 'string' && /^ctg_[a-f0-9]{64}$/.test(raw);
+const hashGuestKey = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
+const mintGuestKey = () => GUEST_KEY_PREFIX + crypto.randomBytes(32).toString('hex');
+
+// A wine's pick key: what a taster calls it when they pick it from a
+// semi-blind line-up. Random, so it says nothing about the flight.
+const mintPickKey = () => crypto.randomBytes(16).toString('hex');
+/** The pick key of the wine of this tasting with that id, or null. */
+const pickKeyOf = (tasting, wineId) => {
+  const wine = wineId ? (tasting.wines || []).find((w) => String(w._id) === String(wineId)) : null;
+  return (wine && wine.pick) || null;
+};
+
+const asMember = (userId) => ({ userId: String(userId) });
+/** Who a guest key stands for, or null when it is not shaped like one. */
+const asGuest = (rawKey) => (isGuestKey(rawKey) ? { guestKeyHash: hashGuestKey(rawKey) } : null);
+
+/** The asker's own row among the tasters, or null. A member who declined is no longer in it. */
+function meIn(tasting, who) {
+  if (!tasting || !who) return null;
+  const tasters = tasting.tasters || [];
+  if (who.userId) {
+    return tasters.find((t) => t.user && String(t.user) === who.userId && t.state !== 'declined') || null;
+  }
+  if (who.guestKeyHash) {
+    return tasters.find((t) => !t.user && t.guestKeyHash === who.guestKeyHash) || null;
+  }
+  return null;
+}
+
+/** The Mongo clause that matches the asker's own taster row. */
+function tasterMatch(who) {
+  return who.userId
+    ? { user: new mongoose.Types.ObjectId(who.userId) }
+    : { user: null, guestKeyHash: who.guestKeyHash };
+}
+
+/**
+ * Load a tasting for the one asking. → { tasting (lean), me } | { error }.
+ * Missing, or not theirs: the same not-found.
+ */
+async function loadFor(who, id) {
+  if (!who || !isValidId(String(id))) return REFUSE.notFound();
+  const tasting = await Tasting.findById(String(id)).lean();
+  const me = meIn(tasting, who);
+  if (!tasting || !me) return REFUSE.notFound();
+  return { tasting, me };
+}
+
+/** The same for an action only the host may take. */
+async function loadForHost(userId, id) {
+  const loaded = await loadFor(asMember(userId), id);
+  if (loaded.error) return loaded;
+  if (loaded.me.role !== 'host') return REFUSE.hostOnly();
+  return loaded;
+}
+
+/**
+ * Is this the key of a guest of that tasting? One read by the tasting's id
+ * that brings back nothing but the id: the guest router asks it before it
+ * opens a request budget for the key or loads the tasting (routes/
+ * tastingGuest.js). → true | false
+ */
+async function isGuestOf(who, id) {
+  if (!who || !who.guestKeyHash || !isValidId(id)) return false;
+  const found = await Tasting.exists({ _id: id, tasters: { $elemMatch: { user: null, guestKeyHash: who.guestKeyHash } } });
+  return Boolean(found);
+}
+
+/**
+ * The row of a tasting (a wine, a taster) with the id a request named, or
+ * null. An id is text; a body value of any other kind names nothing.
+ */
+const rowById = (rows, rawId) => (isValidId(rawId)
+  ? (rows || []).find((row) => String(row._id) === rawId.toLowerCase()) || null
+  : null);
+
+const auditDetail = (via, extra = {}) => ({ ...extra, ...(via ? { via } : {}) });
+
+/**
+ * The request an audit row about `me`'s own action is written from. A member's
+ * is the request itself. A guest has no account to answer for, and all that is
+ * kept about one is a name, their entries and the hash of their key: their
+ * rows are written from a stand-in with no address and no browser in it, so
+ * the log holds the action, the tasting and the taster row, and nothing that
+ * outlives the guest.
+ */
+const auditRequestOf = (req, me) => (me && !me.user ? { headers: {} } : req);
+
+// The stages in which a join link lets people in. Once every wine is
+// revealed a newcomer would read every result, so from then on it lets in
+// nobody, like a link the host shut.
+const LINK_STAGES = Object.freeze(['planned', 'running']);
+/** Does this tasting's join link let people in now? */
+const linkAdmits = (tasting) => Boolean(tasting && tasting.joinOpen && tasting.joinCode && LINK_STAGES.includes(tasting.status));
+// A join code, as services/tastingPeopleOps mints one.
+const JOIN_CODE = /^[A-Za-z0-9_-]{22}$/;
+/** The address of a join link, for the host to pass on (the QR code of routes/tastings.js, the MCP tools). */
+const joinUrlOf = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
+/**
+ * The join code in what a person was handed: the code itself, or a join link
+ * (joinUrlOf) on whatever address, with whatever a chat or a mail put after
+ * it. MCP respond_to_tasting reads a pasted link with it.
+ * → the code, or null when the text holds none
+ */
+function joinCodeIn(text) {
+  if (typeof text !== 'string') return null;
+  const given = text.trim();
+  if (JOIN_CODE.test(given)) return given;
+  const inLink = given.match(/\/tastings\/join\/([A-Za-z0-9_-]+)/);
+  return inLink && JOIN_CODE.test(inLink[1]) ? inLink[1] : null;
+}
+
+/**
+ * May this member change the bottles of that cellar: are they its owner or
+ * an editor of it, by the ladder of middleware/bottleAccess? Asked by
+ * services/tastingEntryOps before it changes a bottle, and by the view that
+ * offers "mark as drunk" (services/tastingView).
+ */
+const mayEditBottlesOf = (cellar, userId) => (ROLE_LEVELS[getCellarRole(cellar, userId)] || 0) >= ROLE_LEVELS.editor;
+
+/**
+ * The name each member goes by among the tasters: their display name, else
+ * their username. → Map(user id → name); a deleted account has no entry.
+ */
+async function displayNames(userIds) {
+  const ids = [...new Set((userIds || []).filter(Boolean).map(String))];
+  if (!ids.length) return new Map();
+  const User = require('../models/User');
+  const users = await User.find({ _id: { $in: ids } }).select('username displayName').lean();
+  return new Map(users.map((u) => [String(u._id), u.displayName || u.username || '']));
+}
+
+/**
+ * "Brovia — Barolo Cannubi", from a wine's name and producer; a name that
+ * already carries its producer is said once. The screens' twin is
+ * frontend config/tastings wineLine. MCP results and the journal lines of
+ * saved notes use it.
+ */
+function wineLine(wine) {
+  if (!wine) return '';
+  const name = wine.name || '';
+  const producer = wine.producer || '';
+  const repeated = producer && name.toLowerCase().includes(producer.toLowerCase());
+  return producer && name && !repeated ? `${producer} — ${name}` : name || producer;
+}
+
+/** The glass with this letter, however the letter was typed. */
+const wineByLetter = (tasting, letter) => {
+  const wanted = typeof letter === 'string' ? letter.trim().toUpperCase() : '';
+  return (wanted && (tasting.wines || []).find((w) => w.letter === wanted)) || null;
+};
+
+module.exports = {
+  REFUSE, invalid, refuse,
+  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, pickKeyOf, asMember, asGuest,
+  meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, auditDetail, auditRequestOf,
+  LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
+};

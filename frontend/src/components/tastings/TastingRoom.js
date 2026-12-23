@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { CloudOff } from 'lucide-react';
+import Icon from '../Icon';
+import ActionNotice from '../ActionNotice';
+import ConfirmModal from '../ConfirmModal';
+import TastingTable from './TastingTable';
+import TastingResults from './TastingResults';
+import TastingSetup from './TastingSetup';
+import TastingLobby from './TastingLobby';
+import HostPanel, { KeyCard } from './HostPanel';
+import useTasting from '../../hooks/useTasting';
+import useTastingEntries from '../../hooks/useTastingEntries';
+import useTastingVocabulary from '../../hooks/useTastingVocabulary';
+import { useAuth } from '../../contexts/AuthContext';
+import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
+import { friendlyError, messageForResponse } from '../../utils/friendlyError';
+import { formatDateTime } from '../../utils/appLocale';
+import { modeText, statusText } from '../../config/tastings';
+import '../../pages/tastings/Tastings.css';
+
+/**
+ * One tasting, for one person, at whatever stage it is in: setting up (the
+ * host), waiting or answering an invitation (everyone else), at the table,
+ * and the results. A member's page and a guest's page both render this; the
+ * `session` says which (utils/tastingSession).
+ *
+ * `onGone` is called when the person is no longer in the tasting by their
+ * own doing (declined, left, deleted it); `onSeatGone` when the server says
+ * they have no seat in it any more (removed by the host, the tasting
+ * deleted). `children` is shown above the stage, for what only the page
+ * around it knows (a guest's "move these scores to your account"): a node,
+ * or a function of { flushEntries }, which sends what is still kept on the
+ * phone and resolves when it has an answer.
+ */
+export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, children }) {
+  const { t } = useTranslation();
+  const { apiFetch } = useAuth();
+  const { tasting, error, gone, seatGone, offline, reload, apply, show } = useTasting(session, id);
+  const [tab, setTab] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const latest = useRef(null);
+  latest.current = tasting;
+
+  // Run a request, show the tasting its answer carries, say why when it is
+  // refused. `shownNow` is what the page may show before the answer is in (a
+  // setting just chosen). When the server says no, or is not reached, those
+  // fields go back to what they were, and the whole tasting is asked for.
+  const act = useCallback(async (call, shownNow) => {
+    setNotice('');
+    const held = shownNow && latest.current ? latest.current : null;
+    if (held) show(shownNow, { unconfirmed: true });
+    const putBack = () => {
+      if (!held) return;
+      show(Object.fromEntries(Object.keys(shownNow).map((key) => [key, held[key]])), { unconfirmed: true, at: held.version });
+      reload();
+    };
+    try {
+      const res = await call;
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setNotice(messageForResponse(res, body, null, t));
+        putBack();
+        return null;
+      }
+      if (body && body.tasting) apply(body.tasting);
+      return body || {};
+    } catch (err) {
+      setNotice(friendlyError(err, t));
+      putBack();
+      return null;
+    }
+  }, [apply, show, reload, t]);
+
+  // What the server stored for a glass goes straight into the page.
+  const onSaved = useCallback((letter, entry) => {
+    show((current) => (current.glasses ? { glasses: current.glasses.map((g) => (g.letter === letter ? { ...g, my: entry } : g)) } : {}));
+  }, [show]);
+  const entries = useTastingEntries({ session, tasting, onSaved });
+  const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
+
+  // The results are what everyone came for: when they are in, show them.
+  const status = tasting?.status;
+  useEffect(() => { if (status === 'revealed' || status === 'closed') setTab('results'); }, [status]);
+
+  const seatGoneRef = useRef(onSeatGone);
+  seatGoneRef.current = onSeatGone;
+  useEffect(() => { if (seatGone && seatGoneRef.current) seatGoneRef.current(); }, [seatGone]);
+
+  const back = <Link to={backTo} className="tasting-back">← {backLabel}</Link>;
+  if (gone) {
+    return (
+      <div className="tasting-page">
+        {back}
+        <p className="empty-state">{t('tastings.gone', 'This tasting is not here any more, or you are no longer in it.')}</p>
+      </div>
+    );
+  }
+  if (!tasting) {
+    return (
+      <div className="tasting-page">
+        {back}
+        {error
+          ? <><p className="alert alert-error" role="alert">{error}</p><button type="button" className="btn btn-secondary btn-small" onClick={reload}>{t('common.retry', 'Retry')}</button></>
+          : <p className="loading">{t('common.loading', 'Loading…')}</p>}
+      </div>
+    );
+  }
+
+  const isHost = tasting.me.role === 'host';
+  const joined = tasting.me.state === 'joined';
+  const started = tasting.status !== 'planned';
+  const atTable = started && joined;
+  const running = tasting.status === 'running';
+  // The tabs there are, in order: scoring while the tasting runs, the results, the host's side.
+  const tabs = [
+    ...(running ? [{ key: 'score', label: t('tastings.tab.score', 'Score') }] : []),
+    { key: 'results', label: t('tastings.tab.results', 'Results') },
+    ...(isHost ? [{ key: 'host', label: t('tastings.tab.host', 'Host') }] : []),
+  ];
+  const hasTabs = running || isHost;
+  const wanted = tab || (running ? 'score' : 'results');
+  const shown = tabs.some((one) => one.key === wanted) ? wanted : 'results';
+  const choose = (key) => {
+    if (key !== 'score') entries.flush();
+    setTab(key);
+  };
+  // Left and right move between the tabs, as a tab list is worked from the keyboard.
+  const onTabKey = (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const now = tabs.findIndex((one) => one.key === shown);
+    const next = tabs[(now + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    choose(next.key);
+    const button = document.getElementById(`tasting-tab-${next.key}`);
+    if (button) button.focus();
+  };
+  // With tabs above it the stage is their panel; without them it is plain content.
+  const panel = hasTabs ? { role: 'tabpanel', id: `tasting-panel-${shown}`, 'aria-labelledby': `tasting-tab-${shown}` } : {};
+  const answers = session.guest ? null : {
+    notes: async (save) => { const body = await act(answerTastingNotes(apiFetch, id, save)); await reload(); return body; },
+    bottle: async (letter, drunk) => { const body = await act(answerTastingBottle(apiFetch, id, letter, drunk)); await reload(); return body; },
+  };
+  const leave = async () => {
+    const res = await session.leave(id);
+    if (!res.ok) throw new Error(messageForResponse(res, await res.json().catch(() => null), null, t));
+    // Their scores and notes are deleted: what the phone still kept of them goes too.
+    entries.discard();
+    onGone();
+  };
+
+  return (
+    <div className="tasting-page">
+      {back}
+      <header className="tasting-head">
+        <h1>{tasting.name}</h1>
+        <p className="tasting-head-meta">
+          <span className={`tasting-status tasting-status--${tasting.status}`}>{statusText(t, tasting.status)}</span>
+          <span>{modeText(t, tasting.mode).name}</span>
+          {tasting.date && <span>{formatDateTime(tasting.date)}</span>}
+          {tasting.place && <span>{tasting.place}</span>}
+          {!isHost && tasting.host.name && <span>{t('tastings.hostedBy', { name: tasting.host.name, defaultValue: 'Hosted by {{name}}' })}</span>}
+        </p>
+      </header>
+
+      {offline && (
+        <p className="tasting-banner" role="status">
+          <Icon icon={CloudOff} size="sm" /> {t('tastings.offline', 'No connection. What you enter is kept on this phone and sent when it is back.')}
+        </p>
+      )}
+      {entries.refused.length > 0 && (
+        <p className="alert alert-warning" role="alert">
+          {entries.refused.some((r) => r.why === 'late') && t('tastings.refused', {
+            letters: entries.refused.filter((r) => r.why === 'late').map((r) => r.letter).join(', '),
+            defaultValue: 'Wine {{letters}} was revealed before your score for it arrived, so it was not counted.',
+          })}
+          {entries.refused.some((r) => r.why === 'gone') && t('tastings.refusedGone', {
+            letters: entries.refused.filter((r) => r.why === 'gone').map((r) => r.letter).join(', '),
+            defaultValue: 'Wine {{letters}} was taken out of the tasting, so what you entered for it was not kept.',
+          })}
+          {entries.refused.some((r) => r.why === 'invalid') && t('tastings.refusedInvalid', {
+            letters: entries.refused.filter((r) => r.why === 'invalid').map((r) => r.letter).join(', '),
+            defaultValue: 'What you entered for wine {{letters}} was not accepted. Enter it again.',
+          })}
+          {' '}<button type="button" className="tasting-link-btn" onClick={entries.clearRefused}>{t('common.close', 'Close')}</button>
+        </p>
+      )}
+      {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
+
+      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={onGone} vocabulary={vocabulary} />}
+      {!atTable && !isHost && <TastingLobby tasting={tasting} act={act} onDeclined={onGone} />}
+
+      {atTable && (
+        <>
+          {hasTabs && (
+          <div className="tasting-tabs" role="tablist" onKeyDown={onTabKey}>
+            {tabs.map((one) => (
+              <button
+                key={one.key}
+                type="button"
+                role="tab"
+                id={`tasting-tab-${one.key}`}
+                aria-selected={shown === one.key}
+                aria-controls={`tasting-panel-${one.key}`}
+                tabIndex={shown === one.key ? 0 : -1}
+                className={shown === one.key ? 'on' : ''}
+                onClick={() => choose(one.key)}
+              >
+                {one.label}
+              </button>
+            ))}
+          </div>
+          )}
+
+          <div {...panel}>
+            {shown === 'score' && (
+              <>
+                {!isHost && <KeyCard tasting={tasting} />}
+                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} onShowResults={() => setTab('results')} />
+              </>
+            )}
+            {shown === 'results' && <TastingResults tasting={tasting} answers={answers} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} />}
+          </div>
+        </>
+      )}
+
+      {tasting.can.leave && tasting.me.state === 'joined' && (
+        <p className="tasting-leave">
+          <button type="button" className="tasting-link-btn" onClick={() => setLeaving(true)}>{t('tastings.leave', 'Leave this tasting')}</button>
+        </p>
+      )}
+      {leaving && (
+        <ConfirmModal
+          title={t('tastings.leave', 'Leave this tasting')}
+          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and your scores and notes in it are deleted.')}
+          confirmLabel={t('tastings.leaveYes', 'Leave')}
+          onConfirm={leave}
+          onCancel={() => setLeaving(false)}
+        />
+      )}
+      <ActionNotice message={notice} onDismiss={() => setNotice('')} />
+    </div>
+  );
+}
+
+TastingRoom.propTypes = {
+  session: PropTypes.object.isRequired,
+  id: PropTypes.string.isRequired,
+  backTo: PropTypes.string.isRequired,
+  backLabel: PropTypes.string.isRequired,
+  onGone: PropTypes.func.isRequired,
+  onSeatGone: PropTypes.func,
+  children: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
+};

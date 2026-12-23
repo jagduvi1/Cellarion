@@ -1,0 +1,1325 @@
+/* Tastings: the overview (pages/tastings/Tastings, inside the app Layout) and
+   one tasting (components/tastings/TastingRoom and its parts; the join page
+   and the guest page use it too). A tasting is outside the Layout: at the
+   table it is the whole screen of a phone held in one hand. */
+
+.tastings-page,
+.tasting-page {
+  max-width: var(--page-width-narrow);
+  margin: 0 auto;
+}
+
+/* Outside the Layout nothing else spaces the page, or keeps it clear of a
+   phone's status bar in a home-screen install. */
+.tasting-page {
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(3rem + env(safe-area-inset-bottom, 0px));
+}
+
+.tasting-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Overview ─────────────────────────────────────────────────────────── */
+
+.tastings-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin: 0 0 1.5rem;
+}
+
+.tastings-new label {
+  flex: 1 1 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font: var(--text-ui);
+}
+
+.tastings-group h2 {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+  margin: 1.5rem 0 0.25rem;
+}
+
+.tastings-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.tastings-index li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tastings-index-link {
+  flex: 1 1 14rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.75rem;
+  align-items: center;
+  padding: 0.85rem 0.25rem;
+  color: var(--color-text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.tastings-index-link:hover,
+.tastings-index-link:focus-visible {
+  background: var(--color-surface-hover);
+}
+
+.tastings-index-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tastings-index-meta {
+  grid-column: 1;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.tastings-index-link .tasting-status {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.tastings-index-answer {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0 0.25rem 0.75rem;
+}
+
+/* ── One tasting: head ────────────────────────────────────────────────── */
+
+.tasting-back {
+  display: inline-block;
+  font: var(--text-ui);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  margin-bottom: 0.75rem;
+}
+
+.tasting-head h1,
+.tasting-join-page h1 {
+  font: var(--text-h1);
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.tasting-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  margin: 0 0 1rem;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-status {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  font: var(--text-badge);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border: 1px solid var(--status-neutral-border);
+  white-space: nowrap;
+}
+
+.tasting-status--running {
+  background: var(--status-active-bg);
+  color: var(--status-active-text);
+  border-color: var(--status-active-border);
+}
+
+.tasting-status--revealed {
+  background: var(--status-done-bg);
+  color: var(--status-done-text);
+  border-color: var(--status-done-border);
+}
+
+.tasting-banner {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  font: var(--text-meta);
+  color: var(--color-text);
+}
+
+.tasting-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+
+.tasting-card h2,
+.tasting-key h3 {
+  font: var(--text-title);
+  margin: 0 0 0.75rem;
+}
+
+.tasting-card > p {
+  margin: 0 0 0.5rem;
+}
+
+.tasting-wide-btn {
+  width: 100%;
+  min-height: 3rem;
+}
+
+.tasting-link-btn {
+  background: none;
+  border: 0;
+  padding: 0.5rem 0;
+  font: var(--text-ui);
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tasting-danger-link {
+  color: var(--color-danger);
+  margin-top: 0.75rem;
+}
+
+.tasting-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.tasting-icon-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.tasting-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tasting-tag {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-full);
+  font: var(--text-badge);
+  background: var(--color-accent-light);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.tasting-tag--quiet {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+}
+
+.tasting-leave {
+  margin: 2rem 0 0;
+  text-align: center;
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────── */
+
+.tasting-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin: 0 0 1rem;
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-md);
+}
+
+.tasting-tabs button {
+  flex: 1;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: var(--text-ui);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.tasting-tabs button.on {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── At the table ─────────────────────────────────────────────────────── */
+
+.tasting-table {
+  touch-action: pan-y;
+}
+
+.tasting-glass-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tasting-glass-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.tasting-glass-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.tasting-glass-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.tasting-glass-letter {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 2.25rem; /* type-scale: exception: the glass a taster is on is read at arm's length */
+  line-height: 1.15;
+}
+
+.tasting-glass-place {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-glass-wine {
+  margin: 0.5rem 0 1rem;
+  text-align: center;
+  font: var(--text-title);
+  overflow-wrap: anywhere;
+}
+
+.tasting-glass-wine--hidden {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-glass-entry,
+.tasting-glass-locked {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+}
+
+.tasting-glass-locked {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+  text-align: center;
+}
+
+.tasting-glass-locked-line {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-glass-figures {
+  display: flex;
+  gap: 2.5rem;
+  margin: 0;
+}
+
+.tasting-glass-figures dt {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.tasting-glass-figures dd {
+  margin: 0;
+  font: var(--text-h1);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-glass-mynote {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tasting-scale-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font: var(--text-ui);
+}
+
+.tasting-scale-pick select {
+  flex: 1;
+}
+
+/* The score: big enough to read back across the table, with targets a thumb
+   hits without looking. */
+.tasting-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.tasting-score-nudge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.tasting-score-nudge:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tasting-score-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 7rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  cursor: text;
+}
+
+.tasting-score-number {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 3.25rem; /* type-scale: exception: the score is the one number on the screen, read back across a table */
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-score--empty .tasting-score-number {
+  color: var(--color-input-placeholder);
+}
+
+.tasting-score-suffix {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-score-field {
+  width: 7rem;
+  min-height: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-score-slider {
+  width: 100%;
+  height: 2.5rem;
+  margin: 0.5rem 0 0;
+  accent-color: var(--color-primary);
+}
+
+/* An untouched slider is not a score: its thumb is drawn faint until used. */
+.tasting-score--empty .tasting-score-slider {
+  opacity: 0.45;
+}
+
+.tasting-score-ends {
+  display: flex;
+  justify-content: space-between;
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.tasting-note {
+  display: block;
+  margin: 0.75rem 0 0;
+}
+
+.tasting-note textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.tasting-glass-entry .tasting-note-shown {
+  margin: 0.35rem 0 0;
+}
+
+.tasting-save-state {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-height: 1.4em;
+  margin: 0.5rem 0 0;
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.tasting-save-state--saved {
+  color: var(--color-success);
+}
+
+.tasting-save-state--waiting {
+  color: var(--status-waiting-text);
+}
+
+.tasting-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+}
+
+.tasting-dot {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: var(--text-ui);
+  cursor: pointer;
+}
+
+.tasting-dot--scored {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.tasting-dot--revealed {
+  background: var(--status-done-bg);
+  border-color: var(--status-done-border);
+  color: var(--status-done-text);
+}
+
+.tasting-dot--current {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+/* ── Results ──────────────────────────────────────────────────────────── */
+
+.tasting-ask {
+  background: var(--color-accent-light);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+
+.tasting-ask--quiet {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border);
+}
+
+.tasting-ask-title {
+  margin: 0 0 0.35rem;
+  font: var(--text-title);
+  overflow-wrap: anywhere;
+}
+
+.tasting-ask-text {
+  margin: 0 0 0.75rem;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.tasting-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tasting-ask-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-ask-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.tasting-ask-wine {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tasting-ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-ranked {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.tasting-ranked--first {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-card);
+}
+
+.tasting-ranked-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tasting-ranked-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-hover);
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-ranked--first .tasting-ranked-rank {
+  background: var(--color-accent);
+  color: var(--color-text);
+}
+
+/* The dark theme's text is light, which the accent does not carry. */
+[data-theme="dark"] .tasting-ranked--first .tasting-ranked-rank {
+  color: var(--color-text-inverse);
+}
+
+.tasting-ranked-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  align-items: baseline;
+}
+
+.tasting-ranked-letter {
+  font: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+.tasting-ranked-wine {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tasting-ranked-wine a {
+  color: inherit;
+}
+
+.tasting-ranked-average {
+  flex: none;
+  font: var(--text-h2);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every taster's score as a dot on one line, the group's range behind them
+   and its average as a tick: how much a table agreed, at a glance. */
+.tasting-spread {
+  position: relative;
+  height: 1.25rem;
+  margin: 0.6rem 0.4rem 0.35rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tasting-spread-range {
+  position: absolute;
+  bottom: 0.3rem;
+  height: 0.4rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+}
+
+.tasting-spread-dot {
+  position: absolute;
+  bottom: 0.2rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-left: -0.3rem;
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.tasting-spread-dot--mine {
+  background: var(--color-primary);
+  opacity: 1;
+  outline: 2px solid var(--color-surface);
+}
+
+.tasting-spread-mean {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 1rem;
+  margin-left: -1px;
+  background: var(--color-text);
+}
+
+.tasting-ranked-mine {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-ranked-all {
+  margin: 0.5rem 0 0;
+  font: var(--text-meta);
+}
+
+.tasting-ranked-all summary {
+  cursor: pointer;
+  color: var(--color-primary);
+}
+
+.tasting-ranked-all ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.tasting-ranked-all li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.75rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.tasting-ranked-who {
+  overflow-wrap: anywhere;
+}
+
+.tasting-ranked-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tasting-ranked-note {
+  grid-column: 1 / -1;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tasting-hidden-left {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ── Host: reveal, key, flight, people ────────────────────────────────── */
+
+.tasting-progress,
+.tasting-key-rows,
+.tasting-flight-rows,
+.tasting-people-list,
+.tasting-lineup,
+.tasting-invite-found {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.tasting-progress li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.75rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.tasting-progress-letter {
+  font-weight: 600;
+  min-width: 1.75rem;
+}
+
+.tasting-progress-count {
+  font: var(--text-ui);
+}
+
+.tasting-progress-waiting {
+  flex-basis: 100%;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.tasting-reveal-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.tasting-confirm-line {
+  display: block;
+  margin-top: 0.4rem;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.tasting-key {
+  background: var(--color-info-bg);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+
+.tasting-key-rows li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+
+.tasting-key-rows strong {
+  min-width: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-key-arrow {
+  color: var(--color-text-muted);
+}
+
+/* On a phone the name takes the first line and the controls the second. */
+.tasting-flight-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.tasting-flight-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.tasting-flight-bag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-hover);
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-flight-wine {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tasting-flight-flight select {
+  width: auto;
+  padding-block: 0.3rem;
+}
+
+.tasting-flight-add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tasting-switch {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0.5rem 0;
+  font: var(--text-ui);
+  cursor: pointer;
+}
+
+.tasting-switch input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  accent-color: var(--color-primary);
+}
+
+.tasting-join-url {
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+.tasting-join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tasting-join-qr {
+  display: block;
+  width: min(100%, 16rem);
+  height: auto;
+  margin: 0.75rem auto 0;
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+}
+
+.tasting-invite {
+  margin: 1rem 0;
+}
+
+.tasting-invite label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font: var(--text-ui);
+}
+
+.tasting-invite-found {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-top: 0.35rem;
+}
+
+.tasting-invite-found button {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tasting-invite-found button:hover {
+  background: var(--color-surface-hover);
+}
+
+.tasting-invite-username {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.tasting-person-name {
+  flex: 1;
+  min-width: 6rem;
+  overflow-wrap: anywhere;
+}
+
+.tasting-person--declined .tasting-person-name {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+/* ── Setup ────────────────────────────────────────────────────────────── */
+
+.tasting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+  font: var(--text-ui);
+}
+
+.tasting-modes,
+.tasting-choice {
+  border: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  min-width: 0;
+}
+
+.tasting-modes legend,
+.tasting-choice legend {
+  padding: 0;
+  margin: 0 0 0.4rem;
+  font: var(--text-ui);
+}
+
+.tasting-mode {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.6rem;
+  align-items: baseline;
+  padding: 0.6rem 0.75rem;
+  margin: 0 0 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.tasting-mode--on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.tasting-mode input {
+  accent-color: var(--color-primary);
+}
+
+.tasting-mode-name {
+  font-weight: 600;
+}
+
+.tasting-mode-hint {
+  grid-column: 2;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.tasting-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tasting-chip {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--text-ui);
+  cursor: pointer;
+}
+
+.tasting-chip--on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.tasting-start {
+  text-align: center;
+}
+
+.tasting-theme {
+  font: var(--text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tasting-lineup li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+  overflow-wrap: anywhere;
+}
+
+/* ── Guessing ─────────────────────────────────────────────────────────── */
+
+.tasting-guess,
+.tasting-guess-setup {
+  border: 0;
+  border-top: 1px solid var(--color-border-light);
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  min-width: 0;
+}
+
+.tasting-guess legend,
+.tasting-guess-setup legend {
+  padding: 0 0.5rem 0 0;
+  font: var(--text-ui);
+}
+
+.tasting-facts .tasting-field {
+  margin-bottom: 0.6rem;
+}
+
+/* A line that belongs to the field above it. */
+.tasting-facts .tasting-field-note {
+  margin: -0.3rem 0 0.6rem;
+}
+
+.tasting-pick {
+  position: relative;
+}
+
+.tasting-pick .input {
+  width: 100%;
+}
+
+.tasting-pick-found {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 100%;
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0.25rem 0;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.tasting-pick-found li {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
+  color: var(--color-text);
+  font: var(--text-body);
+  cursor: pointer;
+}
+
+/* `.on` is the suggestion the arrow keys are on. */
+.tasting-pick-found li:hover,
+.tasting-pick-found li.on {
+  background: var(--color-surface-hover);
+}
+
+.tasting-pick-found li.on {
+  box-shadow: inset 3px 0 0 var(--color-border-focus);
+}
+
+.tasting-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-chosen li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0 0.1rem 0 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+  color: var(--color-text);
+  font: var(--text-ui);
+}
+
+/* Large enough to hit with a thumb at a table. */
+.tasting-chosen button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.tasting-guess-setup ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-guess-setup li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+
+.tasting-points {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-points input {
+  width: 4rem;
+  text-align: right;
+}
+
+.tasting-currency {
+  width: 6rem;
+  text-transform: uppercase;
+}
+
+/* A wine's answer, under its row in the flight. */
+.tasting-answer {
+  flex-basis: 100%;
+  font: var(--text-meta);
+}
+
+.tasting-answer summary {
+  cursor: pointer;
+  color: var(--color-primary);
+}
+
+.tasting-answer-missing {
+  margin-left: 0.6rem;
+  color: var(--status-waiting-text);
+}
+
+.tasting-answer .tasting-facts {
+  margin-top: 0.6rem;
+}
+
+.tasting-leaderboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: place;
+}
+
+.tasting-leaderboard li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+  counter-increment: place;
+  overflow-wrap: anywhere;
+}
+
+.tasting-leaderboard li::before {
+  content: counter(place);
+  min-width: 1.5rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-leaderboard li > :first-child {
+  flex: 1;
+}
+
+.tasting-leaderboard li.me {
+  font-weight: 600;
+}
+
+.tasting-ranked-answer {
+  margin: 0.35rem 0 0;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.tasting-ranked-guess {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Join page ────────────────────────────────────────────────────────── */
+
+.tasting-join-brand {
+  margin: 0 0 1.5rem;
+  font: var(--text-h2);
+  color: var(--color-primary);
+}
+
+.tasting-join-signin {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  text-align: center;
+}

@@ -33,3 +33,13 @@ test('a translation only uses values the server sends with that code', () => {
     expect({ key, missing }).toEqual({ key, missing: [] });
   }
 });
+
+test('every tasting refusal has an English sentence to translate, naming the values the server sends', () => {
+  const tastingCodes = Object.keys(ERROR_CODES).filter((code) => code.startsWith('tasting_'));
+  expect(tastingCodes.length).toBeGreaterThan(0);
+  expect(tastingCodes.filter((code) => typeof en.errors.codes[code] !== 'string')).toEqual([]);
+  for (const code of tastingCodes) {
+    expect({ code, values: [...placeholders(en.errors.codes[code])].sort() })
+      .toEqual({ code, values: [...placeholders(ERROR_CODES[code])].sort() });
+  }
+});
