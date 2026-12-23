@@ -53,11 +53,11 @@ const reasonOf = (bottle) => {
 const cursorOf = (bottle) => `${bottle.consumedAt || ''}|${bottle._id}`;
 const AFTER_IDS = 10;
 
-// The sort select's labels: the cellar page's, with newest and oldest meaning
-// the day a bottle left, and the history's own two for the rating.
+// The sort select's labels: the cellar page's, and the history's own for the
+// date (the day a bottle left, not the day it came in) and for the rating.
 const HISTORY_SORT_LABELS = {
-  '-consumedAt': 'cellarDetail.sortNewest',
-  consumedAt: 'cellarDetail.sortOldest',
+  '-consumedAt': 'history.sortDateNew',
+  consumedAt: 'history.sortDateOld',
   '-rating': 'history.sortRatingHigh',
   rating: 'history.sortRatingLow',
   name: 'cellarDetail.sortNameAZ',

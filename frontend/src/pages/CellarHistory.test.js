@@ -150,7 +150,8 @@ test('the cellar page\'s orders: a new order asks again from the top, and a sect
     '-consumedAt', 'consumedAt', '-rating', 'rating', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage',
     'price', '-price', '-quantity', 'quantity', 'maturity',
   ]);
-  expect(within(select).getAllByRole('option')[0]).toHaveTextContent('cellarDetail.sortNewest');
+  // The two date orders say which date they mean.
+  expect(within(select).getAllByRole('option').slice(0, 2).map((o) => o.textContent)).toEqual(['history.sortDateNew', 'history.sortDateOld']);
   // The default order is not sent: the request is the one it always was.
   expect(historyCalls()[0].get('sort')).toBeNull();
 

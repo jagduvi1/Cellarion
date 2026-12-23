@@ -2153,6 +2153,8 @@
     "vintageLabel": "Vintage:",
     "paidLabel": "Paid:",
     "atConsumption": "at consumption",
+    "sortDateNew": "Date drunk (New→Old)",
+    "sortDateOld": "Date drunk (Old→New)",
     "sortRatingHigh": "Rating (High→Low)",
     "sortRatingLow": "Rating (Low→High)",
     "rateThisBottle": "Rate this bottle",
