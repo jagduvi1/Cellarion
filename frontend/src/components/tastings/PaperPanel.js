@@ -70,11 +70,11 @@ function PaperPlace({ taster, letter, entries, label, noteId }) {
 PaperPlace.propTypes = { ...PaperScore.propTypes, noteId: PropTypes.string.isRequired };
 
 /**
- * People without a phone, for the host of a running tasting: add them by
- * name, then type in the scores off their sheets, or the places where the
- * wines are ranked, a row for each and a column for each glass, until the wine
- * is revealed. A name opens the rest of that sheet, the guesses and the notes
- * (PaperSheet).
+ * People without a phone, for the host: add them by name, before the start or
+ * while the tasting runs. Once there are glasses, type in the scores off their
+ * sheets, or the places where the wines are ranked, a row for each and a
+ * column for each glass, until the wine is revealed. A name opens the rest of
+ * that sheet, the guesses and the notes (PaperSheet).
  *
  * `entries` is theirs, from hooks/usePaperEntries.
  */

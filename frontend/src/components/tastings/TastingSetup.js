@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
 import FlightEditor from './FlightEditor';
+import PaperPanel from './PaperPanel';
 import PeoplePanel from './PeoplePanel';
 import PriceSetting, { CurrencyField } from './PriceSetting';
 import SaveState from './SaveState';
@@ -32,8 +33,8 @@ const fromLocalInput = (value) => {
 };
 
 /** A text field that is saved when the host leaves it (hooks/useSavedField). One that is `required` is never saved empty. */
-function SavedField({ tasting, name, label, stored, maxLength, onSave, multiline = false, required = false, placeholder }) {
-  const field = useSavedField({ tastingId: tasting.id, name, stored: stored || '', save: onSave });
+function SavedField({ name, label, stored, maxLength, onSave, multiline = false, required = false, placeholder }) {
+  const field = useSavedField({ name, stored: stored || '', save: onSave });
   const leave = () => {
     const text = field.text.trim();
     field.leave(required && !text ? undefined : text);
@@ -53,7 +54,7 @@ function SavedField({ tasting, name, label, stored, maxLength, onSave, multiline
   );
 }
 SavedField.propTypes = {
-  tasting: PropTypes.object.isRequired, name: PropTypes.string.isRequired, label: PropTypes.string.isRequired, stored: PropTypes.string,
+  name: PropTypes.string.isRequired, label: PropTypes.string.isRequired, stored: PropTypes.string,
   maxLength: PropTypes.number, onSave: PropTypes.func.isRequired, multiline: PropTypes.bool, required: PropTypes.bool, placeholder: PropTypes.string,
 };
 
@@ -66,7 +67,7 @@ SavedField.propTypes = {
  */
 function SavedDate({ tasting, label, onSave }) {
   const field = useSavedField({
-    tastingId: tasting.id, name: 'date', stored: toLocalInput(tasting.date), save: (text, again) => onSave(fromLocalInput(text), again),
+    name: 'date', stored: toLocalInput(tasting.date), save: (text, again) => onSave(fromLocalInput(text), again),
   });
   const saveShown = useRef(() => {});
   saveShown.current = () => field.save(field.text);
@@ -185,8 +186,12 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.fu
  * judged, what the tasters know, who brings (and bags) the bottles, what is
  * guessed, whether the prices are told, and how the reveal goes. A choice that
  * another one rules out is not shown.
+ *
+ * Who has no phone is added here too, by name, so their sheets are printed and
+ * on the table before the start. `paper` is what is typed in off those sheets
+ * (hooks/usePaperEntries): nothing yet, there is no glass before the start.
  */
-export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
+export default function TastingSetup({ tasting, act, onDeleted, vocabulary, paper }) {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
   const [starting, setStarting] = useState(false);
@@ -225,11 +230,10 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
     <div className="tasting-setup">
       <div className="tasting-card">
         <h2>{t('tastings.setup.details', 'The evening')}</h2>
-        <SavedField tasting={tasting} name="name" label={t('tastings.setup.name', 'Name')} stored={tasting.name} maxLength={LIMITS.name} required onSave={(name, again) => saveText({ name }, again)} />
+        <SavedField name="name" label={t('tastings.setup.name', 'Name')} stored={tasting.name} maxLength={LIMITS.name} required onSave={(name, again) => saveText({ name }, again)} />
         <SavedDate tasting={tasting} label={t('tastings.setup.when', 'When')} onSave={(date, again) => saveText({ date }, again)} />
-        <SavedField tasting={tasting} name="place" label={t('tastings.setup.place', 'Where')} stored={tasting.place} maxLength={LIMITS.place} onSave={(place, again) => saveText({ place }, again)} />
+        <SavedField name="place" label={t('tastings.setup.place', 'Where')} stored={tasting.place} maxLength={LIMITS.place} onSave={(place, again) => saveText({ place }, again)} />
         <SavedField
-          tasting={tasting}
           name="theme"
           label={t('tastings.setup.theme', 'Theme')}
           stored={tasting.theme}
@@ -326,6 +330,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
         <h2>{t('tastings.people.title', 'People')}</h2>
         <PeoplePanel tasting={tasting} act={act} />
       </div>
+      <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />
 
       <div className="tasting-card tasting-start">
         <button type="button" className="btn btn-primary tasting-wide-btn" disabled={Boolean(blocked)} onClick={() => setStarting(true)}>
@@ -359,4 +364,5 @@ TastingSetup.propTypes = {
   act: PropTypes.func.isRequired,
   onDeleted: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
+  paper: PropTypes.object,
 };

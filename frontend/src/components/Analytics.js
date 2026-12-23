@@ -45,9 +45,11 @@ const EXCLUDED_PREFIXES = [
   '/tastings',
 ];
 
-const TASTINGS = /^\/tastings(\/|$)/;
+// The page an address opens, as the router reads it: the case of a letter and
+// how it is escaped make no difference to it.
+const pageOf = (address) => decodeURIComponent(new URL(address, window.location.origin).pathname).toLowerCase();
 const inTastings = (address) => {
-  try { return TASTINGS.test(new URL(address, window.location.origin).pathname); } catch { return true; }
+  try { return /^\/tastings(\/|$)/.test(pageOf(address)); } catch { return true; }
 };
 
 /**
@@ -88,8 +90,12 @@ export default function Analytics() {
     return null;
   }
 
-  const path = window.location.pathname;
-  if (EXCLUDED_PREFIXES.some(prefix => path.startsWith(prefix))) return null;
+  try {
+    const path = pageOf(window.location.href);
+    if (EXCLUDED_PREFIXES.some(prefix => path.startsWith(prefix))) return null;
+  } catch {
+    return null;
+  }
 
   window[ASKS] = withoutTastings;
   return (

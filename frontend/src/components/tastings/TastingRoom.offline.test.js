@@ -37,7 +37,7 @@ const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTim
 const openPage = async (onGone = vi.fn()) => {
   page = render(
     <MemoryRouter>
-      <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} />
+      <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} />
     </MemoryRouter>,
   );
   await tick(0);
@@ -234,8 +234,9 @@ describe('setting a tasting up without a connection', () => {
     expect(field('Where').value).toBe('At home');
     expect(screen.getByRole('alert').textContent).toContain('place too long');
     refuse = null;
-    await enter(field('Name'), '  ');
-    expect(field('Name').value).toBe('Friday flight');
+    const [name] = screen.getAllByLabelText('Name'); // the evening's: people on paper are added by theirs, further down
+    await enter(name, '  ');
+    expect(name.value).toBe('Friday flight');
     expect(sent).toEqual([]);
   });
 });

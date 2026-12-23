@@ -1,6 +1,8 @@
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from './AuthContext';
 import { setOfflineModePreference } from '../utils/offlineMode';
+import { announceSignOut } from '../utils/signedOut';
+import { GUEST, keepUnsent, readUnsent } from '../utils/tastingStore';
 
 // Offline start: a refresh that gets NO answer is not a dead session.
 // `t` answers the inline English, as a failed sign-in words its message with it.
@@ -135,30 +137,63 @@ describe('AuthProvider offline start', () => {
 });
 
 describe('what was entered in a tasting and never got through', () => {
-  const signedIn = async (routes) => {
-    localStorage.setItem('cellarion.tasting.drafts.t1.paper', JSON.stringify({ 'olga/C': { note: 'her words', at: 1 } }));
-    stubFetch(routes);
-    renderAuth();
-    expect(await screen.findByText('user:anna')).toBeInTheDocument();
-  };
+  const HERS = { 'olga/C': { note: 'her words', at: 1 } };
+  const kept = (by = 'u1') => readUnsent(by, 't1', 'paper');
   const routes = {
     '/api/auth/refresh': () => Promise.resolve(json(200, { token: 'T1' })),
     '/api/auth/me': () => Promise.resolve(json(200, { user: SERVER_USER })),
     '/api/auth/logout': () => Promise.resolve(json(200, {})),
   };
+  const signedIn = async () => {
+    for (const by of ['u1', GUEST]) keepUnsent(by, 't1', 'paper', 'olga/C', HERS['olga/C']);
+    const fetched = stubFetch(routes);
+    renderAuth();
+    expect(await screen.findByText('user:anna')).toBeInTheDocument();
+    return fetched;
+  };
 
-  it('is gone from the device once the person signs out', async () => {
-    await signedIn(routes);
-    await act(async () => { await ctx.logout(); });
+  it('is gone from the device the moment the person signs out, and what a guest entered is not theirs to take along', async () => {
+    await signedIn();
+    let done;
+    act(() => { done = ctx.logout(); });
+    // Not once the server has answered: the tab may be closed before that. The page is theirs until it has.
+    expect(kept()).toEqual({});
+    expect(screen.getByText('user:anna')).toBeInTheDocument();
+    await act(async () => { await done; });
     expect(await screen.findByText('no user')).toBeInTheDocument();
-    expect(localStorage.getItem('cellarion.tasting.drafts.t1.paper')).toBeNull();
+    expect(kept()).toEqual({});
+    expect(kept(GUEST)).toEqual(HERS);
   });
 
   it('stays when the session only ran out: the same person signs in again, and it is sent', async () => {
-    await signedIn(routes);
+    await signedIn();
     await act(async () => { await ctx.logout({ keepQueue: true, sessionExpired: true }); });
     expect(await screen.findByText('no user')).toBeInTheDocument();
-    expect(localStorage.getItem('cellarion.tasting.drafts.t1.paper')).not.toBeNull();
+    expect(kept()).toEqual(HERS);
+  });
+
+  it('a tab that is still open when another one signs out is signed out with it, so it keeps nothing new for that account', async () => {
+    const fetched = await signedIn();
+    sessionStorage.setItem('chat', 'about my cellar');
+    fetched.mockClear();
+    await act(async () => { announceSignOut(); });
+    expect(await screen.findByText('no user')).toBeInTheDocument();
+    expect(ctx.token).toBeNull();
+    expect(sessionStorage.getItem('chat')).toBeNull();
+    // The other tab has told the server: said again, it would end the session of whoever signed in since.
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('is swept at the start once nobody has come back for it: another account\'s sooner than one\'s own', async () => {
+    const month = 31 * 24 * 60 * 60 * 1000;
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start - month);
+    for (const by of ['u1', 'u2']) keepUnsent(by, 't1', 'paper', 'olga/C', HERS['olga/C']);
+    clock.mockRestore();
+    stubFetch(routes);
+    renderAuth();
+    expect(await screen.findByText('user:anna')).toBeInTheDocument();
+    expect([kept('u1'), kept('u2')]).toEqual([HERS, {}]);
   });
 });
 

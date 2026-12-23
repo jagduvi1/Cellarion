@@ -19,7 +19,8 @@ vi.mock('../WinePicker', () => ({
 }));
 
 const { default: TastingRoom } = await import('./TastingRoom');
-const { countUnsent, readDrafts, writeDrafts } = await import('../../utils/tastingStore');
+const { GUEST, countUnsent, forgetAccountsUnsent, forgetUnsent, keepUnsent, readUnsent } = await import('../../utils/tastingStore');
+const { announceSignOut } = await import('../../utils/signedOut');
 
 let view;
 let session;
@@ -59,6 +60,7 @@ beforeEach(() => {
   onSeatGone = vi.fn();
   auth = { user: { id: 'u1' }, apiFetch: vi.fn(async () => answer({})) };
   session = {
+    by: 'u1',
     guest: false,
     load: vi.fn(async () => answer({ tasting: view })),
     saveEntry: vi.fn(async (id, letter, fields) => answer({ entry: { letter, ...fields, scale: '100' }, version: view.version })),
@@ -336,6 +338,69 @@ describe('the host', () => {
     await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/reveal', expect.objectContaining({ method: 'POST', body: JSON.stringify({ all: true }) })));
   });
 
+  describe('is told who is not done as the server has it when they ask, not as it was at the last poll', () => {
+    const done = (letter, who) => { view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.letter === letter ? { ...g, scoredBy: who } : g)) }; };
+    const press = async (name, role = 'button') => { fireEvent.click(screen.getByRole(role, { name })); };
+    beforeEach(() => {
+      vi.useFakeTimers();
+      view = hostView();
+      session.load = vi.fn(serve);
+      session.saveEntry = vi.fn(async (id, letter, fields) => {
+        done(letter, [...view.glasses.find((g) => g.letter === letter).scoredBy, 't-host']);
+        return answer({ entry: { letter, note: '', guess: null, ...fields, scale: '100' }, version: view.version });
+      });
+    });
+
+    test('opening the host\'s side sends the host\'s own score and then looks', async () => {
+      renderRoom();
+      await tick(0);
+      await press('Higher');
+      await press('Host', 'tab');
+      await tick(0);
+      expect(session.saveEntry).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Waiting for Me, Ben')).toBeTruthy();
+    });
+
+    test.each([['Reveal all wines', 'Reveal'], ['Close the tasting', 'Close it']])('the question of "%s" is there at once, and its list follows by itself', async (asked, yes) => {
+      renderRoom();
+      await tick(0);
+      await press('Host', 'tab');
+      await tick(0);
+      // Two are done since, and the next poll is seconds away.
+      done('C', ['t-host', 't-ben']);
+      await press(asked);
+      expect(screen.getByText('C: not scored yet by Hanna, Me, Ben')).toBeTruthy();
+      await tick(0);
+      expect(screen.getByText('C: not scored yet by Me')).toBeTruthy();
+      expect(screen.getByRole('button', { name: yes }).disabled).toBe(false);
+    });
+
+    test('without a connection the question stands and can be answered', async () => {
+      auth.apiFetch = vi.fn(async () => answer({ tasting: { ...view, version: 99 } }));
+      renderRoom();
+      await tick(0);
+      await press('Host', 'tab');
+      await tick(0);
+      session.load.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+      await press('Reveal all wines');
+      await tick(0);
+      expect(screen.getByText('C: not scored yet by Hanna, Me, Ben')).toBeTruthy();
+      await press('Reveal');
+      await tick(0);
+      expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/reveal', expect.objectContaining({ method: 'POST' }));
+    });
+
+    test('a closed tasting is not asked about any more', async () => {
+      view = hostView({ status: 'closed', can: { ...hostView().can, reveal: false, close: false } });
+      renderRoom();
+      await tick(0);
+      session.load.mockClear();
+      await press('Host', 'tab');
+      await tick(0);
+      expect(session.load).not.toHaveBeenCalled();
+    });
+  });
+
   test('the host who holds the key sees which letter goes on which bottle', async () => {
     view = hostView();
     renderRoom();
@@ -563,14 +628,23 @@ describe('a session that ran out, and a seat that is gone', () => {
   });
 
   test('nothing entered and not sent stays on the phone once the seat is gone, also what an earlier visit left', async () => {
-    writeDrafts('tasting1', 't-me', { C: { note: 'mine', at: 1 } });
-    writeDrafts('tasting1', 'paper', { 'olga/C': { note: 'hers', at: 2 } });
-    writeDrafts('tasting2', 't-me', { A: { score: 80, at: 3 } });
+    keepUnsent('u1', 'tasting1', 't-me', 'C', { note: 'mine', at: 1 });
+    keepUnsent('u1', 'tasting1', 'paper', 'olga/C', { note: 'hers', at: 2 });
+    keepUnsent('u1', 'tasting1', 'forms', 'setting.name', 'Barolo night');
+    keepUnsent('u1', 'tasting2', 't-me', 'A', { score: 80, at: 3 });
     session.load = vi.fn(async () => answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
     renderRoom();
     await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
     expect(countUnsent()).toBe(1);
-    expect(readDrafts('tasting2', 't-me')).toEqual({ A: { score: 80, at: 3 } });
+    expect(readUnsent('u1', 'tasting2', 't-me')).toEqual({ A: { score: 80, at: 3 } });
+  });
+
+  test('an account that has no seat here clears nothing another one left: its session ran out, and its seat is still there', async () => {
+    keepUnsent('u-host', 'tasting1', 'paper', 'olga/C', { note: 'her words', at: 1 });
+    session.load = vi.fn(async () => answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
+    renderRoom();
+    await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
+    expect(readUnsent('u-host', 'tasting1', 'paper')).toEqual({ 'olga/C': { note: 'her words', at: 1 } });
   });
 
   test('a seat taken away while a note waits for a connection takes the note along, and it does not come back', async () => {
@@ -591,21 +665,77 @@ describe('a session that ran out, and a seat that is gone', () => {
     expect(countUnsent()).toBe(0);
   });
 
-  test('while the seat is moving to an account, what was not sent stays for the account\'s own page', async () => {
-    writeDrafts('tasting1', 't-me', { C: { note: 'mine', at: 1 } });
+  test('the page around it is told of the seat before what was entered from it goes, so it can hand that on', async () => {
+    session.by = GUEST;
     session.guest = true;
     session.load = vi.fn(async () => answer({ error: 'Not a guest here' }, 401));
-    renderRoom({ moving: true });
+    keepUnsent(GUEST, 'tasting1', 't-me', 'C', { note: 'mine', at: 1 });
+    let found = null;
+    onSeatGone.mockImplementation(() => { found = readUnsent(GUEST, 'tasting1', 't-me'); });
+    renderRoom();
     await waitFor(() => expect(onSeatGone).toHaveBeenCalledTimes(1));
-    expect(readDrafts('tasting1', 't-me')).toEqual({ C: { note: 'mine', at: 1 } });
+    expect(found).toEqual({ C: { note: 'mine', at: 1 } });
+    expect(readUnsent(GUEST, 'tasting1', 't-me')).toEqual({});
   });
 
   test('a server that no longer has tastings says nothing about the seat: what was not sent stays', async () => {
-    writeDrafts('tasting1', 't-me', { C: { note: 'mine', at: 1 } });
+    keepUnsent('u1', 'tasting1', 't-me', 'C', { note: 'mine', at: 1 });
     session.load = vi.fn(async () => answer({ error: 'Route not found' }, 404));
     renderRoom();
     expect(await screen.findByText(/not here any more/)).toBeTruthy();
     expect(countUnsent()).toBe(1);
+  });
+});
+
+describe('signing out while a tasting is open, on this page or in another tab', () => {
+  // What a sign-out does to the storage every tab shares, and how it is told (contexts/AuthContext logout).
+  const signOut = async () => { await act(async () => { forgetAccountsUnsent(); announceSignOut(); await vi.advanceTimersByTimeAsync(0); }); };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    session.load = vi.fn(serve);
+    session.saveEntry = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+  });
+
+  test('what waits for a connection there is not put back, nor sent any more', async () => {
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    await tick(1000);
+    expect(countUnsent()).toBe(1);
+    await signOut();
+    expect(countUnsent()).toBe(0);
+    session.saveEntry.mockClear();
+    await tick(20000);
+    expect([countUnsent(), session.saveEntry.mock.calls]).toEqual([0, []]);
+  });
+
+  test('nor is what a form says as it goes off the screen with the page', async () => {
+    view = hostView({ status: 'planned', glasses: null, date: '2027-01-15T18:00:00.000Z', can: { ...hostView().can, arrange: true, start: true, reveal: false } });
+    auth.apiFetch = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    const { unmount } = renderRoom();
+    await tick(0);
+    const when = screen.getByLabelText('When');
+    act(() => { when.focus(); });
+    fireEvent.change(when, { target: { value: '2027-02-20T19:00' } });
+    await signOut();
+    unmount();
+    await tick(0);
+    expect(countUnsent()).toBe(0);
+  });
+
+  test('a guest has no account to sign out of: theirs goes on waiting for the connection', async () => {
+    session.by = GUEST;
+    session.guest = true;
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    await tick(1000);
+    await signOut();
+    session.saveEntry.mockClear();
+    await tick(7000);
+    expect(session.saveEntry).toHaveBeenCalled();
+    expect(readUnsent(GUEST, 'tasting1', 't-me').C).toMatchObject({ score: 85 });
+    forgetUnsent(GUEST, 'tasting1');
   });
 });
 

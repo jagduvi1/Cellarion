@@ -8,16 +8,16 @@ import { hiddenGlass, rankedView } from '../components/tastings/__fixtures__/ran
 // dropped and named only when it cannot count any more.
 
 const { default: useTastingEntries } = await import('./useTastingEntries');
-const { readDrafts } = await import('../utils/tastingStore');
+const { readUnsent } = await import('../utils/tastingStore');
 
 let saveRanking;
 let saveEntry;
 let onRanked;
 const setup = (tasting = rankedView(), session = {}) => renderHook(
-  ({ view }) => useTastingEntries({ session: { guest: false, ...session, saveEntry, saveRanking }, tasting: view, onSaved: () => {}, onRanked }),
+  ({ view }) => useTastingEntries({ session: { by: 'u1', guest: false, ...session, saveEntry, saveRanking }, tasting: view, onSaved: () => {}, onRanked }),
   { initialProps: { view: tasting } },
 );
-const stored = () => readDrafts('tasting1', 't-me');
+const stored = () => readUnsent('u1', 'tasting1', 't-me');
 const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 const noConnection = () => { throw new TypeError('Failed to fetch'); };
 const moved = (view, glasses) => ({ ...view, version: view.version + 1, glasses });

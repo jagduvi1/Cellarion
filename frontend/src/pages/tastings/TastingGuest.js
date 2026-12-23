@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import TastingRoom from '../../components/tastings/TastingRoom';
 import { guestSession } from '../../utils/tastingSession';
-import { forgetGuestSeat, readGuestKey } from '../../utils/tastingStore';
+import { forgetGuestSeat, handOverUnsent, readGuestKey, readMove, writeMove } from '../../utils/tastingStore';
 import { claimGuestSeat } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import './Tastings.css';
@@ -18,8 +18,14 @@ import './Tastings.css';
  * A guest who has signed in since is offered to move what they entered to
  * their account, so it is kept past the 30 days a guest's entries live. What
  * the phone has not sent yet is sent first; anything that still could not go
- * stays on the phone, where the member's page picks it up (the seat keeps
- * its id).
+ * is handed to the account once the seat has moved, and the member's page
+ * sends it (the seat keeps its id).
+ *
+ * Whether it has moved is not always said here: the answer may be lost, or
+ * the move made in another tab. Then the key stops working, as it does when
+ * the host removes the guest. So the move is noted on the device before it is
+ * asked for (utils/tastingStore): with that note a seat that is gone went to
+ * the account, without one it is gone for good.
  *
  * A seat that is gone (left, removed by the host, moved to an account) is
  * forgotten whole: the key and the note of the link that led here, so the
@@ -34,21 +40,36 @@ export default function TastingGuest() {
   const session = useMemo(() => (guestKey ? guestSession(guestKey) : null), [guestKey]);
   const [claimError, setClaimError] = useState('');
   const [claiming, setClaiming] = useState(false);
+  const account = user ? String(user.id || user._id) : null;
+  // The tasting whose seat is dealt with: the poll and the answer to the move may both say that it is gone.
+  const gone = useRef(null);
+
+  // The key reaches nothing any more.
+  const seatGone = () => {
+    if (gone.current === id) return;
+    gone.current = id;
+    const to = handOverUnsent(id);
+    forgetGuestSeat(id);
+    if (to && to === account) navigate(`/tastings/${id}`, { replace: true });
+  };
 
   const claim = async (flushEntries) => {
     setClaiming(true);
     setClaimError('');
+    const askedBefore = readMove(id);
     try {
       // While the key still works: once the seat has moved, it reaches nothing.
       await flushEntries();
+      writeMove(id, account);
       const res = await claimGuestSeat(apiFetch, id, guestKey);
-      if (!res.ok) { setClaimError(messageForResponse(res, await res.json().catch(() => null), null, t)); setClaiming(false); return; }
-      forgetGuestSeat(id);
-      navigate(`/tastings/${id}`, { replace: true });
+      if (res.ok) { seatGone(); return; }
+      // A no: the seat is still here, unless an earlier try moved it and its answer was lost. A server in trouble has not said.
+      if (res.status < 500) writeMove(id, askedBefore);
+      setClaimError(messageForResponse(res, await res.json().catch(() => null), null, t));
     } catch (err) {
       setClaimError(friendlyError(err, t));
-      setClaiming(false);
     }
+    setClaiming(false);
   };
 
   const head = <Helmet><meta name="robots" content="noindex" /></Helmet>;
@@ -71,9 +92,9 @@ export default function TastingGuest() {
         id={id}
         backTo="/"
         backLabel="Cellarion"
-        onGone={() => { forgetGuestSeat(id); navigate('/'); }}
-        onSeatGone={() => forgetGuestSeat(id)}
-        moving={claiming}
+        // They left by the key, so the seat never went to an account, whatever was asked for.
+        onGone={() => { writeMove(id, null); forgetGuestSeat(id); navigate('/'); }}
+        onSeatGone={seatGone}
       >
         {({ flushEntries }) => user && (
           <div className="tasting-ask">

@@ -74,15 +74,20 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
  *
  * What a reveal would lock somebody out of is said before it, on the list and
  * in the question: who is not done with a glass by the server's count, and whose
- * sheet is typed in only so far here that it is not saved.
+ * sheet is typed in only so far here that it is not saved. That count is as old
+ * as the last poll, so a question about a reveal or the closing, which cannot be
+ * undone, asks for a new one as it opens (`lookAgain`). It is there at once and
+ * waits for nothing: its list follows when the answer is in.
  */
-export default function HostPanel({ tasting, act, vocabulary, paper, onDeleted }) {
+export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // Which reveal the host is being asked to confirm, by its key: what it
   // would reveal and who has not scored are read from the tasting as it is now.
   const [asking, setAsking] = useState(null);
   const [closing, setClosing] = useState(false);
+  const askReveal = (key) => { setAsking(key); lookAgain(); };
+  const askClosing = () => { setClosing(true); lookAgain(); };
   const glasses = tasting.glasses || [];
   // Wines that are ranked are revealed a flight at a time, never one of a flight alone.
   const ranking = isRanked(tasting);
@@ -150,10 +155,10 @@ export default function HostPanel({ tasting, act, vocabulary, paper, onDeleted }
               })}
             </ul>
           )}
-          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => setAsking(main.key)}>{main.label}</button>}
+          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => askReveal(main.key)}>{main.label}</button>}
           {others.length > 0 && (
             <div className="tasting-reveal-others">
-              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => setAsking(o.key)}>{o.label}</button>)}
+              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => askReveal(o.key)}>{o.label}</button>)}
             </div>
           )}
           <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and what everyone thought of it, and locks that.')}</p>
@@ -180,7 +185,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, onDeleted }
         <div className="tasting-card">
           <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
           <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.')}</p>
-          <button type="button" className="btn btn-secondary" onClick={() => setClosing(true)}>{t('tastings.close.title', 'Close the tasting')}</button>
+          <button type="button" className="btn btn-secondary" onClick={askClosing}>{t('tastings.close.title', 'Close the tasting')}</button>
         </div>
       )}
       {tasting.guestsDeletedAt && (
@@ -223,5 +228,6 @@ HostPanel.propTypes = {
   act: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
   paper: PropTypes.object,
+  lookAgain: PropTypes.func.isRequired,
   onDeleted: PropTypes.func.isRequired,
 };

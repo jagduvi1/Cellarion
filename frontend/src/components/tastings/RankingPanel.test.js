@@ -45,6 +45,7 @@ beforeEach(() => {
   view = rankedView();
   auth = { user: { id: 'u1', preferences: {} }, apiFetch: vi.fn(async () => answer({ tasting: view })) };
   session = {
+    by: 'u1',
     guest: false,
     load: vi.fn(async () => answer({ tasting: view })),
     saveEntry: vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, rank: null, note: '', guess: null, ...fields, scale: '100' }, version: view.version })),

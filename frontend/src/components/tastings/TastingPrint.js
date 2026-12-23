@@ -143,6 +143,7 @@ function Results({ tasting, revealed }) {
     if (!ranking) return t('tastings.results.scores', { count, defaultValue: '{{count}} scores' });
     return count < rankers ? t('tastings.results.rankedBy', { n: count, total: rankers, defaultValue: 'Ranked by {{n}} of {{total}}' }) : '';
   };
+  const counted = wines.some((g) => countOf(g.result));
   const judged = (s) => (ranking ? s.rank ?? null : s.score);
   const judgement = (s) => (ranking ? String(s.rank) : `${scoreText(s.score, s.scale)}${s.scale === tasting.scale ? '' : SCALE_META[s.scale].suffix}`);
   // Everyone who judged a revealed wine, in the order of the tasting's own list.
@@ -172,7 +173,7 @@ function Results({ tasting, revealed }) {
               <td>{g.result.rank ?? '–'}</td>
               <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span></th>
               <td>{figureOf(g.result)}</td>
-              <td>{countOf(g.result)}</td>
+              {counted && <td>{countOf(g.result)}</td>}
             </tr>
           ))}
         </tbody>

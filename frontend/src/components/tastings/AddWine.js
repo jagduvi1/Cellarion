@@ -15,7 +15,8 @@ const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
  * line-up of a semi-blind tasting takes two bottles for one wine only when
  * they are of the same year (backend services/tastingLineup), and a wine that
  * is in keeps the label it came with. It can be left empty. A guest has no
- * cellar and no account to search with, so for them it is a text field.
+ * cellar and no account to search with, so for them it is a text field, which
+ * says what to write: two typed bottles are one wine only if they read alike.
  *
  * `onAdd(wine, { waits })` sends { bottleId }, { wineId, vintage } or { name }
  * and resolves to the server's answer, or to null when it was not added and
@@ -83,6 +84,7 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
             maxLength={200}
             value={pick.wineName}
             aria-label={guessFieldText(t, 'wine')}
+            placeholder={t('tastings.bring.typed', 'Producer, wine and year')}
             autoComplete="off"
             onChange={(e) => setPick({ ...EMPTY_PICK, wineName: e.target.value })}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }}

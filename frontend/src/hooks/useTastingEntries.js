@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readDrafts, writeDrafts } from '../utils/tastingStore';
+import { keepUnsent, readUnsent } from '../utils/tastingStore';
 import { fitOrder, flightOfKey, isWholeOrder, rankable, rankingKey, storedOrder } from '../utils/tastingRanking';
 
 // A score is entered at a table, often in a cellar: the phone may have no
@@ -42,7 +42,8 @@ const REFUSED = {
 /**
  * What a refusal means for the draft it refused: 'late', 'gone' or 'invalid'
  * name it for good; 'seat' says this person no longer reaches the tasting
- * this way (the draft stays on the phone); null says try again.
+ * this way (the draft waits on the phone for the poll to say what became of
+ * the seat: components/tastings/TastingRoom); null says try again.
  */
 function refusalOf(res, body, guest) {
   const why = REFUSED[body && body.code];
@@ -85,11 +86,11 @@ const asTyped = (typed, stored) => (typeof typed === 'string' && typed.trim() ==
 /**
  * The taster's own entries of one tasting, local first.
  *
- * `session.saveEntry(id, letter, fields, options)` sends one
- * (utils/tastingSession), and `session.saveRanking(id, flight, order,
- * options)` the order of a flight. `onSaved(letter, entry)` and
- * `onRanked(flight, order)` hear what the server stored, so the page can show
- * it without waiting for the next poll.
+ * `session.by` is whose they are on this phone (utils/tastingSession),
+ * `session.saveEntry(id, letter, fields, options)` sends one, and
+ * `session.saveRanking(id, flight, order, options)` the order of a flight.
+ * `onSaved(letter, entry)` and `onRanked(flight, order)` hear what the server
+ * stored, so the page can show it without waiting for the next poll.
  *
  * → { entryOf(letter), edit(letter, patch), stateOf(letter), rankingOf(flight), rank(flight, order), flush, discard, refused, clearRefused }
  *   entryOf   what to show for a glass: what the server has, with what is being changed here over it
@@ -99,10 +100,11 @@ const asTyped = (typed, stored) => (typeof typed === 'string' && typed.trim() ==
  *             (the server has another, or none) and 'empty' when there is nothing in it to save
  *   rank      the taster's order of a flight, whole; an empty one clears it
  *   flush     send what is kept now; resolves when everything on its way has an answer
- *   discard   the taster left the tasting: nothing they entered stays on this phone
+ *   discard   the seat is gone, or its person signed out: nothing entered here stays on this phone, or is kept from now on
  *   refused   [{ letter, why: 'late' | 'gone' | 'invalid' }]: what was entered and did not count
  */
 export default function useTastingEntries({ session, tasting, onSaved, onRanked }) {
+  const { by } = session;
   const tastingId = tasting?.id;
   const tasterId = tasting?.me?.tasterId;
   const ownScale = Boolean(tasting?.ownScale);
@@ -123,6 +125,8 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
   const unplaced = useRef(new Set());
   // This person no longer reaches the tasting this way: nothing more is sent from here.
   const away = useRef(false);
+  // Discarded: what a field still says on its way off the screen is not kept either.
+  const over = useRef(false);
   const timer = useRef(null);
   const alive = useRef(true);
   const running = useRef(null);
@@ -134,24 +138,32 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
 
   const glassOf = useCallback((letter) => (tasting?.glasses || []).find((g) => g.letter === letter) || null, [tasting]);
 
-  // Write the drafts to the phone. A page that has been left still hears the
-  // answer to its last send, but the stored drafts may be another page's by
-  // then: it takes out only what it got through (`done`), and only if that
-  // is still what was sent.
-  const store = useCallback((done) => {
-    if (!tastingId || !tasterId) return;
-    if (alive.current) {
-      writeDrafts(tastingId, tasterId, drafts.current);
-      redraw((n) => n + 1);
-      return;
-    }
-    if (!done) return;
-    const kept = readDrafts(tastingId, tasterId);
-    if (kept[done.letter] && kept[done.letter].at === done.at) {
-      delete kept[done.letter];
-      writeDrafts(tastingId, tasterId, kept);
-    }
-  }, [tastingId, tasterId]);
+  const draw = useCallback(() => { if (alive.current) redraw((n) => n + 1); }, []);
+
+  // A draft goes to the phone as it is made and comes off it once it is dealt
+  // with, each on its own: another page on this seat (a second tab, or the one
+  // opened after this one was left) may hold others there, or a newer one of
+  // the same glass. So one comes off only if it is still the one held here.
+  const put = useCallback((key, draft) => {
+    drafts.current[key] = draft;
+    if (tastingId && tasterId) keepUnsent(by, tastingId, tasterId, key, draft);
+  }, [by, tastingId, tasterId]);
+  const drop = useCallback((key) => {
+    const draft = drafts.current[key];
+    delete drafts.current[key];
+    failed.current.delete(key);
+    if (draft && tastingId && tasterId && readUnsent(by, tastingId, tasterId)[key]?.at === draft.at) keepUnsent(by, tastingId, tasterId, key, undefined);
+  }, [by, tastingId, tasterId]);
+
+  // The phone's draft of it is the one that counts. Where it is not the one
+  // held here, another page on this seat has sent it since, or changed it: an
+  // older score sent now would undo that.
+  const catchUp = useCallback((key) => {
+    const kept = readUnsent(by, tastingId, tasterId)[key];
+    if (!drafts.current[key] || kept?.at === drafts.current[key].at) return;
+    if (kept) drafts.current[key] = kept;
+    else delete drafts.current[key];
+  }, [by, tastingId, tasterId]);
 
   const name = useCallback((rows) => {
     if (!alive.current || !rows.length) return;
@@ -184,12 +196,12 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
     let retry = false;
     for (const letter of Object.keys(drafts.current)) {
       if (away.current) break;
+      catchUp(letter);
       const draft = drafts.current[letter];
       if (!draft) continue;
       if (isSettled(letter, draft)) {
-        delete drafts.current[letter];
-        failed.current.delete(letter);
-        store({ letter, at: draft.at });
+        drop(letter);
+        draw();
         continue;
       }
       // The draft of a flight's ranking, or null for one glass. An order the
@@ -207,12 +219,12 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
         ...(draft.guess !== undefined ? { guess: draft.guess } : {}),
       };
       if (!Object.keys(fields).length) {
-        delete drafts.current[letter];
-        store({ letter, at: draft.at });
+        drop(letter);
+        draw();
         continue;
       }
       sending.current.add(letter);
-      if (alive.current) redraw((n) => n + 1);
+      draw();
       let res = null;
       let body = null;
       try {
@@ -226,14 +238,10 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       sending.current.delete(letter);
       const unchanged = Boolean(drafts.current[letter]) && drafts.current[letter].at === draft.at;
       const why = res && !res.ok ? (flight !== null ? rankingRefusalOf : refusalOf)(res, body, session.guest) : null;
-      let done = null;
       if (res && res.ok) {
         failed.current.delete(letter);
         // Changed again while it was on its way: that newer draft still goes out.
-        if (unchanged) {
-          delete drafts.current[letter];
-          done = { letter, at: draft.at };
-        }
+        if (unchanged) drop(letter);
         if (flight !== null) {
           if (onRanked) onRanked(flight, draft.order);
         } else {
@@ -253,16 +261,11 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
         // reveal moved the version, so the next poll brings it.
       } else if (why === 'late' && isSettled(letter, drafts.current[letter] || draft)) {
         // Revealed while this send was on its way, with what it carried: an earlier one had arrived.
-        failed.current.delete(letter);
-        delete drafts.current[letter];
-        done = { letter, at: draft.at };
+        drop(letter);
       } else if (why) {
         failed.current.delete(letter);
         // Not accepted as it was: a newer draft may be. Too late or gone: no draft of this glass can count.
-        if (unchanged || why !== 'invalid') {
-          delete drafts.current[letter];
-          done = { letter, at: draft.at };
-        }
+        if (unchanged || why !== 'invalid') drop(letter);
         name(flight !== null ? lostOrder(draft.order, glasses.current, flight, why) : [{ letter, why }]);
       } else {
         failed.current.add(letter);
@@ -271,14 +274,14 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
         // each after a wait of its own. They are tried again together.
         if (!res || res.status === 429) {
           Object.keys(drafts.current).forEach((other) => failed.current.add(other));
-          store();
+          draw();
           break;
         }
       }
-      store(done);
+      draw();
     }
     return retry;
-  }, [tastingId, ownScale, session, onSaved, onRanked, store, name, isRevealed, isSettled]);
+  }, [tastingId, ownScale, session, onSaved, onRanked, catchUp, drop, draw, name, isRevealed, isSettled]);
 
   const flush = useCallback(({ leaving: onTheWayOut = false } = {}) => {
     clearTimeout(timer.current);
@@ -315,7 +318,8 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
   useEffect(() => {
     alive.current = true;
     away.current = false;
-    drafts.current = tastingId && tasterId ? readDrafts(tastingId, tasterId) : {};
+    over.current = false;
+    drafts.current = tastingId && tasterId ? readUnsent(by, tastingId, tasterId) : {};
     typed.current = {};
     failed.current = new Set();
     unplaced.current = new Set();
@@ -325,7 +329,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
     redraw((n) => n + 1);
     if (Object.keys(drafts.current).length) timer.current = setTimeout(() => { flushNow.current(); }, 0);
     return () => { alive.current = false; };
-  }, [tastingId, tasterId]);
+  }, [by, tastingId, tasterId]);
 
   // The tasting moved. A draft the server caught up with has nothing left to
   // send; one whose wine was revealed or taken out cannot count any more, and
@@ -350,11 +354,10 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
           if (!isWholeOrder(fitted.order, letters)) failed.current.delete(letter);
           else if (unplaced.current.has(letter)) sendable = true; // the wine it waited for left again
           if (fitted.order.length === draft.order.length) continue;
-          drafts.current[letter] = { ...draft, order: fitted.order };
+          put(letter, { ...draft, order: fitted.order });
         } else {
           if (fitted.lost) lost.push(...lostOrder(draft.order, tasting.glasses, flight, fitted.lost));
-          delete drafts.current[letter];
-          failed.current.delete(letter);
+          drop(letter);
         }
         changed = true;
         continue;
@@ -371,11 +374,10 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       } else {
         lost.push({ letter, why: glass ? 'late' : 'gone' });
       }
-      delete drafts.current[letter];
-      failed.current.delete(letter);
+      drop(letter);
       changed = true;
     }
-    if (changed) store();
+    if (changed) draw();
     name(lost);
     if (sendable) {
       clearTimeout(timer.current);
@@ -423,13 +425,14 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
 
   // Hold a draft on the phone, and send it a moment after the last change.
   const hold = useCallback((key, draft) => {
+    if (over.current) return;
     const before = drafts.current[key];
     // A stamp that always moves, so a change made while a send is on its way is told from what was sent.
-    drafts.current[key] = { ...draft, at: Math.max(Date.now(), ((before && before.at) || 0) + 1) };
-    store();
+    put(key, { ...draft, at: Math.max(Date.now(), ((before && before.at) || 0) + 1) });
+    draw();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => { flushNow.current(); }, SEND_AFTER_MS);
-  }, [store]);
+  }, [put, draw]);
 
   const edit = useCallback((letter, patch) => {
     const next = { ...drafts.current[letter], ...patch };
@@ -465,9 +468,9 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
   const discard = useCallback(() => {
     clearTimeout(timer.current);
     away.current = true;
-    drafts.current = {};
-    if (tastingId && tasterId) writeDrafts(tastingId, tasterId, {});
-  }, [tastingId, tasterId]);
+    over.current = true;
+    Object.keys(drafts.current).forEach(drop);
+  }, [drop]);
 
   return {
     entryOf, edit, stateOf, rankingOf, rank, flush, discard, refused,

@@ -2,6 +2,7 @@ import {
   getTasting, saveTastingEntry, saveTastingRanking, leaveTasting, getTastingVocabulary, bringTastingWines, takeBackTastingWine, setMyTastingWineAnswer,
   getGuestTasting, saveGuestEntry, saveGuestRanking, leaveTastingAsGuest, getGuestVocabulary, bringGuestWines, takeBackGuestWine, setMyGuestWineAnswer,
 } from '../api/tastings';
+import { GUEST } from './tastingStore';
 
 // How one person reaches one tasting. A member goes through their session
 // (apiFetch), a guest through the key their browser holds; the tasting page
@@ -10,6 +11,9 @@ import {
 // which. What only a member can do — host a tasting, answer an invitation,
 // save notes to a cellar — is not here: those screens call api/tastings with
 // apiFetch themselves.
+//
+// `by` is who that person is on this device: what they enter and the server
+// does not have yet is kept under it (utils/tastingStore).
 //
 // Every request made here is given up after GIVE_UP_MS. At a table the
 // signal is often one bar: a request that hangs must end, so the loops that
@@ -69,7 +73,9 @@ function answered(send, outer) {
   }, outer);
 }
 
-export const memberSession = (apiFetch) => ({
+/** `by`: the id of the account that is signed in. */
+export const memberSession = (apiFetch, by) => ({
+  by,
   guest: false,
   load: (id, { version, signal } = {}) => answered((s) => getTasting(apiFetch, id, { version, signal: s }), signal),
   saveEntry: (id, letter, fields, options = {}) => answered((s) => saveTastingEntry(apiFetch, id, letter, fields, { ...options, signal: s })),
@@ -83,6 +89,7 @@ export const memberSession = (apiFetch) => ({
 });
 
 export const guestSession = (guestKey) => ({
+  by: GUEST,
   guest: true,
   load: (id, { version, signal } = {}) => answered((s) => getGuestTasting(guestKey, id, { version, signal: s }), signal),
   saveEntry: (id, letter, fields, options = {}) => answered((s) => saveGuestEntry(guestKey, id, letter, fields, { ...options, signal: s })),

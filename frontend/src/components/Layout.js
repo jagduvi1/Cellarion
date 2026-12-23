@@ -7,13 +7,12 @@ import { useTheme } from '../contexts/ThemeContext';
 import { planName } from '../config/plans';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
+import useSignOut from '../hooks/useSignOut';
 import useUnreadBlog from '../hooks/useUnreadBlog';
 import InstallPrompt from './InstallPrompt';
 import AnnouncementBanner from './AnnouncementBanner';
 import DemoBanner from './DemoBanner';
 import OfflineBanner from './OfflineBanner';
-import { getQueueStatus } from '../utils/offlineQueue';
-import { countUnsent } from '../utils/tastingStore';
 import OfflinePageNotice from './OfflinePageNotice';
 import OfflinePrompt from './OfflinePrompt';
 import { useOfflineNow, isOfflineCapablePage } from '../utils/useOfflineNow';
@@ -37,7 +36,8 @@ function Layout({ children }) {
   const { t } = useTranslation();
   const yearInWineOn = useFeature('yearInWine');
   const tastingsOn = useFeature('tastings');
-  const { user, logout, updatePreferences } = useAuth();
+  const { user, updatePreferences } = useAuth();
+  const signOut = useSignOut();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -56,14 +56,7 @@ function Layout({ children }) {
   };
 
   const handleLogout = () => {
-    // Offline mode: logging out deletes changes made offline that
-    // haven't reached the server yet — say so before they are lost. So it
-    // does with what was entered in a tasting and is still on this device.
-    const { pending, attention } = getQueueStatus();
-    const waiting = pending + attention + countUnsent();
-    if (waiting > 0 && !window.confirm(t('offline.logoutConfirm', { count: waiting }))) return;
-    logout();
-    navigate('/login');
+    if (signOut()) navigate('/login');
   };
 
   const isActive = (path) => {

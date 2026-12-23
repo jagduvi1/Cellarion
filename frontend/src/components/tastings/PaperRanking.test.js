@@ -55,7 +55,7 @@ const openTab = async (name) => { fireEvent.click(screen.getByRole('tab', { name
 const openPage = async () => {
   page = render(
     <MemoryRouter>
-      <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+      <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
     </MemoryRouter>,
   );
   await tick(0);

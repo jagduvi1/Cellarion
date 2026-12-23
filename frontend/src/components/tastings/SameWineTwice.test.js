@@ -32,6 +32,7 @@ beforeEach(() => {
   vi.stubGlobal('print', vi.fn());
   auth = { user: { id: 'u1' }, apiFetch: vi.fn(async () => answer({})) };
   session = {
+    by: 'u1',
     guest: false,
     load: vi.fn(async () => answer({ tasting: view })),
     saveEntry: vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, scale: '100', note: '', guess: fields.guess }, version: 5 })),

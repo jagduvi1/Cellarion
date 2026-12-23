@@ -40,6 +40,11 @@ describe('on paper', () => {
     // A name is written in it, where the score is a number.
     expect(share('guess')).toBeGreaterThan(share('score'));
   });
+
+  test('"Average rank 1" stands on one line: the wine\'s name is what gives way to it', () => {
+    expect(rule('.tasting-print-ranking td', print)['white-space']).toBe('nowrap');
+    expect(rule('.tasting-print th,\n  .tasting-print td', print)['overflow-wrap']).toBe('anywhere');
+  });
 });
 
 test('a name somebody typed without a space breaks at the edge, in a dialog and in the list of people', () => {

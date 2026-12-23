@@ -27,18 +27,20 @@ const running = (scoredC) => plannedHostView({
   })),
 });
 
+let lookAgain;
 beforeEach(() => {
+  lookAgain = vi.fn();
   auth = { user: { id: 'u1' }, apiFetch: vi.fn(async () => answer({})) };
 });
 
 test('the reveal dialog names who has not scored as the table is now, not as it was when it opened', () => {
   const act = vi.fn(async () => ({}));
-  const { rerender } = render(<HostPanel tasting={running([])} act={act} vocabulary={null} />);
+  const { rerender } = render(<HostPanel tasting={running([])} act={act} vocabulary={null} lookAgain={lookAgain} />);
   fireEvent.click(screen.getByRole('button', { name: 'Reveal all wines' }));
   expect(screen.getByText('C: not scored yet by Hanna, Me, Ben')).toBeTruthy();
 
   // Two more tasters score C while the host reads the dialog.
-  rerender(<HostPanel tasting={{ ...running(['t-host', 't-me']), version: 6 }} act={act} vocabulary={null} />);
+  rerender(<HostPanel tasting={{ ...running(['t-host', 't-me']), version: 6 }} act={act} vocabulary={null} lookAgain={lookAgain} />);
   expect(screen.getByText('C: not scored yet by Ben')).toBeTruthy();
   expect(screen.queryByText('C: not scored yet by Hanna, Me, Ben')).toBeNull();
 });
@@ -46,10 +48,10 @@ test('the reveal dialog names who has not scored as the table is now, not as it 
 test('a reveal that is no longer there to make closes its dialog', () => {
   const act = vi.fn(async () => ({}));
   const view = running([]);
-  const { rerender } = render(<HostPanel tasting={view} act={act} vocabulary={null} />);
+  const { rerender } = render(<HostPanel tasting={view} act={act} vocabulary={null} lookAgain={lookAgain} />);
   fireEvent.click(screen.getByRole('button', { name: 'Reveal all wines' }));
   expect(screen.getByRole('button', { name: 'Reveal' })).toBeTruthy();
   // Somebody else revealed the rest meanwhile.
-  rerender(<HostPanel tasting={{ ...view, version: 6, status: 'revealed', can: { ...view.can, reveal: false }, glasses: view.glasses.map((g) => ({ ...g, revealed: true, result: tastingView().glasses[0].result, scores: [] })) }} act={act} vocabulary={null} />);
+  rerender(<HostPanel tasting={{ ...view, version: 6, status: 'revealed', can: { ...view.can, reveal: false }, glasses: view.glasses.map((g) => ({ ...g, revealed: true, result: tastingView().glasses[0].result, scores: [] })) }} act={act} vocabulary={null} lookAgain={lookAgain} />);
   expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
 });

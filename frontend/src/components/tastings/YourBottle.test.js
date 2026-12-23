@@ -88,6 +88,8 @@ describe('before the start', () => {
     const key = `ctg_${'a'.repeat(64)}`;
     render(<Room start={lobby()} session={guestSession(key)} />);
     expect(screen.queryByLabelText('wine search')).toBeNull();
+    // What to write, since two bottles are the same wine only if they read alike.
+    expect(screen.getByLabelText('Which wine').placeholder).toBe('Producer, wine and year');
     fireEvent.change(screen.getByLabelText('Which wine'), { target: { value: ' Dad\'s Rioja ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add “Dad\'s Rioja” as typed' }));
     expect(await screen.findByText('Brovia — Barolo Cannubi 2016')).toBeTruthy();

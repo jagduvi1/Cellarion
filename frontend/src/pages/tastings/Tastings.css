@@ -1855,6 +1855,11 @@
     page: tasting-wide;
   }
 
+  /* A rank, an average and a count are each read whole; the name gives way. */
+  .tasting-print-ranking td {
+    white-space: nowrap;
+  }
+
   .tasting-print-scores td,
   .tasting-print-scores thead th {
     text-align: center;

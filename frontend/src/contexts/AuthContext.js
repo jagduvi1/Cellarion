@@ -20,7 +20,8 @@ import i18n, { chooseLanguage, hasLanguagePreview } from '../i18n';
 import { getSignupSource } from '../utils/signupSource';
 import { markSessionExpired, clearSessionExpired } from '../utils/sessionExpired';
 import { removeStored } from '../utils/safeStorage';
-import { forgetUnsent } from '../utils/tastingStore';
+import { announceSignOut, onSignOut } from '../utils/signedOut';
+import { forgetAccountsUnsent, sweepUnsent } from '../utils/tastingStore';
 import { track } from '../utils/track';
 import { guessCurrency, guessTemperatureUnit } from '../utils/localeDefaults';
 import { saveLocaleDefaults } from '../api/auth';
@@ -287,11 +288,24 @@ export const AuthProvider = ({ children }) => {
   // apiFetch — stable reference, used by all components instead of fetch
   // ------------------------------------------------------------------
 
+  // True while this tab tells the others that it signs out.
+  const announcing = useRef(false);
+
   // keepQueue: an automatic sign-out (the session ended) keeps the user's
   // unsent offline changes, so they still go out once the same user signs
-  // back in. A user-initiated logout deletes everything (Layout confirms first
-  // when changes are waiting).
+  // back in. A user-initiated logout deletes everything (hooks/useSignOut
+  // confirms first when changes are waiting).
   const logout = useCallback(async ({ keepQueue = false, sessionExpired = false } = {}) => {
+    // What was entered in a tasting and never got through, also what a host
+    // typed in for others, goes before anything here waits for the network. A
+    // tasting still open on this page or in another tab holds it too, and lets
+    // go of it when it hears of the sign-out.
+    if (!keepQueue) {
+      forgetAccountsUnsent();
+      announcing.current = true;
+      announceSignOut();
+      announcing.current = false;
+    }
     // Tell the server to end this device's session and clear its cookie. With
     // no network (offline mode) that can't happen now — remember it, and the
     // next start finishes it before anything else (restoreSession).
@@ -309,13 +323,23 @@ export const AuthProvider = ({ children }) => {
     await clearApiCaches();
     clearOfflineUser();
     await clearOfflineData({ keepQueue }); // the saved cellar copy, its photos, queued changes
-    // What was entered in a tasting and never got through, also what a host
-    // typed in for others: last, so that no page still open puts it back.
-    if (!keepQueue) forgetUnsent();
     clearToken();
     setOfflineSession(false);
     setUser(null);
   }, []);
+
+  // Signed out in another tab: the session was this tab's too, and the device
+  // is cleared already. A tab that went on would keep new entries on it, for
+  // an account that has signed out.
+  useEffect(() => onSignOut(() => {
+    if (announcing.current) return; // this tab's own: logout ends it, in its order
+    sessionGenRef.current += 1;
+    try { sessionStorage.clear(); } catch { /* noop */ }
+    clearToken();
+    setOfflineSession(false);
+    setUser(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
 
   // A refresh that got NO answer (offline, a dead zone in the cellar) or one
   // the server couldn't serve (a deploy, a hiccup) is not a dead session:
@@ -416,6 +440,10 @@ export const AuthProvider = ({ children }) => {
     restoreSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Once the start has settled who is signed in, or nobody: entries of a
+  // tasting that nobody came back for do not outlive that on this device.
+  useEffect(() => { if (!loading) sweepUnsent(userIdRef.current); }, [loading]);
 
   const fetchUserProfile = async (authToken) => {
     // The session was just refreshed, so a profile request that still fails —

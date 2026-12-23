@@ -59,7 +59,7 @@ export function WineAnswer({ tasting, row, asked, act, store, vocabulary, priceH
   const newest = useRef(null);
   const box = useRef(null);
   const timer = useRef(null);
-  const unsent = useUnsentForm(tasting.id, `answer.${row.id}`, (fields) => act(store(fields), undefined, { kept: true }));
+  const unsent = useUnsentForm(`answer.${row.id}`, (fields) => act(store(fields), undefined, { kept: true }));
   const elsewhere = (row.answer.price ?? null) !== null && !sameCurrency(row.answer.currency, tasting.currency);
   // The answer as the tasting counts it, and over it what was typed here and has not got through.
   const counted = elsewhere ? { ...row.answer, price: null } : row.answer;

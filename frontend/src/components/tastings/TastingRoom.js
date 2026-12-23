@@ -23,6 +23,7 @@ import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
 import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
+import { onSignOut } from '../../utils/signedOut';
 import { forgetUnsent } from '../../utils/tastingStore';
 import { isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
@@ -36,14 +37,16 @@ import '../../pages/tastings/Tastings.css';
  * `onGone` is called when the person is no longer in the tasting by their
  * own doing (declined, left, deleted it); `onSeatGone` when the server says
  * they have no seat in it any more (removed by the host, the tasting
- * deleted). What was entered and not sent goes from this device with the seat,
- * except while the seat is `moving` to the person's account, whose own page
- * sends the rest. `children` is shown above the stage, for what only the page
- * around it knows (a guest's "move these scores to your account"): a node,
- * or a function of { flushEntries }, which sends what is still kept on the
- * phone and resolves when it has an answer.
+ * deleted, a guest's seat moved to an account). What this person entered and
+ * did not send then goes from this device with the seat, but `onSeatGone`
+ * comes first: a page that knows where the seat went hands it on there. It
+ * goes as well when they sign out, in this tab or in another one; a guest has
+ * no account to sign out of. `children` is shown above the stage, for what
+ * only the page around it knows (a guest's "move these scores to your
+ * account"): a node, or a function of { flushEntries }, which sends what is
+ * still kept on the phone and resolves when it has an answer.
  */
-export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, moving = false, children }) {
+export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, children }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { tasting, error, gone, seatGone, offline, reload, apply, show } = useTasting(session, id);
@@ -90,7 +93,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       return false;
     }
   }, [apply, show, reload, t]);
-  const forms = useUnsentForms(id);
+  const forms = useUnsentForms(session.by, id);
 
   // What the server stored for a glass goes straight into the page.
   const onSaved = useCallback((letter, entry) => {
@@ -124,21 +127,23 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
 
   const seatGoneRef = useRef(onSeatGone);
   seatGoneRef.current = onSeatGone;
-  const movingRef = useRef(moving);
-  movingRef.current = moving;
   const discardPaper = paper.discard;
   const discardEntries = entries.discard;
+  const { by, guest } = session;
+  // Nothing this person entered here stays on this device, in memory or in
+  // storage, where an earlier visit may have left more than this page has seen.
+  const letGo = useCallback(() => {
+    discardEntries();
+    discardPaper();
+    discardForms();
+    forgetUnsent(by, id);
+  }, [by, id, discardEntries, discardPaper, discardForms]);
   useEffect(() => {
     if (!seatGone) return;
-    if (!movingRef.current) {
-      discardEntries();
-      discardPaper();
-      discardForms();
-      // And what an earlier visit left, where the page never got to see the tasting.
-      forgetUnsent(id);
-    }
     if (seatGoneRef.current) seatGoneRef.current();
-  }, [seatGone, id, discardEntries, discardPaper, discardForms]);
+    letGo();
+  }, [seatGone, letGo]);
+  useEffect(() => (guest ? undefined : onSignOut(letGo)), [guest, letGo]);
 
   const back = <Link to={backTo} className="back-link"><Icon icon={ChevronLeft} /> {backLabel}</Link>;
   if (gone) {
@@ -174,8 +179,13 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const hasTabs = running || isHost;
   const wanted = tab || (running ? 'score' : 'results');
   const shown = tabs.some((one) => one.key === wanted) ? wanted : 'results';
+  // Before the host judges who is done: what is typed in here is sent, their
+  // own entries too, and then the tasting is asked for, not waited for.
+  const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
-    if (key !== 'score') entries.flush();
+    // Nothing moves in a closed tasting, and it is not asked about any more.
+    if (key === 'host' && tasting.status !== 'closed') lookAgain();
+    if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
     setTab(key);
   };
@@ -197,9 +207,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   };
   // Out of the tasting, or the tasting gone with everything in it: what the phone still kept of it goes too.
   const forgetAll = () => {
-    entries.discard();
-    paper.discard();
-    forms.discard();
+    letGo();
     onGone();
   };
   const leave = async () => {
@@ -250,7 +258,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       )}
       {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
 
-      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} />}
+      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} paper={paper} />}
       {!atTable && !isHost && <TastingLobby tasting={tasting} session={session} act={act} onDeclined={onGone} vocabulary={vocabulary} />}
 
       {atTable && (
@@ -292,7 +300,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 )}
               </>
             )}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} onDeleted={forgetAll} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
           </div>
         </>
       )}
@@ -326,6 +334,5 @@ TastingRoom.propTypes = {
   backLabel: PropTypes.string.isRequired,
   onGone: PropTypes.func.isRequired,
   onSeatGone: PropTypes.func,
-  moving: PropTypes.bool,
   children: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
 };

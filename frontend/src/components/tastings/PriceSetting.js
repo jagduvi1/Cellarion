@@ -14,7 +14,6 @@ export function CurrencyField({ tasting, act }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const field = useSavedField({
-    tastingId: tasting.id,
     name: 'currency',
     stored: tasting.currency || '',
     save: (currency, again) => act(updateTasting(apiFetch, tasting.id, { currency }), again ? undefined : { currency }, { kept: true }),

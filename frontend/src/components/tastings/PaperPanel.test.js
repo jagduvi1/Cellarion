@@ -3,8 +3,9 @@ import { render, screen, fireEvent, act, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { plannedHostView, tastingView, answer, deferred, memoryStorage } from './__fixtures__/tasting';
 
-// People without a phone, on the host's side of a running tasting: they are
-// added by name, and what stands on their sheets is typed into a grid.
+// People without a phone, for the host: they are added by name, before the
+// start or while the tasting runs, and what stands on their sheets is typed
+// into a grid.
 
 vi.mock('react-i18next', async () => {
   const { englishT: t } = await import('./__fixtures__/tasting');
@@ -238,7 +239,7 @@ describe('on the page of the tasting', () => {
     });
     render(
       <MemoryRouter>
-        <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+        <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
@@ -256,6 +257,28 @@ describe('on the page of the tasting', () => {
     // Olga's own stay as they were.
     expect(field('Olga, wine B').value).toBe('91');
     expect(field('Olga, wine C').value).toBe('');
+  });
+
+  test.each(['score', 'rank'])('before the start they are added while the evening is prepared, and there is nothing to type in yet (%s)', async (method) => {
+    let view = plannedHostView({ method, tasters: [...plannedHostView().tasters, OLGA] });
+    auth.apiFetch = vi.fn(async (path, options = {}) => {
+      if (options.method === 'POST') view = { ...view, version: 6, tasters: [...view.tasters, PER] };
+      return answer({ tasting: view });
+    });
+    render(
+      <MemoryRouter>
+        <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+      </MemoryRouter>,
+    );
+    const panel = (await screen.findByRole('heading', { name: 'People without a phone' })).closest('.tasting-card');
+    expect(within(panel).queryByRole('table')).toBeNull();
+    expect(within(panel).queryAllByRole('status')).toEqual([]);
+    fireEvent.change(within(panel).getByLabelText('Name'), { target: { value: 'Per' } });
+    await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'Add' })); });
+    expect(auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'POST').map(([path, options]) => [path, JSON.parse(options.body)])).toEqual([['/api/tastings/tasting1/paper-tasters', { names: ['Per'] }]]);
+    // They are among the people, above it, and the sheets are printed from the same page.
+    expect(screen.getAllByText('On paper')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Print scoring sheets' })).toBeTruthy();
   });
 
   test('once every wine is revealed there is nothing left to type in', async () => {
@@ -292,7 +315,7 @@ describe('typed in where the signal comes and goes', () => {
   const openPage = async () => {
     page = render(
       <MemoryRouter>
-        <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+        <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
       </MemoryRouter>,
     );
     await tick(0);
@@ -409,6 +432,15 @@ describe('typed in where the signal comes and goes', () => {
     expect(sent).toEqual([['C', 't-per', { score: 90 }], ['reveal', { all: true }]]);
   });
 
+  test('what is typed in goes out when the host asks for a reveal, not only when they say yes to it', async () => {
+    await openPage();
+    await openTab('Host');
+    type(field('Per, wine C'), '90');
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal all wines' }));
+    await tick(0);
+    expect(sent).toEqual([['C', 't-per', { score: 90 }]]);
+  });
+
   test('a score that fits no scale is not saved, so a reveal asks for it, also from somebody whose guess is in', async () => {
     view = running();
     view.glasses = view.glasses.map((g) => (g.revealed ? g : { ...g, scoredBy: ['t-host', 't-me', 't-ben', 't-olga', 't-per'] }));
@@ -507,7 +539,7 @@ describe('the rest of a sheet', () => {
     });
     render(
       <MemoryRouter>
-        <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+        <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));

@@ -16,8 +16,8 @@ import { useUnsentForm } from './useUnsentForms';
  *   leave    they left it: `text` is saved, or nothing is where none is given, and the field follows the tasting again
  *   save     save a text without anybody having been in the field. Like `leave`, only one that is new
  */
-export default function useSavedField({ tastingId, name, stored, save }) {
-  const { value: unsent, waiting, put } = useUnsentForm(tastingId, `setting.${name}`, save);
+export default function useSavedField({ name, stored, save }) {
+  const { value: unsent, waiting, put } = useUnsentForm(`setting.${name}`, save);
   // The text while somebody is in the field, else null.
   const [typing, setTyping] = useState(null);
   const last = unsent ?? stored;

@@ -230,9 +230,10 @@ describe('where the wines are ranked', () => {
     results();
     expect(flights()).toEqual(['Flight 1', 'Flight 2']);
     const [one, ranksOfOne, two, ranksOfTwo] = tables();
-    expect(rowsOf(one)).toEqual([['1', 'BDauvissat — Chablis Les Clos 2020', 'Average rank 1.33', ''], ['2', 'ABrovia — Barolo Cannubi 2016', 'Average rank 1.67', '']]);
+    // Nobody left a wine out, so there is no column for how many ranked it.
+    expect(rowsOf(one)).toEqual([['1', 'BDauvissat — Chablis Les Clos 2020', 'Average rank 1.33'], ['2', 'ABrovia — Barolo Cannubi 2016', 'Average rank 1.67']]);
     expect(rowsOf(ranksOfOne)).toEqual([['', 'A', 'B'], ['Hanna', '2', '1'], ['Me', '1', '2'], ['Ben', '2', '1']]);
-    expect(rowsOf(two)).toEqual([['1', 'CTondonia — Rioja 2011', 'Average rank 1', '']]);
+    expect(rowsOf(two)).toEqual([['1', 'CTondonia — Rioja 2011', 'Average rank 1']]);
     expect(rowsOf(ranksOfTwo)).toEqual([['', 'C'], ['Me', '1']]);
     expect(paper().textContent).not.toMatch(/pts|scores/);
   });

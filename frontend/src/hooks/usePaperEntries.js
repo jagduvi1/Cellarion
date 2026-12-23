@@ -96,6 +96,7 @@ export default function usePaperEntries({ session, tasting, onSaved, onRanked })
   const latest = useRef(tasting);
   latest.current = tasting;
   const sending = useMemo(() => ({
+    by: session.by,
     guest: false,
     saveEntry: (id, cell, fields, options) => {
       const { tasterId, letter } = partsOf(cell);
@@ -117,7 +118,7 @@ export default function usePaperEntries({ session, tasting, onSaved, onRanked })
   }, [onRanked]);
   const kept = useTastingEntries({ session: sending, tasting: cells, onSaved: saved, onRanked: ranked });
   const ranking = Boolean(tasting && isRanked(tasting));
-  const places = usePaperPlaces(ranking ? cells : null, kept);
+  const places = usePaperPlaces(ranking ? cells : null, kept, session.by);
   // The score fields being typed in, by cell: { text, misfit }.
   const [typed, setTyped] = useState({});
 

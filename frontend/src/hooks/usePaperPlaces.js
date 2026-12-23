@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readDrafts, writeDrafts } from '../utils/tastingStore';
+import { keepUnsent, readUnsent } from '../utils/tastingStore';
 import { isWholeOrder, rankable, storedOrder } from '../utils/tastingRanking';
 
 // Where the wines are ranked, a sheet holds places: 1, 2, 3 … in each flight.
@@ -22,7 +22,8 @@ const count = (typed) => Object.values(typed).reduce((sum, { places }) => sum + 
  * The places the host is typing in, for hooks/usePaperEntries. `cells` is the
  * tasting as that hook reads one (a "glass" for each glass of each taster on
  * paper, a "flight" for each flight of each of them), or null where nothing is
- * ranked; `kept` is what useTastingEntries holds of it.
+ * ranked; `kept` is what useTastingEntries holds of it, and `by` is the host,
+ * under whose name the places are kept on this phone (utils/tastingSession).
  *
  * → { textOf(cell, flight), stateOf(flight), type(cell, flight, text), leave(flight), flush, discard, refused, clearRefused }
  *   textOf    what the field of a cell shows: what is being typed, else the place it has
@@ -33,7 +34,7 @@ const count = (typed) => Object.values(typed).reduce((sum, { places }) => sum + 
  *             hidden: a field that is never left again would look saved and not be
  *   refused   [{ letter: cell, why }]: a place that was typed and never became part of an order that counted
  */
-export default function usePaperPlaces(cells, kept) {
+export default function usePaperPlaces(cells, kept, by) {
   const id = cells ? cells.id : null;
   const glasses = cells ? cells.glasses : null;
   // What is being typed, by flight: { from: [orders], places: { [cell]: text } }.
@@ -45,11 +46,17 @@ export default function usePaperPlaces(cells, kept) {
   const [, redraw] = useState(0);
   const [refused, setRefused] = useState([]);
 
+  // Only a flight that changed is written: a second tab may keep others there.
   const keep = useCallback((next) => {
+    const before = typed.current;
     typed.current = next;
-    if (id) writeDrafts(id, KEPT_AS, next);
+    if (id) {
+      for (const flight of Object.keys({ ...before, ...next })) {
+        if (next[flight] !== before[flight]) keepUnsent(by, id, KEPT_AS, flight, next[flight]);
+      }
+    }
     redraw((n) => n + 1);
-  }, [id]);
+  }, [by, id]);
 
   /** One flight of one taster, as its fields stand. */
   const flightNow = (flight) => {
@@ -81,10 +88,10 @@ export default function usePaperPlaces(cells, kept) {
 
   // Pick up what an earlier visit left.
   useEffect(() => {
-    typed.current = id ? readDrafts(id, KEPT_AS) : {};
+    typed.current = id ? readUnsent(by, id, KEPT_AS) : {};
     left.current = count(typed.current) > 0;
     redraw((n) => n + 1);
-  }, [id]);
+  }, [by, id]);
 
   // The tasting moved: a place typed for a wine that is revealed or gone meanwhile counts nowhere, and one that stands
   // beside a newer whole order gives way to it. This phone's own order, still on its way, is no newer one.
@@ -92,7 +99,8 @@ export default function usePaperPlaces(cells, kept) {
     if (!glasses) return;
     const lost = [];
     const next = {};
-    for (const [flight, { from, places }] of Object.entries(typed.current)) {
+    for (const [flight, typing] of Object.entries(typed.current)) {
+      const { from, places } = typing;
       const stored = storedOrder(glasses, flight);
       const newer = stored.length > 0 && isWholeOrder(stored, rankable(glasses, flight)) && !from.includes(stored.join())
         && !['saving', 'waiting'].includes(kept.rankingOf(flight).state);
@@ -103,7 +111,8 @@ export default function usePaperPlaces(cells, kept) {
           if (!newer) still[cell] = text;
         } else if (!glass || placeIn(text) !== (glass.my?.rank ?? null)) lost.push({ letter: cell, why: glass ? 'late' : 'gone' });
       }
-      if (Object.keys(still).length) next[flight] = { from, places: still };
+      const open = Object.keys(still).length;
+      if (open) next[flight] = open === Object.keys(places).length ? typing : { from, places: still };
     }
     if (count(next) !== count(typed.current)) {
       keep(next);

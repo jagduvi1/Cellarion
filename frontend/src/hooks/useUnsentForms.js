@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { keepUnsent, readUnsentForms } from '../utils/tastingStore';
+import { keepUnsent, readUnsent } from '../utils/tastingStore';
 
 // What the forms of a tasting save in one piece (the name of the evening, what
 // a wine is) goes the way a taster's entries do (hooks/useTastingEntries): it
@@ -10,36 +10,56 @@ import { keepUnsent, readUnsentForms } from '../utils/tastingStore';
 // One keeper holds all of it for the page of a tasting (TastingRoom provides
 // it), not each form for itself: a form that goes off screen with its tab
 // loses nothing, and what it typed is still sent. A form that stands on no
-// such page keeps its own.
+// such page keeps its own for as long as it is there.
 
 const RETRY_MS = 6000;
+const KEPT_AS = 'forms';
 
 export const UnsentForms = createContext(null);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// What is held of one tasting's forms, and the copy of it on the phone. Without a `by` there is none: `onPhone` then
+// answers with the value it is asked about, as if it were there.
+const holderFor = (by, id) => ({
+  by,
+  id,
+  over: false,
+  forms: new Map(Object.entries(by ? readUnsent(by, id, KEPT_AS) : {}).map(([name, value]) => [name, { value, send: null, waiting: true, sending: false }])),
+  onPhone: (name, value) => (by ? readUnsent(by, id, KEPT_AS)[name] : value),
+  write: (name, value) => { if (by) keepUnsent(by, id, KEPT_AS, name, value); },
+});
+
 /**
- * The keeper of one tasting's forms. `null` for the id keeps nothing.
+ * The keeper of one tasting's forms. `by` is whose they are on this phone (utils/tastingSession); without one nothing
+ * is written to it.
  * → { of(name), put(name, value, send), takeUp(name, send), discard }
  *   of       { value, waiting } of what was saved under that name and has no answer yet, else null; `waiting` once a send
  *            got none
  *   put      save it: `send(value, again)` resolves to false when there was no answer that settles it, to anything else
  *            when there was. One send at a time, the newest value after the one on its way
  *   takeUp   a form is there again that knows how to send what an earlier visit left
- *   discard  nothing of it stays on this phone
+ *   discard  nothing of it stays on this phone, and nothing is kept from now on: a form may still save what is typed in
+ *            it as it goes off the screen
  */
-export function useUnsentForms(tastingId) {
+export function useUnsentForms(by = null, tastingId = null) {
   const kept = useRef(null);
-  if (!kept.current || kept.current.id !== tastingId) {
-    const left = tastingId ? Object.entries(readUnsentForms(tastingId)) : [];
-    kept.current = { id: tastingId, forms: new Map(left.map(([name, value]) => [name, { value, send: null, waiting: true, sending: false }])) };
-  }
+  if (!kept.current || kept.current.by !== by || kept.current.id !== tastingId) kept.current = holderFor(by, tastingId);
   const [drawn, redraw] = useState(0);
 
   const go = useCallback(async (name) => {
-    const { id, forms } = kept.current;
+    const { forms, onPhone, write } = kept.current;
     const form = forms.get(name);
     if (!form || !form.send || form.sending) return;
+    // The phone's value is the one that counts, as for a taster's entries: another page on this seat may have sent it
+    // since, or changed it.
+    const newest = onPhone(name, form.value);
+    if (newest === undefined) {
+      forms.delete(name);
+      redraw((n) => n + 1);
+      return;
+    }
+    if (!same(newest, form.value)) form.value = newest;
     form.sending = true;
     let sent;
     let answer;
@@ -49,21 +69,22 @@ export function useUnsentForms(tastingId) {
     } while (form.value !== sent);
     form.sending = false;
     form.waiting = answer === false;
-    // Not where it was discarded meanwhile, or taken up by another page.
+    // Not where it was discarded meanwhile, nor a newer value that another page on this seat keeps there.
     if (!form.waiting && forms.get(name) === form) {
       forms.delete(name);
-      keepUnsent(id, name, undefined);
+      if (same(onPhone(name, sent), sent)) write(name, undefined);
     }
     redraw((n) => n + 1);
   }, []);
 
   const put = useCallback((name, value, send) => {
-    const { id, forms } = kept.current;
+    const { over, forms, write } = kept.current;
+    if (over) return;
     const form = forms.get(name) || { waiting: false, sending: false };
     form.send = send;
     if (!same(form.value, value)) form.value = value;
     forms.set(name, form);
-    if (id) keepUnsent(id, name, value);
+    write(name, value);
     redraw((n) => n + 1);
     go(name);
   }, [go]);
@@ -76,8 +97,9 @@ export function useUnsentForms(tastingId) {
   }, [go]);
 
   const discard = useCallback(() => {
-    const { id, forms } = kept.current;
-    for (const name of [...forms.keys()]) keepUnsent(id, name, undefined);
+    const { forms, write } = kept.current;
+    kept.current.over = true;
+    for (const name of forms.keys()) write(name, undefined);
     forms.clear();
     redraw((n) => n + 1);
   }, []);
@@ -112,9 +134,9 @@ export function useUnsentForms(tastingId) {
  *   now      the same value, read at this moment and not when the page was drawn
  *   put      save a value
  */
-export function useUnsentForm(tastingId, name, send) {
+export function useUnsentForm(name, send) {
   const shared = useContext(UnsentForms);
-  const own = useUnsentForms(shared ? null : tastingId);
+  const own = useUnsentForms();
   const { of, put, takeUp } = shared || own;
   // The form may be gone when its value is sent again: what it knew last is what sends it.
   const newest = useRef(send);

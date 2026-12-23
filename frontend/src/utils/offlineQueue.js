@@ -29,6 +29,9 @@ const OTHER_ACCOUNT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 // shown in the banner for 90 days by then.
 const ABANDONED_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 const SENT_KEEP_MS = 60 * 60 * 1000;
+
+/** Has something kept on this device for sending waited so long that nobody will send it? `foreign`: it is another account's than the one signed in. */
+export const isAbandoned = (age, foreign) => age > ABANDONED_MAX_AGE_MS || (foreign && age > OTHER_ACCOUNT_MAX_AGE_MS);
 export const QUEUE_CHANGED_EVENT = 'cellarion-offline-queue';
 
 let status = { pending: 0, attention: 0, syncing: false };
@@ -52,9 +55,8 @@ export async function sweepAbandonedQueue(userId = null) {
   const now = Date.now();
   const kept = [];
   for (const op of all) {
-    const age = now - Date.parse(op.createdAt);
     const foreign = userId !== null && String(op.userId) !== String(userId);
-    if (age > ABANDONED_MAX_AGE_MS || (foreign && age > OTHER_ACCOUNT_MAX_AGE_MS)) {
+    if (isAbandoned(now - Date.parse(op.createdAt), foreign)) {
       await deleteQueued(op.id); continue;
     }
     kept.push(op);
