@@ -44,7 +44,7 @@ if (!suite.uri) console.warn('services/tastingEntryOps.mongo.test.js skipped: se
 
 describeWithMongo('what a taster writes (real MongoDB)', () => {
   const {
-    oid, api, guestApi, HOST, ANNA, BEN, CHABLIS, newTasting, newBottle, openLink, joinGuest, clearTastings,
+    oid, api, guestApi, HOST, ANNA, BEN, CHABLIS, newTasting, newBottle, openLink, joinGuest, beforeNextWrite, clearTastings,
   } = suite;
 
   let Tasting; let Bottle; let JournalEntry; let audit;
@@ -210,6 +210,59 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
       });
       expect((await Tasting.findById(id).lean()).wines[0].drunkAnsweredAt).toBeNull();
     });
+
+    describe('answered once, whatever happens on the way', () => {
+      /** One bottle of the host's, poured and revealed. */
+      const poured = async (fields) => {
+        const bottle = await newBottle(fields);
+        const id = await newTasting({ mode: 'open', wines: [{ bottleId: String(bottle) }] });
+        await api('POST', `/${id}/start`, HOST);
+        await api('POST', `/${id}/reveal`, HOST, { all: true });
+        return { id, bottle, yes: () => api('POST', `/${id}/bottles/A`, HOST, { drunk: true }) };
+      };
+      const written = (action) => audit.logAudit.mock.calls.filter((c) => c[1] === action).map((c) => c[3]);
+      const statusOf = async (bottle) => (await Bottle.findById(bottle).lean()).status;
+
+      test('two yeses in one moment mark the bottle once, and only one of them says that it did', async () => {
+        const { bottle, yes } = await poured();
+        const both = await Promise.all([yes(), yes()]);
+        expect(both.map((res) => res.status)).toEqual([200, 200]);
+        expect(both.map((res) => res.body).sort((a, b) => b.drunk - a.drunk)).toEqual([
+          { drunk: true, bottleId: String(bottle) }, { drunk: false, bottleId: String(bottle), already: true },
+        ]);
+        expect(await statusOf(bottle)).toBe('drank');
+        expect(written('bottle.consume')).toHaveLength(1);
+        expect(written('tasting.bottle_answer')).toEqual([{ via: 'rest', letter: 'A', drunk: true }]);
+      });
+
+      test('a bottle that could not be marked is asked about again', async () => {
+        const { id, bottle, yes } = await poured();
+        const away = jest.spyOn(Bottle.prototype, 'save').mockRejectedValueOnce(new Error('the database is away'));
+        expect((await yes()).status).toBe(500);
+        away.mockRestore();
+        expect([await statusOf(bottle), (await glassOf(id, HOST, 'A')).askDrunk]).toEqual(['active', true]);
+
+        // On order it is not in the cellar yet: refused, and nothing is answered.
+        await Bottle.updateOne({ _id: bottle }, { $set: { status: 'ordered' } });
+        expect((await yes()).status).toBe(409);
+        expect((await Tasting.findById(id).lean()).wines[0].drunkAnsweredAt).toBeNull();
+        expect(written('tasting.bottle_answer')).toEqual([]);
+
+        await Bottle.updateOne({ _id: bottle }, { $set: { status: 'active' } });
+        expect((await yes()).body).toEqual({ drunk: true, bottleId: String(bottle) });
+      });
+
+      test('where the bottle was marked and what follows from it failed, the answer says that it was', async () => {
+        const { bottle, yes } = await poured();
+        const away = jest.spyOn(require('../models/Rack'), 'updateMany').mockRejectedValueOnce(new Error('the database is away'));
+        expect(await yes()).toEqual({ status: 200, body: { drunk: true, bottleId: String(bottle) } });
+        away.mockRestore();
+        expect(await statusOf(bottle)).toBe('drank');
+        expect(written('tasting.bottle_answer')).toEqual([{ via: 'rest', letter: 'A', drunk: true }]);
+        expect(audit.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ bottle: String(bottle) }), expect.any(String));
+        expect((await yes()).body).toEqual({ drunk: false, bottleId: String(bottle), already: true });
+      });
+    });
   });
 
   describe('each on their own scale', () => {
@@ -261,6 +314,81 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
       await api('POST', `/${id}/start`, HOST);
       expect((await api('PUT', `/${id}/entries/A`, HOST, { scale: '100' })).status).toBe(400);
       expect((await api('PUT', `/${id}/entries/A`, HOST, { scale: '5' })).status).toBe(400);
+    });
+  });
+
+  describe('two devices of one taster at the same glass in the same moment', () => {
+    const SETTINGS = { mode: 'open', wines: [{ name: 'One' }, { name: 'Two' }], guessFields: ['grape'] };
+    const NEBBIOLO = { grapes: [{ name: 'Nebbiolo' }] };
+    const started = async (settings) => {
+      const id = await newTasting({ ...SETTINGS, ...settings });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      return id;
+    };
+    const save = (id, fields) => api('PUT', `/${id}/entries/A`, ANNA, fields);
+    /** Her phone has read the entry; before it writes, her laptop saves the same glass. → what is stored then */
+    const crossing = async (id, { standing, laptop, phone }) => {
+      if (standing) await save(id, standing);
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => { expect((await save(id, laptop)).status).toBe(200); });
+      const answered = await save(id, phone);
+      expect(waylaid.used).toBe(true);
+      expect(answered.status).toBe(200);
+      const entries = (await Tasting.findById(id).lean()).entries.map(({ score, note, guess }) => ({ score, note, grapes: (guess?.grapes || []).map((g) => g.name) }));
+      // The phone is told what is stored, the laptop's part of it too.
+      const { entry } = answered.body;
+      expect(entry && { score: entry.score, note: entry.note }).toEqual(entries.length ? { score: entries[0].score, note: entries[0].note } : null);
+      return entries;
+    };
+
+    test.each([
+      ['a note, while a score is put right and a guess made', { standing: { score: 80 }, laptop: { score: 95, guess: NEBBIOLO }, phone: { note: 'tar' } }, { score: 95, note: 'tar', grapes: ['Nebbiolo'] }],
+      ['a score, while the note is written', { standing: { score: 80, guess: NEBBIOLO }, laptop: { note: 'tar' }, phone: { score: 95 } }, { score: 95, note: 'tar', grapes: ['Nebbiolo'] }],
+      ['the first note, while the first score is given', { laptop: { score: 95 }, phone: { note: 'tar' } }, { score: 95, note: 'tar', grapes: [] }],
+      ['a score, while the note is taken away', { standing: { note: 'tar' }, laptop: { note: '' }, phone: { score: 95 } }, { score: 95, note: '', grapes: [] }],
+      ['a note taken away, while the first score is given', { standing: { note: 'tar' }, laptop: { score: 95 }, phone: { note: '' } }, { score: 95, note: '', grapes: [] }],
+    ])('%s: both are kept, and nothing older is put back', async (_, saves, expected) => {
+      expect(await crossing(await started(), saves)).toEqual([expected]);
+    });
+
+    test('one takes the score away and the other the note: nothing is left of the entry, so the host can take the wine out', async () => {
+      const id = await started();
+      expect(await crossing(id, { standing: { score: 80, note: 'tar' }, laptop: { score: null }, phone: { note: '' } })).toEqual([]);
+      const wine = (await Tasting.findById(id).lean()).wines.find((w) => w.letter === 'A');
+      expect((await api('DELETE', `/${id}/wines/${wine._id}`, HOST)).status).toBe(200);
+    });
+
+    test('one takes the score away and the other the guess: the others are told that she is not done', async () => {
+      const id = await started();
+      await save(id, { score: 80, note: 'tar', guess: NEBBIOLO });
+      const { version } = (await api('GET', `/${id}`, HOST)).body.tasting;
+      expect(await crossing(id, { laptop: { score: null }, phone: { guess: null } })).toEqual([{ score: null, note: 'tar', grapes: [] }]);
+      const { tasting } = (await api('GET', `/${id}?v=${version}`, HOST)).body;
+      expect(tasting.glasses.find((g) => g.letter === 'A').scoredBy).toEqual([]);
+    });
+
+    test('a scale chosen on the one is not put back by a note from the other; of two that are chosen the later counts', async () => {
+      const id = await started({ ownScale: true, scale: '100', guessFields: [] });
+      const scale = async () => (await api('GET', `/${id}`, ANNA)).body.tasting.me.scale;
+      // Clearing a glass with nothing in it is no choice of a scale.
+      expect((await save(id, { note: '' })).status).toBe(200);
+      expect((await Tasting.findById(id).lean()).tasters.map((t) => t.scale)).toEqual([null, null]);
+      expect(await crossing(id, { laptop: { scale: '20' }, phone: { note: 'tar' } })).toEqual([{ score: null, note: 'tar', grapes: [] }]);
+      expect(await scale()).toBe('20');
+      await crossing(id, { laptop: { scale: '5' }, phone: { note: 'tar, roses', scale: '100' } });
+      expect(await scale()).toBe('100');
+    });
+
+    test('two saves inside one millisecond are two saves', async () => {
+      const id = await started();
+      await save(id, { score: 80 });
+      const at = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(at);
+      try {
+        expect(await crossing(id, { standing: { score: 81 }, laptop: { score: 95 }, phone: { note: 'tar' } })).toEqual([{ score: 95, note: 'tar', grapes: [] }]);
+      } finally {
+        clock.mockRestore();
+      }
     });
   });
 

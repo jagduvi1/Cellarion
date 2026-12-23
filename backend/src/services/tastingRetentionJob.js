@@ -1,8 +1,8 @@
 /**
  * The retention of tastings, run daily by services/scheduler.
  *
- * A guest is a person without an account: a display name and their scores
- * and notes in one tasting. They are deleted GUEST_RETENTION_DAYS after the
+ * A guest is a person without an account, with a phone or on paper: a display
+ * name and their scores and notes in one tasting. They are deleted GUEST_RETENTION_DAYS after the
  * tasting closed, which is what the join page tells a guest (the Privacy
  * Policy has to say it too before the `tastings` flag leaves off:
  * config/featureFlags), unless the guest signed in and took the seat along
@@ -15,12 +15,15 @@
  *     evening, and closing it would reveal its wines for good
  * A tasting of members only that was left unfinished stays as its host left it.
  *
- * The group's figures are frozen when a tasting closes, so the record of the
- * evening reads the same after its guests are gone.
+ * The group's figures are frozen when a tasting closes, the votes between the
+ * first two wines with them, so the record of the evening reads the same after
+ * its guests are gone; only who judged alike then compares the tasters who are
+ * left (services/tastingStats).
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
+const { withoutTasters } = require('./tastingBringers');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,7 +33,7 @@ const HAS_GUEST = { $elemMatch: { user: null } };
 /** Close the tastings nobody closed. → how many. */
 async function closeLeftOpen(now) {
   const idleSince = new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS);
-  const due = await Tasting.find({
+  const isDue = {
     $or: [
       { status: 'revealed', revealedAt: { $lt: new Date(now - AUTO_CLOSE_REVEALED_DAYS * DAY_MS) } },
       {
@@ -41,11 +44,13 @@ async function closeLeftOpen(now) {
         $or: [{ date: null }, { date: { $lt: idleSince } }],
       },
     ],
-  }).select('_id').limit(BATCH).lean();
+  };
+  const due = await Tasting.find(isDue).select('_id').limit(BATCH).lean();
   let closed = 0;
   for (const { _id } of due) {
     try {
-      if (await closeAsSystem(_id)) closed++;
+      // Its turn may come long after the list was read: one that somebody came back to meanwhile is left to them.
+      if (await closeAsSystem(_id, isDue)) closed++;
     } catch (err) {
       logger.warn({ err, tasting: String(_id) }, 'closing a tasting left open failed');
     }
@@ -76,7 +81,7 @@ async function deleteOldGuests(now) {
       for (const seat of tasting.tasters.filter((t) => !t.user)) {
         const result = await Tasting.updateOne(
           { _id: tasting._id, status: 'closed', tasters: { $elemMatch: { _id: seat._id, user: null } } },
-          { $pull: { tasters: { _id: seat._id, user: null }, entries: { taster: seat._id } }, $inc: { version: 1 } },
+          withoutTasters({ $eq: ['$$row._id', seat._id] }),
         );
         deleted += result.modifiedCount;
       }

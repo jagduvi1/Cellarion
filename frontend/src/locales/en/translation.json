@@ -206,14 +206,17 @@
       "tasting_closed": "This tasting is closed.",
       "tasting_not_planned": "That can only be changed before the tasting starts.",
       "tasting_not_running": "The tasting is not running.",
-      "tasting_wine_revealed": "This wine has been revealed, so its scores can no longer change.",
-      "tasting_wine_scored": "Somebody has scored this wine already, so it stays in the flight.",
-      "tasting_wine_locked": "In a double-blind tasting a wine cannot be taken out once the letters are dealt.",
+      "tasting_wine_revealed": "This wine has been revealed, so that can no longer change.",
+      "tasting_wine_scored": "Somebody has already entered something for this wine, so it stays in the flight.",
+      "tasting_wine_locked": "A wine cannot be taken out of this tasting once the letters are dealt.",
       "tasting_no_wines": "Add at least one wine before you start.",
       "tasting_helper_needed": "Choose a helper first: in a double-blind tasting someone other than the host holds the key.",
       "tasting_currency_needed": "Say which currency the prices are in before you start: the price is one of the things guessed.",
       "tasting_full": "This tasting is full.",
       "tasting_wines_full": "A tasting holds at most {{max}} wines.",
+      "tasting_my_wines_full": "You can bring at most {{max}} wines.",
+      "tasting_bottles_brought": "Others have put their bottles in already. Take those out before you change this.",
+      "tasting_flight_revealed": "That flight has been revealed, so no wine can join it any more.",
       "tasting_too_many_open": "You have {{max}} tastings that are not closed yet. Close or delete one first.",
       "tasting_too_many_hosted": "You host {{max}} tastings, the most there can be. Delete one you no longer need first.",
       "tasting_join_closed": "This link no longer lets people join.",
@@ -7419,20 +7422,29 @@
     "all": "All tastings",
     "ask": {
       "drunkNo": "Keep",
-      "drunkText": "Yes moves a bottle to your history on the day of the tasting, with your score. No leaves it in your cellar.",
+      "drunkText": "Yes moves a bottle to your history on the day of the tasting, with your score and note where you gave them. No leaves it in your cellar.",
       "drunkTitle": "Mark your bottles as drunk?",
       "drunkYes": "Drunk",
       "no": "No thanks",
+      "notesRanked": "Your ranks and notes go into your journal as one entry. Nothing is saved unless you say so.",
       "notesSaved": "Saved to your journal.",
       "notesText": "Your scores and notes go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.",
       "notesTitle": "Save your notes to your cellar?",
       "notesYes": "Save my notes",
       "openJournal": "Open the journal"
     },
+    "bring": {
+      "help": "Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.",
+      "late": "{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.",
+      "letter": "Bag your bottle and write {{letter}} on it.",
+      "priceShown": "Everyone in the tasting may be shown this price with the results.",
+      "title": "Your bottle",
+      "typed": "Producer, wine and year"
+    },
     "close": {
-      "confirm": "Every wine still hidden is revealed and the results are final. This cannot be undone.",
-      "guests": "The guests' names and scores are deleted on {{date}}. The group's results stay.",
-      "help": "Closing ends it for good: every wine is revealed, nothing more can be scored, and it stays here as a record.",
+      "confirm": "Every wine is then revealed and the results are final. This cannot be undone.",
+      "guests": "The guests' names and what they entered are deleted on {{date}}. The group's results stay.",
+      "help": "Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.",
       "title": "Close the tasting",
       "yes": "Close it"
     },
@@ -7443,11 +7455,13 @@
     "flight": {
       "addTyped": "Add “{{name}}” as typed",
       "alreadyIn": "That bottle is already in the flight.",
+      "bottleOf": "{{name}}'s bottle",
       "down": "Move down",
       "empty": "No wines yet. Add the first one below.",
       "flightN": "Flight {{n}}",
       "flightOf": "Flight of {{wine}}",
       "lateHelp": "A bottle that turns up late gets the next letter.",
+      "lateTold": "{{wine}} gets the next letter. The others see the new glass and the new wine in their list at the same moment, so they know which wine it is.",
       "notFound": "That wine could not be added.",
       "orderBlind": "The letters are dealt at random when you start, so this order gives nothing away.",
       "orderOpen": "In pouring order.",
@@ -7481,12 +7495,12 @@
       "yours": "Your guess"
     },
     "guest": {
-      "claimText": "You joined this tasting as a guest and are signed in now. Moving them keeps your scores and notes with your account.",
-      "claimTitle": "Move your scores to your account?",
+      "claimText": "You joined this tasting as a guest and are signed in now. Moving them keeps what you entered with your account.",
+      "claimTitle": "Move your entries to your account?",
       "claimYes": "Move them",
       "keepThem": "Create a free account to keep them.",
-      "kept": "You joined as a guest. Your name and scores are deleted 30 days after the tasting closes.",
-      "keptUntil": "You joined as a guest. Your name and scores are deleted on {{date}}.",
+      "kept": "You joined as a guest. Your name and what you entered are deleted 30 days after the tasting closes.",
+      "keptUntil": "You joined as a guest. Your name and what you entered are deleted on {{date}}.",
       "noKey": "This device has not joined this tasting. Ask the host for the link or the QR code.",
       "openAsMember": "Open it with my account",
       "signUp": "Create an account"
@@ -7499,7 +7513,7 @@
       "haveAccount": "Have a Cellarion account?",
       "join": "Join the tasting",
       "name": "Your name, as the others will see it",
-      "privacy": "No account needed. Your score and note for a wine are shown to everyone in the tasting when the host reveals it. Your name, scores and notes are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
+      "privacy": "No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
       "privacyLink": "Privacy Policy",
       "signIn": "Sign in to join with it"
     },
@@ -7517,17 +7531,19 @@
       "splitHint": "You number the bags in flight order. Your helper gets a card that turns each number into a letter, so nobody knows the whole key."
     },
     "leave": "Leave this tasting",
-    "leaveConfirm": "You are taken out of the tasting, and your scores and notes in it are deleted.",
+    "leaveConfirm": "You are taken out of the tasting, and what you entered in it is deleted. Before the start, a bottle you were bringing leaves the flight too.",
     "leaveYes": "Leave",
     "list": {
       "create": "New tasting",
       "invitations": "Invitations",
       "namePlaceholder": "e.g. Barolo night",
       "newName": "Name of a new tasting",
+      "noMatch": "No tasting found.",
       "none": "No tastings yet.",
       "now": "Under way",
       "past": "Past",
-      "planned": "Coming up"
+      "planned": "Coming up",
+      "search": "Search by name, place or wine"
     },
     "lobby": {
       "accept": "Join",
@@ -7541,6 +7557,10 @@
       "scale": "Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.",
       "waiting": "The host has not started yet. This page updates by itself when they do."
     },
+    "method": {
+      "rank": "Ranking",
+      "score": "Scores"
+    },
     "mode": {
       "blind": "Blind",
       "blindHint": "The tasters see only letters. You hold the key.",
@@ -7552,6 +7572,13 @@
       "semiBlindHint": "Everyone knows which wines are poured, not which glass is which."
     },
     "offline": "No connection. What you enter is kept on this phone and sent when it is back.",
+    "paper": {
+      "add": "Add",
+      "cell": "{{name}}, wine {{letter}}",
+      "help": "Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.",
+      "open": "Not complete yet: {{names}}. A flight is saved once each wine in it has its own place, 1 for the best.",
+      "title": "People without a phone"
+    },
     "people": {
       "copied": "Copied",
       "copy": "Copy link",
@@ -7571,27 +7598,44 @@
       "newLink": "Make a new link",
       "newLinkConfirm": "The old link stops working. People who already joined stay in the tasting.",
       "notHelper": "Not the helper",
+      "paper": "On paper",
       "qrAlt": "QR code of the join link",
       "remove": "Remove {{name}}",
-      "removeConfirm": "{{name}} leaves the tasting, and their scores and notes are deleted.",
+      "removeConfirm": "{{name}} leaves the tasting, and what they entered in it is deleted. Before the start, a bottle they were bringing leaves the flight too.",
       "removeTitle": "Remove from the tasting?",
       "removeYes": "Remove",
       "share": "Share",
       "showQr": "Show QR code",
       "title": "People"
     },
-    "refused": "Wine {{letters}} was revealed before your score for it arrived, so it was not counted.",
+    "print": {
+      "kept": "The host types in what you write here, in Cellarion. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host. More: {{address}}",
+      "results": "Print the results",
+      "sheets": "Print scoring sheets"
+    },
+    "rank": {
+      "asIs": "Rank them in this order",
+      "none": "Not ranked yet",
+      "placeAll": "Place every wine of the flight to save your order.",
+      "shownAtReveal": "You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.",
+      "title": "Rank the flight"
+    },
+    "refused": "Wine {{letters}} was revealed before what you entered for it arrived, so that was not counted.",
     "refusedGone": "Wine {{letters}} was taken out of the tasting, so what you entered for it was not kept.",
     "refusedInvalid": "What you entered for wine {{letters}} was not accepted. Enter it again.",
     "results": {
       "above": "{{n}} above the group",
+      "averageRank": "Average rank {{rank}}",
       "below": "{{n}} below the group",
+      "broughtBy": "Brought by {{name}}",
       "divisive": "Most divisive",
       "everyone": "Everyone's scores and notes",
+      "everyoneRanked": "Everyone's ranks and notes",
       "group": "Group",
       "hiddenLeft_one": "{{count}} wine not revealed yet: {{letters}}",
       "hiddenLeft_other": "{{count}} wines not revealed yet: {{letters}}",
       "none": "No wine has been revealed yet. Results show here when the host reveals them.",
+      "rankedBy": "Ranked by {{n}} of {{total}}",
       "same": "right on the group",
       "scores_one": "{{count}} score",
       "scores_other": "{{count}} scores",
@@ -7601,11 +7645,11 @@
     },
     "reveal": {
       "all": "Reveal all wines",
-      "confirm": "Their scores are locked from then on. This cannot be undone.",
+      "confirm": "What everyone entered for them is locked from then on. This cannot be undone.",
       "flight": "Reveal flight {{n}}",
-      "help": "A reveal shows the wine and everyone's scores, and locks those scores.",
+      "help": "A reveal shows the wine and what everyone thought of it, and locks that.",
       "notScored": "{{letter}}: not scored yet by {{names}}",
-      "scored": "{{n}} of {{total}} have scored",
+      "scored": "{{n}} of {{total}} done",
       "stepEnd": "All at the end",
       "stepFlight": "After each flight",
       "stepWine": "After each wine",
@@ -7622,11 +7666,14 @@
       "type": "Type a score"
     },
     "setup": {
+      "bring": "Each taster brings a bottle",
+      "bringHint": "You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others' bottles goes in which flight is dealt at the start.",
       "delete": "Delete this tasting",
       "deleteConfirm": "The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.",
       "details": "The evening",
       "how": "How it runs",
       "keyHolder": "Who bags the bottles",
+      "method": "How it is judged",
       "mode": "What the tasters know",
       "name": "Name",
       "needCurrency": "Say which currency the prices are in first: the price is one of the things guessed.",
@@ -7636,20 +7683,34 @@
       "place": "Where",
       "reveal": "When you reveal",
       "scale": "Scale",
+      "semiBring": "Until the start you see only whose bottles are there. Then you get the list of wines like everyone, and nobody is told who brought which. Each person gets the letter of their own bottle, and which of the others' bottles goes in which flight is dealt at the start.",
+      "showPrices": "Show the wines' prices with the results",
       "start": "Start the tasting",
       "startBlind": "Each wine gets a letter, and you get the key: which letter to write on which bottle.",
-      "startHelp": "You can start ahead of the evening to bag the bottles; the tasters score when they sit down.",
+      "startBring": "Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others'.",
+      "startHelp": "You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.",
       "startHelper": "Each wine gets a letter. {{name}} sees which letter goes on which bottle; you see only letters.",
-      "startOpen": "Everyone in the tasting can start scoring.",
+      "startOpen": "Everyone in the tasting can start tasting.",
       "startSplit": "You get the order to number the bags in, and {{name}} a card that turns each number into a letter.",
-      "startWarning": "The mode and the scale cannot change after this.",
-      "startWarningPrice": "The mode, the scale and the currency of the prices cannot change after this.",
+      "startWarning": "The mode and how the wines are judged cannot change after this.",
+      "startWarningPrice": "The mode, how the wines are judged and the currency of the prices cannot change after this.",
       "startYes": "Start",
       "theme": "Theme",
       "themePlaceholder": "e.g. Nebbiolo under 400 kr, one bottle each",
       "when": "When"
     },
-    "shownAtReveal": "Your score and note for a wine are shown to everyone in the tasting when the host reveals it.",
+    "share": {
+      "button": "Share the result"
+    },
+    "shownAtReveal": "What you enter for a wine is shown to everyone in the tasting when the host reveals it.",
+    "stats": {
+      "alike": "Most alike: {{a}} and {{b}}",
+      "clear": "A clear winner: {{first}} over {{second}}, {{forFirst}} to {{forSecond}}",
+      "close": "Too close to call between {{first}} and {{second}} ({{forFirst}} to {{forSecond}})",
+      "closest": "Your palate was closest to {{name}}'s",
+      "title": "The evening in numbers",
+      "value": "Best value: {{letter}}, {{score}} at {{price}}"
+    },
     "status": {
       "closed": "Closed",
       "planned": "Planned",
@@ -7682,6 +7743,8 @@
       "wineScored": "Wine {{letter}}, scored",
       "yourScale": "Your scale"
     },
+    "tasterCount_one": "{{count}} taster",
+    "tasterCount_other": "{{count}} tasters",
     "title": "Tastings",
     "wineCount_one": "{{count}} wine",
     "wineCount_other": "{{count}} wines"

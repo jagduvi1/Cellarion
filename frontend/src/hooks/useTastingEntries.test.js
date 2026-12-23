@@ -6,16 +6,16 @@ import { tastingView, answer, memoryStorage, blockedStorage, deferred } from '..
 // (and named) only when the server refuses it for good.
 
 const { default: useTastingEntries } = await import('./useTastingEntries');
-const { readDrafts, writeDrafts } = await import('../utils/tastingStore');
+const { readUnsent, keepUnsent } = await import('../utils/tastingStore');
 const { memberSession } = await import('../utils/tastingSession');
 
 let saveEntry;
 let onSaved;
 const setup = (tasting = tastingView(), session = {}) => renderHook(
-  ({ view }) => useTastingEntries({ session: { guest: false, ...session, saveEntry }, tasting: view, onSaved }),
+  ({ view }) => useTastingEntries({ session: { by: 'u1', guest: false, ...session, saveEntry }, tasting: view, onSaved }),
   { initialProps: { view: tasting } },
 );
-const stored = () => readDrafts('tasting1', 't-me');
+const stored = (by = 'u1') => readUnsent(by, 'tasting1', 't-me');
 const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 // The tasting with the taster's own entry for one glass replaced: what the page shows once the server stored it.
 const withMy = (view, letter, my, over = {}) => ({ ...view, ...over, glasses: view.glasses.map((g) => (g.letter === letter ? { ...g, my } : g)) });
@@ -287,6 +287,43 @@ describe('a score that did not get there is named, never dropped silently', () =
     expect(stored()).toEqual({});
   });
 
+  test('nothing is said of a score that arrived, its answer lost, when the wine was revealed meanwhile', async () => {
+    const onItsWay = deferred();
+    const tooLate = async () => answer({ error: 'revealed', code: 'tasting_wine_revealed' }, 409);
+    const counted = { revealed: true, my: { score: 90, scale: '100', note: 'bright', guess: null } };
+    // The reveal is read while the score is still on its way.
+    saveEntry.mockImplementationOnce(() => onItsWay.promise).mockImplementation(tooLate);
+    const view = tastingView();
+    const first = setup(view);
+    act(() => { first.result.current.edit('C', { score: 90, note: 'bright ' }); });
+    await tick(900);
+    first.rerender({ view: withGlass(view, 'C', counted) });
+    await act(async () => { onItsWay.reject(new TypeError('Failed to fetch')); await vi.advanceTimersByTimeAsync(0); });
+    await tick(6000);
+    expect(first.result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    first.unmount();
+    await tick(0);
+
+    // The refusal comes before the reveal is read: which of the two it was is said when it is.
+    for (const [change, named] of [[counted, []], [{ revealed: true, my: null }, [{ letter: 'C', why: 'late' }]]]) {
+      saveEntry.mockReset();
+      saveEntry.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementation(tooLate);
+      const next = setup(view);
+      act(() => { next.result.current.edit('C', { score: 90 }); });
+      await tick(900);
+      await tick(6000);
+      expect(saveEntry).toHaveBeenCalledTimes(2);
+      expect(next.result.current.refused).toEqual([]);
+      next.rerender({ view: withGlass(view, 'C', change) });
+      expect(next.result.current.refused).toEqual(named);
+      expect(stored()).toEqual({});
+      next.unmount();
+      await tick(0);
+    }
+  });
+
   test('a wine the host took out is named as taken out, not as revealed', async () => {
     saveEntry.mockResolvedValue(answer({ error: 'This tasting has no wine C.', code: 'tasting_no_such_glass', letter: 'C' }, 404));
     const { result } = setup();
@@ -339,7 +376,8 @@ describe('a seat that is no longer reached this way', () => {
     first.unmount(); // sends on the way out
     expect(saveEntry).toHaveBeenCalledTimes(1);
     // The page opened next holds a newer score for C and one for B.
-    writeDrafts('tasting1', 't-me', { B: { score: 70, at: 1 }, C: { score: 85, at: Date.now() + 5000 } });
+    keepUnsent('u1', 'tasting1', 't-me', 'B', { score: 70, at: 1 });
+    keepUnsent('u1', 'tasting1', 't-me', 'C', { score: 85, at: Date.now() + 5000 });
     await act(async () => {
       onItsWay.resolve(answer({ entry: { letter: 'C', score: 80, note: '', scale: '100' }, version: 6 }));
       await vi.advanceTimersByTimeAsync(0);
@@ -358,6 +396,107 @@ describe('a seat that is no longer reached this way', () => {
     expect(saveEntry).toHaveBeenCalledTimes(2);
     expect(stored()).toEqual({});
   });
+});
+
+describe('two pages open on the same seat', () => {
+  const offline = async () => { throw new TypeError('Failed to fetch'); };
+
+  test('each keeps its own entries on the phone, beside the other\'s', async () => {
+    saveEntry.mockImplementation(offline);
+    const one = setup();
+    const two = setup();
+    act(() => { one.result.current.edit('C', { score: 90 }); });
+    act(() => { two.result.current.edit('B', { note: 'tar' }); });
+    await tick(7000);
+    expect(stored()).toMatchObject({ C: { score: 90 }, B: { note: 'tar' } });
+    // One of them is closed: what it held is still there for the next visit.
+    one.unmount();
+    act(() => { two.result.current.edit('B', { note: 'tar and roses' }); });
+    await tick(7000);
+    expect(stored()).toMatchObject({ C: { score: 90 }, B: { note: 'tar and roses' } });
+  });
+
+  test('a score the other page has changed or sent since is not sent from here as it was', async () => {
+    saveEntry.mockImplementation(offline);
+    const one = setup();
+    act(() => { one.result.current.edit('C', { score: 85 }); });
+    await tick(1000);
+    // Opened now, it picks up the 85 that waits.
+    const two = setup();
+    await tick(1000);
+    act(() => { one.result.current.edit('C', { score: 90 }); });
+    saveEntry.mockClear();
+    saveEntry.mockImplementation(async (id, letter, fields) => answer({ entry: { letter, note: '', ...fields, scale: '100' }, version: 6 }));
+    await act(async () => { await two.result.current.flush(); });
+    expect(saveEntry.mock.calls.map(([, letter, fields]) => [letter, fields])).toEqual([['C', { score: 90 }]]);
+    await act(async () => { await one.result.current.flush(); });
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    expect(stored()).toEqual({});
+  });
+
+  const sent = () => saveEntry.mock.calls.map(([, letter, fields]) => [letter, fields]);
+  const online = () => {
+    saveEntry.mockClear();
+    saveEntry.mockImplementation(async (id, letter, fields) => answer({ entry: { letter, note: '', ...fields, scale: '100' }, version: 6 }));
+  };
+
+  test('a score in one and a note in the other for the same glass are one entry, and both arrive', async () => {
+    saveEntry.mockImplementation(offline);
+    const one = setup();
+    const two = setup();
+    act(() => { one.result.current.edit('C', { score: 90 }); });
+    act(() => { two.result.current.edit('C', { note: 'tar' }); });
+    expect(stored().C).toMatchObject({ score: 90, note: 'tar' });
+    // What is written there now stands beside the score here too.
+    expect(two.result.current.entryOf('C')).toMatchObject({ score: 90, note: 'tar' });
+    act(() => { one.result.current.edit('C', { score: 91 }); });
+    expect(stored().C).toMatchObject({ score: 91, note: 'tar' });
+    await tick(1000);
+    online();
+    await act(async () => { await one.result.current.flush(); await two.result.current.flush(); });
+    expect(sent()).toEqual([['C', { score: 91, note: 'tar' }]]);
+    expect(stored()).toEqual({});
+  });
+
+  test('a note does not take along a score that the other page has put right and sent since', async () => {
+    saveEntry.mockImplementation(offline);
+    const one = setup();
+    act(() => { one.result.current.edit('C', { score: 85 }); });
+    await tick(1000);
+    const two = setup();
+    await tick(1000);
+    online();
+    act(() => { one.result.current.edit('C', { score: 90 }); });
+    await act(async () => { await one.result.current.flush(); });
+    act(() => { two.result.current.edit('C', { note: 'tar' }); });
+    await act(async () => { await two.result.current.flush(); });
+    expect(sent()).toEqual([['C', { score: 90 }], ['C', { note: 'tar' }]]);
+  });
+
+  test('where each taster chooses a scale, a score is on the one its own page showed', async () => {
+    saveEntry.mockImplementation(offline);
+    const own = tastingView({ ownScale: true });
+    const one = setup(own);
+    const two = setup(own);
+    act(() => { one.result.current.edit('C', { scale: '20', score: null }); });
+    act(() => { one.result.current.edit('C', { score: 17 }); });
+    expect(two.result.current.entryOf('C').scale).toBe('100');
+    act(() => { two.result.current.edit('C', { score: 90 }); });
+    expect(stored().C).toMatchObject({ score: 90, scale: '100' });
+  });
+});
+
+test('another account on the same phone neither reads nor replaces what the first one left', async () => {
+  saveEntry.mockRejectedValue(new TypeError('Failed to fetch'));
+  const first = setup();
+  act(() => { first.result.current.edit('C', { score: 93 }); });
+  await tick(900);
+  first.unmount();
+  const second = setup(tastingView(), { by: 'u2' });
+  expect(second.result.current.entryOf('C').score).toBeNull();
+  act(() => { second.result.current.edit('C', { score: 60 }); });
+  await tick(900);
+  expect([stored('u1').C.score, stored('u2').C.score]).toEqual([93, 60]);
 });
 
 test('flush answers when everything on its way has an answer, also what an earlier flush sent', async () => {
@@ -468,6 +607,9 @@ test('a taster who leaves the tasting leaves nothing they entered on the phone',
   await tick(900);
   expect(stored().C.note).toBe('mine');
   act(() => { result.current.discard(); });
+  expect(stored()).toEqual({});
+  // Nor does what a field still says as it goes off the screen.
+  act(() => { result.current.edit('C', { note: 'mine, and more' }); });
   expect(stored()).toEqual({});
   saveEntry.mockClear();
   unmount();

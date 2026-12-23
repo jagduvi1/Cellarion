@@ -101,7 +101,7 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect((await api('GET', '', ANNA)).body.tastings).toEqual([]);
   });
 
-  test('a started one goes to the member who has been in it longest, without what the host\'s bottles cost', async () => {
+  test('a started one goes to the member who has been in it longest, without its place and without what the host\'s bottles cost', async () => {
     const leaving = await leavingHost();
     const { id } = await hostedBy(leaving);
     await api('POST', `/${id}/start`, leaving.user);
@@ -120,11 +120,40 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(stored.wines[0].answer).toMatchObject({ vintage: '2016', producer: 'Brovia', country: { name: 'Italy' } });
     expect(stored.version).toBeGreaterThan(before.version);
     expect(JSON.stringify(stored)).not.toContain(String(leaving.user));
+    // Where it was is often the home of who left; what the evening was stays.
+    expect(before.place).toBe('Storgatan 5');
+    expect(stored).toMatchObject({ place: '', name: 'The last one' });
 
     const anna = (await api('GET', `/${id}`, ANNA)).body.tasting;
     expect(anna.can).toMatchObject({ reveal: true, close: true, delete: true });
     expect(JSON.stringify(anna)).not.toMatch(/"price":\s*450/);
     expect((await api('POST', `/${id}/reveal`, ANNA, { all: true })).body.tasting.status).toBe('revealed');
+  });
+
+  test.each(['helper', 'split'])('the key is never left to a role nobody has (%s): a helper who becomes the host goes on holding it, and any other new host is told nothing', async (keyHolder) => {
+    const leaving = await leavingHost();
+    const evening = async (helper) => {
+      const { id } = await hostedBy(leaving, { mode: 'double_blind', keyHolder, guessFields: [] });
+      const { tasters } = (await api('GET', `/${id}`, leaving.user)).body.tasting;
+      await api('PUT', `/${id}/helper`, leaving.user, { tasterId: tasters.find((t) => t.name === helper).id });
+      await api('POST', `/${id}/start`, leaving.user);
+      return id;
+    };
+    const [annaHelps, benHelps] = [await evening('Anna'), await evening('Ben')];
+    expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 2 });
+    const viewOf = async (id, as) => (await api('GET', `/${id}`, as)).body.tasting;
+    const named = (view) => view.glasses.filter((g) => g.wine).length;
+
+    const hers = await viewOf(annaHelps, ANNA);
+    expect(hers).toMatchObject({ mode: 'blind', keyHolder: 'host', card: null, me: { role: 'host', holdsKey: true } });
+    expect(named(hers)).toBe(2);
+    expect(named(await viewOf(annaHelps, BEN))).toBe(0);
+    // Ben still holds it, or his card, and Anna tastes as blind as she did.
+    const other = await viewOf(benHelps, ANNA);
+    expect(other).toMatchObject({ mode: 'double_blind', keyHolder, me: { role: 'host', holdsKey: false } });
+    expect(named(other)).toBe(0);
+    const ben = await viewOf(benHelps, BEN);
+    expect(keyHolder === 'split' ? ben.card.length : named(ben)).toBe(2);
   });
 
   test('a wine the member put in a flight that is somebody else\'s stays, without their name on it or what it cost them', async () => {
@@ -140,6 +169,30 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(String(stored.host)).toBe(String(HOST));
   });
 
+  test('a closed tasting whose close was cut short keeps the figures the table saw, the best buy with them', async () => {
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving, { showPrices: true });
+    await Tasting.updateOne({ _id: id }, { $set: { 'wines.1.answer.price': 900, 'wines.1.answer.currency': 'SEK' } });
+    await api('POST', `/${id}/start`, leaving.user);
+    for (const [letter, scores] of [['A', [95, 85, 90]], ['B', [70, 80, 90]]]) {
+      for (const [i, as] of [leaving.user, ANNA, BEN].entries()) await api('PUT', `/${id}/entries/${letter}`, as, { score: scores[i] });
+    }
+    await api('POST', `/${id}/close`, leaving.user);
+    const figures = async () => {
+      const { wines, headToHead, bestValue } = await Tasting.findById(id).lean();
+      return { results: wines.map((wine) => wine.result), headToHead, bestValue };
+    };
+    const asClosed = await figures();
+    expect(asClosed).toMatchObject({ results: [{ average: 90, count: 3 }, { average: 80, count: 3 }], headToHead: { first: 'A', forFirst: 2 }, bestValue: 'A' });
+    await Tasting.updateOne({ _id: id }, { $set: { 'wines.$[].result': null, headToHead: null, bestValue: null } });
+
+    expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 1, left: 1 });
+    const stored = await Tasting.findById(id).lean();
+    expect(stored.entries).toHaveLength(4);
+    expect(stored.wines.map((wine) => wine.answer.price)).toEqual([null, null]);
+    expect(await figures()).toEqual(asClosed);
+  });
+
   test('when the heir leaves in the same moment, the next member gets it', async () => {
     const leaving = await leavingHost();
     const { id } = await hostedBy(leaving);
@@ -153,6 +206,35 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(String(stored.host)).toBe(String(BEN));
     expect(seatsOf(stored)).toEqual([[String(BEN), 'host']]);
     expect((await api('GET', `/${id}`, BEN)).body.tasting.can.close).toBe(true);
+  });
+
+  test('a member the tasting has just been handed to can neither leave it nor be taken out of it: it is never without its host', async () => {
+    const leaving = await leavingHost();
+    for (const goes of ['leaves', 'is taken out']) {
+      const { id } = await hostedBy(leaving);
+      const { tasters } = (await api('POST', `/${id}/start`, leaving.user)).body.tasting;
+      const annas = tasters.find((t) => t.name === 'Anna').id;
+      // Anna is a taster when it is read; the host's account is gone, and the tasting hers, before it is written.
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => Tasting.updateOne(
+        { _id: id }, { $set: { host: ANNA, 'tasters.$[anna].role': 'host' } }, { arrayFilters: [{ 'anna._id': annas }] },
+      ));
+      const res = goes === 'leaves' ? await api('DELETE', `/${id}/me`, ANNA) : await api('DELETE', `/${id}/tasters/${annas}`, leaving.user);
+      expect(waylaid.used).toBe(true);
+      expect([goes, res.status, res.body.error]).toEqual([goes, 400, expect.stringMatching(/^The host cannot .*delete the tasting instead/)]);
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting).toMatchObject({ me: { role: 'host' }, can: { close: true } });
+      await Tasting.deleteOne({ _id: id });
+    }
+  });
+
+  test('a leave that crosses the whole erasure of the host\'s account leaves the tasting with the one it was handed to', async () => {
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving);
+    await api('POST', `/${id}/start`, leaving.user);
+    beforeNextWrite('findOneAndUpdate', () => eraseMemberFromTastings(leaving.user));
+    expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(400);
+    const stored = await Tasting.findById(id).lean();
+    expect(String(stored.host)).toBe(String(ANNA));
+    expect(seatsOf(stored)).toEqual([[String(ANNA), 'host'], [String(BEN), 'taster']]);
   });
 
   test('when the last member leaves in the same moment, the tasting is deleted, guests and all', async () => {

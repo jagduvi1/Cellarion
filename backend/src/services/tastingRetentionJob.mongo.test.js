@@ -34,7 +34,7 @@ jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.
   .notifyThatCanBeAwaited(jest.requireActual('./tastingNotify')));
 
 const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
-const { GUEST_RETENTION_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
+const { GUEST_RETENTION_DAYS, AUTO_CLOSE_IDLE_DAYS, AUTO_CLOSE_REVEALED_DAYS } = require('../config/tastings');
 
 jest.setTimeout(120000);
 
@@ -95,6 +95,36 @@ describeWithMongo('the retention of tastings (real MongoDB)', () => {
         ['A', 1, true, 0], ['B', 2, true, 0], ['C', 3, true, 0],
       ]);
       expect(audit.logAudit.mock.calls.filter((c) => c[1] === 'tasting.close').map((c) => [c[0], c[3]])).toEqual([[null, { via: 'retention' }]]);
+    });
+
+    test('one its host comes back to while the pass is at work is left to them: nothing is revealed, and the table can taste', async () => {
+      const id = await withGuest({ mode: 'blind' });
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => {
+        // The host presses Start on the day of the pass.
+        await api('POST', `/${id}/start`, HOST);
+        await Tasting.updateOne({ _id: id }, { $set: { updatedAt: new Date(Date.now() + (AUTO_CLOSE_IDLE_DAYS + 1) * DAY) } }, { timestamps: false });
+      });
+      expect(await passAt(AUTO_CLOSE_IDLE_DAYS + 1)).toMatchObject({ closed: 0 });
+      expect(waylaid.used).toBe(true);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.status).toBe('running');
+      expect(stored.wines.every((w) => !w.revealedAt)).toBe(true);
+      expect(audit.logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toEqual([]);
+
+      // And one that is given a new date in that moment.
+      const moved = await withGuest({ mode: 'blind' });
+      beforeNextWrite('findOneAndUpdate', () => Tasting.updateOne({ _id: moved }, { $set: { date: new Date(Date.now() + 90 * DAY) } }, { timestamps: false }), (filter) => String(filter._id) === String(moved));
+      await passAt(AUTO_CLOSE_IDLE_DAYS + 1);
+      expect(await statusOf(moved)).toBe('planned');
+    });
+
+    test('one whose wines are all revealed is closed seven days later, whoever is in it', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(await passAt(AUTO_CLOSE_REVEALED_DAYS - 1)).toMatchObject({ closed: 0 });
+      expect(await passAt(AUTO_CLOSE_REVEALED_DAYS + 1)).toMatchObject({ closed: 1 });
+      expect(await statusOf(id)).toBe('closed');
     });
 
     test('a tasting planned for a date still ahead is never closed for standing still', async () => {

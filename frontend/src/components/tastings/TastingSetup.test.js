@@ -79,6 +79,92 @@ test('where the price is guessed, the start waits for the currency the prices ar
   expect(start().disabled).toBe(false);
 });
 
+describe('how it runs is one form', () => {
+  /** What the form asks, top to bottom: the legends of its groups and the switches that stand alone. */
+  const asked = () => [...screen.getByText('How it runs').closest('.tasting-card').querySelectorAll('legend, .tasting-switch')]
+    .filter((el) => el.tagName === 'LEGEND' || !el.closest('fieldset')).map((el) => el.textContent);
+
+  test('in the order a host decides it: how it is judged, what the tasters know, who brings, what is guessed, the prices, the reveal', () => {
+    renderSetup(plannedHostView({ mode: 'double_blind', keyHolder: 'helper' }));
+    expect(asked()).toEqual([
+      'How it is judged', 'Scale', 'Each taster may score on the scale they are used to', 'What the tasters know', 'Each taster brings a bottle', 'Who bags the bottles',
+      'What the tasters guess', 'Show the wines\' prices with the results', 'When you reveal',
+    ]);
+  });
+
+  test('a choice another one rules out is not there, and no setting is asked about twice', () => {
+    renderSetup(plannedHostView({ method: 'rank', revealStep: 'flight', mode: 'double_blind', keyHolder: 'bringers', bring: true, currency: 'SEK', guessFields: [{ field: 'price', points: 10 }] }));
+    // Ranked: no scale. Everyone brings: nobody bags for the host. The price is guessed: the reveal tells it, and its currency is asked for once.
+    expect(asked()).toEqual(['How it is judged', 'What the tasters know', 'Each taster brings a bottle', 'What the tasters guess', 'When you reveal']);
+    expect(screen.queryByRole('button', { name: 'After each wine' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Which wine' })).toBeNull();
+    expect(screen.getAllByLabelText('Prices are in')).toHaveLength(1);
+  });
+
+  test('the prices are asked about here and not once more under the flight', () => {
+    renderSetup(plannedHostView({ showPrices: true, currency: 'SEK' }));
+    expect(screen.getAllByRole('checkbox', { name: 'Show the wines\' prices with the results' })).toHaveLength(1);
+    expect(screen.getAllByLabelText('Prices are in')).toHaveLength(1);
+  });
+});
+
+describe('each taster brings a bottle', () => {
+  const bringing = (over = {}) => plannedHostView({ mode: 'double_blind', keyHolder: 'bringers', bring: true, ...over });
+
+  test('one switch turns it on, and it is saved as chosen', () => {
+    renderSetup(plannedHostView({ mode: 'blind' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Each taster brings a bottle' }));
+    expect(saved).toEqual([{ bring: true }]);
+    expect(JSON.parse(auth.apiFetch.mock.calls[0][1].body)).toEqual({ bring: true });
+  });
+
+  test('nobody holds the key then: there is no helper to choose, and the start does not wait for one', () => {
+    renderSetup(bringing());
+    expect(screen.queryByText('Who bags the bottles')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Make helper' })).toBeNull();
+    expect(screen.queryByText(/Choose a helper/)).toBeNull();
+    // No hint that says the host or a helper holds it.
+    expect(screen.queryByText(/You hold the key|a helper holds the key/)).toBeNull();
+    expect(screen.getByText(/You do not see what the others bring before you reveal it/)).toBeTruthy();
+    const start = screen.getByRole('button', { name: 'Start the tasting' });
+    expect(start.disabled).toBe(false);
+    fireEvent.click(start);
+    expect(screen.getByText(/Everyone sees the letter of the bottle they brought/)).toBeTruthy();
+  });
+
+  test('semi-blind: the host is told that the list comes with the start, for them as for everyone, and that it never says whose', () => {
+    renderSetup(bringing({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }] }));
+    expect(screen.getByText('Everyone knows which wines are poured, not which glass is which.')).toBeTruthy();
+    expect(screen.getByText(/^Until the start you see only whose bottles are there\. Then you get the list of wines like everyone, and nobody is told who brought which\./)).toBeTruthy();
+    // Nothing else says otherwise.
+    expect(screen.queryByText(/You do not see what the others bring|You do not see the list|not asked/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Which wine' }).checked).toBe(true);
+  });
+
+  test('nobody holds the key, so blind and double blind come to the same: the one that is on is offered, not both', () => {
+    const modes = () => screen.getAllByRole('radio').map((radio) => [radio.closest('label').querySelector('.tasting-mode-name').textContent, radio.checked]);
+    const first = renderSetup(bringing({ mode: 'blind' }));
+    expect(modes()).toEqual([['Open', false], ['Semi-blind', false], ['Blind', true]]);
+    first.unmount();
+    const second = renderSetup(bringing({ mode: 'double_blind' }));
+    expect(modes()).toEqual([['Open', false], ['Semi-blind', false], ['Double blind', true]]);
+    second.unmount();
+    renderSetup(plannedHostView({ mode: 'blind' }));
+    expect(modes()).toHaveLength(4);
+  });
+
+  test('the host is told that the start deals which of the others\' bottles goes in which flight', () => {
+    renderSetup(bringing());
+    expect(screen.getByText(/Which of the others' bottles goes in which flight is dealt at the start\.$/)).toBeTruthy();
+  });
+
+  test('in an open tasting everyone sees every wine, so nothing is said to be hidden', () => {
+    renderSetup(bringing({ mode: 'open', keyHolder: 'host' }));
+    expect(screen.getByRole('checkbox', { name: 'Each taster brings a bottle' }).checked).toBe(true);
+    expect(screen.queryByText(/You do not see what the others bring/)).toBeNull();
+  });
+});
+
 test('a year is written with four digits, so an early year does not blank the field', () => {
   const early = new Date(2026, 0, 15, 19, 0);
   early.setFullYear(2);

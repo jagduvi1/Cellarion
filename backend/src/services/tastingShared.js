@@ -9,6 +9,7 @@
  * guests; to anyone else it is not found, the same answer as a missing one.
  */
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('util');
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { errorBody } = require('../config/errorCodes');
@@ -45,6 +46,9 @@ const REFUSE = {
   currencyNeeded: () => refuse(400, errorBody('tasting_currency_needed')),
   full: () => refuse(409, errorBody('tasting_full')),
   winesFull: () => refuse(400, errorBody('tasting_wines_full', { max: LIMITS.wines })),
+  myWinesFull: () => refuse(400, errorBody('tasting_my_wines_full', { max: LIMITS.winesPerTaster })),
+  bottlesBrought: () => refuse(409, errorBody('tasting_bottles_brought')),
+  flightRevealed: () => refuse(409, errorBody('tasting_flight_revealed')),
   tooManyOpen: () => refuse(400, errorBody('tasting_too_many_open', { max: LIMITS.openPerHost })),
   tooMany: () => refuse(400, errorBody('tasting_too_many_hosted', { max: LIMITS.perHost })),
   joinClosed: () => refuse(404, errorBody('tasting_join_closed')),
@@ -70,13 +74,9 @@ const hashGuestKey = (raw) => crypto.createHash('sha256').update(raw).digest('he
 const mintGuestKey = () => GUEST_KEY_PREFIX + crypto.randomBytes(32).toString('hex');
 
 // A wine's pick key: what a taster calls it when they pick it from a
-// semi-blind line-up. Random, so it says nothing about the flight.
+// semi-blind line-up (services/tastingLineup says which wine's key a row goes
+// by). Random, so it says nothing about the flight.
 const mintPickKey = () => crypto.randomBytes(16).toString('hex');
-/** The pick key of the wine of this tasting with that id, or null. */
-const pickKeyOf = (tasting, wineId) => {
-  const wine = wineId ? (tasting.wines || []).find((w) => String(w._id) === String(wineId)) : null;
-  return (wine && wine.pick) || null;
-};
 
 const asMember = (userId) => ({ userId: String(userId) });
 /** Who a guest key stands for, or null when it is not shaped like one. */
@@ -141,6 +141,24 @@ async function isGuestOf(who, id) {
 const rowById = (rows, rawId) => (isValidId(rawId)
   ? (rows || []).find((row) => String(row._id) === rawId.toLowerCase()) || null
   : null);
+
+// Holds nothing: an empty text or list, or a switch that is off.
+const isBlank = (value) => value === undefined || value === null || value === '' || value === false || (Array.isArray(value) && !value.length);
+// An id or a date reads the same whether it was just sent or comes from the database.
+const plain = (value) => JSON.parse(JSON.stringify(value ?? null));
+/** Do two values of a stored field say the same? */
+const sameValue = (a, b) => (isBlank(a) && isBlank(b)) || isDeepStrictEqual(plain(a), plain(b));
+
+/**
+ * What a write did to these fields, by name: the ones that hold something new,
+ * and the ones that hold nothing any more. A field that is as it was is in
+ * neither, so with both empty nothing changed.
+ * → { saved, cleared }
+ */
+function changesIn(fields, before, after) {
+  const other = fields.filter((field) => !sameValue(before?.[field], after?.[field]));
+  return { saved: other.filter((field) => !isBlank(after?.[field])), cleared: other.filter((field) => isBlank(after?.[field])) };
+}
 
 const auditDetail = (via, extra = {}) => ({ ...extra, ...(via ? { via } : {}) });
 
@@ -220,7 +238,7 @@ const wineByLetter = (tasting, letter) => {
 
 module.exports = {
   REFUSE, invalid, refuse,
-  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, pickKeyOf, asMember, asGuest,
-  meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, auditDetail, auditRequestOf,
+  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
+  meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,
   LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

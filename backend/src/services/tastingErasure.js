@@ -4,12 +4,19 @@
  * member's data export.
  *
  * Erasure: a member's own row, scores and notes go from every tasting they
- * were in, and everybody else's stay. A tasting they hosted that never
- * started is deleted: nothing in it is anybody else's yet. One that started
- * goes to the member who has been in it longest, without what the erased
- * host's bottles cost, or is deleted when no other member is in it (its
- * guests' entries with it). The figures frozen on a closed tasting are the
- * group's, not a person's, and stay as they are.
+ * were in, and everybody else's stay. A wine they brought stays in a tasting
+ * that started, and nobody is named for it. A tasting they hosted that never
+ * started is deleted, as when a host deletes one: it was their plan, and
+ * without them it does not take place. Where each taster brings a bottle, what
+ * the others said they would bring goes with it; the bottles are in their
+ * cellars as they were. One that started goes to the member who has been in it
+ * longest, without its place, which is often the erased host's home, and
+ * without what their bottles cost, or is deleted when no
+ * other member is in it (its guests' entries with it). Where that member was
+ * the helper, who holds the key of a double-blind tasting, it goes on as a
+ * blind one, whose host holds it. The figures frozen on a
+ * closed tasting are the group's, not a person's, and stay as they are; one
+ * whose close was cut short before that gets them first.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -20,6 +27,8 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
+const { freezeResults } = require('./tastingOps');
+const { withoutTasters } = require('./tastingBringers');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -40,7 +49,7 @@ const forgetWhatTheyBrought = (uid) => ({
 async function passOnOrDelete(tastingId, uid) {
   // As many rounds as a tasting has seats: each miss means somebody moved.
   for (let round = 0; round <= LIMITS.tasters; round++) {
-    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt tasters').lean();
+    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt keyHolder tasters').lean();
     if (!tasting) return null;
     const heir = (tasting.tasters || [])
       .filter((t) => t.user && !sameId(t.user, uid) && t.state === 'joined')
@@ -55,9 +64,15 @@ async function passOnOrDelete(tastingId, uid) {
       continue;
     }
     const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
+    // The helper knows which letter is which wine, or with the host's bag
+    // numbers now does. Nobody would be left in the role the key hangs on.
+    const heldTheKey = heir.role === 'helper' && ['helper', 'split'].includes(tasting.keyHolder);
     const handed = await Tasting.updateOne(
-      { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, state: 'joined' } } },
-      { $set: { ...$set, host: heir.user, 'tasters.$[heir].role': 'host' }, $inc: { version: 1 } },
+      { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
+      {
+        $set: { ...$set, host: heir.user, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $inc: { version: 1 },
+      },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
     );
     if (handed.matchedCount) return 'handedOver';
@@ -73,20 +88,25 @@ async function eraseMemberFromTastings(userId) {
   const uid = new mongoose.Types.ObjectId(String(userId));
   const counts = { handedOver: 0, deleted: 0, left: 0 };
 
+  // Counted while their entries, and what their bottles cost, are still there.
+  const theirs = { $or: [{ 'tasters.user': uid }, { 'wines.addedBy': uid }] };
+  const unfrozen = await Tasting.find({ status: 'closed', wines: { $elemMatch: { result: null } }, ...theirs }).select('_id').lean();
+  for (const { _id } of unfrozen) {
+    const tasting = await Tasting.findById(_id).lean();
+    if (tasting) await freezeResults(tasting);
+  }
+
   const hosted = await Tasting.find({ host: uid }).select('_id').lean();
   for (const { _id } of hosted) {
     const outcome = await passOnOrDelete(_id, uid);
     if (outcome) counts[outcome]++;
   }
 
-  // Their row and their entries, wherever they still sit.
-  const seated = await Tasting.find({ 'tasters.user': uid }).select('tasters._id tasters.user').lean();
-  for (const tasting of seated) {
-    const rows = (tasting.tasters || []).filter((t) => t.user && sameId(t.user, uid)).map((t) => t._id);
-    await Tasting.updateOne(
-      { _id: tasting._id },
-      { $pull: { tasters: { user: uid }, entries: { taster: { $in: rows } } }, $inc: { version: 1 } },
-    );
+  // Their row and their entries, wherever they still sit, and their hold on
+  // the wines they brought.
+  const seated = await Tasting.find({ 'tasters.user': uid }).select('_id').lean();
+  for (const { _id } of seated) {
+    await Tasting.updateOne({ _id }, withoutTasters({ $eq: ['$$row.user', uid] }));
     counts.left++;
   }
 
@@ -127,10 +147,11 @@ function factsOut(facts, lineup) {
  * services/userData/community.js, behind GET /api/users/me/export and the
  * MCP account export). Built from the view of that member: the tasting's
  * settings, their own place in it, the flight and the glasses as their
- * screen has them, and their own entries. What the view holds of other
- * people (the tasters, their scores, notes, guesses and points, the group's
- * figures) is left out, and so is every id. A member who declined gets the
- * invitation and nothing of the evening. → a plain object
+ * screen has them, the wines they brought and their own entries. What the view
+ * holds of other people (the tasters, who brought which wine, their scores,
+ * notes, guesses and points, the group's figures) is left out, and so is every
+ * id. A member who declined gets the invitation and nothing of the evening.
+ * → a plain object
  */
 function tastingExportRow(tasting, userId) {
   const me = (tasting.tasters || []).find((t) => t.user && sameId(t.user, userId));
@@ -139,7 +160,9 @@ function tastingExportRow(tasting, userId) {
   }
   const view = buildView(tasting, me, exportContext());
   // The rows a "which wine" guess can name, by the key the guess carries.
-  const lineup = new Map((view.flight || []).filter((row) => row.pick || row.id).map((row) => [String(row.pick || row.id), row.wine]));
+  const lineup = new Map((view.lineup || view.flight || []).filter((row) => row.id).map((row) => [String(row.id), row.wine]));
+  // A row of the line-up: how many glasses there are of the wine, where it is more than one, and the ones that are revealed.
+  const poured = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
   const glasses = view.glasses || [];
   return {
     name: view.name,
@@ -148,11 +171,14 @@ function tastingExportRow(tasting, userId) {
     theme: view.theme,
     mode: view.mode,
     keyHolder: view.keyHolder,
+    bring: view.bring,
+    method: view.method,
     scale: view.scale,
     ownScale: view.ownScale,
     revealStep: view.revealStep,
     guessFields: view.guessFields,
     currency: view.currency,
+    showPrices: view.showPrices,
     status: view.status,
     hostedByMe: me.role === 'host',
     role: me.role,
@@ -163,14 +189,20 @@ function tastingExportRow(tasting, userId) {
     notesSaved: Boolean(me.notesSaved),
     // The wines by what they are, where this member's screen says so: the
     // host's flight in its own order (with the answers, which are the host's
-    // own words), an open flight before the start, a semi-blind line-up.
+    // own words), an open flight before the start, a semi-blind line-up, a row
+    // for each wine.
     flight: view.flight && view.flight.map((row) => ({
-      ...(row.bag ? { bag: row.bag, hasBottle: row.hasBottle, revealed: row.revealed } : {}),
+      ...(row.bag ? { bag: row.bag } : {}),
+      ...(row.hasBottle !== undefined ? { hasBottle: row.hasBottle } : {}),
+      ...(row.revealed !== undefined ? { revealed: row.revealed } : {}),
       ...(row.flight ? { flight: row.flight } : {}),
       ...(row.letter !== undefined ? { letter: row.letter } : {}),
+      ...poured(row),
       wine: wineOut(row.wine),
       ...(row.answer ? { answer: factsOut(row.answer, lineup) } : {}),
     })),
+    // Where the host is shown the line-up beside their flight, that too.
+    ...(view.lineup ? { lineup: view.lineup.map((row) => ({ ...poured(row), wine: wineOut(row.wine) })) } : {}),
     // The glasses in letter order, each named only where the view names it.
     glasses: view.glasses && glasses.map((glass) => ({
       letter: glass.letter,
@@ -184,10 +216,13 @@ function tastingExportRow(tasting, userId) {
       letter,
       score: my.score,
       scale: my.scale,
+      ...(my.rank !== undefined ? { rank: my.rank } : {}),
       note: my.note,
       ...(my.guess !== undefined ? { guess: factsOut(my.guess, lineup) } : {}),
       updatedAt: my.updatedAt,
     })),
+    // Where each taster brings a bottle: the member's own, with its letter.
+    ...(view.bring ? { myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })) } : {}),
     startedAt: view.startedAt,
     revealedAt: view.revealedAt,
     closedAt: view.closedAt,

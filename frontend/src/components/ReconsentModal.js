@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Modal from './Modal';
 import { useAuth } from '../contexts/AuthContext';
+import useSignOut from '../hooks/useSignOut';
 
 /**
  * Shown when the signed-in user accepted an older privacy-policy version than the
@@ -18,7 +19,8 @@ import { useAuth } from '../contexts/AuthContext';
  */
 export default function ReconsentModal() {
   const { t } = useTranslation();
-  const { user, acceptPolicy, logout } = useAuth();
+  const { user, acceptPolicy } = useAuth();
+  const signOut = useSignOut();
   const location = useLocation();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -50,7 +52,7 @@ export default function ReconsentModal() {
       </p>
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="modal-actions">
-        <button type="button" className="btn btn-secondary" onClick={logout} disabled={submitting}>
+        <button type="button" className="btn btn-secondary" onClick={() => signOut()} disabled={submitting}>
           {t('reconsent.logout')}
         </button>
         <button type="button" className="btn btn-primary" onClick={handleAccept} disabled={submitting}>

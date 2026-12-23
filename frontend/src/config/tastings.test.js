@@ -12,17 +12,23 @@
  * backend cannot load this ES module.
  */
 import backend from '../../../backend/src/config/tastings.js';
-import { MODES, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS } from './tastings';
+import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS, letterAt } from './tastings';
 import { SCALE_META } from '../utils/ratingUtils';
 
 test('the same modes, each with the same choice of key holder', () => {
   expect(MODES).toEqual([...backend.MODES]);
   expect(KEY_HOLDERS_BY_MODE).toEqual(JSON.parse(JSON.stringify(backend.KEY_HOLDERS_BY_MODE)));
+  // And where each taster brings a bottle, the same lack of one.
+  for (const mode of MODES) for (const bring of [false, true]) expect(keyHoldersFor(mode, bring)).toEqual([...backend.keyHoldersFor(mode, bring)]);
 });
 
 test('the same scales and reveal steps', () => {
   expect([...SCALES].sort()).toEqual([...backend.SCALES].sort());
   expect(REVEAL_STEPS).toEqual([...backend.REVEAL_STEPS]);
+});
+
+test('the same ways to judge the wines', () => {
+  expect(METHODS).toEqual([...backend.METHODS]);
 });
 
 test('the same things to guess, for the same points', () => {
@@ -32,6 +38,11 @@ test('the same things to guess, for the same points', () => {
 
 test('no field on a screen is longer than the server stores', () => {
   for (const [field, max] of Object.entries(LIMITS)) expect(max).toBe(backend.LIMITS[field]);
+});
+
+test('the same letters, so a sheet printed before the start has the letters the start deals', () => {
+  const upTo = Array.from({ length: 800 }, (_, i) => i);
+  expect(upTo.map(letterAt)).toEqual(upTo.map(backend.letterAt));
 });
 
 test('a score moves in steps its scale can hold', () => {

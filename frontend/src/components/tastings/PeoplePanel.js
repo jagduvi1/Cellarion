@@ -10,6 +10,7 @@ import { searchUsers } from '../../api/profiles';
 import {
   inviteToTasting, removeTaster, setTastingHelper, setTastingJoinLink, getTastingJoinQr,
 } from '../../api/tastings';
+import { needsHelper as asksForHelper } from '../../config/tastings';
 
 const SEARCH_AFTER_MS = 250;
 
@@ -154,7 +155,7 @@ export default function PeoplePanel({ tasting, act }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [removing, setRemoving] = useState(null);
-  const needsHelper = tasting.keyHolder !== 'host';
+  const needsHelper = asksForHelper(tasting);
   const canChooseHelper = needsHelper && tasting.status === 'planned';
 
   return (
@@ -167,11 +168,11 @@ export default function PeoplePanel({ tasting, act }) {
           <li key={taster.id} className={`tasting-person${taster.state === 'declined' ? ' tasting-person--declined' : ''}`}>
             <span className="tasting-person-name">{taster.name || t('tastings.people.formerMember', 'Former member')}</span>
             {taster.role === 'host' && <span className="tasting-tag">{t('tastings.people.host', 'Host')}</span>}
-            {taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
-            {taster.guest && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.guest', 'Guest')}</span>}
+            {needsHelper && taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
+            {taster.guest && <span className="tasting-tag tasting-tag--quiet">{taster.paper ? t('tastings.people.paper', 'On paper') : t('tastings.people.guest', 'Guest')}</span>}
             {taster.state === 'invited' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.invited', 'Invited')}</span>}
             {taster.state === 'declined' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.declined', 'Declined')}</span>}
-            {canChooseHelper && taster.role !== 'host' && taster.state !== 'declined' && (
+            {canChooseHelper && taster.role !== 'host' && taster.state !== 'declined' && !taster.paper && (
               <button
                 type="button"
                 className="tasting-link-btn"
@@ -180,8 +181,10 @@ export default function PeoplePanel({ tasting, act }) {
                 {taster.role === 'helper' ? t('tastings.people.notHelper', 'Not the helper') : t('tastings.people.makeHelper', 'Make helper')}
               </button>
             )}
-            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row. */}
-            {taster.role !== 'host' && taster.state !== 'declined' && tasting.can.invite && (
+            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row.
+                After the closing a member leaves by themselves. A guest may have lost the page that lets them, and
+                somebody on paper never had one: for them the host does it as long as they are listed. */}
+            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.guest) && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>
@@ -196,7 +199,7 @@ export default function PeoplePanel({ tasting, act }) {
       {removing && (
         <ConfirmModal
           title={t('tastings.people.removeTitle', 'Remove from the tasting?')}
-          message={t('tastings.people.removeConfirm', { name: removing.name, defaultValue: '{{name}} leaves the tasting, and their scores and notes are deleted.' })}
+          message={t('tastings.people.removeConfirm', { name: removing.name, defaultValue: '{{name}} leaves the tasting, and what they entered in it is deleted. Before the start, a bottle they were bringing leaves the flight too.' })}
           confirmLabel={t('tastings.people.removeYes', 'Remove')}
           onConfirm={async () => { await act(removeTaster(apiFetch, tasting.id, removing.id)); setRemoving(null); }}
           onCancel={() => setRemoving(null)}

@@ -5,7 +5,8 @@ const mongoose = require('mongoose');
  *
  * One row per mutating MCP tool call. Powers three things:
  *  1. Idempotency: a retrying/looping agent that resends the same
- *     idempotency_key gets the ORIGINAL result back instead of acting twice.
+ *     idempotency_key gets the ORIGINAL result back instead of acting twice
+ *     (create_tasting: the tasting it made, as it is now).
  *  2. undo_last: the newest un-reversed action is what "undo" undoes; `prev`
  *     snapshots whatever the reverse operation needs (e.g. the consumed-*
  *     fields so undoing a restore can re-consume identically).
@@ -45,6 +46,9 @@ const mcpActionLogSchema = new mongoose.Schema({
     // follow-up either needs; nor check_photo_label, which set_photo_label
     // corrects.
     'somm_owner_inquiry_resolve', 'somm_wine_report_close', 'somm_pending_fix', 'somm_pending_merge', 'somm_pending_defer', 'somm_maturity_defer', 'somm_image_review', 'somm_label_check',
+    // Whatever a tasting tool changed (mcp/tools/tastings): final by design, or
+    // changed back with another call of the same tool, so never undo-eligible.
+    'tasting',
     // Bottle corrections: delete_bottle (reversible from the
     // snapshot in prev), change_bottle_wine and set_bottle_default_image
     // (reversible); delete_bottle_image (the file is gone) and a wine change
@@ -60,7 +64,9 @@ const mcpActionLogSchema = new mongoose.Schema({
   // Client-supplied replay guard; unique per user when present.
   idempotencyKey: { type: String, default: null },
   // The ok()-envelope body originally returned — replayed verbatim on an
-  // idempotent retry so the caller can't tell the difference.
+  // idempotent retry so the caller can't tell the difference. Not in a
+  // 'tasting' row: that one keeps its line for the timeline and the tasting's
+  // id, and create_tasting makes the retry's answer from it (mcp/tastingTrail).
   result: { type: mongoose.Schema.Types.Mixed, default: null },
   // True while this row is an idempotency claim whose mutation has not yet
   // completed (the claim is taken atomically BEFORE the write, so a concurrent

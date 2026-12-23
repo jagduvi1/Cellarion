@@ -55,9 +55,14 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   expect(await screen.findByRole('heading', { name: 'Friday flight' })).toBeTruthy();
   expect(screen.getByText('Hosted by Hanna')).toBeTruthy();
   expect(screen.getByText(/deleted 30 days after it closes/)).toBeTruthy();
-  // Told before they write: what they score and note is shown to the whole table at the reveal.
-  expect(screen.getByText(/Your score and note for a wine are shown to everyone in the tasting when the host reveals it/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('/privacy');
+  // Told before they write: what they enter is shown to the whole table at the reveal, and kept with their name.
+  // In words that hold whether the wines are scored or ranked, which the link does not say.
+  const told = screen.getByText(/What you enter for a wine is shown to everyone in the tasting when the host reveals it\. Your name and what you entered are kept with this tasting/);
+  expect(told.textContent).not.toMatch(/scores?\b/i);
+  // The part about tastings, in a tab of its own: the name already typed is still there.
+  const policy = screen.getByRole('link', { name: 'Privacy Policy' });
+  expect(policy.getAttribute('href')).toBe('/privacy#tastings');
+  expect(policy.getAttribute('target')).toBe('_blank');
 
   const join = screen.getByRole('button', { name: 'Join the tasting' });
   expect(join.disabled).toBe(true);
@@ -74,13 +79,23 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   expect(auth.apiFetch).not.toHaveBeenCalled();
 });
 
+test('where each taster brings a bottle the link says so before anybody joins, and says nothing of it elsewhere', async () => {
+  const first = renderPage();
+  await screen.findByRole('heading', { name: 'Friday flight' });
+  expect(screen.queryByText('Each taster brings a bottle')).toBeNull();
+  first.unmount();
+  fetchMock.mockImplementation(async () => answer({ invite: { ...INVITE.invite, bring: true } }));
+  renderPage();
+  expect(await screen.findByText('Each taster brings a bottle')).toBeTruthy();
+});
+
 test('a signed-in member joins with their account, and no guest is made', async () => {
   auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' } })) };
   renderPage();
   expect(await screen.findByText('You are signed in as Anna.')).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
   // Told before they join, like a guest: a tasting that is running takes them straight to the table.
-  expect(screen.getByText('Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')).toBeTruthy();
+  expect(screen.getByText('What you enter for a wine is shown to everyone in the tasting when the host reveals it.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Join the tasting' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1'));
   expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/join', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: CODE }) }));

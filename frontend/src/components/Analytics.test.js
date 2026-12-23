@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/react';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
-import Analytics from './Analytics';
+import Analytics, { withoutTastings } from './Analytics';
 
 // The tracker is loaded on public pages only. A page whose address carries a
 // secret, or that belongs to a person's own data, never loads it.
@@ -48,9 +48,36 @@ test.each([
   ['a guest\'s tasting', '/tastings/guest/65f000000000000000000001'],
   ['a member\'s tasting', '/tastings/65f000000000000000000001'],
   ['the list of tastings', '/tastings'],
+  // The router opens the page whatever the case of the address, and reads what is escaped in it.
+  ['the join link in capitals', '/Tastings/JOIN/JOINCODEJOINCODEJOINCO'],
+  ['the join link with a letter escaped', '/%74astings/join/JOINCODEJOINCODEJOINCO'],
+  ['a password reset in capitals', '/Reset-Password'],
+  ['an address nobody can read', '/%E0%A4%A'],
 ])('%s is not tracked', async (what, path) => {
   await renderAt(path);
   expect(tracker()).toBeNull();
+});
+
+test('what is reported after the page a visit starts on is asked about too: nothing of a tasting, and not that somebody came from one', async () => {
+  await renderAt('/blog');
+  // The tracker looks the function up on the window by the name in its tag.
+  const asks = window[tracker().getAttribute('data-before-send')];
+  expect(asks).toBe(withoutTastings);
+
+  const at = (path, referrer = '') => ({ website: 'w', title: 'Cellarion', url: `${window.location.origin}${path}`, referrer });
+  for (const path of ['/tastings/join/JOINCODEJOINCODEJOINCO', '/tastings/guest/65f000000000000000000001', '/tastings/65f000000000000000000001', '/tastings', '/Tastings/join/JOINCODE', '/TASTINGS', '/t%41stings/join/JOINCODE']) {
+    expect(asks('event', at(path))).toBeNull();
+    // The page after it: counted, without where the visitor came from.
+    expect(asks('event', at('/blog', path))).toEqual(at('/blog'));
+  }
+  expect(asks('event', { ...at('/tastings/join/X'), name: 'signup' })).toBeNull();
+  // Everything else goes as it is, a page whose name only begins the same with it.
+  const other = at('/tastings-at-home', 'https://example.org/tastings-in-town');
+  expect(asks('event', other)).toBe(other);
+  // One that does not say its page is judged by the page there is.
+  expect(asks('identify', { website: 'w' })).toEqual({ website: 'w' });
+  window.history.pushState({}, '', '/tastings/join/X');
+  expect(asks('identify', { website: 'w' })).toBeNull();
 });
 
 test('without the build-time settings nothing is loaded anywhere', async () => {

@@ -174,7 +174,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
 
       const invite = await guestApi('GET', `/invite/${code}`);
-      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false } });
+      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false, bring: false } });
 
       expect((await guestApi('POST', '/join', null, { code, name: '   ' })).body.code).toBe('tasting_guest_name_needed');
       const joined = await guestApi('POST', '/join', null, { code, name: ' Carla <i>B</i> ' });
@@ -252,6 +252,8 @@ describeWithMongo('tastings (real MongoDB)', () => {
       const stored = await Tasting.findById(id).lean();
       expect(stored.tasters.filter((t) => !t.user)).toEqual([]);
       expect(stored.entries).toHaveLength(1);
+      // Asked for again with the key that has moved: there is no such seat, and not that Carl has one of his own.
+      expect(await api('POST', `/${id}/claim`, CARL, { guestKey })).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
       // The host already has a seat: a guest key does not give them a second one.
       const { guestKey: second } = await joinGuest(code, 'Second');
       expect((await api('POST', `/${id}/claim`, HOST, { guestKey: second })).body.code).toBe('tasting_already_in');
@@ -1032,8 +1034,8 @@ describeWithMongo('tastings (real MongoDB)', () => {
       // (Their scores are not looked for as bare digits: a timestamp can hold any two.)
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
-        'closedAt', 'createdAt', 'currency', 'date', 'flight', 'glasses', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'mode',
-        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'startedAt', 'state', 'status', 'theme',
+        'bring', 'closedAt', 'createdAt', 'currency', 'date', 'flight', 'glasses', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
+        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'showPrices', 'startedAt', 'state', 'status', 'theme',
       ]);
       // An open tasting names its wines for everyone, and so does the export.
       expect(row.glasses).toEqual([{ letter: 'A', flight: 1, revealed: false, revealedAt: null, wine: { name: 'One', producer: '', vintage: '', type: null, addedByMe: false } }]);

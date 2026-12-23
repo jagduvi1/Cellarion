@@ -24,6 +24,17 @@
   white-space: nowrap;
 }
 
+/* A name or a wine as somebody typed it, in a sentence or a dialog's title:
+   one without a space breaks where the line ends. */
+.tasting-breaks {
+  overflow-wrap: anywhere;
+}
+
+/* A dialog opened from a centred row reads from the left, like every other. */
+.tasting-dialog {
+  text-align: start;
+}
+
 /* ── Overview ─────────────────────────────────────────────────────────── */
 
 .tastings-new {
@@ -40,6 +51,14 @@
   flex-direction: column;
   gap: 0.35rem;
   font: var(--text-ui);
+}
+
+.tastings-search {
+  margin: 0 0 1rem;
+}
+
+.tastings-search .input {
+  width: 100%;
 }
 
 .tastings-group h2 {
@@ -106,14 +125,6 @@
 }
 
 /* ── One tasting: head ────────────────────────────────────────────────── */
-
-.tasting-back {
-  display: inline-block;
-  font: var(--text-ui);
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  margin-bottom: 0.75rem;
-}
 
 .tasting-head h1,
 .tasting-join-page h1 {
@@ -520,7 +531,8 @@
   color: var(--color-success);
 }
 
-.tasting-save-state--waiting {
+.tasting-save-state--waiting,
+.tasting-save-state--held {
   color: var(--status-waiting-text);
 }
 
@@ -561,6 +573,87 @@
 .tasting-dot--current {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
+}
+
+/* Where the wines are ranked: the place of the glass, in the score's stead,
+   and under it the order of the flight. */
+.tasting-glass-rank {
+  margin: 0;
+  text-align: center;
+}
+
+.tasting-glass-rank dt {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.tasting-glass-rank dd {
+  margin: 0;
+  font: var(--text-h1);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-glass-rank--none dd {
+  font: var(--text-body);
+  color: var(--color-text-muted);
+}
+
+.tasting-order {
+  margin: 1rem 0 0;
+}
+
+.tasting-order-flight {
+  color: var(--color-text-muted);
+}
+
+.tasting-order-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-order-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.tasting-order-place {
+  margin-right: 0.35rem;
+}
+
+.tasting-order-wine {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.tasting-order-open {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+/* A thumb's size: these are tapped again and again. */
+.tasting-order-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.tasting-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0 0;
 }
 
 /* ── Results ──────────────────────────────────────────────────────────── */
@@ -619,6 +712,19 @@
   overflow-wrap: anywhere;
 }
 
+/* What the evening adds up to: a sentence a line. */
+.tasting-numbers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-numbers li {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--color-border-light);
+  overflow-wrap: anywhere;
+}
+
 .tasting-ranking {
   list-style: none;
   margin: 0;
@@ -642,29 +748,6 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-}
-
-.tasting-ranked-rank {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-hover);
-  font: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-.tasting-ranked--first .tasting-ranked-rank {
-  background: var(--color-accent);
-  color: var(--color-text);
-}
-
-/* The dark theme's text is light, which the accent does not carry. */
-[data-theme="dark"] .tasting-ranked--first .tasting-ranked-rank {
-  color: var(--color-text-inverse);
 }
 
 .tasting-ranked-name {
@@ -695,6 +778,14 @@
   font: var(--text-h2);
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
+}
+
+/* "Average rank 1.8" is words, not a number to read across a table. */
+.tasting-ranked-average--rank {
+  max-width: 6.5rem;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Every taster's score as a dot on one line, the group's range behind them
@@ -793,6 +884,142 @@
   text-align: center;
 }
 
+/* ── The result as a picture ──────────────────────────────────────────── */
+
+.tasting-share {
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.tasting-share .alert {
+  margin: 0.75rem 0 0;
+}
+
+/* The card is drawn, so that it can be made a picture of, and never seen. The
+   place is this box's: on the card itself it would go into the picture. */
+.tasting-share-outside {
+  position: fixed;
+  top: 0;
+  left: -1000px;
+  pointer-events: none;
+}
+
+/* A fixed size: this is a picture, not a part of the page. So is its text:
+   the type scale is said again in pixels, or the size of text a browser is set
+   to would grow it out of the box. The roles are repeated because the ones of
+   :root hold the sizes of :root, and the card's own font is set because every
+   line on it is at least that high. */
+.tasting-share-card {
+  --font-size-200: 14px;
+  --font-size-400: 18px;
+  --font-size-500: 22px;
+  --text-meta: 400 var(--font-size-200)/1.4 var(--font-body);
+  --text-ui: 500 var(--font-size-200)/1.4 var(--font-body);
+  --text-title: 600 var(--font-size-400)/1.3 var(--font-body);
+  --text-h1: 600 var(--font-size-500)/1.25 var(--font-heading);
+  font: var(--text-meta);
+  box-sizing: border-box;
+  width: 360px;
+  height: 450px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  text-align: left;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+
+.tasting-share-card p,
+.tasting-share-podium {
+  margin: 0;
+}
+
+.tasting-share-card .tasting-share-mark {
+  font: var(--text-title);
+  font-family: var(--font-heading);
+}
+
+/* What there is room for: two lines of the tasting's name and three of each
+   wine's. components/tastings/cutToFit puts the ellipsis into a longer one. */
+.tasting-share-cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.tasting-share-name {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font: var(--text-h1);
+}
+
+.tasting-share-date {
+  font: var(--text-meta);
+  opacity: 0.85;
+}
+
+.tasting-share-podium {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tasting-share-podium li {
+  display: flex;
+  gap: 12px;
+}
+
+.tasting-share-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-full);
+  font: var(--text-ui);
+}
+
+.tasting-share-wine {
+  flex: 1;
+  min-width: 0;
+}
+
+.tasting-share-wine-name {
+  font: var(--text-ui);
+  font-weight: 600;
+}
+
+.tasting-share-figure,
+.tasting-share-flight {
+  font: var(--text-meta);
+  opacity: 0.85;
+}
+
+/* A wine named by its flight has a line for that, and one less for its name. */
+.tasting-share-flight {
+  display: block;
+}
+
+.tasting-share-podium--flights .tasting-share-wine-name {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.tasting-share-card .tasting-share-counts {
+  font: var(--text-meta);
+  margin-top: auto;
+}
+
 /* ── Host: reveal, key, flight, people ────────────────────────────────── */
 
 .tasting-progress,
@@ -838,9 +1065,15 @@
   margin: 0.75rem 0 0;
 }
 
+/* The margins of its lines are part of the height it keeps (components/tastings/HostPanel). */
+.tasting-confirm-list {
+  display: flow-root;
+}
+
 .tasting-confirm-line {
   display: block;
   margin-top: 0.4rem;
+  overflow-wrap: anywhere;
   font: var(--text-meta);
   color: var(--color-text-secondary);
 }
@@ -887,23 +1120,36 @@
   margin-left: auto;
 }
 
-.tasting-flight-bag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-hover);
-  font: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-}
-
 .tasting-flight-wine {
   flex: 1 1 12rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* A second line under a wine: who brought it, or what to write on the bottle. */
+.tasting-flight-by {
+  display: block;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+/* "Your bottle": the last row has the card's edge under it, not a line of its own. */
+.tasting-mine .tasting-flight-row:last-child {
+  border-bottom: 0;
+}
+
+/* What opens to add a bottle (not the wine's answer inside a row), and the list of the wines. */
+.tasting-mine > summary,
+.tasting-mine > details > summary,
+.tasting-wines > summary {
+  padding: 0.35rem 0;
+  cursor: pointer;
+  font: var(--text-ui);
+  color: var(--color-primary);
+}
+
+.tasting-mine summary ~ .tasting-flight-add {
+  margin-top: 0.6rem;
 }
 
 .tasting-flight-flight select {
@@ -1032,6 +1278,10 @@
   min-width: 0;
 }
 
+.tasting-switch + .tasting-modes {
+  margin-top: 1rem;
+}
+
 .tasting-modes legend,
 .tasting-choice legend {
   padding: 0;
@@ -1102,6 +1352,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* Under the glasses. */
+.tasting-wines {
+  margin: 1rem 0 0;
 }
 
 .tasting-lineup li {
@@ -1261,15 +1516,36 @@
   color: var(--status-waiting-text);
 }
 
+.tasting-answer-price {
+  margin-left: 0.6rem;
+  color: var(--color-text-secondary);
+}
+
 .tasting-answer .tasting-facts {
   margin-top: 0.6rem;
+}
+
+/* Whether the results show the prices: in the setup, and under the flight they belong to. */
+.tasting-prices {
+  margin: 0.75rem 0 0;
+}
+
+/* In the setup what follows the guessing is no part of it. */
+.tasting-guess-setup ~ .tasting-prices,
+.tasting-guess-setup ~ .tasting-choice {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.tasting-guess-setup ~ .tasting-choice legend {
+  padding: 0 0.5rem 0 0;
 }
 
 .tasting-leaderboard {
   list-style: none;
   margin: 0;
   padding: 0;
-  counter-reset: place;
 }
 
 .tasting-leaderboard li {
@@ -1278,12 +1554,11 @@
   gap: 0.75rem;
   padding: 0.4rem 0;
   border-bottom: 1px solid var(--color-border-light);
-  counter-increment: place;
   overflow-wrap: anywhere;
 }
 
 .tasting-leaderboard li::before {
-  content: counter(place);
+  content: attr(data-place);
   min-width: 1.5rem;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
@@ -1308,6 +1583,293 @@
   grid-column: 1 / -1;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
+}
+
+/* ── People without a phone ───────────────────────────────────────────── */
+
+/* A row for each of them, a column for each glass: more than a phone is wide,
+   so the grid scrolls inside its card while the names stay in view. */
+.tasting-paper-scroll {
+  overflow-x: auto;
+  /* The names cover this much: a field moved to by keyboard stops clear of them. */
+  scroll-padding-left: 7.75rem;
+  margin: 0 0 1rem;
+}
+
+.tasting-paper {
+  border-collapse: collapse;
+}
+
+.tasting-paper th,
+.tasting-paper td {
+  padding: 0.25rem;
+  text-align: center;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-paper tbody th,
+.tasting-paper thead td {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+.tasting-paper tbody th {
+  min-width: 5rem;
+  max-width: 7rem;
+  padding-right: 0.5rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tasting-paper tbody th .tasting-link-btn {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tasting-paper-score {
+  width: 4rem;
+  padding-inline: 0.35rem;
+  text-align: center;
+}
+
+.tasting-paper-score[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+/* A score, only not sent yet, or the places of a flight that is not whole
+   yet: marked in the colour of the line that says so. */
+.tasting-paper-score.tasting-paper-score--waiting,
+.tasting-paper-score.tasting-paper-score--open {
+  border-color: var(--status-waiting-text);
+  background: var(--status-waiting-bg);
+}
+
+.tasting-paper-score.tasting-paper-score--open {
+  border-style: dashed;
+}
+
+.tasting-paper-unit {
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* A field with its button beside it: a name on paper, and the year of a wine from the registry. */
+.tasting-paper-add,
+.tasting-flight-year {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.tasting-paper-add label,
+.tasting-flight-year label {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font: var(--text-ui);
+}
+
+/* ── On paper ─────────────────────────────────────────────────────────── */
+
+.tasting-print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+}
+
+/* Drawn when a print button is pressed, for the paper alone. */
+.tasting-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+
+  @page tasting-wide {
+    size: landscape;
+  }
+
+  /* A class on the body while there is something to print (TastingPrint). No
+     newer selector here: a browser that does not know it drops the rule, and
+     the host's key would lie on the table beside the sheet. */
+  .tasting-printing .tasting-page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .tasting-printing .tasting-page > :not(.tasting-print) {
+    display: none !important;
+  }
+
+  /* Ink on paper whatever the theme: the dark theme's text is light and its
+     page dark, which a browser told to print backgrounds would print too. */
+  body.tasting-printing {
+    background: #fff;
+  }
+
+  .tasting-print {
+    --color-text: #000;
+    --color-border: #999;
+    display: block;
+    color: var(--color-text);
+    font: var(--text-meta);
+  }
+
+  .tasting-print h1 {
+    font: var(--text-h2);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* A flight of a tasting that is ranked: its name stays with its table. */
+  .tasting-print h2 {
+    font: var(--text-title);
+    margin: 1rem 0 0;
+    break-after: avoid;
+  }
+
+  .tasting-print h2 + table {
+    margin-top: 0.35rem;
+  }
+
+  .tasting-print-name {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1.5rem 0 1rem;
+  }
+
+  .tasting-print-name span {
+    flex: 1;
+    border-bottom: 1px solid var(--color-text);
+  }
+
+  .tasting-print table {
+    width: 100%;
+    margin: 1rem 0;
+    border-collapse: collapse;
+  }
+
+  .tasting-print th,
+  .tasting-print td {
+    padding: 0.3rem 0.4rem;
+    border: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .tasting-print thead th {
+    font: var(--text-label);
+  }
+
+  .tasting-print tbody th {
+    font: var(--text-meta);
+  }
+
+  .tasting-print tbody th span {
+    margin-left: 0.5rem;
+  }
+
+  .tasting-print tr {
+    break-inside: avoid;
+  }
+
+  /* The wines to match the glasses to, under the table: side by side where there is room. */
+  .tasting-print-lineup {
+    columns: 2;
+    column-gap: 2rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tasting-print-lineup li {
+    padding: 0.15rem 0;
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+  }
+
+  /* Room to write in by hand. */
+  .tasting-print-sheet tbody tr {
+    height: 14mm;
+  }
+
+  .tasting-print-notes {
+    width: 40%;
+  }
+
+  /* A place is a digit or two: what is written goes in the notes. */
+  .tasting-print-sheet--ranked .tasting-print-letter {
+    width: 1%;
+  }
+
+  .tasting-print-sheet--ranked .tasting-print-letter--named {
+    width: 24%;
+  }
+
+  .tasting-print-sheet--ranked .tasting-print-score {
+    width: 12%;
+  }
+
+  .tasting-print-sheet--ranked .tasting-print-notes {
+    width: 60%;
+  }
+
+  /* A heading is read whole: its column is never narrower than its words. */
+  .tasting-print-sheet thead th {
+    overflow-wrap: normal;
+  }
+
+  .tasting-print-sheet thead span {
+    white-space: nowrap;
+  }
+
+  /* With a column for each thing guessed there is room to write in every one:
+     the widths are shares of the page, stretched to fill it, and a sheet with
+     many of them lies on its side. */
+  .tasting-print-sheet--guessing .tasting-print-letter {
+    width: 1%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-letter--named {
+    width: 24%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-score {
+    width: 5%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-guess {
+    width: 8%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-notes {
+    width: 16%;
+  }
+
+  .tasting-print--wide {
+    page: tasting-wide;
+  }
+
+  /* A rank, an average and a count are each read whole; the name gives way. */
+  .tasting-print-ranking td {
+    white-space: nowrap;
+  }
+
+  .tasting-print-scores td,
+  .tasting-print-scores thead th {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* ── Join page ────────────────────────────────────────────────────────── */

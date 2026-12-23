@@ -182,6 +182,33 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('the helper of a double-blind tasting', () => {
+    const rolesIn = async (id) => (await Tasting.findById(id).lean()).tasters.map((t) => t.role);
+    const withHelper = async () => {
+      const id = await newTasting({ mode: 'double_blind' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const anna = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name.startsWith('Anna'));
+      await api('PUT', `/${id}/helper`, HOST, { tasterId: anna.id });
+      expect(await rolesIn(id)).toEqual(['host', 'helper']);
+      return id;
+    };
+
+    test('is one of the tasters again once a setting leaves nothing to help with, in the same step', async () => {
+      for (const setting of [{ bring: true }, { mode: 'blind' }, { mode: 'open' }]) {
+        const id = await withHelper();
+        const { body } = await api('PATCH', `/${id}`, HOST, setting);
+        expect([setting, body.tasting.tasters.map((t) => t.role)]).toEqual([setting, ['host', 'taster']]);
+        expect(await rolesIn(id)).toEqual(['host', 'taster']);
+      }
+    });
+
+    test('stays the helper through every setting that still needs one', async () => {
+      const id = await withHelper();
+      for (const setting of [{ keyHolder: 'split' }, { mode: 'double_blind', name: 'Renamed' }, { guessFields: ['grape'] }]) await api('PATCH', `/${id}`, HOST, setting);
+      expect(await rolesIn(id)).toEqual(['host', 'helper']);
+    });
+  });
+
   describe('the currency a price is guessed in', () => {
     const PRICE = [{ field: 'price', points: 10 }];
 
@@ -310,6 +337,86 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       await api('POST', `/${other}/close`, HOST);
       await settle();
       expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
+    });
+
+    test('where its figures cannot be written it is closed all the same: the host is answered, the members are told, and it is in the log', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
+      await settle();
+      jest.clearAllMocks();
+
+      const real = Tasting.findOneAndUpdate;
+      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
+        if (args[1].$set && 'headToHead' in args[1].$set) throw new Error('the database is away');
+        return real.apply(Tasting, args);
+      });
+      const closed = await api('POST', `/${id}/close`, HOST);
+      away.mockRestore();
+      expect(closed).toMatchObject({ status: 200, body: { tasting: { status: 'closed' } } });
+      expect((await sentNotifications()).map((n) => [String(n.userId), n.type])).toEqual([[String(ANNA), 'tasting_results']]);
+      const { logAudit, logger } = require('./audit');
+      expect(logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toHaveLength(1);
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ tasting: id }), expect.any(String));
+
+      // They are frozen before the first of its tasters goes.
+      expect((await Tasting.findById(id).lean()).wines.map((w) => w.result)).toEqual([null, null, null]);
+      expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(200);
+      expect((await Tasting.findById(id).lean()).wines.map((w) => w.result.average)).toEqual([90, null, null]);
+    });
+  });
+
+  describe('an assistant at work on a running tasting', () => {
+    const run = async (name, user, args) => {
+      require('../mcp/tools/tastings');
+      const ctx = { user: { id: String(user) }, req: { user: { id: String(user) }, headers: {} }, scopes: ['read', 'write'] };
+      return JSON.parse((await require('../mcp/registry').allTools().find((t) => t.name === name).handler(args, ctx)).content[0].text);
+    };
+
+    test('swaps the last hidden wine, which was corked, and the evening goes on; without a replacement it asks before it ends it', async () => {
+      const id = await newTasting({ mode: 'open', wines: typedWines(2) });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const { flight } = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const corked = flight.find((row) => row.letter === 'B').id;
+      await api('POST', `/${id}/reveal`, HOST, { letters: ['A'] });
+      const asked = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [corked] });
+      expect(asked.error.message).toMatch(/last hidden wine.*confirm:true/);
+
+      const swapped = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [corked], add_wines: [{ name: 'The other bottle' }] });
+      expect(swapped.data).toMatchObject({ status: 'running', applied: { wines_added: { added: 1 }, wines_removed: 1 } });
+      expect(swapped.data.glasses.map((g) => [g.letter, g.revealed])).toEqual([['A', true], ['C', false]]);
+      // Nobody was told that the results are in.
+      await settle();
+      expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
+    });
+
+    test('moves a bottle to another flight by taking it out and putting it in again in one call, and nothing is lost', async () => {
+      const id = await newTasting();
+      const barolo = (await Tasting.findById(id).lean()).wines.find((w) => w.bottle);
+      const moved = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [String(barolo._id)], add_wines: [{ bottle_id: String(barolo.bottle), flight: 2 }] });
+      expect(moved.data.applied).toEqual({ wines_removed: 1, wines_added: { added: 1 } });
+      const { wines } = await Tasting.findById(id).lean();
+      expect(wines).toHaveLength(3);
+      expect(wines.filter((w) => w.bottle).map((w) => [String(w.bottle), w.flight])).toEqual([[String(barolo.bottle), 2]]);
+    });
+
+    test('swaps a wine in a tasting that is full', async () => {
+      const id = await newTasting({ mode: 'open', wines: typedWines(LIMITS.wines) });
+      const [first] = (await Tasting.findById(id).lean()).wines;
+      const swapped = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [String(first._id)], add_wines: [{ name: 'The other bottle' }] });
+      expect(swapped.data.applied).toEqual({ wines_removed: 1, wines_added: { added: 1 } });
+      const { wines } = await Tasting.findById(id).lean();
+      expect([wines.length, wines.at(-1).label.name]).toEqual([LIMITS.wines, 'The other bottle']);
+    });
+
+    test('a bottle it was not asked to confirm does not become a late one by a start that gets in between', async () => {
+      const id = await newTasting({ mode: 'blind', bring: true, wines: typedWines(1) });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/start`, HOST));
+      expect((await run('bring_wine', ANNA, { tasting_id: id, add: [{ name: 'Not meant to stay' }] })).error).toMatchObject({ code: 'conflict' });
+      expect(waylaid.used).toBe(true);
+      expect((await Tasting.findById(id).lean()).wines).toHaveLength(1);
     });
   });
 

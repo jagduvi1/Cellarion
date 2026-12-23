@@ -3,8 +3,8 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
-import { appLocale } from '../../utils/appLocale';
-import { guessFieldText, wineLine } from '../../config/tastings';
+import { appLocale, formatPrice } from '../../utils/appLocale';
+import { guessFieldText, isVintage, lineupLine, typedVintage, wineLine } from '../../config/tastings';
 
 const fold = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const SUGGESTIONS = 6;
@@ -73,7 +73,9 @@ function NamedPick({ label, options, onPick, placeholder }) {
       // Focus moves on as it would; the suggestion goes with it.
       if (on) pick(on);
     } else if (e.key === 'Escape' && showing) {
+      // The list's alone: a dialog around the form closes on the next one (components/Modal listens on the document).
       e.preventDefault();
+      e.stopPropagation();
       close();
     }
   };
@@ -120,9 +122,8 @@ function NamedPick({ label, options, onPick, placeholder }) {
 }
 NamedPick.propTypes = { label: PropTypes.string.isRequired, options: PropTypes.array.isRequired, onPick: PropTypes.func.isRequired, placeholder: PropTypes.string };
 
-// A year, or NV. Half a year ("20") is not a vintage: the field keeps what
-// is being typed to itself and hands on only a whole one, or nothing.
-const isVintage = (text) => text === 'NV' || (/^\d{4}$/.test(text) && Number(text) >= 1900 && Number(text) <= new Date().getFullYear());
+// Half a year ("20") is not a vintage: the field keeps what is being typed to
+// itself and hands on only a whole one, or nothing.
 function VintageField({ value, onChange }) {
   const [text, setText] = useState(value);
   const [shown, setShown] = useState(value);
@@ -137,7 +138,7 @@ function VintageField({ value, onChange }) {
       value={text}
       autoComplete="off"
       onChange={(e) => {
-        const next = e.target.value.toUpperCase().replace(/[^0-9NV]/g, '');
+        const next = typedVintage(e.target.value);
         setText(next);
         const whole = isVintage(next) ? next : '';
         setShown(whole);
@@ -182,10 +183,6 @@ function PriceField({ value, onChange, describedBy }) {
 }
 PriceField.propTypes = { value: PropTypes.number, onChange: PropTypes.func.isRequired, describedBy: PropTypes.string };
 
-// The key a "which wine" guess names a row of the line-up by: a taster's row
-// has it as its id; the host's flight row, whose id is the wine's own, as `pick`.
-const lineupKey = (row) => row.pick || row.id;
-
 /**
  * What a wine is, field by field: a taster's guess for a glass, and the
  * host's answer for a wine, are the same form. Only the `fields` asked for
@@ -193,8 +190,8 @@ const lineupKey = (row) => row.pick || row.id;
  *
  * `value` and what `onChange` hands back have the server's shape: { wine,
  * grapes: [{ id, name }], country, region, appellation, vintage, producer,
- * price }. `lineup` is the wines a glass can be matched to (semi-blind): the
- * tasting's `flight`, whose rows a guess names by their pick key.
+ * price }. `lineup` is the wines a glass can be matched to (semi-blind,
+ * config/tastings lineupOf): a guess names one by the id of its row.
  * `priceNote` is a line shown under the price, for what the field alone
  * cannot say (a price on record in another currency).
  */
@@ -224,7 +221,7 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
           <span>{label('wine')}</span>
           <select className="input" value={v.wine || ''} onChange={(e) => set({ wine: e.target.value || null })}>
             <option value="">–</option>
-            {lineup.map((row) => <option key={lineupKey(row)} value={lineupKey(row)}>{wineLine(row.wine)}</option>)}
+            {lineup.map((row) => <option key={row.id} value={row.id}>{lineupLine(row)}</option>)}
           </select>
         </label>
       )}
@@ -333,14 +330,14 @@ export function factsLine(facts, fields, { lineup = [], currency } = {}) {
   if (!facts) return '';
   const parts = [];
   for (const field of fields) {
-    if (field === 'wine' && facts.wine) parts.push(wineLine(lineup.find((row) => lineupKey(row) === facts.wine)?.wine) || '');
+    if (field === 'wine' && facts.wine) parts.push(wineLine(lineup.find((row) => row.id === facts.wine)?.wine) || '');
     if (field === 'grape' && facts.grapes?.length) parts.push(facts.grapes.map((g) => g.name).join(', '));
     if (field === 'country' && facts.country) parts.push(facts.country.name);
     if (field === 'region' && facts.region) parts.push(facts.region.name);
     if (field === 'appellation' && facts.appellation) parts.push(facts.appellation);
     if (field === 'vintage' && facts.vintage) parts.push(facts.vintage);
     if (field === 'producer' && facts.producer) parts.push(facts.producer);
-    if (field === 'price' && facts.price !== null && facts.price !== undefined) parts.push([facts.price, facts.currency || currency].filter(Boolean).join(' '));
+    if (field === 'price' && facts.price !== null && facts.price !== undefined) parts.push([formatPrice(facts.price), facts.currency || currency].filter(Boolean).join(' '));
   }
   return parts.filter(Boolean).join(' · ');
 }
