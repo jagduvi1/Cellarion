@@ -244,6 +244,8 @@ function CellarRacks() {
   // id: the racks change with every slot action, and focusing again would
   // pull the view back from the rack the member has moved on to.
   const focusedRackId = useRef(null);
+  const scrollTimer = useRef(null);
+  useEffect(() => () => clearTimeout(scrollTimer.current), []); // left before it scrolled
   useEffect(() => {
     if (!focusRackId || focusedRackId.current === focusRackId || racks.length === 0) return;
     const found = racks.find(r => r._id === focusRackId);
@@ -251,7 +253,7 @@ function CellarRacks() {
       focusedRackId.current = focusRackId;
       setSelectedRackId(found._id);
       // Scroll to the rack after a short delay for rendering
-      setTimeout(() => {
+      scrollTimer.current = setTimeout(() => {
         const el = document.getElementById(`rack-${found._id}`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 100);

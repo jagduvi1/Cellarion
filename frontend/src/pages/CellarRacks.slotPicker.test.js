@@ -365,6 +365,23 @@ test('?rack= selects its rack once; a slot change in another rack keeps that rac
   expect(tab('Right wall')).not.toHaveClass('active');
 });
 
+test('?rack= scrolls to its rack shortly after, unless the page was left by then', async () => {
+  setup();
+  const lookedUp = vi.spyOn(document, 'getElementById');
+  const scrolled = () => lookedUp.mock.calls.filter(([id]) => id === 'rack-r1').length;
+  const past = () => new Promise((resolve) => { setTimeout(resolve, 200); });
+
+  const left = renderAt('/cellars/c1/racks?rack=r1');
+  await screen.findByRole('button', { name: 'slot-1' });
+  left.unmount();
+  await past();
+  expect(scrolled()).toBe(0);
+
+  renderAt('/cellars/c1/racks?rack=r1');
+  await waitFor(() => expect(scrolled()).toBe(1));
+  lookedUp.mockRestore();
+});
+
 test('the demo is not offered "Add a new bottle here": it cannot add bottles', async () => {
   setup();
   auth.user = { ...auth.user, isDemo: true };
