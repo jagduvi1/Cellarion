@@ -11,6 +11,10 @@
  * wine was the best for its money is frozen as well, and once that one has no
  * price left there is none to name.
  *
+ * A wine whose bottle was faulty (services/tastingFaulty) is in none of it:
+ * neither first nor second, no buy, good or bad, and no measure of whose palate
+ * is like whose.
+ *
  * Pure functions over plain objects. The caller answers for nothing being
  * hidden any more: what is said here compares wines by their letters.
  */
@@ -26,12 +30,13 @@ const WINES_TO_COMPARE_PALATES = 4;
 
 const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
-/** Who judged what: Map(taster id → Map(wine id → their entry)), of the entries with a score, or a rank where the wines are ranked. */
+/** Who judged what: Map(taster id → Map(wine id → their entry)), of the entries with a score, or a rank where the wines are ranked, for a wine whose bottle was sound. */
 function judgementsOf(tasting) {
   const judged = (e) => (isRanked(tasting) ? e.rank : e.score);
+  const faulty = new Set((tasting.wines || []).filter((wine) => wine.faulty).map((wine) => String(wine._id)));
   const byTaster = new Map();
   for (const e of tasting.entries || []) {
-    if ((judged(e) ?? null) === null) continue;
+    if ((judged(e) ?? null) === null || faulty.has(String(e.wine))) continue;
     const taster = String(e.taster);
     if (!byTaster.has(taster)) byTaster.set(taster, new Map());
     byTaster.get(taster).set(String(e.wine), e);
@@ -163,7 +168,8 @@ function palatesOf(tasting, judgements, meId) {
   };
 }
 
-const lettered = (tasting) => (tasting.wines || []).filter((wine) => wine.letter);
+// The wines there are to compare: the ones that were poured, from a sound bottle.
+const comparable = (tasting) => (tasting.wines || []).filter((wine) => wine.letter && !wine.faulty);
 
 /**
  * How the first two wines stand against each other by the entries there are
@@ -172,7 +178,7 @@ const lettered = (tasting) => (tasting.wines || []).filter((wine) => wine.letter
  * retention job). → { first, second, forFirst, forSecond, undecided, clear } | null
  */
 function headToHead(tasting) {
-  const wines = lettered(tasting);
+  const wines = comparable(tasting);
   return winnerOf(tasting, wines, tallyFor(tasting, wines), judgementsOf(tasting));
 }
 
@@ -182,7 +188,7 @@ function headToHead(tasting) {
  * callers. → a letter | null
  */
 function bestValue(tasting) {
-  const wines = lettered(tasting);
+  const wines = comparable(tasting);
   const rows = valueOf(tasting, wines, tallyFor(tasting, wines));
   return rows ? rows[0].letter : null;
 }
@@ -194,7 +200,7 @@ function bestValue(tasting) {
  * → { winner, value, palates }, each null where there is nothing to say
  */
 function tastingStats(tasting, meId) {
-  const wines = lettered(tasting);
+  const wines = comparable(tasting);
   // Frozen figures come with their votes. The entries that are left are not
   // the ones the figures were made of, so they are not counted in their place.
   const frozen = wines.length > 0 && wines.every((wine) => wine.result);

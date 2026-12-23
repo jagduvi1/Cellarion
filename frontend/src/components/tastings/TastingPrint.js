@@ -7,7 +7,7 @@ import { byRank } from './TastingResults';
 import SITE_URL from '../../config/siteUrl';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { appLocale, formatDateTime } from '../../utils/appLocale';
-import { averageRankText, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { averageRankText, faultyText, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // Where a sheet of paper, which has no link to tap, says there is more to read.
 const POLICY = `${SITE_URL.replace(/^https?:\/\//, '')}/privacy`;
@@ -171,7 +171,7 @@ function Results({ tasting, revealed }) {
           {wines.map((g) => (
             <tr key={g.letter}>
               <td>{g.result.rank ?? '–'}</td>
-              <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span></th>
+              <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span>{g.faulty && <span className="tasting-print-faulty">{faultyText(t)}</span>}</th>
               <td>{figureOf(g.result)}</td>
               {counted && <td>{countOf(g.result)}</td>}
             </tr>

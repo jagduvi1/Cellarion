@@ -9,6 +9,11 @@
  * one table. Where the wines are ranked the figures are ranks, and lower is
  * better (tallyRanks).
  *
+ * A wine whose bottle was faulty (services/tastingFaulty) has its figures like
+ * any other and takes no part in the comparison: it has no place, so it comes
+ * after the wines that have one, the places of the others are given as if it
+ * were not there, and it is never the wine the group agreed least on.
+ *
  * Pure functions over plain objects: no model, no request. Read by
  * services/tastingView (every screen and MCP result that shows results) and
  * by services/tastingOps, which freezes the figures when a tasting closes.
@@ -44,13 +49,17 @@ function statsFor(values) {
   };
 }
 
+// The ids of the wines whose bottle was faulty.
+const faultyAmong = (wines) => new Set((wines || []).filter((w) => w.faulty).map((w) => String(w._id)));
+
 /**
  * Give each row its rank by average, best first. Rows with the same average
  * share a rank and the next rank is skipped (1, 2, 2, 4); a row nobody scored
- * has no rank. Returns new rows.
+ * has no rank, nor has one whose id is in `leftOut`, and neither takes one.
+ * Returns new rows.
  */
-function rank(rows) {
-  const scored = rows.filter((r) => r.average !== null).sort((a, b) => b.average - a.average);
+function rank(rows, leftOut = new Set()) {
+  const scored = rows.filter((r) => r.average !== null && !leftOut.has(r.id)).sort((a, b) => b.average - a.average);
   const rankOf = new Map();
   scored.forEach((row, i) => {
     const prev = scored[i - 1];
@@ -76,6 +85,7 @@ function tallyWines(wines, entries, scale) {
     scoresOf.get(key).push(value);
   }
   const frozen = (wines || []).length > 0 && wines.every((w) => w.result);
+  const faulty = faultyAmong(wines);
   let rows = (wines || []).map((w) => {
     const id = String(w._id);
     if (w.result) {
@@ -85,11 +95,11 @@ function tallyWines(wines, entries, scale) {
     return { id, ...statsFor(scoresOf.get(id) || []) };
   });
   // Frozen ranks are part of the record; live ones are worked out each time.
-  if (!frozen) rows = rank(rows);
+  if (!frozen) rows = rank(rows, faulty);
   // The wine the group agreed least on. A tie has no single answer, so none is named.
-  const spreads = rows.filter((r) => r.spread !== null && r.spread > 0).map((r) => r.spread);
-  const widest = spreads.length ? Math.max(...spreads) : null;
-  const divisive = widest === null ? [] : rows.filter((r) => r.spread === widest);
+  const apart = rows.filter((r) => r.spread !== null && r.spread > 0 && !faulty.has(r.id));
+  const widest = Math.max(...apart.map((r) => r.spread));
+  const divisive = apart.filter((r) => r.spread === widest);
   const out = new Map();
   for (const r of rows) {
     const { id, ...figures } = r;
@@ -116,7 +126,9 @@ const RANKS = 'rank';
  * A bottle that joins a flight late has no rank from a taster who did not
  * place it, and the ranks they gave the others were given among fewer wines.
  * They count as they were given: nobody works out where the taster would have
- * put it. `count` tells how many ranked a wine.
+ * put it. `count` tells how many ranked a wine. The ranks given beside a wine
+ * whose bottle was faulty count as they were given too: that one has no place,
+ * and the average ranks of the others are not worked out anew without it.
  * → the Map of tallyWines
  */
 function tallyRanks(wines, entries) {
@@ -130,7 +142,7 @@ function tallyRanks(wines, entries) {
     if (!inFlight.every((w) => w.result)) {
       // Turned around, because `rank` puts the highest first.
       const rows = [...figures].map(([id, { average }]) => ({ id, average: average === null ? null : -average }));
-      for (const row of rank(rows)) figures.get(row.id).rank = row.rank;
+      for (const row of rank(rows, faultyAmong(inFlight))) figures.get(row.id).rank = row.rank;
     }
     for (const [id, figure] of figures) out.set(id, figure);
   }

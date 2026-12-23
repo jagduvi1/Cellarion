@@ -9,7 +9,7 @@ import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
-import { LIMITS, SCALES, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, faultyText, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -110,6 +110,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
       {glass.wine
         ? <p className="tasting-glass-wine">{wineLine(glass.wine)}</p>
         : <p className="tasting-glass-wine tasting-glass-wine--hidden">{t('tastings.table.hidden', 'Served blind')}</p>}
+      {glass.faulty && <p className="tasting-glass-faulty"><span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span></p>}
 
       {glass.revealed ? (
         <div className="tasting-glass-locked">

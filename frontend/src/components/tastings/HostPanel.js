@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
+import FaultyGlasses from './FaultyGlasses';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
@@ -80,9 +81,9 @@ SteadyList.propTypes = { children: PropTypes.node };
 
 /**
  * The host's side of a running tasting: who has scored what (never what they
- * scored), the reveal, the key, a late bottle, the people, with a phone and
- * without, closing, and deleting it. `paper` is what is typed in for the
- * tasters on paper (hooks/usePaperEntries).
+ * scored), the reveal, the key, a glass from a faulty bottle, a late bottle,
+ * the people, with a phone and without, closing, and deleting it. `paper` is
+ * what is typed in for the tasters on paper (hooks/usePaperEntries).
  *
  * What a reveal would lock somebody out of is said before it, on the list and
  * in the question: who is not done with a glass by the server's count, and whose
@@ -190,6 +191,8 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
       )}
 
       <KeyCard tasting={tasting} />
+
+      <FaultyGlasses tasting={tasting} act={act} />
 
       <div className="tasting-card">
         <h2>{t('tastings.flight.title', 'The flight')}</h2>

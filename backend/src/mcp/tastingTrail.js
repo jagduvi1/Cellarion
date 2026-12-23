@@ -70,6 +70,8 @@ const changedInWords = (done) => [
   done.tasters_removed && `${done.tasters_removed} taster(s) removed`,
   HELPER[done.helper],
   LINK[done.join_link],
+  done.faulty?.marked?.length && `wine ${done.faulty.marked.join(' and ')} marked as faulty`,
+  done.faulty?.cleared?.length && `wine ${done.faulty.cleared.join(' and ')} no longer marked as faulty`,
   done.started && 'started',
   done.closed && 'closed',
   done.deleted && 'deleted',

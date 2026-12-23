@@ -77,6 +77,10 @@ export const startTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/star
 /** what: { letters: [...] } | { next: true } | { flight: n } | { all: true } */
 export const revealTasting = (apiFetch, id, what) => apiFetch(`/api/tastings/${id}/reveal`, json('POST', what));
 
+/** Say of the glass with this letter that its bottle was faulty, or that it was not. */
+export const markTastingGlass = (apiFetch, id, letter, faulty) =>
+  apiFetch(`/api/tastings/${id}/glasses/${encodeURIComponent(letter)}`, json('PATCH', { faulty }));
+
 export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/close`, { method: 'POST' });
 
 // With `forTaster` (a taster's id) it is the host who types in what that

@@ -7452,6 +7452,10 @@
       "remove": "Remove {{name}}",
       "type": "Type to search"
     },
+    "faulty": {
+      "label": "Faulty bottle, not counted",
+      "mark": "Faulty bottle, leave it out of the results"
+    },
     "flight": {
       "addTyped": "Add “{{name}}” as typed",
       "alreadyIn": "That bottle is already in the flight.",

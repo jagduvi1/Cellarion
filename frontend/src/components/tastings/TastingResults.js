@@ -9,7 +9,7 @@ import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
 import TastingStats from './TastingStats';
 import { factsLine } from './WineFacts';
-import { averageRankText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
+import { averageRankText, faultyText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
 
 // The picture to share needs html-to-image, which nobody at the table should
 // have to fetch: its code comes with the finished results. Nobody has asked for
@@ -17,7 +17,7 @@ import { averageRankText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLi
 const NO_SHARE = { default: () => null };
 const TastingShare = lazy(() => importOptional(() => import('./TastingShare')).then((mod) => (mod && mod.default ? mod : NO_SHARE)));
 
-/** Best first; the wines without a rank last, by letter. Also the order of the print-out (TastingPrint). */
+/** Best first; the wines without a rank last, by letter: the ones nobody judged, and one from a faulty bottle. Also the order of the print-out (TastingPrint). */
 export const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
   || (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
@@ -82,7 +82,8 @@ export default function TastingResults({ tasting, answers }) {
   const inFlight = (g) => glasses.filter((one) => one.flight === g.flight).length;
   // How many ranked the flight. A bottle that joined it late may have been ranked by fewer, which its row then says.
   const rankers = (g) => Math.max(...revealed.filter((one) => one.flight === g.flight).map((one) => one.result.count));
-  const scoreSpan = sharedSpan(revealed, tasting.scale);
+  // The lines are there to compare the wines by eye. One from a faulty bottle has none: its scores would push the others together.
+  const scoreSpan = sharedSpan(revealed.filter((g) => !g.faulty), tasting.scale);
   const spanOf = (g) => (ranking ? { from: 1, to: inFlight(g) } : scoreSpan);
   const valueOf = (s) => (ranking ? s.rank ?? null : s.score === null ? null : convertRating(s.score, s.scale, tasting.scale));
   // The first three of the final order; none while a wine is hidden, or where
@@ -184,7 +185,7 @@ export default function TastingResults({ tasting, answers }) {
             // Above the group is closer to first place, which is the smaller rank.
             const lead = ranking ? -delta : delta;
             // A flight of one wine has no first and last to draw a line between.
-            const drawn = g.result.count > 0 && (!ranking || inFlight(g) > 1);
+            const drawn = g.result.count > 0 && !g.faulty && (!ranking || inFlight(g) > 1);
             const byFewer = ranking && g.result.count < rankers(g);
             return (
               <li key={g.letter} className={`tasting-ranked${g.result.rank === 1 ? ' tasting-ranked--first' : ''}`}>
@@ -204,6 +205,7 @@ export default function TastingResults({ tasting, answers }) {
                     {g.result.average === null ? '–' : ranking ? averageRankText(t, g.result.average) : scoreText(g.result.average, tasting.scale)}
                   </span>
                 </div>
+                {g.faulty && <p className="tasting-ranked-faulty"><span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span></p>}
                 {drawn && <Spread glass={g} valueOf={valueOf} span={spanOf(g)} myTasterId={String(tasting.me.tasterId)} />}
                 {drawn && ranking && <div className="tasting-score-ends" aria-hidden="true"><span>1</span><span>{inFlight(g)}</span></div>}
                 <p className="tasting-ranked-mine">
@@ -234,9 +236,10 @@ export default function TastingResults({ tasting, answers }) {
                           {valueOf(s) === null ? '–' : ranking ? placeText(t, s.rank, placesGiven(glasses, g.flight, s.taster)) : `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}`}
                         </span>
                         {s.note && <span className="tasting-ranked-note">{s.note}</span>}
-                        {s.points && (
+                        {/* A guess at a faulty wine is there to read; there was nothing to earn. */}
+                        {s.points && (!g.faulty || said(s.guess)) && (
                           <span className="tasting-ranked-guess">
-                            {points(s.points)}{said(s.guess) ? `: ${said(s.guess)}` : ''}
+                            {[!g.faulty && points(s.points), said(s.guess)].filter(Boolean).join(': ')}
                           </span>
                         )}
                       </li>

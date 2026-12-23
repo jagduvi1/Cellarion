@@ -117,6 +117,9 @@ export function averageRankText(t, average) {
 /** "2 of 6": where a wine stands in its flight. */
 export const placeText = (t, n, total) => t('tastings.table.place', { n, total, defaultValue: '{{n}} of {{total}}' });
 
+/** What stands by a glass the host marked, on screen and on paper: its bottle was faulty (backend services/tastingFaulty). */
+export const faultyText = (t) => t('tastings.faulty.label', 'Faulty bottle, not counted');
+
 /**
  * What every taster is told before they write: what they enter is read by the
  * whole table once the host reveals the wine. Said where a taster comes in

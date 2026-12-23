@@ -5,7 +5,8 @@
  *
  * Who is in a tasting is services/tastingPeopleOps, scores and notes are
  * services/tastingEntryOps, the wines the tasters bring themselves are
- * services/tastingBringOps, and what each person may see of it is
+ * services/tastingBringOps, a glass from a faulty bottle is
+ * services/tastingFaulty, and what each person may see of it is
  * services/tastingView.
  *
  * Every function takes { req, via } first (req.user is the member acting,

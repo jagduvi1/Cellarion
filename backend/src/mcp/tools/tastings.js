@@ -1,9 +1,9 @@
 // Tastings: an evening with a host, a flight of wines and a group of tasters
 // who score every wine, or rank a flight, open or blind. The same services as
 // REST /api/tastings (services/tastingOps, tastingPeopleOps, tastingEntryOps,
-// tastingRanking, tastingBringOps, tastingView), so an assistant and the app
-// see and change the same tasting, and a blind wine stays a letter here exactly
-// as long as it does on a screen.
+// tastingRanking, tastingBringOps, tastingFaulty, tastingView), so an assistant
+// and the app see and change the same tasting, and a blind wine stays a letter
+// here exactly as long as it does on a screen.
 //
 // Not undoable through undo_last. A start, a reveal, a close and a delete are
 // final by design, and so are a taster's leaving or removal (their scores go
@@ -14,10 +14,11 @@
 // answers to the two questions after the evening; a member who declined is not
 // invited a second time. Each of those asks for confirm:true, except the two
 // answers, which are the user's own yes or no. Settings, the user's own wines
-// before the start, the order, the helper, and a join link opened or shut are
-// changed back with another call. A bottle marked as drunk comes back with
-// restore_bottle, inside its window. What each call changed is written in the
-// member's activity trail all the same (mcp/tastingTrail).
+// before the start, the order, the helper, the mark of a faulty bottle and a
+// join link opened or shut are changed back with another call. A bottle marked
+// as drunk comes back with restore_bottle, inside its window. What each call
+// changed is written in the member's activity trail all the same
+// (mcp/tastingTrail).
 //
 // Behind the `tastings` flag (mcp/registry `feature`): a session that starts
 // while it is off is not given these tools, and none of them runs while it
@@ -44,6 +45,7 @@ const { addPaperTasters } = require('../../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../../services/tastingEntryOps');
 const { saveRanking } = require('../../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../../services/tastingBringOps');
+const { setFaultyGlasses } = require('../../services/tastingFaulty');
 const { RESTORE_WINDOW_MS } = require('../../services/bottleOps');
 const {
   MODES, KEY_HOLDERS, SCALES, METHODS, isRanked, REVEAL_STEPS, GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS,
@@ -195,6 +197,7 @@ function tastingOut(view) {
           ...(row.answer && (view.guessFields.length || view.showPrices) ? { answer: factsOut(row.answer) } : {}),
           ...(row.flight ? { flight: row.flight } : {}),
           ...(row.letter ? { letter: row.letter } : {}),
+          ...(row.faulty ? { faulty: true } : {}),
           ...pouredOut(row),
           ...('broughtBy' in row ? { brought_by: row.broughtBy } : {}),
           wine: wineText(row.wine),
@@ -211,6 +214,7 @@ function tastingOut(view) {
           letter: g.letter,
           flight: g.flight,
           revealed: g.revealed,
+          ...(g.faulty ? { faulty: true } : {}),
           wine: wineText(g.wine),
           vintage: g.wine ? g.wine.vintage || null : null,
           ...(isRanked(view)
@@ -343,6 +347,8 @@ registerTool({
     + 'bottle added after the start names nobody: brought_by null, since its glass came with it). In a '
     + 'semi_blind one of these the host gets the tasters\' line-up as lineup once it has started: which wines there are, and not who brought which. '
     + 'A revealed glass says brought_by. '
+    + 'faulty: true on a glass, for everyone who has joined: the host said its bottle is corked or otherwise faulty, and it is left out of the results (update_tasting → '
+    + 'faulty_letters). It says nothing about which wine it is, and the host\'s flight row has it only where the row has the letter. '
     + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it or guessed at it, or where method is rank who ranked it, a guess alone not being enough; never what they entered) '
     + 'and paper_entries: what the host typed in for the tasters on paper (tasters → paper: true, people without a phone), theirs alone. '
     + 'relabel_card (the helper of a split double_blind tasting, from the start until it is closed) says which letter goes on each numbered bag. '
@@ -370,6 +376,10 @@ registerTool({
     + 'tasting\'s scale (my_delta), and every taster\'s score and note, each score on the scale it was given on. Tasters on paper count in all of '
     + 'it like anyone; brought_by names who brought the wine, where each taster brought a bottle (null when they have left the tasting). '
     + 'Wines not revealed yet are listed by letter only (not_revealed). '
+    + 'faulty: true is a wine whose bottle the host said was corked or otherwise faulty: it has its figures and no rank, the others are '
+    + 'ranked as if it were not there (where method is rank, by the average ranks as they were given, with it in the order), and it is left out of '
+    + 'most_divisive, of statistics and of the guessing (guess_points_of 0, and not in the leaderboard\'s total). So say that the bottle was '
+    + 'faulty, never that the wine did badly. '
     + 'Where the wines are ranked instead (method rank) the figures are ranks and LOWER is better, and the wines come flight by flight, since a '
     + 'place in one flight says nothing beside a place in another: average is the average rank, low the best rank a wine got and high the worst, '
     + 'rank its place among the wines of its own flight (flight, wines_in_flight), most_divisive the widest spread of its flight, my_rank the '
@@ -415,6 +425,7 @@ registerTool({
       ...(ranked ? { flight: g.flight, wines_in_flight: inFlight(g) } : {}),
       wine: wineText(g.wine),
       vintage: g.wine ? g.wine.vintage || null : null,
+      ...(g.faulty ? { faulty: true } : {}),
       ...('broughtBy' in g ? { brought_by: g.broughtBy } : {}),
       rank: g.result.rank,
       average: g.result.average,
@@ -504,7 +515,7 @@ registerTool({
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines '
     + '(the other way round only where the last hidden wine of a running tasting is taken out); the '
     + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; choose the helper; the join link; '
-    + 'start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
+    + 'the faulty glasses; start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
     + 'applied in the answer says what each step did: unchanged, or an empty list of settings, where it was so already. '
     + 'Settings: the name, date, place, theme, reveal step and show_prices can change until the tasting is closed; the mode, the key holder, '
     + 'bring, the method (scored or ranked), the scales, what is guessed, the flight order, the helper and, where the price is guessed, the '
@@ -512,7 +523,7 @@ registerTool({
     + 'Wines: before the start any wine can be taken out; while the tasting runs only one that is not revealed and that nobody has entered anything for '
     + '(a score, a rank, a note or a guess), and none at all in a double_blind tasting, or where each taster brings a bottle and the mode is not open. Taking out the last hidden wine reveals '
     + 'the tasting for good: its members are told, and no wine can be added any more. So swap a bottle that is corked in ONE call, the new one in '
-    + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
+    + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. One that can no longer be taken out stays, and faulty_letters leaves it out of the results. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
     + 'wine and one glass more at the same moment, and so knows which is which: tell the user before you add one there; '
     + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
     + 'People: join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
@@ -547,6 +558,7 @@ registerTool({
     remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Not the host, and not a member who declined: that row stays'),
     helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away, and so does a setting that leaves nothing for a helper to do (another mode, or bring on)'),
     join_link: z.enum(['open', 'closed', 'reset']).optional().describe('reset replaces the link, cutting off for good whoever holds the old one and has not joined yet: it needs confirm:true'),
+    faulty_letters: z.array(z.string().min(1).max(3)).max(LIMITS.wines).optional().describe('The glasses whose bottle is corked or otherwise faulty, by letter: ALL of them, since one that is left out loses its mark, and [] clears every mark (get_tasting → glasses → faulty shows which have it). While the tasting runs or is revealed, not before the start and not once it is closed. Everyone at the table sees the mark; the tasters can still enter what they like for that glass, but it gets no rank and is left out of the statistics, and nobody\'s guess at it counts, for or against them. Only on the user\'s own word that a bottle is faulty, never because a wine scored low'),
     start: z.boolean().optional().describe('Needs confirm:true'),
     close: z.boolean().optional().describe('Needs confirm:true'),
     delete: z.boolean().optional().describe('Needs confirm:true'),
@@ -676,6 +688,11 @@ registerTool({
       });
       if (failed) return failed;
     }
+    if (args.faulty_letters) {
+      const failed = await step('faulty', await setFaultyGlasses(op(ctx), id, args.faulty_letters),
+        ({ marked, cleared }) => (marked.length || cleared.length ? { marked, cleared } : UNCHANGED));
+      if (failed) return failed;
+    }
     if (args.start) {
       const failed = await step('started', await startTasting(op(ctx), id), () => true);
       if (failed) return failed;
@@ -690,7 +707,7 @@ registerTool({
       done.deleted = true;
       return ok('Tasting deleted', { tasting_id: id, ...done });
     }
-    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove, a helper, join_link, start, close or delete.');
+    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove, a helper, join_link, faulty_letters, start, close or delete.');
     // Every step answered with the tasting except an invitation that named nobody known.
     const result = last ? { tasting: last } : await getView(who(ctx), id);
     if (result.error) return failAfter(result.error);

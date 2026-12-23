@@ -20,7 +20,9 @@
  *   producer     the same producer, however it was written: all
  *   price        within 15%: all; within 30%: half. Judged in the tasting's
  *                currency: a price on record in another one is no answer
- * A field the wine has no answer for earns nobody anything, and says so.
+ * A field the wine has no answer for earns nobody anything, and says so. So does
+ * every field of a wine whose bottle was faulty (services/tastingFaulty): what is
+ * in the glass is then no fair question.
  *
  * Pure but for the taxonomy lists handed in (services/tastingVocabulary).
  * Read by services/tastingEntryOps (a guess being saved), tastingOps (an
@@ -279,14 +281,14 @@ const round2 = (n) => Math.round(n * 100) / 100;
  * `currency`; `row` is the wine's row of the line-up, as in shareOf.
  * → { points, of, fields: { [field]: { points, of, known } } }: `of` is what
  * could be earned, and a field the wine has no answer for is in neither sum
- * (known: false).
+ * (known: false), like all of them where its bottle was faulty.
  */
 function scoreGuess(guessFields, wine, guess, currency, row) {
   const fields = {};
   let points = 0;
   let of = 0;
   for (const { field, points: worth } of guessFields || []) {
-    const share = shareOf(field, wine, guess, currency, row);
+    const share = wine.faulty ? null : shareOf(field, wine, guess, currency, row);
     if (share === null) {
       fields[field] = { points: 0, of: 0, known: false };
       continue;

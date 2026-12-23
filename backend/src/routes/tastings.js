@@ -19,6 +19,7 @@ const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
+const { setFaulty } = require('../services/tastingFaulty');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
 // tasting services, which the MCP tools share; guests without an account use
@@ -150,6 +151,9 @@ router.post('/:id/start', handle((req) => startTasting(ctx(req), req.params.id))
 
 // POST /api/tastings/:id/reveal { letters: [...] } | { next: true } | { flight: n } | { all: true }
 router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, req.body || {})));
+
+// PATCH /api/tastings/:id/glasses/:letter { faulty } — the host marks a glass as poured from a faulty bottle, or takes the mark away.
+router.patch('/:id/glasses/:letter', handle((req) => setFaulty(ctx(req), req.params.id, req.params.letter, req.body?.faulty)));
 
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));

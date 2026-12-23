@@ -255,6 +255,13 @@
   color: var(--status-neutral-text);
 }
 
+/* A sentence, not a word: it breaks where a phone has no room for it on one line. */
+.tasting-tag--faulty {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  white-space: normal;
+}
+
 .tasting-leave {
   margin: 2rem 0 0;
   text-align: center;
@@ -349,6 +356,11 @@
 .tasting-glass-wine--hidden {
   font: var(--text-meta);
   color: var(--color-text-muted);
+}
+
+.tasting-glass-faulty {
+  margin: -0.5rem 0 1rem;
+  text-align: center;
 }
 
 .tasting-glass-entry,
@@ -829,6 +841,10 @@
   height: 1rem;
   margin-left: -1px;
   background: var(--color-text);
+}
+
+.tasting-ranked-faulty {
+  margin: 0.35rem 0 0;
 }
 
 .tasting-ranked-mine {
@@ -1530,6 +1546,13 @@
   margin: 0.75rem 0 0;
 }
 
+/* A switch for each glass, side by side: a flight of ten would else fill the screen. */
+.tasting-faulty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
 /* In the setup what follows the guessing is no part of it. */
 .tasting-guess-setup ~ .tasting-prices,
 .tasting-guess-setup ~ .tasting-choice {
@@ -1777,6 +1800,10 @@
 
   .tasting-print tbody th span {
     margin-left: 0.5rem;
+  }
+
+  .tasting-print-faulty {
+    font-style: italic;
   }
 
   .tasting-print tr {

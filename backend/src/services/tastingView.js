@@ -24,6 +24,11 @@
  * flight rows, the pick key to the rows of a line-up, and a "which wine" guess
  * names its wine by that key.
  *
+ * That a glass came out of a faulty bottle (services/tastingFaulty) everyone at
+ * the table is told, by its letter. The host's flight row says it only where it
+ * has the letter: on a row that does not, the mark would tie the wine to the one
+ * glass that carries it.
+ *
  * The same wine poured twice is one row of the line-up (services/tastingLineup)
  * with how many glasses there are of it. That one of them is still hidden
  * follows from that; which one it is nothing says. The host of a semi-blind
@@ -173,6 +178,7 @@ function buildView(tasting, me, ctx) {
   const wines = tasting.wines || [];
   const entries = tasting.entries || [];
   const brought = (wine) => joined && isBringerOf(tasting, wine, me);
+  const faultyOut = (wine) => (wine.faulty ? { faulty: true } : {});
   const mayKnow = (wine) => tasting.mode === 'open' || Boolean(wine.revealedAt) || closed || (started && key) || brought(wine);
 
   const guessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
@@ -261,6 +267,7 @@ function buildView(tasting, me, ctx) {
         wine: identityOf(wine, me, ctx),
         hasBottle: Boolean(wine.bottle),
         letter: wine.letter && (mayKnow(wine)) ? wine.letter : null,
+        ...(mayKnow(wine) ? faultyOut(wine) : {}),
         // What the guesses are judged against: the host's to check and correct,
         // so all of it, with the currency a price is on record in. Of a wine
         // somebody else brought the host reads what the tasters read, when they do.
@@ -290,6 +297,7 @@ function buildView(tasting, me, ctx) {
         flight: wine.flight,
         revealed,
         revealedAt: wine.revealedAt,
+        ...faultyOut(wine),
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
           ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}) }
@@ -337,7 +345,8 @@ function buildView(tasting, me, ctx) {
 
   // The guessing game's table: each taster's points over the revealed wines,
   // out of the same total for all of them (a glass nobody guessed at still
-  // counts), for everyone who entered anything in the tasting.
+  // counts, one from a faulty bottle does not), for everyone who entered
+  // anything in the tasting.
   let leaderboard = null;
   if (guessing && started && joined) {
     const revealedWines = wines.filter((w) => w.revealedAt);
@@ -400,6 +409,7 @@ function buildView(tasting, me, ctx) {
       invite: isHost && !closed,
       start: isHost && tasting.status === 'planned',
       reveal: isHost && tasting.status === 'running',
+      markFaulty: isHost && (tasting.status === 'running' || tasting.status === 'revealed'),
       close: isHost && !closed,
       delete: isHost,
       score: joined && tasting.status === 'running',
