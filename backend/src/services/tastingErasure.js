@@ -18,7 +18,9 @@
  * (hostInherited), so that no page credits them with an evening they did not
  * host (services/tastingGroupView). The figures frozen on a closed tasting are
  * the group's, not a person's, and stay as they are; one whose close was cut
- * short before that gets them first.
+ * short before that gets them first. What the erased host wrote about the
+ * evening is theirs alone: it goes in the write that hands the tasting over, its
+ * page with it, and so do the reports on it.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -27,10 +29,13 @@
  */
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
+const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
 const { freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
+const { isPublished } = require('./tastingWriteup');
+const { forgetWriteupReports } = require('./tastingWriteupReports');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -51,7 +56,7 @@ const forgetWhatTheyBrought = (uid) => ({
 async function passOnOrDelete(tastingId, uid) {
   // As many rounds as a tasting has seats: each miss means somebody moved.
   for (let round = 0; round <= LIMITS.tasters; round++) {
-    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt keyHolder tasters').lean();
+    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt keyHolder tasters status writeup.token').lean();
     if (!tasting) return null;
     const heir = (tasting.tasters || [])
       .filter((t) => t.user && !sameId(t.user, uid) && t.state === 'joined')
@@ -73,11 +78,15 @@ async function passOnOrDelete(tastingId, uid) {
       { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
       {
         $set: { ...$set, host: heir.user, hostInherited: true, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $unset: { writeup: '' },
         $inc: { version: 1 },
       },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
     );
-    if (handed.matchedCount) return 'handedOver';
+    if (handed.matchedCount) {
+      if (isPublished(tasting)) logAudit(null, 'tasting.writeup.unpublish', { type: 'tasting', id: tasting._id }, { via: 'erasure' });
+      return 'handedOver';
+    }
   }
   return null;
 }
@@ -102,6 +111,7 @@ async function eraseMemberFromTastings(userId) {
   for (const { _id } of hosted) {
     const outcome = await passOnOrDelete(_id, uid);
     if (outcome) counts[outcome]++;
+    await forgetWriteupReports([_id]);
   }
 
   // Their row and their entries, wherever they still sit, and their hold on
@@ -155,8 +165,10 @@ function factsOut(facts, lineup) {
  * screen has them, the wines they brought and their own entries. What the view
  * holds of other people (the tasters, who brought which wine, their scores,
  * notes, guesses and points, the group's figures) is left out, and so is every
- * id. A member who declined gets the invitation and nothing of the evening, and
- * one its host took out that this is remembered (models/Tasting keptOut).
+ * id. A host gets what they wrote about the evening, without the link it is
+ * published by: that is a key, not data to carry away. A member who declined gets
+ * the invitation and nothing of the evening, and one its host took out that this
+ * is remembered (models/Tasting keptOut).
  * → a plain object
  */
 function tastingExportRow(tasting, userId) {
@@ -171,6 +183,7 @@ function tastingExportRow(tasting, userId) {
   // A row of the line-up: how many glasses there are of the wine, where it is more than one, and the ones that are revealed.
   const poured = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
   const glasses = view.glasses || [];
+  const { text, published, publishedAt, editedAt, takenDown } = view.writeup || {};
   return {
     name: view.name,
     date: view.date,
@@ -232,6 +245,7 @@ function tastingExportRow(tasting, userId) {
     })),
     // Where each taster brings a bottle: the member's own, with its letter.
     ...(view.bring ? { myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })) } : {}),
+    ...(me.role === 'host' && view.writeup ? { writeup: { text, published, publishedAt, editedAt, takenDown } } : {}),
     startedAt: view.startedAt,
     revealedAt: view.revealedAt,
     closedAt: view.closedAt,

@@ -9,7 +9,8 @@ import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
 import TastingStats from './TastingStats';
 import { factsLine } from './WineFacts';
-import { averageRankText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
+import WriteupLink from './WriteupLink';
+import { averageRankText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine, writeupAboutText } from '../../config/tastings';
 
 // The picture to share needs html-to-image, which nobody at the table should
 // have to fetch: its code comes with the finished results. Nobody has asked for
@@ -64,8 +65,9 @@ Spread.propTypes = { glass: PropTypes.object.isRequired, valueOf: PropTypes.func
  * and how far apart they were; each row opens to everybody's score and note.
  * Where the wines were ranked the figures are ranks, lower is better, and the
  * line runs from first to last place in the flight.
- * Above them, the questions a member is asked once after the evening, and for
- * a guest what happens to their scores.
+ * Above them, the questions a member is asked once after the evening, the link
+ * of the host's write-up once there is one, and for a guest what happens to
+ * their scores.
  *
  * `answers` is null for a guest; for a member it holds the two callbacks,
  * each of which resolves when the answer has been stored.
@@ -143,6 +145,14 @@ export default function TastingResults({ tasting, answers }) {
         <p className="alert alert-success" role="status">
           {t('tastings.ask.notesSaved', 'Saved to your journal.')} <Link to="/journal">{t('tastings.ask.openJournal', 'Open the journal')}</Link>
         </p>
+      )}
+
+      {tasting.writeup?.published && tasting.me.role !== 'host' && (
+        <div className="tasting-ask tasting-ask--quiet">
+          <p className="tasting-ask-title">{t('tastings.writeup.title', 'Write-up')}</p>
+          <p className="tasting-ask-text">{writeupAboutText(t)}</p>
+          <WriteupLink token={tasting.writeup.token} />
+        </div>
       )}
 
       {tasting.me.guest && (

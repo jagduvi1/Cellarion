@@ -185,6 +185,22 @@ const entrySchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now },
 }, { _id: false });
 
+// What the host wrote about the evening once it was closed, and the page it is
+// published on (services/tastingWriteupOps). It belongs to the host who wrote
+// it: whatever gives the tasting another host takes it away in the same write
+// and deletes the reports on it.
+const writeupSchema = new mongoose.Schema({
+  // Plain text with its line breaks. Empty is allowed: the page then shows the results alone.
+  text: { type: String, maxlength: LIMITS.writeup, default: '' },
+  // The link of the page, there exactly while it is published. Kept as it is,
+  // like joinCode, because the host has to be shown it again.
+  token: { type: String, default: null },
+  publishedAt: { type: Date, default: null },
+  editedAt: { type: Date, default: null },
+  // When a moderator took the page down; the next publication clears it.
+  takenDownAt: { type: Date, default: null },
+}, { _id: false });
+
 const tastingSchema = new mongoose.Schema({
   host: { type: ObjectId, ref: 'User', required: true },
   // The tasting passed to its host when the account of the one who held it was
@@ -270,6 +286,8 @@ const tastingSchema = new mongoose.Schema({
   // that leaves with an erased account must not make another wine the best.
   // Which glass it was, never what it cost. Null where there was none to name.
   bestValue: { type: String, maxlength: 3, default: null },
+  // Only a closed tasting with a wine in it ever has one, so a page never tells of a wine that is hidden.
+  writeup: { type: writeupSchema, default: undefined },
 }, { timestamps: true });
 
 tastingSchema.index({ host: 1, updatedAt: -1 });
@@ -280,6 +298,8 @@ tastingSchema.index({ 'tasters.user': 1, updatedAt: -1 });
 // such an index to look one of them up.
 tastingSchema.index({ group: 1, createdAt: -1 }, { partialFilterExpression: { group: { $gt: new mongoose.Types.ObjectId('0'.repeat(24)) } } });
 tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $gt: '' } } });
+// The page of a write-up is looked up by its link. "After the empty text", as for the join code.
+tastingSchema.index({ 'writeup.token': 1 }, { unique: true, partialFilterExpression: { 'writeup.token': { $gt: '' } } });
 // One tasting for each start a member sent, however often it was sent.
 tastingSchema.index({ host: 1, requestKey: 1 }, { unique: true, partialFilterExpression: { requestKey: { $gt: '' } } });
 tastingSchema.index({ 'wines.wineDefinition': 1 });

@@ -1,12 +1,13 @@
-// The activity trail of the tasting tools (mcp/tools/tastings, tastingGroups):
+// The activity trail of the tasting tools (mcp/tools/tastings, tastingGroups, tastingWriteup):
 // one row in the member's ledger (mcp/actionLedger) for each call that changed
 // something, in the words they read under "Recent AI activity".
 //
 // A row says what changed, and in which tasting or group. A call that found
 // everything as it was asked for (an invitation accepted before, a score sent a
 // second time) leaves none: the services say so in what they return. A row names
-// nobody and holds no score, rank, note or guess: those are deleted with a
-// taster's seat, and the trail is not. The one free text in it is what the host
+// nobody and holds no score, rank, note or guess, and nothing of a write-up or
+// its link: those are deleted with a taster's seat, or by the host, and the trail
+// is not. The one free text in it is what the host
 // called the tasting, or the organiser the group. None of it is undo-eligible.
 const { logAction } = require('./actionLedger');
 
@@ -121,6 +122,9 @@ const answeredInWords = (done) => [
   done.kept && `${done.kept} of your bottles not marked as drunk, as you answered`,
 ].filter(Boolean);
 
+/** publish_tasting_writeup: that the text changed, and whether its page came or went. */
+const writtenUpInWords = (done) => [done.text && 'write-up saved', done.page && `write-up ${done.page}`].filter(Boolean);
+
 /** save_tasting_group, from the steps it applied. */
 const groupChangedInWords = (done) => [
   done.created && 'created',
@@ -134,5 +138,5 @@ const groupChangedInWords = (done) => [
 
 module.exports = {
   trailed, TASTING_GROUP, UNCHANGED, answerCount,
-  createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords, groupChangedInWords,
+  createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords, writtenUpInWords, groupChangedInWords,
 };

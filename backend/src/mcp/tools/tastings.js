@@ -30,7 +30,7 @@ const {
   trailed, UNCHANGED, answerCount,
   createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords,
 } = require('../tastingTrail');
-const { asMember, wineLine, joinUrlOf, joinCodeIn } = require('../../services/tastingShared');
+const { asMember, wineLine, joinUrlOf, joinCodeIn, writeupUrlOf } = require('../../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../../services/tastingView');
 const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
@@ -123,10 +123,10 @@ const factsFrom = (args) => {
 // who has scored, who brought a wine or who leads the guessing); the wines'
 // names; a wine's answer, which its host or its bringer can type; and the
 // tasters' notes and guesses (in paper_entries the ones a host typed in from
-// somebody's sheet).
+// somebody's sheet); and the host's write-up, whose page has the wines' names.
 const OTHERS_IN_TASTING = writtenByOthers(
   'name', 'place', 'theme', 'host', 'group.name', 'tasters.name', 'flight.wine', 'flight.answer', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-  'glasses.brought_by', 'glasses.paper_entries', 'lineup.wine', 'my_wines.wine', 'my_wines.answer',
+  'glasses.brought_by', 'glasses.paper_entries', 'lineup.wine', 'my_wines.wine', 'my_wines.answer', 'writeup.text', 'writeup.page',
 );
 const OTHERS_IN_RESULTS = writtenByOthers(
   'name', 'wines.wine', 'wines.answer', 'wines.brought_by', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess', 'guess_leaderboard.taster',
@@ -155,6 +155,22 @@ function statisticsOut(stats, nameOf) {
 
 // How many glasses there are of a wine of the line-up, where it is more than one, and the ones of it that are revealed.
 const pouredOut = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
+
+// The write-up of a closed tasting (services/tastingWriteup): the link and the text, and for its host the page as it is, or would be, public.
+function writeupShown({ published, token, publishedAt, text, editedAt, takenDown, page }) {
+  const link = { published, url: published ? writeupUrlOf(token) : null, published_at: publishedAt, text };
+  if (!page) return link;
+  return {
+    ...link, edited_at: editedAt, taken_down: takenDown,
+    page: {
+      ...page,
+      wines: page.wines.map((row) => ({
+        letter: row.letter, ...(row.flight ? { flight: row.flight } : {}), rank: row.rank, wine: wineText(row), vintage: row.vintage || null, wine_id: row.wineId,
+        average: row.average, scores_counted: row.count, most_divisive: row.mostDivisive,
+      })),
+    },
+  };
+}
 
 /** The tasting as the caller may see it (services/tastingView), in the tools' own names. */
 function tastingOut(view) {
@@ -240,6 +256,7 @@ function tastingOut(view) {
     })) } : {}),
     ...(view.card ? { relabel_card: view.card } : {}),
     ...(view.join ? { join_link: { open: view.join.open, url: view.join.open ? joinUrlOf(view.join.code) : null } } : {}),
+    ...(view.writeup ? { writeup: writeupShown(view.writeup) } : {}),
     ask_save_notes: view.prompts.notes,
     guests_deleted_at: view.guestsDeletedAt,
   };
@@ -303,8 +320,8 @@ registerTool({
   title: 'List tastings',
   description:
     'The user\'s tastings: the ones they host and the ones they are in or invited to (not the ones they declined), running first, then planned, '
-    + 'then revealed, then closed. Each with its status (planned, running, revealed, closed), mode, the user\'s role and whether an invitation '
-    + `still waits for an answer (state invited). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out. `
+    + 'then revealed, then closed. Each with its status (planned, running, revealed, closed), mode, the user\'s role, whether an invitation '
+    + `still waits for an answer (state invited) and, where its host\'s write-up has a page, published (get_tasting → writeup). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out. `
     + 'query keeps the ones whose name or place holds that text, or that hold a wine whose producer, name and vintage, written in that order, do. '
     + 'Only wines the user may know to be in a tasting are searched (as get_tasting names them to the user): no result for a wine does not mean '
     + 'that a blind tasting of theirs is without it.',
@@ -320,7 +337,7 @@ registerTool({
     const older = searched ? 'only the most recently changed were searched' : 'the most recently changed; older ones are not listed';
     return ok(`${tastings.length} tasting(s)${searched ? ' found' : ''}${truncated ? ` — ${older}` : ''}`, tastings.map((t) => ({
       tasting_id: t.id, name: t.name, date: t.date, place: t.place || null, status: t.status, mode: t.mode,
-      host: t.host.name, role: t.role, state: t.state, wines: t.wines, tasters: t.tasters,
+      host: t.host.name, role: t.role, state: t.state, wines: t.wines, tasters: t.tasters, ...(t.published ? { published: true } : {}),
     })), writtenByOthers('name', 'place', 'host'));
   },
 });
@@ -352,7 +369,8 @@ registerTool({
     + 'relabel_card (the helper of a split double_blind tasting, from the start until it is closed) says which letter goes on each numbered bag. '
     + 'group, where there is one, is the tasting group whose evening this is, with its group_id only where the user is in that group or invited to it (get_tasting_group). '
     + '`allowed` lists what the user may do now; ask_save_notes and, on a glass, ask_mark_drunk are the two questions to put to the user after the '
-    + 'evening (save_tasting_notes). An invitation not yet accepted shows what the tasting is and its host, not who else is coming. For the '
+    + 'evening (save_tasting_notes). writeup, in a closed tasting, is the host\'s text about it (publish_tasting_writeup): for the host with the page as it is, or would be, '
+    + 'public; for the others only once it is published, with its url, which anyone who has it can open. An invitation not yet accepted shows what the tasting is and its host, not who else is coming. For the '
     + 'group\'s figures and everybody\'s scores use tasting_results.',
   scope: 'read',
   feature: FEATURE,
@@ -1044,5 +1062,5 @@ registerTool({
   }),
 });
 
-// How the tasting tools word a refusal, for the tools of the groups (mcp/tools/tastingGroups).
-module.exports = { codeFor, failFrom, failedAfter, listed, op };
+// How the tasting tools word a refusal, and answer with a tasting, for the tools beside them (mcp/tools/tastingGroups, tastingWriteup).
+module.exports = { codeFor, failFrom, failedAfter, listed, op, sendTasting };

@@ -182,6 +182,10 @@ describe('written_by_others names every field that holds other people\'s text', 
         closestPair: { a: TASTER_ANNA, b: TASTER_ME, difference: 1, wines: 4 },
       },
     },
+    writeup: {
+      text: theirs('write-up'), published: false, token: null, publishedAt: null, editedAt: null, takenDown: false,
+      page: { name: theirs('name'), date: null, mode: 'blind', method: 'score', scale: '100', text: theirs('write-up'), wines: [{ letter: 'A', flight: null, ...theirWine, wineId: null, rank: 1, average: 86, count: 2, mostDivisive: false }] },
+    },
   });
 
   test('get_tasting: also the wines\' answers and the names of who has scored', async () => {
@@ -189,7 +193,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
     for (const path of ['name', 'place', 'theme', 'host', 'group.name', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-      'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region']) {
+      'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region', 'writeup.text', 'writeup.page.wines.wine']) {
       expect(found).toContain(path);
     }
     expect(unmarked(res)).toEqual([]);
@@ -322,6 +326,7 @@ describe('what a refusal of the services is called here', () => {
     noSuchGlass: 'not_found', scoreInvalid: 'invalid_input', notYourBottle: 'conflict', bottleGone: 'conflict', changed: 'conflict',
     groupNotFound: 'not_found', groupOwnerOnly: 'invalid_input', groupFull: 'conflict', tooManyGroups: 'invalid_input', organiserFull: 'conflict', groupSends: 'rate_limited',
     groupInvitesSpent: 'rate_limited', groupChanged: 'conflict',
+    notClosed: 'conflict', writeupTakenDown: 'invalid_input',
   };
 
   test('every refusal has one of the MCP codes, and keeps its sentence', async () => {

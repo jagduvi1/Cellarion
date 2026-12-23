@@ -84,6 +84,7 @@ const wineListPublicRoute = require('./routes/wineListPublic');
 const tastingsRoute = require('./routes/tastings');
 const tastingGuestRoute = require('./routes/tastingGuest');
 const tastingGroupsRoute = require('./routes/tastingGroups');
+const tastingWriteupsRoute = require('./routes/tastingWriteups');
 const sitemapRoute = require('./routes/sitemap');
 const ogRoute = require('./routes/og');
 const taxonomyRoute = require('./routes/taxonomy');
@@ -180,6 +181,9 @@ app.use('/api/bottles/bulk-add', express.json({ limit: '1mb' }));
 app.use('/api/bottles', express.json({ limit: '64kb' }));
 app.use('/api/blog/admin/posts', express.json({ limit: '2mb' }));
 app.use('/api/wine-lists', express.json({ limit: '1mb' }));
+// The write-up of a tasting: 4,000 characters pass the 10 kb default where a
+// script takes two or three bytes for each.
+app.use('/api/tastings/:id/writeup', express.json({ limit: '32kb' }));
 // Pick lists: up to 500 bottle ids per request (~14 kB of JSON) — past the
 // 10 kb default.
 app.use('/api/pick-lists', express.json({ limit: '32kb' }));
@@ -244,10 +248,12 @@ app.use('/api/wine-lists/public', wineListPublicRoute);
 
 // Tastings — before the rate limiters: a table of tasters shares one address,
 // so both routers count each member and each guest instead (middleware/
-// tastingLimits). The guest router is the one place a person without an
-// account writes; both are closed while the `tastings` flag is off.
+// tastingLimits). A person without an account writes in the guest router, and
+// may report a published write-up in the third one, which has limits by address
+// of its own. All three are closed while the `tastings` flag is off.
 app.use('/api/tastings', tastingsRoute);
 app.use('/api/tasting-guest', tastingGuestRoute);
+app.use('/api/tasting-writeups', tastingWriteupsRoute);
 
 // Sitemap, OG & IndexNow — before rate limiter so crawlers are never blocked
 app.use('/sitemap.xml', sitemapRoute);

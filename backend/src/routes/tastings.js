@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireModeratorOrAdmin } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, personLimiters, searchLimiter } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
@@ -21,6 +21,7 @@ const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
 const { setTastingGroup } = require('../services/tastingGroupOps');
 const { takeGroupSeat } = require('../services/tastingGroupSeat');
+const { setWriteup, takeDownWriteup } = require('../services/tastingWriteupOps');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
 // tasting services, which the MCP tools share; guests without an account use
@@ -164,6 +165,15 @@ router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, 
 
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
+
+// PUT /api/tastings/:id/writeup { text?, published?, shown? } → { tasting, changed }
+// The host's text about a closed tasting and its page, which routes/tastingWriteups.js serves. `shown` is
+// { published }, the page there or not, as the host's screen had it.
+router.put('/:id/writeup', handle((req) => setWriteup(ctx(req), req.params.id, req.body || {})));
+
+// POST /api/tastings/:id/writeup/takedown { shown? } → { takenDown, reports } — a moderator, who need not be in the
+// tasting, takes a reported page down. `shown` is { editedAt }, of the text as the moderator read it.
+router.post('/:id/writeup/takedown', requireModeratorOrAdmin, handle((req) => takeDownWriteup(ctx(req), req.params.id, req.body || {})));
 
 // PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.

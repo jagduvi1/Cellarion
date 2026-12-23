@@ -45,6 +45,7 @@ require('./account');
 require('./pickLists');
 require('./tastings');
 require('./tastingGroups');
+require('./tastingWriteup');
 require('./lights');
 require('./export');
 require('./wineLists');

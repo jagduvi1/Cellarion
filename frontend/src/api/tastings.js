@@ -104,6 +104,15 @@ export const answerTastingNotes = (apiFetch, id, save) => apiFetch(`/api/tasting
 export const answerTastingBottle = (apiFetch, id, letter, drunk) =>
   apiFetch(`/api/tastings/${id}/bottles/${encodeURIComponent(letter)}`, json('POST', { drunk }));
 
+/**
+ * The host's text about a closed tasting, and whether it is published on a page of its own. shown: { published }, the
+ * page there or not as the screen had it, with a text that is only saved. → { tasting, changed }
+ */
+export const setTastingWriteup = (apiFetch, id, { text, published, shown }) => apiFetch(`/api/tastings/${id}/writeup`, json('PUT', { text, published, shown }));
+
+/** A moderator takes a reported page down. shown: { editedAt }, of the text as they read it. */
+export const takeDownTastingWriteup = (apiFetch, id, { shown } = {}) => apiFetch(`/api/tastings/${id}/writeup/takedown`, json('POST', { shown }));
+
 // ── Guests ──────────────────────────────────────────────────────────────────
 
 const guestFetch = (path, { guestKey, ...options } = {}) => fetch(`${API_URL}/api/tasting-guest${path}`, {
@@ -137,3 +146,14 @@ export const takeBackGuestWine = (guestKey, id, wineId, { signal } = {}) => gues
 export const getGuestVocabulary = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/vocabulary`, { guestKey, signal });
 
 export const leaveTastingAsGuest = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/me`, { guestKey, method: 'DELETE', signal });
+
+// ── Anyone who has the link of a write-up (backend routes/tastingWriteups.js) ─
+
+const anyoneFetch = (path, options) => fetch(`${API_URL}${path}`, options);
+const writeupPath = (token) => `/api/tasting-writeups/${encodeURIComponent(token)}`;
+
+/** The page of a published write-up: { page }. */
+export const getTastingWriteup = (token, { signal } = {}) => anyoneFetch(writeupPath(token), { signal });
+
+/** Report it: { reason, details? }. `apiFetch` of who is signed in, or null: a reader without an account can, too. */
+export const reportTastingWriteup = (apiFetch, token, data) => (apiFetch || anyoneFetch)(`${writeupPath(token)}/report`, json('POST', data));

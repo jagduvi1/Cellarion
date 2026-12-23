@@ -227,7 +227,11 @@ export default function Tastings() {
             {group.rows.map((row) => (
               <li key={row.id}>
                 <Link to={`/tastings/${row.id}`} className="tastings-index-link">
-                  <span className="tastings-index-name">{row.name}</span>
+                  <span className="tastings-index-name">
+                    {row.name}
+                    {/* The host's write-up of it has a page. */}
+                    {row.published && <> <span className="tasting-tag">{t('wineLists.published', 'Published')}</span></>}
+                  </span>
                   <span className="tastings-index-meta">
                     {[
                       row.date ? formatDateTime(row.date) : null,

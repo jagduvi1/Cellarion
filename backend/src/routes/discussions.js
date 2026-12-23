@@ -285,7 +285,12 @@ router.get('/moderation/reports', requireAuth, requireModeratorOrAdmin, async (r
         .limit(limit)
         .populate('user', 'username displayName')
         .populate({ path: 'discussion', select: 'title author', populate: { path: 'author', select: 'username displayName' } })
-        .populate({ path: 'reply', select: 'body author discussion', populate: { path: 'author', select: 'username displayName' } }),
+        .populate({ path: 'reply', select: 'body author discussion', populate: { path: 'author', select: 'username displayName' } })
+        // The write-up of a tasting, while it is published: a draft is its host's alone (services/tastingWriteup).
+        .populate({
+          path: 'tasting', match: { 'writeup.token': { $gt: '' } }, select: 'name host writeup.text writeup.token writeup.editedAt', options: { lean: true },
+          populate: { path: 'host', select: 'username displayName' }
+        }),
       DiscussionReport.countDocuments({ status })
     ]);
 

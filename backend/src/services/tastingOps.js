@@ -37,6 +37,8 @@ const { notifyInvited, notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
+const { isPublished } = require('./tastingWriteup');
+const { forgetWriteupReports } = require('./tastingWriteupReports');
 const { vocabulary } = require('./tastingVocabulary');
 const { seedFrom, reserveSend } = require('./tastingGroupOps');
 const {
@@ -1107,15 +1109,21 @@ async function closeAsSystem(tastingId, stillDue) {
 }
 
 /**
- * Delete a tasting and everything in it. REST DELETE /api/tastings/:id and
- * MCP update_tasting (delete: true, confirm: true). → { deleted: true } | { error }
+ * Delete a tasting and everything in it: the page of its write-up is gone in
+ * the same write, and the reports on that follow. REST DELETE /api/tastings/:id
+ * and MCP update_tasting (delete: true, confirm: true). → { deleted: true } | { error }
  */
 async function deleteTasting({ req, via }, id) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   const gone = await Tasting.findOneAndDelete({ _id: loaded.tasting._id, host: req.user.id }).lean();
   if (!gone) return REFUSE.notFound();
-  audit(req, 'tasting.delete', gone, auditDetail(via, { status: gone.status, wines: gone.wines.length }));
+  audit(req, 'tasting.delete', gone, auditDetail(via, { status: gone.status, wines: gone.wines.length, published: isPublished(gone) }));
+  try {
+    await forgetWriteupReports([gone._id]);
+  } catch (err) {
+    logger.warn({ err, tasting: String(gone._id) }, 'a tasting was deleted, and the reports on its write-up could not be');
+  }
   return { deleted: true };
 }
 

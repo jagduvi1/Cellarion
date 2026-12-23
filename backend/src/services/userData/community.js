@@ -128,8 +128,9 @@ module.exports = [
       DiscussionReport.updateMany({ resolvedBy: ctx.userId }, { $unset: { resolvedBy: '' } }),
     ],
     exportFragment: async (ctx) => ({
-      reports: { discussions: markTrunc(ctx, 'discussionReports', await DiscussionReport.find({ user: ctx.userId }).select('discussion reply reason createdAt').limit(EXPORT_MAX).lean())
-        .map(r => ({ reason: r.reason, createdAt: r.createdAt })) },
+      // One on the write-up of a tasting is a row here too, and says so.
+      reports: { discussions: markTrunc(ctx, 'discussionReports', await DiscussionReport.find({ user: ctx.userId }).select('discussion reply tasting reason details createdAt').limit(EXPORT_MAX).lean())
+        .map(r => ({ reason: r.reason, details: r.details, ...(r.tasting ? { tastingWriteup: true } : {}), createdAt: r.createdAt })) },
     }),
   },
 
@@ -263,7 +264,8 @@ module.exports = [
     // and notes go and everybody else's stay; a tasting they hosted passes to
     // another member or is deleted (services/tastingErasure). The export is
     // each tasting as the member's own screen shows it, with their own
-    // entries only, never another taster's.
+    // entries only, never another taster's. A host's write-up is in it, and is
+    // deleted with the account: its page, and the reports on it.
     model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy', 'keptOut'],
     purge: (ctx) => eraseMemberFromTastings(ctx.userId),
     exportFragment: async (ctx) => ({

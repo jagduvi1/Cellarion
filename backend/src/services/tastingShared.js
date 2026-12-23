@@ -67,6 +67,8 @@ const REFUSE = {
   // The tasting is there, but not as the screen that asked still shows it: a
   // write that lost a race, a wine or a taster that has left it since.
   changed: () => refuse(409, errorBody('tasting_changed')),
+  notClosed: () => refuse(409, errorBody('tasting_not_closed')),
+  writeupTakenDown: () => refuse(403, errorBody('tasting_writeup_taken_down')),
   groupNotFound: () => refuse(404, errorBody('tasting_group_not_found')),
   groupOwnerOnly: () => refuse(403, errorBody('tasting_group_owner_only')),
   groupFull: () => refuse(409, errorBody('tasting_group_full', { max: LIMITS.groupMembers })),
@@ -81,8 +83,9 @@ const REFUSE = {
 
 // A demo account is thrown away within hours, and what it holds with it. It
 // may host a tasting of its own, join one by its link and score there; it
-// invites nobody, opens no link of its own, is in no group, and takes over no
-// guest's seat: that seat's scores would be thrown away with the account.
+// invites nobody, opens no link of its own, is in no group, publishes nothing,
+// reports nothing, and takes over no guest's seat: that seat's scores would be
+// thrown away with the account.
 const DEMO_REFUSAL = () => refuse(403, { error: 'This action is not available in the demo. Create a free account to use it.' });
 
 // A guest's key: shown to their browser once, stored only as its hash.
@@ -242,10 +245,13 @@ const auditRequestOf = (req, me) => (me && !me.user ? { headers: {} } : req);
 const LINK_STAGES = Object.freeze(['planned', 'running']);
 /** Does this tasting's join link let people in now? */
 const linkAdmits = (tasting) => Boolean(tasting && tasting.joinOpen && tasting.joinCode && LINK_STAGES.includes(tasting.status));
-// A join code, as services/tastingPeopleOps mints one.
+// A join code, as services/tastingPeopleOps mints one, and the link of a
+// write-up (services/tastingWriteupOps): 16 random bytes.
 const JOIN_CODE = /^[A-Za-z0-9_-]{22}$/;
 /** The address of a join link, for the host to pass on (the QR code of routes/tastings.js, the MCP tools). */
 const joinUrlOf = (code) => `${siteBaseUrl()}/tastings/join/${code}`;
+/** The address of a published write-up, for whoever is handed its link (the MCP tools; the screens build it themselves). */
+const writeupUrlOf = (token) => `${siteBaseUrl()}/tastings/writeup/${token}`;
 /**
  * The join code in what a person was handed: the code itself, or a join link
  * (joinUrlOf) on whatever address, with whatever a chat or a mail put after
@@ -305,5 +311,5 @@ module.exports = {
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
   memberIn, hasJoined, seatOpenTo, loadGroupFor, loadJoinedGroup, loadGroupForOwner, cutTo, nextTastingName,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,
-  LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
+  LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, writeupUrlOf, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

@@ -47,6 +47,13 @@ test('a member with six tastings is given no search field, one with seven is', a
   expect(field()).toBeTruthy();
 });
 
+test('a tasting whose write-up has a page is marked, the others are not', async () => {
+  auth.apiFetch = vi.fn(async () => list([row(1, { published: true }), row(2)]));
+  renderPage();
+  expect((await screen.findByText('Evening 1')).textContent).toBe('Evening 1 Published');
+  expect(screen.getByText('Evening 2').textContent).toBe('Evening 2');
+});
+
 test('what is typed is sent once, after a pause, and the field stays while fewer are listed', async () => {
   renderPage();
   await screen.findByText('Evening 7');

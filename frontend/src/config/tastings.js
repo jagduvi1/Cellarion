@@ -24,7 +24,7 @@ export const SCALES = ['100', '20', '5'];
 export const METHODS = ['score', 'rank'];
 export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3, groupName: 80 };
+export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3, groupName: 80, writeup: 4000 };
 
 // What a taster may be asked to guess about a glass, in the order the forms
 // show them. 'wine' (which wine of the line-up is this) is for a semi-blind
@@ -128,6 +128,9 @@ export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'What you en
 
 /** The same where the wines are ranked, with what a ranking is: in the lobby, and by the note at the table. */
 export const rankedAtRevealText = (t) => t('tastings.rank.shownAtReveal', 'You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.');
+
+/** What the page of a write-up is and who can read it: to the host before they publish, and to who was there. */
+export const writeupAboutText = (t) => t('tastings.writeup.about', 'A page for people who were not there: the tasting\'s name and date, the wines with the group\'s result, and the host\'s text. No taster\'s name, score or note is on it. Anyone who has the link can read it.');
 
 export function guessFieldText(t, field) {
   switch (field) {

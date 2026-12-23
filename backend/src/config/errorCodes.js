@@ -136,6 +136,8 @@ const ERROR_CODES = {
   tasting_not_your_bottle: 'That is not a bottle of yours to mark, or its wine is not revealed yet.',
   tasting_bottle_gone: 'That bottle is no longer in a cellar you can change.',
   tasting_changed: 'The tasting changed while you were working. Look again, then try once more.',
+  tasting_not_closed: 'Close the tasting first: a write-up is made from its final results.',
+  tasting_writeup_taken_down: 'A moderator took this page down. Change your text before you publish it again.',
   // Tasting groups (/api/tasting-groups; services/tastingShared.js)
   tasting_group_not_found: 'This group is not here any more, or you are no longer in it.',
   tasting_group_owner_only: 'Only the organiser of the group can do that.',

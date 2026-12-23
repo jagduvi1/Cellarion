@@ -9,6 +9,7 @@ import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
+import WriteupCard from './WriteupCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
@@ -94,7 +95,7 @@ SteadyList.propTypes = { children: PropTypes.node };
  * first try was lost, or it was revealed on another screen) closes its question,
  * which never becomes one about the next wine.
  */
-export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, onDeleted }) {
+export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // The reveal the host is being asked to confirm, as it was offered when they
@@ -158,6 +159,8 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 
   return (
     <section className="tasting-host">
+      {tasting.can.writeup && <WriteupCard tasting={tasting} act={act} by={by} lookAgain={lookAgain} />}
+
       {tasting.can.reveal && (
         <div className="tasting-card">
           <h2>{t('tastings.reveal.title', 'Reveal')}</h2>
@@ -250,6 +253,8 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  // Whose what they type is on this device (utils/tastingSession).
+  by: PropTypes.string,
   vocabulary: PropTypes.object,
   paper: PropTypes.object,
   lookAgain: PropTypes.func.isRequired,

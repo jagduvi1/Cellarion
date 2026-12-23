@@ -1000,7 +1000,12 @@
     "successResolved": "Report marked as resolved.",
     "successDismissed": "Report dismissed.",
     "successDeleted": "Content deleted. The report was removed with it.",
-    "successBanned": "User banned from discussions."
+    "successBanned": "User banned from discussions.",
+    "typeWriteup": "Tasting write-up",
+    "takeDown": "Take down",
+    "takeDownConfirm": "Take this write-up down? Its link stops working at once. The host keeps the text, is told a moderator took it down, and has to change it before publishing again.",
+    "successTakenDown": "Taken down. Its open reports are marked resolved.",
+    "editedSince": "The text was changed after this report."
   },
   "reactions": {
     "addReaction": "Add reaction",
@@ -7767,6 +7772,16 @@
     "tasterCount_other": "{{count}} tasters",
     "title": "Tastings",
     "wineCount_one": "{{count}} wine",
-    "wineCount_other": "{{count}} wines"
+    "wineCount_other": "{{count}} wines",
+    "writeup": {
+      "about": "A page for people who were not there: the tasting's name and date, the wines with the group's result, and the host's text. No taster's name, score or note is on it. Anyone who has the link can read it.",
+      "gone": "This page is not available. Its host may have taken it down.",
+      "people": "Name a person in your text only if they said yes.",
+      "placeholder": "How the evening went, what stood out, what surprised you",
+      "publishedOn": "Published on {{date}}. What you save shows on the page at once.",
+      "takenDown": "A moderator took this page down. Change your text to publish it again, or write to support if you think this was a mistake.",
+      "title": "Write-up",
+      "unpublishConfirm": "The link stops working at once. Your text stays here, and publishing again makes a new link."
+    }
   }
 }

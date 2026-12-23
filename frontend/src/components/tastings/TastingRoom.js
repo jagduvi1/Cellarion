@@ -183,7 +183,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // own entries too, and then the tasting is asked for, not waited for.
   const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
-    // Nothing moves in a closed tasting, and it is not asked about any more.
+    // Nothing moves in a closed tasting but its write-up, which asks about it itself (WriteupCard).
     if (key === 'host' && tasting.status !== 'closed') lookAgain();
     if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
@@ -304,7 +304,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 )}
               </>
             )}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} by={by} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
           </div>
         </>
       )}

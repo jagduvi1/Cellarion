@@ -45,6 +45,10 @@
  * A group's page (services/tastingGroupView) tells members who were not there
  * what its evenings came to. All it reads of what a wine is, or of what anybody
  * entered, comes from closedRecords below, and from closed tastings only.
+ *
+ * And publicPage tells anyone who has the link of a host's write-up what
+ * services/tastingWriteup puts on its page, read from a closed tasting without
+ * its people and without anything they entered.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -60,6 +64,7 @@ const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
+const { PAGE_FIELDS, isPublished, publishedWith, pageOf, writeupOut, writeupCan } = require('./tastingWriteup');
 const { REFUSE, asMember, meIn, memberIn, loadFor, displayNames, LINK_STAGES, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -436,6 +441,7 @@ function buildView(tasting, me, ctx) {
       // Make a group of its people, where it has none yet; put it in one, or take it out.
       makeGroup: isHost && !ctx.group,
       setGroup: isHost,
+      ...writeupCan(tasting, isHost),
     },
     counts: {
       wines: wines.length,
@@ -457,6 +463,8 @@ function buildView(tasting, me, ctx) {
     myWines,
     leaderboard,
     stats: glasses && nothingHidden ? tastingStats(tasting, me._id) : null,
+    // The host's text about a closed tasting and its page (services/tastingWriteup).
+    writeup: writeupOut(tasting, me, (wine) => calledIn({ is: wine }, ctx.wines)),
     card,
     // Open as long as it lets people in: not once every wine is revealed.
     join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,
@@ -589,8 +597,8 @@ async function listTastings(userId, { query } = {}) {
     $nor: [{ status: { $nin: LINK_STAGES }, tasters: { $elemMatch: { user: userId, state: 'invited' } } }],
   })
     // A search builds the member's view of each, and leaves out what no view
-    // takes a wine's name from: the entries, the results, the guessing's answers.
-    .select(matches ? '-entries -wines.answer -wines.result' : 'name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
+    // takes a wine's name from: the entries, the results, the guessing's answers, a write-up's text.
+    .select(matches ? '-entries -wines.answer -wines.result -writeup.text' : 'name date place status mode host updatedAt startedAt closedAt writeup.token wines._id tasters._id tasters.user tasters.role tasters.state')
     .sort({ updatedAt: -1 })
     .limit(LIMITS.listed + 1)
     // A batch is made into objects in one go, and whole tastings are large.
@@ -613,6 +621,8 @@ async function listTastings(userId, { query } = {}) {
       state: me.state,
       wines: (r.wines || []).length,
       tasters: (r.tasters || []).filter((t) => t.state === 'joined').length,
+      // Its host's write-up has a page, which whoever was there may pass on.
+      ...(isPublished(r) && me.state === 'joined' ? { published: true } : {}),
       updatedAt: r.updatedAt,
     };
   });
@@ -708,7 +718,20 @@ function calledIn(row, registry) {
   return { name, producer, vintage, wineId };
 }
 
+/**
+ * The page of a published write-up, for anyone who has its link. Unknown, not
+ * shaped like one, unpublished, taken down and deleted are one not-found.
+ * GET /api/tasting-writeups/:token. → { page } (tastingWriteup.pageOf) | { error }
+ */
+async function publicPage(token) {
+  const found = publishedWith(token);
+  const tasting = found && await Tasting.findOne(found).select(PAGE_FIELDS).lean();
+  if (!tasting) return REFUSE.notFound();
+  const registry = await openWines(tasting.wines || []);
+  return { page: pageOf(tasting, (wine) => calledIn({ is: wine }, registry)) };
+}
+
 module.exports = {
-  buildView, viewOf, getView, listTastings, holdsKey,
+  buildView, viewOf, getView, listTastings, holdsKey, publicPage,
   closedRecordOf, closedRecords, registryOf, calledIn, heldOn,
 };

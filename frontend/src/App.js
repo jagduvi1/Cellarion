@@ -83,6 +83,7 @@ const Tasting              = lazy(() => import('./pages/tastings/Tasting'));
 const TastingGroup         = lazy(() => import('./pages/tastings/TastingGroup'));
 const TastingGuest         = lazy(() => import('./pages/tastings/TastingGuest'));
 const TastingJoin          = lazy(() => import('./pages/tastings/TastingJoin'));
+const TastingWriteup       = lazy(() => import('./pages/tastings/TastingWriteup'));
 const CuratorQuestion      = lazy(() => import('./pages/CuratorQuestion'));
 const CuratorQuestions     = lazy(() => import('./pages/CuratorQuestions'));
 const Unsubscribed         = lazy(() => import('./pages/Unsubscribed'));
@@ -313,8 +314,9 @@ function AppRoutes() {
         />
         {/* Tastings. One tasting sits outside Layout: at the table it is the
             whole screen, and it must stay on screen when the phone goes
-            offline. The join page and the guest's page need no account. The
-            list and the page of a group are read like any other page. */}
+            offline. The join page, the guest's page and a published write-up
+            need no account. The list and the page of a group are read like any
+            other page. */}
         <Route
           path="/tastings"
           element={
@@ -333,6 +335,7 @@ function AppRoutes() {
         />
         <Route path="/tastings/join/:code" element={<TastingJoin />} />
         <Route path="/tastings/guest/:id" element={<TastingGuest />} />
+        <Route path="/tastings/writeup/:token" element={<TastingWriteup />} />
         <Route
           path="/tastings/:id"
           element={

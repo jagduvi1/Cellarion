@@ -23,6 +23,7 @@ jest.mock('../services/tastingGroupOps', () => ({
   leaveGroup: jest.fn(), handOverGroup: jest.fn(), removeTastingFromGroup: jest.fn(), setTastingGroup: jest.fn(),
 }));
 jest.mock('../services/tastingGroupSeat', () => ({ takeGroupSeat: jest.fn() }));
+jest.mock('../services/tastingWriteupOps', () => ({ setWriteup: jest.fn() }));
 jest.mock('../services/tastingGroupView', () => ({ getGroupView: jest.fn(), viewOfGroup: jest.fn(), listGroups: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 
@@ -35,11 +36,13 @@ const { saveRanking } = require('../services/tastingRanking');
 const bringing = require('../services/tastingBringOps');
 const groups = require('../services/tastingGroupOps');
 const { takeGroupSeat } = require('../services/tastingGroupSeat');
+const { setWriteup } = require('../services/tastingWriteupOps');
 const { viewOfGroup } = require('../services/tastingGroupView');
 const views = require('../services/tastingView');
 const featureFlags = require('../config/featureFlags');
 require('./tools/tastings');
 require('./tools/tastingGroups');
+require('./tools/tastingWriteup');
 const { allTools } = require('./registry');
 const { REFUSE } = require('../services/tastingShared');
 const { reversibleActionsFor } = require('./revert');
@@ -62,6 +65,7 @@ const view = (extra = {}) => ({
   me: { tasterId: 'bbbbbbbbbbbbbbbbbbbbbbb1', role: 'host', state: 'joined', guest: false, name: 'Hanna', scale: '100', holdsKey: true },
   can: { edit: true }, bring: true, myWines: [], counts: { wines: 2, flights: 1, tasters: 2, revealed: 0 },
   tasters: [{ id: OLGA, name: 'Olga Paper', role: 'taster', state: 'joined', guest: true, me: false, paper: true }],
+  writeup: { text: 'Olga liked the Syrah', published: true, token: 'L'.repeat(22), publishedAt: null, editedAt: null, takenDown: false, page: { name: 'Friday flight', text: '', wines: [] } },
   flight: null, glasses: null, card: null, join: null, prompts: { notes: false, notesSaved: false }, guestsDeletedAt: null,
   ...extra,
 });
@@ -123,6 +127,10 @@ const DID = [
     entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: ['j1'], bottlesRated: 2 });
     entries.answerDrunk.mockImplementation(async (...[, , , drunk]) => ({ drunk, bottleId: W1 }));
   }, 'Tasting: your notes saved to your journal, 2 of your bottles rated, 1 of your bottles marked as drunk, 1 of your bottles not marked as drunk, as you answered'],
+  ['publish_tasting_writeup', { text: 'Olga liked the Syrah' }, () => setWriteup.mockResolvedValue({ ...tasting, changed: ['text'] }), 'Tasting "Friday flight": write-up saved'],
+  ['publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true, confirm: true }, () => setWriteup.mockResolvedValue({ ...tasting, changed: ['text', 'published'] }),
+    'Tasting "Friday flight": write-up saved, write-up published'],
+  ['publish_tasting_writeup', { publish: false }, () => setWriteup.mockResolvedValue({ ...tasting, changed: ['published'] }), 'Tasting "Friday flight": write-up taken down'],
 ];
 
 test.each(DID)('%s %j leaves one row that says what was done', async (name, args, arrange, summary) => {
@@ -133,8 +141,8 @@ test.each(DID)('%s %j leaves one row that says what was done', async (name, args
   expect(ctx).toBe(CTX);
   expect(row).toMatchObject({ tool: name, action: 'tasting', detail: { tastingId: T } });
   expect(row.result).toEqual({ summary, data: { tasting_id: T } });
-  // Not a name, a note, a score, an order, a wine or the place: only that there was one.
-  expect(JSON.stringify(row)).not.toMatch(/Olga|anna|nobody|tar and roses|\b91\b|Syrah|Storgatan|"D", ?"C"/);
+  // Not a name, a note, a score, an order, a wine, the place or a word of a write-up or its link: only that there was one.
+  expect(JSON.stringify(row)).not.toMatch(/Olga|anna|nobody|tar and roses|\b91\b|Syrah|Storgatan|"D", ?"C"|liked|LLLL/);
 });
 
 // The same for the groups: a row there names the group by its id, and what it is called.
@@ -202,6 +210,9 @@ test('a call that was refused leaves nothing, and neither does an answer that ha
   entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: [], bottlesRated: 0, already: true });
   entries.answerDrunk.mockResolvedValue({ drunk: false, bottleId: W1, already: true });
   await call('save_tasting_notes', { save: true, bottles: [{ letter: 'A', drunk: true }] });
+  setWriteup.mockResolvedValue({ ...tasting, changed: [] });
+  await call('publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true, confirm: true });
+  expect((await call('publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true })).isError).toBe(true);
   expect(read()).toEqual([]);
 });
 

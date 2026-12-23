@@ -118,6 +118,12 @@ const LIMITS = Object.freeze({
   // member, and a tasting deleted again makes room for the next one under
   // openPerHost, so without this one member could notify the others without end.
   groupSendsPerDay: 6,
+  // The host's text about a closed tasting (services/tastingWriteupOps): two
+  // sentences on each wine of a long flight are about 3,000 characters.
+  writeup: 4000,
+  // Reports on one write-up that wait for a moderator. More of them say nothing
+  // new, and anybody who holds the link can send one.
+  writeupReports: 20,
 });
 
 // An invitation to a group that nobody answered, or that was declined, is kept
@@ -169,6 +175,13 @@ const GUEST_RETENTION_DAYS = 30;
 const AUTO_CLOSE_REVEALED_DAYS = 7;
 const AUTO_CLOSE_IDLE_DAYS = 45;
 
+// A report on a write-up is deleted this many days after a moderator has dealt
+// with it (services/tastingWriteupReports): a reader without an account has no
+// way of their own to have it erased.
+const WRITEUP_REPORT_RETENTION_DAYS = 90;
+// What one address may report. Whoever reads a write-up may have no account, so nobody else can be counted.
+const WRITEUP_REPORTS = Object.freeze({ windowMs: 24 * 60 * 60 * 1000, perAddress: 5 });
+
 // Requests a person may send in 15 minutes. A table shares one address, so
 // these count each member and each guest, never the address; the address has
 // a ceiling of its own against a flood, and joining by link is counted by
@@ -204,6 +217,8 @@ const RATE = Object.freeze({
   paperWritesPerHost: PAPER_WRITES_PER_HOST,
   perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON) + PAPER_WRITES_PER_HOST,
   joinsPerAddress: LIMITS.tasters * 2 * 2,
+  // The page of a published write-up, read by whoever has its link.
+  writeupReadsPerAddress: 120,
 });
 
 /** The letter of the glass at `index` (0 → A, 25 → Z, 26 → AA). */
@@ -219,5 +234,6 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, NEVER_SEATED,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
+  WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt,
 };

@@ -42,7 +42,8 @@ function notifyThatCanBeAwaited(actual) {
   };
 }
 
-function tastingSuite(database) {
+/** `mount(app)` puts other routers beside the tasting ones, where a suite follows a tasting out of them. */
+function tastingSuite(database, { mount = () => {} } = {}) {
   if (!database.startsWith(DATABASE_PREFIX)) throw new Error(`a tasting suite's database is named ${DATABASE_PREFIX}…`);
   const base = process.env.CONTRACT_MONGO_URI;
   const uri = base ? (() => { const u = new URL(base); u.pathname = `/${database}`; return u.toString(); })() : null;
@@ -210,6 +211,8 @@ function tastingSuite(database) {
     app.use('/api/tastings', require('./tastings'));
     app.use('/api/tasting-guest', require('./tastingGuest'));
     app.use('/api/tasting-groups', require('./tastingGroups'));
+    app.use('/api/tasting-writeups', require('./tastingWriteups'));
+    mount(app);
     // eslint-disable-next-line no-unused-vars
     app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
     server = http.createServer(app);
