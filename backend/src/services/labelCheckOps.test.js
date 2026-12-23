@@ -17,7 +17,7 @@ const BottleImage = require('../models/BottleImage');
 const { logAudit, logger } = require('./audit');
 const { setManualLabel, restoreLabel } = require('./labelCrop');
 const { dismissImageReport } = require('./imageModerationOps');
-const { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly } = require('./labelCheckOps');
+const { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly, closeUpSeen } = require('./labelCheckOps');
 
 const ME = 'a'.repeat(24);
 const IMG = 'c'.repeat(24);
@@ -58,6 +58,11 @@ test('the list holds published photos only: changed ones, and those reported onl
   const published = { kind: { $ne: 'label-scan' }, status: 'approved', visibility: 'public', processedUrl: { $type: 'string' } };
   expect(await labelCheckFilter()).toEqual({ ...published, $or: [{ 'labelChange.at': { $type: 'date' } }, { _id: { $in: ['1'] } }] });
   expect(BottleImage.find).toHaveBeenCalledWith({ ...published, reportedAt: { $ne: null }, 'reports.reason': 'label-crop' });
+});
+
+test('a photo published with its close-up in view leaves the list', async () => {
+  await closeUpSeen(IMG);
+  expect(BottleImage.updateOne).toHaveBeenCalledWith({ _id: IMG, 'labelChange.at': { $type: 'date' } }, { $set: { labelChange: null } });
 });
 
 test('keep: only the note goes, the crop is not cut again', async () => {

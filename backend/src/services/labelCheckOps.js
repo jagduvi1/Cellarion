@@ -100,4 +100,13 @@ async function checkPhotoLabel({ req, user = req.user, via }, imageId, { decisio
   return { ok: true, label: labelView(label), reportAnswered: reported };
 }
 
-module.exports = { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly };
+/**
+ * A curator published a photo (MCP review_image) with its close-up drawn on it
+ * and left the close-up as it was: a change the uploader made before that needs
+ * no second look on the list.
+ */
+async function closeUpSeen(imageId) {
+  await BottleImage.updateOne({ _id: imageId, 'labelChange.at': { $type: 'date' } }, { $set: { labelChange: null } });
+}
+
+module.exports = { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly, closeUpSeen };

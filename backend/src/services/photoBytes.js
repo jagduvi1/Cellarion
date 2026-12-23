@@ -4,8 +4,10 @@
 // (label frames for curation) and get_photo (photo URLs are no use to an MCP
 // client — Claude's fetch refuses URLs that arrive in tool results, and the
 // uploads sit behind the app anyway). Both must downscale the same way, so the rule lives here once:
-// auto-rotate, fit inside MAX_EDGE, JPEG at a quality a label stays legible
-// at. The caller decides WHICH reference it may show; this only renders it.
+// auto-rotate, fit inside MAX_EDGE, white where the background was removed (a
+// JPEG has no see-through, and on the black it would get instead a dark bottle
+// loses its outline), JPEG at a quality a label stays legible at. The caller
+// decides WHICH reference it may show; this only renders it.
 //
 // sharp is already a backend dependency (services/imageSanitizer).
 const { safeUploadPath } = require('./imageProcessor');
@@ -40,8 +42,8 @@ function framesSvg(frames, w, h) {
 
 /**
  * Render a stored image reference (an /api/uploads/ path or an inline data:
- * image) as a downscaled JPEG. `frames` (framesSvg) are drawn on it, over a
- * white background. Returns { data (base64), mimeType, bytes } or
+ * image) as a downscaled JPEG. `frames` (framesSvg) are drawn on it.
+ * Returns { data (base64), mimeType, bytes } or
  * null when the reference is not something this server holds bytes for — an
  * external https URL, an empty field. Throws on an unreadable file or a
  * malformed image so the caller can answer `unavailable` honestly.
@@ -60,10 +62,11 @@ async function renderImage(ref, { maxEdge = IMAGE_MAX_EDGE, quality = IMAGE_QUAL
   const sharp = require('sharp');
   const sized = sharp(buf)
     .rotate()
-    .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true });
+    .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
+    .flatten({ background: '#ffffff' });
   if (!frames.length) return jpegBlock(await sized.jpeg({ quality }).toBuffer());
   // The frames are laid over the picture at the size it ended up with.
-  const { data, info } = await sized.flatten({ background: '#ffffff' }).png().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sized.png().toBuffer({ resolveWithObject: true });
   return jpegBlock(await sharp(data)
     .composite([{ input: framesSvg(frames, info.width, info.height), left: 0, top: 0 }])
     .jpeg({ quality })

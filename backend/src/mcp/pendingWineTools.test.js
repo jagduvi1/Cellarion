@@ -77,6 +77,7 @@ jest.mock('sharp', () => {
   const api = {
     rotate: jest.fn(() => api),
     resize: jest.fn(() => api),
+    flatten: jest.fn(() => api),
     jpeg: jest.fn(() => api),
     toBuffer: jest.fn(async () => Buffer.from('downscaled-jpeg-bytes')),
   };
