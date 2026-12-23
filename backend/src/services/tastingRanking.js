@@ -17,7 +17,6 @@
 const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS, isRanked } = require('../config/tastings');
-const { isDone } = require('./tastingGuess');
 const { scoringRefusal } = require('./tastingEntryOps');
 const { REFUSE, invalid, loadFor, auditDetail, auditRequestOf, wineByLetter } = require('./tastingShared');
 
@@ -116,8 +115,13 @@ const EMPTY = { $and: [
  * that is there keeps its note and guess and gets its rank, one that is not
  * there is made. Without an order the ranks go, and with them an entry that
  * held nothing else.
+ *
+ * The version moves every time, also when nobody is more or less done with a
+ * glass than before: a taster's other screen sends its order whole, so one
+ * that is not told of a new order would write the old one back. It tells the
+ * others nothing: before the reveal nobody's view has another taster's rank.
  */
-function rankingUpdate(tasting, me, { wines, hidden }, { bump }) {
+function rankingUpdate(tasting, me, { wines, hidden }) {
   const now = new Date();
   const ids = (wines.length ? wines : hidden).map((w) => w._id);
   const mine = (entry) => ({ $and: [{ $eq: [`${entry}.taster`, me._id] }, { $in: [`${entry}.wine`, ids] }] });
@@ -142,7 +146,7 @@ function rankingUpdate(tasting, me, { wines, hidden }, { bump }) {
       entries: wines.length
         ? { $concatArrays: [ranked, added] }
         : { $filter: { input: ranked, as: 'e', cond: { $not: [{ $and: [mine('$$e'), EMPTY] }] } } },
-      ...(bump ? { version: { $add: ['$version', 1] } } : {}),
+      version: { $add: ['$version', 1] },
     },
   }];
 }
@@ -171,12 +175,9 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}) {
   const saved = { flight, order: wines.map((w) => w.letter) };
 
   const entryOf = (wine) => (tasting.entries || []).find((e) => sameId(e.taster, me._id) && sameId(e.wine, wine._id)) || null;
-  const next = hidden.map((wine) => ({ before: entryOf(wine), rank: wines.length ? wines.indexOf(wine) + 1 : null }));
-  if (next.every(({ before, rank }) => (before?.rank ?? null) === rank)) return { ranking: saved, version: tasting.version };
+  const rankOf = (wine) => (wines.length ? wines.indexOf(wine) + 1 : null);
+  if (hidden.every((wine) => (entryOf(wine)?.rank ?? null) === rankOf(wine))) return { ranking: saved, version: tasting.version };
 
-  // The others' screens show who is done with a glass, never its rank: only
-  // that is a change for them.
-  const bump = next.some(({ before, rank }) => isDone(before) !== isDone({ ...before, rank }));
   const ids = hidden.map((w) => w._id);
   const updated = await Tasting.findOneAndUpdate(
     {
@@ -189,7 +190,7 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}) {
         { wines: { $not: { $elemMatch: { flight, revealedAt: null, _id: { $nin: ids } } } } },
       ],
     },
-    rankingUpdate(tasting, me, read, { bump }),
+    rankingUpdate(tasting, me, read),
     { new: true },
   ).lean();
   if (!updated) {

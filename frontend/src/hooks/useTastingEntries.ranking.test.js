@@ -115,6 +115,63 @@ test('nothing is said of a ranking that did arrive though its answer was lost', 
   expect(stored()).toEqual({});
 });
 
+describe('a ranking that arrived, its answer lost, and then revealed', () => {
+  const revealedAs = (ranks) => Object.entries(ranks).map(([letter, rank]) => hiddenGlass(letter, 1, rank, { revealed: true }));
+  const tooLate = async () => answer({ error: 'revealed', code: 'tasting_wine_revealed' }, 409);
+
+  test('is not named as lost when the reveal was read while it was still on its way', async () => {
+    const onItsWay = deferred();
+    saveRanking.mockImplementationOnce(() => onItsWay.promise).mockImplementation(tooLate);
+    const view = rankedView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.rank(1, ['B', 'A', 'C']); });
+    await tick(900);
+    rerender({ view: moved(view, revealedAs({ A: 2, B: 1, C: 3 })) });
+    await act(async () => { onItsWay.reject(new TypeError('Failed to fetch')); await vi.advanceTimersByTimeAsync(0); });
+    await tick(6000);
+    expect(result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+    // The results on screen have it: there is nothing to send again.
+    expect(saveRanking).toHaveBeenCalledTimes(1);
+  });
+
+  test('is not named as lost when the reveal was read while the second try was on its way', async () => {
+    const secondTry = deferred();
+    saveRanking.mockImplementationOnce(noConnection).mockImplementationOnce(() => secondTry.promise);
+    const view = rankedView();
+    const { result, rerender } = setup(view);
+    act(() => { result.current.rank(1, ['B', 'A', 'C']); });
+    await tick(900);
+    await tick(6000);
+    rerender({ view: moved(view, revealedAs({ A: 2, B: 1, C: 3 })) });
+    await act(async () => { secondTry.resolve(await tooLate()); await vi.advanceTimersByTimeAsync(0); });
+    expect(saveRanking).toHaveBeenCalledTimes(2);
+    expect(result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+  });
+
+  test('is not named as lost when it is refused before the reveal was read, and one that did not arrive is named once it was', async () => {
+    for (const [ranks, named] of [[{ A: 2, B: 1, C: 3 }, []], [{ A: null, B: null, C: null }, ['B', 'A', 'C']]]) {
+      saveRanking.mockReset();
+      saveRanking.mockImplementationOnce(noConnection).mockImplementation(tooLate);
+      const view = rankedView();
+      const { result, rerender, unmount } = setup(view);
+      act(() => { result.current.rank(1, ['B', 'A', 'C']); });
+      await tick(900);
+      await tick(6000);
+      expect(saveRanking).toHaveBeenCalledTimes(2);
+      // The screen does not know yet what the reveal counted.
+      expect(result.current.refused).toEqual([]);
+      expect(stored()['flight-1'].order).toEqual(['B', 'A', 'C']);
+      rerender({ view: moved(view, revealedAs(ranks)) });
+      expect(result.current.refused).toEqual(named.map((letter) => ({ letter, why: 'late' })));
+      expect(stored()).toEqual({});
+      unmount();
+      await tick(0);
+    }
+  });
+});
+
 test('after a send whose answer was lost, an order that goes back to what the screen shows is sent all the same', async () => {
   // The screen shows A first. C first was sent, and may have arrived: only its answer is known to be missing.
   const view = rankedView({ glasses: [hiddenGlass('A', 1, 1), hiddenGlass('B', 1, 2), hiddenGlass('C', 1, 3)] });
@@ -139,7 +196,8 @@ describe('a flight that changes under a ranking', () => {
     saveRanking.mockReset();
     saveRanking.mockImplementation(async (id, flight, order) => answer({ ranking: { flight, order }, version: 8 }));
     rerender({ view: moved(view, [...view.glasses, hiddenGlass('D')]) });
-    expect(result.current.rankingOf(1)).toEqual({ order: ['C', 'A', 'B'], rest: ['D'], state: 'empty' });
+    // Shown in the taster's order, and as one the server does not have.
+    expect(result.current.rankingOf(1)).toEqual({ order: ['C', 'A', 'B'], rest: ['D'], state: 'held' });
     await tick(15000);
     expect(saveRanking).not.toHaveBeenCalled();
     expect(stored()['flight-1'].order).toEqual(['C', 'A', 'B']);
@@ -159,6 +217,33 @@ describe('a flight that changes under a ranking', () => {
     rerender({ view: moved(view, view.glasses.slice(0, 3)) });
     await tick(0);
     expect(saveRanking).toHaveBeenCalledWith('tasting1', 1, ['C', 'A', 'B']);
+  });
+
+  test('an order the server has is not held back for a wine that joined: there is nothing in it to save', async () => {
+    const view = rankedView({ glasses: [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 1), hiddenGlass('C')] });
+    const { result } = setup(view);
+    expect(result.current.rankingOf(1)).toEqual({ order: ['B', 'A'], rest: ['C'], state: 'empty' });
+    act(() => { result.current.rank(1, ['A', 'B']); });
+    expect(result.current.rankingOf(1).state).toBe('held');
+    // And back again.
+    act(() => { result.current.rank(1, ['B', 'A']); });
+    expect(result.current.rankingOf(1).state).toBe('empty');
+    await tick(900);
+    expect(stored()).toEqual({});
+    expect(saveRanking).not.toHaveBeenCalled();
+  });
+
+  test('an order that waits for a wine gives way to one that has it, given on another screen meanwhile', async () => {
+    const view = rankedView({ glasses: [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 1), hiddenGlass('C')] });
+    const { result, rerender } = setup(view);
+    act(() => { result.current.rank(1, ['A', 'B']); });
+    await tick(900);
+    rerender({ view: moved(view, [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 3), hiddenGlass('C', 1, 1)]) });
+    expect(result.current.rankingOf(1)).toEqual({ order: ['C', 'A', 'B'], rest: [], state: 'saved' });
+    expect(stored()).toEqual({});
+    expect(result.current.refused).toEqual([]);
+    await tick(15000);
+    expect(saveRanking).not.toHaveBeenCalled();
   });
 
   test('a wine that was taken out leaves the order, and the rest is sent without it', async () => {

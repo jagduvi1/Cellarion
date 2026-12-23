@@ -140,6 +140,68 @@ describe('at the table', () => {
     await waitFor(() => expect(session.saveRanking).toHaveBeenCalledWith('tasting1', 1, ['B', 'C', 'A']), { timeout: 3000 });
   });
 
+  test('moving two wines that are placed does not place the late bottle with them: the order waits, and says for what', async () => {
+    view = rankedView({ glasses: [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 1), hiddenGlass('C')] });
+    renderRoom();
+    await screen.findByText('Wine C');
+    // Second of the two they have placed, not of the three there are.
+    expect(button('Wine A, 2 of 2')).toBeTruthy();
+    expect(screen.queryByText('Place every wine of the flight to save your order.')).toBeNull();
+    fireEvent.click(button('Wine A: Move up'));
+    expect(rows()).toEqual([['1', 'A'], ['2', 'B'], ['–', 'C']]);
+    expect(within(panel()).getByText('Place every wine of the flight to save your order.')).toBeTruthy();
+    // Longer than an order waits before it is sent.
+    await new Promise((resolve) => { setTimeout(resolve, 1200); });
+    expect(session.saveRanking).not.toHaveBeenCalled();
+    fireEvent.click(button('Wine C: Move up'));
+    expect(screen.queryByText('Place every wine of the flight to save your order.')).toBeNull();
+    await waitFor(() => expect(session.saveRanking).toHaveBeenCalledWith('tasting1', 1, ['A', 'C', 'B']), { timeout: 3000 });
+    expect(session.saveRanking).toHaveBeenCalledTimes(1);
+  });
+
+  test('of two late bottles, placing one leaves the other open', async () => {
+    const late = [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 1), hiddenGlass('C'), hiddenGlass('D')];
+    view = rankedView({ glasses: late, counts: { wines: 4, flights: 1, tasters: 3, revealed: 0 } });
+    renderRoom();
+    await screen.findByText('Wine C');
+    fireEvent.click(button('Wine D: Move up'));
+    expect(rows()).toEqual([['1', 'B'], ['2', 'A'], ['3', 'D'], ['–', 'C']]);
+    // A wine moved down past the one that is open puts that one above it: it has a place now.
+    fireEvent.click(button('Wine D: Move down'));
+    expect(rows()).toEqual([['1', 'B'], ['2', 'A'], ['3', 'C'], ['4', 'D']]);
+  });
+
+  test('a move is spoken with the place the wine now has, also when the same place comes again', async () => {
+    renderRoom();
+    await screen.findByText('Wine A');
+    const spoken = () => within(panel()).getAllByRole('status').map((el) => el.textContent);
+    fireEvent.click(button('Wine C: Move up'));
+    expect(spoken()).toContain('Wine C, 2 of 3');
+    fireEvent.click(button('Wine C: Move up'));
+    expect(spoken()).toContain('Wine C, 1 of 3');
+    fireEvent.click(button('Clear'));
+    expect(spoken().join()).not.toContain('Wine C');
+  });
+
+  test('a button that goes once it is pressed leaves the focus in the list, not on the page', async () => {
+    renderRoom();
+    await screen.findByText('Wine A');
+    button('Rank them in this order').focus();
+    fireEvent.click(button('Rank them in this order'));
+    expect(document.activeElement).toBe(button('Wine A: Move down'));
+    button('Clear').focus();
+    fireEvent.click(button('Clear'));
+    expect(document.activeElement).toBe(button('Wine A: Move down'));
+  });
+
+  test('a flight of one wine, which cannot be moved, hands the focus to the button that is left', async () => {
+    view = rankedView({ glasses: [hiddenGlass('A')], counts: { wines: 1, flights: 1, tasters: 3, revealed: 0 } });
+    renderRoom();
+    await screen.findByText('Wine A');
+    fireEvent.click(button('Rank them in this order'));
+    expect(document.activeElement).toBe(button('Clear'));
+  });
+
   test('a note saved for a wine leaves its place on screen', async () => {
     view = rankedView({ glasses: [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 1)] });
     session.saveEntry = vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, scale: '100', guess: null, rank: 2, ...fields }, version: 5 }));
@@ -194,6 +256,36 @@ describe('the results', () => {
     expect(row('Alfa').querySelector('.tasting-score-ends').textContent).toBe('13');
   });
 
+  test('a place is one among the wines that taster ranked, and a wine that fewer ranked says so', async () => {
+    // Hanna and Ben placed the late bottle; the taster had ranked the three before it came, and did not.
+    const scored = (h, me, ben) => [['t-host', h], ['t-me', me], ['t-ben', ben]].filter(([, rank]) => rank).map(([taster, rank]) => ({ taster, score: null, rank, note: '' }));
+    const four = (letter, mine, name, scores, figures) => hiddenGlass(letter, 1, mine, { revealed: true, wine: wine(name), scores, result: result(figures) });
+    view = revealed({
+      counts: { wines: 4, flights: 1, tasters: 3, revealed: 4 },
+      glasses: [
+        four('A', 2, 'Alfa', scored(2, 2, 2), { average: 2, rank: 2, myDelta: 0 }),
+        four('B', 1, 'Bravo', scored(3, 1, 3), { average: 2.33, rank: 3, myDelta: -1.33 }),
+        four('C', 3, 'Charlie', scored(4, 3, 4), { average: 3.67, rank: 4, myDelta: -0.67 }),
+        four('D', null, 'Late', scored(1, null, 1), { average: 1, count: 2, rank: 1, myDelta: null }),
+      ],
+    });
+    renderRoom();
+    await screen.findByText('Average rank 3.67');
+    const places = (name) => [...row(name).querySelectorAll('.tasting-ranked-score')].map((el) => el.textContent);
+    expect(places('Charlie')).toEqual(['4 of 4', '3 of 3', '4 of 4']);
+    expect(places('Late')).toEqual(['1 of 4', '1 of 4']);
+    expect(row('Late').querySelector('.tasting-ranked-mine').textContent).toBe('Ranked by 2 of 3');
+    expect(row('Charlie').querySelector('.tasting-ranked-mine').textContent).toBe('you 3 · 0.67 above the group');
+  });
+
+  test('a guest reads that what they entered is deleted, not only scores they never gave', async () => {
+    view = revealed({ me: { ...tastingView().me, guest: true } });
+    renderRoom();
+    expect(await screen.findByText(/^You joined as a guest\. Your name and what you entered are deleted 30 days after the tasting closes\./)).toBeTruthy();
+    fireEvent.click(button('Leave this tasting'));
+    expect(screen.getByText('You are taken out of the tasting, and what you entered in it is deleted.')).toBeTruthy();
+  });
+
   test('"save your notes" promises no rating, since a rank is none', async () => {
     view = revealed();
     renderRoom();
@@ -243,6 +335,14 @@ describe('the host', () => {
     expect(screen.getByText('A: Waiting for Ben')).toBeTruthy();
     fireEvent.click(button('Reveal'));
     await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/reveal', expect.objectContaining({ body: JSON.stringify({ flight: 1 }) })));
+  });
+
+  test('reads how many are done with a wine in words that are not those of a place', async () => {
+    view = host({ glasses: ['A', 'B', 'C'].map((letter) => ({ ...hiddenGlass(letter, 1, 1), scoredBy: ['t-host', 't-me'] })) });
+    renderRoom();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+    expect(screen.getAllByText('2 of 3 done')).toHaveLength(3);
+    expect(screen.queryByText('2 of 3')).toBeNull();
   });
 
   test('can reveal a flight of one wine', async () => {

@@ -8,7 +8,6 @@ import RankingPanel from './RankingPanel';
 import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { rankable } from '../../utils/tastingRanking';
 import { formatNumber } from '../../utils/appLocale';
 import { LIMITS, SCALES, isRanked, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
@@ -77,10 +76,12 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const canScore = tasting.can.score && !glass.revealed;
   const scale = entry.scale || tasting.scale;
   const asked = tasting.guessFields.map((f) => f.field);
-  // Where the wines are ranked: the place the taster gave a wine that is still hidden ("2 of 6"), or nothing.
+  // Where the wines are ranked: the place the taster gave a wine that is still
+  // hidden, among the ones of its flight they have placed ("2 of 6"), or nothing.
   const placeOf = (g) => {
-    const rank = ranking && !g.revealed ? entries.rankingOf(g.flight).order.indexOf(g.letter) + 1 : 0;
-    return rank ? placeText(t, rank, rankable(glasses, g.flight).length) : '';
+    const order = ranking && !g.revealed ? entries.rankingOf(g.flight).order : [];
+    const rank = order.indexOf(g.letter) + 1;
+    return rank ? placeText(t, rank, order.length) : '';
   };
   const myPlace = placeOf(glass);
 

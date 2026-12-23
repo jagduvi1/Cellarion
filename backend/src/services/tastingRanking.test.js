@@ -55,6 +55,32 @@ describe('the tally of ranks', () => {
     expect(placesOf(tallyRanks(wines, entries))).toEqual({ a1: 1, a2: 2, a3: 3, a4: 4, b1: 1, b2: 2 });
   });
 
+  test('the wine a flight agreed least on is named flight by flight: the spread of a rank grows with the flight', () => {
+    // Three wines, and four tasters split evenly between first and last over one of them: as far apart as they can be.
+    const three = [wine('a1'), wine('a2'), wine('a3')];
+    const split = { anna: ['a1', 'a2', 'a3'], ben: ['a1', 'a2', 'a3'], carl: ['a2', 'a3', 'a1'], dora: ['a2', 'a3', 'a1'] };
+    // Eight wines, and one taster of four who puts the first one fourth.
+    const eight = Array.from({ length: 8 }, (_, i) => wine(`b${i + 1}`, 2));
+    const same = eight.map((w) => w._id);
+    const nearly = { anna: same, ben: same, carl: same, dora: ['b2', 'b3', 'b4', 'b1', 'b5', 'b6', 'b7', 'b8'] };
+    const divisive = (tally) => [...tally].filter(([, figures]) => figures.mostDivisive).map(([id]) => id);
+
+    const live = tallyRanks([...eight, ...three], [...ranked(split), ...ranked(nearly)]);
+    expect([live.get('a1').spread, live.get('b1').spread]).toEqual([1, 1.3]);
+    expect(divisive(live).sort()).toEqual(['a1', 'b1']);
+    // And the same of a closed tasting, from the figures on record.
+    const frozen = [...eight, ...three].map((w) => ({ ...w, result: live.get(w._id) }));
+    expect(divisive(tallyRanks(frozen, [])).sort()).toEqual(['a1', 'b1']);
+  });
+
+  test('ranks given before a bottle joined count as they were given, and the count says how many ranked each wine', () => {
+    const entries = ranked({ anna: ['w2', 'w1', 'w3'], ben: ['late', 'w1', 'w2', 'w3'], carl: ['late', 'w1', 'w2', 'w3'] });
+    const tally = tallyRanks([...FLIGHT, wine('late')], entries);
+    expect([...tally].map(([id, { average, count, rank }]) => [id, average, count, rank])).toEqual([
+      ['w1', 2, 3, 2], ['w2', 2.33, 3, 3], ['w3', 3.67, 3, 4], ['late', 1, 2, 1],
+    ]);
+  });
+
   test('frozen figures win over the entries, places included, so a closed tasting reads the same once entries are gone', () => {
     const frozen = [
       wine('w1', 1, { result: { average: 1.8, count: 5, spread: 0.75, low: 1, high: 3, rank: 1 } }),

@@ -226,9 +226,17 @@ function onlyAsked(guess, asked) {
 
 /** "92/100", "17.5/20", "4.5/5": a score as a journal line can carry it in any language. */
 const scoreText = (entry) => (entry.score === null ? '' : `${entry.score}/${entry.scale}`);
-const hasRank = (entry) => entry.rank !== null && entry.rank !== undefined;
-/** The same for a wine that was ranked: "2/6", second of the six wines of its flight. */
-const rankText = (tasting, wine, entry) => (hasRank(entry) ? `${entry.rank}/${tasting.wines.filter((w) => w.flight === wine.flight).length}` : '');
+const hasRank = (entry) => Boolean(entry) && entry.rank !== null && entry.rank !== undefined;
+/**
+ * The same for a wine that was ranked: "2/6", second of the six wines this
+ * taster ranked in its flight. A bottle that joined late and that they did
+ * not place is none of them: last of three stays last.
+ */
+function rankText(tasting, me, wine, entry) {
+  if (!hasRank(entry)) return '';
+  const ranked = tasting.wines.filter((w) => w.flight === wine.flight && hasRank(entryOf(tasting, me, w)));
+  return `${entry.rank}/${ranked.length}`;
+}
 
 /**
  * The member's answer to "Save your notes to your cellar?", asked once when
@@ -276,7 +284,7 @@ async function saveNotes({ req, via }, id, save) {
       wine: wine.wineDefinition || null,
       wineName: wineLine(wine.label),
       vintage: wine.label?.vintage || '',
-      notes: [scoreText(entry) || rankText(tasting, wine, entry), entry.note].filter(Boolean).join(' — '),
+      notes: [scoreText(entry) || rankText(tasting, me, wine, entry), entry.note].filter(Boolean).join(' — '),
     }));
     const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     const parts = Math.ceil(pairings.length / MAX_PAIRINGS);

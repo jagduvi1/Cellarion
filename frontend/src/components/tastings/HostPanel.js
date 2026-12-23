@@ -7,7 +7,7 @@ import PeoplePanel from './PeoplePanel';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
-import { isRanked, placeText, wineLine } from '../../config/tastings';
+import { isRanked, wineLine } from '../../config/tastings';
 
 /**
  * What the key holder needs to prepare the bottles. The host of a blind
@@ -114,9 +114,7 @@ export default function HostPanel({ tasting, act, vocabulary }) {
                   <li key={g.letter}>
                     <span className="tasting-progress-letter">{g.letter}</span>
                     <span className="tasting-progress-count">
-                      {ranking
-                        ? placeText(t, joined.length - waiting.length, joined.length)
-                        : t('tastings.reveal.scored', { n: joined.length - waiting.length, total: joined.length, defaultValue: '{{n}} of {{total}} have scored' })}
+                      {t('tastings.reveal.scored', { n: joined.length - waiting.length, total: joined.length, defaultValue: '{{n}} of {{total}} done' })}
                     </span>
                     {waiting.length > 0 && waiting.length < joined.length && (
                       <span className="tasting-progress-waiting">{t('tastings.reveal.waiting', { names: waiting.join(', '), defaultValue: 'Waiting for {{names}}' })}</span>
@@ -152,12 +150,12 @@ export default function HostPanel({ tasting, act, vocabulary }) {
       {tasting.can.close && (
         <div className="tasting-card">
           <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
-          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be scored, and it stays here as a record.')}</p>
+          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.')}</p>
           <button type="button" className="btn btn-secondary" onClick={() => setClosing(true)}>{t('tastings.close.title', 'Close the tasting')}</button>
         </div>
       )}
       {tasting.guestsDeletedAt && (
-        <p className="help-text">{t('tastings.close.guests', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'The guests\' names and scores are deleted on {{date}}. The group\'s results stay.' })}</p>
+        <p className="help-text">{t('tastings.close.guests', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'The guests\' names and what they entered are deleted on {{date}}. The group\'s results stay.' })}</p>
       )}
 
       {reveal && (

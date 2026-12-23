@@ -15,7 +15,7 @@ import './Tastings.css';
  * What makes this browser that guest is the key it got when joining
  * (utils/tastingStore); without it there is nothing to show.
  *
- * A guest who has signed in since is offered to move what they scored to
+ * A guest who has signed in since is offered to move what they entered to
  * their account, so it is kept past the 30 days a guest's entries live. What
  * the phone has not sent yet is sent first; anything that still could not go
  * stays on the phone, where the member's page picks it up (the seat keeps
@@ -76,8 +76,8 @@ export default function TastingGuest() {
       >
         {({ flushEntries }) => user && (
           <div className="tasting-ask">
-            <p className="tasting-ask-title">{t('tastings.guest.claimTitle', 'Move your scores to your account?')}</p>
-            <p className="tasting-ask-text">{t('tastings.guest.claimText', 'You joined this tasting as a guest and are signed in now. Moving them keeps your scores and notes with your account.')}</p>
+            <p className="tasting-ask-title">{t('tastings.guest.claimTitle', 'Move your entries to your account?')}</p>
+            <p className="tasting-ask-text">{t('tastings.guest.claimText', 'You joined this tasting as a guest and are signed in now. Moving them keeps what you entered with your account.')}</p>
             <div className="tasting-ask-actions">
               <button type="button" className="btn btn-primary" onClick={() => claim(flushEntries)} disabled={claiming}>{t('tastings.guest.claimYes', 'Move them')}</button>
             </div>

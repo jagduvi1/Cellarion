@@ -107,26 +107,34 @@ const RANKS = 'rank';
  * the best rank a wine got, `high` the worst, and `rank` its place by average
  * rank, lowest first (a tie shares a place, the next one is skipped).
  *
- * A place is a place in the wine's own flight. A taster ranks one flight at a
- * time, so a rank says where a wine stood among the wines beside it: second
- * of two and second of eight are the same number and not the same result.
+ * Each flight is tallied by itself. A taster ranks one flight at a time, so a
+ * rank says where a wine stood among the wines beside it: second of two and
+ * second of eight are the same number and not the same result. So `rank` is a
+ * place in the wine's own flight, and `mostDivisive` the wine that flight
+ * agreed least on: how far ranks can lie apart grows with the flight.
+ *
+ * A bottle that joins a flight late has no rank from a taster who did not
+ * place it, and the ranks they gave the others were given among fewer wines.
+ * They count as they were given: nobody works out where the taster would have
+ * put it. `count` tells how many ranked a wine.
  * → the Map of tallyWines
  */
 function tallyRanks(wines, entries) {
   const list = wines || [];
-  const figures = tallyWines(list, (entries || []).map((e) => ({ wine: e.wine, score: e.rank ?? null, scale: RANKS })), RANKS);
-  // Frozen places are part of the record, like frozen figures.
-  if (list.every((w) => w.result)) return figures;
+  const ranks = (entries || []).map((e) => ({ wine: e.wine, score: e.rank ?? null, scale: RANKS }));
+  const out = new Map();
   for (const flight of new Set(list.map((w) => w.flight))) {
-    const rows = list.filter((w) => w.flight === flight).map((w) => {
-      const id = String(w._id);
-      const { average } = figures.get(id);
+    const inFlight = list.filter((w) => w.flight === flight);
+    const figures = tallyWines(inFlight, ranks, RANKS);
+    // Frozen places are part of the record, like frozen figures.
+    if (!inFlight.every((w) => w.result)) {
       // Turned around, because `rank` puts the highest first.
-      return { id, average: average === null ? null : -average };
-    });
-    for (const row of rank(rows)) figures.get(row.id).rank = row.rank;
+      const rows = [...figures].map(([id, { average }]) => ({ id, average: average === null ? null : -average }));
+      for (const row of rank(rows)) figures.get(row.id).rank = row.rank;
+    }
+    for (const [id, figure] of figures) out.set(id, figure);
   }
-  return figures;
+  return out;
 }
 
 /** The tally of the given wines of a tasting, by scores or by ranks as the tasting is judged. → the Map of tallyWines */

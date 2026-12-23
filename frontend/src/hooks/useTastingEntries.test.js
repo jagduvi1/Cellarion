@@ -287,6 +287,43 @@ describe('a score that did not get there is named, never dropped silently', () =
     expect(stored()).toEqual({});
   });
 
+  test('nothing is said of a score that arrived, its answer lost, when the wine was revealed meanwhile', async () => {
+    const onItsWay = deferred();
+    const tooLate = async () => answer({ error: 'revealed', code: 'tasting_wine_revealed' }, 409);
+    const counted = { revealed: true, my: { score: 90, scale: '100', note: 'bright', guess: null } };
+    // The reveal is read while the score is still on its way.
+    saveEntry.mockImplementationOnce(() => onItsWay.promise).mockImplementation(tooLate);
+    const view = tastingView();
+    const first = setup(view);
+    act(() => { first.result.current.edit('C', { score: 90, note: 'bright ' }); });
+    await tick(900);
+    first.rerender({ view: withGlass(view, 'C', counted) });
+    await act(async () => { onItsWay.reject(new TypeError('Failed to fetch')); await vi.advanceTimersByTimeAsync(0); });
+    await tick(6000);
+    expect(first.result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+    expect(saveEntry).toHaveBeenCalledTimes(1);
+    first.unmount();
+    await tick(0);
+
+    // The refusal comes before the reveal is read: which of the two it was is said when it is.
+    for (const [change, named] of [[counted, []], [{ revealed: true, my: null }, [{ letter: 'C', why: 'late' }]]]) {
+      saveEntry.mockReset();
+      saveEntry.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementation(tooLate);
+      const next = setup(view);
+      act(() => { next.result.current.edit('C', { score: 90 }); });
+      await tick(900);
+      await tick(6000);
+      expect(saveEntry).toHaveBeenCalledTimes(2);
+      expect(next.result.current.refused).toEqual([]);
+      next.rerender({ view: withGlass(view, 'C', change) });
+      expect(next.result.current.refused).toEqual(named);
+      expect(stored()).toEqual({});
+      next.unmount();
+      await tick(0);
+    }
+  });
+
   test('a wine the host took out is named as taken out, not as revealed', async () => {
     saveEntry.mockResolvedValue(answer({ error: 'This tasting has no wine C.', code: 'tasting_no_such_glass', letter: 'C' }, 404));
     const { result } = setup();

@@ -520,7 +520,8 @@
   color: var(--color-success);
 }
 
-.tasting-save-state--waiting {
+.tasting-save-state--waiting,
+.tasting-save-state--held {
   color: var(--status-waiting-text);
 }
 

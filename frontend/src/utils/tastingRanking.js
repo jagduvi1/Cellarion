@@ -22,8 +22,32 @@ export const storedOrder = (glasses, flight) => inFlight(glasses, flight)
 export const isWholeOrder = (order, letters) => !order.length || letters.every((letter) => order.includes(letter));
 
 /**
+ * The order after the wine in row `i` changed places with the one above it
+ * (`by` -1) or below it (1). The rows are the wines that are placed, best
+ * first, then the ones still to place. The first move ranks the flight as it
+ * then stands. After that only the taster places a wine: the order ends at
+ * the lowest one they placed or just moved, and what stands below it is still
+ * to place.
+ */
+export function afterMove({ order, rest }, i, by) {
+  const rows = [...order, ...rest];
+  const placed = [...order, rows[i]];
+  [rows[i], rows[i + by]] = [rows[i + by], rows[i]];
+  if (!order.length) return rows;
+  return rows.slice(0, Math.max(...placed.map((letter) => rows.indexOf(letter))) + 1);
+}
+
+/** How many wines of a revealed flight a taster ranked: the last place they gave. A late bottle they did not place is none of them. */
+export const placesGiven = (glasses, flight, tasterId) => Math.max(0, ...inFlight(glasses, flight)
+  .flatMap((g) => g.scores || [])
+  .filter((s) => String(s.taster) === String(tasterId))
+  .map((s) => s.rank || 0));
+
+/**
  * An order that is not sent yet, after the tasting moved.
- *   { done: true }  the server has it already
+ *   { done: true }  the server has it already, or has a newer one: an order
+ *                   that waits for a wine, and one that places that wine too
+ *                   was given on another screen
  *   { lost: why }   it cannot count any more: the flight was revealed ('late')
  *                   or its wines are gone ('gone')
  *   { order }       it still counts, without the wines that were taken out. A
@@ -31,8 +55,10 @@ export const isWholeOrder = (order, letters) => !order.length || letters.every((
  *                   where it goes, and nobody else may
  */
 export function fitOrder(order, glasses, flight) {
-  if (storedOrder(glasses, flight).join() === order.join()) return { done: true };
+  const stored = storedOrder(glasses, flight);
+  if (stored.join() === order.join()) return { done: true };
   const letters = rankable(glasses, flight);
+  if (letters.length && stored.length && isWholeOrder(stored, letters) && !isWholeOrder(order, letters)) return { done: true };
   if (!letters.length) return { lost: inFlight(glasses, flight).length ? 'late' : 'gone' };
   const left = order.filter((letter) => letters.includes(letter));
   return order.length && !left.length ? { lost: 'gone' } : { order: left };

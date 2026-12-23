@@ -240,7 +240,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       {leaving && (
         <ConfirmModal
           title={t('tastings.leave', 'Leave this tasting')}
-          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and your scores and notes in it are deleted.')}
+          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and what you entered in it is deleted.')}
           confirmLabel={t('tastings.leaveYes', 'Leave')}
           onConfirm={leave}
           onCancel={() => setLeaving(false)}

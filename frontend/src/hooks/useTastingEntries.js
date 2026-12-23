@@ -15,6 +15,9 @@ import { fitOrder, flightOfKey, isWholeOrder, rankable, rankingKey, storedOrder 
 // with it. A send that fails for lack of a connection is tried again; one
 // the server refuses for good (the host revealed the wine first, or took it
 // out) is dropped and named, so nobody thinks a score counted that did not.
+// A send that failed may have arrived all the same, its answer lost: once the
+// wine is revealed the tasting itself says what counted, and that is asked
+// before anything is named.
 //
 // Where the wines are ranked there is a draft for a flight as well: the whole
 // order of it, best first, which is sent whole. It goes the same way as the
@@ -92,7 +95,8 @@ const asTyped = (typed, stored) => (typeof typed === 'string' && typed.trim() ==
  *   entryOf   what to show for a glass: what the server has, with what is being changed here over it
  *   stateOf   'saved' | 'saving' (on its way, or about to be) | 'waiting' (a send did not get through; kept here) | 'empty'
  *   rankingOf { order, rest, state }: the letters ranked, best first, the ones of the flight still to place, and stateOf for
- *             the order ('empty' while a wine is still to place: an order is saved whole)
+ *             the order. An order is saved whole, so while a wine is still to place it is 'held' when the taster changed it
+ *             (the server has another, or none) and 'empty' when there is nothing in it to save
  *   rank      the taster's order of a flight, whole; an empty one clears it
  *   flush     send what is kept now; resolves when everything on its way has an answer
  *   discard   the taster left the tasting: nothing they entered stays on this phone
@@ -106,6 +110,8 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
   // The glasses as the newest tasting has them, for a pass that is already under way.
   const glasses = useRef([]);
   glasses.current = tasting?.glasses || [];
+  const myScale = useRef(null);
+  myScale.current = tasting?.me?.scale || tasting?.scale;
   // Text as it was typed and sent, by glass: { note, appellation, producer }.
   const typed = useRef({});
   // The scale the taster picked, until the tasting says the same.
@@ -152,6 +158,22 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
     setRefused((list) => [...list, ...rows.filter((row) => !list.some((r) => r.letter === row.letter))]);
   }, []);
 
+  // Is the wine (or the flight) of this draft revealed on the screen as it is
+  // now? Then what the server has of it is final, and in the glasses.
+  const isRevealed = useCallback((key) => {
+    const flight = flightOfKey(key);
+    if (flight !== null) return !rankable(glasses.current, flight).length;
+    return Boolean(glasses.current.find((g) => g.letter === key)?.revealed);
+  }, []);
+  // Has this draft nothing left to send? The server holds it for good, or it
+  // is an order that waits for a wine and says nothing the server does not have.
+  const isSettled = useCallback((key, draft) => {
+    const flight = flightOfKey(key);
+    if (flight === null) return isRevealed(key) && caughtUp(draft, glasses.current.find((g) => g.letter === key).my, myScale.current);
+    const waits = !isWholeOrder(draft.order, rankable(glasses.current, flight));
+    return (waits || isRevealed(key)) && Boolean(fitOrder(draft.order, glasses.current, flight).done);
+  }, [isRevealed]);
+
   // The newest flush, for the listeners and timers below: they are set up
   // once and must not send on every render that rebuilds the function.
   const flushNow = useRef(() => Promise.resolve());
@@ -164,6 +186,12 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       if (away.current) break;
       const draft = drafts.current[letter];
       if (!draft) continue;
+      if (isSettled(letter, draft)) {
+        delete drafts.current[letter];
+        failed.current.delete(letter);
+        store({ letter, at: draft.at });
+        continue;
+      }
       // The draft of a flight's ranking, or null for one glass. An order the
       // server would refuse for a wine it leaves out waits for the taster.
       const flight = flightOfKey(letter);
@@ -219,6 +247,15 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       } else if (why === 'seat') {
         away.current = true;
         failed.current.add(letter);
+      } else if (why === 'late' && failed.current.has(letter) && !isRevealed(letter)) {
+        // An earlier send of it got no answer, and may be what the reveal
+        // counted. It is kept until the tasting comes again and says so: the
+        // reveal moved the version, so the next poll brings it.
+      } else if (why === 'late' && isSettled(letter, drafts.current[letter] || draft)) {
+        // Revealed while this send was on its way, with what it carried: an earlier one had arrived.
+        failed.current.delete(letter);
+        delete drafts.current[letter];
+        done = { letter, at: draft.at };
       } else if (why) {
         failed.current.delete(letter);
         // Not accepted as it was: a newer draft may be. Too late or gone: no draft of this glass can count.
@@ -234,7 +271,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       store(done);
     }
     return retry;
-  }, [tastingId, ownScale, session, onSaved, onRanked, store, name]);
+  }, [tastingId, ownScale, session, onSaved, onRanked, store, name, isRevealed, isSettled]);
 
   const flush = useCallback(({ leaving: onTheWayOut = false } = {}) => {
     clearTimeout(timer.current);
@@ -288,7 +325,6 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
   // is named unless the server has it already.
   useEffect(() => {
     if (!tasting || !tasting.glasses) return;
-    const myScale = tasting.me?.scale || tasting.scale;
     if (picked.current && picked.current === tasting.me?.scale) picked.current = null;
     let changed = false;
     let sendable = false;
@@ -302,7 +338,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
         const fitted = fitOrder(draft.order, tasting.glasses, flight);
         // After a send that did not get through, what the server holds may not
         // be what this screen shows: the order goes out again to be sure.
-        if (fitted.done && failed.current.has(letter) && letters.length) continue;
+        if (fitted.done && failed.current.has(letter) && letters.length && isWholeOrder(draft.order, letters)) continue;
         if (fitted.order) {
           if (!isWholeOrder(fitted.order, letters)) failed.current.delete(letter);
           else if (unplaced.current.has(letter)) sendable = true; // the wine it waited for left again
@@ -317,7 +353,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
         continue;
       }
       const glass = glassOf(letter);
-      const has = Boolean(glass) && caughtUp(draft, glass.my, myScale);
+      const has = Boolean(glass) && caughtUp(draft, glass.my, myScale.current);
       if (glass && !glass.revealed && !has) continue;
       if (has) {
         typed.current[letter] = {
@@ -409,10 +445,11 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
     const key = rankingKey(flight);
     const draft = drafts.current[key];
     const letters = rankable(tasting?.glasses, flight);
-    const order = (draft ? draft.order : storedOrder(tasting?.glasses, flight)).filter((letter) => letters.includes(letter));
+    const known = storedOrder(tasting?.glasses, flight);
+    const order = (draft ? draft.order : known).filter((letter) => letters.includes(letter));
     const rest = letters.filter((letter) => !order.includes(letter));
     let state = order.length ? 'saved' : 'empty';
-    if (order.length && rest.length) state = 'empty';
+    if (order.length && rest.length) state = order.join() === known.join() ? 'empty' : 'held';
     else if (sending.current.has(key)) state = 'saving';
     else if (draft) state = failed.current.has(key) ? 'waiting' : 'saving';
     return { order, rest, state };

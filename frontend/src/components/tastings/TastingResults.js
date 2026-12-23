@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SCALE_META, convertRating } from '../../utils/ratingUtils';
 import { formatDay, formatNumber } from '../../utils/appLocale';
+import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
 import { factsLine } from './WineFacts';
 import { isRanked, placeText, wineLine } from '../../config/tastings';
@@ -70,6 +71,8 @@ export default function TastingResults({ tasting, answers }) {
   const revealed = glasses.filter((g) => g.revealed).sort(ranking ? byFlight : byRank);
   const hidden = glasses.filter((g) => !g.revealed);
   const inFlight = (g) => glasses.filter((one) => one.flight === g.flight).length;
+  // How many ranked the flight. A bottle that joined it late may have been ranked by fewer, which its row then says.
+  const rankers = (g) => Math.max(...revealed.filter((one) => one.flight === g.flight).map((one) => one.result.count));
   const scoreSpan = sharedSpan(revealed, tasting.scale);
   const spanOf = (g) => (ranking ? { from: 1, to: inFlight(g) } : scoreSpan);
   const valueOf = (s) => (ranking ? s.rank ?? null : s.score === null ? null : convertRating(s.score, s.scale, tasting.scale));
@@ -125,8 +128,8 @@ export default function TastingResults({ tasting, answers }) {
         <div className="tasting-ask tasting-ask--quiet">
           <p className="tasting-ask-text">
             {tasting.guestsDeletedAt
-              ? t('tastings.guest.keptUntil', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'You joined as a guest. Your name and scores are deleted on {{date}}.' })
-              : t('tastings.guest.kept', 'You joined as a guest. Your name and scores are deleted 30 days after the tasting closes.')}
+              ? t('tastings.guest.keptUntil', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'You joined as a guest. Your name and what you entered are deleted on {{date}}.' })
+              : t('tastings.guest.kept', 'You joined as a guest. Your name and what you entered are deleted 30 days after the tasting closes.')}
             {' '}
             {t('tastings.guest.keepThem', 'Create a free account to keep them.')}
           </p>
@@ -159,6 +162,7 @@ export default function TastingResults({ tasting, answers }) {
             const lead = ranking ? -delta : delta;
             // A flight of one wine has no first and last to draw a line between.
             const drawn = g.result.count > 0 && (!ranking || inFlight(g) > 1);
+            const byFewer = ranking && g.result.count < rankers(g);
             return (
               <li key={g.letter} className={`tasting-ranked${g.result.rank === 1 ? ' tasting-ranked--first' : ''}`}>
                 <div className="tasting-ranked-head">
@@ -183,7 +187,8 @@ export default function TastingResults({ tasting, answers }) {
                 {drawn && ranking && <div className="tasting-score-ends" aria-hidden="true"><span>1</span><span>{inFlight(g)}</span></div>}
                 <p className="tasting-ranked-mine">
                   {!ranking && t('tastings.results.scores', { count: g.result.count, defaultValue: '{{count}} scores' })}
-                  {mine && <>{ranking ? '' : ' · '}{t('tastings.results.yours', { score: ranking ? String(g.my.rank) : scoreText(g.my.score, g.my.scale), defaultValue: 'you {{score}}' })}</>}
+                  {byFewer && t('tastings.results.rankedBy', { n: g.result.count, total: rankers(g), defaultValue: 'Ranked by {{n}} of {{total}}' })}
+                  {mine && <>{ranking && !byFewer ? '' : ' · '}{t('tastings.results.yours', { score: ranking ? String(g.my.rank) : scoreText(g.my.score, g.my.scale), defaultValue: 'you {{score}}' })}</>}
                   {mine && delta !== null && g.result.count > 1 && (
                     <> · {lead > 0
                       ? t('tastings.results.above', { n: figure(lead), defaultValue: '{{n}} above the group' })
@@ -202,7 +207,7 @@ export default function TastingResults({ tasting, answers }) {
                       <li key={`${s.taster}-${i}`}>
                         <span className="tasting-ranked-who">{nameOf.get(String(s.taster)) || someone}</span>
                         <span className="tasting-ranked-score">
-                          {valueOf(s) === null ? '–' : ranking ? placeText(t, s.rank, inFlight(g)) : `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}`}
+                          {valueOf(s) === null ? '–' : ranking ? placeText(t, s.rank, placesGiven(glasses, g.flight, s.taster)) : `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}`}
                         </span>
                         {s.note && <span className="tasting-ranked-note">{s.note}</span>}
                         {s.points && (

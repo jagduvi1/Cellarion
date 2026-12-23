@@ -76,12 +76,13 @@ export function methodText(t, method) {
 export const placeText = (t, n, total) => t('tastings.table.place', { n, total, defaultValue: '{{n}} of {{total}}' });
 
 /**
- * What every taster is told before they write: a score and a note are read
- * by the whole table once the host reveals the wine. Said where a taster
- * comes in without passing the lobby or the guest's form: on a member's join
- * card, and by the note at the table.
+ * What every taster is told before they write: what they enter is read by the
+ * whole table once the host reveals the wine. Said where a taster comes in
+ * without passing the lobby or the guest's form: on a member's join card, and
+ * by the note at the table. A join link does not say how the wines are
+ * judged, so the words hold for scores and for ranks.
  */
-export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'Your score and note for a wine are shown to everyone in the tasting when the host reveals it.');
+export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'What you enter for a wine is shown to everyone in the tasting when the host reveals it.');
 
 /** The same where the wines are ranked, with what a ranking is: in the lobby, and by the note at the table. */
 export const rankedAtRevealText = (t) => t('tastings.rank.shownAtReveal', 'You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.');

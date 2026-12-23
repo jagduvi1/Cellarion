@@ -7428,8 +7428,8 @@
     },
     "close": {
       "confirm": "Every wine still hidden is revealed and the results are final. This cannot be undone.",
-      "guests": "The guests' names and scores are deleted on {{date}}. The group's results stay.",
-      "help": "Closing ends it for good: every wine is revealed, nothing more can be scored, and it stays here as a record.",
+      "guests": "The guests' names and what they entered are deleted on {{date}}. The group's results stay.",
+      "help": "Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.",
       "title": "Close the tasting",
       "yes": "Close it"
     },
@@ -7478,12 +7478,12 @@
       "yours": "Your guess"
     },
     "guest": {
-      "claimText": "You joined this tasting as a guest and are signed in now. Moving them keeps your scores and notes with your account.",
-      "claimTitle": "Move your scores to your account?",
+      "claimText": "You joined this tasting as a guest and are signed in now. Moving them keeps what you entered with your account.",
+      "claimTitle": "Move your entries to your account?",
       "claimYes": "Move them",
       "keepThem": "Create a free account to keep them.",
-      "kept": "You joined as a guest. Your name and scores are deleted 30 days after the tasting closes.",
-      "keptUntil": "You joined as a guest. Your name and scores are deleted on {{date}}.",
+      "kept": "You joined as a guest. Your name and what you entered are deleted 30 days after the tasting closes.",
+      "keptUntil": "You joined as a guest. Your name and what you entered are deleted on {{date}}.",
       "noKey": "This device has not joined this tasting. Ask the host for the link or the QR code.",
       "openAsMember": "Open it with my account",
       "signUp": "Create an account"
@@ -7496,7 +7496,7 @@
       "haveAccount": "Have a Cellarion account?",
       "join": "Join the tasting",
       "name": "Your name, as the others will see it",
-      "privacy": "No account needed. Your score and note for a wine are shown to everyone in the tasting when the host reveals it. Your name, scores and notes are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
+      "privacy": "No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
       "privacyLink": "Privacy Policy",
       "signIn": "Sign in to join with it"
     },
@@ -7514,7 +7514,7 @@
       "splitHint": "You number the bags in flight order. Your helper gets a card that turns each number into a letter, so nobody knows the whole key."
     },
     "leave": "Leave this tasting",
-    "leaveConfirm": "You are taken out of the tasting, and your scores and notes in it are deleted.",
+    "leaveConfirm": "You are taken out of the tasting, and what you entered in it is deleted.",
     "leaveYes": "Leave",
     "list": {
       "create": "New tasting",
@@ -7574,7 +7574,7 @@
       "notHelper": "Not the helper",
       "qrAlt": "QR code of the join link",
       "remove": "Remove {{name}}",
-      "removeConfirm": "{{name}} leaves the tasting, and their scores and notes are deleted.",
+      "removeConfirm": "{{name}} leaves the tasting, and what they entered in it is deleted.",
       "removeTitle": "Remove from the tasting?",
       "removeYes": "Remove",
       "share": "Share",
@@ -7584,6 +7584,7 @@
     "rank": {
       "asIs": "Rank them in this order",
       "none": "Not ranked yet",
+      "placeAll": "Place every wine of the flight to save your order.",
       "shownAtReveal": "You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.",
       "title": "Rank the flight"
     },
@@ -7601,6 +7602,7 @@
       "hiddenLeft_one": "{{count}} wine not revealed yet: {{letters}}",
       "hiddenLeft_other": "{{count}} wines not revealed yet: {{letters}}",
       "none": "No wine has been revealed yet. Results show here when the host reveals them.",
+      "rankedBy": "Ranked by {{n}} of {{total}}",
       "same": "right on the group",
       "scores_one": "{{count}} score",
       "scores_other": "{{count}} scores",
@@ -7614,7 +7616,7 @@
       "flight": "Reveal flight {{n}}",
       "help": "A reveal shows the wine and what everyone thought of it, and locks that.",
       "notScored": "{{letter}}: not scored yet by {{names}}",
-      "scored": "{{n}} of {{total}} have scored",
+      "scored": "{{n}} of {{total}} done",
       "stepEnd": "All at the end",
       "stepFlight": "After each flight",
       "stepWine": "After each wine",
@@ -7659,7 +7661,7 @@
       "themePlaceholder": "e.g. Nebbiolo under 400 kr, one bottle each",
       "when": "When"
     },
-    "shownAtReveal": "Your score and note for a wine are shown to everyone in the tasting when the host reveals it.",
+    "shownAtReveal": "What you enter for a wine is shown to everyone in the tasting when the host reveals it.",
     "status": {
       "closed": "Closed",
       "planned": "Planned",

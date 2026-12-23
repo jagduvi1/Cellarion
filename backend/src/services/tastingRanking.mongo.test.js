@@ -96,7 +96,7 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       expect(a.scores.map((s) => [s.rank, s.score]).sort()).toEqual([[1, null], [1, null], [2, null]]);
     });
 
-    test('until the reveal the host reads who has ranked, nobody reads where, and a new order moves nobody else\'s screen', async () => {
+    test('until the reveal the host reads who has ranked and nobody reads where, also when the order changes', async () => {
       const { id } = await table({ mode: 'blind' });
       const before = (await viewOf(id, HOST)).version;
       await rank(id, ANNA, ['C', 'A', 'B']);
@@ -106,13 +106,32 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       expect(host.glasses.map((g) => g.scoredBy)).toEqual([[anna], [anna], [anna]]);
       expect(ranksOf(host)).toEqual({ A: null, B: null, C: null });
 
-      // She changes her mind: her own screen has it from the answer, and there is nothing in it for the others.
-      expect((await rank(id, ANNA, ['A', 'C', 'B'])).body.version).toBe(before + 1);
-      expect((await api('GET', `/${id}?v=${before + 1}`, HOST)).body).toEqual({ unchanged: true, version: before + 1 });
+      // She changes her mind. The others' screens are told that something moved, and find nothing in it: not where she put a wine.
+      await rank(id, ANNA, ['A', 'C', 'B']);
+      const again = await viewOf(id, HOST);
+      expect({ ...again, version: host.version }).toEqual(host);
       // The answer to a ranking names letters and nothing else of the flight.
-      expect((await rank(id, ANNA, ['C', 'B', 'A'])).body).toEqual({ ranking: { flight: 1, order: ['C', 'B', 'A'] }, version: before + 1 });
+      expect((await rank(id, ANNA, ['C', 'B', 'A'])).body).toEqual({ ranking: { flight: 1, order: ['C', 'B', 'A'] }, version: before + 3 });
       const hers = await viewOf(id, ANNA);
       expect(JSON.stringify(hers)).not.toMatch(/Alfa|Bravo|Charlie|scoredBy/);
+    });
+
+    test('an order given on another screen reaches the one that is open, which would else send the old one back', async () => {
+      const { id } = await table({ guessFields: ['vintage'] });
+      // Her phone shows the order it sent; her laptop, or her assistant, gives another.
+      const sent = (await rank(id, ANNA, ['A', 'B', 'C'])).body;
+      await rank(id, ANNA, ['C', 'B', 'A']);
+      const poll = (await api('GET', `/${id}?v=${sent.version}`, ANNA)).body;
+      expect(poll).not.toHaveProperty('unchanged');
+      expect(ranksOf(poll.tasting)).toEqual({ A: 3, B: 2, C: 1 });
+      // The order she has already is no change to tell anybody of.
+      expect((await rank(id, ANNA, ['C', 'B', 'A'])).body.version).toBe(poll.tasting.version);
+
+      // And so does a first one, where she was done with every glass already: she had guessed at each.
+      for (const letter of ['A', 'B', 'C']) await api('PUT', `/${id}/entries/${letter}`, HOST, { guess: { vintage: 2016 } });
+      const { version } = await viewOf(id, HOST);
+      await rank(id, HOST, ['B', 'A', 'C']);
+      expect(ranksOf((await api('GET', `/${id}?v=${version}`, HOST)).body.tasting)).toEqual({ A: 2, B: 1, C: 3 });
     });
 
     test('a new order replaces the old one, on one entry a glass, also when two devices send at once', async () => {
@@ -370,6 +389,20 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       const drunk = await Bottle.findById(bottle).lean();
       expect(drunk).toMatchObject({ status: 'drank', consumedNote: 'tar, roses' });
       expect(drunk.consumedRating ?? null).toBeNull();
+    });
+
+    test('a wine ranked among three is written down as one of three, also when a fourth joined that the taster did not place', async () => {
+      const { id } = await table();
+      await rank(id, HOST, ['B', 'A', 'C']);
+      await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Late' }] });
+      await rank(id, ANNA, ['D', 'A', 'B', 'C']);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      const linesOf = async (user) => {
+        const { journalEntries } = (await api('POST', `/${id}/notes`, user, { save: true })).body;
+        return (await JournalEntry.findById(journalEntries[0]).lean()).pairings.map((p) => [p.wineName, p.notes]);
+      };
+      expect(await linesOf(HOST)).toEqual([['Alfa', '2/3'], ['Bravo', '1/3'], ['Charlie', '3/3']]);
+      expect(await linesOf(ANNA)).toEqual([['Alfa', '2/4'], ['Bravo', '3/4'], ['Charlie', '4/4'], ['Late', '1/4']]);
     });
 
     test('a member\'s export has their own ranks, by letter', async () => {
