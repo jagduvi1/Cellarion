@@ -181,7 +181,7 @@ function addOnView(addOn, client) {
  * wrong one, never 401: the session is fine, and the app answers a 401 by
  * refreshing the session and sending the request again.
  */
-async function refusePassword(req, userId, password) {
+async function refuseUnconfirmed(req, userId, password) {
   if (!password || typeof password !== 'string') return coded(400, errorBody('password_confirmation_required'));
   const user = await User.findById(userId);
   if (!user) return err(404, 'User not found');
@@ -251,7 +251,7 @@ async function registerAddOn({ req }, userId, body = {}) {
   if (read.error) return read;
   if (body.runsOn !== 'server' && body.runsOn !== 'device') return coded(400, errorBody('addon_runs_on_invalid'));
   if (body.acceptRules !== true) return coded(400, errorBody('addon_rules_required'));
-  const refused = await refusePassword(req, userId, body.password);
+  const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
   // The erasure of an account looks for its add-ons once
   // (services/userData/credentialsAndUsage); one registered while it runs would
@@ -322,7 +322,7 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   if (!addOn) return notFound();
   const read = readFields(body, FIELDS.filter((field) => body[field] !== undefined));
   if (read.error) return read;
-  const refused = await refusePassword(req, userId, body.password);
+  const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
   const client = await findClient(addOn);
   if (!client) return incomplete();
@@ -372,7 +372,7 @@ async function updateAddOn({ req }, userId, id, body = {}) {
 async function replaceSecret({ req }, userId, id, body = {}) {
   const addOn = await findOwn(userId, id);
   if (!addOn) return notFound();
-  const refused = await refusePassword(req, userId, body.password);
+  const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
   const client = await findClient(addOn);
   if (!client) return incomplete();
@@ -392,7 +392,7 @@ async function replaceSecret({ req }, userId, id, body = {}) {
 async function removeAddOn({ req }, userId, id, body = {}) {
   const addOn = await findOwn(userId, id);
   if (!addOn) return notFound();
-  const refused = await refusePassword(req, userId, body.password);
+  const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
 
   const keysEnded = await endAddOn(addOn);
