@@ -76,9 +76,11 @@ function Layout({ children }) {
   // Built once and rendered into both the desktop nav and the mobile menu. The
   // blog link exists twice, and a badge added to only one of them is the usual
   // way this half-ships — sharing the node makes them impossible to drift apart.
+  // Brand, not the bell's alert colour: an unread announcement is an invitation,
+  // and borrowing the alert would train people to ignore both.
   const blogBadge = unreadBlog > 0 ? (
     <span
-      className="badge badge--unread"
+      className="count count--brand badge--unread"
       aria-label={t('nav.blogUnread', { count: unreadBlog })}
     >
       {/* Same 9+ cap as the notification bell, so two counters in the same bar

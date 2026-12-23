@@ -53,7 +53,7 @@ export default function NotificationBell() {
       >
         <Icon icon={Bell} size={20} />
         {unreadCount > 0 && (
-          <span className="notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+          <span className="count count--small count--alert notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
         )}
       </button>
 

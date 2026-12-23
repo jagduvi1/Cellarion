@@ -597,7 +597,7 @@ function WineListEditor() {
           >
             {tab.label}
             {tab.id === 'wines' && selectedCount > 0 && (
-              <span className="wle-tab-count">{selectedCount}</span>
+              <span className="count count--neutral wle-tab-count">{selectedCount}</span>
             )}
           </button>
         ))}

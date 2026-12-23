@@ -221,7 +221,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
         title={isGroup ? t('bottleCard.groupTooltip', { count: groupCount }) : undefined}
       >
         {selectBox}
-        {isGroup && <span className="bottle-count-badge">×{groupCount}</span>}
+        {isGroup && <span className="count count--brand bottle-count-badge">×{groupCount}</span>}
         {canExpandInSelect && (
           <button
             type="button"
@@ -359,7 +359,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             narrow row must not take the count with it. */}
         <div className="bottle-name">
           <span className="bottle-name-text">{displayName}</span>
-          {isGroup && <span className="bottle-count-pill">×{groupCount}</span>}
+          {isGroup && <span className="count count--brand bottle-count-pill">×{groupCount}</span>}
         </div>
         <div className="bottle-meta dot-list">
           {displayProducer && <span className="bottle-producer">{displayProducer}</span>}
