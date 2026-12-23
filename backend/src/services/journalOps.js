@@ -12,6 +12,8 @@ const WineDefinition = require('../models/WineDefinition');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
 const { stripHtml } = require('../utils/sanitize');
+const { readGridPatch, mergeGrid } = require('./tastingGrid');
+const { GRID_FIELDS } = require('../config/tastings');
 const { isValidId } = require('../utils/validation');
 const { getCellarRole } = require('../utils/cellarAccess');
 
@@ -19,6 +21,14 @@ const MAX_PAIRINGS = 20;
 const MAX_PEOPLE = 20;
 const MAX_PHOTOS = 10;
 const OCCASIONS = ['dinner', 'tasting', 'celebration', 'casual', 'gift', 'travel', 'other'];
+
+// A pairing's tasting grid (services/tastingGrid), which a tasting's saved
+// notes bring along and an edit sends back: one that is none is dropped, like
+// the other fields of a pairing.
+function gridOf(raw) {
+  const { patch } = readGridPatch(raw ?? null, GRID_FIELDS);
+  return patch ? mergeGrid(null, patch, GRID_FIELDS) : null;
+}
 
 /**
  * Shape-level sanitisation of a journal entry body. Throws { status: 400 }
@@ -66,7 +76,8 @@ function sanitizeEntry(body) {
       wine: p.wine && isValidId(String(p.wine)) ? p.wine : null,
       wineName: stripHtml(String(p.wineName || '')).slice(0, 200),
       vintage: stripHtml(String(p.vintage || '')).slice(0, 12),
-      notes: stripHtml(String(p.notes || '')).slice(0, 500)
+      notes: stripHtml(String(p.notes || '')).slice(0, 500),
+      grid: gridOf(p.grid)
     }));
   }
 

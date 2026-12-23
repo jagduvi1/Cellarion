@@ -65,6 +65,23 @@ const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field ==
  */
 const showsPrices = (tasting) => Boolean(tasting.showPrices) || asksForPrice(tasting.guessFields);
 
+// What a taster may be asked to assess about a glass, in the order the senses
+// meet a wine: two lines in their own words, then seven levels on five steps
+// (services/tastingGrid).
+const GRID_FIELDS = Object.freeze(['appearance', 'nose', 'sweetness', 'acidity', 'tannin', 'alcohol', 'body', 'intensity', 'finish']);
+const GRID_TEXTS = Object.freeze(['appearance', 'nose']);
+const GRID_LEVELS = Object.freeze(GRID_FIELDS.filter((field) => !GRID_TEXTS.includes(field)));
+// The names of the steps of the levels a registry profile does not have;
+// config/profileLevels names the steps of the other four.
+const GRID_STEPS = Object.freeze({
+  alcohol: Object.freeze(['low', 'medium-', 'medium', 'medium+', 'high']),
+  intensity: Object.freeze(['low', 'medium-', 'medium', 'medium+', 'high']),
+  finish: Object.freeze(['short', 'medium-', 'medium', 'medium+', 'long']),
+});
+// "How you compare" says something of a field from this many wines on: one is
+// a difference, not a habit.
+const CALIBRATION_MIN_WINES = 3;
+
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
 const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
@@ -101,7 +118,22 @@ const LIMITS = Object.freeze({
   labelText: 200,
   // Grape varieties one guess may name: enough for a blend, too few to list them all.
   guessGrapes: 3,
+  // The two lines of a tasting grid.
+  gridAppearance: 80,
+  gridNose: 160,
 });
+
+/** How long each line of a grid may be. */
+const GRID_TEXT_MAX = Object.freeze({ appearance: LIMITS.gridAppearance, nose: LIMITS.gridNose });
+
+/**
+ * The fields of one filled-in grid as a Mongoose schema takes them: a taster's
+ * entry (models/Tasting) and the journal pairing it is saved into
+ * (models/JournalEntry) hold the same thing.
+ */
+const gridFieldDefs = () => Object.fromEntries(GRID_FIELDS.map((field) => [field, GRID_TEXTS.includes(field)
+  ? { type: String, trim: true, maxlength: GRID_TEXT_MAX[field], default: '' }
+  : { type: Number, min: 1, max: 5, default: null }]));
 
 // A guest is a person without an account: only a display name and their
 // entries, deleted this many days after the tasting closed.
@@ -164,5 +196,5 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

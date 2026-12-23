@@ -3,9 +3,9 @@
  * tastingEntryOps, tastingView): who is asking, loading a tasting for them,
  * and the refusals with their error codes.
  *
- * "Who" is a member ({ userId }) or a guest ({ guestKeyHash }): a guest has
- * no account, only the key their browser got when they joined by link, and
- * only its hash is stored. A tasting exists for its host, its tasters and its
+ * "Who" is a member ({ userId }, and demo: true on a public demo session) or a
+ * guest ({ guestKeyHash }): a guest has no account, only the key their browser
+ * got when they joined by link, and only its hash is stored. A tasting exists for its host, its tasters and its
  * guests; to anyone else it is not found, the same answer as a missing one.
  */
 const crypto = require('crypto');
@@ -79,6 +79,8 @@ const mintGuestKey = () => GUEST_KEY_PREFIX + crypto.randomBytes(32).toString('h
 const mintPickKey = () => crypto.randomBytes(16).toString('hex');
 
 const asMember = (userId) => ({ userId: String(userId) });
+/** The member of a request (`req.user`, or an MCP call's `ctx.user`), with whether they are on a public demo session. */
+const asThisMember = (user) => ({ ...asMember(user.id), ...(user.isDemo ? { demo: true } : {}) });
 /** Who a guest key stands for, or null when it is not shaped like one. */
 const asGuest = (rawKey) => (isGuestKey(rawKey) ? { guestKeyHash: hashGuestKey(rawKey) } : null);
 
@@ -238,7 +240,7 @@ const wineByLetter = (tasting, letter) => {
 
 module.exports = {
   REFUSE, invalid, refuse,
-  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
+  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asThisMember, asGuest,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,
   LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

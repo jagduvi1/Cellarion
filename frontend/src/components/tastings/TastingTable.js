@@ -3,13 +3,15 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import Icon from '../Icon';
+import DrillSteps from './DrillSteps';
+import GridInput from './GridInput';
 import ScoreInput, { scoreText } from './ScoreInput';
 import RankingPanel from './RankingPanel';
 import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
-import { LIMITS, SCALES, faultyText, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, entryDone, faultyText, gridFieldsOf, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -26,6 +28,10 @@ const SWIPE_PX = 60;
  * semi-blind tasting the list of the wines is below that, for everyone who
  * matches the glasses to it: not for a host who holds the key.
  *
+ * Where the tasting has a grid it comes first, then the guess, and the score
+ * and the note after them: what a taster finds in the glass, and then what they
+ * conclude. With `drill` on it is one field at a time (DrillSteps).
+ *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
  * being typed in is finished for its own glass before the next is shown.
@@ -37,7 +43,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   // Open on the first glass still to do, not on glass A every time. One from a
   // faulty bottle is not to do, except in an order, which has to place it.
   const [where, setWhere] = useState(() => {
-    const open = glasses.findIndex((g) => !g.revealed && (ranking || !g.faulty) && ((ranking ? g.my?.rank : g.my?.score) ?? null) === null);
+    const open = glasses.findIndex((g) => !g.revealed && (ranking || !g.faulty) && !entryDone(g.my, tasting));
     const index = open === -1 ? 0 : open;
     return { letter: glasses[index] ? glasses[index].letter : null, index };
   });
@@ -88,6 +94,60 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
     return rank ? placeText(t, rank, order.length) : '';
   };
   const myPlace = placeOf(glass);
+  const gridFields = gridFieldsOf(tasting);
+  const drilling = Boolean(tasting.drill) && gridFields.length > 0;
+  const onGrid = (grid) => entries.edit(glass.letter, { grid });
+  const onGuess = (guess) => entries.edit(glass.letter, { guess });
+
+  const scoring = (
+    <>
+      {tasting.ownScale && !ranking && (
+        <label className="tasting-scale-pick">
+          <span>{t('tastings.table.yourScale', 'Your scale')}</span>
+          <select
+            className="input"
+            value={scale}
+            // A score means something else on another scale: changing the scale clears it.
+            onChange={(e) => entries.edit(glass.letter, { scale: e.target.value, score: null })}
+          >
+            {SCALES.map((s) => <option key={s} value={s}>{scaleLabel(s, t)}</option>)}
+          </select>
+        </label>
+      )}
+      {ranking ? (
+        <dl className={`tasting-glass-rank${myPlace ? '' : ' tasting-glass-rank--none'}`}>
+          <dt>{methodText(t, 'rank')}</dt>
+          <dd>{myPlace || t('tastings.rank.none', 'Not ranked yet')}</dd>
+        </dl>
+      ) : (
+        <ScoreInput value={entry.score} scale={scale} onChange={(score) => entries.edit(glass.letter, { score })} />
+      )}
+    </>
+  );
+  const noting = (
+    <>
+      <label className="tasting-note">
+        <span className="tasting-sr">{t('tastings.table.note', 'Your note')}</span>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={LIMITS.note}
+          value={entry.note || ''}
+          placeholder={t('tastings.table.notePlaceholder', 'A line about this wine (optional)')}
+          onChange={(e) => entries.edit(glass.letter, { note: e.target.value })}
+          onBlur={() => entries.flush()}
+          aria-describedby="tasting-note-shown"
+        />
+      </label>
+      <p className="help-text tasting-note-shown" id="tasting-note-shown">{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)}</p>
+    </>
+  );
+  const guessing = asked.length > 0 && (
+    <fieldset className="tasting-guess">
+      <legend>{t('tastings.guess.yours', 'Your guess')}</legend>
+      <WineFacts fields={asked} value={entry.guess} onChange={onGuess} vocabulary={vocabulary} lineup={lineupOf(tasting)} currency={tasting.currency} />
+    </fieldset>
+  );
 
   return (
     <section className="tasting-table" ref={table} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -131,55 +191,32 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
         </div>
       ) : canScore ? (
         <div className="tasting-glass-entry" key={glass.letter}>
-          {tasting.ownScale && !ranking && (
-            <label className="tasting-scale-pick">
-              <span>{t('tastings.table.yourScale', 'Your scale')}</span>
-              <select
-                className="input"
-                value={scale}
-                // A score means something else on another scale: changing the scale clears it.
-                onChange={(e) => entries.edit(glass.letter, { scale: e.target.value, score: null })}
-              >
-                {SCALES.map((s) => <option key={s} value={s}>{scaleLabel(s, t)}</option>)}
-              </select>
-            </label>
-          )}
-          {ranking ? (
-            <dl className={`tasting-glass-rank${myPlace ? '' : ' tasting-glass-rank--none'}`}>
-              <dt>{methodText(t, 'rank')}</dt>
-              <dd>{myPlace || t('tastings.rank.none', 'Not ranked yet')}</dd>
-            </dl>
+          {drilling ? (
+            <DrillSteps
+              tasting={tasting}
+              entry={entry}
+              vocabulary={vocabulary}
+              onGrid={onGrid}
+              onGuess={onGuess}
+              onLeave={() => entries.flush()}
+              onNextWine={at < glasses.length - 1 ? () => go(at + 1) : null}
+              // Where the wines are ranked no glass has a score: the order is below, and the last card is the note.
+              lastName={ranking ? t('tastings.table.note', 'Your note') : t('tastings.score.label', 'Your score')}
+              lastDone={ranking ? Boolean(entry.note) : entry.score !== null}
+            >
+              {!ranking && scoring}
+              {noting}
+            </DrillSteps>
+          ) : gridFields.length > 0 ? (
+            <>
+              <GridInput fields={gridFields} value={entry.grid} onChange={onGrid} onLeave={() => entries.flush()} />
+              {guessing}
+              <div className="tasting-grid-verdict">{scoring}{noting}</div>
+            </>
           ) : (
-            <ScoreInput value={entry.score} scale={scale} onChange={(score) => entries.edit(glass.letter, { score })} />
+            <>{scoring}{noting}{guessing}</>
           )}
-          <label className="tasting-note">
-            <span className="tasting-sr">{t('tastings.table.note', 'Your note')}</span>
-            <textarea
-              className="input"
-              rows={3}
-              maxLength={LIMITS.note}
-              value={entry.note || ''}
-              placeholder={t('tastings.table.notePlaceholder', 'A line about this wine (optional)')}
-              onChange={(e) => entries.edit(glass.letter, { note: e.target.value })}
-              onBlur={() => entries.flush()}
-              aria-describedby="tasting-note-shown"
-            />
-          </label>
-          <p className="help-text tasting-note-shown" id="tasting-note-shown">{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)}</p>
-          {asked.length > 0 && (
-            <fieldset className="tasting-guess">
-              <legend>{t('tastings.guess.yours', 'Your guess')}</legend>
-              <WineFacts
-                fields={asked}
-                value={entry.guess}
-                onChange={(guess) => entries.edit(glass.letter, { guess })}
-                vocabulary={vocabulary}
-                lineup={lineupOf(tasting)}
-                currency={tasting.currency}
-              />
-            </fieldset>
-          )}
-          <SaveState state={state} empty={ranking ? null : t('tastings.table.hint', 'Drag, tap − and +, or type a score.')} />
+          <SaveState state={state} empty={ranking || drilling ? null : t('tastings.table.hint', 'Drag, tap − and +, or type a score.')} />
         </div>
       ) : (
         <p className="tasting-glass-locked-line">{t('tastings.table.notOpen', 'This wine cannot be scored right now.')}</p>
@@ -190,7 +227,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
       <ol className="tasting-dots" aria-label={t('tastings.table.allWines', 'All wines')}>
         {glasses.map((g, i) => {
           const place = placeOf(g);
-          const scored = ranking ? Boolean(place) : entries.entryOf(g.letter).score !== null;
+          const scored = ranking ? Boolean(place) : entryDone(entries.entryOf(g.letter), tasting);
           const kind = g.revealed ? 'revealed' : scored ? 'scored' : 'open';
           const wine = t('tastings.table.wine', { letter: g.letter, defaultValue: 'Wine {{letter}}' });
           // The state is in the name, not in the colour alone.

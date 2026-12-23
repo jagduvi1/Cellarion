@@ -29,6 +29,14 @@
  * has the letter: on a row that does not, the mark would tie the wine to the one
  * glass that carries it.
  *
+ * Where the tasting has a grid (services/tastingGrid) each glass holds the
+ * asker's own, and from its reveal on everybody's, how many placed the wine on
+ * each step, and its reference: the steps the registry's profile or the host
+ * gives it. The reference follows from what the wine is, so it leaves here in
+ * two places: on a revealed glass, and on the host's flight rows of the wines
+ * that are theirs to answer for, which name the wine already. Never on a hidden
+ * glass, not even one the asker may name, and on no row a taster reads.
+ *
  * The same wine poured twice is one row of the line-up (services/tastingLineup)
  * with how many glasses there are of it. That one of them is still hidden
  * follows from that; which one it is nothing says. The host of a semi-blind
@@ -56,6 +64,7 @@ const { CONSUMED_STATUSES } = require('../config/constants');
 const { GUEST_RETENTION_DAYS, LIMITS, isRanked, asksForPrice, showsPrices } = require('../config/tastings');
 const { tallyFor, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
+const { levelsAsked, gridOut, levelsOut, referenceOut, calibrationOf } = require('./tastingGrid');
 const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
@@ -166,8 +175,10 @@ function resultOut(figures, mine) {
 /**
  * The tasting as `me` (their own taster row) may see it. Pure: `ctx` holds
  * what had to be looked up — names: Map(user id → name), wines: Map(registry
- * wine id → { _id, name, producer, type }) for wines anyone may open, and
- * askDrunk: Set(bottle id) of the asker's own bottles still to be answered.
+ * wine id → { _id, name, producer, type }) for wines anyone may open,
+ * askDrunk: Set(bottle id) of the asker's own bottles still to be answered, and
+ * member: whether they are a member who is not on a public demo session, who
+ * reads a wine's profile to the step (tastingGrid.referenceOut).
  */
 function buildView(tasting, me, ctx) {
   const isHost = me.role === 'host';
@@ -191,6 +202,11 @@ function buildView(tasting, me, ctx) {
   const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency, rowOf.get(String(wine._id)));
   const ranking = isRanked(tasting);
   const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
+  // Nothing of a grid is said where there is none, nor of levels where only words are asked for.
+  const gridFields = tasting.gridFields || [];
+  const levels = levelsAsked(gridFields);
+  const gridFor = (entry) => (gridFields.length ? { grid: gridOut(entry.grid, gridFields) } : {});
+  const referenceFor = (wine) => (levels.length ? { reference: referenceOut(wine.answer?.structure, levels, ctx.member) } : {});
 
   // The tasters without a phone: the host types in what they wrote, and has
   // to see it before the reveal to check and correct it.
@@ -273,6 +289,7 @@ function buildView(tasting, me, ctx) {
         // somebody else brought the host reads what the tasters read, when they do.
         ...(own ? { answer: answerOut(wine.answer) } : {}),
         ...(!own && wine.revealedAt ? { answer: toldAnswerOut(wine.answer, told) } : {}),
+        ...(own || wine.revealedAt ? referenceFor(wine) : {}),
       };
     });
     // By name, after the rest: where a row stands says as much as a number.
@@ -300,15 +317,16 @@ function buildView(tasting, me, ctx) {
         ...faultyOut(wine),
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
-          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}) }
+          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}), ...gridFor(mine) }
           : null,
       };
       if (revealed) {
         glass.result = resultOut(tally.get(String(wine._id)), ranking ? mine?.rank ?? null : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
-          ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}),
+          ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}), ...gridFor(e),
         }));
+        if (levels.length) Object.assign(glass, { levels: levelsOut(wine, forWine, mine, levels), ...referenceFor(wine) });
         if (told.length) glass.answer = toldAnswerOut(wine.answer, told);
         if (tasting.bring) glass.broughtBy = bringerName(wine);
         // Only a bottle that was poured: a tasting closed before it started
@@ -318,11 +336,11 @@ function buildView(tasting, me, ctx) {
           && me.user && wine.addedBy && sameId(wine.addedBy, me.user) && ctx.askDrunk.has(String(wine.bottle)));
       } else if (isHost) {
         // Who is done with it (tastingGuess.isDone), never what they entered.
-        glass.scoredBy = forWine.filter((e) => isDone(e, { ranked: ranking })).map((e) => e.taster);
+        glass.scoredBy = forWine.filter((e) => isDone(e, { ranked: ranking, levels })).map((e) => e.taster);
         // The one exception: what was typed in for the tasters on paper.
         if (onPaper.size) {
           glass.paper = forWine.filter((e) => onPaper.has(String(e.taster))).map((e) => ({
-            taster: e.taster, score: e.score, scale: e.scale, ...rankOut(e), note: e.note, ...(guessing ? { guess: guessOut(e.guess, rowOf) } : {}),
+            taster: e.taster, score: e.score, scale: e.scale, ...rankOut(e), note: e.note, ...(guessing ? { guess: guessOut(e.guess, rowOf) } : {}), ...gridFor(e),
           }));
         }
       }
@@ -364,6 +382,12 @@ function buildView(tasting, me, ctx) {
     leaderboard = [...rows.values()].sort((a, b) => b.points - a.points);
   }
 
+  // How the asker's own steps lie to the others' and to the references, over
+  // the revealed wines: worked out here and stored nowhere. A faulty bottle's
+  // wine is no measure of anybody's palate.
+  const compared = (glasses || []).filter((glass) => glass.levels && !glass.faulty);
+  const calibration = compared.length ? calibrationOf(compared, levels) : null;
+
   const myEntries = entries.filter((e) => sameId(e.taster, me._id));
   const resultsOut = tasting.status === 'revealed' || closed;
   const hasGuests = (tasting.tasters || []).some((t) => !t.user);
@@ -384,6 +408,8 @@ function buildView(tasting, me, ctx) {
     ownScale: tasting.ownScale,
     revealStep: tasting.revealStep,
     guessFields,
+    gridFields,
+    drill: Boolean(tasting.drill),
     currency: tasting.currency || null,
     showPrices: Boolean(tasting.showPrices),
     status: tasting.status,
@@ -436,6 +462,7 @@ function buildView(tasting, me, ctx) {
     myWines,
     leaderboard,
     stats: glasses && nothingHidden ? tastingStats(tasting, me._id) : null,
+    calibration,
     card,
     // Open as long as it lets people in: not once every wine is revealed.
     join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,
@@ -464,8 +491,8 @@ async function openWines(wines) {
   return new Map(found.map((w) => [String(w._id), w]));
 }
 
-/** Look up what buildView needs for this tasting and this asker. */
-async function contextFor(tasting, me) {
+/** Look up what buildView needs for this tasting and this asker (`who`, services/tastingShared). */
+async function contextFor(tasting, me, who) {
   const memberIds = [tasting.host, ...(tasting.tasters || []).map((t) => t.user)].filter(Boolean);
   // The asker's own bottles that wait for "mark as drunk?": poured (the
   // tasting did start), revealed, not answered, still in a cellar they may
@@ -486,14 +513,14 @@ async function contextFor(tasting, me) {
       if (editable.has(String(b.cellar)) && !CONSUMED_STATUSES.includes(b.status)) askDrunk.add(String(b._id));
     }
   }
-  return { names, wines, askDrunk };
+  return { names, wines, askDrunk, member: Boolean(me.user) && !who.demo };
 }
 
 /** The view of a tasting already in hand, for the one asking; null when they are not in it. */
 async function viewOf(tasting, who) {
   const me = meIn(tasting, who);
   if (!tasting || !me) return null;
-  return buildView(tasting, me, await contextFor(tasting, me));
+  return buildView(tasting, me, await contextFor(tasting, me, who));
 }
 
 /**
@@ -509,7 +536,7 @@ async function getView(who, id, { since } = {}) {
   }
   const loaded = await loadFor(who, id);
   if (loaded.error) return loaded;
-  return { view: buildView(loaded.tasting, loaded.me, await contextFor(loaded.tasting, loaded.me)) };
+  return { view: buildView(loaded.tasting, loaded.me, await contextFor(loaded.tasting, loaded.me, who)) };
 }
 
 // The poll's cheap read: only what says "is it theirs" and "did it move".

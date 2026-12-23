@@ -177,6 +177,8 @@ function tastingExportRow(tasting, userId) {
     ownScale: view.ownScale,
     revealStep: view.revealStep,
     guessFields: view.guessFields,
+    gridFields: view.gridFields,
+    drill: view.drill,
     currency: view.currency,
     showPrices: view.showPrices,
     status: view.status,
@@ -221,6 +223,7 @@ function tastingExportRow(tasting, userId) {
       ...(my.rank !== undefined ? { rank: my.rank } : {}),
       note: my.note,
       ...(my.guess !== undefined ? { guess: factsOut(my.guess, lineup) } : {}),
+      ...(my.grid !== undefined ? { grid: my.grid } : {}),
       updatedAt: my.updatedAt,
     })),
     // Where each taster brings a bottle: the member's own, with its letter.

@@ -2,12 +2,13 @@ import { Fragment, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import PrintGrid from './PrintGrid';
 import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
 import SITE_URL from '../../config/siteUrl';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { appLocale, formatDateTime } from '../../utils/appLocale';
-import { averageRankText, faultyText, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { averageRankText, faultyText, gridFieldsOf, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // Where a sheet of paper, which has no link to tap, says there is more to read.
 const POLICY = `${SITE_URL.replace(/^https?:\/\//, '')}/privacy`;
@@ -68,7 +69,8 @@ function sheetLineup(tasting) {
  * For somebody without a phone it is the only thing they read, so it says what
  * a guest reads before joining: who is shown what they write, that it is kept,
  * and how it goes away. Above the glasses, so it is on the first page however
- * many there are. Under them are the wines there are to choose from, where the
+ * many there are. Where the tasting has a grid each glass has a second row for it
+ * (PrintGrid). Under them are the wines there are to choose from, where the
  * tasting names them (sheetLineup).
  */
 function Sheet({ tasting, rows: all }) {
@@ -76,6 +78,7 @@ function Sheet({ tasting, rows: all }) {
   const ranking = isRanked(tasting);
   const { min, max } = SCALE_META[tasting.scale];
   const lineup = sheetLineup(tasting);
+  const gridFields = gridFieldsOf(tasting);
   const kind = `tasting-print-sheet${ranking ? ' tasting-print-sheet--ranked' : ''}${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`;
   return (
     <>
@@ -102,12 +105,15 @@ function Sheet({ tasting, rows: all }) {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.letter}>
-                  <th scope="row"><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>
-                  <td />
-                  {tasting.guessFields.map(({ field }) => <td key={field} />)}
-                  <td />
-                </tr>
+                <Fragment key={row.letter}>
+                  <tr className={gridFields.length > 0 ? 'tasting-print-row--grid' : undefined}>
+                    <th scope="row"><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>
+                    <td />
+                    {tasting.guessFields.map(({ field }) => <td key={field} />)}
+                    <td />
+                  </tr>
+                  {gridFields.length > 0 && <tr><td colSpan={tasting.guessFields.length + 3}><PrintGrid fields={gridFields} /></td></tr>}
+                </Fragment>
               ))}
             </tbody>
           </table>

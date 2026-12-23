@@ -1,4 +1,5 @@
 import { formatNumber } from '../utils/appLocale';
+import { AXES, stepKey } from '../utils/profileLevels';
 
 // Tastings: the fixed words and limits the screens need. The server's copy
 // is backend/src/config/tastings.js, which decides; config/tastings.test.js
@@ -24,7 +25,7 @@ export const SCALES = ['100', '20', '5'];
 export const METHODS = ['score', 'rank'];
 export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
+export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3, gridAppearance: 80, gridNose: 160 };
 
 // What a taster may be asked to guess about a glass, in the order the forms
 // show them. 'wine' (which wine of the line-up is this) is for a semi-blind
@@ -35,6 +36,38 @@ export const GUESS_POINTS = { standard: 10, max: 100 };
 export const asksForPrice = (guessFields) => guessFields.some((f) => f.field === 'price');
 /** Does the host show what the wines cost, in a tasting where nobody guesses it? */
 export const onlyShowsPrices = (tasting) => Boolean(tasting.showPrices) && !asksForPrice(tasting.guessFields);
+
+// What a taster may be asked to assess about a glass, in the order the senses
+// meet a wine: two lines in their own words, then levels on five steps.
+export const GRID_FIELDS = ['appearance', 'nose', 'sweetness', 'acidity', 'tannin', 'alcohol', 'body', 'intensity', 'finish'];
+export const GRID_TEXTS = ['appearance', 'nose'];
+export const GRID_LEVELS = GRID_FIELDS.filter((field) => !GRID_TEXTS.includes(field));
+export const LEVEL_STEPS = [1, 2, 3, 4, 5];
+// The names of the steps of the levels a registry profile does not have;
+// utils/profileLevels names the steps of the other four.
+export const GRID_STEPS = {
+  alcohol: ['low', 'medium-', 'medium', 'medium+', 'high'],
+  intensity: ['low', 'medium-', 'medium', 'medium+', 'high'],
+  finish: ['short', 'medium-', 'medium', 'medium+', 'long'],
+};
+/** The fields of a tasting's grid, in their order. Empty where it has none. */
+export const gridFieldsOf = (tasting) => tasting.gridFields || [];
+/** Of these the ones that are levels: counted, and compared at the reveal. */
+export const levelsOf = (fields) => fields.filter((field) => GRID_LEVELS.includes(field));
+/** Is anything filled in for this field of a grid? */
+export const isPlaced = (grid, field) => Boolean(grid && grid[field]);
+
+/**
+ * Has a taster nothing left to do at this glass, for the dots and for the
+ * glass the table opens on? Once it has its score (or its place, where the
+ * wines are ranked), or every level the grid asks for. The host is told by the
+ * server's own rule who is done (backend services/tastingGuess isDone).
+ */
+export function entryDone(entry, tasting) {
+  const levels = levelsOf(gridFieldsOf(tasting));
+  const judged = isRanked(tasting) ? entry?.rank : entry?.score;
+  return (judged ?? null) !== null || (levels.length > 0 && levels.every((field) => isPlaced(entry?.grid, field)));
+}
 
 /**
  * The wines a glass can be matched to in a semi-blind tasting, a row for each:
@@ -143,6 +176,30 @@ export function guessFieldText(t, field) {
     case 'producer': return t('tastings.guess.producer', 'Producer');
     default: return t('tastings.guess.price', 'Price');
   }
+}
+
+/** What a field of the tasting grid is called: a wine word the app has elsewhere wherever there is one. */
+export function gridFieldText(t, field) {
+  switch (field) {
+    case 'appearance': return t('tastings.grid.appearance', 'Appearance');
+    case 'nose': return t('reviews.aroma', 'Aroma / Nose');
+    case 'alcohol': return t('tastings.grid.alcohol', 'Alcohol');
+    case 'intensity': return t('tastings.grid.intensity', 'Flavour intensity');
+    case 'finish': return t('reviews.finish', 'Finish');
+    default: return t(`somm.profile.${field}`, { sweetness: 'Sweetness', acidity: 'Acidity', tannin: 'Tannin', body: 'Body' }[field]);
+  }
+}
+
+/**
+ * What a step of a level is called: ('body', 5) → "Full". It stands as the
+ * value of its field ("Body: Full"), never in a sentence, where the word would
+ * have to agree with its noun in several languages.
+ */
+export function gridStepText(t, field, level) {
+  const name = (AXES[field] ? AXES[field].steps : GRID_STEPS[field])[level - 1];
+  if (name === 'short') return t('tastings.grid.short', 'Short');
+  if (name === 'long') return t('tastings.grid.long', 'Long');
+  return t(`somm.profile.value.${stepKey(name)}`, name);
 }
 
 /** What a vintage field keeps of what is typed in it: the figures of a year, or NV. */

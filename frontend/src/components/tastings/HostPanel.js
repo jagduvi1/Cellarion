@@ -7,6 +7,7 @@ import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
 import FaultyGlasses from './FaultyGlasses';
 import FlightEditor from './FlightEditor';
+import { GridCard } from './GridSetup';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
@@ -196,6 +197,8 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
       <KeyCard tasting={tasting} />
 
       <FaultyGlasses tasting={tasting} act={act} />
+
+      <GridCard tasting={tasting} act={act} />
 
       <div className="tasting-card">
         <h2>{t('tastings.flight.title', 'The flight')}</h2>

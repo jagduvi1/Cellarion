@@ -66,10 +66,21 @@ test('saving after the removal sends the two surviving pairings and no client-on
   await waitFor(() => expect(updateJournalEntry).toHaveBeenCalledTimes(1));
   const payload = updateJournalEntry.mock.calls[0][2];
   expect(payload.pairings).toEqual([
-    { dish: 'Osso buco', bottle: null, wine: 'w1', wineName: 'Barolo', vintage: '', notes: 'first' },
-    { dish: 'Lamb', bottle: null, wine: 'w3', wineName: 'Rioja', vintage: '', notes: 'third' },
+    { dish: 'Osso buco', bottle: null, wine: 'w1', wineName: 'Barolo', vintage: '', notes: 'first', grid: null },
+    { dish: 'Lamb', bottle: null, wine: 'w3', wineName: 'Rioja', vintage: '', notes: 'third', grid: null },
   ]);
   for (const p of payload.pairings) expect(p).not.toHaveProperty('_key');
+});
+
+test('an edit keeps each pairing\'s grid', async () => {
+  const grid = { appearance: '', nose: 'roses', sweetness: 1, acidity: 5, tannin: null, alcohol: null, body: null, intensity: null, finish: null };
+  const [first, second, third] = EXISTING.pairings;
+  render(<JournalEntryForm existing={{ ...EXISTING, pairings: [first, { ...second, grid }, third] }} onClose={() => {}} onSaved={() => {}} />);
+  // The row above it goes, and it is still the Chablis that was assessed.
+  fireEvent.click(removeButtons()[0]);
+  fireEvent.click(screen.getByText('Update'));
+  await waitFor(() => expect(updateJournalEntry).toHaveBeenCalledTimes(1));
+  expect(updateJournalEntry.mock.calls[0][2].pairings.map((p) => [p.wineName, p.grid])).toEqual([['Chablis', grid], ['Rioja', null]]);
 });
 
 test('removing the middle of three newly added pairings keeps each remaining row\'s typed wine', async () => {

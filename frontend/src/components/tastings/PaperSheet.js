@@ -2,19 +2,21 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
+import GridInput from './GridInput';
 import WineFacts from './WineFacts';
-import { LIMITS, lineupOf } from '../../config/tastings';
+import { LIMITS, gridFieldsOf, lineupOf } from '../../config/tastings';
 
 /**
  * What a taster on paper wrote beside their scores or places, for the host to
- * type in: for each glass still hidden the guess, in the form every taster
- * fills in, and the note. It is kept and sent like the scores
+ * type in: for each glass still hidden the tasting grid and the guess, in the
+ * forms every taster fills in, and the note. It is kept and sent like the scores
  * (hooks/usePaperEntries).
  */
 export default function PaperSheet({ tasting, taster, entries, vocabulary, onClose }) {
   const { t } = useTranslation();
   const sheet = useRef(null);
   const asked = tasting.guessFields.map((f) => f.field);
+  const gridFields = gridFieldsOf(tasting);
   const close = () => {
     // A field still being typed in is finished first: a tap on a button does not always take the focus from it.
     const typingIn = document.activeElement;
@@ -30,6 +32,9 @@ export default function PaperSheet({ tasting, taster, entries, vocabulary, onClo
           return (
             <fieldset key={letter} className="tasting-guess">
               <legend>{t('tastings.table.wine', { letter, defaultValue: 'Wine {{letter}}' })}</legend>
+              {gridFields.length > 0 && (
+                <GridInput fields={gridFields} value={entry.grid} onChange={(grid) => entries.edit(taster.id, letter, { grid })} />
+              )}
               {asked.length > 0 && (
                 <WineFacts
                   fields={asked}

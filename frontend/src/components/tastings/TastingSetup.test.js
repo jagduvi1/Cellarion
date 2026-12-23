@@ -84,18 +84,18 @@ describe('how it runs is one form', () => {
   const asked = () => [...screen.getByText('How it runs').closest('.tasting-card').querySelectorAll('legend, .tasting-switch')]
     .filter((el) => el.tagName === 'LEGEND' || !el.closest('fieldset')).map((el) => el.textContent);
 
-  test('in the order a host decides it: how it is judged, what the tasters know, who brings, what is guessed, the prices, the reveal', () => {
+  test('in the order a host decides it: how it is judged, what the tasters know, who brings, what is guessed and assessed, the prices, the reveal', () => {
     renderSetup(plannedHostView({ mode: 'double_blind', keyHolder: 'helper' }));
     expect(asked()).toEqual([
       'How it is judged', 'Scale', 'Each taster may score on the scale they are used to', 'What the tasters know', 'Each taster brings a bottle', 'Who bags the bottles',
-      'What the tasters guess', 'Show the wines\' prices with the results', 'When you reveal',
+      'What the tasters guess', 'Tasting grid', 'Show the wines\' prices with the results', 'When you reveal',
     ]);
   });
 
   test('a choice another one rules out is not there, and no setting is asked about twice', () => {
     renderSetup(plannedHostView({ method: 'rank', revealStep: 'flight', mode: 'double_blind', keyHolder: 'bringers', bring: true, currency: 'SEK', guessFields: [{ field: 'price', points: 10 }] }));
     // Ranked: no scale. Everyone brings: nobody bags for the host. The price is guessed: the reveal tells it, and its currency is asked for once.
-    expect(asked()).toEqual(['How it is judged', 'What the tasters know', 'Each taster brings a bottle', 'What the tasters guess', 'When you reveal']);
+    expect(asked()).toEqual(['How it is judged', 'What the tasters know', 'Each taster brings a bottle', 'What the tasters guess', 'Tasting grid', 'When you reveal']);
     expect(screen.queryByRole('button', { name: 'After each wine' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Which wine' })).toBeNull();
     expect(screen.getAllByLabelText('Prices are in')).toHaveLength(1);

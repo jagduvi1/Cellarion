@@ -35,12 +35,14 @@ const { tallyFor } = require('./tastingTally');
 const { headToHead, bestValue } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
+const { levelsAsked, parseGridFields, referenceFrom, parseReference, countLevels } = require('./tastingGrid');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
 const { vocabulary } = require('./tastingVocabulary');
 const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
+const { LEVEL_AXES, LEVEL_FIELDS } = require('../config/profileLevels');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
 const {
   REFUSE, invalid, loadForHost, rowById, sameValue, changesIn, auditDetail, wineByLetter, mintPickKey,
@@ -84,7 +86,7 @@ function parseSettings(body = {}, { creating = false } = {}) {
     if (!allowed.includes(body[key])) return invalid(`${key} must be one of: ${allowed.join(', ')}`);
     settings[key] = body[key];
   }
-  for (const key of ['ownScale', 'showPrices']) {
+  for (const key of ['ownScale', 'showPrices', 'drill']) {
     if (body[key] === undefined) continue;
     if (typeof body[key] !== 'boolean') return invalid(`${key} must be true or false`);
     settings[key] = body[key];
@@ -97,6 +99,11 @@ function parseSettings(body = {}, { creating = false } = {}) {
     const parsed = parseGuessFields(body.guessFields);
     if (parsed.error) return invalid(parsed.error);
     settings.guessFields = parsed.guessFields;
+  }
+  if (body.gridFields !== undefined) {
+    const parsed = parseGridFields(body.gridFields);
+    if (parsed.error) return invalid(parsed.error);
+    settings.gridFields = parsed.gridFields;
   }
   if (body.currency !== undefined) {
     if (body.currency !== null && !(typeof body.currency === 'string' && /^[A-Za-z]{3}$/.test(body.currency))) {
@@ -118,6 +125,18 @@ function fitGuessFields(settings, current = {}) {
   if (mode === 'semi_blind' || !fields.some((f) => f.field === 'wine')) return {};
   if (settings.guessFields !== undefined) return invalid('The guess field "wine" needs a semi_blind tasting: the tasters pick from the line-up.');
   return { guessFields: fields.filter((f) => f.field !== 'wine') };
+}
+
+/**
+ * One field at a time needs fields to go through. Asked for without any it is
+ * an error; left over when the last one is taken away it is turned off.
+ * → { drill? } to save along | { error }
+ */
+function fitDrill(settings, current = {}) {
+  const fields = settings.gridFields ?? current.gridFields ?? [];
+  if (fields.length || !(settings.drill ?? current.drill)) return {};
+  if (settings.drill) return invalid('drill needs at least one of gridFields: it goes through them one at a time.');
+  return { drill: false };
 }
 
 /**
@@ -297,10 +316,13 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
 }
 
 // What a registry wine says a wine is, for the guessing (models/Tasting
-// answerSchema). `more` adds what the registry does not hold: the vintage,
-// and the price of the bottle that is poured, in the currency it was bought
-// in (a price guess is judged in the tasting's: services/tastingGuess).
-const ANSWER_FIELDS = 'name producer type country region appellation grapes';
+// answerSchema), and what its profile says of its levels, whether or not the
+// tasting has a grid: the host may turn one on after the wines are in. `more`
+// adds what the registry does not hold: the vintage, and the price of the
+// bottle that is poured, in the currency it was bought in (a price guess is
+// judged in the tasting's: services/tastingGuess).
+const PROFILE_FIELDS = ['description', 'source', ...LEVEL_AXES, ...LEVEL_FIELDS].map((field) => `aiProfile.${field}`);
+const ANSWER_FIELDS = ['name producer type country region appellation grapes', ...PROFILE_FIELDS].join(' ');
 const ANSWER_POPULATE = [{ path: 'country', select: 'name' }, { path: 'region', select: 'name country' }, { path: 'grapes', select: 'name' }];
 function answerFrom(wine, more = {}) {
   const w = wine || {};
@@ -313,6 +335,7 @@ function answerFrom(wine, more = {}) {
     vintage: more.vintage && more.vintage !== 'Unknown' ? more.vintage : '',
     price: typeof more.price === 'number' && more.price > 0 ? more.price : null,
     currency: typeof more.price === 'number' && more.price > 0 ? more.currency || null : null,
+    structure: referenceFrom(w.aiProfile),
   };
 }
 
@@ -381,6 +404,8 @@ async function createTasting({ req, via }, body = {}) {
   if (guessing.error) return guessing;
   const step = fitRevealStep(parsed.settings);
   if (step.error) return step;
+  const drilling = fitDrill(parsed.settings);
+  if (drilling.error) return drilling;
   Object.assign(parsed.settings, await fitCurrency(parsed.settings, req.user.id));
 
   // Two caps with two ways out: closing one helps against the first, only
@@ -416,14 +441,18 @@ const withGuessFields = (fields) => (fields.length
   ? { guessFields: { $size: fields.length, $all: fields.map(({ field, points }) => ({ $elemMatch: { field, points } })) } }
   : { 'guessFields.0': { $exists: false } });
 
+// The same for the fields of the grid.
+const withGridFields = (fields) => (fields && fields.length ? { gridFields: fields } : { 'gridFields.0': { $exists: false } });
+
 // The Mongo clause for "each taster brings a bottle, or not, as it was read".
 const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
 
 /**
  * Change a tasting's settings. The name, date, place, theme and reveal step,
- * and whether the results show the wines' prices, can change until it is
- * closed; the mode, the key holder, who brings the bottles, whether the wines
- * are scored or ranked, the scales and what is guessed only before it starts,
+ * whether the results show the wines' prices, and whether the screens go through
+ * the grid one field at a time, can change until it is closed; the mode, the key
+ * holder, who brings the bottles, whether the wines are scored or ranked, the
+ * scales, what is guessed and the fields of the grid only before it starts,
  * since they decide what the tasters were told and how they judged. Where the
  * price is guessed the currency is one of those: a price is judged in it, so
  * another one would judge the guesses anew.
@@ -460,6 +489,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify(storedGuessFields)) {
     structural.push('guessFields');
   }
+  if (settings.gridFields !== undefined && !sameValue(settings.gridFields, tasting.gridFields)) structural.push('gridFields');
   const bringTurned = settings.bring !== undefined && settings.bring !== Boolean(tasting.bring);
   if (bringTurned) structural.push('bring');
   // And so is the currency, where a price is guessed in it.
@@ -498,6 +528,12 @@ async function updateTasting({ req, via }, id, body = {}) {
   if (settings.method !== undefined) guard.revealStep = tasting.revealStep;
   if (settings.revealStep !== undefined) guard.method = tasting.method ?? null;
   Object.assign(settings, step);
+  // So are the grid and going through it one field at a time.
+  const drilling = fitDrill(settings, tasting);
+  if (drilling.error) return drilling;
+  if (settings.gridFields !== undefined) guard.drill = tasting.drill ? true : { $ne: true };
+  if (settings.drill !== undefined) Object.assign(guard, withGridFields(tasting.gridFields));
+  Object.assign(settings, drilling);
   // And so are showing the prices and the currency they are in.
   if (settings.showPrices && settings.currency === undefined) guard.currency = tasting.currency || null;
   if (settings.currency === null && settings.showPrices === undefined) guard.showPrices = tasting.showPrices ? true : { $ne: true };
@@ -725,6 +761,10 @@ async function removeWine({ req, via }, id, wineId) {
  * the host shows the prices, so it alone can be put right until the tasting
  * is closed. A wine somebody else brought is theirs to answer for, not the
  * host's (services/tastingBringOps.setMyWineAnswer).
+ *
+ * `structure` in it is the steps the tasters' own are compared with at the
+ * reveal (services/tastingGrid): the host's to put right for a level the
+ * registry has wrong or has none for, each step on its own.
  * REST PATCH /api/tastings/:id/wines/:wineId and MCP update_tasting.
  * → { tasting, saved, cleared } | { error }, the two as storeWineAnswer has them
  */
@@ -735,10 +775,13 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   const wine = rowById(tasting.wines, wineId);
   if (!wine) return REFUSE.changed();
   if (!isHostsOwn(tasting, wine, me)) return invalid('Somebody else brought that wine: only they can say what it is.');
-  const result = await storeWineAnswer(tasting, wine, rawAnswer);
+  const result = await storeWineAnswer(tasting, wine, rawAnswer, { byHost: true });
   if (result.error) return result;
+  // Another step was set in the same moment: this one goes on top of it. Each
+  // time something else was saved, so this ends.
+  if (result.moved) return setWineAnswer({ req, via }, id, wineId, rawAnswer);
   const { fields, ...stored } = result;
-  audit(req, 'tasting.wines.answer', stored.tasting, auditDetail(via, { fields }));
+  if (fields.length) audit(req, 'tasting.wines.answer', stored.tasting, auditDetail(via, { fields }));
   return stored;
 }
 
@@ -748,22 +791,34 @@ const withPriced = (answer = {}) => ({ ...answer, price: typeof answer.price ===
 /**
  * The one write behind setWineAnswer and setMyWineAnswer: the caller has
  * established that this wine is the asker's to answer for, and writes the
- * audit row. → { tasting, fields, saved, cleared } | { error }: the fields that
- * were sent, and which of them hold something new or nothing any more
- * (tastingShared.changesIn)
+ * audit row. `byHost` says that it is the host who asks: only they set the
+ * steps of `structure`.
+ * → { tasting, fields, saved, cleared } | { error }: the fields that were
+ * written, and which of them hold something new or nothing any more
+ * (tastingShared.changesIn); or { moved: true } where the steps were changed
+ * since they were read, and the caller reads again
  */
-async function storeWineAnswer(tasting, wine, rawAnswer) {
+async function storeWineAnswer(tasting, wine, rawAnswer, { byHost = false } = {}) {
   if (tasting.status === 'closed') return REFUSE.closed();
   const parsed = parseAnswer(rawAnswer, await vocabulary());
   if (parsed.error) return invalid(parsed.error);
+  const stepsRead = wine.answer?.structure ?? null;
+  if (byHost && rawAnswer.structure !== undefined) {
+    const read = parseReference(rawAnswer.structure, stepsRead);
+    if (read.error) return invalid(read.error);
+    parsed.answer.structure = read.structure;
+  }
   const fields = Object.keys(parsed.answer);
   if (!fields.length) return invalid('Nothing to change');
   const onlyAPriceNobodyGuesses = fields.every((field) => field === 'price') && !asksForPrice(tasting.guessFields);
   if (wine.revealedAt && !onlyAPriceNobodyGuesses) return REFUSE.wineRevealed();
+  const steps = fields.includes('structure');
+  if (steps && fields.length === 1 && sameValue(parsed.answer.structure, stepsRead)) return { tasting, fields: [], saved: [], cleared: [] };
   const $set = {};
   for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
-  // Still brought by whoever it was when it was read.
-  const theirs = { _id: wine._id, broughtBy: wine.broughtBy ?? null };
+  // Still brought by whoever it was when it was read. The steps are written
+  // whole, so the ones laid under this one have to be there still.
+  const theirs = { _id: wine._id, broughtBy: wine.broughtBy ?? null, ...(steps ? { 'answer.structure': stepsRead } : {}) };
   const filter = onlyAPriceNobodyGuesses
     ? { _id: tasting._id, status: { $ne: 'closed' }, 'guessFields.field': { $ne: 'price' }, wines: { $elemMatch: theirs } }
     : { _id: tasting._id, wines: { $elemMatch: { ...theirs, revealedAt: null } } };
@@ -781,9 +836,10 @@ async function storeWineAnswer(tasting, wine, rawAnswer) {
   ).lean();
   if (!updated) {
     // The guard said no: was the wine revealed in the same moment, or has something else moved?
-    const again = await Tasting.findById(tasting._id).select('wines._id wines.revealedAt').lean();
+    const again = await Tasting.findById(tasting._id).select('wines._id wines.revealedAt wines.answer.structure').lean();
     const now = again && rowById(again.wines, String(wine._id));
-    return now && now.revealedAt && !onlyAPriceNobodyGuesses ? REFUSE.wineRevealed() : REFUSE.changed();
+    if (now && now.revealedAt && !onlyAPriceNobodyGuesses) return REFUSE.wineRevealed();
+    return steps && now && !sameValue(now.answer?.structure, stepsRead) ? { moved: true } : REFUSE.changed();
   }
   const stands = rowById(updated.wines, String(wine._id));
   return { tasting: updated, fields, ...changesIn(fields, withPriced(wine.answer), withPriced(stands.answer)) };
@@ -927,15 +983,17 @@ async function revealWines({ req, via }, id, what) {
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
-/** The $set and arrayFilters that write what a closed tasting keeps: each wine's figures, the votes between the first two, the best buy. */
+/** The $set and arrayFilters that write what a closed tasting keeps: each wine's figures and how many placed it on each step, the votes between the first two, the best buy. */
 function resultWrites(tasting) {
   const unfrozen = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
   const tally = tallyFor(unfrozen, unfrozen.wines);
   const $set = { headToHead: headToHead(unfrozen), bestValue: bestValue(unfrozen) };
   const arrayFilters = [];
+  const levels = levelsAsked(tasting.gridFields);
+  const placed = (wine) => countLevels((tasting.entries || []).filter((e) => sameId(e.wine, wine._id)), levels);
   tasting.wines.forEach((wine, i) => {
     const { average, count, spread, low, high, rank } = tally.get(String(wine._id));
-    $set[`wines.$[w${i}].result`] = { average, count, spread, low, high, rank };
+    $set[`wines.$[w${i}].result`] = { average, count, spread, low, high, rank, ...(levels.length ? { levels: placed(wine) } : {}) };
     arrayFilters.push({ [`w${i}._id`]: wine._id });
   });
   return { $set, arrayFilters };

@@ -7,6 +7,9 @@ import { formatDay, formatNumber } from '../../utils/appLocale';
 import { importOptional } from '../../utils/chunkReload';
 import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
+import CompareCard from './CompareCard';
+import GridCompare from './GridCompare';
+import GridSummary from './GridSummary';
 import TastingStats from './TastingStats';
 import { factsLine } from './WineFacts';
 import { averageRankText, faultyText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
@@ -61,7 +64,8 @@ Spread.propTypes = { glass: PropTypes.object.isRequired, valueOf: PropTypes.func
 
 /**
  * The results: every revealed wine, best first, with what the group thought
- * and how far apart they were; each row opens to everybody's score and note.
+ * and how far apart they were; each row opens to everybody's score and note, and
+ * where the tasting has a grid to how they placed the wine (GridCompare).
  * Where the wines were ranked the figures are ranks, lower is better, and the
  * line runs from first to last place in the flight.
  * Above them, the questions a member is asked once after the evening, and for
@@ -173,6 +177,8 @@ export default function TastingResults({ tasting, answers }) {
         </div>
       )}
 
+      <CompareCard tasting={tasting} />
+
       <TastingStats tasting={tasting} />
 
       {revealed.length === 0 ? (
@@ -226,6 +232,7 @@ export default function TastingResults({ tasting, answers }) {
                 {(answerText(g) || (g.answer && asked.some((field) => field !== 'wine'))) && (
                   <p className="tasting-ranked-answer">{answerText(g) || t('tastings.guess.noAnswer', 'No answer on record')}</p>
                 )}
+                <GridCompare tasting={tasting} glass={g} />
                 <details className="tasting-ranked-all">
                   <summary>{ranking ? t('tastings.results.everyoneRanked', 'Everyone\'s ranks and notes') : t('tastings.results.everyone', 'Everyone\'s scores and notes')}</summary>
                   <ul>
@@ -236,6 +243,7 @@ export default function TastingResults({ tasting, answers }) {
                           {valueOf(s) === null ? '–' : ranking ? placeText(t, s.rank, placesGiven(glasses, g.flight, s.taster)) : `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}`}
                         </span>
                         {s.note && <span className="tasting-ranked-note">{s.note}</span>}
+                        <GridSummary grid={s.grid} />
                         {/* A guess at a faulty wine is there to read; there was nothing to earn. */}
                         {s.points && (!g.faulty || said(s.guess)) && (
                           <span className="tasting-ranked-guess">

@@ -12,7 +12,7 @@
  * backend cannot load this ES module.
  */
 import backend from '../../../backend/src/config/tastings.js';
-import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS, letterAt } from './tastings';
+import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, entryDone, letterAt } from './tastings';
 import { SCALE_META } from '../utils/ratingUtils';
 
 test('the same modes, each with the same choice of key holder', () => {
@@ -34,6 +34,26 @@ test('the same ways to judge the wines', () => {
 test('the same things to guess, for the same points', () => {
   expect(GUESS_FIELDS).toEqual([...backend.GUESS_FIELDS]);
   expect(GUESS_POINTS).toEqual({ ...backend.GUESS_POINTS });
+});
+
+test('the same grid fields, step names and limits', () => {
+  expect([GRID_FIELDS, GRID_TEXTS, GRID_LEVELS]).toEqual([[...backend.GRID_FIELDS], [...backend.GRID_TEXTS], [...backend.GRID_LEVELS]]);
+  expect(GRID_STEPS).toEqual(JSON.parse(JSON.stringify(backend.GRID_STEPS)));
+  expect([LIMITS.gridAppearance, LIMITS.gridNose]).toEqual([backend.GRID_TEXT_MAX.appearance, backend.GRID_TEXT_MAX.nose]);
+});
+
+test('a glass is done with its score or its place, or with every level placed: not with the first tap, nor with words alone', () => {
+  const scored = { method: 'score', gridFields: ['nose', 'acidity', 'body'] };
+  const ranked = { ...scored, method: 'rank' };
+  const full = { score: null, rank: null, grid: { nose: '', acidity: 4, body: 1 } };
+  for (const tasting of [scored, ranked]) {
+    expect(entryDone(full, tasting)).toBe(true);
+    expect(entryDone({ ...full, grid: { nose: 'roses', acidity: 4, body: null } }, tasting)).toBe(false);
+    expect(entryDone(null, tasting)).toBe(false);
+    expect(entryDone({ ...full, grid: { nose: 'roses' } }, { ...tasting, gridFields: ['nose'] })).toBe(false);
+  }
+  expect([entryDone({ score: 0, grid: null }, scored), entryDone({ score: 90, rank: null }, ranked), entryDone({ rank: 2 }, ranked)]).toEqual([true, false, true]);
+  expect([entryDone({ score: 90 }, { method: 'score' }), entryDone({ score: null, grid: full.grid }, { method: 'score', gridFields: [] })]).toEqual([true, false]);
 });
 
 test('no field on a screen is longer than the server stores', () => {

@@ -7475,6 +7475,19 @@
       "up": "Move up"
     },
     "gone": "This tasting is not here any more, or you are no longer in it.",
+    "grid": {
+      "alcohol": "Alcohol",
+      "appearance": "Appearance",
+      "compare": "How you compare",
+      "compareHelp": "The average number of steps between your answers and the others at the table, and between your answers and each wine's tasting profile. Minus means you placed the wines lower. ± is how far off you were either way.",
+      "drill": "One field at a time, in a fixed order",
+      "hint": "Tap a step. Tap it again to clear it.",
+      "intensity": "Flavour intensity",
+      "long": "Long",
+      "setupHelp": "Tick what each taster assesses for every wine. A level is one tap, on five steps. After the reveal everyone sees how the group placed each wine, next to its tasting profile.",
+      "short": "Short",
+      "title": "Tasting grid"
+    },
     "guess": {
       "answer": "The answer",
       "appellation": "Appellation",

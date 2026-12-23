@@ -4,7 +4,7 @@ const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, personLimiters, searchLimiter } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
 const { coerceStringQuery } = require('../utils/validation');
-const { asMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
+const { asThisMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../services/tastingView');
 const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
@@ -36,7 +36,7 @@ router.use(requireAuth);
 router.use(personLimiters((req) => `u:${req.user.id}`, { paper: true }));
 
 const ctx = (req) => ({ req, via: 'rest' });
-const who = (req) => asMember(req.user.id);
+const who = (req) => asThisMember(req.user);
 
 const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
 
@@ -56,7 +56,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // those of them the text is found in → { tastings, truncated }.
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, gridFields?, drill?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.
@@ -90,7 +90,8 @@ router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.
 // PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
 router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
 
-// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing, and what it cost.
+// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the
+// guessing, what it cost, and in answer.structure the steps its grid is compared with.
 router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.params.id, req.params.wineId, req.body?.answer)));
 
 // DELETE /api/tastings/:id/wines/:wineId
@@ -158,7 +159,7 @@ router.patch('/:id/glasses/:letter', handle((req) => setFaulty(ctx(req), req.par
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
-// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess?, grid? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.
 router.put('/:id/entries/:letter', handle((req) => saveEntry(
   ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },

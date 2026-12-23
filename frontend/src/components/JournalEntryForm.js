@@ -108,7 +108,9 @@ export default function JournalEntryForm({ existing, onClose, onSaved, prefilled
           wine: p.wine,
           wineName: p.wineName,
           vintage: p.vintage || '',
-          notes: p.notes
+          notes: p.notes,
+          // Not edited here, and kept as it was saved with a tasting's notes.
+          grid: p.grid ?? null
         }))
       };
 

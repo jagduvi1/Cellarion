@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
 import { useUnsentForm } from '../../hooks/useUnsentForms';
 import AddWine from './AddWine';
+import GridReference from './GridReference';
 import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
@@ -144,6 +145,9 @@ WineAnswer.propTypes = {
  * running tasting: with none left hidden the tasting is revealed, for good
  * (backend services/tastingOps.removeWine).
  *
+ * Under a wine stands what it is, for the guessing (WineAnswer), and what the
+ * tasters' levels are compared with where the tasting has a grid (GridReference).
+ *
  * A wine comes from the host's cellar, from the registry, or is typed in.
  * `act(call)` runs a request and shows the tasting its answer carried. One
  * change to the flight is on its way at a time: until it is answered the
@@ -241,6 +245,8 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
                 vocabulary={vocabulary}
               />
             )}
+            {/* Only a row of the host's own wine has one, where the grid asks for a level; its reveal has compared the tasters with it. */}
+            {'reference' in row && !row.revealed && tasting.can.edit && <GridReference tasting={tasting} row={row} act={act} />}
           </li>
         ))}
       </ol>

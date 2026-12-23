@@ -1,9 +1,9 @@
 /**
  * What a taster writes in a tasting — the ONE implementation behind REST
  * /api/tastings, the guest router /api/tasting-guest and the MCP tasting
- * tools: the score and note for one glass, and the two questions a member is
- * asked once after the evening ("save your notes?", "mark your bottle as
- * drunk?"). Ranking a flight, where the wines are not scored, is
+ * tools: the score, note, guess and grid for one glass, and the two questions
+ * a member is asked once after the evening ("save your notes?", "mark your
+ * bottle as drunk?"). Ranking a flight, where the wines are not scored, is
  * services/tastingRanking.
  *
  * A glass is addressed by its letter, never by a wine id: before the reveal
@@ -29,6 +29,7 @@ const { consumeBottle, updateBottleFields } = require('./bottleOps');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS, isRanked } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
+const { levelsAsked, readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut } = require('./tastingGrid');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const {
@@ -81,26 +82,27 @@ function writtenFor({ tasting, me: asker }, who, req, forTaster) {
 }
 
 /**
- * Save the asker's score, note and guess for the glass with this letter. Only
- * the fields sent change: `score` null clears the score, `note` '' the note,
- * `guess` null the guess (a guess is sent whole), and an entry left with
- * none of them is removed. A "which wine" guess names its wine by the pick
- * key of its line-up row, going in and coming back; the key of another glass of
+ * Save the asker's score, note, guess and grid for the glass with this letter.
+ * Only the fields sent change: `score` null clears the score, `note` '' the
+ * note, `guess` null the guess (a guess is sent whole), and an entry left with
+ * none of them is removed. Of `grid` only the fields in it change, null clearing
+ * one, and null for the grid clears it all (services/tastingGrid).
+ * A "which wine" guess names its wine by the pick key of its line-up row, going in and coming back; the key of another glass of
  * the same wine is taken for the row's (services/tastingLineup). Where the host
  * lets each taster score on their own scale, `scale` chooses it and is
  * remembered on the taster's row, also when it is sent with nothing else. Where
  * the wines are ranked a score is refused; an entry's rank is not this
- * function's to change, and an entry that has one stays when its note and guess
- * go. What another device of the same taster, or an assistant, saves in the
+ * function's to change, and an entry that has one stays when all the rest of it
+ * goes. What another device of the same taster, or an assistant, saves in the
  * same moment is kept: this save is then made again on top of it.
  * `forTaster` is the id of a taster on paper: the host saves that taster's
  * entry instead of their own.
  * REST PUT /api/tastings/:id/entries/:letter[?for=], PUT /api/tasting-guest/
  * :id/entries/:letter (one's own only) and MCP score_wine.
- * → { entry: { letter, score, scale, note, guess, updatedAt (and rank, where the wines are ranked) } | null, version, saved, cleared } | { error }
- *   saved, cleared   which of score, note, guess and scale this save changed, by
- *                    whether they hold anything now; both empty when it was all
- *                    there before
+ * → { entry: { letter, score, scale, note, guess, updatedAt (and rank, where the wines are ranked, and grid, where there is one) } | null, version, saved, cleared } | { error }
+ *   saved, cleared   which of score, note, guess, grid and scale this save
+ *                    changed, by whether they hold anything now; both empty when
+ *                    it was all there before
  */
 async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster } = {}) {
   const loaded = await loadFor(who, id);
@@ -129,13 +131,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     return invalid(`This tasting is scored on the ${tasting.scale}-point scale.`);
   }
   // A scale with nothing else is something to save only where it is the taster's to choose.
-  const nothingElse = fields.score === undefined && fields.note === undefined && fields.guess === undefined;
-  if (nothingElse && !(ownScale && fields.scale !== undefined)) return invalid('Send a score, a note or a guess');
+  const nothingElse = ['score', 'note', 'guess', 'grid'].every((field) => fields[field] === undefined);
+  if (nothingElse && !(ownScale && fields.scale !== undefined)) return invalid('Send a score, a note, a guess or a grid');
 
   const before = entryOf(tasting, me, wine);
   const next = {
     score: before?.score ?? null, scale: before?.scale ?? scale, normalized: before?.normalized ?? null,
-    note: before?.note ?? '', guess: before?.guess ?? null,
+    note: before?.note ?? '', guess: before?.guess ?? null, grid: before?.grid ?? null,
   };
   if (fields.guess !== undefined) {
     const asked = (tasting.guessFields || []).map((f) => f.field);
@@ -143,6 +145,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     const parsed = parseGuess(fields.guess, await vocabulary(), tasting.wines);
     if (parsed.error) return invalid(parsed.error);
     next.guess = parsed.guess && onlyAsked(parsed.guess, asked);
+  }
+  if (fields.grid !== undefined) {
+    const asked = tasting.gridFields || [];
+    if (!asked.length) return invalid('This tasting has no grid.');
+    const read = readGridPatch(fields.grid, asked);
+    if (read.error) return invalid(read.error);
+    next.grid = mergeGrid(next.grid, read.patch, asked);
   }
   if (fields.score !== undefined) {
     if (fields.score === null || fields.score === '') {
@@ -163,13 +172,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   }
   const rank = before?.rank ?? null;
   // Nothing the taster wrote is left in it. A rank still keeps the entry.
-  const bare = next.score === null && !next.note && isEmptyGuess(next.guess);
+  const bare = next.score === null && !next.note && isEmptyGuess(next.guess) && isEmptyGrid(next.grid);
   const empty = bare && rank === null;
   const rememberScale = ownScale && me.scale !== scale;
-  const changes = changesIn(['score', 'note', 'guess'], putDown(before), putDown(next));
+  const changes = changesIn(['score', 'note', 'guess', 'grid'], putDown(before), putDown(next));
   if (rememberScale && fields.scale !== undefined) changes.saved.push('scale');
   const unchanged = before && before.score === next.score && before.scale === next.scale && before.note === next.note
-    && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null);
+    && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null) && sameGrid(before.grid, next.grid);
   if (unchanged || (!before && empty)) {
     // Nothing of the entry changes. A scale they chose is still theirs to keep.
     if (!rememberScale || fields.scale === undefined) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version, ...changes };
@@ -214,12 +223,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   // Later than what it takes the place of, so two saves in one millisecond are told apart.
   const now = new Date(Math.max(Date.now(), before?.updatedAt ? before.updatedAt.getTime() + 1 : 0));
   // The others' screens show who is done with a glass, not what they
-  // entered: only a first score or guess, or the last one going away, is a
-  // change for them (nothing here is where the wines are ranked: a place comes
-  // with saveRanking). The taster's own screens read the scale they score on
-  // from the tasting, so a new one moves the version too; and an entry typed
+  // entered: only a first score or guess, the last level of a grid placed, or
+  // the last of these going away, is a change for them (nothing here is where
+  // the wines are ranked: a place comes with saveRanking). The taster's own
+  // screens read the scale they score on from the tasting, so a new one moves the version too; and an entry typed
   // in for a taster on paper is on every screen of the host's.
-  const bump = isDone(before, { ranked: ranking }) !== isDone({ ...next, rank }, { ranked: ranking }) || rememberScale || Boolean(whose.paper);
+  const how = { ranked: ranking, levels: levelsAsked(tasting.gridFields) };
+  const bump = isDone(before, how) !== isDone({ ...next, rank }, how) || rememberScale || Boolean(whose.paper);
   // Taken out, changed or added.
   let write = { $push: { entries: { ...mine, ...next, updatedAt: now } } };
   if (empty) write = { $pull: { entries: mine } };
@@ -227,7 +237,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     write = {
       $set: {
         'entries.$[e].score': next.score, 'entries.$[e].scale': next.scale, 'entries.$[e].normalized': next.normalized,
-        'entries.$[e].note': next.note, 'entries.$[e].guess': next.guess, 'entries.$[e].updatedAt': now,
+        'entries.$[e].note': next.note, 'entries.$[e].guess': next.guess, 'entries.$[e].grid': next.grid, 'entries.$[e].updatedAt': now,
       },
     };
   }
@@ -261,7 +271,8 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
       || (named && !namedIn(again.tasting.wines));
     return moved ? saveEntry({ req, via }, who, id, letter, fields, { forTaster }) : REFUSE.changed();
   }
-  audit(auditReq, 'tasting.score', updated, auditDetail(via, { ...whose, letter: wine.letter }));
+  // That a grid was sent, never what is in it.
+  audit(auditReq, 'tasting.score', updated, auditDetail(via, { ...whose, letter: wine.letter, ...(fields.grid !== undefined ? { grid: true } : {}) }));
   const saved = entryOf(updated, me, wine);
   return { entry: saved ? entryOut(updated, wine, saved) : null, version: updated.version, ...changes };
 }
@@ -271,6 +282,7 @@ const putDown = (entry) => ({
   score: entry && typeof entry.score === 'number' ? { score: entry.score, scale: entry.scale } : null,
   note: entry?.note,
   guess: entry?.guess,
+  grid: entry?.grid,
 });
 
 // The wine a guess names is kept as that wine's id, which is the host's
@@ -281,6 +293,7 @@ const entryOut = (tasting, wine, entry) => ({
   scale: entry.scale,
   note: entry.note,
   guess: entry.guess ? { ...entry.guess, wine: rowKeyOf(rowsByWine(tasting.wines), entry.guess.wine) } : null,
+  ...(tasting.gridFields?.length ? { grid: gridOut(entry.grid, tasting.gridFields) } : {}),
   ...(isRanked(tasting) ? { rank: entry.rank ?? null } : {}),
   updatedAt: entry.updatedAt,
 });
@@ -320,13 +333,13 @@ function rankText(tasting, me, wine, entry) {
  * The member's answer to "Save your notes to your cellar?", asked once when
  * the results are out. Yes writes the evening into their journal — one
  * private entry, a wine a line, each with their score (or the rank they gave
- * it in its flight) and note (two entries when the flight is longer than a
+ * it in its flight), note and grid (two entries when the flight is longer than a
  * journal entry holds) — and puts their score on each bottle of the flight
  * that is their own and still in the cellar: one they put in the flight
  * themselves and that belongs to them, never somebody else's, whatever they
  * may do in its cellar. A rank is no rating and goes onto no bottle. Of a wine
  * whose bottle was faulty (services/tastingFaulty) only the note goes along: a
- * score of what was in that glass is none of the wine. No writes nothing.
+ * score or a grid of what was in that glass is none of the wine. No writes nothing.
  * Either way the question is not asked again.
  * REST POST /api/tastings/:id/notes and MCP save_tasting_notes.
  * → { saved, journalEntries: [ids], bottlesRated } | { error }, with
@@ -358,7 +371,7 @@ async function saveNotes({ req, via }, id, save) {
   // From the tasting as the answer found it: the host may have marked a glass as faulty since it was read.
   const scored = claimed.wines
     .map((wine) => ({ wine, entry: entryOf(claimed, me, wine) }))
-    .filter(({ entry }) => entry && (entry.score !== null || entry.note || hasRank(entry)));
+    .filter(({ entry }) => entry && (entry.score !== null || entry.note || hasRank(entry) || !isEmptyGrid(entry.grid)));
   const journalEntries = [];
   let bottlesRated = 0;
   try {
@@ -368,6 +381,7 @@ async function saveNotes({ req, via }, id, save) {
       wineName: wineLine(wine.label),
       vintage: wine.label?.vintage || '',
       notes: [wine.faulty ? '' : scoreText(entry) || rankText(claimed, me, wine, entry), entry.note].filter(Boolean).join(' — '),
+      grid: wine.faulty ? null : entry.grid ?? null,
     }));
     const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     const parts = Math.ceil(pairings.length / MAX_PAIRINGS);

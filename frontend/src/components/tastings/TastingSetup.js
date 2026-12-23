@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
 import FlightEditor from './FlightEditor';
+import GridSetup from './GridSetup';
 import PaperPanel from './PaperPanel';
 import PeoplePanel from './PeoplePanel';
 import PriceSetting, { CurrencyField } from './PriceSetting';
@@ -184,8 +185,8 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.fu
  *
  * How it runs is one form, in the order a host decides it: how the wines are
  * judged, what the tasters know, who brings (and bags) the bottles, what is
- * guessed, whether the prices are told, and how the reveal goes. A choice that
- * another one rules out is not shown.
+ * guessed, what the tasters assess (GridSetup), whether the prices are told, and
+ * how the reveal goes. A choice that another one rules out is not shown.
  *
  * Who has no phone is added here too, by name, so their sheets are printed and
  * on the table before the start. `paper` is what is typed in off those sheets
@@ -306,6 +307,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
           </fieldset>
         )}
         <GuessSetup tasting={tasting} act={act} save={save} currency={user?.preferences?.currency} />
+        <GridSetup tasting={tasting} save={save} />
         <PriceSetting tasting={tasting} act={act} />
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}

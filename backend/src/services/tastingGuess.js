@@ -32,6 +32,7 @@ const { normalizeString, normalizeAppellation, normalizeAppellationKey, normaliz
 const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
+const { levelsPlaced } = require('./tastingGrid');
 
 const fail = (message) => ({ error: message });
 const text = (raw, what) => {
@@ -146,15 +147,17 @@ function isEmptyGuess(guess) {
 }
 
 /**
- * Is a taster done with a glass? Once they scored it or guessed at it. Where
- * the wines are ranked (`ranked`) only once it has its place: an order counts
- * when it is whole, so somebody who only guessed still has theirs to give, and
- * a reveal that did not wait for them would lose it.
+ * Is a taster done with a glass? Once they scored it, guessed at it, or placed
+ * it on every level of the grid that is asked for (`levels`): the first tap of
+ * seven is no answer yet. Where the wines are ranked (`ranked`) only once it
+ * has its place: an order counts when it is whole, so somebody who only guessed
+ * or filled in the grid still has theirs to give, and a reveal that did not
+ * wait for them would lose it.
  */
-function isDone(entry, { ranked = false } = {}) {
+function isDone(entry, { ranked = false, levels = [] } = {}) {
   const given = (value) => value !== null && value !== undefined;
   if (!entry) return false;
-  return given(entry.rank) || (!ranked && (given(entry.score) || !isEmptyGuess(entry.guess)));
+  return given(entry.rank) || (!ranked && (given(entry.score) || !isEmptyGuess(entry.guess) || levelsPlaced(entry.grid, levels)));
 }
 
 /**

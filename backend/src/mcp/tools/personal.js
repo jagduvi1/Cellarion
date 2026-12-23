@@ -14,6 +14,7 @@ const { registerTool } = require('../registry');
 const { ok, fail, objectId, pageParams } = require('../toolUtil');
 const { findVisibleWine } = require('../../services/wineVisibility');
 const { isValidId } = require('../../utils/validation');
+const { gridFilled } = require('../../services/tastingGrid');
 const {
   parseNewItemFields, addWishlistItem, updateWishlistItem, removeWishlistItem,
   PRIORITIES, NOTES_MAX, VINTAGE_MAX,
@@ -226,6 +227,7 @@ registerTool({
   title: 'List tasting-journal entries',
   description:
     'The user\'s tasting journal: dated entries with occasion, mood, dishes and the wines poured. Newest first. ' +
+    'A wine saved from a tasting with a grid has grid, the user\'s own assessment: appearance and nose in their words, the levels as steps from 1 to 5. ' +
     'Call for "when did I last taste…", dinner recaps, or context before recommending a repeat pairing.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -266,6 +268,7 @@ registerTool({
           wine: wineDoc?.name || p.wineName || null,
           vintage: p.bottle?.vintage || p.vintage || null,
           notes: p.notes || null,
+          ...(p.grid ? { grid: gridFilled(p.grid) } : {}),
         };
       }),
     }));

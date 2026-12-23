@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { isRanked, lineupLine, rankedAtRevealText } from '../../config/tastings';
+import { gridFieldsOf, isRanked, lineupLine, rankedAtRevealText } from '../../config/tastings';
+import { GridFields } from './GridSetup';
 import YourBottle from './YourBottle';
 
 /** What a mode means for someone tasting, in one sentence. */
@@ -53,6 +54,12 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
             ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
+        {gridFieldsOf(tasting).length > 0 && (
+          <div className="tasting-grid-asked">
+            <span>{t('tastings.grid.title', 'Tasting grid')}</span>
+            <GridFields tasting={tasting} />
+          </div>
+        )}
         {invited && tasting.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
         {tasting.flight && tasting.flight.length > 0 ? (
           <>
