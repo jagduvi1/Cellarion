@@ -1,5 +1,5 @@
-// renderImage's `frames`, with the real sharp: what a curator checking a label
-// close-up sees drawn on the photo.
+// renderImage with the real sharp: the `frames` a curator sees drawn on a photo,
+// and what a removed background looks like.
 jest.mock('./imageProcessor', () => ({ safeUploadPath: jest.fn((p) => p) }));
 
 const sharp = require('sharp');
@@ -10,6 +10,12 @@ const pixel = async (jpeg, x, y) => {
   const i = (y * info.width + x) * info.channels;
   return { rgb: [...data.subarray(i, i + 3)], info };
 };
+
+test('a removed background is white, with or without frames', async () => {
+  const png = await sharp({ create: { width: 40, height: 80, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+  const out = await renderImage(`data:image/png;base64,${png.toString('base64')}`);
+  expect(Math.min(...(await pixel(out.data, 20, 40)).rgb)).toBeGreaterThan(250);
+});
 
 test('draws the frames where the boxes say, over white, at the size the photo ends up with', async () => {
   // A see-through 400 × 800 picture, shown at 200 × 400.

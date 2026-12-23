@@ -367,8 +367,8 @@ registerTool({
     'wine\'s picture included, whoever took it: there the change shows for EVERYONE at once (for_everyone:true in the ' +
     'answer) and a curator looks at it afterwards, so only move a crop that is wrong, onto the front label with the ' +
     'producer and the wine name whole. At most 100 published photos a day (budget_exhausted). A sommelier or admin ' +
-    'may also fix a photo in list_image_queue; a report is then answered with review_image, and a crop on its ' +
-    'label_crop queue is decided with check_photo_label. Reversible: set it again.',
+    'may also fix a photo in list_image_queue, where review_image takes the crop as label_box and check_photo_label ' +
+    'decides the label_crop queue. Reversible: set it again.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {

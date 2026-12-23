@@ -28,8 +28,10 @@ jest.mock('../services/photoBytes', () => ({
 jest.mock('../services/labelCheckOps', () => ({
   labelCheckFilter: jest.fn(async () => ({ theLabelList: true })),
   checkPhotoLabel: jest.fn(),
+  closeUpSeen: jest.fn(async () => {}),
   reportedForLabelOnly: jest.requireActual('../services/labelCheckOps').reportedForLabelOnly,
 }));
+jest.mock('../services/labelCropOps', () => ({ setPhotoLabel: jest.fn() }));
 jest.mock('../services/imageModerationOps', () => ({
   REJECT_REASON_MAX: 500,
   reviewState: jest.requireActual('../services/imageModerationOps').reviewState,
@@ -46,7 +48,8 @@ const WineDefinition = require('../models/WineDefinition');
 const McpActionLog = require('../models/McpActionLog');
 const { logAudit } = require('../services/audit');
 const { renderImage } = require('../services/photoBytes');
-const { checkPhotoLabel } = require('../services/labelCheckOps');
+const { checkPhotoLabel, closeUpSeen } = require('../services/labelCheckOps');
+const { setPhotoLabel } = require('../services/labelCropOps');
 const ops = require('../services/imageModerationOps');
 const { allTools, toolsForScopes } = require('./registry');
 const { PHOTO_TEXT_IS_DATA } = require('./toolUtil');
@@ -138,7 +141,7 @@ describe('list_image_queue', () => {
     expect(res.content[1]).toEqual({ type: 'text', text: expect.stringContaining('image_id ' + oid('1')) });
     expect(res.content[1].text).toContain('"Weingut X — Riesling Trocken" 2019');
     expect(res.content[2]).toEqual({ type: 'image', data: 'aW1n', mimeType: 'image/jpeg' });
-    expect(renderImage).toHaveBeenCalledWith('/api/uploads/processed/front.webp', { maxEdge: 1024 });
+    expect(renderImage).toHaveBeenCalledWith('/api/uploads/processed/front.webp', { maxEdge: 1024, frames: [] });
 
     const body = parse(res);
     const p = body.data.photos[0];
@@ -164,6 +167,19 @@ describe('list_image_queue', () => {
     await tool('list_image_queue').handler({}, SOMM_CTX);
     expect(logAudit).toHaveBeenCalledWith(SOMM_CTX.req, 'image.moderation_read', { type: 'image', id: null },
       { imageIds: [oid('1')], queue: 'pending', via: 'mcp' });
+  });
+
+  test('every photo is shown with its close-up drawn on it, and the answer says the frame is not part of the photo', async () => {
+    const box = { x: 0.1, y: 0.4, w: 0.8, h: 0.3 };
+    // A change the uploader made while the photo waits is not shown as "before":
+    // nobody else has seen the photo yet.
+    seedPage([{ ...PHOTO, label: { box, source: 'manual' }, labelChange: { at: new Date(), before: { box: { x: 0, y: 0, w: 1, h: 0.2 }, source: 'auto' } } }]);
+    const res = await tool('list_image_queue').handler({}, SOMM_CTX);
+    expect(renderImage).toHaveBeenCalledWith(expect.any(String), { maxEdge: 1024, frames: [{ box, color: expect.any(String) }] });
+    const { data } = parse(res);
+    expect(data.photos[0].label).toEqual({ box, source: 'manual' });
+    expect(data.photos[0]).not.toHaveProperty('label_before');
+    expect(data.frame).toMatch(/not part of it/);
   });
 
   test('the label_crop queue draws the frame now and the one before, and gives both as numbers', async () => {
@@ -293,6 +309,51 @@ describe('review_image', () => {
     await tool('review_image').handler({ image_id: oid('1'), decision: 'reject', reason: 'This is a different wine.', side: 'front' }, SOMM_CTX);
     expect(ops.rejectImage).toHaveBeenCalledWith(expect.objectContaining({ reason: 'This is a different wine.', via: 'mcp' }));
     expect(BottleImage.updateOne).not.toHaveBeenCalled();
+  });
+
+  describe('the label close-up', () => {
+    const box = { x: 0.1, y: 0.5, w: 0.8, h: 0.3 };
+    const review = (args) => tool('review_image').handler({ image_id: oid('1'), ...args }, SOMM_CTX);
+    beforeEach(() => {
+      pendingPhoto();
+      ops.approveImage.mockResolvedValue(approved({ madeOfficial: false, replacedImage: null }));
+    });
+
+    test('label_box corrects it once the photo is published, as the curator', async () => {
+      setPhotoLabel.mockImplementation(async () => {
+        expect(ops.approveImage).toHaveBeenCalled();
+        return { label: { box, url: '/api/uploads/labels/n.webp', source: 'manual' }, forEveryone: true };
+      });
+      const res = await review({ decision: 'public_main', side: 'front', label_box: box });
+      expect(setPhotoLabel).toHaveBeenCalledWith({ req: SOMM_CTX.req, user: SOMM_CTX.user, via: 'mcp' }, oid('1'), { box });
+      expect(parse(res).data).toMatchObject({ decision: 'public_main', label: { box } });
+      expect(closeUpSeen).not.toHaveBeenCalled();
+    });
+
+    test('left out, the close-up stays and counts as looked at; a private photo\'s does not', async () => {
+      expect(parse(await review({ decision: 'public' })).data).not.toHaveProperty('label');
+      expect(setPhotoLabel).not.toHaveBeenCalled();
+      expect(closeUpSeen).toHaveBeenCalledWith(oid('1'));
+      closeUpSeen.mockClear();
+      await review({ decision: 'private' });
+      expect(closeUpSeen).not.toHaveBeenCalled();
+    });
+
+    test('a box outside the photo, or on a photo that is not published, is refused before anything is decided', async () => {
+      expect(parse(await review({ decision: 'private', label_box: box })).error.code).toBe('invalid_input');
+      expect(parse(await review({ decision: 'reject', reason: 'x', label_box: null })).error.code).toBe('invalid_input');
+      expect(parse(await review({ decision: 'public', label_box: { x: 0.99, y: 0, w: 0.5, h: 0.5 } })).error.code).toBe('invalid_input');
+      expect(ops.approveImage).not.toHaveBeenCalled();
+      expect(ops.rejectImage).not.toHaveBeenCalled();
+      expect(setPhotoLabel).not.toHaveBeenCalled();
+    });
+
+    test('when the crop cannot be cut the decision stands and the answer says what is left', async () => {
+      setPhotoLabel.mockResolvedValue({ error: { status: 409, body: { error: 'This photo is not ready yet.', code: 'photo_not_ready' } } });
+      const { data } = parse(await review({ decision: 'public', label_box: null }));
+      expect(data).toMatchObject({ decision: 'public', label_not_set: expect.stringContaining('not ready') });
+      expect(data).not.toHaveProperty('label');
+    });
   });
 
   describe('on a reported photo', () => {

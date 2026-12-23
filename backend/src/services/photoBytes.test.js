@@ -12,6 +12,7 @@ jest.mock('sharp', () => {
   const api = {
     rotate: jest.fn(() => api),
     resize: jest.fn(() => api),
+    flatten: jest.fn(() => api),
     jpeg: jest.fn(() => api),
     toBuffer: jest.fn(async () => Buffer.from('downscaled-jpeg-bytes')),
   };
@@ -49,6 +50,7 @@ describe('renderImage', () => {
     expect(sharp).toHaveBeenCalledWith(Buffer.from('original-bytes'));
     expect(sharp.__api.rotate).toHaveBeenCalled();
     expect(sharp.__api.resize).toHaveBeenCalledWith({ width: IMAGE_MAX_EDGE, height: IMAGE_MAX_EDGE, fit: 'inside', withoutEnlargement: true });
+    expect(sharp.__api.flatten).toHaveBeenCalledWith({ background: '#ffffff' });
     expect(sharp.__api.jpeg).toHaveBeenCalledWith({ quality: IMAGE_QUALITY });
     expect(out).toEqual({
       data: Buffer.from('downscaled-jpeg-bytes').toString('base64'),
