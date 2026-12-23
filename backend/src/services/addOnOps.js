@@ -253,6 +253,12 @@ async function registerAddOn({ req }, userId, body = {}) {
   if (body.acceptRules !== true) return coded(400, errorBody('addon_rules_required'));
   const refused = await refusePassword(req, userId, body.password);
   if (refused) return refused;
+  // The erasure of an account looks for its add-ons once
+  // (services/userData/credentialsAndUsage); one registered while it runs would
+  // stay behind with nobody to remove it. Editing and removing stay open.
+  if (!(await User.exists({ _id: userId, deletionScheduledFor: null }))) {
+    return err(403, 'Your account is scheduled for deletion. Cancel the deletion first, then register the add-on.');
+  }
   if (await AddOn.countDocuments({ owner: userId }) >= MAX_PER_OWNER) return limitReached();
 
   const { rights, redirectUris, ...own } = read.values;
@@ -271,6 +277,7 @@ async function registerAddOn({ req }, userId, body = {}) {
 
   const made = body.runsOn === 'server' ? newSecret() : null;
   let client;
+  let onePastTheCap;
   try {
     client = await OAuthClient.create({
       ...clientOf(addOn),
@@ -280,17 +287,18 @@ async function registerAddOn({ req }, userId, body = {}) {
       tokenEndpointAuthMethod: AUTH_METHODS[body.runsOn],
       clientSecretHash: made ? made.hash : null,
     });
+    // Requests sent at once all counted before any was saved (the password
+    // check is slow), so count again now that this one is. Two that race
+    // exactly may both go; none is ever kept past the cap.
+    onePastTheCap = await AddOn.countDocuments({ owner: userId }) > MAX_PER_OWNER;
   } catch (error) {
-    // The name would stay taken by an add-on that never worked.
-    await AddOn.deleteOne({ _id: addOn._id })
-      .catch((cleanupError) => logger.warn({ err: cleanupError, addOnId: addOn._id }, 'Could not remove an add-on whose client was not saved'));
+    // The builder is told that it failed and never sees the secret, so nothing
+    // may stay: the name would be taken by an add-on they do not know they have.
+    await endAddOn(addOn)
+      .catch((cleanupError) => logger.warn({ err: cleanupError, addOnId: addOn._id }, 'Could not remove an add-on whose registration failed'));
     throw error;
   }
-
-  // Requests sent at once all counted before any was saved (the password check
-  // is slow), so count again now that this one is. Two that race exactly may
-  // both go; none is ever kept past the cap.
-  if (await AddOn.countDocuments({ owner: userId }) > MAX_PER_OWNER) {
+  if (onePastTheCap) {
     await endAddOn(addOn);
     return limitReached();
   }
@@ -336,6 +344,14 @@ async function updateAddOn({ req }, userId, id, body = {}) {
     { new: true },
   ).select(CLIENT_FIELDS).lean();
   if (!saved) return incomplete();
+
+  // Both rows are written: logged now, so that a step below that fails cannot
+  // leave the change without its audit row.
+  const before = addOnView(addOn, client);
+  const view = addOnView(claimed.addOn, saved);
+  const changed = FIELDS.filter((field) => JSON.stringify(before[field]) !== JSON.stringify(view[field]));
+  logAudit(req, 'addon.updated', { type: 'addOn', id: addOn._id }, { fields: changed });
+
   await settleName(addOn, claimed.addOn.name);
 
   // Every request is judged by the client row as well (middleware/apiTokenAuth),
@@ -344,11 +360,6 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   if (rights) {
     await ApiToken.updateMany(liveKeysOf(addOn), { $pull: { scopes: { $nin: [ADDON_BASE_SCOPE, ...saved.scopes] } } });
   }
-
-  const before = addOnView(addOn, client);
-  const view = addOnView(claimed.addOn, saved);
-  const changed = FIELDS.filter((field) => JSON.stringify(before[field]) !== JSON.stringify(view[field]));
-  logAudit(req, 'addon.updated', { type: 'addOn', id: addOn._id }, { fields: changed });
   return { addOn: view };
 }
 
@@ -391,8 +402,8 @@ async function removeAddOn({ req }, userId, id, body = {}) {
 
 /**
  * Take an add-on away with everything that works through it. Called by
- * removeAddOn, by a registration past the cap, and by the erasure of its
- * owner's account (services/userData/credentialsAndUsage), which is why it
+ * removeAddOn, by a registration that failed or went past the cap, and by the
+ * erasure of its owner's account (services/userData/credentialsAndUsage), which is why it
  * writes no audit row and does not ask whether the feature is open. Returns how
  * many live keys it ended.
  *

@@ -310,9 +310,11 @@
   color: var(--color-text-secondary, #777);
 }
 
-/* An id without a space (an add-on's is 54 characters) breaks instead of
-   running out of the row on a phone. */
-.api-token-meta code {
+/* Text without a space (an add-on's id is 54 characters) breaks instead of
+   running out of the row. Only here, where the buttons go under the text on a
+   phone: in the other rows the text is a sliver beside them, and a short key
+   would break into one letter a line. */
+.api-token-row--three .api-token-info {
   overflow-wrap: anywhere;
 }
 

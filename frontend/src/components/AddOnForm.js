@@ -109,8 +109,9 @@ export default function AddOnForm({ values, onChange, registering = false, rules
       })}
       {field('website', { type: 'url', maxLength: 300, placeholder: 'https://' })}
       {field('privacyUrl', { type: 'url', maxLength: 300, placeholder: 'https://' })}
-      {/* Not the last field before the password, and no autocomplete: a password
-          manager would fill in the account's own address, which nobody chose to give. */}
+      {/* Never the account's own address unless the builder types it. What keeps a
+          browser from filling it in is the user name field in AddOnDialog
+          (BuildAddOnSection). */}
       {field('contactEmail', { type: 'email', maxLength: 254, autoComplete: 'off' })}
       {field('cost', {
         type: 'text', maxLength: 120,

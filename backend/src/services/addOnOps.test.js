@@ -131,6 +131,7 @@ beforeEach(() => {
   replaceModel(ApiToken, 'ApiToken');
   account = { _id: OWNER, password: 'bcrypt', comparePassword: jest.fn(async (p) => p === PASSWORD) };
   jest.spyOn(User, 'findById').mockImplementation(async () => account);
+  jest.spyOn(User, 'exists').mockImplementation(async ({ _id, ...filter }) => (matches(account, filter) ? { _id } : null));
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -434,6 +435,37 @@ describe('registering', () => {
     );
   });
 
+  // The secret is gone with the answer, so an add-on that stayed would only
+  // hold its own name against the next try.
+  test('when the second count fails nothing stays either, and the same form works again', async () => {
+    const count = AddOn.countDocuments.getMockImplementation();
+    AddOn.countDocuments.mockImplementationOnce(count).mockRejectedValueOnce(new Error('no database'));
+    await expect(register()).rejects.toThrow('no database');
+    expect([db.AddOn, db.OAuthClient]).toEqual([[], []]);
+    expect(await register()).toHaveProperty('addOn');
+  });
+
+  test('an account that is scheduled for deletion registers nothing, and can still remove what it has', async () => {
+    const addOn = await anAddOn();
+    account.deletionScheduledFor = new Date();
+    expect(await register({ name: 'Cellar Radio' })).toEqual({ error: { status: 403, message: expect.stringMatching(/scheduled for deletion/) } });
+    expect(db.AddOn).toHaveLength(1);
+    expect(await remove(addOn.id)).toEqual({ message: 'Add-on removed' });
+  });
+
+  // One more add-on is saved between the two counts of this registration.
+  test('a registration that finds itself past the cap at its second count goes again', async () => {
+    for (const n of ['One', 'Two', 'Three', 'Four']) await register({ name: `Cellar ${n}` });
+    const create = OAuthClient.create.getMockImplementation();
+    OAuthClient.create.mockImplementationOnce(async (doc) => {
+      db.AddOn.push({ _id: new mongoose.Types.ObjectId(), owner: OWNER, name: 'Cellar Five', nameKey: nameKey('Cellar Five'), clientId: 'addon_five' });
+      return create(doc);
+    });
+    expect(await register({ name: 'Cellar Six' })).toEqual(refusal(400, 'addon_limit', { max: 5 }));
+    expect(db.AddOn.map((a) => a.name)).not.toContain('Cellar Six');
+    expect(db.OAuthClient).toHaveLength(4);
+  });
+
   test('a sixth add-on is refused and writes nothing', async () => {
     for (const n of ['One', 'Two', 'Three', 'Four', 'Five']) await register({ name: `Cellar ${n}` });
     steps.length = 0;
@@ -589,6 +621,29 @@ describe('changing', () => {
     });
     await update(addOn.id, { name: 'Cellar Radio' });
     expect([rowOf(addOn).name, clientRowOf(addOn).clientName]).toEqual(['Cellar Compass', 'Cellar Compass']);
+  });
+
+  // This rename reads the name an older one left, and a third one writes both
+  // rows before the repair does.
+  test('a late repair of the name does not undo a newer rename', async () => {
+    const addOn = await anAddOn();
+    const repair = OAuthClient.updateOne.getMockImplementation();
+    const write = OAuthClient.findOneAndUpdate.getMockImplementation();
+    OAuthClient.findOneAndUpdate.mockImplementationOnce((...args) => { rowOf(addOn).name = 'Cellar Compass'; return write(...args); });
+    OAuthClient.updateOne.mockImplementationOnce(async (...args) => {
+      rowOf(addOn).name = 'Cellar Atlas';
+      clientRowOf(addOn).clientName = 'Cellar Atlas';
+      return repair(...args);
+    });
+    await update(addOn.id, { name: 'Cellar Radio' });
+    expect(clientRowOf(addOn).clientName).toBe('Cellar Atlas');
+  });
+
+  test('a change is in the audit log also when the keys could not be reached', async () => {
+    const addOn = await anAddOn();
+    failing['ApiToken.updateMany'] = new Error('no database');
+    await expect(update(addOn.id, { name: 'Cellar Radio', rights: [] })).rejects.toThrow('no database');
+    expect(auditRows('addon.updated').map((call) => call[3])).toEqual([{ fields: ['name', 'rights'] }]);
   });
 
   test('a key never loses identity, also when every other right goes', async () => {

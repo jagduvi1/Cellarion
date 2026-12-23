@@ -20,6 +20,11 @@ describe('nameKey: two names that look the same share a key', () => {
     ['Cellar Planner', 'Ce|lar P!anner'],
     ['Vino Pro', 'V1n0 Pr0'],
     ['Lille', '\u013aille'],
+    ['Cellar Planner', '\u1d04\u1d07\u029f\u029f\u1d00\u0280 \u1d18\u029f\u1d00\u0274\u0274\u1d07\u0280'],
+    ['Cellar Planner', 'Cell\u0251r Planner'],
+    ['Smorgas', 'Sm\u00f8rg\u00e5s'],
+    ['O\u2019Brien', 'O\u02bcBrien'],
+    ['\u041c\u043e\u0438 \u0432\u0438\u043d\u0430', '\u041c\u043e\u0439 \u0432\u0438\u043d\u0430'],
     ['Wine Buddy', '\uff37\uff49\uff4e\uff45 \uff22\uff55\uff44\uff44\uff59'],
   ])('%s = %s', (one, other) => {
     expect(nameKey(other)).toBe(nameKey(one));
@@ -30,6 +35,11 @@ describe('nameKey: two names that look the same share a key', () => {
     ['Вино', 'Погреб'],
     ['ワイン', '葡萄酒'],
     ['Κρασί', 'Κελάρι'],
+    // Marks that are part of the word: another sound, or a vowel.
+    ['ワイングラス', 'ワインクラス'],
+    ['वीना', 'वाना'],
+    ['वाना', 'वन'],
+    ['ไวน์', 'ไวนา'],
   ])('%s and %s stay apart', (one, other) => {
     expect(nameKey(one)).not.toBe(nameKey(other));
   });
@@ -45,6 +55,11 @@ describe('nameProblem', () => {
   test.each([
     'Cellarion', 'My Cellarion Sync', 'CELLARION', 'cell-ar.ion', 'C e l l a r i o n', 'Cellari0n',
     'CeIIarion', 'Ce11arion', 'Ce|larion', 'Ce!!arion', 'Cellar\u0131on', 'Ce\u0142larion', 'Ce\u01c0\u01c0arion',
+    'CELLARI\u00d8N', 'Cell\u0251rion', 'Ce\u2223\u2223arion', 'Ce\u01c1arion', 'Ce\u019a\u026barion', 'Cell\u02bcarion', 'Cella\u0902rion',
+    '\u1d04\u1d07\u029f\u029f\u1d00\u0280\u026a\u1d0f\u0274',
+    '\u{1f172}\u{1f174}\u{1f17b}\u{1f17b}\u{1f170}\u{1f181}\u{1f178}\u{1f17e}\u{1f17d} AB',
+    '\u{1f152}\u{1f154}\u{1f15b}\u{1f15b}\u{1f150}\u{1f161}\u{1f158}\u{1f15e}\u{1f15d}',
+    '\u{1f1e8}\u{1f1ea}\u{1f1f1}\u{1f1f1}\u{1f1e6}\u{1f1f7}\u{1f1ee}\u{1f1f4}\u{1f1f3}',
     'Cellar\u00edon', 'Ce\u013alarion', 'Céllarïon', '\uff23\uff45\uff4c\uff4c\uff41\uff52\uff49\uff4f\uff4e',
   ])('reads as Cellarion: %s', (name) => {
     expect(nameProblem(name)).toBe('reserved');
@@ -52,6 +67,7 @@ describe('nameProblem', () => {
 
   test.each([
     'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί', 'Wine & Co. (Oslo)', 'O’Brien',
+    'Smørrebrød', 'Łódź Wines', 'Rượu vang', 'माँ', 'ไวน์ Wine', 'Wine יין', 'نبيذ Wine', 'वाइन Wine', 'ワインApp', '와인 App', 'Hawaiʻi Wines',
   ])('is a fine name: %s', (name) => {
     expect(nameProblem(name)).toBeNull();
   });
@@ -63,6 +79,10 @@ describe('nameProblem', () => {
     ['Latin with Cherokee', '\u13dfellar Planner'],
     ['Latin with Armenian', 'Cellar Pla\u0578ner'],
     ['Latin with Lisu', '\ua4daellar Planner'],
+    ['nothing but Lisu, which is drawn as Latin capitals', '\ua4da\ua4f0\ua4e1\ua4e1\ua4ee\ua4e3'],
+    ['nothing but Cherokee, for the same reason', '\u13df\u13ac\u13de\u13de'],
+    ['a letter of any other alphabet inside a Latin word', 'Cellari\u0b20n'],
+    ['an Arabic digit inside a Latin word', 'Cellari\u0665n'],
     // Styled letters are Latin as well, once they are read as what they show.
     ['styled Latin with Cyrillic', '\u{1d402}\u0435'],
     ['a zero-width space', 'Cel\u200blar'],
@@ -92,7 +112,7 @@ describe('hasHiddenCharacters', () => {
 
   test.each([['a line feed', '\n'], ['a carriage return', '\r'], ['a tab', '\t'], ['a next line', '\u0085'], ['a line separator', '\u2028'],
     ['a paragraph separator', '\u2029'], ['a direction mark', '\u200f'], ['a direction override', '\u202e'], ['a joiner', '\u2060'],
-    ['a byte order mark', '\ufeff'], ['a filler', '\u3164']])('finds %s', (_label, character) => {
+    ['a byte order mark', '\ufeff'], ['a filler', '\u3164'], ['an empty braille cell', '\u2800']])('finds %s', (_label, character) => {
     expect(hasHiddenCharacters(`Adds${character}notes`)).toBe(true);
   });
 });

@@ -65,7 +65,7 @@ const ERROR_CODES = {
   addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion".',
   addon_name_characters: 'The name of the add-on, or of who runs it, has hidden characters or mixes alphabets that look alike.',
   addon_name_taken: 'Another add-on already has this name, or one that looks the same.',
-  addon_field_invalid: 'A field is empty, too long or has hidden characters: {{field}}',
+  addon_field_invalid: 'A field is empty, too short, too long, or has a hidden character (some emoji have one): {{field}}',
   addon_https_required: 'The website and the privacy policy must be addresses that start with https://',
   addon_email_invalid: 'Enter a valid contact email address.',
   addon_return_addresses_invalid: 'Give 1 to {{max}} return addresses that start with https:// (http:// only for localhost), without # or a user name.',

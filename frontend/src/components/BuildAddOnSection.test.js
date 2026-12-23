@@ -139,10 +139,17 @@ describe('the list', () => {
     expect(screen.getByText('An account can have 2 add-ons. Remove one to add another.')).toBeInTheDocument();
   });
 
-  test('a list that cannot be read says so, and does not claim there are no add-ons', async () => {
-    renderWith({ 'GET /api/add-ons': () => answer(503, { error: 'Starting up' }) });
+  test('a list that cannot be read says so, does not claim there are no add-ons, and can be read again', async () => {
+    let list = answer(503, { error: 'Starting up' });
+    renderWith({ 'GET /api/add-ons': () => list });
     expect(await screen.findByText('Cellarion could not answer just now. Try again in a moment.')).toBeInTheDocument();
     expect(screen.queryByText('You have no add-ons yet.')).toBeNull();
+
+    list = listOf(addOn());
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await row('Label printer');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Register add-on' })).toBeEnabled();
   });
 
   test('an answer that arrives after a newer one is dropped', async () => {
@@ -255,6 +262,45 @@ describe('registering', () => {
     expect(dialog).toHaveTextContent('Version 2026-12');
     expect(within(dialog).getByLabelText('Contact email')).toHaveValue('');
     expect(within(dialog).getByLabelText('Contact email')).toHaveAttribute('autocomplete', 'off');
+    // A browser fills the account's address into the text field before the
+    // password, unless one there is marked as the user name.
+    const userName = within(dialog).getByLabelText(PASSWORD).closest('.form-group').previousElementSibling;
+    expect(userName).toHaveAttribute('autocomplete', 'username');
+    expect(userName).toHaveValue('anna@account.example');
+    expect(userName).not.toBeVisible();
+  });
+
+  // Closed or sent twice while it waits, the secret would be lost.
+  test('while the server works the dialog cannot be closed or sent again, and then shows the secret with the focus on it', async () => {
+    let release;
+    const { apiFetch, dialog } = await openRegister({ 'POST /api/add-ons': () => new Promise((resolve) => { release = resolve; }) });
+    fillForm(dialog);
+    fireEvent.click(button(dialog, 'Register add-on'));
+
+    expect(await within(dialog).findByRole('button', { name: 'Registering…' })).toBeDisabled();
+    expect(button(dialog, 'Cancel')).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).toBeNull();
+    fireEvent.click(button(dialog, 'Registering…'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBe(dialog);
+
+    await act(async () => { release(answer(201, { addOn: addOn(), clientSecret: SECRET })); });
+    const secret = within(dialog).getByText(SECRET);
+    expect(document.activeElement).toContainElement(secret);
+    expect(dialog).toContainElement(document.activeElement);
+    expect(calls(apiFetch, 'POST /api/add-ons')).toHaveLength(1);
+  });
+
+  test('when the answer is lost the list is read again, because the add-on may be registered', async () => {
+    let listed = [];
+    const { dialog } = await openRegister({
+      'GET /api/add-ons': () => listOf(...listed),
+      'POST /api/add-ons': () => { listed = [addOn()]; throw new TypeError('Failed to fetch'); },
+    });
+    fillForm(dialog);
+    fireEvent.click(button(dialog, 'Register add-on'));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Cellarion could not be reached.');
+    expect(await row('Label printer')).toHaveTextContent(CLIENT_ID);
   });
 
   test('a name that is taken is said in the dialog, and the list is read again', async () => {
@@ -270,11 +316,11 @@ describe('registering', () => {
 
   test('a refused field is named by its label on the form', async () => {
     const { dialog } = await openRegister({
-      'POST /api/add-ons': () => answer(400, { error: 'A field is empty, too long or has hidden characters: purpose', code: 'addon_field_invalid', field: 'purpose' }),
+      'POST /api/add-ons': () => answer(400, { error: 'A field is empty, too short, too long, or has a hidden character (some emoji have one): purpose', code: 'addon_field_invalid', field: 'purpose' }),
     });
     fillForm(dialog);
     fireEvent.click(button(dialog, 'Register add-on'));
-    expect(await within(dialog).findByText('A field is empty, too long or has hidden characters: What it adds')).toBeInTheDocument();
+    expect(await within(dialog).findByText('A field is empty, too short, too long, or has a hidden character (some emoji have one): What it adds')).toBeInTheDocument();
   });
 });
 
@@ -345,6 +391,20 @@ test('removing says who loses the connection, asks for the password, and reads t
   fireEvent.click(button(dialog, 'Remove'));
   expect(await screen.findByText('You have no add-ons yet.')).toBeInTheDocument();
   expect(bodyOf(apiFetch, 'DELETE /api/add-ons/a1')).toEqual({ password: 'pw' });
+});
+
+test('one that was removed in another tab leaves the card as well', async () => {
+  let listed = [addOn()];
+  renderWith({
+    'GET /api/add-ons': () => listOf(...listed),
+    'DELETE /api/add-ons/a1': () => { listed = []; return answer(404, { error: 'Add-on not found', code: 'addon_not_found' }); },
+  });
+  fireEvent.click(button(await row('Label printer'), 'Remove'));
+  const dialog = screen.getByRole('dialog');
+  fill(dialog, PASSWORD, 'pw');
+  fireEvent.click(button(dialog, 'Remove'));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Add-on not found');
+  expect(await screen.findByText('You have no add-ons yet.')).toBeInTheDocument();
 });
 
 describe('a refusal is shown inside the dialog, which stays open', () => {

@@ -188,7 +188,8 @@ function scopesLeft(client, approved) {
 /**
  * ApiToken filter for one kind of consent-screen key: an add-on's for
  * API_AUDIENCE, AI connections for anything else. Called by the connection cap
- * in routes/mcpOAuth.js (/token) and GET /api/chat/usage. `$ne` and not a
+ * in routes/mcpOAuth.js (/token), by GET /api/chat/usage, and by
+ * services/addOnOps for the live keys of one add-on. `$ne` and not a
  * value: an AI connection carries no `audience` at all, so a value would match
  * none of them.
  */

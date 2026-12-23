@@ -5,6 +5,7 @@ import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import { useFeature } from '../utils/featureFlags';
 import { addOnRightText } from '../config/addOnRights';
 import { listAddOns, registerAddOn, updateAddOn, replaceAddOnSecret, removeAddOn } from '../api/addOns';
+import LoadError from './LoadError';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import AddOnForm, { EMPTY_ADD_ON, addOnFieldLabel, formOfAddOn, toAddOnBody } from './AddOnForm';
@@ -67,8 +68,9 @@ function Credential({ label, value }) {
  * and the answer. A refusal is shown here with the dialog still open.
  * `send(password)` makes the request and `onSent` runs once it is done; the
  * dialog then closes, or with `showsKeys` stays to show the id and the secret
- * under `sentText`, which only "Done" closes. The password lives here, so
- * closing forgets it.
+ * under `sentText`, which only "Done" closes. After a failure `onStale` runs:
+ * the server may have done the work, or the list on the card is out of date.
+ * The password lives here, so closing forgets it.
  */
 function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, sentText, send, onSent, onStale, onClose, children }) {
   const { t } = useTranslation();
@@ -78,6 +80,12 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [answer, setAnswer] = useState(null);
+
+  // The button that had the focus is gone when the answer takes the form's
+  // place. Outside the box the keyboard would reach the card behind it, and
+  // another dialog opened there would take the secret away.
+  const answerRef = useRef(null);
+  useEffect(() => { if (answer) answerRef.current?.focus(); }, [answer]);
 
   // A refusal names a field as the API does; the person knows it by its label.
   const named = (data) => (typeof data?.field === 'string' ? { ...data, field: addOnFieldLabel(t, data.field) } : data);
@@ -91,8 +99,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) {
         setError(messageForResponse(res, named(data), undefined, t));
-        // Gone, taken or half-removed: the list on the card is out of date.
-        if (res.status === 404 || res.status === 409) onStale();
+        onStale();
         return;
       }
       setPassword('');
@@ -101,6 +108,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
       else onClose();
     } catch (err) {
       setError(friendlyError(err, t));
+      onStale();
     } finally {
       setBusy(false);
     }
@@ -109,7 +117,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
   let body;
   if (answer) {
     body = (
-      <>
+      <div ref={answerRef} tabIndex={-1}>
         {sentText && <p>{sentText}</p>}
         {answer.clientSecret && (
           <p>{t('settings.addOns.secretOnce', 'Copy the secret now. It is not shown again. Keep it on your server, never in an app or on a web page.')}</p>
@@ -121,7 +129,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
         <div className="modal-actions">
           <button type="button" className="btn btn-primary" onClick={onClose}>{t('common.done', 'Done')}</button>
         </div>
-      </>
+      </div>
     );
   } else if (user?.hasPassword === false) {
     // Nothing here can be sent without a password, and setting one signs the
@@ -138,6 +146,9 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
     body = (
       <form onSubmit={submit}>
         {children}
+        {/* Tells a password manager whose password this is. Without it the browser
+            takes the text field before it for the user name: the contact email. */}
+        <input type="text" autoComplete="username" value={user?.email || ''} readOnly hidden />
         <div className="form-group">
           <label htmlFor={passwordId}>{t('settings.bridge.passwordLabel', 'Confirm with your password')}</label>
           <input
@@ -167,7 +178,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
 
   const closable = !busy && !answer;
   return (
-    <Modal title={title} wide={wide} onClose={closable ? onClose : undefined} showClose={closable}>
+    <Modal title={title} wide={wide} trapFocus onClose={closable ? onClose : undefined} showClose={closable}>
       {body}
     </Modal>
   );
@@ -267,7 +278,7 @@ function AddOnsCard() {
         {t('settings.addOns.hint', 'Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.')}
       </p>
 
-      {listError && <div className="alert alert-error">{listError}</div>}
+      {listError && <LoadError message={listError} onRetry={load} />}
 
       {list?.addOns.length === 0 && (
         <p className="settings-hint">{t('settings.addOns.empty', 'You have no add-ons yet.')}</p>

@@ -156,8 +156,9 @@ rule block it.
 
 1. **PKCE S256 is mandatory** — `plain` is never advertised or accepted;
    verifier checked in constant time against the stored challenge.
-2. **redirect_uri is exact-matched** against the DCR-registered set, validated
-   *before* any redirect (no open-redirect / code leak). https or loopback only.
+2. **redirect_uri is exact-matched** against the addresses on the client's row
+   (from `/register`, or from the add-on's registration), validated *before* any
+   redirect (no open-redirect / code leak). https or loopback only.
 3. **Codes are single-use** (atomic `consumedAt` claim) and 5-minute-lived, and
    bound to one client + redirect_uri + user + scopes + resource.
 4. **Refresh tokens rotate** on every use (OAuth 2.1 §4.3.1) — the old access
