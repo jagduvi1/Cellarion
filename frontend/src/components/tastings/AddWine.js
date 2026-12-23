@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import ConfirmModal from '../ConfirmModal';
 import WinePicker from '../WinePicker';
 import { guessFieldText } from '../../config/tastings';
 
@@ -12,20 +13,32 @@ const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
  * moment it is picked; what was typed waits for the button. A guest has no
  * cellar and no account to search with, so for them it is a text field.
  *
- * `onAdd(wine, { waits, called })` sends { bottleId }, { wineId } or { name }
- * and resolves to the server's answer, or to null when it was not added and
- * what was picked stays in the field. A picked wine `waits` for a change that
- * is on its way: the search stays within reach meanwhile, and what is picked
- * from it must not be dropped. `called` is the wine's name.
+ * `onAdd(wine, { waits })` sends { bottleId }, { wineId } or { name } and
+ * resolves to the server's answer, or to null when it was not added and what
+ * was picked stays in the field. A picked wine `waits` for a change that is on
+ * its way: the search stays within reach meanwhile, and what is picked from it
+ * must not be dropped.
+ *
+ * `stays`: a wine added now gets its letter at once and cannot be taken out
+ * again, so it is asked about first. The question also says what the others can
+ * tell: they see the new glass, and in a semi-blind tasting the line-up grows by
+ * its wine in the same moment.
  */
-export default function AddWine({ onAdd, busy, guest = false }) {
+export default function AddWine({ onAdd, busy, guest = false, stays = false }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState(EMPTY_PICK);
   const [pickerKey, setPickerKey] = useState(0);
   const [notice, setNotice] = useState('');
+  // The wine being asked about: { wine, called }.
+  const [asking, setAsking] = useState(null);
   const typed = pick.bottle || pick.wine ? '' : pick.wineName.trim();
 
-  const add = async (wine, options) => {
+  const empty = () => {
+    setPick(EMPTY_PICK);
+    // WinePicker copies its value into its own state when it mounts: a new key empties it.
+    setPickerKey((k) => k + 1);
+  };
+  const send = async (wine, options) => {
     setNotice('');
     const body = await onAdd(wine, options);
     if (!body) return;
@@ -34,16 +47,18 @@ export default function AddWine({ onAdd, busy, guest = false }) {
         ? t('tastings.flight.alreadyIn', 'That bottle is already in the flight.')
         : t('tastings.flight.notFound', 'That wine could not be added.'));
     }
-    setPick(EMPTY_PICK);
-    // WinePicker copies its value into its own state when it mounts: a new key empties it.
-    setPickerKey((k) => k + 1);
+    empty();
+  };
+  const add = (wine, called, options) => {
+    if (stays) setAsking({ wine, called });
+    else send(wine, options);
   };
   const onPick = (next) => {
     setPick(next);
-    if (next.bottle) add({ bottleId: next.bottle }, { waits: true, called: next.wineName });
-    else if (next.wine) add({ wineId: next.wine }, { waits: true, called: next.wineName });
+    if (next.bottle) add({ bottleId: next.bottle }, next.wineName, { waits: true });
+    else if (next.wine) add({ wineId: next.wine }, next.wineName, { waits: true });
   };
-  const addTyped = () => { if (typed && !busy) add({ name: typed }, { called: typed }); };
+  const addTyped = () => { if (typed && !busy) add({ name: typed }, typed); };
 
   return (
     <>
@@ -69,6 +84,16 @@ export default function AddWine({ onAdd, busy, guest = false }) {
         )}
       </div>
       {notice && <p className="help-text" role="status">{notice}</p>}
+      {asking && (
+        <ConfirmModal
+          title={t('addBottle.title', 'Add Bottle')}
+          message={t('tastings.bring.late', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.' })}
+          confirmLabel={t('addBottle.title', 'Add Bottle')}
+          confirmClass="btn btn-primary btn-small"
+          onConfirm={async () => { await send(asking.wine, { waits: true }); setAsking(null); }}
+          onCancel={() => { setAsking(null); empty(); }}
+        />
+      )}
     </>
   );
 }
@@ -77,4 +102,5 @@ AddWine.propTypes = {
   onAdd: PropTypes.func.isRequired,
   busy: PropTypes.bool,
   guest: PropTypes.bool,
+  stays: PropTypes.bool,
 };

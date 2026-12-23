@@ -25,6 +25,7 @@ const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
+const { guessFieldsFor } = require('./tastingBringers');
 const {
   REFUSE, invalid, asMember, loadFor, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine, pickKeyOf,
 } = require('./tastingShared');
@@ -83,8 +84,12 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     note: before?.note ?? '', guess: before?.guess ?? null,
   };
   if (fields.guess !== undefined) {
-    const asked = (tasting.guessFields || []).map((f) => f.field);
-    if (!asked.length) return invalid('This tasting has no guessing.');
+    const asked = guessFieldsFor(tasting, me).map((f) => f.field);
+    if (!asked.length) {
+      return invalid(tasting.guessFields?.length
+        ? 'Which wine is in a glass is for the others to guess: the host is not shown the line-up.'
+        : 'This tasting has no guessing.');
+    }
     const parsed = parseGuess(fields.guess, await vocabulary(), tasting.wines);
     if (parsed.error) return invalid(parsed.error);
     next.guess = parsed.guess && onlyAsked(parsed.guess, asked);

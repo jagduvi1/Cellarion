@@ -31,7 +31,7 @@ const { vocabulary } = require('./tastingVocabulary');
 const {
   MODES, KEY_HOLDERS, keyHoldersFor, SCALES, REVEAL_STEPS, LIMITS, letterAt,
 } = require('../config/tastings');
-const { isBringerOf, isHostsOwn, knownBottles } = require('./tastingBringers');
+const { isBringerOf, isHostsOwn, knownBottles, withoutBottles } = require('./tastingBringers');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -315,6 +315,21 @@ function dealLetters(wines, mode, from = 0) {
   return letters;
 }
 
+/**
+ * The wines in the flights they are poured in: the ones the host arranged,
+ * except where each taster brings a bottle and nobody holds the key. There the
+ * host knows whose bottle a row is, and a flight with one of them in it would
+ * say whose glass that is. So the places the host gave the others' bottles are
+ * dealt among those bottles: as many in each flight, and nobody knows whose.
+ */
+function dealFlights(tasting, host) {
+  if (tasting.keyHolder !== 'bringers') return tasting.wines;
+  const others = tasting.wines.filter((w) => !isHostsOwn(tasting, w, host));
+  const places = shuffled(others.map((w) => w.flight));
+  const dealt = new Map(others.map((w, i) => [String(w._id), places[i]]));
+  return tasting.wines.map((w) => ({ ...w, flight: dealt.get(String(w._id)) ?? w.flight }));
+}
+
 // ── Lifecycle ───────────────────────────────────────────────────────────────
 
 /**
@@ -368,6 +383,10 @@ const withGuessFields = (fields) => (fields.length
 // The Mongo clause for "each taster brings a bottle, or not, as it was read".
 const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
 
+// How much a mode tells the table of the wines before a reveal: which wine is
+// in which glass, which wines there are, or nothing.
+const TELLS = Object.freeze({ open: 2, semi_blind: 1, blind: 0, double_blind: 0 });
+
 /**
  * Change a tasting's settings. The name, date, place, theme and reveal step
  * can change until it is closed; the mode, the key holder, who brings the
@@ -377,9 +396,13 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * one would judge the guesses anew.
  *
  * Where each taster brings a bottle, what the others brought is not the
- * host's to look at by changing a setting: while a bottle of somebody else's
- * is in the flight, the wines do not become open and the flight does not go
- * back to being the host's. REST PATCH /api/tastings/:id and MCP update_tasting.
+ * host's to tell by changing a setting: while a bottle of somebody else's is in
+ * the flight, the mode does not become one that tells the table more of the
+ * wines than its bringer was told it would (TELLS), and the flight does not go
+ * back to being the host's.
+ *
+ * The first currency a tasting gets is also that of the prices said before it
+ * had one. REST PATCH /api/tastings/:id and MCP update_tasting.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -415,8 +438,8 @@ async function updateTasting({ req, via }, id, body = {}) {
     settings.keyHolder = key.keyHolder;
     Object.assign(guard, { mode: tasting.mode, keyHolder: tasting.keyHolder, bring: bringAsRead(tasting) });
   }
-  const showsTheHost = tasting.bring && (settings.bring === false || (settings.mode === 'open' && tasting.mode !== 'open'));
-  if (showsTheHost) {
+  const tellsMore = tasting.bring && (settings.bring === false || (settings.mode !== undefined && TELLS[settings.mode] > TELLS[tasting.mode]));
+  if (tellsMore) {
     if (tasting.wines.some((w) => !isBringerOf(tasting, w, me))) return REFUSE.bottlesBrought();
     guard.wines = { $not: { $elemMatch: { broughtBy: { $ne: me._id } } } };
   }
@@ -427,16 +450,22 @@ async function updateTasting({ req, via }, id, body = {}) {
     Object.assign(guard, { mode: tasting.mode }, withGuessFields(storedGuessFields));
   }
   if (!Object.keys(settings).length) return invalid('Nothing to change');
+  const firstCurrency = settings.currency && !tasting.currency;
+  if (firstCurrency) guard.currency = null;
 
   const updated = await Tasting.findOneAndUpdate(
     guard,
     {
-      // Every wine there is when the switch is turned is the host's: brought
-      // by them from here on, or by nobody again.
-      $set: { ...settings, ...(bringTurned ? { 'wines.$[].broughtBy': settings.bring ? me._id : null } : {}) },
+      $set: {
+        ...settings,
+        // Every wine there is when the switch is turned is the host's: brought
+        // by them from here on, or by nobody again.
+        ...(bringTurned ? { 'wines.$[].broughtBy': settings.bring ? me._id : null } : {}),
+        ...(firstCurrency ? { 'wines.$[priced].answer.currency': settings.currency } : {}),
+      },
       $inc: { version: 1 },
     },
-    { new: true },
+    { new: true, ...(firstCurrency ? { arrayFilters: [{ 'priced.answer.price': { $ne: null }, 'priced.answer.currency': null }] } : {}) },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
@@ -444,17 +473,26 @@ async function updateTasting({ req, via }, id, body = {}) {
 }
 
 /**
- * Put resolved wine rows at the end of the flight of a tasting that is planned
- * or running, in one guarded write: the stage, the size of the flight (the
- * caps were worked out from it) and whether each taster brings a bottle are as
- * they were read, and so is whatever else `guard` asks. In a running tasting
- * each wine also gets the next letter and bag number that were never dealt.
- * The host's addWines and a taster's own bottle (services/tastingBringOps).
+ * Put `me`'s resolved wine rows at the end of the flight of a tasting that is
+ * planned or running, in one guarded write. The stage, the mode, the key holder
+ * and whether each taster brings a bottle are as they were read, since they
+ * say who is told of these wines. That there is room, and that none of the
+ * bottles is in the flight already, the write counts itself, so others may add
+ * theirs in the same moment; `clauses` are what else has to hold. In a running
+ * tasting each wine also gets the next letter and bag number that were never
+ * dealt. The host's addWines and a taster's own bottle (services/tastingBringOps).
  * → the updated tasting, or null when it moved since it was read.
  */
-async function putInFlight(tasting, rows, guard = {}) {
+async function putInFlight(tasting, me, rows, clauses = []) {
   const wines = rows.map((w) => ({ ...w, _id: new mongoose.Types.ObjectId() }));
-  const filter = { _id: tasting._id, status: tasting.status, wines: { $size: tasting.wines.length }, bring: bringAsRead(tasting), ...guard };
+  const filter = {
+    _id: tasting._id, status: tasting.status, mode: tasting.mode, keyHolder: tasting.keyHolder, bring: bringAsRead(tasting),
+    $and: [
+      { $expr: { $lte: [{ $size: '$wines' }, LIMITS.wines - wines.length] } },
+      withoutBottles(tasting, me, wines.map((w) => w.bottle).filter(Boolean)),
+      ...clauses,
+    ],
+  };
   const update = { $push: { wines: { $each: wines } }, $inc: { version: 1 } };
   if (tasting.status === 'running') {
     const dealt = lettersDealtIn(tasting);
@@ -490,7 +528,7 @@ async function addWines({ req, via }, id, inputs) {
   if (tasting.wines.length + resolved.wines.length > LIMITS.wines) return REFUSE.winesFull();
 
   const wines = tasting.bring ? resolved.wines.map((w) => ({ ...w, broughtBy: me._id })) : resolved.wines;
-  const updated = await putInFlight(tasting, wines);
+  const updated = await putInFlight(tasting, me, wines);
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length }));
   return { tasting: updated, added: wines.length, skipped };
@@ -602,11 +640,16 @@ async function storeWineAnswer(tasting, wine, rawAnswer) {
   if (!fields.length) return invalid('Nothing to change');
   const $set = {};
   for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
-  // A price taken away takes its currency along.
-  if (fields.includes('price')) $set['wines.$[w].answer.currency'] = parsed.answer.price === null ? null : tasting.currency || null;
+  // Still hidden, and still brought by whoever it was when it was read.
+  const filter = { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null, broughtBy: wine.broughtBy ?? null } } };
+  if (fields.includes('price')) {
+    // A price taken away takes its currency along; one that is said is in the
+    // tasting's, the one it has when the price is stored.
+    $set['wines.$[w].answer.currency'] = parsed.answer.price === null ? null : tasting.currency || null;
+    filter.currency = tasting.currency || null;
+  }
   const updated = await Tasting.findOneAndUpdate(
-    // Still hidden, and still brought by whoever it was when it was read.
-    { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null, broughtBy: wine.broughtBy ?? null } } },
+    filter,
     { $set, $inc: { version: 1 } },
     { new: true, arrayFilters: [{ 'w._id': wine._id }] },
   ).lean();
@@ -660,25 +703,27 @@ async function arrangeWines({ req, via }, id, order) {
 
 /**
  * Start the tasting: every wine gets its letter and its bag number (its
- * place in the flight, from 1), and the tasters can score. A double-blind
- * tasting needs its helper first, since the helper is the one who gets the
- * key (or the card), unless each taster brings a bottle and nobody holds it;
- * one that asks for the price needs its currency first, since from here on
- * that is what a price is guessed and judged in.
+ * place in the flight, from 1), and the tasters can score. Where each taster
+ * brings a bottle the flights of the others' bottles are dealt too
+ * (dealFlights). A double-blind tasting needs its helper first, since the
+ * helper is the one who gets the key (or the card), unless each taster brings a
+ * bottle and nobody holds it; one that asks for the price needs its currency
+ * first, since from here on that is what a price is guessed and judged in.
  * REST POST /api/tastings/:id/start and MCP update_tasting.
  */
 async function startTasting({ req, via }, id) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
-  const { tasting } = loaded;
+  const { tasting, me } = loaded;
   if (tasting.status !== 'planned') return REFUSE.notPlanned();
   if (!tasting.wines.length) return REFUSE.noWines();
   if (['helper', 'split'].includes(tasting.keyHolder) && !tasting.tasters.some((t) => t.role === 'helper' && t.state === 'joined')) {
     return REFUSE.helperNeeded();
   }
   if (asksForPrice(tasting.guessFields) && !tasting.currency) return REFUSE.currencyNeeded();
-  const letters = dealLetters(tasting.wines, tasting.mode);
-  const wines = tasting.wines.map((w, i) => ({ ...w, letter: letters.get(String(w._id)), bag: i + 1 }));
+  const inFlights = dealFlights(tasting, me);
+  const letters = dealLetters(inFlights, tasting.mode);
+  const wines = inFlights.map((w, i) => ({ ...w, letter: letters.get(String(w._id)), bag: i + 1 }));
   const updated = await Tasting.findOneAndUpdate(
     // The version read above: the letters were dealt for exactly this flight,
     // this helper and these settings.

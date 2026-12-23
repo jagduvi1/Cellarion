@@ -176,13 +176,32 @@ describe('each taster brings a bottle', () => {
     expect(screen.getAllByText(/^Brought by/).map((line) => line.textContent)).toEqual(['Brought by Ben']);
   });
 
-  test('a host who does not know the others\' wines is not offered an empty line to guess with', async () => {
-    view = hostView({ mode: 'semi_blind', bring: true, keyHolder: 'bringers', guessFields: [{ field: 'wine', points: 10 }] });
-    view.flight = [{ ...view.flight[0], pick: 'pick-a' }, { id: 'w-b', bag: 2, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Ben' }];
+  test('a host who does not know the others\' wines is not asked which wine a glass is, only what else is guessed; a taster is asked it all', async () => {
+    const guessFields = [{ field: 'wine', points: 10 }, { field: 'vintage', points: 10 }];
     session.vocabulary = vi.fn(async () => answer({ countries: [], regions: [], grapes: [] }));
+    view = hostView({ mode: 'semi_blind', bring: true, keyHolder: 'bringers', guessFields });
+    view.flight = [{ ...view.flight[0], pick: 'pick-a' }, { revealed: false, letter: null, wine: null, broughtBy: 'Ben' }];
+    const first = renderRoom();
+    expect(await screen.findByLabelText('Vintage')).toBeTruthy();
+    expect(screen.queryByLabelText('Which wine')).toBeNull();
+    first.unmount();
+    view = { ...view, guessFields: guessFields.slice(0, 1) };
+    const second = renderRoom();
+    await screen.findByText('Wine C');
+    expect(screen.queryByText('Your guess')).toBeNull();
+    second.unmount();
+
+    view = tastingView({ mode: 'semi_blind', bring: true, keyHolder: 'bringers', guessFields, flight: [{ id: 'pick-a', wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' } }] });
     renderRoom();
     const choice = await screen.findByLabelText('Which wine');
-    expect([...choice.options].map((option) => [option.value, option.textContent])).toEqual([['', '–'], ['pick-a', 'Brovia — Barolo Cannubi 2016']]);
+    expect([...choice.options].map((option) => option.value)).toEqual(['', 'pick-a']);
+  });
+
+  test('leaving says what goes with the taster, a bottle they were bringing included', async () => {
+    view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, can: { ...canBring, score: false } });
+    renderRoom();
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave this tasting' }));
+    expect(screen.getByText(/^You are taken out of the tasting, and your scores and notes in it are deleted\. Before the start, a bottle you were bringing/)).toBeTruthy();
   });
 });
 

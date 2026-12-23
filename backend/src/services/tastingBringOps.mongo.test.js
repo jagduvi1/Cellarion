@@ -32,6 +32,7 @@ jest.mock('./restockChecker', () => ({ checkRestockGap: jest.fn(async () => {}) 
 jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.fixtures')
   .notifyThatCanBeAwaited(jest.requireActual('./tastingNotify')));
 
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const audit = require('./audit');
 const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
@@ -92,6 +93,10 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
     return { ...seated, bottle };
   };
   const seatOf = (tasting, name) => tasting.tasters.find((t) => (t.user ? String(t.user) === String(name) : t.guestName === name));
+  /** A member says what the (first) wine they brought is. */
+  const says = async (id, as, answer) => api('PATCH', `/${id}/my-wines/${(await viewOf(id, as)).myWines[0].id}`, as, { answer });
+  /** All the host is sent of a hidden bottle that is not theirs, once the letters are dealt. */
+  const hiddenRow = (broughtBy) => ({ revealed: false, letter: null, wine: null, broughtBy });
 
   describe('the setting', () => {
     test('takes the key from everyone, and gives it back to the mode when it is turned off', async () => {
@@ -167,6 +172,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
 
     test('the reveal names who brought each wine, to everyone', async () => {
       const { id, guestKey } = await bottlesIn();
+      await says(id, ANNA, { price: 4321 });
       await api('POST', `/${id}/start`, HOST);
       await api('POST', `/${id}/reveal`, HOST, { all: true });
       const broughtBy = (view) => Object.fromEntries(view.glasses.map((g) => [g.wine.name, g.broughtBy]));
@@ -174,7 +180,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect(broughtBy(await viewOf(id, HOST))).toEqual(expected);
       expect(broughtBy(await viewOf(id, BEN))).toEqual(expected);
       expect(broughtBy((await guestApi('GET', `/${id}`, guestKey)).body.tasting)).toEqual(expected);
-      // What Anna paid was not asked about, and is told to nobody but her.
+      // What Anna said it cost was not asked about, and is told to nobody but her.
       expect(JSON.stringify(await viewOf(id, HOST))).not.toContain('4321');
       expect((await viewOf(id, ANNA)).myWines[0].answer.price).toBe(4321);
     });
@@ -246,6 +252,70 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect(await bring(id, BEN, [RIOJA])).toMatchObject({ status: 400, body: { code: 'tasting_wines_full' } });
     });
 
+    test('a wine taken out while a fifth one is on its way makes no room for it', async () => {
+      const { id } = await table();
+      await api('POST', `/${id}/wines`, HOST, { wines: [RIOJA] });
+      await bring(id, ANNA, Array(3).fill(RIOJA));
+      const hosts = (await stored(id)).wines[0]._id;
+      // The flight has as many wines as when her phone read it, and one more of hers.
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => {
+        await bring(id, ANNA, [{ name: 'From the tablet' }]);
+        await api('DELETE', `/${id}/wines/${hosts}`, HOST);
+      });
+      expect(await bring(id, ANNA, [{ name: 'From the phone' }])).toMatchObject(tooMany);
+      expect(waylaid.used).toBe(true);
+      expect((await stored(id)).wines).toHaveLength(LIMITS.winesPerTaster);
+    });
+
+    test('one bottle brought from two devices at once is in the flight once', async () => {
+      const { id } = await table();
+      await api('POST', `/${id}/wines`, HOST, { wines: [RIOJA] });
+      const hosts = (await stored(id)).wines[0]._id;
+      const bottle = String(await annasBottle());
+      beforeNextWrite('findOneAndUpdate', async () => {
+        await bring(id, ANNA, [{ bottleId: bottle }]);
+        await api('DELETE', `/${id}/wines/${hosts}`, HOST);
+      });
+      expect((await bring(id, ANNA, [{ bottleId: bottle }])).body).toMatchObject({ added: 0, skipped: [{ index: 0, reason: 'already_in_flight' }] });
+      expect((await stored(id)).wines.map((w) => String(w.bottle))).toEqual([bottle]);
+    });
+
+    test.each([['before the start', 24], ['while it runs', 12]])('%s a whole table adds its bottles in the same moment, and every one gets in', async (when, seats) => {
+      const { id, code } = await table();
+      await api('POST', `/${id}/wines`, HOST, { wines: [RIOJA] });
+      if (when === 'while it runs') await api('POST', `/${id}/start`, HOST);
+      const keys = [];
+      for (let i = 0; i < seats; i++) keys.push((await joinGuest(code, `Guest ${i}`)).guestKey);
+      const answers = await Promise.all(keys.map((key, i) => guestBrings(id, key, [{ name: `Bottle ${i}` }])));
+      expect(answers.map((res) => res.status)).toEqual(Array(seats).fill(200));
+      const { wines, lettersDealt } = await stored(id);
+      expect(new Set(wines.map((w) => w.label.name)).size).toBe(seats + 1);
+      if (when === 'while it runs') {
+        expect(lettersDealt).toBe(seats + 1);
+        expect(new Set(wines.map((w) => w.letter)).size).toBe(seats + 1);
+      }
+    });
+
+    test('leaving a running tasting and coming back makes no room for more: what they poured still counts', async () => {
+      const { id, code, guestKey } = await table();
+      await api('POST', `/${id}/wines`, HOST, { wines: [RIOJA] });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await bring(id, ANNA, Array(4).fill(RIOJA))).body.added).toBe(4);
+      await api('DELETE', `/${id}/me`, ANNA);
+      await api('POST', '/join', ANNA, { code });
+      expect(await bring(id, ANNA, [RIOJA])).toMatchObject(tooMany);
+
+      // What Anna left behind is not held against a guest. A guest who comes back is a new one, under any
+      // name: what guests who left have poured counts for whoever is a guest now.
+      expect((await guestBrings(id, guestKey, Array(4).fill(RIOJA))).body.added).toBe(4);
+      await guestApi('DELETE', `/${id}/me`, guestKey);
+      const again = (await joinGuest(code, 'Somebody else')).guestKey;
+      expect(await guestBrings(id, again, [RIOJA])).toMatchObject(tooMany);
+      expect((await stored(id)).wines).toHaveLength(9);
+      // The others' share is their own.
+      expect((await bring(id, BEN, Array(4).fill(RIOJA))).body.added).toBe(4);
+    });
+
     test('a table that adds its bottles in the same moment gets them all in, each once', async () => {
       const { id, guestKey } = await table();
       const answers = await Promise.all([bring(id, ANNA, [{ name: 'Anna\'s' }]), bring(id, BEN, [{ name: 'Ben\'s' }]), guestBrings(id, guestKey, [{ name: 'Carla\'s' }])]);
@@ -299,7 +369,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
     expect(late.body.tasting.myWines.map((w) => [w.wine.name, w.letter])).toEqual([['Late Syrah', 'D']]);
     const host = await viewOf(id, HOST);
     expect(host.glasses.map((g) => g.letter)).toEqual(['A', 'B', 'C', 'D']);
-    expect(host.flight[3]).toMatchObject({ broughtBy: 'Ben', wine: null, letter: null });
+    expect(host.flight.slice(1)).toEqual([hiddenRow('Anna'), hiddenRow('Ben'), hiddenRow('Carla')]);
     expect(JSON.stringify(host)).not.toMatch(/Syrah|Somebody/);
     // A start that lands between a bottle's read and its write gives it a letter all the same.
     const other = await table();
@@ -332,11 +402,84 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
         expect(JSON.stringify(res.body)).not.toMatch(/Barolo|Reserva/);
       }
       expect(await stored(id)).toMatchObject({ bring: true, mode: 'blind', keyHolder: 'bringers' });
-      // The other modes keep it from them just as well.
-      expect(JSON.stringify((await api('PATCH', `/${id}`, HOST, { mode: 'semi_blind' })).body)).not.toMatch(/Barolo|Reserva/);
+      // A mode that tells nobody more is the host's to choose.
+      expect(JSON.stringify((await api('PATCH', `/${id}`, HOST, { mode: 'double_blind' })).body)).not.toMatch(/Barolo|Reserva/);
       // With only their own left, the flight is theirs again.
       for (const wine of (await stored(id)).wines.slice(1)) await api('DELETE', `/${id}/wines/${wine._id}`, HOST);
-      expect((await api('PATCH', `/${id}`, HOST, { bring: false })).body.tasting).toMatchObject({ bring: false, keyHolder: 'host' });
+      expect((await api('PATCH', `/${id}`, HOST, { bring: false, mode: 'blind' })).body.tasting).toMatchObject({ bring: false, keyHolder: 'host' });
+    });
+
+    test('the line-up is not opened over their heads: blind stays blind while somebody else\'s bottle is in, and the way back tells nobody more', async () => {
+      const { id } = await bottlesIn();
+      expect(await api('PATCH', `/${id}`, HOST, { mode: 'semi_blind' })).toMatchObject({ status: 409, body: { code: 'tasting_bottles_brought' } });
+      expect(await stored(id)).toMatchObject({ mode: 'blind' });
+      expect(JSON.stringify(await viewOf(id, BEN))).not.toMatch(/Barolo|Reserva|Chablis/);
+
+      // Brought to a semi-blind tasting, they knew the list would be read; from there to blind it tells less.
+      const semi = await bottlesIn({ mode: 'semi_blind' });
+      expect((await api('PATCH', `/${semi.id}`, HOST, { mode: 'blind' })).status).toBe(200);
+      // With only the host's own in the flight it is theirs to open up.
+      const own = await table();
+      await api('POST', `/${own.id}/wines`, HOST, { wines: [RIOJA] });
+      expect((await api('PATCH', `/${own.id}`, HOST, { mode: 'semi_blind' })).body.tasting.mode).toBe('semi_blind');
+    });
+
+    test('a bottle that lands while the line-up is being opened keeps the tasting blind', async () => {
+      const { id } = await table();
+      beforeNextWrite('findOneAndUpdate', () => bring(id, ANNA, [RIOJA]));
+      expect(await api('PATCH', `/${id}`, HOST, { mode: 'semi_blind' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(await stored(id)).toMatchObject({ mode: 'blind', wines: [{ label: { name: 'Gran Reserva' } }] });
+    });
+
+    test.each(['open', 'semi_blind'])('a bottle on its way when the host makes the tasting %s is not put in it: its bringer sees the new mode first', async (mode) => {
+      const { id } = await table();
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { mode }));
+      expect(await bring(id, ANNA, [{ name: 'Secret Syrah' }])).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(waylaid.used).toBe(true);
+      expect(await stored(id)).toMatchObject({ mode, wines: [] });
+      // Something else the host changes in that moment is no reason to turn it away.
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { place: 'At home' }));
+      expect((await bring(id, ANNA, [{ name: 'Secret Syrah' }])).body.added).toBe(1);
+    });
+
+    test('late bottles: the host\'s answer and export hold nothing that says which came first, and so which glass is whose', async () => {
+      const { tastingExportRow } = require('./tastingErasure');
+      const { id, guestKey } = await table();
+      await api('POST', `/${id}/wines`, HOST, { wines: [RIOJA] });
+      await api('POST', `/${id}/start`, HOST);
+      await guestBrings(id, guestKey, [{ name: 'Hers' }]);
+      await bring(id, BEN, [{ name: 'His' }]);
+      const doc = await stored(id);
+      expect(doc.wines.map((w) => [w.letter, w.bag])).toEqual([['A', 1], ['B', 2], ['C', 3]]);
+
+      const host = await viewOf(id, HOST);
+      expect(host.flight.slice(1)).toEqual([hiddenRow('Ben'), hiddenRow('Carla')]);
+      // The id of a wine tells when it was put in, as a bag number does.
+      for (const wine of doc.wines.slice(1)) expect(JSON.stringify(host.flight)).not.toContain(String(wine._id));
+      const exported = tastingExportRow(doc, String(HOST));
+      expect(exported.flight.slice(1).map((row) => Object.keys(row).sort())).toEqual([['letter', 'revealed', 'wine'], ['letter', 'revealed', 'wine']]);
+    });
+
+    test('the host says how many of the others\' bottles go in a flight, and the start deals which: a flight of its own names nobody\'s glass', async () => {
+      const { id, code } = await table();
+      await api('POST', `/${id}/wines`, HOST, { wines: [{ wineId: String(CHABLIS) }] });
+      await bring(id, ANNA, [{ name: 'Annas' }]);
+      await bring(id, BEN, [{ name: 'Bens' }]);
+      await guestBrings(id, (await joinGuest(code, 'Dora')).guestKey, [{ name: 'Doras' }]);
+      const { flight } = await viewOf(id, HOST);
+      const arranged = await api('PUT', `/${id}/wines`, HOST, { order: flight.map((row, i) => ({ id: row.id, flight: Math.max(1, i) })) });
+      expect(arranged.body.tasting.flight.map((row) => [row.broughtBy, row.flight])).toEqual([[undefined, 1], ['Anna', 1], ['Ben', 2], ['Dora', 3]]);
+
+      // The deal, made to come out one way: Anna's flight goes to Dora's bottle, Ben's to Anna's, Dora's to Ben's.
+      const deal = jest.spyOn(crypto, 'randomInt').mockReturnValue(0);
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      deal.mockRestore();
+      const inFlight = Object.fromEntries((await stored(id)).wines.map((w) => [w.label.name, w.flight]));
+      expect(inFlight).toEqual({ 'Chablis Les Clos': 1, Annas: 2, Bens: 3, Doras: 1 });
+      // As many glasses in each flight as the host arranged, and no row that says which flight a bottle is in.
+      expect(started.glasses.map((g) => g.flight)).toEqual([1, 1, 2, 3]);
+      expect(started.flight[0]).toMatchObject({ flight: 1, letter: expect.any(String), wine: { name: 'Chablis Les Clos' } });
+      expect(started.flight.slice(1)).toEqual([hiddenRow('Anna'), hiddenRow('Ben'), hiddenRow('Dora')]);
     });
 
     test('a bottle that lands while the setting is being turned off keeps it on', async () => {
@@ -380,8 +523,71 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect((await guestApi('PATCH', `/${id}/my-wines/${carlas}`, guestKey, { answer: { price: 25 } })).status).toBe(200);
     });
 
+    test('what a member paid for a bottle they bring is not told: its price is what they say it is, or nothing', async () => {
+      const { id } = await bottlesIn({ currency: 'SEK' });
+      expect((await viewOf(id, ANNA)).myWines[0].answer).toMatchObject({ appellation: 'Barolo', price: null, currency: null });
+      // The host asks for the price afterwards: Anna's screen names it as missing, and nobody is told what she paid.
+      await api('PATCH', `/${id}`, HOST, { guessFields: [{ field: 'price', points: 10 }] });
+      await api('POST', `/${id}/start`, HOST);
+      const { letter } = (await viewOf(id, ANNA)).myWines[0];
+      await api('POST', `/${id}/reveal`, HOST, { letters: [letter] });
+      for (const as of [HOST, ANNA, BEN]) {
+        const view = await viewOf(id, as);
+        expect(view.glasses.find((g) => g.letter === letter).answer).toEqual({ price: null, currency: null });
+        expect(JSON.stringify(view)).not.toContain('4321');
+      }
+      // The host's own bottle keeps what is on record, theirs to correct before the start.
+      const hosts = await newTasting({ mode: 'blind', bring: true, wines: [{ bottleId: String(BOTTLE) }] });
+      expect((await viewOf(hosts, HOST)).flight[0].answer).toMatchObject({ price: 600, currency: 'SEK' });
+    });
+
+    test('a price said before the host has chosen a currency is in the one they choose', async () => {
+      const { id, guestKey } = await bottlesIn({ guessFields: [{ field: 'price', points: 10 }] });
+      const carlas = (await stored(id)).wines[2]._id;
+      expect((await guestApi('PATCH', `/${id}/my-wines/${carlas}`, guestKey, { answer: { price: 20 } })).status).toBe(200);
+      await api('PATCH', `/${id}`, HOST, { currency: 'EUR' });
+      expect((await stored(id)).wines.map((w) => [w.answer.price, w.answer.currency])).toEqual([[null, null], [null, null], [20, 'EUR']]);
+      // Once there is a currency a price is in it, and another one chosen later is not what was meant.
+      await says(id, ANNA, { price: 45 });
+      await api('PATCH', `/${id}`, HOST, { currency: 'SEK' });
+      expect((await stored(id)).wines.map((w) => w.answer.currency)).toEqual([null, 'EUR', 'EUR']);
+      await api('PATCH', `/${id}`, HOST, { currency: 'EUR' });
+
+      await api('POST', `/${id}/start`, HOST);
+      const { letter } = (await guestApi('GET', `/${id}`, guestKey)).body.tasting.myWines[0];
+      await api('PUT', `/${id}/entries/${letter}`, BEN, { guess: { price: 20 } });
+      await api('POST', `/${id}/reveal`, HOST, { letters: [letter] });
+      expect((await viewOf(id, BEN)).leaderboard).toEqual([expect.objectContaining({ points: 10, of: 10 })]);
+    });
+
+    test('a price on its way when the first currency is chosen is not stored without one', async () => {
+      const { id } = await bottlesIn({ guessFields: [{ field: 'price', points: 10 }] });
+      const mine = (await viewOf(id, ANNA)).myWines[0].id;
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { currency: 'EUR' }));
+      expect(await api('PATCH', `/${id}/my-wines/${mine}`, ANNA, { answer: { price: 45 } })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect((await stored(id)).wines[1].answer).toMatchObject({ price: null, currency: null });
+      // What a wine is, apart from its price, does not wait for a currency.
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${id}`, HOST, { currency: 'SEK' }));
+      expect((await api('PATCH', `/${id}/my-wines/${mine}`, ANNA, { answer: { vintage: '2015' } })).status).toBe(200);
+    });
+
+    test('"which wine" is not asked of the host, who is not shown the line-up: their guess of one is not kept, and their total leaves it out', async () => {
+      const { id } = await bottlesIn({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }, { field: 'country', points: 5 }] });
+      await api('POST', `/${id}/start`, HOST);
+      const doc = await stored(id);
+      const annas = doc.wines[1];
+      const guess = { wine: annas.pick, country: { name: 'Italy' } };
+      expect((await api('PUT', `/${id}/entries/${annas.letter}`, HOST, { guess })).body.entry.guess).toMatchObject({ wine: null, country: { name: 'Italy' } });
+      expect((await api('PUT', `/${id}/entries/${annas.letter}`, BEN, { guess })).body.entry.guess.wine).toBe(annas.pick);
+      await api('POST', `/${id}/reveal`, HOST, { letters: [annas.letter] });
+      const { leaderboard, tasters } = await viewOf(id, BEN);
+      const nameOf = (taster) => tasters.find((t) => t.id === taster).name;
+      expect(leaderboard.map((row) => [nameOf(row.taster), row.points, row.of])).toEqual([['Ben', 15, 15], ['Hanna Host', 5, 5]]);
+    });
+
     test('a reveal that lands before the answer does is said as that', async () => {
       const { id } = await bottlesIn({ guessFields: GUESS, currency: 'SEK' });
+      await says(id, ANNA, { price: 4321 });
       await api('POST', `/${id}/start`, HOST);
       const [mine] = (await viewOf(id, ANNA)).myWines;
       beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/reveal`, HOST, { letters: [mine.letter] }));
@@ -448,6 +654,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       const { eraseMemberFromTastings } = require('./tastingErasure');
       const { id } = await bottlesIn();
       const planned = await bottlesIn();
+      await says(id, ANNA, { price: 4321 });
       await api('POST', `/${id}/start`, HOST);
       expect(await eraseMemberFromTastings(ANNA)).toEqual({ handedOver: 0, deleted: 0, left: 2 });
       const doc = await stored(id);
@@ -467,8 +674,16 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       await eraseMemberFromTastings(HOST);
       const anna = await viewOf(id, ANNA);
       expect(anna.me.role).toBe('host');
-      expect(anna.flight.map((row) => [row.broughtBy, row.wine && row.wine.name])).toEqual([[null, null], [undefined, 'Barolo Cannubi'], ['Carla', null]]);
+      expect(anna.flight.map((row) => [row.broughtBy, row.wine && row.wine.name])).toEqual([[undefined, 'Barolo Cannubi'], [null, null], ['Carla', null]]);
       expect(JSON.stringify(anna)).not.toMatch(/Chablis|Reserva/);
+    });
+
+    test('a tasting that never started goes with its host, with what the others were going to bring to it; the bottles stay in their cellars', async () => {
+      const { eraseMemberFromTastings } = require('./tastingErasure');
+      const { id, bottle } = await bottlesIn();
+      expect(await eraseMemberFromTastings(HOST)).toEqual({ handedOver: 0, deleted: 1, left: 0 });
+      expect(await stored(id)).toBeNull();
+      expect(await Bottle.findById(bottle).lean()).toMatchObject({ status: 'active' });
     });
 
     test('a guest deleted 30 days after the close leaves the record of the wine they brought, and no trace of whose it was', async () => {
@@ -493,7 +708,8 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
 
   test('the export says no more than the screen: the bringer\'s own wine and letter, and of the others\' neither what they are nor whose', async () => {
     const { tastingExportRow } = require('./tastingErasure');
-    const { id } = await bottlesIn();
+    const { id } = await bottlesIn({ currency: 'SEK' });
+    await says(id, ANNA, { price: 4321 });
     await api('POST', `/${id}/start`, HOST);
     const doc = await stored(id);
 
@@ -507,6 +723,8 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
 
     const host = tastingExportRow(doc, String(HOST));
     expect(host.flight.map((row) => row.wine && row.wine.name)).toEqual(['Chablis Les Clos', null, null]);
+    // Of a bottle that is not theirs: that it is there, and nothing that ties it to a glass.
+    expect(host.flight.slice(1)).toEqual([{ revealed: false, letter: null, wine: null }, { revealed: false, letter: null, wine: null }]);
     expect(JSON.stringify(host)).not.toMatch(/Barolo|4321|Reserva|Carla|Anna/);
 
     await api('POST', `/${id}/reveal`, HOST, { all: true });

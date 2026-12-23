@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import Icon from '../Icon';
+import ConfirmModal from '../ConfirmModal';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
 import AddWine from './AddWine';
@@ -132,8 +133,11 @@ WineAnswer.propTypes = {
  * bottle can still be added, and a wine nobody has scored taken out, except
  * where the host does not hold the key: there the server lets no wine go once
  * the letters are dealt (which wine could go would tell the host what is in a
- * glass). Where each taster brings a bottle, a row the host did not bring says
- * whose it is; the server sends no more of it before its reveal.
+ * glass), so there a late bottle asks first (AddWine `stays`). Where each
+ * taster brings a bottle, a row the host did not bring says whose it is; the
+ * server sends no more of it before its reveal, and once the letters are dealt
+ * neither an id nor a flight. Taking such a bottle out asks first: only the
+ * one who brought it can put it back.
  *
  * A wine comes from the host's cellar, from the registry, or is typed in.
  * `act(call)` runs a request and shows the tasting its answer carried. One
@@ -145,10 +149,13 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { busy, change } = useOneChange(act);
+  // Somebody else's bottle the host is being asked about before it is taken out.
+  const [removing, setRemoving] = useState(null);
   const rows = tasting.flight || [];
   const planned = tasting.can.arrange;
-  const canRemove = tasting.can.addWines && !(tasting.status === 'running' && tasting.keyHolder !== 'host');
-  const lastFlight = rows.length ? Math.max(...rows.map((r) => r.flight)) : 1;
+  const wineStays = tasting.status === 'running' && tasting.keyHolder !== 'host';
+  const canRemove = tasting.can.addWines && !wineStays;
+  const lastFlight = Math.max(1, ...[...rows, ...(tasting.glasses || [])].map((r) => r.flight || 1));
   const flightChoices = Array.from({ length: Math.min(LIMITS.flights, lastFlight + 1) }, (_, i) => i + 1);
   const full = rows.length >= LIMITS.wines;
   // "Which wine of the line-up" has no answer to set: the wine is the answer.
@@ -168,6 +175,8 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
     [next[i], next[i + by]] = [next[i + by], next[i]];
     arrange(next);
   };
+  const remove = (row) => change(() => removeTastingWine(apiFetch, tasting.id, row.id));
+  const removeText = (row) => t('tastings.flight.remove', { wine: nameOf(row), defaultValue: 'Remove {{wine}}' });
   const setFlight = (i, flight) => arrange(rows.map((r, at) => (at === i ? { ...r, flight } : r)));
 
   return (
@@ -175,7 +184,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
       {rows.length === 0 && <p className="empty-state">{t('tastings.flight.empty', 'No wines yet. Add the first one below.')}</p>}
       <ol className="tasting-flight-rows">
         {rows.map((row, i) => (
-          <li key={row.id} className="tasting-flight-row">
+          <li key={row.id || `hidden-${i}`} className="tasting-flight-row">
             <span className="tasting-flight-bag">{markOf(row)}</span>
             <span className="tasting-flight-wine">
               {nameOf(row)}
@@ -197,7 +206,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
               </>
             )}
             {canRemove && !row.revealed && (
-              <button type="button" className="tasting-icon-btn" disabled={busy} onClick={() => change(() => removeTastingWine(apiFetch, tasting.id, row.id))} aria-label={t('tastings.flight.remove', { wine: nameOf(row), defaultValue: 'Remove {{wine}}' })}>
+              <button type="button" className="tasting-icon-btn" disabled={busy} onClick={() => ('broughtBy' in row ? setRemoving(row) : remove(row))} aria-label={removeText(row)}>
                 <Icon icon={X} />
               </button>
             )}
@@ -216,7 +225,15 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
         ))}
       </ol>
 
-      {tasting.can.addWines && !full && <AddWine onAdd={add} busy={busy} />}
+      {tasting.can.addWines && !full && <AddWine onAdd={add} busy={busy} stays={wineStays} />}
+      {removing && (
+        <ConfirmModal
+          title={removeText(removing)}
+          confirmLabel={t('tastings.people.removeYes', 'Remove')}
+          onConfirm={async () => { await remove(removing); setRemoving(null); }}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
     </div>
   );
 }

@@ -26,6 +26,16 @@ export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, name: 120, pl
 export const GUESS_FIELDS = ['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price'];
 export const GUESS_POINTS = { standard: 10, max: 100 };
 
+/**
+ * What this person is asked to guess about a glass: the tasting's guess
+ * fields, but for the host of a semi-blind tasting each taster brings a bottle
+ * to. They are not shown the line-up the others pick from, so "which wine" is
+ * not asked of them. The server's twin, which also counts the points, is
+ * services/tastingBringers.guessFieldsFor.
+ */
+export const askedOf = (tasting) => tasting.guessFields.map((f) => f.field)
+  .filter((field) => !(field === 'wine' && tasting.keyHolder === 'bringers' && tasting.me.role === 'host'));
+
 // The steps a score moves in when it is dragged or nudged. Finer values can
 // still be typed where the scale has them (utils/ratingUtils SCALE_META).
 // Stars move in tenths, as everywhere else in the app, so the score shown is

@@ -7429,7 +7429,7 @@
     },
     "bring": {
       "help": "Say which wine you bring. Until the reveal nobody is told which one is yours, and the host sees only that you brought a bottle.",
-      "late": "{{wine}} gets the next letter, and cannot be taken out again.",
+      "late": "{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.",
       "letter": "Bag your bottle and write {{letter}} on it.",
       "title": "Your bottle"
     },
@@ -7522,7 +7522,7 @@
       "splitHint": "You number the bags in flight order. Your helper gets a card that turns each number into a letter, so nobody knows the whole key."
     },
     "leave": "Leave this tasting",
-    "leaveConfirm": "You are taken out of the tasting, and your scores and notes in it are deleted.",
+    "leaveConfirm": "You are taken out of the tasting, and your scores and notes in it are deleted. Before the start, a bottle you were bringing leaves the flight too.",
     "leaveYes": "Leave",
     "list": {
       "create": "New tasting",
@@ -7578,7 +7578,7 @@
       "notHelper": "Not the helper",
       "qrAlt": "QR code of the join link",
       "remove": "Remove {{name}}",
-      "removeConfirm": "{{name}} leaves the tasting, and their scores and notes are deleted.",
+      "removeConfirm": "{{name}} leaves the tasting, and their scores and notes are deleted. Before the start, a bottle they were bringing leaves the flight too.",
       "removeTitle": "Remove from the tasting?",
       "removeYes": "Remove",
       "share": "Share",
@@ -7629,7 +7629,7 @@
     },
     "setup": {
       "bring": "Each taster brings a bottle",
-      "bringHint": "You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle.",
+      "bringHint": "You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others' bottles goes in which flight is dealt at the start.",
       "delete": "Delete this tasting",
       "deleteConfirm": "The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.",
       "details": "The evening",
@@ -7644,6 +7644,7 @@
       "place": "Where",
       "reveal": "When you reveal",
       "scale": "Scale",
+      "semiBring": "The others know which wines are poured, not which glass is which. You do not see the list, so you are not asked which wine is which.",
       "start": "Start the tasting",
       "startBlind": "Each wine gets a letter, and you get the key: which letter to write on which bottle.",
       "startBring": "Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others'.",

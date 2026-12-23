@@ -200,6 +200,10 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   // Where each taster brings a bottle nobody holds the key of a blind tasting,
   // whatever its hint says of the host or a helper.
   const nobodyHolds = (mode) => tasting.bring && (mode === 'blind' || mode === 'double_blind');
+  // And in a semi-blind one the line-up is for the others: the host is not shown it.
+  const hintOf = (mode, hint) => (tasting.bring && mode === 'semi_blind'
+    ? t('tastings.setup.semiBring', 'The others know which wines are poured, not which glass is which. You do not see the list, so you are not asked which wine is which.')
+    : hint);
   // The server starts no tasting that asks for the price before it has the currency a price is judged in.
   const needsCurrency = tasting.guessFields.some((f) => f.field === 'price') && !tasting.currency;
   const blocked = tasting.counts.wines === 0
@@ -245,7 +249,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
               <label key={mode} className={`tasting-mode${tasting.mode === mode ? ' tasting-mode--on' : ''}`}>
                 <input type="radio" name="tasting-mode" checked={tasting.mode === mode} onChange={() => save({ mode })} />
                 <span className="tasting-mode-name">{text.name}</span>
-                {!nobodyHolds(mode) && <span className="tasting-mode-hint">{text.hint}</span>}
+                {!nobodyHolds(mode) && <span className="tasting-mode-hint">{hintOf(mode, text.hint)}</span>}
               </label>
             );
           })}
@@ -255,7 +259,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
           <span>{t('tastings.setup.bring', 'Each taster brings a bottle')}</span>
         </label>
         {tasting.bring && tasting.mode !== 'open' && (
-          <p className="help-text">{t('tastings.setup.bringHint', 'You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle.')}</p>
+          <p className="help-text">{t('tastings.setup.bringHint', 'You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others\' bottles goes in which flight is dealt at the start.')}</p>
         )}
         {keyHoldersFor(tasting.mode, tasting.bring).length > 1 && (
           <fieldset className="tasting-modes">

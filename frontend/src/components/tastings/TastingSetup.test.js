@@ -103,6 +103,20 @@ describe('each taster brings a bottle', () => {
     expect(screen.getByText(/Everyone sees the letter of the bottle they brought/)).toBeTruthy();
   });
 
+  test('semi-blind: the host is not told that everyone knows the wines, but that the others do and "which wine" is not theirs to guess', () => {
+    const first = renderSetup(bringing({ mode: 'semi_blind' }));
+    expect(screen.queryByText('Everyone knows which wines are poured, not which glass is which.')).toBeNull();
+    expect(screen.getByText(/^The others know which wines are poured.*You do not see the list, so you are not asked which wine is which\.$/)).toBeTruthy();
+    first.unmount();
+    renderSetup(plannedHostView({ mode: 'semi_blind' }));
+    expect(screen.getByText('Everyone knows which wines are poured, not which glass is which.')).toBeTruthy();
+  });
+
+  test('the host is told that the start deals which of the others\' bottles goes in which flight', () => {
+    renderSetup(bringing());
+    expect(screen.getByText(/Which of the others' bottles goes in which flight is dealt at the start\.$/)).toBeTruthy();
+  });
+
   test('in an open tasting everyone sees every wine, so nothing is said to be hidden', () => {
     renderSetup(bringing({ mode: 'open', keyHolder: 'host' }));
     expect(screen.getByRole('checkbox', { name: 'Each taster brings a bottle' }).checked).toBe(true);

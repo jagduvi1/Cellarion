@@ -6,11 +6,13 @@
  * Erasure: a member's own row, scores and notes go from every tasting they
  * were in, and everybody else's stay. A wine they brought stays in a tasting
  * that started, and nobody is named for it. A tasting they hosted that never
- * started is deleted: nothing in it is anybody else's yet. One that started
- * goes to the member who has been in it longest, without what the erased
- * host's bottles cost, or is deleted when no other member is in it (its
- * guests' entries with it). The figures frozen on a closed tasting are the
- * group's, not a person's, and stay as they are.
+ * started is deleted, as when a host deletes one: it was their plan, and
+ * without them it does not take place. Where each taster brings a bottle, what
+ * the others said they would bring goes with it; the bottles are in their
+ * cellars as they were. One that started goes to the member who has been in it
+ * longest, without what the erased host's bottles cost, or is deleted when no
+ * other member is in it (its guests' entries with it). The figures frozen on a
+ * closed tasting are the group's, not a person's, and stay as they are.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -165,7 +167,9 @@ function tastingExportRow(tasting, userId) {
     // host's flight in its own order (with the answers, which are the host's
     // own words), an open flight before the start, a semi-blind line-up.
     flight: view.flight && view.flight.map((row) => ({
-      ...(row.bag ? { bag: row.bag, hasBottle: row.hasBottle, revealed: row.revealed } : {}),
+      ...(row.bag ? { bag: row.bag } : {}),
+      ...(row.hasBottle !== undefined ? { hasBottle: row.hasBottle } : {}),
+      ...(row.revealed !== undefined ? { revealed: row.revealed } : {}),
       ...(row.flight ? { flight: row.flight } : {}),
       ...(row.letter !== undefined ? { letter: row.letter } : {}),
       wine: wineOut(row.wine),

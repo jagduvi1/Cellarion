@@ -76,6 +76,7 @@ const view = (extra = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   featureFlags.set({ tastings: { state: 'beta' } });
+  views.getView.mockResolvedValue({ view: view() });
 });
 
 describe('where the tools are', () => {
@@ -622,8 +623,19 @@ describe('each taster brings a bottle', () => {
     bring: true, keyHolder: 'bringers', status: 'planned', can: { bring: true, leave: true }, glasses: null,
     myWines: [{ id: W1, wine: RIOJA, letter: null, answer: {} }], ...over,
   });
-  const atTable = () => bringView({
+  const atTable = (over = {}) => bringView({
     status: 'running', myWines: [{ id: W1, wine: RIOJA, letter: 'B', answer: {} }], glasses: [{ letter: 'A', flight: 1, revealed: false, wine: null, my: null }, { letter: 'B', flight: 1, revealed: false, wine: RIOJA, my: null }],
+    ...over,
+  });
+  // What the host is shown before the start: their own wine, and Anna's bottle.
+  const [OWN, ANNAS] = ['aaaaaaaaaaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaaaaaaaaaa3'];
+  const hostView = (over = {}) => bringView({
+    myWines: [],
+    flight: [
+      { id: OWN, bag: 1, flight: 1, revealed: false, letter: null, wine: RIOJA, hasBottle: false, answer: {} },
+      { id: ANNAS, bag: 2, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Anna' },
+    ],
+    ...over,
   });
 
   test('is a setting, by its own name', async () => {
@@ -648,6 +660,11 @@ describe('each taster brings a bottle', () => {
     const host = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data;
     expect(host.flight).toEqual([{ wine_entry_id: W1, bag: 1, revealed: false, flight: 1, brought_by: 'Anna', wine: null, vintage: null }]);
     expect(host.my_wines).toEqual([]);
+
+    // Once it runs the view says whose bottle a row is and nothing that ties it to a glass, and so does the tool.
+    views.getView.mockResolvedValue({ view: atTable({ myWines: [], flight: [{ revealed: false, letter: null, wine: null, broughtBy: 'Anna' }] }) });
+    expect(parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data.flight).toEqual([{ revealed: false, brought_by: 'Anna', wine: null, vintage: null }]);
+    expect(tool('get_tasting').description).toMatch(/no entry id, bag number or flight/);
     // Where nobody brings one, nothing speaks of it.
     views.getView.mockResolvedValue({ view: view() });
     expect(JSON.stringify(parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data)).not.toMatch(/my_wines|brought_by/);
@@ -696,6 +713,63 @@ describe('each taster brings a bottle', () => {
     expect(parse(await tool('bring_wine').handler({ tasting_id: T, answers: [{ wine_entry_id: W1, vintage: 2010 }] }, CTX)).data.applied).toEqual({ answers_set: 1 });
     views.getView.mockResolvedValue({ view: bringView() });
     expect(parse(await tool('bring_wine').handler({ tasting_id: T, add: [RIOJA] }, CTX)).data.applied).toEqual({ added: 1 });
+  });
+
+  test('taking out a bottle somebody else brought asks first, since the host cannot put it back; the host\'s own goes without', async () => {
+    views.getView.mockResolvedValue({ view: hostView() });
+    ops.removeWine.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(hostView());
+    const asked = parse(await tool('update_tasting').handler({ tasting_id: T, bring: false, remove_wine_entry_ids: [OWN, ANNAS.toUpperCase()] }, CTX));
+    expect(asked.error.code).toBe('invalid_input');
+    expect(asked.error.message).toMatch(/^remove_wine_entry_ids \(a bottle somebody else brought\) cannot be undone and needs confirm:true.*Nothing of this call was applied/);
+    for (const fn of Object.values(ops)) expect(fn).not.toHaveBeenCalled();
+
+    expect(parse(await tool('update_tasting').handler({ tasting_id: T, remove_wine_entry_ids: [OWN] }, CTX)).data.applied).toEqual({ wines_removed: 1 });
+    expect(parse(await tool('update_tasting').handler({ tasting_id: T, remove_wine_entry_ids: [ANNAS], confirm: true }, CTX)).data.applied).toEqual({ wines_removed: 1 });
+    expect(ops.removeWine.mock.calls.map((call) => call[2])).toEqual([OWN, ANNAS]);
+    expect(tool('update_tasting').description).toMatch(/remove_wine_entry_ids for a bottle somebody else brought/);
+  });
+
+  test('a wine added to a running tasting stays where the host does not hold the key, so that asks first', async () => {
+    ops.addWines.mockResolvedValue({ tasting: { _id: T }, added: 1, skipped: [] });
+    views.viewOf.mockResolvedValue(hostView());
+    for (const keyHolder of ['bringers', 'helper', 'split']) {
+      views.getView.mockResolvedValue({ view: hostView({ status: 'running', keyHolder }) });
+      const asked = parse(await tool('update_tasting').handler({ tasting_id: T, add_wines: [RIOJA], close: true }, CTX));
+      expect(asked.error.message).toMatch(/^add_wines \(the tasting is running\) and close cannot be undone and need confirm:true/);
+    }
+    expect(ops.addWines).not.toHaveBeenCalled();
+    await tool('update_tasting').handler({ tasting_id: T, add_wines: [RIOJA], confirm: true }, CTX);
+    expect(ops.addWines).toHaveBeenCalledTimes(1);
+    // Before the start, and where the host holds the key, it can be taken out again.
+    for (const over of [{ status: 'planned' }, { status: 'running', keyHolder: 'host' }]) {
+      views.getView.mockResolvedValue({ view: hostView(over) });
+      expect(parse(await tool('update_tasting').handler({ tasting_id: T, add_wines: [RIOJA] }, CTX)).data.applied).toEqual({ wines_added: { added: 1 } });
+    }
+    // A tasting the user is not in is answered by the step itself.
+    views.getView.mockResolvedValue(NOT_FOUND);
+    ops.addWines.mockResolvedValue(NOT_FOUND);
+    expect(parse(await tool('update_tasting').handler({ tasting_id: T, add_wines: [RIOJA] }, CTX)).error.code).toBe('not_found');
+    expect(tool('update_tasting').inputSchema.confirm.description).toMatch(/add_wines in a running tasting whose key_holder is not the host/);
+  });
+
+  test('a late bottle in a semi-blind tasting is known by its glass, and the user is told before they say yes', async () => {
+    views.getView.mockResolvedValue({ view: atTable({ mode: 'semi_blind' }) });
+    expect(parse(await tool('bring_wine').handler({ tasting_id: T, add: [RIOJA] }, CTX)).error.message).toMatch(/line-up grow by that wine as the glass appears/);
+    views.getView.mockResolvedValue({ view: atTable() });
+    expect(parse(await tool('bring_wine').handler({ tasting_id: T, add: [RIOJA] }, CTX)).error.message).not.toMatch(/line-up/);
+    expect(tool('bring_wine').description).toMatch(/semi_blind one tell them too that the others see one wine and one glass more at the same moment/);
+  });
+
+  test('the descriptions say that what a bottle cost is the user\'s to tell, and what the host is not asked', () => {
+    const add = tool('bring_wine').inputSchema.add.element ?? tool('bring_wine').inputSchema.add.unwrap().element;
+    expect(add.shape.bottle_id.description).toMatch(/What it cost is not taken along/);
+    expect(tool('update_tasting').inputSchema.add_wines.unwrap().element.shape.bottle_id.description).toMatch(/What it cost becomes the answer/);
+    expect(tool('create_tasting').inputSchema.guess_fields.description).toMatch(/never asked of a host who is not shown the line-up/);
+    expect(tool('tasting_results').description).toMatch(/except a host who is not shown the line-up/);
+    expect(tool('create_tasting').inputSchema.bring.description).toMatch(/nor to semi_blind from blind or double_blind/);
+    expect(tool('update_tasting').inputSchema.order.description).toMatch(/the start deals which/);
+    expect(INSTRUCTIONS).toMatch(/taking out a bottle somebody else brought and adding a wine to a running tasting whose key the host does not hold/);
   });
 
   test('a step that fails says what was applied before it, and a tasting whose host fills the flight says so', async () => {

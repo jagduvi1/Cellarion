@@ -132,6 +132,21 @@ describe('before the start', () => {
     await act(async () => { field.blur(); });
     expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1/my-wines/my-1', { answer: { appellation: 'Barolo' } }]]);
   });
+
+  test('a price is asked for once the host has said in which currency, which is not the taster\'s to choose', () => {
+    const guessFields = [{ field: 'price', points: 10 }, { field: 'vintage', points: 10 }];
+    const first = asMember(lobby({ myWines: [BAROLO], guessFields }));
+    expect(screen.queryByLabelText(/^Price/)).toBeNull();
+    expect(screen.getByLabelText('Vintage')).toBeTruthy();
+    expect(screen.queryByText(/currency/)).toBeNull();
+    first.unmount();
+    const second = asMember(lobby({ myWines: [BAROLO], guessFields: guessFields.slice(0, 1) }));
+    expect(screen.queryByText('The answer')).toBeNull();
+    second.unmount();
+    asMember(lobby({ myWines: [BAROLO], guessFields, currency: 'EUR' }));
+    expect(screen.getByLabelText('Price (EUR)')).toBeTruthy();
+    expect(screen.getByText('Missing: Price')).toBeTruthy();
+  });
 });
 
 describe('once the tasting runs', () => {
@@ -154,7 +169,8 @@ describe('once the tasting runs', () => {
     asMember(atTable({ myWines: [] }));
     server = atTable({ myWines: [{ ...BAROLO, letter: 'D' }] });
     fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
-    expect(await screen.findByText('Brovia Barolo gets the next letter, and cannot be taken out again.')).toBeTruthy();
+    // Also that the others can tell: a new glass, and in a semi-blind tasting a new name with it.
+    expect(await screen.findByText(/^Brovia Barolo gets the next letter, and cannot be taken out again\. The others see .*semi-blind tasting which wine it is\.$/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
     await waitFor(() => expect(screen.queryByText(/gets the next letter/)).toBeNull());
     expect(apiFetch).not.toHaveBeenCalled();

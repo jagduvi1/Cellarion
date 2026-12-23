@@ -280,6 +280,8 @@ describe('the buttons of the flight cannot be tapped into two requests', () => {
 describe('where each taster brings a bottle', () => {
   // What the server sends the host of somebody else's bottle: whose it is, and no wine.
   const hidden = (id, bag, broughtBy) => ({ id, bag, flight: 1, revealed: false, letter: null, wine: null, broughtBy });
+  // The same once the letters are dealt: nothing that ties a row to a glass.
+  const dealt = (broughtBy) => ({ revealed: false, letter: null, wine: null, broughtBy });
   const bringing = (over = {}) => {
     const view = plannedHostView({ mode: 'blind', keyHolder: 'bringers', bring: true, guessFields: GUESSING, currency: 'SEK', ...over });
     return { ...view, flight: [view.flight[0], hidden('w-b', 2, 'Anna'), hidden('w-c', 3, null)] };
@@ -299,9 +301,27 @@ describe('where each taster brings a bottle', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Anna\'s bottle' }).disabled).toBe(false));
   });
 
+  test('a bottle somebody else brought is taken out only on a yes: the host cannot put it back; their own goes at once', async () => {
+    server = bringing();
+    render(<Room start={server} />);
+    const removals = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'DELETE').map(([url]) => url);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Anna\'s bottle' }));
+    expect(screen.getByRole('dialog', { name: 'Remove Anna\'s bottle' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(removals()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Anna\'s bottle' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(removals()).toEqual(['/api/tastings/tasting1/wines/w-b']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Brovia — Barolo Cannubi 2016' }));
+    await waitFor(() => expect(removals()).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   test('once the letters are dealt the row of somebody else\'s bottle has no number to put on a bag, and none can be taken out', () => {
     const view = bringing({ status: 'running', can: { ...plannedHostView().can, arrange: false } });
-    view.flight[0] = { ...view.flight[0], letter: 'B' };
+    view.flight = [{ ...view.flight[0], letter: 'B' }, dealt('Anna'), dealt(null)];
     render(<Room start={view} />);
     expect(rowOf('Anna\'s bottle').textContent).toBe('?Anna\'s bottle');
     expect(rowOf('Brovia — Barolo Cannubi 2016').textContent).toMatch(/^BBrovia/);
@@ -313,6 +333,45 @@ describe('where each taster brings a bottle', () => {
     view.flight[1] = { ...view.flight[1], letter: 'A', revealed: true, wine: { name: 'Chablis', producer: 'Dauvissat', vintage: '2020' }, answer: {} };
     render(<Room start={view} />);
     expect(screen.getByText('Brought by Anna').closest('li').textContent).toContain('Dauvissat — Chablis 2020');
+  });
+});
+
+describe('a late bottle of the host\'s', () => {
+  const running = (over) => plannedHostView({
+    status: 'running', can: { ...plannedHostView().can, arrange: false, start: false }, glasses: [{ letter: 'A', flight: 1, revealed: false }, { letter: 'B', flight: 2, revealed: false }], ...over,
+  });
+  const added = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'POST').map(([, options]) => JSON.parse(options.body).wines);
+  // The server's own answer to an add: the tasting, and nothing skipped.
+  beforeEach(() => { auth.apiFetch = vi.fn(async () => answer({ tasting: server, added: 1, skipped: [] })); });
+
+  test.each(['bringers', 'helper', 'split'])('asks first where it cannot be taken out again (%s), and goes in the last flight there is', async (keyHolder) => {
+    server = running({ mode: keyHolder === 'bringers' ? 'blind' : 'double_blind', keyHolder, bring: keyHolder === 'bringers' });
+    // The rows of the others' bottles do not say their flight; the glasses do.
+    if (keyHolder === 'bringers') server.flight = [server.flight[0], { revealed: false, letter: null, wine: null, broughtBy: 'Anna' }];
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    expect(await screen.findByText(/^b1 gets the next letter, and cannot be taken out again\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(added()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'pick b2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
+    await waitFor(() => expect(added()).toEqual([[{ bottleId: 'b2', flight: 2 }]]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('goes in at once where the host holds the key, and before the start: there it can be taken out again', async () => {
+    server = running({ mode: 'blind', keyHolder: 'host' });
+    const first = render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    await waitFor(() => expect(added()).toHaveLength(1));
+    first.unmount();
+    server = plannedHostView({ mode: 'blind', keyHolder: 'bringers', bring: true });
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    await waitFor(() => expect(added()).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

@@ -16,12 +16,16 @@ const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { resolveWineInputs, putInFlight, storeWineAnswer } = require('./tastingOps');
-const { isBringerOf, knownBottles } = require('./tastingBringers');
+const { isBringerOf, knownBottles, countsFor, roomForTheirs } = require('./tastingBringers');
 const { REFUSE, invalid, loadFor, rowById, auditDetail, auditRequestOf } = require('./tastingShared');
 
-// How often a bottle is tried again when somebody else's landed first: the
-// evening before, a whole table may be adding theirs at the same time.
-const ATTEMPTS = 6;
+// How often a bottle is tried again when the tasting moved in the meantime.
+// Before the start others can add theirs in the same moment without crossing
+// it. In a running tasting each takes the next letter, so of those that arrive
+// together one gets in at a time: the others wait a moment, each its own.
+const ATTEMPTS = 15;
+const PAUSE_MS = 15;
+const aMoment = (attempt) => new Promise((go) => { setTimeout(go, Math.random() * PAUSE_MS * attempt); });
 
 const audit = (req, me, action, tasting, detail) => logAudit(auditRequestOf(req, me), action, { type: 'tasting', id: tasting._id }, detail);
 
@@ -38,8 +42,11 @@ function bringingRefusal(tasting, me) {
 /**
  * Put the asker's own wines in the flight, while the tasting is planned or
  * running; in a running one each gets the next letter. At most
- * LIMITS.winesPerTaster for each taster. They go in the last flight there is;
- * the host puts the flight in order without being told what is in it.
+ * LIMITS.winesPerTaster for each taster (tastingBringers.countsFor). They go in
+ * the last flight there is; the host arranges the flight without being told
+ * what is in it. What a bottle cost its owner is not taken along: where the
+ * price is guessed the table is told it at the reveal, so it is theirs to say
+ * (setMyWineAnswer).
  * REST POST /api/tastings/:id/my-wines, POST /api/tasting-guest/:id/my-wines
  * and MCP bring_wine. → { tasting, added, skipped } | { error }
  */
@@ -48,24 +55,34 @@ async function bringWines({ req, via }, who, id, inputs) {
   if (guest && Array.isArray(inputs) && inputs.some((wine) => wine && (wine.bottleId !== undefined || wine.wineId !== undefined))) {
     return invalid('A guest types the wine in: its name, and its producer and vintage if they like');
   }
+  // How much the table is told of a wine, when this bottle was sent.
+  let toldThen = null;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (attempt) await aMoment(attempt);
     const loaded = await loadFor(who, id);
     if (loaded.error) return loaded;
     const { tasting, me } = loaded;
     const refusal = bringingRefusal(tasting, me);
     if (refusal) return refusal;
+    // The host may have opened the wines since: whoever brings one sees that first.
+    toldThen = toldThen || tasting.mode;
+    if (tasting.mode !== toldThen) return REFUSE.changed();
     const resolved = await resolveWineInputs(guest ? { user: null } : req, inputs, knownBottles(tasting, me));
     if (resolved.error) return resolved;
     const { skipped } = resolved;
     if (!resolved.wines.length) return { tasting, added: 0, skipped };
-    const mine = tasting.wines.filter((wine) => isBringerOf(tasting, wine, me)).length;
+    const mine = tasting.wines.filter((wine) => countsFor(wine, me)).length;
     if (mine + resolved.wines.length > LIMITS.winesPerTaster) return REFUSE.myWinesFull();
     if (tasting.wines.length + resolved.wines.length > LIMITS.wines) return REFUSE.winesFull();
 
     const flight = Math.max(1, ...tasting.wines.map((wine) => wine.flight));
-    const wines = resolved.wines.map((wine) => ({ ...wine, flight, broughtBy: me._id }));
-    // The flight as it was read, so both caps hold; and this taster still in it.
-    const updated = await putInFlight(tasting, wines, { tasters: { $elemMatch: { _id: me._id, state: 'joined' } } });
+    const wines = resolved.wines.map((wine) => ({
+      ...wine, flight, broughtBy: me._id, answer: { ...wine.answer, price: null, currency: null },
+    }));
+    // Room in this taster's share, and they still at the table, when the write lands.
+    const updated = await putInFlight(tasting, me, wines, [
+      roomForTheirs(me, wines.length), { tasters: { $elemMatch: { _id: me._id, state: 'joined' } } },
+    ]);
     if (updated) {
       audit(req, me, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length, taster: String(me._id), guest }));
       return { tasting: updated, added: wines.length, skipped };

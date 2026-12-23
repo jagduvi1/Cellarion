@@ -6,7 +6,7 @@ import Icon from '../Icon';
 import ScoreInput, { scoreText } from './ScoreInput';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { LIMITS, SCALES, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, askedOf, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -68,7 +68,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const flights = tasting.counts.flights > 1;
   const canScore = tasting.can.score && !glass.revealed;
   const scale = entry.scale || tasting.scale;
-  const asked = tasting.guessFields.map((f) => f.field);
+  const asked = askedOf(tasting);
 
   return (
     <section className="tasting-table" ref={table} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -147,8 +147,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
                 value={entry.guess}
                 onChange={(guess) => entries.edit(glass.letter, { guess })}
                 vocabulary={vocabulary}
-                // A row without its wine is somebody else's bottle, on the host's screen: no line-up to pick from.
-                lineup={(tasting.flight || []).filter((row) => row.wine)}
+                lineup={tasting.flight || []}
                 currency={tasting.currency}
               />
             </fieldset>

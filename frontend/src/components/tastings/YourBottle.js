@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
-import ConfirmModal from '../ConfirmModal';
 import useOneChange from '../../hooks/useOneChange';
 import AddWine from './AddWine';
 import { WineAnswer } from './FlightEditor';
@@ -17,16 +15,13 @@ import { LIMITS, wineLine } from '../../config/tastings';
  * nothing here is shown to anybody else.
  *
  * In the lobby, and above the table while the tasting runs, where somebody
- * who has not brought one yet can still open it and add a late bottle. That
- * one asks first: it gets its letter at once and stays. The host puts wines in
- * with the flight, before the start and after; here they only read the letters
- * of their own.
+ * who has not brought one yet can still open it and add a late bottle, which
+ * asks first (AddWine `stays`). The host puts wines in with the flight, before
+ * the start and after; here they only read the letters of their own.
  */
 export default function YourBottle({ tasting, session, act, vocabulary }) {
   const { t } = useTranslation();
   const { busy, change } = useOneChange(act);
-  // The late bottle being asked about, with what its answer goes back to.
-  const [asking, setAsking] = useState(null);
   const rows = tasting.myWines || [];
   const planned = tasting.status === 'planned';
   const canAdd = tasting.can.bring && tasting.me.role !== 'host'
@@ -36,13 +31,10 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
   const blind = tasting.mode !== 'open';
   const revealed = new Set((tasting.glasses || []).filter((g) => g.revealed).map((g) => g.letter));
   // "Which wine of the line-up" has no answer to set: the wine is the answer.
-  const asked = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine');
-  const send = (wine, { waits } = {}) => change(() => session.bringWines(tasting.id, [wine]), { waits });
-  const add = (wine, options = {}) => (planned
-    ? send(wine, options)
-    : new Promise((answered) => { setAsking({ wine, called: options.called, answered }); }));
-  // `body` as AddWine reads it: a no empties its field like a yes does.
-  const settle = (body) => { asking.answered(body); setAsking(null); };
+  // A price is asked for once there is a currency to say it in, which is the
+  // host's to choose.
+  const asked = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine' && (field !== 'price' || tasting.currency));
+  const add = (wine, { waits } = {}) => change(() => session.bringWines(tasting.id, [wine]), { waits });
 
   const title = t('tastings.bring.title', 'Your bottle');
   const adding = (
@@ -50,17 +42,7 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
       {blind && !rows.length && (
         <p className="help-text">{t('tastings.bring.help', 'Say which wine you bring. Until the reveal nobody is told which one is yours, and the host sees only that you brought a bottle.')}</p>
       )}
-      <AddWine onAdd={add} busy={busy} guest={session.guest} />
-      {asking && (
-        <ConfirmModal
-          title={title}
-          message={t('tastings.bring.late', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again.' })}
-          confirmLabel={t('addBottle.title', 'Add Bottle')}
-          confirmClass="btn btn-primary btn-small"
-          onConfirm={async () => settle(await send(asking.wine, { waits: true }))}
-          onCancel={() => settle({})}
-        />
-      )}
+      <AddWine onAdd={add} busy={busy} guest={session.guest} stays={!planned} />
     </>
   );
   // At the table the scoring comes first: a taster without a bottle gets one line to open.
