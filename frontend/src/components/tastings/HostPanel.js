@@ -197,7 +197,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper }) {
       {closing && (
         <ConfirmModal
           title={t('tastings.close.title', 'Close the tasting')}
-          message={t('tastings.close.confirm', 'Every wine still hidden is revealed and the results are final. This cannot be undone.')}
+          message={t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.')}
           confirmLabel={t('tastings.close.yes', 'Close it')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await locking(() => closeTasting(apiFetch, tasting.id)); setClosing(false); }}

@@ -10,7 +10,7 @@ import AddWine from './AddWine';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
 import { formatPrice } from '../../utils/appLocale';
-import { LIMITS, guessFieldText, isRanked, onlyShowsPrices, wineLine } from '../../config/tastings';
+import { LIMITS, asShown, guessFieldText, isRanked, onlyShowsPrices, wineLine } from '../../config/tastings';
 
 const hasAnswer = (answer, field) => {
   if (field === 'grape') return answer.grapes.length > 0;
@@ -139,14 +139,17 @@ WineAnswer.propTypes = {
  * The host's flight: the wines in pouring order (the order the bags are
  * numbered in), each in its flight. Before the start the host adds, removes,
  * reorders and moves wines between flights; in a running tasting a late
- * bottle can still be added, and a wine nobody has scored taken out, except
- * where the host does not hold the key: there the server lets no wine go once
- * the letters are dealt (which wine could go would tell the host what is in a
- * glass), so there a late bottle asks first (AddWine `stays`). Where each
- * taster brings a bottle, a row the host did not bring says whose it is; the
- * server sends no more of it before its reveal, and once the letters are dealt
- * neither an id nor a flight. Taking such a bottle out asks first: only the
- * one who brought it can put it back.
+ * bottle can still be added, and a wine nobody has entered anything for taken
+ * out, except where the host does not hold the key: there the server lets no
+ * wine go once the letters are dealt (which wine could go would tell the host
+ * what is in a glass), so there a late bottle asks first (AddWine `stays`).
+ * Where each taster brings a bottle, a row the host did not bring says whose it
+ * is, or of one that came late only that it is there; the server sends no more
+ * of it before its reveal, and once the letters are dealt neither an id nor a
+ * flight. Taking such a bottle out asks first, since only the one who brought
+ * it can put it back, and so does taking out the last wine still hidden in a
+ * running tasting: with none left hidden the tasting is revealed, for good
+ * (backend services/tastingOps.removeWine).
  *
  * A wine comes from the host's cellar, from the registry, or is typed in.
  * `act(call)` runs a request and shows the tasting its answer carried. One
@@ -158,7 +161,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { busy, change } = useOneChange(act);
-  // Somebody else's bottle the host is being asked about before it is taken out.
+  // The row the host is being asked about before it is taken out.
   const [removing, setRemoving] = useState(null);
   const rows = tasting.flight || [];
   const planned = tasting.can.arrange;
@@ -181,7 +184,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const toSet = (row) => ('broughtBy' in row ? []
     : [...(row.revealed ? [] : asked), ...(onlyShowsPrices(tasting) && tasting.can.edit ? ['price'] : [])]);
 
-  const add = (wine, { waits } = {}) => change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: joins }]), { waits });
+  const add = (wine, { waits } = {}) => change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: joins }], asShown(tasting)), { waits });
   // What a row is called: its wine, or whose bottle it is where that is all the host is told.
   const nameOf = (row) => (row.wine
     ? wineLine(row.wine) || t('common.unknownWine', 'Unknown wine')
@@ -195,6 +198,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
     [next[i], next[i + by]] = [next[i + by], next[i]];
     arrange(next);
   };
+  const endsIt = (row) => tasting.status === 'running' && rows.every((r) => r.revealed || r.id === row.id);
   const remove = (row) => change(() => removeTastingWine(apiFetch, tasting.id, row.id));
   const removeText = (row) => t('tastings.flight.remove', { wine: nameOf(row), defaultValue: 'Remove {{wine}}' });
   const setFlight = (i, flight) => arrange(rows.map((r, at) => (at === i ? { ...r, flight } : r)));
@@ -226,7 +230,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
               </>
             )}
             {canRemove && !row.revealed && (
-              <button type="button" className="tasting-icon-btn" disabled={busy} onClick={() => ('broughtBy' in row ? setRemoving(row) : remove(row))} aria-label={removeText(row)}>
+              <button type="button" className="tasting-icon-btn" disabled={busy} onClick={() => ('broughtBy' in row || endsIt(row) ? setRemoving(row) : remove(row))} aria-label={removeText(row)}>
                 <Icon icon={X} />
               </button>
             )}
@@ -251,6 +255,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
       {removing && (
         <ConfirmModal
           title={removeText(removing)}
+          message={endsIt(removing) ? t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.') : undefined}
           confirmLabel={t('tastings.people.removeYes', 'Remove')}
           onConfirm={async () => { await remove(removing); setRemoving(null); }}
           onCancel={() => setRemoving(null)}

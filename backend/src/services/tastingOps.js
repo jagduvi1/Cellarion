@@ -25,15 +25,15 @@ const { stripHtml } = require('../utils/sanitize');
 const { findVisibleWine } = require('./wineVisibility');
 const { logAudit } = require('./audit');
 const { tallyFor } = require('./tastingTally');
-const { headToHead } = require('./tastingStats');
+const { headToHead, bestValue } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, KEY_HOLDERS, keyHoldersFor, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
+  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
-const { isBringerOf, isHostsOwn, knownBottles, withoutBottles } = require('./tastingBringers');
+const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -409,10 +409,6 @@ const withGuessFields = (fields) => (fields.length
 // The Mongo clause for "each taster brings a bottle, or not, as it was read".
 const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
 
-// How much a mode tells the table of the wines before a reveal: which wine is
-// in which glass, which wines there are, or nothing.
-const TELLS = Object.freeze({ open: 2, semi_blind: 1, blind: 0, double_blind: 0 });
-
 /**
  * Change a tasting's settings. The name, date, place, theme and reveal step,
  * and whether the results show the wines' prices, can change until it is
@@ -425,8 +421,10 @@ const TELLS = Object.freeze({ open: 2, semi_blind: 1, blind: 0, double_blind: 0 
  * Where each taster brings a bottle, what the others brought is not the
  * host's to tell by changing a setting: while a bottle of somebody else's is in
  * the flight, the mode does not become one that tells the table more of the
- * wines than its bringer was told it would (TELLS), and the flight does not go
- * back to being the host's.
+ * wines than its bringer was told it would (tastingBringers.broughtUnderLess),
+ * and the flight does not go back to being the host's. A more hidden mode can
+ * be tried and taken back: what decides is the mode a bottle was brought in,
+ * not the one before.
  *
  * A tasting that shows its prices and has no currency gets the host's own
  * (fitCurrency). The first currency a tasting gets is also that of the prices
@@ -467,10 +465,11 @@ async function updateTasting({ req, via }, id, body = {}) {
     settings.keyHolder = key.keyHolder;
     Object.assign(guard, { mode: tasting.mode, keyHolder: tasting.keyHolder, bring: bringAsRead(tasting) });
   }
-  const tellsMore = tasting.bring && (settings.bring === false || (settings.mode !== undefined && TELLS[settings.mode] > TELLS[tasting.mode]));
-  if (tellsMore) {
-    if (tasting.wines.some((w) => !isBringerOf(tasting, w, me))) return REFUSE.bottlesBrought();
-    guard.wines = { $not: { $elemMatch: { broughtBy: { $ne: me._id } } } };
+  const givenBack = settings.bring === false;
+  if (tasting.bring && (givenBack || (settings.mode !== undefined && tellsMore(settings.mode, tasting.mode)))) {
+    const inTheWay = broughtUnderLess(tasting, me, givenBack ? null : settings.mode);
+    if (inTheWay.any) return REFUSE.bottlesBrought();
+    guard.wines = inTheWay.filter;
   }
   if (settings.mode !== undefined || settings.guessFields !== undefined) {
     const guessing = fitGuessFields(settings, tasting);
@@ -510,6 +509,26 @@ async function updateTasting({ req, via }, id, body = {}) {
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
   return { tasting: updated };
 }
+
+/**
+ * What the person adding a wine had before them when they did: the stage and
+ * the mode of the tasting, as their screen or the assistant's look-up said.
+ * → { shown: { status, mode } }, with null where nothing was sent | { error }
+ */
+function readShown(raw) {
+  if (raw === undefined || raw === null) return { shown: null };
+  if (!STATUSES.includes(raw.status) || !MODES.includes(raw.mode)) {
+    return invalid('shown must hold the status and the mode of the tasting as the person saw it');
+  }
+  return { shown: { status: raw.status, mode: raw.mode } };
+}
+
+/**
+ * Has the tasting moved on from what they were shown, in a way that makes
+ * adding a wine another thing? Once it has started a wine gets a letter and
+ * stays, and another mode tells the table more or less of it.
+ */
+const movedOnFrom = (tasting, shown) => tasting.mode !== shown.mode || (shown.status === 'planned' && tasting.status !== 'planned');
 
 /**
  * Put `me`'s resolved wine rows at the end of the flight of a tasting that is
@@ -557,16 +576,23 @@ async function putInFlight(tasting, me, rows, clauses = []) {
  * Before the start they go to the end of the flight order; in a running
  * tasting each also gets the next letter, for the bottle that turns up late.
  * Where each taster brings a bottle these are the host's own.
+ *
+ * `shown` is what the host's screen said of the tasting (readShown). Where the
+ * host does not hold the key a wine that got its letter stays, so there one
+ * sent from a device that has not heard of the start is refused.
  * REST POST /api/tastings/:id/wines and MCP update_tasting.
  * → { tasting, added, skipped } | { error }
  */
-async function addWines({ req, via }, id, inputs) {
+async function addWines({ req, via }, id, inputs, { shown } = {}) {
+  const seen = readShown(shown);
+  if (seen.error) return seen;
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
   if (tasting.status !== 'planned' && tasting.status !== 'running') {
     return tasting.status === 'closed' ? REFUSE.closed() : REFUSE.notRunning();
   }
+  if (seen.shown && tasting.keyHolder !== 'host' && movedOnFrom(tasting, seen.shown)) return REFUSE.changed();
   const resolved = await resolveWineInputs(req, inputs, knownBottles(tasting, me));
   if (resolved.error) return resolved;
   const { skipped } = resolved;
@@ -608,11 +634,13 @@ function removalRefusal(tasting, wine) {
 
 /**
  * Take a wine out of the flight. Before the start any wine. In a running
- * tasting only one that is not revealed and that nobody has scored, and none
- * at all where the host does not hold the key: which wine may go, and which
- * letter is then missing, would tell the host what is in a glass. When the
- * wine taken out was the last hidden one, the tasting is revealed. A bottle
- * somebody else brought is the host's to take out before the start, too.
+ * tasting only one that is not revealed and that nobody has entered anything
+ * for, and none at all where the host does not hold the key: which wine may
+ * go, and which letter is then missing, would tell the host what is in a
+ * glass. When the wine taken out was the last hidden one, the tasting is
+ * revealed, for good: the host's screen and the MCP tool ask about that one
+ * first. A bottle somebody else brought is the host's to take out before the
+ * start, too.
  * REST DELETE /api/tastings/:id/wines/:wineId and MCP update_tasting.
  */
 async function removeWine({ req, via }, id, wineId) {
@@ -628,7 +656,7 @@ async function removeWine({ req, via }, id, wineId) {
   if (tasting.status === 'running') {
     const refusal = removalRefusal(tasting, wine);
     if (refusal) return refusal;
-    // Still hidden and still unscored when the write lands, not only when it was read.
+    // Still hidden and still without an entry when the write lands, not only when it was read.
     filter.wines = { $elemMatch: { _id: wine._id, revealedAt: null } };
     filter.entries = { $not: { $elemMatch: { wine: wine._id } } };
   }
@@ -852,11 +880,11 @@ async function revealWines({ req, via }, id, what) {
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
-/** The $set and arrayFilters that write each wine's frozen figures, and the votes between the first two. */
+/** The $set and arrayFilters that write what a closed tasting keeps: each wine's figures, the votes between the first two, the best buy. */
 function resultWrites(tasting) {
   const unfrozen = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
   const tally = tallyFor(unfrozen, unfrozen.wines);
-  const $set = { headToHead: headToHead(unfrozen) };
+  const $set = { headToHead: headToHead(unfrozen), bestValue: bestValue(unfrozen) };
   const arrayFilters = [];
   tasting.wines.forEach((wine, i) => {
     const { average, count, spread, low, high, rank } = tally.get(String(wine._id));
@@ -897,13 +925,14 @@ async function closeTasting({ req, via }, id) {
   return { tasting: closed };
 }
 
-async function closeNow(tastingId) {
+// `onlyIf` is a filter the tasting still has to match when the close lands.
+async function closeNow(tastingId, onlyIf = {}) {
   const now = new Date();
   // First the status, in one step with the reveal of what was still hidden:
   // from here no score can land (tastingEntryOps asks for a running tasting),
   // so the figures frozen next are final.
   const closed = await Tasting.findOneAndUpdate(
-    { _id: tastingId, status: { $ne: 'closed' } },
+    { _id: tastingId, $and: [{ status: { $ne: 'closed' } }, onlyIf] },
     { $set: { status: 'closed', closedAt: now, joinOpen: false, 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
     { new: true, arrayFilters: [{ 'w.revealedAt': null }] },
   ).lean();
@@ -935,9 +964,14 @@ async function ensureLetters(tasting) {
   ).lean();
 }
 
-/** Close a tasting nobody closed (services/tastingRetentionJob). → the closed tasting or null. */
-async function closeAsSystem(tastingId) {
-  const closed = await closeNow(tastingId);
+/**
+ * Close a tasting nobody closed (services/tastingRetentionJob). `stillDue` is
+ * the filter that made it due, asked again by the write itself: a close is
+ * final, and its host may have come back since the job read its list.
+ * → the closed tasting, or null when it was left alone
+ */
+async function closeAsSystem(tastingId, stillDue) {
+  const closed = await closeNow(tastingId, stillDue);
   if (closed) logAudit(null, 'tasting.close', { type: 'tasting', id: closed._id }, { via: 'retention' });
   return closed;
 }
@@ -958,5 +992,5 @@ async function deleteTasting({ req, via }, id) {
 module.exports = {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
   startTasting, revealWines, closeTasting, closeAsSystem, freezeResults, deleteTasting,
-  parseSettings, dealLetters, resolveWineInputs, putInFlight, storeWineAnswer,
+  parseSettings, dealLetters, resolveWineInputs, readShown, movedOnFrom, putInFlight, storeWineAnswer,
 };

@@ -33,7 +33,7 @@ const HAS_GUEST = { $elemMatch: { user: null } };
 /** Close the tastings nobody closed. → how many. */
 async function closeLeftOpen(now) {
   const idleSince = new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS);
-  const due = await Tasting.find({
+  const isDue = {
     $or: [
       { status: 'revealed', revealedAt: { $lt: new Date(now - AUTO_CLOSE_REVEALED_DAYS * DAY_MS) } },
       {
@@ -44,11 +44,13 @@ async function closeLeftOpen(now) {
         $or: [{ date: null }, { date: { $lt: idleSince } }],
       },
     ],
-  }).select('_id').limit(BATCH).lean();
+  };
+  const due = await Tasting.find(isDue).select('_id').limit(BATCH).lean();
   let closed = 0;
   for (const { _id } of due) {
     try {
-      if (await closeAsSystem(_id)) closed++;
+      // Its turn may come long after the list was read: one that somebody came back to meanwhile is left to them.
+      if (await closeAsSystem(_id, isDue)) closed++;
     } catch (err) {
       logger.warn({ err, tasting: String(_id) }, 'closing a tasting left open failed');
     }

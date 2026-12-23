@@ -16,7 +16,7 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
-const { seatsIn, roomFor, guestNameOf, freeGuestName } = require('./tastingPeopleOps');
+const { seatsIn, roomForGuests, guestNameOf, freeGuestName } = require('./tastingPeopleOps');
 const { REFUSE, invalid, loadForHost, auditDetail } = require('./tastingShared');
 
 /**
@@ -32,7 +32,7 @@ async function addPaperTasters({ req, via }, id, rawNames) {
   }
   const names = rawNames.map(guestNameOf);
   if (names.some((name) => !name)) return REFUSE.guestNameNeeded();
-  // Twice at most: a join landing between the read and the write makes the
+  // Twice at most: a guest who joins between the read and the write makes the
   // guarded push miss, and the second pass counts and names again.
   for (let attempt = 0; attempt < 2; attempt++) {
     const loaded = await loadForHost(req.user.id, id);
@@ -56,12 +56,8 @@ async function addPaperTasters({ req, via }, id, rawNames) {
       });
     }
     const updated = await Tasting.findOneAndUpdate(
-      // Still theirs and open, the rows as they were read (for the guests'
-      // own cap and the names that were free), and the seats still free.
-      {
-        _id: tasting._id, host: req.user.id, status: { $ne: 'closed' },
-        tasters: { $size: tasting.tasters.length }, ...roomFor(names.length),
-      },
+      // Still theirs and open, with room for all of them.
+      { _id: tasting._id, host: req.user.id, status: { $ne: 'closed' }, ...roomForGuests(tasting, names.length) },
       { $push: { tasters: { $each: rows } }, $inc: { version: 1 } },
       { new: true },
     ).lean();

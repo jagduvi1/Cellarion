@@ -15,7 +15,7 @@
 const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
-const { resolveWineInputs, putInFlight, storeWineAnswer } = require('./tastingOps');
+const { resolveWineInputs, readShown, movedOnFrom, putInFlight, storeWineAnswer } = require('./tastingOps');
 const { isBringerOf, knownBottles, countsFor, roomForTheirs } = require('./tastingBringers');
 const { lateFlight } = require('./tastingRanking');
 const { REFUSE, invalid, loadFor, rowById, auditDetail, auditRequestOf } = require('./tastingShared');
@@ -49,16 +49,23 @@ function bringingRefusal(tasting, me) {
  * being told what is in it. What a bottle cost its owner is not taken along:
  * where the price is guessed, or the host shows the prices, the table is told
  * it at the reveal, so it is theirs to say (setMyWineAnswer).
+ *
+ * `shown` is the stage and the mode the person had before them when they sent
+ * it (tastingOps.readShown). A bottle added to a running tasting stays, and an
+ * opened one names it to the table, so one sent from a screen that is behind is
+ * refused and its bringer looks again. Without `shown` it is what the first
+ * read finds, so at the least nothing moves on while the bottle is on its way.
  * REST POST /api/tastings/:id/my-wines, POST /api/tasting-guest/:id/my-wines
  * and MCP bring_wine. → { tasting, added, skipped } | { error }
  */
-async function bringWines({ req, via }, who, id, inputs) {
+async function bringWines({ req, via }, who, id, inputs, { shown } = {}) {
   const guest = !who.userId;
   if (guest && Array.isArray(inputs) && inputs.some((wine) => wine && (wine.bottleId !== undefined || wine.wineId !== undefined))) {
     return invalid('A guest types the wine in: its name, and its producer and vintage if they like');
   }
-  // How much the table is told of a wine, when this bottle was sent.
-  let toldThen = null;
+  const seen = readShown(shown);
+  if (seen.error) return seen;
+  let before = seen.shown;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (attempt) await aMoment(attempt);
     const loaded = await loadFor(who, id);
@@ -66,9 +73,9 @@ async function bringWines({ req, via }, who, id, inputs) {
     const { tasting, me } = loaded;
     const refusal = bringingRefusal(tasting, me);
     if (refusal) return refusal;
-    // The host may have opened the wines since: whoever brings one sees that first.
-    toldThen = toldThen || tasting.mode;
-    if (tasting.mode !== toldThen) return REFUSE.changed();
+    // The host may have started, or opened the wines, since: whoever brings one sees that first.
+    before = before || { status: tasting.status, mode: tasting.mode };
+    if (movedOnFrom(tasting, before)) return REFUSE.changed();
     const resolved = await resolveWineInputs(guest ? { user: null } : req, inputs, knownBottles(tasting, me));
     if (resolved.error) return resolved;
     const { skipped } = resolved;
@@ -80,7 +87,7 @@ async function bringWines({ req, via }, who, id, inputs) {
     const flight = lateFlight(tasting);
     if (flight === null) return REFUSE.flightRevealed();
     const wines = resolved.wines.map((wine) => ({
-      ...wine, flight, broughtBy: me._id, answer: { ...wine.answer, price: null, currency: null },
+      ...wine, flight, broughtBy: me._id, broughtIn: tasting.mode, byGuest: guest, answer: { ...wine.answer, price: null, currency: null },
     }));
     // Room in this taster's share, and they still at the table, when the write lands.
     const { tasting: updated, error } = await putInFlight(tasting, me, wines, [

@@ -5,7 +5,7 @@ import Icon from '../Icon';
 import useOneChange from '../../hooks/useOneChange';
 import AddWine from './AddWine';
 import { WineAnswer } from './FlightEditor';
-import { LIMITS, onlyShowsPrices, wineLine } from '../../config/tastings';
+import { LIMITS, asShown, onlyShowsPrices, wineLine } from '../../config/tastings';
 
 /**
  * "Your bottle", in a tasting where each taster brings one: say which wine it
@@ -43,12 +43,13 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
     ...(revealed.has(row.letter) ? [] : guessed),
     ...(onlyShowsPrices(tasting) && tasting.currency && tasting.status !== 'closed' ? ['price'] : []),
   ];
-  const add = (wine, { waits } = {}) => change(() => session.bringWines(tasting.id, [wine]), { waits });
+  const add = (wine, { waits } = {}) => change(() => session.bringWines(tasting.id, [wine], asShown(tasting)), { waits });
 
   const title = t('tastings.bring.title', 'Your bottle');
   const adding = (
     <>
-      {blind && !rows.length && (
+      {/* Of a late bottle the host is not told whose it is; the question AddWine asks says what the others see. */}
+      {blind && planned && !rows.length && (
         <p className="help-text">{t('tastings.bring.help', 'Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.')}</p>
       )}
       <AddWine onAdd={add} busy={busy} guest={session.guest} stays={!planned} />

@@ -212,13 +212,13 @@ describeWithMongo('the parts of a tasting together (real MongoDB)', () => {
       expect(glasses.find((g) => g.wine.name === 'Late Syrah').broughtBy).toBe('Ben');
     });
 
-    test('where nobody is given a list the host is told of a late bottle as of the others: whose it is, and nothing of it', async () => {
+    test('where nobody is given a list the host is told no more of a late bottle: that it is there, not whose it is, since its glass came with it', async () => {
       const { id } = await table();
       await api('POST', `/${id}/start`, HOST);
       await bring(id, ANNA, [{ name: 'Late Syrah' }]);
       const host = await viewOf(id, HOST);
       expect(host.lineup).toBeNull();
-      expect(host.flight.slice(1).map((row) => row.broughtBy)).toEqual(['Anna', 'Anna', 'Carla']);
+      expect(host.flight.slice(1).map((row) => row.broughtBy)).toEqual([null, 'Anna', 'Carla']);
       expect(JSON.stringify(host)).not.toContain('Syrah');
     });
   });
@@ -420,6 +420,42 @@ describeWithMongo('the parts of a tasting together (real MongoDB)', () => {
       expect(after.stats.winner).toEqual(verdict);
       expect(after.glasses.map((g) => g.result.average)).toEqual(before.glasses.map((g) => g.result.average));
       expect(glassOf(after, Bravo)).toMatchObject({ broughtBy: null, result: { average: 1.2, count: 5, rank: 1 } });
+    });
+  });
+
+  describe('the best value of a closed evening', () => {
+    /** Closed with the prices shown, everything scored 90: Anna's Bravo (50) was the best buy, then Ben's Charlie (100) and the host's Delta (300). */
+    const closedEvening = async () => {
+      const id = await newTasting({ mode: 'blind', bring: true, showPrices: true, currency: 'SEK', wines: [{ name: 'Delta' }] });
+      const code = await openLink(id);
+      for (const member of [ANNA, BEN]) await api('POST', '/join', member, { code });
+      const says = async (as, name, price) => api('PATCH', `/${id}/my-wines/${(await wineIn(id, name))._id}`, as, { answer: { price } });
+      await bring(id, ANNA, [{ name: 'Bravo' }]);
+      await bring(id, BEN, [{ name: 'Charlie' }]);
+      for (const [as, name, price] of [[ANNA, 'Bravo', 50], [BEN, 'Charlie', 100], [HOST, 'Delta', 300]]) await says(as, name, price);
+      await api('POST', `/${id}/start`, HOST);
+      const at = await lettersOf(id);
+      for (const letter of Object.values(at)) await api('PUT', `/${id}/entries/${letter}`, HOST, { score: 90 });
+      await api('POST', `/${id}/close`, HOST);
+      return { id, at };
+    };
+    const valueOf = async (id) => (await viewOf(id, HOST)).stats.value?.map((row) => row.letter) ?? null;
+
+    test('is not another wine once the one who brought the best has erased their account: then there is none to name', async () => {
+      const { eraseMemberFromTastings } = require('./tastingErasure');
+      const { id, at } = await closedEvening();
+      expect(await valueOf(id)).toEqual([at.Bravo, at.Charlie, at.Delta]);
+      await eraseMemberFromTastings(ANNA);
+      expect(await valueOf(id)).toBeNull();
+      // What was frozen is the glass, not what it cost.
+      expect(JSON.stringify(await stored(id))).not.toMatch(/"price":50\b/);
+    });
+
+    test('is still the same wine when somebody else\'s price has gone', async () => {
+      const { eraseMemberFromTastings } = require('./tastingErasure');
+      const { id, at } = await closedEvening();
+      await eraseMemberFromTastings(BEN);
+      expect(await valueOf(id)).toEqual([at.Bravo, at.Delta]);
     });
   });
 

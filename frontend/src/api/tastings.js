@@ -24,8 +24,8 @@ export const updateTasting = (apiFetch, id, settings) => apiFetch(`/api/tastings
 
 export const deleteTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}`, { method: 'DELETE' });
 
-/** wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }], each with an optional flight. */
-export const addTastingWines = (apiFetch, id, wines) => apiFetch(`/api/tastings/${id}/wines`, json('POST', { wines }));
+/** wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }], each with an optional flight; shown: config/tastings asShown. */
+export const addTastingWines = (apiFetch, id, wines, shown) => apiFetch(`/api/tastings/${id}/wines`, json('POST', { wines, shown }));
 
 /** order: every wine once, [{ id, flight }], in pouring order. */
 export const arrangeTastingWines = (apiFetch, id, order) => apiFetch(`/api/tastings/${id}/wines`, json('PUT', { order }));
@@ -40,8 +40,8 @@ export const getTastingVocabulary = (apiFetch, { signal } = {}) => apiFetch('/ap
 export const removeTastingWine = (apiFetch, id, wineId) => apiFetch(`/api/tastings/${id}/wines/${wineId}`, { method: 'DELETE' });
 
 // Where each taster brings a bottle, the member's own (not the host's flight).
-/** wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }]. → { tasting, added, skipped } */
-export const bringTastingWines = (apiFetch, id, wines, { signal } = {}) => apiFetch(`/api/tastings/${id}/my-wines`, { ...json('POST', { wines }), signal });
+/** wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }]; shown: config/tastings asShown. → { tasting, added, skipped } */
+export const bringTastingWines = (apiFetch, id, wines, { shown, signal } = {}) => apiFetch(`/api/tastings/${id}/my-wines`, { ...json('POST', { wines, shown }), signal });
 
 export const setMyTastingWineAnswer = (apiFetch, id, wineId, answer, { signal } = {}) =>
   apiFetch(`/api/tastings/${id}/my-wines/${wineId}`, { ...json('PATCH', { answer }), signal });
@@ -118,8 +118,9 @@ export const saveGuestEntry = (guestKey, id, letter, fields, options = {}) =>
 export const saveGuestRanking = (guestKey, id, flight, order, options = {}) =>
   guestFetch(`/${id}/ranking`, { guestKey, ...json('PUT', { flight, order }), ...options });
 
-/** A guest types the wine they bring: [{ name, producer?, vintage? }]. */
-export const bringGuestWines = (guestKey, id, wines, { signal } = {}) => guestFetch(`/${id}/my-wines`, { guestKey, ...json('POST', { wines }), signal });
+/** A guest types the wine they bring: [{ name, producer?, vintage? }]; shown: config/tastings asShown. */
+export const bringGuestWines = (guestKey, id, wines, { shown, signal } = {}) =>
+  guestFetch(`/${id}/my-wines`, { guestKey, ...json('POST', { wines, shown }), signal });
 
 export const setMyGuestWineAnswer = (guestKey, id, wineId, answer, { signal } = {}) =>
   guestFetch(`/${id}/my-wines/${wineId}`, { guestKey, ...json('PATCH', { answer }), signal });

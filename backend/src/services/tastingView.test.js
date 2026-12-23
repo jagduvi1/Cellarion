@@ -392,14 +392,14 @@ describe('each taster brings a bottle', () => {
     expect(viewFor(planned, T_HOST).flight[ANNAS]).toEqual({ id: WINE_IDS[ANNAS], bag: 2, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Anna' });
   });
 
-  test('with more than one flight, and bottles that came late, the host\'s rows of the others\' stand by name after their own and hold nothing that ties one to a glass', () => {
+  test('with more than one flight, and bottles that came late, the host\'s rows of the others\' stand by name after their own, a late one without a name, and hold nothing that ties one to a glass', () => {
     const t = bringing();
     // Carla's alone in the second flight; then a late one of Ben's, one of the host's, one of Anna's.
     t.wines[CARLAS].flight = 2;
-    const late = (i, letter, bag, broughtBy) => ({ ...t.wines[i], _id: `bbbbbbbbbbbbbbbbbbbbbbb${bag}`, flight: 2, letter, bag, broughtBy });
+    const late = (i, letter, bag, broughtBy) => ({ ...t.wines[i], _id: `bbbbbbbbbbbbbbbbbbbbbbb${bag}`, flight: 2, letter, bag, broughtBy, late: true });
     t.wines.push(late(ANNAS, 'D', 4, T_BEN), late(HOSTS, 'E', 5, T_HOST), late(ANNAS, 'F', 6, T_ANNA));
     const { flight, glasses } = viewFor(t, T_HOST);
-    expect(flight.map((row) => [row.broughtBy, row.letter])).toEqual([[undefined, 'C'], [undefined, 'E'], ['Anna', null], ['Anna', null], ['Ben', null], ['Carla', null]]);
+    expect(flight.map((row) => [row.broughtBy, row.letter])).toEqual([[undefined, 'C'], [undefined, 'E'], [null, null], [null, null], ['Anna', null], ['Carla', null]]);
     expect(flight.slice(2).map((row) => Object.keys(row).sort())).toEqual(Array(4).fill(['broughtBy', 'letter', 'revealed', 'wine']));
     // The flights are on the glasses, where everyone reads them.
     expect(glasses.map((g) => [g.letter, g.flight])).toEqual([['A', 1], ['B', 2], ['C', 1], ['D', 2], ['E', 2], ['F', 2]]);

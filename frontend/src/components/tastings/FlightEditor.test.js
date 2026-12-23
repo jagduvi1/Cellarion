@@ -348,7 +348,8 @@ describe('a late bottle of the host\'s', () => {
   const running = (over) => plannedHostView({
     status: 'running', can: { ...plannedHostView().can, arrange: false, start: false }, glasses: [{ letter: 'A', flight: 1, revealed: false }, { letter: 'B', flight: 2, revealed: false }], ...over,
   });
-  const added = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'POST').map(([, options]) => JSON.parse(options.body).wines);
+  const posted = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'POST').map(([, options]) => JSON.parse(options.body));
+  const added = () => posted().map((body) => body.wines);
   // The server's own answer to an add: the tasting, and nothing skipped.
   beforeEach(() => { auth.apiFetch = vi.fn(async () => answer({ tasting: server, added: 1, skipped: [] })); });
 
@@ -367,6 +368,14 @@ describe('a late bottle of the host\'s', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
     await waitFor(() => expect(added()).toEqual([[{ bottleId: 'b2', flight: 2 }]]));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('is sent with the stage and the mode this screen shows, for the server to say no to a screen that is behind', async () => {
+    server = plannedHostView({ mode: 'blind', keyHolder: 'bringers', bring: true });
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    await waitFor(() => expect(posted()).toEqual([{ wines: [{ bottleId: 'b1', flight: 1 }], shown: { status: 'planned', mode: 'blind' } }]));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Move down' })[0].disabled).toBe(false));
   });
 
   test('where the wines are ranked it goes in the last flight that is still hidden, also where only the glasses say which that is', async () => {
@@ -406,6 +415,33 @@ describe('taking a wine out', () => {
   test('is offered in a running tasting whose host holds the key', () => {
     render(<Room start={running({ mode: 'blind', keyHolder: 'host' })} />);
     expect(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' })).toBeTruthy();
+  });
+
+  test('asks first about the last one still hidden, since that ends the evening; the others, and any before the start, go at once', async () => {
+    const removals = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'DELETE').map(([url]) => url);
+    const hiddenBut = (...revealed) => plannedHostView().flight.map((row) => ({ ...row, revealed: revealed.includes(row.id) }));
+    const remove = () => fireEvent.click(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' }));
+    server = running({ mode: 'blind', keyHolder: 'host', flight: hiddenBut('w-a', 'w-b') });
+    const last = render(<Room start={server} />);
+    remove();
+    const dialog = screen.getByRole('dialog', { name: 'Remove Tondonia — Rioja 2011' });
+    expect(within(dialog).getByText('Every wine is then revealed and the results are final. This cannot be undone.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.cancel' }));
+    expect(removals()).toEqual([]);
+    remove();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(removals()).toEqual(['/api/tastings/tasting1/wines/w-c']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    last.unmount();
+
+    for (const start of [running({ mode: 'blind', keyHolder: 'host', flight: hiddenBut('w-a') }), plannedHostView({ flight: [plannedHostView().flight[2]] })]) {
+      const before = removals().length;
+      const one = render(<Room start={start} />);
+      remove();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(removals()).toHaveLength(before + 1));
+      one.unmount();
+    }
   });
 
   test('is not offered in a running double-blind tasting: the server lets no wine go there', () => {

@@ -60,6 +60,17 @@ const roomFor = (n) => ({
     ],
   },
 });
+/**
+ * The clause for "`n` more guests fit": seats for them, and among the guests
+ * nobody whose name was not read. Every guest has a name of their own, so there
+ * are then no more of them than were counted, and the names the new ones were
+ * given (freeGuestName) are free still. The number of rows would not tell: one
+ * person leaving and another joining leaves as many.
+ */
+const roomForGuests = (tasting, n) => ({
+  ...roomFor(n),
+  tasters: { $not: { $elemMatch: { user: null, guestName: { $nin: tasting.tasters.filter((t) => !t.user).map((t) => t.guestName) } } } },
+});
 // The Mongo clause for "this row is among the tasters, and has not declined".
 const stillIn = (tasterId) => ({ $elemMatch: { _id: tasterId, state: { $ne: 'declined' } } });
 
@@ -206,9 +217,11 @@ async function setHelper({ req, via }, id, tasterId) {
 
 // Take one taster row out with the entries that are theirs, and their hold on
 // a wine they brought. Never the row of a member who declined: that row is the
-// record of their answer.
+// record of their answer. Never the host's either, asked by the write: an
+// erasure can hand the tasting to this very member after they were read as a
+// taster (services/tastingErasure), and nobody would be left to run it.
 const pullTaster = (tastingId, tasterId) => Tasting.findOneAndUpdate(
-  { _id: tastingId, tasters: stillIn(tasterId) },
+  { _id: tastingId, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
   withoutTasters({ $eq: ['$$row._id', tasterId] }),
   { new: true },
 ).lean();
@@ -221,15 +234,24 @@ const pullTaster = (tastingId, tasterId) => Tasting.findOneAndUpdate(
  * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
  */
 async function removeTaster({ req, via }, id, tasterId) {
-  const loaded = await loadForHost(req.user.id, id);
-  if (loaded.error) return loaded;
-  const { tasting } = loaded;
-  const target = rowById(tasting.tasters, tasterId);
-  if (!target) return REFUSE.changed();
-  if (target.role === 'host') return invalid('The host cannot be removed; delete the tasting instead.');
-  if (target.state === 'declined') return REFUSE.declinedStays();
+  const read = async () => {
+    const loaded = await loadForHost(req.user.id, id);
+    if (loaded.error) return loaded;
+    const target = rowById(loaded.tasting.tasters, tasterId);
+    if (!target) return REFUSE.changed();
+    if (target.role === 'host') return invalid('The host cannot be removed; delete the tasting instead.');
+    if (target.state === 'declined') return REFUSE.declinedStays();
+    return { tasting: loaded.tasting, target };
+  };
+  const found = await read();
+  if (found.error) return found;
+  const { tasting, target } = found;
   const updated = await pullTaster(tasting._id, target._id);
-  if (!updated) return REFUSE.changed();
+  if (!updated) {
+    // The guard said no: read once more and say which part of it.
+    const again = await read();
+    return again.error ? again : REFUSE.changed();
+  }
   audit(req, 'tasting.taster.remove', updated, auditDetail(via, { taster: String(target._id), guest: !target.user }));
   return { tasting: updated };
 }
@@ -242,12 +264,20 @@ async function removeTaster({ req, via }, id, tasterId) {
  * respond_to_tasting. → { left: true } | { error }
  */
 async function leaveTasting({ req, via }, who, id) {
-  const loaded = await loadFor(who, id);
-  if (loaded.error) return loaded;
-  const { tasting, me } = loaded;
-  if (me.role === 'host') return invalid('The host cannot leave; delete the tasting instead.');
+  const read = async () => {
+    const loaded = await loadFor(who, id);
+    if (!loaded.error && loaded.me.role === 'host') return invalid('The host cannot leave; delete the tasting instead.');
+    return loaded;
+  };
+  const found = await read();
+  if (found.error) return found;
+  const { tasting, me } = found;
   const updated = await pullTaster(tasting._id, me._id);
-  if (!updated) return REFUSE.notFound();
+  if (!updated) {
+    // The guard said no: they are gone already, or the tasting is theirs to host now.
+    const again = await read();
+    return again.error ? again : REFUSE.changed();
+  }
   audit(auditRequestOf(req, me), 'tasting.leave', updated, auditDetail(via, { taster: String(me._id), guest: !me.user }));
   return { left: true };
 }
@@ -372,8 +402,8 @@ function freeGuestName(tasting, name) {
 async function joinAsGuest({ req }, code, rawName) {
   const name = guestNameOf(rawName);
   if (!name) return REFUSE.guestNameNeeded();
-  // Twice at most: a join landing between the read and the write makes the
-  // guarded push miss, and the second pass counts again.
+  // Twice at most: a guest who joins between the read and the write makes the
+  // guarded push miss, and the second pass counts and names again.
   for (let attempt = 0; attempt < 2; attempt++) {
     const tasting = await findByJoinCode(code);
     if (!tasting) return REFUSE.joinClosed();
@@ -383,14 +413,8 @@ async function joinAsGuest({ req }, code, rawName) {
     const tasterId = new mongoose.Types.ObjectId();
     const updated = await Tasting.findOneAndUpdate(
       // The code as the tasting holds it, not as it was sent: a link replaced
-      // between the read and this write must not let the old one in. The rows
-      // as they were read, for the guests' own cap and the name that was
-      // free; and a seat still free, which a member who had declined may have
-      // taken since without adding a row.
-      {
-        _id: tasting._id, status: { $in: LINK_STAGES }, joinOpen: true, joinCode: tasting.joinCode,
-        tasters: { $size: tasting.tasters.length }, ...roomFor(1),
-      },
+      // between the read and this write must not let the old one in.
+      { _id: tasting._id, status: { $in: LINK_STAGES }, joinOpen: true, joinCode: tasting.joinCode, ...roomForGuests(tasting, 1) },
       {
         $push: {
           tasters: {
@@ -412,8 +436,8 @@ async function joinAsGuest({ req }, code, rawName) {
 
 /**
  * A guest who has signed in since takes their seat along: the guest row
- * becomes the member's, with its scores and notes, and is no longer deleted
- * with the guests. An invitation the member had not answered (or had
+ * becomes the member's, with its scores and notes and the wines they brought,
+ * and is no longer deleted with the guests. An invitation the member had not answered (or had
  * declined) gives way to it, and the helper's role the host gave that
  * invitation comes along; a seat they already score from does not give way.
  * Not for a demo account. REST POST /api/tastings/:id/claim.
@@ -459,6 +483,15 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
             },
           },
         },
+        // The member's from here on, like a wine they put in themselves: their
+        // export says so, and their erasure takes what they said it cost.
+        wines: {
+          $map: {
+            input: '$wines',
+            as: 'wine',
+            in: { $cond: [{ $eq: ['$$wine.broughtBy', guest._id] }, { $mergeObjects: ['$$wine', { addedBy: uid, byGuest: false }] }, '$$wine'] },
+          },
+        },
       },
     }],
     { new: true },
@@ -472,5 +505,5 @@ module.exports = {
   inviteMembers, memberIdsByUsername, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, peekJoinLink, joinAsMember, joinAsGuest, claimGuestSeat,
   // How a seat is counted and a guest is named, for services/tastingPaperOps.
-  seatsIn, roomFor, guestNameOf, freeGuestName,
+  seatsIn, roomForGuests, guestNameOf, freeGuestName,
 };

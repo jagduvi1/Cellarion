@@ -155,7 +155,9 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     next.note = note;
   }
   const rank = before?.rank ?? null;
-  const empty = next.score === null && !next.note && isEmptyGuess(next.guess) && rank === null;
+  // Nothing the taster wrote is left in it. A rank still keeps the entry.
+  const bare = next.score === null && !next.note && isEmptyGuess(next.guess);
+  const empty = bare && rank === null;
   const rememberScale = ownScale && me.scale !== scale;
   const unchanged = before && before.score === next.score && before.scale === next.scale && before.note === next.note
     && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null);
@@ -208,7 +210,9 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
       break;
     }
     updated = await Tasting.findOneAndUpdate(
-      { ...guard, entries: { $elemMatch: mine } },
+      // One the rank alone keeps is kept only while that is still there: an
+      // entry of nothing would hold the wine in the flight (tastingOps.removeWine).
+      { ...guard, entries: { $elemMatch: bare ? { ...mine, rank: { $ne: null } } : mine } },
       {
         $set: {
           'entries.$[e].score': next.score, 'entries.$[e].scale': next.scale, 'entries.$[e].normalized': next.normalized,
@@ -218,7 +222,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
       },
       { new: true, arrayFilters: [{ 'e.taster': me._id, 'e.wine': wine._id }, ...scaleFilter] },
     ).lean();
-    if (updated) break;
+    if (updated || bare) break;
     updated = await Tasting.findOneAndUpdate(
       { ...guard, entries: { $not: { $elemMatch: mine } } },
       { $push: { entries: { ...mine, ...next, updatedAt: now } }, ...(rememberScale ? { $set: scaleSet } : {}), ...extra },

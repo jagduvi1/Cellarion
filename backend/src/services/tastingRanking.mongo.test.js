@@ -184,6 +184,30 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       expect(ranksOf(await viewOf(id, ANNA))).toEqual({ A: 1, B: 2, C: 3 });
       expect((await api('PUT', `/${id}/entries/A`, ANNA, { note: '' })).body.entry).toMatchObject({ note: '', rank: 1 });
     });
+
+    test('a note taken away while the ranking is cleared leaves nothing behind that would hold the wine in the flight', async () => {
+      const { id } = await table();
+      await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tar' });
+      await rank(id, ANNA, ['A', 'B', 'C']);
+      const clearNote = () => api('PUT', `/${id}/entries/A`, ANNA, { note: '' });
+      // Her phone reads a wine that is ranked; her laptop clears the ranking before the phone writes.
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => rank(id, ANNA, []));
+      expect(await clearNote()).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(waylaid.used).toBe(true);
+      expect(await entriesOf(id)).toMatchObject([{ note: 'tar', rank: null }]);
+      // The phone sends it again, and the entry goes.
+      expect((await clearNote()).body).toMatchObject({ entry: null });
+      expect(await entriesOf(id)).toEqual([]);
+
+      // The same where the laptop took the note away as well: nothing is put back.
+      await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tar' });
+      await rank(id, ANNA, ['A', 'B', 'C']);
+      beforeNextWrite('findOneAndUpdate', async () => { await clearNote(); await rank(id, ANNA, []); });
+      await clearNote();
+      expect(await entriesOf(id)).toEqual([]);
+      const wineId = (await viewOf(id, HOST)).flight[0].id;
+      expect((await api('DELETE', `/${id}/wines/${wineId}`, HOST)).status).toBe(200);
+    });
   });
 
   describe('an order that is refused', () => {
@@ -276,6 +300,22 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       const { flight } = await viewOf(id, HOST);
       expect(await api('DELETE', `/${id}/wines/${flight[1].id}`, HOST)).toMatchObject({ status: 400, body: { code: 'tasting_wine_scored' } });
     });
+
+    test('a refusal does not speak of scores where nobody gives any: a wine that is ranked, one that is revealed, and what a bottle is', async () => {
+      const { id } = await table({ wines: TWO_FLIGHTS });
+      await rank(id, ANNA, ['A', 'B', 'C']);
+      const [a, , , d] = (await viewOf(id, HOST)).flight.map((row) => row.id);
+      const refusals = [await api('DELETE', `/${id}/wines/${a}`, HOST)];
+      await api('POST', `/${id}/reveal`, HOST, { flight: 1 });
+      refusals.push(
+        await rank(id, ANNA, ['C', 'B', 'A']), await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tar' }),
+        await api('PATCH', `/${id}/wines/${a}`, HOST, { answer: { vintage: '2015' } }), await api('DELETE', `/${id}/wines/${a}`, HOST),
+      );
+      await api('PUT', `/${id}/entries/D`, ANNA, { note: 'only a note' });
+      refusals.push(await api('DELETE', `/${id}/wines/${d}`, HOST));
+      expect(refusals.map((res) => res.body.code)).toEqual(['tasting_wine_scored', ...Array(4).fill('tasting_wine_revealed'), 'tasting_wine_scored']);
+      for (const { body } of refusals) expect(body.error).not.toMatch(/scor/i);
+    });
   });
 
   describe('revealing goes by whole flights', () => {
@@ -347,6 +387,11 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${other}`, HOST, { method: 'rank' }));
       expect(await api('PATCH', `/${other}`, HOST, { revealStep: 'wine' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
       expect(await Tasting.findById(other).lean()).toMatchObject({ method: 'rank', revealStep: 'end' });
+      // And the other way round.
+      const third = await newTasting({ mode: 'open' });
+      beforeNextWrite('findOneAndUpdate', () => api('PATCH', `/${third}`, HOST, { revealStep: 'wine' }));
+      expect(await api('PATCH', `/${third}`, HOST, { method: 'rank' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(await Tasting.findById(third).lean()).toMatchObject({ method: 'score', revealStep: 'wine' });
     });
   });
 

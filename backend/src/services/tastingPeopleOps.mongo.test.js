@@ -273,6 +273,26 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
   });
 
+  test('a guest who joins as another person leaves is still counted, and still gets a name of their own', async () => {
+    const id = await newTasting();
+    const code = await openLink(id);
+    await api('POST', '/join', BEN, { code });
+    // Ben goes and an Olga comes while this Olga is on her way in: as many rows as were read, and a name less that is free.
+    const swap = async () => { await api('DELETE', `/${id}/me`, BEN); await joinGuest(code, 'Olga'); };
+    let waylaid = beforeNextWrite('findOneAndUpdate', swap);
+    expect((await joinGuest(code, 'olga')).tasting.me.name).toBe('olga 2');
+    expect(waylaid.used).toBe(true);
+
+    await api('POST', '/join', BEN, { code });
+    await Tasting.updateOne({ _id: id }, { $push: { tasters: { $each: Array.from({ length: LIMITS.guests - 3 }, (_, i) => ({
+      user: null, guestName: `Seeded ${i}`, guestKeyHash: `${i}`.padStart(64, '0'), role: 'taster', state: 'joined',
+    })) } } });
+    waylaid = beforeNextWrite('findOneAndUpdate', swap);
+    expect(await guestApi('POST', '/join', null, { code, name: 'Too late' })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
+    expect(waylaid.used).toBe(true);
+    expect((await Tasting.findById(id).lean()).tasters.filter((t) => !t.user)).toHaveLength(LIMITS.guests);
+  });
+
   describe('the join link', () => {
     test('it lets people in while the tasting is planned or running, and nobody once the wines are revealed', async () => {
       const id = await newTasting({ mode: 'open' });

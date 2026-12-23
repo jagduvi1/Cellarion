@@ -77,7 +77,7 @@ export const memberSession = (apiFetch) => ({
   leave: (id) => answered((s) => leaveTasting(apiFetch, id, { signal: s })),
   vocabulary: () => answered((s) => getTastingVocabulary(apiFetch, { signal: s })),
   // The person's own bottle, where each taster brings one (components/tastings/YourBottle).
-  bringWines: (id, wines) => answered((s) => bringTastingWines(apiFetch, id, wines, { signal: s })),
+  bringWines: (id, wines, shown) => answered((s) => bringTastingWines(apiFetch, id, wines, { shown, signal: s })),
   takeWineBack: (id, wineId) => answered((s) => takeBackTastingWine(apiFetch, id, wineId, { signal: s })),
   answerForWine: (id, wineId, answer) => answered((s) => setMyTastingWineAnswer(apiFetch, id, wineId, answer, { signal: s })),
 });
@@ -89,7 +89,7 @@ export const guestSession = (guestKey) => ({
   saveRanking: (id, flight, order, options = {}) => answered((s) => saveGuestRanking(guestKey, id, flight, order, { ...options, signal: s })),
   leave: (id) => answered((s) => leaveTastingAsGuest(guestKey, id, { signal: s })),
   vocabulary: (id) => answered((s) => getGuestVocabulary(guestKey, id, { signal: s })),
-  bringWines: (id, wines) => answered((s) => bringGuestWines(guestKey, id, wines, { signal: s })),
+  bringWines: (id, wines, shown) => answered((s) => bringGuestWines(guestKey, id, wines, { shown, signal: s })),
   takeWineBack: (id, wineId) => answered((s) => takeBackGuestWine(guestKey, id, wineId, { signal: s })),
   answerForWine: (id, wineId, answer) => answered((s) => setMyGuestWineAnswer(guestKey, id, wineId, answer, { signal: s })),
 });

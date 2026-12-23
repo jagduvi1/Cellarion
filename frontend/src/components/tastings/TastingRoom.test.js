@@ -159,6 +159,22 @@ describe('each taster brings a bottle', () => {
     expect(screen.queryByText('Your bottle')).toBeNull();
   });
 
+  test('a bottle sent from a lobby that has not heard of the start is not added, and the page looks again at once: there is the table', async () => {
+    view = tastingView({ bring: true, keyHolder: 'bringers', myWines: [], status: 'planned', glasses: null, can: { ...tastingView().can, bring: true, score: false } });
+    session.bringWines = vi.fn(async () => {
+      // The host has started meanwhile.
+      view = tastingView({ bring: true, keyHolder: 'bringers', myWines: [], version: 6, can: { ...tastingView().can, bring: true } });
+      return answer({ error: 'The tasting changed while you were working. Look again, then try once more.', code: 'tasting_changed' }, 409);
+    });
+    renderRoom();
+    fireEvent.change(await screen.findByLabelText('wine search'), { target: { value: 'Rioja' } });
+    fireEvent.click(screen.getByRole('button', { name: /as typed$/ }));
+    expect(await screen.findByText('Wine C')).toBeTruthy();
+    expect(session.bringWines).toHaveBeenCalledWith('tasting1', [{ name: 'Rioja' }], { status: 'planned', mode: 'blind' });
+    expect(session.load).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('alert').textContent).toContain('The tasting changed while you were working');
+  });
+
   test('at the table their letter stands above the glass, and their own glass is named', async () => {
     view = tastingView({ bring: true, keyHolder: 'bringers', can: canBring, myWines: [{ ...mine, letter: 'C' }] });
     view.glasses[2] = { ...view.glasses[2], wine: mine.wine };

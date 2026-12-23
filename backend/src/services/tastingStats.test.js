@@ -228,11 +228,24 @@ describe('the best wine for its money', () => {
     expect(valueOf(tasting)).toBeNull();
   });
 
-  test('is worked out from the frozen averages once entries are gone', () => {
-    const tasting = priced([60, 25, 20]);
+  /** As the closing leaves it (services/tastingOps): B, at 25 for 91, was the best buy. */
+  const closed = (prices = [60, 25, 20], bestValue = 'B') => {
+    const tasting = priced(prices, { bestValue });
     tasting.wines.forEach((wine, i) => { wine.result = { average: [82, 91, 75][i], count: 2, spread: 0, low: 75, high: 91, rank: [2, 1, 3][i] }; });
     tasting.entries = [];
-    expect(valueOf(tasting).map((row) => [row.letter, row.perPoint])).toEqual([['B', 0.33], ['C', 0.8], ['A', 1.2]]);
+    return tasting;
+  };
+
+  test('is worked out from the frozen averages once entries are gone', () => {
+    expect(valueOf(closed()).map((row) => [row.letter, row.perPoint])).toEqual([['B', 0.33], ['C', 0.8], ['A', 1.2]]);
+  });
+
+  test('of a closed evening is the wine it was then: without its price there is none, and without another\'s it stays', () => {
+    expect(valueOf(closed([60, null, 20]))).toBeNull();
+    expect(valueOf(closed([60, 25, null])).map((row) => row.letter)).toEqual(['B', 'A']);
+    expect(valueOf(closed([null, 25, null])).map((row) => row.letter)).toEqual(['B']);
+    // Closed without a best one, or by a server that did not freeze it: what is left cannot name it.
+    for (const none of [null, undefined]) expect(valueOf({ ...closed(), bestValue: none })).toBeNull();
   });
 });
 

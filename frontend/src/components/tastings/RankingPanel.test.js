@@ -384,7 +384,7 @@ describe('the host', () => {
     renderRoom();
     fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
     fireEvent.click(button('pick the late bottle'));
-    await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/wines', expect.objectContaining({ body: JSON.stringify({ wines: [{ wineId: 'w9', flight: 1 }] }) })));
+    await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/wines', expect.objectContaining({ body: JSON.stringify({ wines: [{ wineId: 'w9', flight: 1 }], shown: { status: view.status, mode: view.mode } }) })));
   });
 });
 

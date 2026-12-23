@@ -110,8 +110,8 @@ const asGuestOp = (fn) => asyncHandler(async (req, res) => {
   return res.json({ tasting: await viewOf(tasting, req.guest), ...rest });
 });
 
-// POST /api/tasting-guest/:id/my-wines { wines: [{ name, producer?, vintage? }] } → { tasting, added, skipped }
-router.post('/:id/my-wines', asThisGuest, asGuestOp((ctx, req) => bringWines(ctx, req.guest, req.params.id, req.body?.wines)));
+// POST /api/tasting-guest/:id/my-wines { wines: [{ name, producer?, vintage? }], shown? } → { tasting, added, skipped }
+router.post('/:id/my-wines', asThisGuest, asGuestOp((ctx, req) => bringWines(ctx, req.guest, req.params.id, req.body?.wines, { shown: req.body?.shown })));
 
 // PATCH /api/tasting-guest/:id/my-wines/:wineId { answer }
 router.patch('/:id/my-wines/:wineId', asThisGuest, asGuestOp((ctx, req) => setMyWineAnswer(ctx, req.guest, req.params.id, req.params.wineId, req.body?.answer)));

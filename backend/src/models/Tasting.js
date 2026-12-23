@@ -122,12 +122,20 @@ const wineSchema = new mongoose.Schema({
   wineDefinition: { type: ObjectId, ref: 'WineDefinition', default: null },
   bottle: { type: ObjectId, ref: 'Bottle', default: null },
   // The member who put the wine in the flight. They are the one asked, once,
-  // whether their bottle should be marked as drunk.
+  // whether their bottle should be marked as drunk. A guest who takes their
+  // seat along to an account takes the wines they brought with it.
   addedBy: { type: ObjectId, ref: 'User', default: null },
   // Where each taster brings a bottle: the _id of the taster row that brought
   // this one, a member's or a guest's. Null where nobody brings any (every
   // wine is the host's), and once its bringer is no longer in the tasting.
   broughtBy: { type: ObjectId, default: null },
+  // A guest put it in, so no account stands by it. It outlives the guest's row,
+  // to count against the number of wines a guest may bring; a wine left without
+  // an account because one was erased is none of these (services/tastingBringers).
+  byGuest: { type: Boolean, default: false },
+  // The mode the tasting was in when a taster brought it: how much they were
+  // told the table would read of it. Null for a wine the host put in.
+  broughtIn: { type: String, enum: MODES, default: null },
   label: { type: labelSchema, default: () => ({}) },
   answer: { type: answerSchema, default: () => ({}) },
   revealedAt: { type: Date, default: null },
@@ -242,6 +250,10 @@ const tastingSchema = new mongoose.Schema({
   entries: { type: [entrySchema], default: [] },
   // Null until the tasting closes, and after that where no two wines could be compared.
   headToHead: { type: headToHeadSchema, default: null },
+  // The letter of the best wine for its money, frozen with the results: a price
+  // that leaves with an erased account must not make another wine the best.
+  // Which glass it was, never what it cost. Null where there was none to name.
+  bestValue: { type: String, maxlength: 3, default: null },
 }, { timestamps: true });
 
 tastingSchema.index({ host: 1, updatedAt: -1 });

@@ -51,15 +51,17 @@ const withoutBottles = (tasting, me, bottles) => ({
  * Does this wine count against the number one taster may bring? The ones they
  * brought do, and so does what they poured from a seat they have left since: a
  * member's by the account that put it in. Nobody can tell a guest who comes
- * back from a new one, so a wine that guests who left have poured (no name and
- * no account stands by it) counts for whoever is a guest now.
+ * back from a new one, so a wine a guest who left has poured (`byGuest`) counts
+ * for whoever is a guest now. One that lost its name because an account was
+ * erased was no guest's, and counts for nobody.
  */
 const countsFor = (wine, me) => String(wine.broughtBy) === String(me._id)
-  || (me.user ? String(wine.addedBy) === String(me.user) : !wine.broughtBy && !wine.addedBy);
+  || (me.user ? String(wine.addedBy) === String(me.user) : Boolean(wine.byGuest) && !wine.broughtBy);
 /** The Mongo clause for "`n` more wines fit in this taster's share", counted by the write as countsFor counts. */
 const roomForTheirs = (me, n) => {
-  const nobody = (field) => ({ $eq: [{ $ifNull: [field, null] }, null] });
-  const theirs = me.user ? { $eq: ['$$wine.addedBy', me.user] } : { $and: [nobody('$$wine.broughtBy'), nobody('$$wine.addedBy')] };
+  const theirs = me.user
+    ? { $eq: ['$$wine.addedBy', me.user] }
+    : { $and: [{ $eq: ['$$wine.byGuest', true] }, { $eq: [{ $ifNull: ['$$wine.broughtBy', null] }, null] }] };
   return {
     $expr: {
       $lte: [
@@ -69,6 +71,28 @@ const roomForTheirs = (me, n) => {
     },
   };
 };
+
+// How much a mode tells the table of the wines before a reveal: which wine is
+// in which glass, which wines there are, or nothing.
+const TELLS = Object.freeze({ open: 2, semi_blind: 1, blind: 0, double_blind: 0 });
+/** Does the one mode tell the table more of the wines than the other? */
+const tellsMore = (mode, than) => TELLS[mode] > TELLS[than];
+
+/**
+ * The bottles that keep the host from opening the tasting to `mode`, or, with
+ * no mode, from making the flight their own again: somebody else's, brought
+ * while the tasting told the table less of the wines than `mode` does. What a
+ * bringer was told the table would read is what they agreed to, whatever the
+ * host has tried since. Asked before the write and, by the filter, by it.
+ * → { any, filter }
+ */
+function broughtUnderLess(tasting, me, mode = null) {
+  const covers = mode ? Object.keys(TELLS).filter((told) => !tellsMore(mode, told)) : [];
+  return {
+    any: tasting.wines.some((wine) => !isBringerOf(tasting, wine, me) && !covers.includes(wine.broughtIn)),
+    filter: { $not: { $elemMatch: { broughtBy: { $ne: me._id }, broughtIn: { $nin: covers } } } },
+  };
+}
 
 /**
  * The update that takes people out of a tasting: their rows, what they
@@ -99,4 +123,4 @@ function withoutTasters(them) {
   }];
 }
 
-module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, withoutTasters };
+module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, tellsMore, broughtUnderLess, withoutTasters };

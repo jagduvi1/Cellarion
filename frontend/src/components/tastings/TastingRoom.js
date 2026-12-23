@@ -52,7 +52,9 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // Run a request, show the tasting its answer carries, say why when it is
   // refused. `shownNow` is what the page may show before the answer is in (a
   // setting just chosen). When the server says no, or is not reached, those
-  // fields go back to what they were, and the whole tasting is asked for.
+  // fields go back to what they were, and the whole tasting is asked for. So it
+  // is when the answer is that the tasting has moved on from what is shown: the
+  // person is told to look again.
   const act = useCallback(async (call, shownNow) => {
     setNotice('');
     const held = shownNow && latest.current ? latest.current : null;
@@ -68,6 +70,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       if (!res.ok) {
         setNotice(messageForResponse(res, body, null, t));
         putBack();
+        if (!held && body && body.code === 'tasting_changed') reload();
         return null;
       }
       if (body && body.tasting) apply(body.tasting);

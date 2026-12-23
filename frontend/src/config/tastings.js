@@ -56,6 +56,13 @@ export function letterAt(index) {
   return index < 26 ? last : letterAt(Math.floor(index / 26) - 1) + last;
 }
 
+/**
+ * What the person who adds a wine has before them. Sent along with it, so the
+ * server can say no when the tasting has started, or its mode has changed, since:
+ * then adding one is another thing (backend services/tastingOps.readShown).
+ */
+export const asShown = ({ status, mode }) => ({ status, mode });
+
 /** What a mode is called and what it means for the people at the table. */
 export function modeText(t, mode) {
   switch (mode) {

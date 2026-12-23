@@ -313,6 +313,40 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('an assistant at work on a running tasting', () => {
+    const run = async (name, user, args) => {
+      require('../mcp/tools/tastings');
+      const ctx = { user: { id: String(user) }, req: { user: { id: String(user) }, headers: {} }, scopes: ['read', 'write'] };
+      return JSON.parse((await require('../mcp/registry').allTools().find((t) => t.name === name).handler(args, ctx)).content[0].text);
+    };
+
+    test('swaps the last hidden wine, which was corked, and the evening goes on; without a replacement it asks before it ends it', async () => {
+      const id = await newTasting({ mode: 'open', wines: typedWines(2) });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const { flight } = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      const corked = flight.find((row) => row.letter === 'B').id;
+      await api('POST', `/${id}/reveal`, HOST, { letters: ['A'] });
+      const asked = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [corked] });
+      expect(asked.error.message).toMatch(/last hidden wine.*confirm:true/);
+
+      const swapped = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [corked], add_wines: [{ name: 'The other bottle' }] });
+      expect(swapped.data).toMatchObject({ status: 'running', applied: { wines_added: { added: 1 }, wines_removed: 1 } });
+      expect(swapped.data.glasses.map((g) => [g.letter, g.revealed])).toEqual([['A', true], ['C', false]]);
+      // Nobody was told that the results are in.
+      await settle();
+      expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
+    });
+
+    test('a bottle it was not asked to confirm does not become a late one by a start that gets in between', async () => {
+      const id = await newTasting({ mode: 'blind', bring: true, wines: typedWines(1) });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/start`, HOST));
+      expect((await run('bring_wine', ANNA, { tasting_id: id, add: [{ name: 'Not meant to stay' }] })).error).toMatchObject({ code: 'conflict' });
+      expect(waylaid.used).toBe(true);
+      expect((await Tasting.findById(id).lean()).wines).toHaveLength(1);
+    });
+  });
+
   describe('a wine merged into another in the registry', () => {
     test('takes the other\'s place in every flight it is in, and the label the flight was given stays', async () => {
       const { reassignWineRefs } = require('./wineMergeOps');

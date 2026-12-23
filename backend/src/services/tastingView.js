@@ -28,12 +28,13 @@
  * myWines, holds the asker's own with their ids and letters, and the host is
  * one of the tasters: a flight row of somebody else's wine says who brought
  * it and nothing of what it is until it is revealed. Once the letters are
- * dealt it also holds nothing that would tie its bringer to a glass. In a
- * semi-blind one the host then gets the tasters' line-up as well, as a list of
- * its own (lineup), and matches the glasses like everyone. Not before: a name
- * that appears as somebody's bottle does would say who brought what. For the
- * same reason the row of a bottle that comes later says of nobody that it is
- * theirs.
+ * dealt it also holds nothing that would tie its bringer to a glass. The row
+ * of a bottle that comes after that is one: it appears with its glass, and in a
+ * semi-blind tasting with its name in the line-up, so it says of nobody that
+ * it is theirs. In a semi-blind one the host gets the tasters' line-up as well
+ * once it has started, as a list of its own (lineup), and matches the glasses
+ * like everyone. Not before: a name that appears as somebody's bottle does
+ * would say who brought what.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -215,14 +216,15 @@ function buildView(tasting, me, ctx) {
   let lineup = null;
   if (isHost) {
     // Somebody else's bottle once the letters are dealt: that it is there, and
-    // whose. A late bottle's bag number is the number of its letter, a flight
-    // may hold one bottle, and an id tells when a wine was put in.
+    // whose, unless it came late: then the row and the glass came together. A
+    // late bottle's bag number is the number of its letter, a flight may hold
+    // one bottle, and an id tells when a wine was put in.
     const hiddenRows = [];
     if (tasting.mode === 'semi_blind' && tasting.keyHolder === 'bringers' && started) lineup = lineupRows();
     flight = wines.flatMap((wine, i) => {
       const own = isHostsOwn(tasting, wine, me);
       if (!own && started && !mayKnow(wine)) {
-        hiddenRows.push({ revealed: false, letter: null, wine: null, broughtBy: lineup && wine.late ? null : bringerName(wine) });
+        hiddenRows.push({ revealed: false, letter: null, wine: null, broughtBy: wine.late ? null : bringerName(wine) });
         return [];
       }
       const row = { id: wine._id, bag: bagOf(wine, i), flight: wine.flight, revealed: Boolean(wine.revealedAt), letter: null, wine: null };

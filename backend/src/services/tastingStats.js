@@ -7,7 +7,9 @@
  * A closed tasting loses entries (its guests are deleted, a member leaves):
  * its winner, with the votes, and what each wine scored are read as they were
  * frozen when it closed, while who judged alike compares the tasters who are
- * left.
+ * left. It can lose a price too, with the account of the one who paid it: which
+ * wine was the best for its money is frozen as well, and once that one has no
+ * price left there is none to name.
  *
  * Pure functions over plain objects. The caller answers for nothing being
  * hidden any more: what is said here compares wines by their letters.
@@ -89,16 +91,16 @@ function winnerOf(tasting, wines, tally, judgements) {
 /**
  * What each wine cost for what the group gave it: the price for each point of
  * its average on the 0–100 scale of utils/ratingUtils, the lowest first. Only
- * where the prices are shown (config/tastings showsPrices), at least two
- * wines have one in the tasting's currency, and the wines are scored: a rank
- * is no amount of anything. A wine without an average, or at the bottom of
- * that scale, has no points to pay for and is left out.
+ * where the prices are shown (config/tastings showsPrices), at least
+ * `atLeast` wines have one in the tasting's currency, and the wines are
+ * scored: a rank is no amount of anything. A wine without an average, or at the
+ * bottom of that scale, has no points to pay for and is left out.
  * → [{ letter, price, currency, perPoint }] | null
  */
-function valueOf(tasting, wines, tally) {
+function valueOf(tasting, wines, tally, atLeast = 2) {
   if (isRanked(tasting) || !showsPrices(tasting) || !tasting.currency) return null;
   const priced = wines.filter(({ answer }) => answer && answer.price > 0 && sameCurrency(answer.currency, tasting.currency));
-  if (priced.length < 2) return null;
+  if (priced.length < atLeast) return null;
   const rows = priced
     .map((wine) => ({ wine, points: toNormalized(tally.get(String(wine._id)).average, tasting.scale) }))
     .filter(({ points }) => points > 0)
@@ -109,6 +111,16 @@ function valueOf(tasting, wines, tally) {
   return rows.map(({ wine, perPoint }) => ({
     letter: wine.letter, price: wine.answer.price, currency: tasting.currency, perPoint: round2(perPoint),
   }));
+}
+
+/**
+ * The same for a closed evening, from the prices that are left: only while the
+ * wine that was the best buy then still has one. Without it the next in line
+ * would read as what the evening had said.
+ */
+function valueAsClosed(tasting, wines, tally) {
+  const rows = valueOf(tasting, wines, tally, 1);
+  return rows && rows[0].letter === tasting.bestValue ? rows : null;
 }
 
 /** How far apart two tasters judged the wines they both judged: the mean of the differences, on the tasting's scale or in ranks. */
@@ -165,6 +177,17 @@ function headToHead(tasting) {
 }
 
 /**
+ * The letter of the best wine for its money, by the scores and prices there
+ * are now. Frozen beside headToHead when the tasting closes, for the same
+ * callers. → a letter | null
+ */
+function bestValue(tasting) {
+  const wines = lettered(tasting);
+  const rows = valueOf(tasting, wines, tallyFor(tasting, wines));
+  return rows ? rows[0].letter : null;
+}
+
+/**
  * The three of them for a tasting whose wines are all revealed, as the taster
  * `meId` reads them. Read by services/tastingView (REST GET /api/tastings/:id
  * and /api/tasting-guest/:id, MCP tasting_results).
@@ -175,11 +198,12 @@ function tastingStats(tasting, meId) {
   // Frozen figures come with their votes. The entries that are left are not
   // the ones the figures were made of, so they are not counted in their place.
   const frozen = wines.length > 0 && wines.every((wine) => wine.result);
+  const tally = tallyFor(tasting, wines);
   return {
     winner: frozen ? tasting.headToHead || null : headToHead(tasting),
-    value: valueOf(tasting, wines, tallyFor(tasting, wines)),
+    value: frozen ? valueAsClosed(tasting, wines, tally) : valueOf(tasting, wines, tally),
     palates: palatesOf(tasting, judgementsOf(tasting), meId),
   };
 }
 
-module.exports = { tastingStats, headToHead };
+module.exports = { tastingStats, headToHead, bestValue };

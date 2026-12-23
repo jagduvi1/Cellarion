@@ -147,6 +147,29 @@ describeWithMongo('people without a phone (real MongoDB)', () => {
       expect((await stored(other)).tasters).toHaveLength(LIMITS.tasters);
     });
 
+    test('the cap and the names hold where one person leaves and another joins in the same moment: the table is as long as it was read', async () => {
+      const id = await newTasting({ mode: 'blind' });
+      const code = await openLink(id);
+      await api('POST', '/join', BEN, { code });
+      await addOnPaper(id, 'Per');
+      const swap = (name) => async () => { await api('DELETE', `/${id}/me`, BEN); await joinGuest(code, name); };
+      const guestNames = async () => (await stored(id)).tasters.filter((t) => !t.user).map((t) => t.guestName);
+
+      let waylaid = beforeNextWrite('findOneAndUpdate', swap('Olga'));
+      await addOnPaper(id, 'Olga');
+      expect(waylaid.used).toBe(true);
+      expect(await guestNames()).toEqual(['Per', 'Olga', 'Olga 2']);
+
+      // One seat is left for a guest, and it is gone when the host's is written.
+      await api('POST', '/join', BEN, { code });
+      await addOnPaper(id, ...Array.from({ length: LIMITS.guests - 4 }, (_, i) => `Guest ${i}`));
+      waylaid = beforeNextWrite('findOneAndUpdate', swap('Sven'));
+      expect((await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Ulla'] })).body.code).toBe('tasting_full');
+      expect(waylaid.used).toBe(true);
+      expect(await guestNames()).toHaveLength(LIMITS.guests);
+      expect(await guestNames()).not.toContain('Ulla');
+    });
+
     test('nobody but the host adds one, and nobody once the tasting is closed', async () => {
       const { id, guestKey } = await table();
       const names = ['Sneaky'];

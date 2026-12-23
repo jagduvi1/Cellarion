@@ -207,8 +207,8 @@
       "tasting_closed": "This tasting is closed.",
       "tasting_not_planned": "That can only be changed before the tasting starts.",
       "tasting_not_running": "The tasting is not running.",
-      "tasting_wine_revealed": "This wine has been revealed, so its scores can no longer change.",
-      "tasting_wine_scored": "Somebody has scored this wine already, so it stays in the flight.",
+      "tasting_wine_revealed": "This wine has been revealed, so that can no longer change.",
+      "tasting_wine_scored": "Somebody has already entered something for this wine, so it stays in the flight.",
       "tasting_wine_locked": "A wine cannot be taken out of this tasting once the letters are dealt.",
       "tasting_no_wines": "Add at least one wine before you start.",
       "tasting_helper_needed": "Choose a helper first: in a double-blind tasting someone other than the host holds the key.",
@@ -7437,7 +7437,7 @@
       "title": "Your bottle"
     },
     "close": {
-      "confirm": "Every wine still hidden is revealed and the results are final. This cannot be undone.",
+      "confirm": "Every wine is then revealed and the results are final. This cannot be undone.",
       "guests": "The guests' names and what they entered are deleted on {{date}}. The group's results stay.",
       "help": "Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.",
       "title": "Close the tasting",

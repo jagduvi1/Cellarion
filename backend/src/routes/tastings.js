@@ -82,8 +82,9 @@ router.patch('/:id', handle((req) => updateTasting(ctx(req), req.params.id, req.
 // DELETE /api/tastings/:id
 router.delete('/:id', handle((req) => deleteTasting(ctx(req), req.params.id)));
 
-// POST /api/tastings/:id/wines { wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }] }
-router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.body?.wines)));
+// POST /api/tastings/:id/wines { wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }], shown? }
+// `shown` is { status, mode }, the tasting as the page had it when the wine was added.
+router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.body?.wines, { shown: req.body?.shown })));
 
 // PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
 router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
@@ -96,8 +97,8 @@ router.delete('/:id/wines/:wineId', handle((req) => removeWine(ctx(req), req.par
 
 // Where each taster brings a bottle, their own (the host's too): put in the
 // flight, answered for, and before the start taken out again.
-// POST /api/tastings/:id/my-wines { wines } → { tasting, added, skipped }
-router.post('/:id/my-wines', handle((req) => bringWines(ctx(req), who(req), req.params.id, req.body?.wines)));
+// POST /api/tastings/:id/my-wines { wines, shown? } → { tasting, added, skipped }
+router.post('/:id/my-wines', handle((req) => bringWines(ctx(req), who(req), req.params.id, req.body?.wines, { shown: req.body?.shown })));
 
 // PATCH /api/tastings/:id/my-wines/:wineId { answer }
 router.patch('/:id/my-wines/:wineId', handle((req) => setMyWineAnswer(ctx(req), who(req), req.params.id, req.params.wineId, req.body?.answer)));

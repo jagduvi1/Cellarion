@@ -71,7 +71,8 @@ describe('before the start', () => {
     expect(screen.getByLabelText('wine search').dataset.smart).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
     expect(await screen.findByText('Brovia — Barolo Cannubi 2016')).toBeTruthy();
-    expect(sent()).toEqual([['POST', '/api/tastings/tasting1/my-wines', { wines: [{ bottleId: 'b1' }] }]]);
+    // With what the lobby says of the tasting: one that has started, or was opened, since then does not take it.
+    expect(sent()).toEqual([['POST', '/api/tastings/tasting1/my-wines', { wines: [{ bottleId: 'b1' }], shown: { status: 'planned', mode: 'blind' } }]]);
     // No letter is dealt yet, so there is none to write on it.
     expect(screen.queryByText(/Bag your bottle/)).toBeNull();
 
@@ -92,7 +93,7 @@ describe('before the start', () => {
     expect(await screen.findByText('Brovia — Barolo Cannubi 2016')).toBeTruthy();
     const [url, options] = fetched.mock.calls[0];
     expect(url).toMatch(/\/api\/tasting-guest\/tasting1\/my-wines$/);
-    expect([options.method, JSON.parse(options.body), options.headers.Authorization]).toEqual(['POST', { wines: [{ name: 'Dad\'s Rioja' }] }, `Bearer ${key}`]);
+    expect([options.method, JSON.parse(options.body), options.headers.Authorization]).toEqual(['POST', { wines: [{ name: 'Dad\'s Rioja' }], shown: { status: 'planned', mode: 'blind' } }, `Bearer ${key}`]);
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
@@ -194,6 +195,8 @@ describe('once the tasting runs', () => {
 
   test('a late bottle asks first, since it gets its letter at once and stays; a no brings nothing', async () => {
     asMember(atTable({ myWines: [] }));
+    // The host is not told whose a late bottle is, so nothing here says they see who brought it.
+    expect(screen.queryByText(/The host sees that you brought a bottle/)).toBeNull();
     server = atTable({ myWines: [{ ...BAROLO, letter: 'D' }] });
     fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
     // Also that the others can tell: a new glass, and in a semi-blind tasting a new name with it.
@@ -205,7 +208,7 @@ describe('once the tasting runs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
     expect(await screen.findByText('Bag your bottle and write D on it.')).toBeTruthy();
-    expect(sent()).toEqual([['POST', '/api/tastings/tasting1/my-wines', { wines: [{ bottleId: 'b1' }] }]]);
+    expect(sent()).toEqual([['POST', '/api/tastings/tasting1/my-wines', { wines: [{ bottleId: 'b1' }], shown: { status: 'running', mode: 'blind' } }]]);
   });
 
   test('the host reads the letters of their own bottles here, and adds in the flight', () => {

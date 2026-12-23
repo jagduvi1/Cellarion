@@ -181,6 +181,35 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect((await api('GET', `/${id}`, BEN)).body.tasting.can.close).toBe(true);
   });
 
+  test('a member the tasting has just been handed to can neither leave it nor be taken out of it: it is never without its host', async () => {
+    const leaving = await leavingHost();
+    for (const goes of ['leaves', 'is taken out']) {
+      const { id } = await hostedBy(leaving);
+      const { tasters } = (await api('POST', `/${id}/start`, leaving.user)).body.tasting;
+      const annas = tasters.find((t) => t.name === 'Anna').id;
+      // Anna is a taster when it is read; the host's account is gone, and the tasting hers, before it is written.
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => Tasting.updateOne(
+        { _id: id }, { $set: { host: ANNA, 'tasters.$[anna].role': 'host' } }, { arrayFilters: [{ 'anna._id': annas }] },
+      ));
+      const res = goes === 'leaves' ? await api('DELETE', `/${id}/me`, ANNA) : await api('DELETE', `/${id}/tasters/${annas}`, leaving.user);
+      expect(waylaid.used).toBe(true);
+      expect([goes, res.status, res.body.error]).toEqual([goes, 400, expect.stringMatching(/^The host cannot .*delete the tasting instead/)]);
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting).toMatchObject({ me: { role: 'host' }, can: { close: true } });
+      await Tasting.deleteOne({ _id: id });
+    }
+  });
+
+  test('a leave that crosses the whole erasure of the host\'s account leaves the tasting with the one it was handed to', async () => {
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving);
+    await api('POST', `/${id}/start`, leaving.user);
+    beforeNextWrite('findOneAndUpdate', () => eraseMemberFromTastings(leaving.user));
+    expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(400);
+    const stored = await Tasting.findById(id).lean();
+    expect(String(stored.host)).toBe(String(ANNA));
+    expect(seatsOf(stored)).toEqual([[String(ANNA), 'host'], [String(BEN), 'taster']]);
+  });
+
   test('when the last member leaves in the same moment, the tasting is deleted, guests and all', async () => {
     const leaving = await leavingHost();
     const { id, code } = await hostedBy(leaving);
