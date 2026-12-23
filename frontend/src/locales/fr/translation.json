@@ -231,7 +231,19 @@
       "tasting_score_invalid": "Cette note ne correspond pas à l'échelle sur {{scale}} points.",
       "tasting_not_your_bottle": "Vous ne pouvez pas marquer cette bouteille comme bue : elle n'est pas à vous, ou son vin n'a pas encore été révélé.",
       "tasting_bottle_gone": "Cette bouteille n'est plus dans une cave que vous pouvez modifier.",
-      "tasting_changed": "La dégustation a changé entre-temps. Regardez où elle en est, puis réessayez."
+      "tasting_changed": "La dégustation a changé entre-temps. Regardez où elle en est, puis réessayez.",
+      "addon_not_found": "Module complémentaire introuvable",
+      "addon_limit": "Un compte peut avoir {{max}} modules complémentaires. Retirez-en un pour en ajouter un autre.",
+      "addon_rules_required": "Acceptez d'abord les règles des modules complémentaires.",
+      "addon_name_invalid": "Donnez au module complémentaire un nom de {{min}} à {{max}} caractères.",
+      "addon_name_reserved": "Ni le nom du module complémentaire, ni celui de la personne ou de la société qui le gère ne peuvent contenir « Cellarion ».",
+      "addon_name_characters": "Le nom du module complémentaire, ou celui de la personne ou de la société qui le gère, contient un caractère invisible (certains emojis en ont un) ou mélange deux alphabets. N'utilisez qu'un seul alphabet.",
+      "addon_name_taken": "Un autre module complémentaire porte déjà ce nom, ou un nom d'apparence identique.",
+      "addon_field_invalid": "Un champ est vide, trop court, trop long, ou contient un caractère invisible (certains emojis en ont un) : {{field}}",
+      "addon_https_required": "Le site web et la politique de confidentialité doivent être des adresses qui commencent par https://",
+      "addon_email_invalid": "Saisissez une adresse e-mail de contact valide.",
+      "addon_return_addresses_invalid": "Indiquez de 1 à {{max}} adresses de retour commençant par https:// (http:// uniquement pour localhost), sans # ni nom d'utilisateur.",
+      "addon_incomplete": "Ce module complémentaire n'a pas été entièrement retiré. Retirez-le à nouveau."
     }
   },
   "auth": {
@@ -883,6 +895,42 @@
       "revokeTitle": "Révoquer la clé d'application",
       "revokeConfirm": "Révoquer « {{name}} » ? L'application qui l'utilise perd immédiatement l'accès au registre ; les vins qu'elle a déjà enregistrés lui restent.",
       "errorLoad": "Échec du chargement des clés d'application."
+    },
+    "addOns": {
+      "title": "Créer un module complémentaire",
+      "hint": "Vous créez une application ou un service qui apporte quelque chose en plus à Cellarion ? Enregistrez-le ici comme module complémentaire. Les membres voient ce qu'il peut faire et décident eux-mêmes de le connecter ou non.",
+      "empty": "Vous n'avez pas encore de module complémentaire.",
+      "registerBtn": "Enregistrer un module complémentaire",
+      "registering": "Enregistrement…",
+      "registered": "Votre module complémentaire est enregistré. Il se connecte à Cellarion avec cet identifiant client.",
+      "clientId": "Identifiant client",
+      "clientSecret": "Secret client",
+      "secretOnce": "Copiez le secret maintenant. Il ne sera plus affiché. Conservez-le sur votre serveur, jamais dans une application ni sur une page web.",
+      "whoSees": "Les membres peuvent voir ce que vous indiquez ici, sauf l'e-mail de contact. Seul Cellarion le voit.",
+      "purposeLabel": "Ce qu'il apporte",
+      "purposeHint": "Une phrase qui dit ce qu'un membre y gagne.",
+      "operatorLabel": "Qui le gère",
+      "operatorHint": "Votre propre nom, ou celui de votre société.",
+      "websiteLabel": "Site web",
+      "privacyLabel": "Politique de confidentialité",
+      "emailLabel": "E-mail de contact",
+      "costLabel": "Ce qu'il coûte",
+      "costHint": "Dites-le avec vos mots. « Gratuit » est aussi une réponse.",
+      "runsOnLabel": "Où il fonctionne",
+      "runsOnServer": "Sur un serveur",
+      "runsOnDevice": "Dans une application pour téléphone ou ordinateur, sans son propre serveur",
+      "runsOnHint": "Vous ne pourrez pas changer ce choix plus tard. Un module complémentaire sur un serveur reçoit aussi un secret. Une page web sans serveur ne peut pas se connecter.",
+      "rightsLabel": "Ce qu'il peut faire",
+      "rightsHint": "C'est ce que les membres lisent avant de connecter le module. Ne choisissez que ce dont il a besoin.",
+      "rightsEditHint": "Ce que vous retirez cesse immédiatement pour tous ceux qui ont connecté le module. Ce que vous ajoutez prend effet pour chaque membre lorsqu'il le connecte à nouveau.",
+      "redirectLabel": "Adresses de retour",
+      "redirectHint": "Là où les membres sont renvoyés après avoir connecté votre module complémentaire. Mettez une adresse par ligne.",
+      "acceptRules": "J'accepte les règles des modules complémentaires",
+      "editTitle": "Modifier le module complémentaire",
+      "newSecretBtn": "Nouveau secret",
+      "secretConfirm": "Créer un nouveau secret pour « {{name}} » ? L'ancien cesse de fonctionner immédiatement : mettez le nouveau sur votre serveur sans attendre. Les membres restent connectés.",
+      "removeTitle": "Retirer le module complémentaire",
+      "removeConfirm": "Retirer « {{name}} » ? Tous ceux qui l'ont connecté perdent la connexion immédiatement. Cette action est irréversible."
     },
     "lightControllers": {
       "title": "Contrôleurs d'éclairage",
@@ -6549,6 +6597,11 @@
         "name": "Dégustations",
         "description": "Organisez une dégustation en solo ou en groupe, à découvert ou à l'aveugle. Chacun note depuis son propre téléphone, les invités participent sans compte grâce à un lien ou un QR code, vous décidez quand chaque vin est révélé, et les résultats sont calculés pour vous. Ensuite, vos notes peuvent rejoindre votre journal et vos propres bouteilles.",
         "where": "Dans le menu : Dégustations, à côté de Journal."
+      },
+      "addOns": {
+        "name": "Modules complémentaires",
+        "description": "Vous créez une application ou un service pour les amateurs de vin ? Enregistrez-le comme module complémentaire, pour que les membres puissent le connecter à leur compte. Il peut ajouter quelque chose à Cellarion, mais jamais modifier ni supprimer ce qu'un membre possède.",
+        "where": "Dans les Paramètres, sous IA et connexions : Créer un module complémentaire."
       }
     }
   },
@@ -7104,6 +7157,26 @@
     "wineCount_one": "{{count}} vin",
     "wineCount_many": "{{count}} vins",
     "wineCount_other": "{{count}} vins"
+  },
+  "addOns": {
+    "rights": {
+      "identity": {
+        "label": "Voir votre nom d'utilisateur, votre langue, votre devise et votre échelle de notation",
+        "hint": "Cela n'inclut ni votre adresse e-mail, ni le contenu de vos caves."
+      },
+      "wishlist_add": {
+        "label": "Ajouter des vins à votre liste d'envies",
+        "hint": "Le module ne peut ni voir, ni modifier, ni retirer ce qui est déjà dans la liste."
+      },
+      "bottles_add": {
+        "label": "Voir les noms de vos caves et ajouter des bouteilles à celle que vous choisissez",
+        "hint": "Cela ne lui permet ni de voir, ni de déplacer, ni de modifier, ni de retirer les bouteilles que vous avez."
+      },
+      "wine_match": {
+        "label": "Demander, pour un vin à la fois, si vous le possédez ou l'avez noté, et à quel point il correspond à vos goûts",
+        "hint": "Cela ne lui donne pas la liste de vos vins."
+      }
+    }
   },
   "volumeUnits": {
     "litre": "L",
