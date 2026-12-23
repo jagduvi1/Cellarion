@@ -34,9 +34,10 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const { t } = useTranslation();
   const glasses = tasting.glasses || [];
   const ranking = isRanked(tasting);
-  // Open on the first glass still to do, not on glass A every time.
+  // Open on the first glass still to do, not on glass A every time. One from a
+  // faulty bottle is not to do, except in an order, which has to place it.
   const [where, setWhere] = useState(() => {
-    const open = glasses.findIndex((g) => !g.revealed && ((ranking ? g.my?.rank : g.my?.score) ?? null) === null);
+    const open = glasses.findIndex((g) => !g.revealed && (ranking || !g.faulty) && ((ranking ? g.my?.rank : g.my?.score) ?? null) === null);
     const index = open === -1 ? 0 : open;
     return { letter: glasses[index] ? glasses[index].letter : null, index };
   });

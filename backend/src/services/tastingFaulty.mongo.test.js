@@ -42,16 +42,17 @@ const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('services/tastingFaulty.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
-  const { api, call, guestApi, HOST, ANNA, OUTSIDER, newTasting, openLink, joinGuest, withHelper, keyedRows, beforeNextWrite, clearTastings } = suite;
+  const { api, call, guestApi, HOST, ANNA, OUTSIDER, newTasting, newBottle, openLink, joinGuest, withHelper, keyedRows, beforeNextWrite, clearTastings } = suite;
 
-  let Tasting; let logAudit; let setFaultyGlasses; let tastingExportRow;
+  let Tasting; let Bottle; let JournalEntry; let logAudit; let setFaultyGlasses; let tastingExportRow; let averageDrunkRatings;
 
   beforeAll(async () => {
     await suite.start();
-    ({ Tasting } = suite.models);
+    ({ Tasting, Bottle, JournalEntry } = suite.models);
     ({ logAudit } = require('./audit'));
     ({ setFaultyGlasses } = require('./tastingFaulty'));
     ({ tastingExportRow } = require('./tastingErasure'));
+    ({ averageDrunkRatings } = require('./drunkRatings'));
   });
   afterAll(suite.stop);
   beforeEach(suite.reset);
@@ -254,6 +255,70 @@ describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
     const later = await seen(HOST);
     expect(later.glasses.map((g) => [g.letter, g.faulty, g.result.average, g.result.rank])).toEqual([['A', true, 96, null], ['B', undefined, 86, 1], ['C', undefined, 76, 2]]);
     expect(later.stats).toMatchObject({ winner: { first: 'B', second: 'C', forFirst: 3 }, value: [{ letter: 'B' }, { letter: 'C' }] });
+  });
+
+  describe('what the member takes home of it, when they say yes', () => {
+    /** The host's own two bottles, poured as A (which is faulty, unless `marked` says not yet) and B, and revealed. */
+    const homeward = async ({ marked = true, settings = {}, enter } = {}) => {
+      const bottles = { A: await newBottle(), B: await newBottle({ vintage: '2019' }) };
+      const id = await newTasting({ mode: 'open', wines: Object.values(bottles).map((bottleId) => ({ bottleId: String(bottleId) })), ...settings });
+      await api('POST', `/${id}/start`, HOST);
+      if (enter) await enter(id);
+      else {
+        await api('PUT', `/${id}/entries/A`, HOST, { score: 55, note: 'wet cardboard' });
+        await api('PUT', `/${id}/entries/B`, HOST, { score: 90, note: 'lovely' });
+      }
+      if (marked) await mark(id, 'A', true);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      return { id, stored: async (letter) => Bottle.findById(bottles[letter]).lean() };
+    };
+    const save = async (id) => {
+      const { body } = await api('POST', `/${id}/notes`, HOST, { save: true });
+      const { pairings } = await JournalEntry.findById(body.journalEntries[0]).lean();
+      return { rated: body.bottlesRated, lines: pairings.map((line) => [line.wineName, line.vintage, line.notes]) };
+    };
+    const drink = (id, letter) => api('POST', `/${id}/bottles/${letter}`, HOST, { drunk: true });
+
+    test('saved notes put no rating on the faulty bottle, and its line in the journal has what was written of it and not the score', async () => {
+      const { id, stored: bottle } = await homeward();
+      expect(await save(id)).toEqual({ rated: 1, lines: [['Brovia — Barolo Cannubi', '2016', 'wet cardboard'], ['Brovia — Barolo Cannubi', '2019', '90/100 — lovely']] });
+      expect([(await bottle('A')).rating ?? null, (await bottle('B')).rating]).toEqual([null, 90]);
+    });
+
+    test('marked as drunk it goes with its note and without a rating, so it is no low rating of the bottles like it that are left', async () => {
+      const { id, stored: bottle } = await homeward();
+      for (const letter of ['A', 'B']) expect((await drink(id, letter)).body.drunk).toBe(true);
+      const [corked, sound] = [await bottle('A'), await bottle('B')];
+      expect(corked).toMatchObject({ status: 'drank', consumedNote: 'wet cardboard' });
+      expect(corked.consumedRating ?? null).toBeNull();
+      expect(sound).toMatchObject({ status: 'drank', consumedNote: 'lovely', consumedRating: 90, consumedRatingScale: '100' });
+      // What a cellar carries over from drunk bottles to the ones of the same wine and year still in it.
+      expect([...averageDrunkRatings([corked, sound])].map(([lot, { count }]) => [lot.split('|')[1], count])).toEqual([['2019', 1]]);
+    });
+
+    test('a mark that lands in the same moment as the yes counts for it, for either question', async () => {
+      const notes = await homeward({ marked: false });
+      beforeNextWrite('findOneAndUpdate', () => mark(notes.id, 'A', true));
+      expect(await save(notes.id)).toMatchObject({ rated: 1, lines: [expect.arrayContaining(['wet cardboard']), expect.arrayContaining(['90/100 — lovely'])] });
+      expect((await notes.stored('A')).rating ?? null).toBeNull();
+
+      const drunk = await homeward({ marked: false });
+      beforeNextWrite('findOneAndUpdate', () => mark(drunk.id, 'A', true));
+      expect((await drink(drunk.id, 'A')).body.drunk).toBe(true);
+      const corked = await drunk.stored('A');
+      expect([corked.status, corked.consumedNote, corked.consumedRating ?? null]).toEqual(['drank', 'wet cardboard', null]);
+    });
+
+    test('where the wines were ranked, the journal gives the faulty one no place, and the other the one it was given', async () => {
+      const { id } = await homeward({
+        settings: { method: 'rank' },
+        enter: async (tasting) => {
+          await api('PUT', `/${tasting}/ranking`, HOST, { flight: 1, order: ['B', 'A'] });
+          await api('PUT', `/${tasting}/entries/A`, HOST, { note: 'wet cardboard' });
+        },
+      });
+      expect((await save(id)).lines.map(([, vintage, line]) => [vintage, line])).toEqual([['2016', 'wet cardboard'], ['2019', '1/2']]);
+    });
   });
 
   describe('all of them at once, as an assistant sends them', () => {

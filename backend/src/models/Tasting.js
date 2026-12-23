@@ -143,7 +143,7 @@ const wineSchema = new mongoose.Schema({
   revealedAt: { type: Date, default: null },
   // The bottle was corked, or something else was wrong with it: the host's to
   // say while the tasting runs or is revealed (services/tastingFaulty). It has
-  // its figures and is left out of everything that ranks or compares.
+  // its figures and no place, and no part in the statistics and the guess points.
   faulty: { type: Boolean, default: false },
   drunkAnsweredAt: { type: Date, default: null },
   result: { type: resultSchema, default: null },

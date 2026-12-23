@@ -10,8 +10,7 @@ import { markTastingGlass } from '../../api/tastings';
  * tasting runs or its results are in: a switch for each glass, by its letter,
  * which is all a host who does not hold the key knows of it. What the mark does
  * is the server's (backend services/tastingFaulty): the wine keeps its figures
- * and takes no part in what ranks or compares, and it can be taken away again
- * until the tasting is closed.
+ * and has no place. It can be taken away again until the tasting is closed.
  *
  * A switch shows what the host chose at once. Two taps go out one after the
  * other, so the last one is what stands; one that does not get through goes back.

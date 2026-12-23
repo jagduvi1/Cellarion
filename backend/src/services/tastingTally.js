@@ -10,9 +10,12 @@
  * better (tallyRanks).
  *
  * A wine whose bottle was faulty (services/tastingFaulty) has its figures like
- * any other and takes no part in the comparison: it has no place, so it comes
- * after the wines that have one, the places of the others are given as if it
- * were not there, and it is never the wine the group agreed least on.
+ * any other and no place: it comes after the wines that have one, the others
+ * are placed without it, and it is never the wine the group agreed least on. A
+ * score is given to one wine alone, so by scores the others stand as if that
+ * bottle had never been opened. A rank is not: the average ranks of the others
+ * stay as they were given, with it in the order, so where the tasters put it
+ * still counts for the wines around it (tallyRanks).
  *
  * Pure functions over plain objects: no model, no request. Read by
  * services/tastingView (every screen and MCP result that shows results) and
@@ -128,7 +131,9 @@ const RANKS = 'rank';
  * They count as they were given: nobody works out where the taster would have
  * put it. `count` tells how many ranked a wine. The ranks given beside a wine
  * whose bottle was faulty count as they were given too: that one has no place,
- * and the average ranks of the others are not worked out anew without it.
+ * and the average ranks of the others are not worked out anew without it. So
+ * whoever put it between two wines moved those apart, and that can decide which
+ * of them comes first.
  * → the Map of tallyWines
  */
 function tallyRanks(wines, entries) {

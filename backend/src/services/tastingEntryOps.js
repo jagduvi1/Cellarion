@@ -324,8 +324,10 @@ function rankText(tasting, me, wine, entry) {
  * journal entry holds) — and puts their score on each bottle of the flight
  * that is their own and still in the cellar: one they put in the flight
  * themselves and that belongs to them, never somebody else's, whatever they
- * may do in its cellar. A rank is no rating and goes onto no bottle. No
- * writes nothing. Either way the question is not asked again.
+ * may do in its cellar. A rank is no rating and goes onto no bottle. Of a wine
+ * whose bottle was faulty (services/tastingFaulty) only the note goes along: a
+ * score of what was in that glass is none of the wine. No writes nothing.
+ * Either way the question is not asked again.
  * REST POST /api/tastings/:id/notes and MCP save_tasting_notes.
  * → { saved, journalEntries: [ids], bottlesRated } | { error }, with
  * `already: true` where the question had been answered. A yes from a member who
@@ -353,8 +355,9 @@ async function saveNotes({ req, via }, id, save) {
     return { saved: false, journalEntries: [], bottlesRated: 0 };
   }
 
-  const scored = tasting.wines
-    .map((wine) => ({ wine, entry: entryOf(tasting, me, wine) }))
+  // From the tasting as the answer found it: the host may have marked a glass as faulty since it was read.
+  const scored = claimed.wines
+    .map((wine) => ({ wine, entry: entryOf(claimed, me, wine) }))
     .filter(({ entry }) => entry && (entry.score !== null || entry.note || hasRank(entry)));
   const journalEntries = [];
   let bottlesRated = 0;
@@ -364,7 +367,7 @@ async function saveNotes({ req, via }, id, save) {
       wine: wine.wineDefinition || null,
       wineName: wineLine(wine.label),
       vintage: wine.label?.vintage || '',
-      notes: [scoreText(entry) || rankText(tasting, me, wine, entry), entry.note].filter(Boolean).join(' — '),
+      notes: [wine.faulty ? '' : scoreText(entry) || rankText(claimed, me, wine, entry), entry.note].filter(Boolean).join(' — '),
     }));
     const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     const parts = Math.ceil(pairings.length / MAX_PAIRINGS);
@@ -408,11 +411,12 @@ async function editableBottle(userId, bottleId) {
 // has one rating, so a taster's yes never writes over the rating of a bottle
 // that is somebody else's, also where they may edit its cellar. A bottle
 // already drunk keeps what its drinking recorded; one that cannot be rated is
-// left alone without failing the rest.
+// left alone without failing the rest. A faulty one gets no rating: a cellar
+// sorts, filters and averages by it, as if it were the wine's.
 async function rateOwnBottles(req, scored) {
   let rated = 0;
   for (const { wine, entry } of scored) {
-    if (!wine.bottle || entry.score === null || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) continue;
+    if (wine.faulty || !wine.bottle || entry.score === null || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) continue;
     const bottle = await editableBottle(req.user.id, wine.bottle);
     if (!bottle || !sameId(bottle.user, req.user.id) || bottle.status !== 'active') continue;
     const result = await updateBottleFields(bottle, { rating: entry.score, ratingScale: entry.scale }, req);
@@ -426,7 +430,10 @@ async function rateOwnBottles(req, scored) {
  * bottle in the flight, after that wine is revealed; never about a tasting
  * that did not start, where no bottle was opened. Yes marks the bottle as
  * drunk on the day of the tasting, with their own score and note when they
- * gave one. No leaves the bottle as it is. Either way it is not asked again.
+ * gave one; a faulty bottle with the note alone, since the rating of a drunk
+ * bottle is carried over to the ones of the same wine still in the cellar
+ * (services/drunkRatings). No leaves the bottle as it is. Either way it is not
+ * asked again.
  * REST POST /api/tastings/:id/bottles/:letter and MCP save_tasting_notes.
  * → { drunk, bottleId } | { error }: `drunk` says that this call marked it.
  * With `already: true` where the question had been answered, also by the same
@@ -460,6 +467,8 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   const marked = Boolean(bottle) && !gone;
   if (marked) {
     const entry = entryOf(tasting, me, wine);
+    // As the answer found it, not as it was read.
+    const { faulty } = wineByLetter(claimed, letter);
     const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     // Nothing was marked: let the question be asked again.
     const askAgain = () => Tasting.updateOne({ _id: tasting._id, 'wines._id': wine._id }, { $set: { 'wines.$.drunkAnsweredAt': null } });
@@ -467,7 +476,7 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
       const result = await consumeBottle(bottle, {
         reason: 'drank',
         consumedAt: new Date(when).toISOString(),
-        ...(entry && entry.score !== null ? { rating: entry.score, ratingScale: entry.scale } : {}),
+        ...(entry && entry.score !== null && !faulty ? { rating: entry.score, ratingScale: entry.scale } : {}),
         ...(entry && entry.note ? { note: entry.note } : {}),
       }, req);
       if (result.error) {

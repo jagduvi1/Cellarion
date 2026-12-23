@@ -347,8 +347,8 @@ registerTool({
     + 'bottle added after the start names nobody: brought_by null, since its glass came with it). In a '
     + 'semi_blind one of these the host gets the tasters\' line-up as lineup once it has started: which wines there are, and not who brought which. '
     + 'A revealed glass says brought_by. '
-    + 'faulty: true on a glass, for everyone who has joined: the host said its bottle is corked or otherwise faulty, and it is left out of the results (update_tasting → '
-    + 'faulty_letters). It says nothing about which wine it is, and the host\'s flight row has it only where the row has the letter. '
+    + 'faulty: true on a glass, for everyone who has joined: the host said its bottle is corked or otherwise faulty, and it gets no rank (update_tasting → '
+    + 'faulty_letters says what else that does). It says nothing about which wine it is, and the host\'s flight row has it only where the row has the letter. '
     + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it or guessed at it, or where method is rank who ranked it, a guess alone not being enough; never what they entered) '
     + 'and paper_entries: what the host typed in for the tasters on paper (tasters → paper: true, people without a phone), theirs alone. '
     + 'relabel_card (the helper of a split double_blind tasting, from the start until it is closed) says which letter goes on each numbered bag. '
@@ -376,13 +376,13 @@ registerTool({
     + 'tasting\'s scale (my_delta), and every taster\'s score and note, each score on the scale it was given on. Tasters on paper count in all of '
     + 'it like anyone; brought_by names who brought the wine, where each taster brought a bottle (null when they have left the tasting). '
     + 'Wines not revealed yet are listed by letter only (not_revealed). '
-    + 'faulty: true is a wine whose bottle the host said was corked or otherwise faulty: it has its figures and no rank, the others are '
-    + 'ranked as if it were not there (where method is rank, by the average ranks as they were given, with it in the order), and it is left out of '
+    + 'faulty: true is a wine whose bottle the host said was corked or otherwise faulty: it has its figures and no rank, and the others are '
+    + 'ranked without it (where method is rank, where the tasters put it still counts in the average ranks of the others). It is left out of '
     + 'most_divisive, of statistics and of the guessing (guess_points_of 0, and not in the leaderboard\'s total). So say that the bottle was '
     + 'faulty, never that the wine did badly. '
     + 'Where the wines are ranked instead (method rank) the figures are ranks and LOWER is better, and the wines come flight by flight, since a '
     + 'place in one flight says nothing beside a place in another: average is the average rank, low the best rank a wine got and high the worst, '
-    + 'rank its place among the wines of its own flight (flight, wines_in_flight), most_divisive the widest spread of its flight, my_rank the '
+    + 'rank its place among the wines of its own flight (flight, wines_in_flight; wines_in_flight counts a faulty wine too, which has no rank), most_divisive the widest spread of its flight, my_rank the '
     + 'place the user gave it, and each taster\'s rank stands where the score would. A bottle that joined a flight late may be ranked by fewer '
     + '(scores_counted): who did not place it has no rank for it, and gave the others theirs among fewer wines than wines_in_flight. '
     + 'Once every wine is revealed, statistics (null before that) says what it '
@@ -523,7 +523,7 @@ registerTool({
     + 'Wines: before the start any wine can be taken out; while the tasting runs only one that is not revealed and that nobody has entered anything for '
     + '(a score, a rank, a note or a guess), and none at all in a double_blind tasting, or where each taster brings a bottle and the mode is not open. Taking out the last hidden wine reveals '
     + 'the tasting for good: its members are told, and no wine can be added any more. So swap a bottle that is corked in ONE call, the new one in '
-    + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. One that can no longer be taken out stays, and faulty_letters leaves it out of the results. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
+    + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. One that can no longer be taken out stays, and faulty_letters keeps it from being ranked. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
     + 'wine and one glass more at the same moment, and so knows which is which: tell the user before you add one there; '
     + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
     + 'People: join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
@@ -558,7 +558,7 @@ registerTool({
     remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Not the host, and not a member who declined: that row stays'),
     helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away, and so does a setting that leaves nothing for a helper to do (another mode, or bring on)'),
     join_link: z.enum(['open', 'closed', 'reset']).optional().describe('reset replaces the link, cutting off for good whoever holds the old one and has not joined yet: it needs confirm:true'),
-    faulty_letters: z.array(z.string().min(1).max(3)).max(LIMITS.wines).optional().describe('The glasses whose bottle is corked or otherwise faulty, by letter: ALL of them, since one that is left out loses its mark, and [] clears every mark (get_tasting → glasses → faulty shows which have it). While the tasting runs or is revealed, not before the start and not once it is closed. Everyone at the table sees the mark; the tasters can still enter what they like for that glass, but it gets no rank and is left out of the statistics, and nobody\'s guess at it counts, for or against them. Only on the user\'s own word that a bottle is faulty, never because a wine scored low'),
+    faulty_letters: z.array(z.string().min(1).max(3)).max(LIMITS.wines).optional().describe('The glasses whose bottle is corked or otherwise faulty, by letter: ALL of them, since one that is left out loses its mark, and [] clears every mark (get_tasting → glasses → faulty shows which have it). While the tasting runs or is revealed, not before the start and not once it is closed. Everyone at the table sees the mark; the tasters can still enter what they like for that glass, but it gets no rank and is left out of the statistics, and nobody\'s guess at it counts, for or against them. Where the wines are ranked an order still has to place that glass, and where it is put counts in the average ranks of the others. Only on the user\'s own word that a bottle is faulty, never because a wine scored low'),
     start: z.boolean().optional().describe('Needs confirm:true'),
     close: z.boolean().optional().describe('Needs confirm:true'),
     delete: z.boolean().optional().describe('Needs confirm:true'),
@@ -777,7 +777,8 @@ registerTool({
     + 'method rank). order is the letters of the whole flight, best first: every glass of it that is not revealed yet, once each, and no '
     + 'other. It replaces the ranking they had; an empty order clears it. Notes and guesses stay, and are written with score_wine. It can '
     + 'change until the host reveals that flight, never after. Send the order the user gave: never fill in a wine they did not place, ask '
-    + 'them where it goes. When a bottle joins the flight late, the orders given stand without it, and a new one has to place it too. With for_taster_id the same is saved for a taster on paper instead of the user, under the same rules: only the host '
+    + 'them where it goes. When a bottle joins the flight late, the orders given stand without it, and a new one has to place it too. '
+    + 'A glass marked as faulty has to be placed too, and where it is put counts in the average ranks of the others. With for_taster_id the same is saved for a taster on paper instead of the user, under the same rules: only the host '
     + 'may, and only for a person added without a phone (add_paper_tasters), as with score_wine. Send the order that person wrote on their '
     + 'sheet; where it leaves a wine out, ask the user.',
   scope: 'write',
@@ -878,7 +879,7 @@ registerTool({
     + 'that leave out a hidden glass of a flight are refused. '
     + 'When the last wine is revealed the tasting is "revealed", its members are told and the join link lets nobody in any more. Needs '
     + 'confirm:true after the user said which wines: a reveal cannot be taken back. Check get_tasting → glasses → scored_by first and say who '
-    + 'has not scored or ranked yet. Not safe to send twice: next reveals another glass on every call, so when an answer did not arrive read get_tasting '
+    + 'has not scored or ranked yet (where the wines are scored, a glass marked as faulty waits for nobody). Not safe to send twice: next reveals another glass on every call, so when an answer did not arrive read get_tasting '
     + 'before sending it again (letters, flight and all name their wines, so a repeat of those reveals nothing more).',
   scope: 'write',
   feature: FEATURE,
@@ -980,7 +981,8 @@ registerTool({
     + 'drunk?" for a bottle the user put in the flight, once its wine is revealed (get_tasting → glasses → ask_mark_drunk), by letter: '
     + 'drunk:true marks it as drunk on the day of the tasting with their score and note, as consume_bottle does, and frees its rack slot '
     + '(already_gone: it had left the cellar before, and nothing was changed on it); '
-    + `false leaves it. A bottle marked as drunk comes back with restore_bottle within ${RESTORE_WINDOW_DAYS} days (undo_last does not cover it). Nothing in the cellar `
+    + 'false leaves it. Of a wine whose bottle was faulty only the note goes into the journal and onto the bottle, never the score or the rank. '
+    + `A bottle marked as drunk comes back with restore_bottle within ${RESTORE_WINDOW_DAYS} days (undo_last does not cover it). Nothing in the cellar `
     + 'changes without that yes, and neither question is asked twice: an answer cannot be changed afterwards. Scopes: save needs the write '
     + 'scope and a bottle answered drunk:true needs the consume scope (marking a bottle as drunk is consuming; a no needs no more than '
     + 'reaching this tool); a call that asks for one this connection lacks is refused whole.',

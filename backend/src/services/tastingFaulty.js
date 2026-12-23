@@ -2,11 +2,15 @@
  * A faulty bottle — the ONE implementation behind REST /api/tastings and the
  * MCP tasting tools. A bottle that is corked, or has something else wrong with
  * it, says nothing of its wine; counted, it would be the worst of the evening
- * and cost everyone their guess at it. So the host marks its glass, and it is
- * left out of everything that ranks or compares: it has its figures and no
- * place (services/tastingTally), is in none of the statistics (tastingStats),
- * and earns nobody points nor counts in what could be earned (tastingGuess).
- * The tasters may still score it, note it and guess at it.
+ * and cost everyone their guess at it. So the host marks its glass, and the wine
+ * has its figures and no place (services/tastingTally), is in none of the
+ * statistics (tastingStats), and earns nobody points nor counts in what could be
+ * earned (tastingGuess); and what a member scored it rates no bottle in their
+ * cellar (tastingEntryOps saveNotes, answerDrunk).
+ *
+ * The tasters may still score it, note it and guess at it. Where the wines are
+ * ranked an order still has to place it, and where they put it counts in the
+ * average ranks of the others (tastingTally tallyRanks).
  *
  * A glass is marked by its LETTER, which is what the table calls it, and all
  * that a host who does not hold the key can say of it. They learn nothing by it:

@@ -71,7 +71,17 @@ describe('the host', () => {
   const switches = () => screen.getByRole('group', { name: SWITCHES });
   const switchOf = (letter) => within(switches()).getByRole('checkbox', { name: `Wine ${letter}` });
   const sent = () => auth.apiFetch.mock.calls.filter(([, options]) => options?.method === 'PATCH').map(([path, options]) => [path, JSON.parse(options.body)]);
-  const openHostTab = async () => { renderRoom(); fireEvent.click(await screen.findByRole('tab', { name: 'Host' })); };
+  // Results that are in turn the page to themselves, in an effect of their own (TastingRoom). A tap that gets in
+  // before that has run is undone by it, so the tab is tapped until it is the one that is open.
+  const openHostTab = async () => {
+    const page = renderRoom();
+    const tab = await screen.findByRole('tab', { name: 'Host' });
+    await waitFor(() => {
+      fireEvent.click(tab);
+      expect(tab.getAttribute('aria-selected')).toBe('true');
+    });
+    return page;
+  };
 
   test('has a switch for each glass, by its letter alone, which marks it at once and takes the mark away again', async () => {
     view = hosted();
@@ -123,14 +133,58 @@ describe('the host', () => {
 
   test('still has them when the results are in, and not once the tasting is closed', async () => {
     view = hosted({ ...finished(), me: hosted().me, can: { ...hosted().can, reveal: false }, flight: [] });
-    const { unmount } = renderRoom();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+    const { unmount } = await openHostTab();
     expect(switchOf('A').checked).toBe(true);
     unmount();
     view = { ...view, status: 'closed', can: { ...view.can, markFaulty: false, close: false } };
-    renderRoom();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+    await openHostTab();
+    // Still on the host's side, where the rest of it stands.
+    expect(screen.getByRole('button', { name: 'Delete this tasting' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: SWITCHES })).toBeNull();
+  });
+
+  describe('before a reveal', () => {
+    const OLGA = { id: 't-olga', name: 'Olga', role: 'taster', state: 'joined', guest: true, me: false, paper: true };
+    /** A, which is faulty, B and C, all hidden; who is done with each. */
+    const waiting = (over = {}, doneWith = { A: ['t-host'], B: ['t-host', 't-me'], C: [] }) => hosted({
+      can: { ...hosted().can, close: true }, counts: { wines: 3, flights: 1, tasters: 3, revealed: 0 },
+      glasses: Object.entries(doneWith).map(([letter, scoredBy]) => hiddenGlass(letter, 1, null, { scoredBy, paper: [], ...(letter === 'A' ? { faulty: true } : {}) })),
+      ...over,
+    });
+    const progress = () => [...document.querySelectorAll('.tasting-progress li')].map((row) => row.textContent);
+    /** What the question behind this button says of the glasses somebody is not done with. */
+    const askedBefore = (button) => {
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      const lines = [...screen.getByRole('dialog').querySelectorAll('.tasting-confirm-line')].map((line) => line.textContent);
+      fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+      return lines;
+    };
+
+    test('is not told to wait for anybody at a glass that is not counted, neither in the list nor in the questions', async () => {
+      view = waiting();
+      await openHostTab();
+      expect(progress()).toEqual([`A1 of 3 done${LABEL}`, 'B2 of 3 doneWaiting for Ben', 'C0 of 3 done']);
+      for (const button of ['Reveal all wines', 'Close the tasting']) {
+        expect(askedBefore(button)).toEqual(['B: not scored yet by Ben', 'C: not scored yet by Hanna, Me, Ben']);
+      }
+    });
+
+    test('is still told whose sheet holds a score that could not be saved, which the reveal would lose', async () => {
+      view = waiting({ tasters: [...hosted().tasters, OLGA] }, { A: [], B: ['t-host', 't-me', 't-ben', 't-olga'] });
+      await openHostTab();
+      expect(askedBefore('Reveal all wines')).toEqual([]);
+      const field = screen.getByRole('textbox', { name: 'Olga, wine A' });
+      fireEvent.change(field, { target: { value: '888' } });
+      fireEvent.blur(field);
+      expect(askedBefore('Reveal all wines')).toEqual(['A: not scored yet by Olga']);
+    });
+
+    test('where the wines are ranked it is waited for like the others, since every order has to place it', async () => {
+      view = waiting({ method: 'rank' }, { A: ['t-host', 't-me'], B: ['t-host', 't-me'] });
+      await openHostTab();
+      expect(progress()).toEqual([`A2 of 3 done${LABEL}Waiting for Ben`, 'B2 of 3 doneWaiting for Ben']);
+      expect(askedBefore('Reveal all wines')).toEqual(['A: Waiting for Ben', 'B: Waiting for Ben']);
+    });
   });
 });
 
@@ -150,6 +204,23 @@ describe('everyone at the table', () => {
     expect(screen.queryByText(LABEL)).toBeNull();
     // The switches are the host's.
     expect(screen.queryByRole('group', { name: SWITCHES })).toBeNull();
+  });
+
+  test('the page opens on the next glass to score, not on a faulty one that was left alone; in a ranked tasting on that one too', async () => {
+    const opensOn = async (tasting) => {
+      view = tasting;
+      const { unmount } = renderRoom();
+      await screen.findByRole('list', { name: 'All wines' });
+      const { textContent } = document.querySelector('.tasting-glass-letter');
+      unmount();
+      return textContent;
+    };
+    const scoredGlass = (letter) => hiddenGlass(letter, 1, null, { my: { score: 88, scale: '100', note: '' } });
+    const corked = hiddenGlass('B', 1, null, { faulty: true });
+    expect(await opensOn(tastingView({ glasses: [scoredGlass('A'), corked, hiddenGlass('C')] }))).toBe('Wine C');
+    // With nothing else to do it starts over, as it does without a faulty glass.
+    expect(await opensOn(tastingView({ glasses: [scoredGlass('A'), corked, scoredGlass('C')] }))).toBe('Wine A');
+    expect(await opensOn(rankedView({ glasses: [hiddenGlass('A', 1, 1), corked, hiddenGlass('C')] }))).toBe('Wine B');
   });
 
   test('where the wines are ranked, also in the order of the flight, which it still has to stand in', async () => {

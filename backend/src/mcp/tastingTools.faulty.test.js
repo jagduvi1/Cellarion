@@ -140,3 +140,21 @@ test('the descriptions and the instructions say what the mark does, that the lis
   expect(tool('get_tasting').description).toMatch(/faulty: true on a glass.*says nothing about which wine it is/);
   expect(instructionsNow()).toMatch(/faulty is marked by its letter with update_tasting faulty_letters/);
 });
+
+test('where the wines are ranked an assistant is told that an order still has to place a faulty glass, and that its place counts for the others', () => {
+  const { description } = tool('update_tasting').inputSchema.faulty_letters;
+  expect(description).toMatch(/ranked an order still has to place that glass, and where it is put counts in the average ranks of the others/);
+  expect(tool('rank_wines').description).toMatch(/A glass marked as faulty has to be placed too/);
+  expect(instructionsNow()).toMatch(/where the wines are ranked an order still has to place it, and where it is put counts in the average ranks of the others/);
+  // Nobody reads that the others' ranks are free of it, and nobody reads "third of four" out of the last of three.
+  const results = tool('tasting_results').description;
+  expect(results).not.toMatch(/as if it were not there/);
+  expect(results).toMatch(/where the tasters put it still counts in the average ranks of the others/);
+  expect(results).toMatch(/wines_in_flight counts a faulty wine too, which has no rank/);
+});
+
+test('an assistant is told that a faulty glass that is scored waits for nobody, and that its score does not reach the cellar', () => {
+  expect(tool('reveal_tasting').description).toMatch(/has not scored or ranked yet \(where the wines are scored, a glass marked as faulty waits for nobody\)/);
+  expect(tool('save_tasting_notes').description).toMatch(/Of a wine whose bottle was faulty only the note goes into the journal and onto the bottle, never the score or the rank/);
+  expect(instructionsNow()).toMatch(/the user's score onto their own bottles, a faulty one excepted/);
+});

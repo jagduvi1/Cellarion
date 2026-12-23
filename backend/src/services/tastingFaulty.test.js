@@ -87,6 +87,13 @@ describe('the places', () => {
     expect(after.get('wA').average).toBe(2);
   });
 
+  test('so where the tasters put a faulty wine still counts for the ones around it, and can decide which of them is first', () => {
+    // C before A for two of the five, but those two put the faulty B between them.
+    const flight = marked(ranked({ anna: 'ACB', ben: 'ACB', carl: 'ACB', dora: 'CBA', eva: 'CBA' }), 'B');
+    const averages = Object.fromEntries([...tallyFor(flight, flight.wines)].map(([id, { average }]) => [id[1], average]));
+    expect([averages, placesOf(flight)]).toEqual([{ A: 1.8, B: 2.6, C: 1.6 }, { A: 2, B: null, C: 1 }]);
+  });
+
   test('a faulty wine of one ranked flight changes nothing in another', () => {
     const two = ranked({ anna: 'ABCD', ben: 'BADC' });
     const flights = { ...two, wines: two.wines.map((w) => ({ ...w, flight: 'AB'.includes(w.letter) ? 1 : 2 })) };
