@@ -124,6 +124,40 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect(JSON.stringify(notifications.createNotifications.mock.calls)).not.toMatch(/8640|1728/);
     });
 
+    test('a tasting that gets its first currency with the cost looks to everybody else as it did before', async () => {
+      const id = await newTasting({ mode: 'blind', bring: true });
+      const code = await openLink(id);
+      const carla = (await joinGuest(code, 'Carla')).guestKey;
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      const brought = (await api('POST', `/${id}/my-wines`, ANNA, { wines: [{ name: 'Annas Syrah' }] })).body.tasting.myWines[0].id;
+      await api('PATCH', `/${id}/my-wines/${brought}`, ANNA, { answer: { price: 300 } });
+      await api('POST', `/${id}/start`, HOST);
+      const { tastingExportRow } = require('./tastingErasure');
+      const read = async () => {
+        const views = [await viewOf(id, ANNA), await viewOf(id, BEN), await guestView(id, carla)].map((view) => ({ ...view, version: 0 }));
+        return [...views, JSON.parse(JSON.stringify(tastingExportRow(await stored(id), String(ANNA))))];
+      };
+      const before = await read();
+      expect(before[0]).toMatchObject({ currency: null, myWines: [{ answer: { price: 300 } }] });
+      expect((await note(id, { total: 8640, currency: 'SEK' })).body.changed).toEqual(['total', 'currency']);
+      expect(await read()).toEqual(before);
+      // What Anna said is in the one the host has chosen from the moment that prices are told.
+      const priceOf = async () => (({ price, currency }) => [price, currency])((await viewOf(id, ANNA)).myWines[0].answer);
+      expect(await priceOf()).toEqual([300, null]);
+      await api('PATCH', `/${id}`, HOST, { showPrices: true });
+      expect([await priceOf(), (await viewOf(id, ANNA)).currency]).toEqual([[300, 'SEK'], 'SEK']);
+    });
+
+    test('where the price is guessed, the first currency is that of every price said before it, whoever said it, also when it comes with the cost', async () => {
+      const id = await newTasting({ mode: 'blind', bring: true, guessFields: ['price'] });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const brought = (await api('POST', `/${id}/my-wines`, ANNA, { wines: [{ name: 'Annas Syrah' }] })).body.tasting.myWines[0].id;
+      await api('PATCH', `/${id}/my-wines/${brought}`, ANNA, { answer: { price: 300 } });
+      await note(id, { total: 8640, currency: 'SEK' });
+      expect(await viewOf(id, ANNA)).toMatchObject({ currency: 'SEK', cost: null, myWines: [{ answer: { price: 300, currency: 'SEK' } }] });
+    });
+
     test('with tastings switched off there is no such route', async () => {
       const { id } = await evening();
       require('../config/featureFlags').set({ tastings: { state: 'off' } });
@@ -303,6 +337,30 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect((await people(id)).Anna).toEqual([true, false]);
     });
 
+    test('a total typed days ago gives way to the one that was noted since, and goes in over the ones its writer had seen', async () => {
+      const { id } = await evening();
+      await note(id, { total: 100, shown: { totals: [null], currencies: ['SEK'] } });
+      // Corrected on the same phone, where 100 is known to be on its way.
+      expect((await note(id, { total: 2940, shown: { totals: [null, 100], currencies: ['SEK'] } })).body.changed).toEqual(['total']);
+      await note(id, { total: 3120 });
+      jest.clearAllMocks();
+      expect(await note(id, { total: 2940, shown: { totals: [null], currencies: ['SEK'] } })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      // Nor in the same moment.
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => note(id, { total: 3200 }), (filter) => JSON.stringify(filter).includes('cost.total'));
+      expect((await note(id, { total: 2940, shown: { totals: [3120], currencies: ['SEK'] } })).status).toBe(409);
+      expect([waylaid.used, (await stored(id)).cost.total]).toEqual([true, 3200]);
+      expect(costRows()).toHaveLength(1);
+    });
+
+    test('a note of a host whose account goes in the same moment does not land on whoever gets the tasting', async () => {
+      const { id } = await evening();
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => erase(HOST), (filter) => JSON.stringify(filter).includes('cost.total'));
+      expect(await note(id, { total: 5000 })).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
+      expect(waylaid.used).toBe(true);
+      const { cost, host } = await stored(id);
+      expect([String(host), cost]).toEqual([String(ANNA), { total: null, gone: 0 }]);
+    });
+
     test('a cleared total comes back to the ticks there were', async () => {
       const { id } = await evening();
       await note(id, { total: 1000, people: [{ id: await idOf(id, 'Anna'), paid: true }] });
@@ -331,6 +389,23 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect(await note(id, { total: 100 })).toMatchObject({ status: 400, body: { error: expect.stringMatching(/which currency/) } });
       expect((await note(id, { total: 100, currency: 'EUR' })).body).toMatchObject({ changed: ['total', 'currency'], tasting: { currency: 'EUR' } });
       expect((await stored(id)).wines.map(({ answer }) => [answer.price, answer.currency])).toEqual([[600, 'SEK'], [null, null], [150, 'EUR']]);
+    });
+
+    test('an amount is never stored in another currency than the one it was typed beside: not one set since, nor one set in the same moment', async () => {
+      const { id } = await evening();
+      const inEuro = () => api('PATCH', `/${id}`, HOST, { currency: 'EUR' });
+      // It says no currency, so it is in the one the tasting had when it came.
+      const waylaid = beforeNextWrite('findOneAndUpdate', inEuro, (filter) => JSON.stringify(filter).includes('cost.total'));
+      expect(await note(id, { total: 2940 })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(waylaid.used).toBe(true);
+      // A screen that still says SEK.
+      expect((await note(id, { total: 2940, shown: { totals: [null], currencies: ['SEK'] } })).status).toBe(409);
+      expect(await stored(id)).toMatchObject({ currency: 'EUR', cost: { total: null } });
+      expect((await note(id, { total: 2940, shown: { totals: [null], currencies: ['EUR'] } })).body.tasting).toMatchObject({ currency: 'EUR', cost: { total: 2940 } });
+      // And one that is noted just before the currency beside it changes stays what it is.
+      const again = beforeNextWrite('findOneAndUpdate', () => note(id, { total: 3120 }), (filter) => JSON.stringify(filter).includes('currency'));
+      expect((await note(id, { currency: 'SEK', shown: { totals: [2940], currencies: ['EUR'] } })).status).toBe(409);
+      expect([again.used, await stored(id)]).toMatchObject([true, { currency: 'EUR', cost: { total: 3120 } }]);
     });
 
     test('while the evening has a cost its currency is not cleared from under it', async () => {

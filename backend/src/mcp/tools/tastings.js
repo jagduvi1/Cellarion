@@ -392,8 +392,10 @@ registerTool({
     + 'seats: limit (null = none) and taken, for everyone; how many wait, and which tasters do (state waiting, in the order of waiting_place), is told to '
     + 'the host alone, and from_waiting_list marks who has their seat from the line: a guest gets no notification, so the host tells them. A user who '
     + 'waits (me.state waiting) reads their own me.waiting_place and what an invited member reads. '
-    + 'cost is there for the host at any time and for a taster once every wine is revealed: what the evening cost, how many share it, the share of '
-    + 'each and whether the user\'s own is marked paid; only the host gets people (who shares it, who has paid), left_shares and wine_prices. For the '
+    + 'cost is there for the host at any time, and for a taster who shares it once every wine is revealed: what the evening cost, how many share it, the share of '
+    + 'each and whether the user\'s own is marked paid; only the host gets people (who shares it, who has paid), left_shares and wine_prices. '
+    + 'Where a taster has none, a wine is still hidden, or else no cost is noted or it is not shared with them, and the answer does not say which. '
+    + 'currency is null for a taster who is told neither a price nor a share of the cost, also where the tasting has one. For the '
     + 'group\'s figures and everybody\'s scores use tasting_results.',
   scope: 'read',
   feature: FEATURE,

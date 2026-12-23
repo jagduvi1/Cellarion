@@ -88,6 +88,47 @@ describe('while a wine is hidden nobody but the host is sent a figure, or that t
   });
 });
 
+describe('the currency a tasting got with its cost', () => {
+  /**
+   * The same evening before anybody had said a currency, and once the host has noted the cost in one, as services/tastingCost.planCost
+   * writes it: on the prices of the host's own wines too, and not on what somebody else said of theirs.
+   */
+  const beforeAndAfter = (settings) => {
+    const bare = () => {
+      const t = tasting({ ...settings, currency: null, cost: { total: null, gone: 0 } });
+      // Anna's own bottle, where each taster brings one: she said a price without there being a currency for it.
+      if (settings.bring) Object.assign(t.wines[2], { broughtBy: T_ANNA, addedBy: ANNA });
+      for (const wine of t.wines) wine.answer = { ...wine.answer, currency: null };
+      return t;
+    };
+    const noted = { ...bare(), currency: 'SEK', cost: { total: TOTAL, gone: 0 } };
+    for (const wine of noted.wines) if (!wine.broughtBy) wine.answer.currency = 'SEK';
+    return [bare(), noted];
+  };
+
+  test.each(MODES)('says nothing to anybody else while a wine is hidden: %s', (_, settings) => {
+    for (const hidden of [3, 1]) {
+      for (const status of hidden === 3 ? ['planned', 'running'] : ['running']) {
+        const [bare, noted] = beforeAndAfter({ ...settings, hidden, status });
+        for (const [who, id] of NOT_THE_HOST) expect([who, viewFor(noted, id)]).toEqual([who, viewFor(bare, id)]);
+        expect(viewFor(noted, T_HOST).currency).toBe('SEK');
+      }
+    }
+  });
+
+  test('nor afterwards to somebody who does not share it, while who does reads their share in it', () => {
+    const [bare, noted] = beforeAndAfter({ mode: 'blind', keyHolder: 'host' });
+    for (const id of [T_OUT, T_LATE, T_IVO]) expect([id, viewFor(noted, id)]).toEqual([id, viewFor(bare, id)]);
+    for (const id of [T_ANNA, T_HELPER, T_GUEST]) expect(viewFor(noted, id)).toMatchObject({ currency: 'SEK', cost: { share: SHARE } });
+  });
+
+  test('is told to everybody where a price is guessed or shown in it', () => {
+    for (const settings of [{ showPrices: true }, { guessFields: [{ field: 'price', points: 10 }] }]) {
+      for (const [, id] of NOT_THE_HOST) expect(viewFor(tasting({ hidden: 3, ...settings }), id).currency).toBe('SEK');
+    }
+  });
+});
+
 describe('once every wine is revealed', () => {
   test('each person who shares it reads their own share, and nobody but the host who else does or has paid', () => {
     const mine = (paid) => ({ total: TOTAL, heads: 4, share: SHARE, mine: { inSplit: true, paid } });
@@ -128,12 +169,13 @@ test('the host gets who shares it and who has paid, of everybody with a seat and
   for (const id of [T_ANNA, T_HELPER, T_GUEST]) expect(viewFor(tasting(), id).can.cost).toBe(false);
 });
 
-test('nothing else in the view rides on it: without its cost the host\'s answer holds no word of one', () => {
+test('nothing else in the view rides on it but, for a taster who reads their share, the currency that is in: without its cost the host\'s answer holds no word of one', () => {
   for (const id of [T_HOST, T_ANNA]) {
     const { cost, ...rest } = viewFor(tasting(), id);
     expect(cost).not.toBeNull();
     expect(figures(rest)).toEqual([]);
     const { cost: none, ...same } = viewFor(tasting({ cost: { total: null, gone: 0 } }), id);
-    expect([none?.total ?? null, rest]).toEqual([null, same]);
+    expect([none?.total ?? null, same.currency]).toEqual([null, id === T_HOST ? 'SEK' : null]);
+    expect(rest).toEqual({ ...same, currency: 'SEK' });
   }
 });

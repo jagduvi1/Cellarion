@@ -245,17 +245,24 @@ describe('the bill of a closed evening, kept without a connection', () => {
   const amount = () => screen.getByLabelText('Cost of the evening', { selector: 'input' });
   const NO_COST = { total: null, heads: 3, share: null, gone: 0, mine: { inSplit: true, paid: false }, people: plannedHostView().tasters.map(({ id }) => ({ id, inSplit: true, paid: false })) };
 
-  test('is sent when it is back, also on the next visit, though every other form is done with', async () => {
+  const toHost = async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); await tick(0); };
+  const noted = (total) => ({ ...view, version: view.version + 1, cost: { ...view.cost, total, share: total / 3 } });
+
+  beforeEach(() => {
     view = plannedHostView({ status: 'closed', currency: 'SEK', glasses: [], can: { cost: true, delete: true }, cost: NO_COST });
+    // As the server has it (backend services/tastingCost.planCost): a total its writer has not seen is not written over.
     auth.apiFetch.mockImplementation(async (path, options = {}) => {
       if (!online) throw new TypeError('Failed to fetch');
       if (options.method !== 'PATCH') return answer({ tasting: view });
       const body = JSON.parse(options.body);
       sent.push([path.replace('/api/tastings/tasting1', ''), body]);
-      view = { ...view, version: view.version + 1, cost: { ...view.cost, ...body, share: body.total / 3 } };
+      if (body.shown && ![...body.shown.totals, body.total].includes(view.cost.total)) return answer({ error: 'The tasting changed while you were working.', code: 'tasting_changed' }, 409);
+      view = noted(body.total);
       return answer({ tasting: view });
     });
-    const toHost = async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); await tick(0); };
+  });
+
+  test('is sent when it is back, also on the next visit, though every other form is done with', async () => {
     await openPage();
     await toHost();
     online = false;
@@ -265,8 +272,40 @@ describe('the bill of a closed evening, kept without a connection', () => {
     online = true;
     await openPage();
     await toHost();
-    expect(sent).toEqual([['/cost', { total: 300 }]]);
+    expect(sent).toEqual([['/cost', { total: 300, shown: { totals: [null], currencies: ['SEK'] } }]]);
     expect(screen.getByText('300 SEK between 3 people, 100 SEK each')).toBeTruthy();
     expect(onPhone()).toBe('');
+  });
+
+  test('gives way to the total that was noted on another screen meanwhile, and the page says so', async () => {
+    await openPage();
+    await toHost();
+    online = false;
+    await enter(amount(), '2940');
+    page.unmount();
+    // At home, on the laptop: the right one. Everybody has read their share of it by now.
+    view = noted(3120);
+    online = true;
+    await openPage();
+    await toHost();
+    await tick(0);
+    expect(amount().value).toBe('3120');
+    expect(screen.getByRole('alert').textContent).toMatch(/changed while you were working/);
+    expect([view.cost.total, onPhone()]).toEqual([3120, '']);
+    await tick(20000);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('corrected before the connection is back goes in over the one that was typed first, whether that got through or not', async () => {
+    await openPage();
+    await toHost();
+    online = false;
+    await enter(amount(), '290');
+    // It did, and only the answer was lost.
+    view = noted(290);
+    await enter(amount(), '300');
+    await reconnect();
+    expect(sent).toEqual([['/cost', { total: 300, shown: { totals: [null, 290], currencies: ['SEK'] } }]]);
+    expect([amount().value, screen.queryByRole('alert')]).toEqual(['300', null]);
   });
 });

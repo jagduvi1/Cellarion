@@ -49,7 +49,9 @@
  *
  * `cost` is what the evening cost, as services/tastingCost lets this person read
  * it: a total is a sum of prices, so nobody but the host is told that there is
- * one while a wine is hidden.
+ * one while a wine is hidden. The currency would tell it, since a tasting may get
+ * its first with its cost: they read that where it is the currency of something
+ * they are told, a price or their share.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -373,6 +375,8 @@ function buildView(tasting, me, ctx) {
   const seating = tasting.status === 'planned' || tasting.status === 'running';
   // What it all adds up to would say something of a wine that is still hidden.
   const nothingHidden = resultsOut && wines.every((w) => w.revealedAt);
+  const cost = costFor(tasting, me);
+  const readsCurrency = isHost || showsPrices(tasting) || cost !== null;
 
   return {
     id: tasting._id,
@@ -388,7 +392,7 @@ function buildView(tasting, me, ctx) {
     ownScale: tasting.ownScale,
     revealStep: tasting.revealStep,
     guessFields,
-    currency: tasting.currency || null,
+    currency: (readsCurrency && tasting.currency) || null,
     showPrices: Boolean(tasting.showPrices),
     // How many people taste, or null for no limit. counts.tasters is how many seats are taken.
     seats: tasting.seats ?? null,
@@ -453,7 +457,7 @@ function buildView(tasting, me, ctx) {
     leaderboard,
     stats: glasses && nothingHidden ? tastingStats(tasting, me._id) : null,
     card,
-    cost: costFor(tasting, me),
+    cost,
     // Open as long as it lets people in: not once every wine is revealed.
     join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,
     prompts: {

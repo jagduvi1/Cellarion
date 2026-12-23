@@ -130,6 +130,45 @@ describe('a change', () => {
     expect(planCost(tasting({ status: 'closed', ...guessed }), { total: 100, currency: 'SEK' }).changed).toEqual(['total']);
   });
 
+  test('an amount that was typed over another one than there is by now is refused: somebody noted a newer one meanwhile', () => {
+    const late = (total, shown) => planCost(tasting(), { total }, { shown });
+    // 2 400 stands there. It was typed where nothing stood, and arrives now.
+    expect(code(late(2940, { totals: [null] }))).toBe('tasting_changed');
+    expect(code(late(null, { totals: [2000] }))).toBe('tasting_changed');
+    // Over the one there is, or one of their own that got through before it.
+    for (const totals of [[2400], [null, 2400], [null, 2400.001]]) expect(late(2940, { totals }).changed).toEqual(['total']);
+    // The same amount is no other one, whoever noted it.
+    expect(late(2400, { totals: [null] }).changed).toEqual([]);
+    // Who does not say what they were shown is not asked.
+    for (const shown of [undefined, null, {}]) expect(late(2940, shown).changed).toEqual(['total']);
+  });
+
+  test('an amount goes in no other currency than the one it was typed beside, and a currency over no newer one', () => {
+    const inEuro = tasting({ currency: 'EUR' });
+    const beside = { shown: { currencies: ['SEK'] } };
+    expect(code(planCost(inEuro, { total: 2940 }, beside))).toBe('tasting_changed');
+    // The same number in another currency is another amount.
+    expect(code(planCost(inEuro, { total: 2400 }, beside))).toBe('tasting_changed');
+    expect(code(planCost(inEuro, { currency: 'NOK' }, beside))).toBe('tasting_changed');
+    expect(code(planCost(tasting({ currency: null, cost: { total: null, gone: 0 } }), { total: 2940 }, beside))).toBe('tasting_changed');
+    expect(planCost(inEuro, { currency: 'EUR' }, beside).changed).toEqual([]);
+    expect(planCost(inEuro, { total: 2940, currency: 'NOK' }, { shown: { currencies: ['sek', 'eur'] } }).changed).toEqual(['total', 'currency']);
+    // Nor is the total that stands there made one in another currency by somebody who had not seen it.
+    const beforeIt = { shown: { totals: [2000], currencies: ['SEK'] } };
+    expect(code(planCost(tasting(), { currency: 'EUR' }, beforeIt))).toBe('tasting_changed');
+    expect(planCost(tasting(), { currency: 'SEK' }, beforeIt).changed).toEqual([]);
+    expect(planCost(tasting(), { total: 2940, currency: 'EUR' }, { shown: { totals: [2400], currencies: ['SEK'] } }).changed).toEqual(['total', 'currency']);
+    // No cost is none in any currency, and a tick has none.
+    expect(planCost(inEuro, { total: null }, beside).changed).toEqual(['total']);
+    expect(planCost(inEuro, { people: [{ id: ANNA, paid: true }] }, beside).changed).toEqual(['paid']);
+  });
+
+  test('what is no list of amounts or currencies says nothing of what was shown, and is refused', () => {
+    for (const shown of ['2400', { totals: 2400 }, { totals: ['2400'] }, { totals: [-1] }, { currencies: 'SEK' }, { currencies: ['kronor'] }, { currencies: [7] }, { gone: '3' }]) {
+      expect(code(planCost(tasting(), { total: 2940 }, { shown }))).toMatch(/^shown must hold/);
+    }
+  });
+
   test('the shares left behind can only be taken out, all of them, and not more of them than the person was shown', () => {
     const left = (gone) => tasting({ cost: { total: 2400, gone } });
     expect(planCost(left(3), { gone: 0 }, { shown: { gone: 3 } })).toMatchObject({ changed: ['gone'], $set: { 'cost.gone': 0 }, asRead: [{ 'cost.gone': 3 }], detail: { gone: 'cleared' } });

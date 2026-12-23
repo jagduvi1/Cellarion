@@ -54,7 +54,7 @@ describe('the total', () => {
     for (const [text, total] of [['2 940,50', 2940.5], ['2940.5', 2940.5], ['2,940', undefined], ['3,120', 3120], ['3.120,75', 3120.75], ['1 234 567', 1234567], ['0', null], ['', null]]) {
       auth.apiFetch.mockClear();
       await enter(amount(), text);
-      expect([text, sent()]).toEqual([text, total === undefined ? [] : [['PATCH', '/cost', { total }]]]);
+      expect([text, sent()]).toEqual([text, total === undefined ? [] : [['PATCH', '/cost', { total, shown: { totals: [2940], currencies: ['SEK'] } }]]]);
     }
   });
 
@@ -77,7 +77,13 @@ describe('the total', () => {
     amount().focus();
     fireEvent.change(amount(), { target: { value: '3100' } });
     await settle(async () => { fireEvent.keyDown(amount(), { key: 'Enter' }); });
-    expect(sent()).toEqual([['PATCH', '/cost', { total: 3100 }]]);
+    expect(sent()).toEqual([['PATCH', '/cost', { total: 3100, shown: { totals: [3000], currencies: ['SEK'] } }]]);
+    // One that becomes another while they type is not what they found there: the server is told so, and refuses.
+    amount().focus();
+    fireEvent.change(amount(), { target: { value: '3200' } });
+    rerender(show(hosted({ cost: { total: 3050 } })));
+    await settle(async () => { fireEvent.blur(amount()); });
+    expect(sent()[1]).toEqual(['PATCH', '/cost', { total: 3200, shown: { totals: [3000], currencies: ['SEK'] } }]);
   });
 
   test('brings along the currency beside it where the tasting has none, the host\'s own until they choose another', async () => {
@@ -87,7 +93,9 @@ describe('the total', () => {
     await enter(amount(), '100');
     await enter(currency(), 'sek');
     await enter(currency(), 'kronor');
-    expect(sent().map(([, , body]) => body)).toEqual([{ total: 100, currency: 'EUR' }, { currency: 'SEK' }]);
+    // The field offers the host's own; that the tasting has none is what they were shown of it.
+    const shown = { totals: [null], currencies: [null] };
+    expect(sent().map(([, , body]) => body)).toEqual([{ total: 100, currency: 'EUR', shown }, { currency: 'SEK', shown }]);
   });
 
   test('typed and corrected before there is an answer, both go in one piece and in their order', async () => {
@@ -98,7 +106,11 @@ describe('the total', () => {
     await enter(screen.getByLabelText('Prices are in'), 'NOK');
     expect(sent()).toHaveLength(1);
     await settle(async () => { first.resolve(answer({})); });
-    expect(sent().map(([, , body]) => body)).toEqual([{ total: 100, currency: 'EUR' }, { total: 100, currency: 'NOK' }]);
+    // The first may have got through or not: either is what the second was typed over.
+    expect(sent().map(([, , body]) => body)).toEqual([
+      { total: 100, currency: 'EUR', shown: { totals: [null], currencies: [null] } },
+      { total: 100, currency: 'NOK', shown: { totals: [null, 100], currencies: [null, 'EUR'] } },
+    ]);
   });
 
   test('is in the currency that stands: the one a price was guessed in, and the one the closed results show', () => {
@@ -120,7 +132,7 @@ describe('the wines\' prices', () => {
   test('are added up on a tap: the ones in the tasting\'s currency, and never a bottle somebody else brought', async () => {
     const { rerender } = render(show(hosted({ flight })));
     await press("Use the wines' prices: 1,500.50 SEK");
-    expect(sent()).toEqual([['PATCH', '/cost', { total: 1500.5 }]]);
+    expect(sent()).toEqual([['PATCH', '/cost', { total: 1500.5, shown: { totals: [2940], currencies: ['SEK'] } }]]);
     rerender(show(hosted({ bring: true, flight: flight.map((row, i) => (i ? { ...row, broughtBy: i === 1 ? 'Ben' : null } : row)) })));
     expect(screen.getByRole('button', { name: "Use the wines' prices: 600 SEK" })).toBeTruthy();
   });
@@ -223,8 +235,30 @@ describe('where it stands', () => {
 
   const results = (tasting) => <MemoryRouter><TastingResults tasting={tasting} answers={null} /></MemoryRouter>;
 
+  test('the host too reads it above the results only once everybody does: the screen they show around between two reveals says no figure of it', () => {
+    const { glasses } = tastingView();
+    const early = [
+      hosted({ status: 'running', glasses }),
+      hosted({ status: 'running', glasses: glasses.map((glass) => ({ ...glass, revealed: false })) }),
+      // By the glasses as well as the stage, and by the stage as well as the glasses, as the server has it for everybody else.
+      hosted({ status: 'revealed', glasses }),
+      hosted({ status: 'running', glasses: glasses.filter((glass) => glass.revealed) }),
+    ];
+    for (const tasting of early) {
+      const { container, unmount } = render(results(tasting));
+      expect(screen.queryByText(/Your share|directly/)).toBeNull();
+      expect(container.textContent).not.toMatch(/2,940|980/);
+      unmount();
+    }
+    for (const status of ['revealed', 'closed']) {
+      const { unmount } = render(results(hosted({ status, glasses: glasses.filter((glass) => glass.revealed) })));
+      expect(screen.getByText(/^Your share: 980 SEK/)).toBeTruthy();
+      unmount();
+    }
+  });
+
   test('everybody who shares it reads their own share above the results, and whether the host has ticked it as paid', () => {
-    const mine = (paid) => tastingView({ status: 'revealed', currency: 'SEK', cost: { total: 2940, heads: 8, share: 368, mine: { inSplit: true, paid } } });
+    const mine = (paid) => tastingView({ status: 'revealed', currency: 'SEK', glasses: tastingView().glasses.filter((glass) => glass.revealed), cost: { total: 2940, heads: 8, share: 368, mine: { inSplit: true, paid } } });
     const { rerender } = render(results(mine(false)));
     const share = () => screen.getByText(/^Your share: 368 SEK/);
     expect(share().textContent.trim()).toBe('Your share: 368 SEK');

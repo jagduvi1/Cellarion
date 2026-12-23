@@ -14,13 +14,19 @@ export const directText = (t) => t('tastings.cost.direct', 'You pay each other d
 
 /**
  * "Your share", with the results: for a member, a guest and the host alike who
- * shares what the evening cost. The server sends it once every wine is revealed,
- * and of nobody else whether they paid.
+ * shares what the evening cost, and of nobody else whether they paid.
+ *
+ * It stands here from the moment every wine is revealed. The server sends it to
+ * the others no sooner; the host has the figures at every stage, on their own
+ * side, and here they wait for the same moment: between two reveals the results
+ * are the page a host shows around, above all to who has no phone of their own,
+ * and a total beside the prices told so far gives the hidden wine's price away.
  */
 export default function TastingCostShare({ tasting }) {
   const { t } = useTranslation();
-  const { cost, currency } = tasting;
-  if (!cost || cost.share === null || !cost.mine.inSplit) return null;
+  const { cost, currency, status, glasses } = tasting;
+  const resultsOut = (status === 'revealed' || status === 'closed') && !(glasses || []).some((glass) => !glass.revealed);
+  if (!resultsOut || !cost || cost.share === null || !cost.mine.inSplit) return null;
   return (
     <div className="tasting-ask tasting-ask--quiet">
       <p className="tasting-ask-title">

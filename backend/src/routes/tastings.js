@@ -128,7 +128,8 @@ router.delete('/:id/tasters/:tasterId', handle((req) => removeTaster(ctx(req), r
 router.put('/:id/tasters/:tasterId/seat', handle((req) => seatTaster(ctx(req), req.params.id, req.params.tasterId)));
 
 // PATCH /api/tastings/:id/cost { total?, currency?, people?: [{ id, inSplit?, paid? }], gone?: 0, shown? } → { tasting, changed }
-// The host's note of what the evening cost. With `gone`, `shown` is { gone }: how many shares left behind the page showed.
+// The host's note of what the evening cost. `shown` is what the page showed: { gone } with `gone`, how many shares left
+// behind; { totals, currencies } with an amount or a currency, everything that stood in the two fields while it was typed.
 router.patch('/:id/cost', handle((req) => setCost(ctx(req), req.params.id, req.body || {}, { shown: req.body?.shown })));
 
 // DELETE /api/tastings/:id/me — leave.

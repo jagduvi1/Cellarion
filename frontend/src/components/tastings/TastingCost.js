@@ -34,7 +34,7 @@ function sumOfPrices(tasting, currency) {
   return Math.round(own.reduce((sum, row) => sum + row.answer.price, 0) * 100) / 100;
 }
 
-/** A field that is saved when the host leaves it or presses Enter. What they found in it and left as it was is nothing they said. */
+/** A field that is saved when the host leaves it or presses Enter: `onSave(text, found)`, with what they found in it. What they left as it was is nothing they said. */
 function CostField({ value, onSave, className = '', ...input }) {
   const [typing, setTyping] = useState(null);
   const found = useRef(null);
@@ -48,7 +48,7 @@ function CostField({ value, onSave, className = '', ...input }) {
       onFocus={() => { found.current = value; setTyping(value); }}
       onChange={(e) => setTyping(e.target.value)}
       onBlur={() => {
-        if (typing !== null && typing !== found.current) onSave(typing);
+        if (typing !== null && typing !== found.current) onSave(typing, found.current);
         setTyping(null);
       }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
@@ -61,7 +61,10 @@ CostField.propTypes = { value: PropTypes.string.isRequired, onSave: PropTypes.fu
  * The host's note of what the evening cost, also once it is closed: one total,
  * who shares it and who has paid. The total and its currency are kept on the
  * phone until they have got through (hooks/useUnsentForms), as one form, so
- * they arrive in the order they were typed.
+ * they arrive in the order they were typed. That may be days later, and the
+ * total another by then, noted on another screen. So they are kept with what
+ * stood in the two fields while they were typed (`shown`), and the server refuses
+ * them over anything else.
  *
  * The figures are the server's (backend services/tastingCost): a tick in or
  * out waits for them. "Paid" shows at once, and goes back where it did not get
@@ -78,14 +81,22 @@ export default function CostPanel({ tasting, act, lookAgain }) {
 
   const form = useUnsentForm(COST_FORM, (value) => act(send(value), undefined, { kept: true }));
   const { total = cost.total, currency = tasting.currency || user?.preferences?.currency || 'USD' } = form.value || {};
-  // Kept with what is still on its way. An amount brings along the currency beside it where the tasting has none.
-  const saveTotal = (next) => {
+  // Kept with what is still on its way. That may have got through already, only its answer lost, so what it says is one
+  // of the values this one was typed over, after those of the tasting. `stood` is the total the host had before them.
+  const keep = (change, stood = total) => {
+    const onItsWay = form.now() || {};
+    const { totals = [], currencies = [] } = onItsWay.shown || {};
+    const beside = onItsWay.currency || tasting.currency || null;
+    form.put({ ...onItsWay, ...change, shown: { totals: [...new Set([...totals, stood])], currencies: [...new Set([...currencies, beside])] } });
+  };
+  // An amount brings along the currency beside it where the tasting has none.
+  const saveTotal = (next, stood) => {
     if (next === undefined || next === total) return;
-    form.put({ ...form.now(), total: next, ...(tasting.currency || next === null ? {} : { currency }) });
+    keep({ total: next, ...(tasting.currency || next === null ? {} : { currency }) }, stood);
   };
   const saveCurrency = (text) => {
     const next = text.trim().toUpperCase();
-    if (/^[A-Z]{3}$/.test(next) && next !== currency) form.put({ ...form.now(), currency: next });
+    if (/^[A-Z]{3}$/.test(next) && next !== currency) keep({ currency: next });
   };
   // Where a price was guessed in it, or the closed results show their prices in it, the server keeps the one there is.
   const currencyStands = Boolean(tasting.currency)
@@ -115,7 +126,7 @@ export default function CostPanel({ tasting, act, lookAgain }) {
     <div className="tasting-card tasting-cost">
       <h2 id={`${id}title`}>{title}</h2>
       <div className="tasting-cost-amount">
-        <CostField value={total === null ? '' : String(total)} onSave={(text) => saveTotal(amountIn(text))} inputMode="decimal" maxLength={12} aria-labelledby={`${id}title`} />
+        <CostField value={total === null ? '' : String(total)} onSave={(text, found) => saveTotal(amountIn(text), amountIn(found))} inputMode="decimal" maxLength={12} aria-labelledby={`${id}title`} />
         {currencyStands
           ? <span>{tasting.currency}</span>
           : <CostField value={currency} onSave={saveCurrency} className="tasting-currency" maxLength={3} aria-label={t('tastings.guess.currency', 'Prices are in')} />}

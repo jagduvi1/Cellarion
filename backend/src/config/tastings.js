@@ -112,8 +112,8 @@ const LIMITS = Object.freeze({
   cost: 9999999,
 });
 
-// A guest is a person without an account: only a display name and their
-// entries, deleted this many days after the tasting closed.
+// A guest is a person without an account: only their row (models/Tasting) and
+// their entries, deleted this many days after the tasting closed.
 const GUEST_RETENTION_DAYS = 30;
 
 // A tasting nobody closes still ends, so the guests' clock starts: this many

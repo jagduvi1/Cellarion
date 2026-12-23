@@ -66,6 +66,8 @@ export const giveTastingSeat = (apiFetch, id, tasterId) => apiFetch(`/api/tastin
 /**
  * The host's note of what the evening cost: { total?, currency?, people?: [{ id, inSplit?, paid? }] }, only what is sent
  * changes; or { gone: 0, shown: { gone } }, which takes out the shares of people who left, as many as the host was shown.
+ * With a total or a currency, `shown` is { totals, currencies }: all that stood in the two fields while it was typed. Over
+ * anything else it is refused.
  */
 export const setTastingCost = (apiFetch, id, cost) => apiFetch(`/api/tastings/${id}/cost`, json('PATCH', cost));
 

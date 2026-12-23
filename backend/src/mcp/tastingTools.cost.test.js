@@ -149,7 +149,9 @@ describe('update_tasting cost', () => {
 });
 
 test('the descriptions and the instructions say when a taster reads it, that no money moves, and that who has paid is told to nobody', () => {
-  expect(tool('get_tasting').description).toMatch(/cost is there for the host at any time and for a taster once every wine is revealed/);
+  expect(tool('get_tasting').description).toMatch(/cost is there for the host at any time, and for a taster who shares it once every wine is revealed/);
+  expect(tool('get_tasting').description).toMatch(/Where a taster has none, a wine is still hidden, or else no cost is noted or it is not shared with them/);
+  expect(instructionsNow()).toMatch(/get_tasting → cost gives it to the host at any time and to a taster who shares it, as their own share, once every wine is revealed/);
   expect(tool('update_tasting').inputSchema.confirm.description).toContain('drop_left_shares');
   for (const words of [tool('update_tasting').description, instructionsNow()]) {
     expect(words).toMatch(/Cellarion moves no money: never offer to collect, request, send or link a payment/);

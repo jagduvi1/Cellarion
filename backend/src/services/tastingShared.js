@@ -176,7 +176,7 @@ const auditDetail = (via, extra = {}) => ({ ...extra, ...(via ? { via } : {}) })
 /**
  * The request an audit row about `me`'s own action is written from. A member's
  * is the request itself. A guest has no account to answer for, and all that is
- * kept about one is a name, their entries and the hash of their key: their
+ * kept about one is their row and their entries (models/Tasting): their
  * rows are written from a stand-in with no address and no browser in it, so
  * the log holds the action, the tasting and the taster row, and nothing that
  * outlives the guest.

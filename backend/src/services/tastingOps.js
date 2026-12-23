@@ -38,7 +38,7 @@ const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tast
 const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
+  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, showsPrices, letterAt,
 } = require('../config/tastings');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
 const { fillSeats, waitingIn, moreSeats, seatedBy, lineAsRead, lineMoved, afterTheLine } = require('./tastingSeats');
@@ -539,6 +539,11 @@ async function updateTasting({ req, via }, id, body = {}, { shown } = {}) {
   if (!Object.keys(settings).length) return invalid('Nothing to change');
   const firstCurrency = settings.currency && !tasting.currency;
   if (firstCurrency) guard.currency = null;
+  // A first currency that came with the cost is not yet on the prices the others said of their own bottles
+  // (tastingCost.planCost): they get the tasting's from the moment that prices are told.
+  const currency = settings.currency === undefined ? tasting.currency : settings.currency;
+  const pricesTold = Boolean(!firstCurrency && currency && tasting.bring && showsPrices({ ...tasting, ...settings }) && !showsPrices(tasting));
+  if (pricesTold && settings.currency === undefined) guard.currency = currency;
   const helperDone = settings.keyHolder !== undefined && !needsHelper(settings.keyHolder);
   if (settings.seats !== undefined) {
     // More or fewer than there were when it was read.
@@ -557,7 +562,7 @@ async function updateTasting({ req, via }, id, body = {}, { shown } = {}) {
         // Every wine there is when the switch is turned is the host's: brought
         // by them from here on, or by nobody again.
         ...(bringTurned ? { 'wines.$[].broughtBy': settings.bring ? me._id : null } : {}),
-        ...(firstCurrency ? { 'wines.$[priced].answer.currency': settings.currency } : {}),
+        ...(firstCurrency || pricesTold ? { 'wines.$[priced].answer.currency': currency } : {}),
         ...(helperDone ? { 'tasters.$[helper].role': 'taster' } : {}),
       },
       $inc: { version: 1 },
@@ -565,7 +570,9 @@ async function updateTasting({ req, via }, id, body = {}, { shown } = {}) {
     {
       new: true,
       arrayFilters: [
-        ...(firstCurrency ? [{ 'priced.answer.price': { $ne: null }, 'priced.answer.currency': null }] : []),
+        ...(firstCurrency || pricesTold ? [{
+          'priced.answer.price': { $ne: null }, 'priced.answer.currency': null, ...(pricesTold ? { 'priced.broughtBy': { $nin: [null, me._id] } } : {}),
+        }] : []),
         ...(helperDone ? [{ 'helper.role': 'helper' }] : []),
       ],
     },

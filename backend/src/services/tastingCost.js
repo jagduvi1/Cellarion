@@ -142,6 +142,8 @@ function currencyRefusal(tasting) {
   return tasting.status === 'closed' && showsPrices(tasting) ? REFUSE.closed() : null;
 }
 
+const CURRENCY = /^[A-Za-z]{3}$/;
+
 /** → { total } (null for none), or { error } */
 function readTotal(raw) {
   if (raw === null || raw === 0) return { total: null };
@@ -162,6 +164,29 @@ function readTicks(raw) {
   return { ticks: raw };
 }
 
+/**
+ * What the person had before them when they sent the change, as far as the
+ * request says: how many shares left behind, and everything that stood in the
+ * fields of the total and the currency while they typed in them.
+ * → { gone?, totals?, currencies? } | { error }
+ */
+function readShown(raw) {
+  if (raw === undefined || raw === null) return {};
+  const { gone, totals, currencies } = raw;
+  const isListOf = (list, fits) => list === undefined || (Array.isArray(list) && list.every((one) => one === null || fits(one)));
+  if (typeof raw !== 'object' || !(gone === undefined || Number.isInteger(gone))
+    || !isListOf(totals, (one) => !readTotal(one).error) || !isListOf(currencies, (one) => typeof one === 'string' && CURRENCY.test(one))) {
+    return invalid('shown must hold what the person was shown: gone, how many shares of people no longer in the tasting; totals and currencies, lists of what stood in those fields, null for none');
+  }
+  return { gone, totals: totals?.map((one) => readTotal(one).total), currencies: currencies?.map((one) => one && one.toUpperCase()) };
+}
+
+/**
+ * May this replace what is stored? Where the person knew of that value, or it
+ * is the one they send. A request that does not say what stood there is not asked.
+ */
+const knewOf = (stored, stood, sent) => !stood || stood.includes(stored) || stored === sent;
+
 const FIELDS = ['total', 'currency', 'people', 'gone'];
 // What the activity log says of each change: its kind and how many, never whose and never how much.
 const COUNTED = ['split', 'paid'];
@@ -171,8 +196,13 @@ const COUNTED = ['split', 'paid'];
  * `input` is { total?, currency?, people?: [{ id, inSplit?, paid? }], gone?: 0 };
  * only what is sent changes, and nothing is cleared along with it: somebody
  * taken out, or a total cleared, keeps the tick that says they had paid.
- * `shown` is { gone }, how many shares left behind the person was shown: taken
- * out they do not come back, so more of them than that is refused.
+ * `shown` is what the person had before them, and what has become another since
+ * is refused. { gone } is how many shares left behind they were shown: taken out
+ * they do not come back, so not more of them than that. { totals, currencies }
+ * is what stood in the two fields while they typed, the value they found and what
+ * they had typed there before: an amount that was kept without a connection may
+ * arrive days later, and must not replace one noted elsewhere meanwhile, nor
+ * count as one in another currency than the one beside it.
  *
  * `asRead` is what has to be so still when the write lands, a list of whole
  * clauses: each value that changes is the one that was read, so two requests
@@ -183,6 +213,8 @@ const COUNTED = ['split', 'paid'];
  */
 function planCost(tasting, input, { shown } = {}) {
   if (!input || typeof input !== 'object' || !FIELDS.some((field) => input[field] !== undefined)) return invalid('Nothing to change');
+  const seen = readShown(shown);
+  if (seen.error) return seen;
   const now = { total: tasting.cost?.total ?? null, currency: tasting.currency || null, gone: tasting.cost?.gone || 0 };
   const $set = {};
   const arrayFilters = [];
@@ -191,18 +223,30 @@ function planCost(tasting, input, { shown } = {}) {
 
   let { currency } = now;
   if (input.currency !== undefined) {
-    if (typeof input.currency !== 'string' || !/^[A-Za-z]{3}$/.test(input.currency)) return invalid('currency must be a three-letter code, such as EUR');
+    if (typeof input.currency !== 'string' || !CURRENCY.test(input.currency)) return invalid('currency must be a three-letter code, such as EUR');
     currency = input.currency.toUpperCase();
+    if (!knewOf(now.currency, seen.currencies, currency)) return REFUSE.changed();
     if (currency !== now.currency) {
       const refusal = currencyRefusal(tasting);
       if (refusal) return refusal;
       changed.currency = true;
       $set.currency = currency;
       asRead.push({ status: tasting.status, currency: now.currency });
+      if (input.total === undefined) {
+        // It makes the total that stands there one in this currency: that has to be the one they had before them.
+        if (!knewOf(now.total, seen.totals)) return REFUSE.changed();
+        asRead.push({ 'cost.total': now.total });
+      }
       if (!now.currency) {
-        // The first one is also that of the prices said before there was any (tastingOps.updateTasting).
+        // The first one is also that of the prices said before there was any (tastingOps.updateTasting). Not of the one
+        // somebody else said for a bottle they brought, while prices are told to nobody: they read that price, and a
+        // currency on it would tell them of the cost. It gets the currency once prices are told, there too.
+        const { _id: host } = tasting.tasters.find((row) => row.role === 'host');
         $set['wines.$[priced].answer.currency'] = currency;
-        arrayFilters.push({ 'priced.answer.price': { $ne: null }, 'priced.answer.currency': null });
+        arrayFilters.push({
+          'priced.answer.price': { $ne: null }, 'priced.answer.currency': null,
+          ...(tasting.bring && !showsPrices(tasting) ? { 'priced.broughtBy': { $in: [null, host] } } : {}),
+        });
       }
     }
   }
@@ -212,11 +256,14 @@ function planCost(tasting, input, { shown } = {}) {
     const read = readTotal(input.total);
     if (read.error) return read;
     total = read.total;
+    if (!knewOf(now.total, seen.totals, total)) return REFUSE.changed();
+    // An amount sent without a currency is in the one beside it; no cost is none in any currency.
+    if (total !== null && input.currency === undefined && !knewOf(now.currency, seen.currencies)) return REFUSE.changed();
     if (total !== null && !currency) return invalid('Say which currency the amount is in');
     if (total !== now.total) {
       changed.total = total === null ? 'cleared' : 'set';
       $set['cost.total'] = total;
-      // An amount is one in the currency it was typed beside.
+      // In the currency that was read: where it is another by then, setCost takes no second try for it.
       asRead.push({ 'cost.total': now.total }, ...(changed.currency ? [] : [{ currency: now.currency }]));
     }
   }
@@ -250,8 +297,8 @@ function planCost(tasting, input, { shown } = {}) {
 
   if (input.gone !== undefined) {
     if (input.gone !== 0) return invalid('gone can only be 0: the shares of people who are no longer in the tasting are taken out together');
-    if (shown !== undefined && shown !== null && !Number.isInteger(shown.gone)) return invalid('shown must hold gone, how many shares of people no longer in the tasting the person was shown');
-    if (shown && now.gone > shown.gone) return REFUSE.changed();
+    if (shown && seen.gone === undefined) return invalid('shown must hold gone, how many shares of people no longer in the tasting the person was shown');
+    if (shown && now.gone > seen.gone) return REFUSE.changed();
     if (now.gone) {
       changed.gone = 'cleared';
       $set['cost.gone'] = 0;
