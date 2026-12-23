@@ -3,21 +3,25 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import WinePicker from '../WinePicker';
-import { guessFieldText } from '../../config/tastings';
+import { guessFieldText, isVintage, typedVintage } from '../../config/tastings';
 
 const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
 
 /**
  * Find a wine and put it in a tasting: the host's flight (FlightEditor) and a
- * taster's own bottle (YourBottle). A bottle or a registry wine is added the
- * moment it is picked; what was typed waits for the button. A guest has no
+ * taster's own bottle (YourBottle). A bottle is added the moment it is picked;
+ * what was typed waits for the button. So does a wine of the registry, which
+ * is kept there without its vintage: the year is asked for first, since the
+ * line-up of a semi-blind tasting takes two bottles for one wine only when
+ * they are of the same year (backend services/tastingLineup), and a wine that
+ * is in keeps the label it came with. It can be left empty. A guest has no
  * cellar and no account to search with, so for them it is a text field.
  *
- * `onAdd(wine, { waits })` sends { bottleId }, { wineId } or { name } and
- * resolves to the server's answer, or to null when it was not added and what
- * was picked stays in the field. A picked wine `waits` for a change that is on
- * its way: the search stays within reach meanwhile, and what is picked from it
- * must not be dropped.
+ * `onAdd(wine, { waits })` sends { bottleId }, { wineId, vintage } or { name }
+ * and resolves to the server's answer, or to null when it was not added and
+ * what was picked stays in the field. A picked bottle `waits` for a change that
+ * is on its way: the search stays within reach meanwhile, and what is picked
+ * from it must not be dropped.
  *
  * `asks` says why a wine added now is asked about first. In a running tasting it
  * gets its letter at once, and the others see the new glass, and in a semi-blind
@@ -34,6 +38,9 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
   // The wine being asked about: { wine, called }.
   const [asking, setAsking] = useState(null);
   const typed = pick.bottle || pick.wine ? '' : pick.wineName.trim();
+  // A wine of the registry, waiting for its year. Half a one is not sent as none.
+  const askYear = Boolean(pick.wine) && !pick.bottle;
+  const yearStands = !pick.vintage || isVintage(pick.vintage);
 
   const empty = () => {
     setPick(EMPTY_PICK);
@@ -58,7 +65,11 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
   const onPick = (next) => {
     setPick(next);
     if (next.bottle) add({ bottleId: next.bottle }, next.wineName, { waits: true });
-    else if (next.wine) add({ wineId: next.wine }, next.wineName, { waits: true });
+  };
+  const addWithYear = () => {
+    if (busy || !yearStands) return;
+    const { wine, wineName, vintage } = pick;
+    add({ wineId: wine, ...(vintage ? { vintage } : {}) }, [wineName, vintage].filter(Boolean).join(' '));
   };
   const addTyped = () => { if (typed && !busy) add({ name: typed }, typed); };
 
@@ -78,6 +89,26 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
           />
         ) : (
           <WinePicker key={pickerKey} value={pick} onChange={onPick} smartSearch={false} placeholder={t('tastings.flight.search', 'Search your cellar or the registry, or type a wine')} />
+        )}
+        {askYear && (
+          <div className="tasting-flight-year">
+            <label>
+              <span>{guessFieldText(t, 'vintage')}</span>
+              <input
+                className="input"
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                autoFocus
+                autoComplete="off"
+                placeholder={t('common.optional', 'optional')}
+                value={pick.vintage}
+                onChange={(e) => setPick({ ...pick, vintage: typedVintage(e.target.value) })}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addWithYear(); } }}
+              />
+            </label>
+            <button type="button" className="btn btn-secondary" disabled={busy || !yearStands} onClick={addWithYear}>{t('wishlist.addWine', 'Add Wine')}</button>
+          </div>
         )}
         {typed && (
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={addTyped}>

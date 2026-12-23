@@ -91,7 +91,8 @@ function writtenFor({ tasting, me: asker }, who, req, forTaster) {
  * remembered on the taster's row, also when it is sent with nothing else. Where
  * the wines are ranked a score is refused; an entry's rank is not this
  * function's to change, and an entry that has one stays when its note and guess
- * go.
+ * go. What another device of the same taster, or an assistant, saves in the
+ * same moment is kept: this save is then made again on top of it.
  * `forTaster` is the id of a taster on paper: the host saves that taster's
  * entry instead of their own.
  * REST PUT /api/tastings/:id/entries/:letter[?for=], PUT /api/tasting-guest/
@@ -166,7 +167,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null);
   if (unchanged || (!before && empty)) {
     // Nothing of the entry changes. A scale they chose is still theirs to keep.
-    if (!rememberScale) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version };
+    if (!rememberScale || fields.scale === undefined) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version };
     const kept = await Tasting.findOneAndUpdate(
       { _id: tasting._id, status: 'running', ...seated },
       { $set: { 'tasters.$.scale': scale }, $inc: { version: 1 } },
@@ -178,7 +179,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   }
 
   // The wine the guess names, whether it was sent now or stands there from
-  // before: an entry is written whole.
+  // before.
   const namedIn = (list) => (next.guess?.wine ? list.find((w) => sameId(w._id, next.guess.wine)) : null);
   const named = namedIn(tasting.wines);
   // Still running, this wine still hidden, this taster still in it: checked
@@ -191,9 +192,22 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     wines: { $elemMatch: { _id: wine._id, revealedAt: null } },
     ...(named ? { 'wines._id': named._id } : {}),
     ...seated,
+    // The tasting's scale is remembered as theirs only while they have none: another device may have chosen one since.
+    ...(rememberScale && fields.scale === undefined ? { tasters: { $elemMatch: { ...seated.tasters.$elemMatch, scale: null } } } : {}),
   };
   const mine = { taster: me._id, wine: wine._id };
-  const now = new Date();
+  // An entry is written whole, so what this save did not send goes back in as
+  // it was read: the entry has to be the one that was read, or still none.
+  // Where nothing the taster wrote is left it goes, unless it has a rank, and
+  // that too is as it was read: an entry of nothing would hold the wine in the
+  // flight (tastingOps.removeWine), and a rank must not go with a note.
+  const asRead = {
+    entries: before
+      ? { $elemMatch: { ...mine, updatedAt: before.updatedAt ?? null, ...(bare ? { rank: empty ? null : { $ne: null } } : {}) } }
+      : { $not: { $elemMatch: mine } },
+  };
+  // Later than what it takes the place of, so two saves in one millisecond are told apart.
+  const now = new Date(Math.max(Date.now(), before?.updatedAt ? before.updatedAt.getTime() + 1 : 0));
   // The others' screens show who is done with a glass, not what they
   // entered: only a first score or guess, or the last one going away, is a
   // change for them (nothing here is where the wines are ranked: a place comes
@@ -201,54 +215,46 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   // from the tasting, so a new one moves the version too; and an entry typed
   // in for a taster on paper is on every screen of the host's.
   const bump = isDone(before, { ranked: ranking }) !== isDone({ ...next, rank }, { ranked: ranking }) || rememberScale || Boolean(whose.paper);
-  const extra = {
-    ...(bump ? { $inc: { version: 1 } } : {}),
-  };
-  const scaleSet = rememberScale ? { 'tasters.$[me].scale': scale } : {};
-  const scaleFilter = rememberScale ? [{ 'me._id': me._id }] : [];
-
-  let updated = null;
-  // Update the entry, else add it; once more when another device of the same
-  // taster added it in between.
-  for (let attempt = 0; attempt < 2 && !updated; attempt++) {
-    if (empty) {
-      updated = await Tasting.findOneAndUpdate(
-        // An entry that was ranked since it was read holds more than nothing.
-        ranking ? { ...guard, entries: { $not: { $elemMatch: { ...mine, rank: { $ne: null } } } } } : guard,
-        { $pull: { entries: mine }, ...(rememberScale ? { $set: scaleSet } : {}), ...extra },
-        { new: true, arrayFilters: scaleFilter },
-      ).lean();
-      break;
-    }
-    updated = await Tasting.findOneAndUpdate(
-      // One the rank alone keeps is kept only while that is still there: an
-      // entry of nothing would hold the wine in the flight (tastingOps.removeWine).
-      { ...guard, entries: { $elemMatch: bare ? { ...mine, rank: { $ne: null } } : mine } },
-      {
-        $set: {
-          'entries.$[e].score': next.score, 'entries.$[e].scale': next.scale, 'entries.$[e].normalized': next.normalized,
-          'entries.$[e].note': next.note, 'entries.$[e].guess': next.guess, 'entries.$[e].updatedAt': now, ...scaleSet,
-        },
-        ...extra,
+  // Taken out, changed or added.
+  let write = { $push: { entries: { ...mine, ...next, updatedAt: now } } };
+  if (empty) write = { $pull: { entries: mine } };
+  else if (before) {
+    write = {
+      $set: {
+        'entries.$[e].score': next.score, 'entries.$[e].scale': next.scale, 'entries.$[e].normalized': next.normalized,
+        'entries.$[e].note': next.note, 'entries.$[e].guess': next.guess, 'entries.$[e].updatedAt': now,
       },
-      { new: true, arrayFilters: [{ 'e.taster': me._id, 'e.wine': wine._id }, ...scaleFilter] },
-    ).lean();
-    if (updated || bare) break;
-    updated = await Tasting.findOneAndUpdate(
-      { ...guard, entries: { $not: { $elemMatch: mine } } },
-      { $push: { entries: { ...mine, ...next, updatedAt: now } }, ...(rememberScale ? { $set: scaleSet } : {}), ...extra },
-      { new: true, arrayFilters: scaleFilter },
-    ).lean();
+    };
   }
+  const updated = await Tasting.findOneAndUpdate(
+    { ...guard, ...asRead },
+    {
+      ...write,
+      ...(rememberScale ? { $set: { ...write.$set, 'tasters.$[me].scale': scale } } : {}),
+      ...(bump ? { $inc: { version: 1 } } : {}),
+    },
+    {
+      new: true,
+      arrayFilters: [...(write.$set ? [{ 'e.taster': me._id, 'e.wine': wine._id }] : []), ...(rememberScale ? [{ 'me._id': me._id }] : [])],
+    },
+  ).lean();
   if (!updated) {
     // The guard said no: say which part of it.
     const again = await loadFor(who, id);
     if (again.error) return again;
     const why = scoringRefusal(again.tasting, wineByLetter(again.tasting, letter));
     if (why) return why;
-    // Only the wine the guess names has gone: once more, by the line-up there is now.
-    if (named && !namedIn(again.tasting.wines)) return saveEntry({ req, via }, who, id, letter, fields, { forTaster });
-    return REFUSE.changed();
+    const stands = entryOf(again.tasting, me, wine);
+    // The last thing beside a rank was taken away as an order came or went:
+    // the screen has that order to show before it sends this again.
+    if (bare && hasRank(stands) !== (rank !== null)) return REFUSE.changed();
+    // Another save got in first, or the wine the guess names has gone: once
+    // more, from what there is now. Each time something else was saved, so
+    // this ends.
+    const moved = JSON.stringify(stands) !== JSON.stringify(before)
+      || (rowById(again.tasting.tasters, String(me._id))?.scale ?? null) !== (me.scale ?? null)
+      || (named && !namedIn(again.tasting.wines));
+    return moved ? saveEntry({ req, via }, who, id, letter, fields, { forTaster }) : REFUSE.changed();
   }
   audit(auditReq, 'tasting.score', updated, auditDetail(via, { ...whose, letter: wine.letter }));
   const saved = entryOf(updated, me, wine);

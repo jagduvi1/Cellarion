@@ -45,9 +45,19 @@ describe('which wines are one row', () => {
   });
 
   test('another vintage, another grade and another wine are rows of their own', () => {
-    expect(rowsOf([label('Brovia', 'Barolo', '2016'), label('Brovia', 'Barolo', '2015'), label('Brovia', 'Barolo'), label('Brovia', 'Barolo', 'NV')])).toEqual([[0], [1], [2], [3]]);
+    expect(rowsOf([label('Brovia', 'Barolo', '2016'), label('Brovia', 'Barolo', '2015'), label('Brovia', 'Barolo')])).toEqual([[0], [1], [2]]);
     expect(rowsOf([label('Markus Molitor', 'Auslese**', '2018'), label('Markus Molitor', 'Auslese***', '2018')])).toEqual([[0], [1]]);
     expect(rowsOf([label('Brovia', 'Barolo', '2016'), label('Vietti', 'Barolo', '2016')])).toEqual([[0], [1]]);
+  });
+
+  test('a wine with no year to go by is one wine, whichever way that was said, and never the one of a year', () => {
+    const none = [label('Krug', 'Grande Cuvée', 'NV'), label('Krug', 'Grande Cuvée'), label('Krug', 'Grande Cuvée', 'Unknown'), label('', 'krug grande cuvee NV'), label('', 'Krug Grande Cuvée N.V.', 'NV')];
+    expect(rowsOf(none)).toEqual([[0, 1, 2, 3, 4]]);
+    for (const [i, one] of none.entries()) expect([i, rowsOf([one, label('Krug', 'Grande Cuvée', '2008')])]).toEqual([i, [[0], [1]]]);
+    // Only the word for no year goes, and only at the end: what a wine is called stays.
+    expect(rowsOf([label('', 'NV Cuvée'), label('', 'Cuvée')])).toEqual([[0], [1]]);
+    expect(rowsOf([label('', 'The Unknown'), label('', 'The')])).toEqual([[0], [1]]);
+    expect(rowsOf([label('', 'NV'), label('', '?', 'NV')])).toEqual([[0], [1]]);
   });
 
   test('two names in letters the normaliser drops are not one because nothing is left of either', () => {

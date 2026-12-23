@@ -1652,14 +1652,17 @@
   color: var(--color-text-muted);
 }
 
-.tasting-paper-add {
+/* A field with its button beside it: a name on paper, and the year of a wine from the registry. */
+.tasting-paper-add,
+.tasting-flight-year {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: flex-end;
 }
 
-.tasting-paper-add label {
+.tasting-paper-add label,
+.tasting-flight-year label {
   flex: 1 1 12rem;
   display: flex;
   flex-direction: column;

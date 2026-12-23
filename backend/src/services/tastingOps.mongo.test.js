@@ -364,6 +364,25 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
     });
 
+    test('moves a bottle to another flight by taking it out and putting it in again in one call, and nothing is lost', async () => {
+      const id = await newTasting();
+      const barolo = (await Tasting.findById(id).lean()).wines.find((w) => w.bottle);
+      const moved = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [String(barolo._id)], add_wines: [{ bottle_id: String(barolo.bottle), flight: 2 }] });
+      expect(moved.data.applied).toEqual({ wines_removed: 1, wines_added: { added: 1 } });
+      const { wines } = await Tasting.findById(id).lean();
+      expect(wines).toHaveLength(3);
+      expect(wines.filter((w) => w.bottle).map((w) => [String(w.bottle), w.flight])).toEqual([[String(barolo.bottle), 2]]);
+    });
+
+    test('swaps a wine in a tasting that is full', async () => {
+      const id = await newTasting({ mode: 'open', wines: typedWines(LIMITS.wines) });
+      const [first] = (await Tasting.findById(id).lean()).wines;
+      const swapped = await run('update_tasting', HOST, { tasting_id: id, remove_wine_entry_ids: [String(first._id)], add_wines: [{ name: 'The other bottle' }] });
+      expect(swapped.data.applied).toEqual({ wines_removed: 1, wines_added: { added: 1 } });
+      const { wines } = await Tasting.findById(id).lean();
+      expect([wines.length, wines.at(-1).label.name]).toEqual([LIMITS.wines, 'The other bottle']);
+    });
+
     test('a bottle it was not asked to confirm does not become a late one by a start that gets in between', async () => {
       const id = await newTasting({ mode: 'blind', bring: true, wines: typedWines(1) });
       await api('POST', '/join', ANNA, { code: await openLink(id) });

@@ -272,7 +272,7 @@ const WINE_INPUT = z.object({
   wine_id: objectId.optional().describe('A registry wine when no bottle of the user is involved (from search_registry); not a private draft'),
   name: z.string().max(LIMITS.labelText).optional().describe('A wine typed in, for one neither the cellar nor the registry has'),
   producer: z.string().max(LIMITS.labelText).optional(),
-  vintage: z.union([z.string().max(12), z.number()]).optional().describe('With wine_id or name: the year, or NV'),
+  vintage: z.union([z.string().max(12), z.number()]).optional().describe('With wine_id or name: the year, or NV. The registry holds none, so ask the user for the one on the label: a wine without a year is not the same wine as one with it'),
   flight: z.number().int().min(1).max(LIMITS.flights).optional().describe('Which flight it is poured in; 1 when left out'),
 });
 // A taster's own bottle: no flight to choose, and its price is theirs to say or not.
@@ -327,7 +327,7 @@ registerTool({
     + 'prices are shown (show_prices), answer: what the wine is and cost, which the guesses are judged against. In a double_blind tasting the '
     + 'wines stand there and the letters in glasses, and the two together only for a wine that is revealed. flight, for the tasters of a '
     + 'semi_blind tasting: the line-up, a row for each wine, in an order that says nothing about the glasses; the host has it beside their flight, as lineup. '
-    + 'The same wine of the same vintage poured twice is one row with count 2: a guess that names it is right for either glass. letters are the '
+    + 'The same wine of the same vintage (or with no year on either) poured twice is one row with count 2: a guess that names it is right for either glass. letters are the '
     + 'glasses of the row that are revealed; which one is still hidden nobody is told. '
     + 'Where "which wine" is guessed the rows carry the lineup_id a guess names a wine by. '
     + 'Where each taster brings a bottle (bring) my_wines is what the user brought, with the letter to write on the bottle once the '
@@ -470,7 +470,8 @@ registerTool({
   name: 'update_tasting',
   title: 'Change a tasting',
   description:
-    'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; add wines; remove wines; the '
+    'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines '
+    + '(the other way round only where the last hidden wine of a running tasting is taken out); the '
     + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; choose the helper; the join link; '
     + 'start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
     + 'Settings: the name, date, place, theme, reveal step and show_prices can change until the tasting is closed; the mode, the key holder, '
@@ -479,7 +480,7 @@ registerTool({
     + 'Wines: before the start any wine can be taken out; while the tasting runs only one that is not revealed and that nobody has entered anything for '
     + '(a score, a rank, a note or a guess), and none at all in a double_blind tasting, or where each taster brings a bottle and the mode is not open. Taking out the last hidden wine reveals '
     + 'the tasting for good: its members are told, and no wine can be added any more. So swap a bottle that is corked in ONE call, the new one in '
-    + 'add_wines and the old one in remove_wine_entry_ids. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
+    + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
     + 'wine and one glass more at the same moment, and so knows which is which: tell the user before you add one there; '
     + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
     + 'People: join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
@@ -559,21 +560,39 @@ registerTool({
       const failed = await step('settings', await updateTasting(op(ctx), id, settings), () => Object.keys(settings));
       if (failed) return failed;
     }
-    // In before out: a swap never leaves the flight without a hidden wine.
-    if (adding.length) {
+    const takeOut = async () => {
+      for (const wineId of args.remove_wine_entry_ids || []) {
+        const failed = await step('wines_removed', await removeWine(op(ctx), id, wineId), () => (done.wines_removed || 0) + 1);
+        if (failed) return failed;
+      }
+      return null;
+    };
+    const putIn = async () => {
+      if (!adding.length) return null;
       // The stage and the mode the user knows of: as looked up, or as this call sets them.
       const shown = now && { status: now.status, mode: settings.mode ?? now.mode };
-      const failed = await step('wines_added', await addWines(op(ctx), id, winesFrom(adding), { shown }),
+      return step('wines_added', await addWines(op(ctx), id, winesFrom(adding), { shown }),
         (r) => ({ added: r.added, ...(r.skipped.length ? { skipped: r.skipped } : {}) }));
-      if (failed) return failed;
-      // A yes to a swap is no yes to ending the evening.
-      if (takesTheLast && !done.wines_added.added) {
+    };
+    // A yes to a swap is no yes to ending the evening: with nothing put in for
+    // it, or a bottle skipped that may be the very one, the last one stays.
+    const keepTheLast = async () => {
+      const { added, skipped = [] } = done.wines_added;
+      if (!added) {
         return failedAfter(done, 'invalid_input', 'None of add_wines could be added, so remove_wine_entry_ids would take out the last hidden wine and reveal the '
           + 'tasting for good. Nothing was taken out: find another wine, or ask the user and send the removal alone with confirm:true.');
       }
-    }
-    for (const wineId of args.remove_wine_entry_ids || []) {
-      const failed = await step('wines_removed', await removeWine(op(ctx), id, wineId), () => (done.wines_removed || 0) + 1);
+      if (skipped.some(({ reason }) => reason === 'already_in_flight')) {
+        return failedAfter(done, 'invalid_input', 'A bottle of add_wines is in the flight already and was not added again, and it may be one that remove_wine_entry_ids '
+          + 'would take out. Nothing was taken out: if the user wants that all the same, send the removal in a call of its own.');
+      }
+      return null;
+    };
+    // Out before in: the place, or the bottle, that comes free is there for the
+    // same call. In before out only where the tasting would be left without a
+    // hidden wine in between, which reveals it.
+    for (const change of takesTheLast && adding.length ? [putIn, keepTheLast, takeOut] : [takeOut, putIn]) {
+      const failed = await change();
       if (failed) return failed;
     }
     for (const { wine_entry_id: wineId, ...facts } of args.answers || []) {

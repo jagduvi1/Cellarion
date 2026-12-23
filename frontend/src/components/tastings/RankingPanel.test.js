@@ -384,7 +384,10 @@ describe('the host', () => {
     renderRoom();
     fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
     fireEvent.click(button('pick the late bottle'));
-    await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/wines', expect.objectContaining({ body: JSON.stringify({ wines: [{ wineId: 'w9', flight: 1 }], shown: { status: view.status, mode: view.mode } }) })));
+    // A wine of the registry, which holds no vintage: it goes with the year they give it.
+    fireEvent.change(screen.getByLabelText('Vintage'), { target: { value: '2016' } });
+    fireEvent.click(button('Add Wine'));
+    await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/wines', expect.objectContaining({ body: JSON.stringify({ wines: [{ wineId: 'w9', vintage: '2016', flight: 1 }], shown: { status: view.status, mode: view.mode } }) })));
   });
 });
 

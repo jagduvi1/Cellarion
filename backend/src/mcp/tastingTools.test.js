@@ -383,8 +383,9 @@ describe('create_tasting and update_tasting', () => {
       order: [{ wine_entry_id: W1, flight: 2 }], add_wines: [{ wine_id: W1 }], remove_wine_entry_ids: [W1], name: 'Renamed',
     }, CTX));
 
-    // Wines go in before any is taken out: a swap never leaves the flight without a hidden one.
-    expect(order).toEqual(['settings', 'add', 'remove', 'order', 'invite', 'helper', 'link', 'start']);
+    // Out before in: a bottle that is in both lists changes its flight, and a place that comes free in a full tasting can be taken.
+    expect(order).toEqual(['settings', 'remove', 'add', 'order', 'invite', 'helper', 'link', 'start']);
+    expect(tool('update_tasting').description).toMatch(/in this order: settings; remove wines; add wines \(the other way round only where .*last hidden wine/);
     expect(ops.updateTasting).toHaveBeenCalledWith(expect.anything(), T, { name: 'Renamed' });
     expect(ops.arrangeWines).toHaveBeenCalledWith(expect.anything(), T, [{ id: W1, flight: 2 }]);
     expect(people.setJoinLink).toHaveBeenCalledWith(expect.anything(), T, { open: true, reset: true });
@@ -470,6 +471,20 @@ describe('create_tasting and update_tasting', () => {
       const res = await send({ remove_wine_entry_ids: [B], add_wines: [{ bottle_id: C }] });
       expect(res.error).toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/confirm:true.*already applied: .*not_found/) });
       expect(ops.removeWine).not.toHaveBeenCalled();
+    });
+
+    test('nor does one that was skipped because it stands in the flight already: it may be the very bottle that would be taken out', async () => {
+      ops.addWines.mockResolvedValue({ tasting: { _id: T }, added: 1, skipped: [{ index: 1, reason: 'already_in_flight' }] });
+      const res = await send({ remove_wine_entry_ids: [B], add_wines: [NEW, { bottle_id: C }] });
+      expect(res.error).toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/in the flight already.*Nothing was taken out.*already applied: .*already_in_flight/) });
+      expect(ops.removeWine).not.toHaveBeenCalled();
+    });
+
+    test('where another one stays hidden a wine is taken out first, and one that cannot be taken out is not replaced', async () => {
+      views.getView.mockResolvedValue({ view: hosting({}, [B, C]) });
+      ops.removeWine.mockResolvedValue({ error: { status: 409, code: 'tasting_wine_scored', message: 'Somebody entered something for it.' } });
+      expect((await send({ remove_wine_entry_ids: [B], add_wines: [NEW] })).error).toMatchObject({ code: 'conflict' });
+      expect(ops.addWines).not.toHaveBeenCalled();
     });
   });
 

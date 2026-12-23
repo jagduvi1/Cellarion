@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
 import { appLocale, formatPrice } from '../../utils/appLocale';
-import { guessFieldText, lineupLine, wineLine } from '../../config/tastings';
+import { guessFieldText, isVintage, lineupLine, typedVintage, wineLine } from '../../config/tastings';
 
 const fold = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const SUGGESTIONS = 6;
@@ -122,9 +122,8 @@ function NamedPick({ label, options, onPick, placeholder }) {
 }
 NamedPick.propTypes = { label: PropTypes.string.isRequired, options: PropTypes.array.isRequired, onPick: PropTypes.func.isRequired, placeholder: PropTypes.string };
 
-// A year, or NV. Half a year ("20") is not a vintage: the field keeps what
-// is being typed to itself and hands on only a whole one, or nothing.
-const isVintage = (text) => text === 'NV' || (/^\d{4}$/.test(text) && Number(text) >= 1900 && Number(text) <= new Date().getFullYear());
+// Half a year ("20") is not a vintage: the field keeps what is being typed to
+// itself and hands on only a whole one, or nothing.
 function VintageField({ value, onChange }) {
   const [text, setText] = useState(value);
   const [shown, setShown] = useState(value);
@@ -139,7 +138,7 @@ function VintageField({ value, onChange }) {
       value={text}
       autoComplete="off"
       onChange={(e) => {
-        const next = e.target.value.toUpperCase().replace(/[^0-9NV]/g, '');
+        const next = typedVintage(e.target.value);
         setText(next);
         const whole = isVintage(next) ? next : '';
         setShown(whole);

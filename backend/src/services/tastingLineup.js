@@ -11,7 +11,8 @@
  * The same wine is the same wine of the same vintage, read off the label kept
  * with the tasting, as the list writes it. Never off the registry: two of its
  * wines merged into one months later would change the points of an evening that
- * is over.
+ * is over. A wine without a year is the same as the same wine without one, and
+ * never the same as one with a year: nobody has said that it is of that year.
  *
  * A row goes by the pick key of its wine that was put in first, so a late
  * bottle that turns out to be the same wine leaves a choice already made as it
@@ -40,16 +41,23 @@ function folded(text) {
   return plain.replace(/[^\p{L}\p{M}\p{N}\s*★]/gu, '').replace(/\s+/g, ' ').trim();
 }
 
+// The vintages that say there is no year to go by. Which of them a label has
+// says how the wine was put in, not what it is: a bottle saved without one is
+// NV in its cellar, and a wine of the registry, or one typed in, has nothing.
+const NO_YEAR = ['', 'nv', 'unknown'];
+
 /**
  * What a wine's label reads as in the list: producer, name and vintage, with a
- * producer the name already carries read once (tastingShared.wineLine). Empty
- * for a label that names nothing.
+ * producer the name already carries read once (tastingShared.wineLine) and a
+ * year only where there is one, also where somebody typed "NV" after the name.
+ * Empty for a label that names nothing.
  */
 function readsAs({ label }) {
   const { name, producer, vintage } = label || {};
-  const [called, by] = [folded(name), folded(producer)];
+  const [called, by, year] = [folded(name), folded(producer), folded(vintage)];
   const wine = (called.includes(by) ? called : `${by} ${called}`).trim();
-  return wine && `${wine} ${folded(vintage)}`.trim();
+  if (NO_YEAR.includes(year)) return wine.replace(/ nv$/, '');
+  return wine && `${wine} ${year}`;
 }
 
 // An id tells when a wine was put in, wherever the host has moved it since.

@@ -142,6 +142,11 @@ export function guessFieldText(t, field) {
   }
 }
 
+/** What a vintage field keeps of what is typed in it: the figures of a year, or NV. */
+export const typedVintage = (text) => text.toUpperCase().replace(/[^0-9NV]/g, '');
+/** Is this a whole vintage: a year there has been, or NV? The server's twin is utils/validation parseAndValidateVintage. */
+export const isVintage = (text) => text === 'NV' || (/^\d{4}$/.test(text) && Number(text) >= 1900 && Number(text) <= new Date().getFullYear());
+
 export function revealStepText(t, step) {
   if (step === 'wine') return t('tastings.reveal.stepWine', 'After each wine');
   if (step === 'flight') return t('tastings.reveal.stepFlight', 'After each flight');

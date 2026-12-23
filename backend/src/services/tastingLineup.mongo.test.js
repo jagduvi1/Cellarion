@@ -153,6 +153,35 @@ describeWithMongo('the same wine twice (real MongoDB)', () => {
     });
   });
 
+  describe('one out of a cellar and one from the registry search', () => {
+    /** Anna picks her bottle, Ben finds the wine in the registry: `inCellar` is the vintage of hers, `sent` what the search sends with his. Ben and Carla name it for both glasses. */
+    const evening = async (inCellar, sent, typed = null) => {
+      const id = await newTasting({ mode: 'semi_blind', bring: true, guessFields: WHICH, wines: [{ name: 'Reserva', producer: 'Tondonia', vintage: '2011' }] });
+      const code = await openLink(id);
+      for (const as of [ANNA, BEN]) await api('POST', '/join', as, { code });
+      const { guestKey } = await joinGuest(code, 'Carla');
+      await bring(id, ANNA, [{ bottleId: String(await newBottle({ user: ANNA, cellar: ANNAS_CELLAR, vintage: inCellar })) }]);
+      await bring(id, BEN, [{ wineId: String(BAROLO), ...sent }]);
+      if (typed) await guestApi('POST', `/${id}/my-wines`, guestKey, { wines: [{ name: typed }] });
+      await start(id);
+      const rows = listOf(await guestView(id, guestKey)).filter((row) => /Barolo/i.test(row.wine.name));
+      const letters = await glassesOf(id, 'barolo');
+      for (const letter of letters) await guestApi('PUT', `/${id}/entries/${letter}`, guestKey, { guess: { wine: rows[0].id } });
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      return { rows: rows.map((row) => row.count), glasses: letters.length, points: boardOf(await guestView(id, guestKey)).Carla };
+    };
+
+    test('with the year asked for after the pick they are one wine: naming it is right for both glasses', async () => {
+      expect(await evening('2016', { vintage: '2016' })).toEqual({ rows: [2], glasses: 2, points: 20 });
+    });
+
+    test('a wine nobody has a year for is one wine too, however each of them says so', async () => {
+      // A bottle saved without a vintage is NV in its cellar; the search field left empty, or a name typed in, says nothing.
+      expect(await evening('NV', {})).toEqual({ rows: [2], glasses: 2, points: 20 });
+      expect(await evening('Unknown', { vintage: 'NV' }, 'Brovia Barolo Cannubi NV')).toEqual({ rows: [3], glasses: 3, points: 30 });
+    });
+  });
+
   describe('put in by the host', () => {
     test('twice on purpose, or typed like the registry writes it: a row for each bottle in the flight, one in the list, and points for either glass', async () => {
       for (const second of [{ bottleId: String(await newBottle()) }, { name: 'Brovia Barolo Cannubi', vintage: 2016 }]) {

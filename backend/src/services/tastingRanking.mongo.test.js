@@ -210,6 +210,24 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
     });
   });
 
+  test('an order that comes or goes within the millisecond of the entry it meets is not missed when the note is taken away', async () => {
+    const { id } = await table();
+    const [wine] = (await Tasting.findById(id).lean()).wines.filter((w) => w.letter === 'A');
+    const annas = (e) => String(e.wine) === String(wine._id) && e.note === 'tar';
+    // As saveRanking leaves it, with the time the entry had already.
+    const ranked = (rank) => () => Tasting.updateOne({ _id: id }, { $set: { 'entries.$[e].rank': rank } }, { arrayFilters: [{ 'e.wine': wine._id, 'e.note': 'tar' }] });
+    await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tar' });
+    beforeNextWrite('findOneAndUpdate', ranked(1));
+    expect(await api('PUT', `/${id}/entries/A`, ANNA, { note: '' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+    expect((await entriesOf(id)).filter(annas)).toMatchObject([{ rank: 1 }]);
+    beforeNextWrite('findOneAndUpdate', ranked(null));
+    expect(await api('PUT', `/${id}/entries/A`, ANNA, { note: '' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+    expect((await entriesOf(id)).filter(annas)).toMatchObject([{ rank: null }]);
+    // And a note written while an order is given is kept beside its rank.
+    beforeNextWrite('findOneAndUpdate', () => rank(id, ANNA, ['B', 'A', 'C']));
+    expect((await api('PUT', `/${id}/entries/A`, ANNA, { note: 'tar, roses' })).body.entry).toMatchObject({ note: 'tar, roses', rank: 2 });
+  });
+
   describe('an order that is refused', () => {
     test('one that leaves a wine out, names one twice, or one that is not in the flight: nothing of it is saved', async () => {
       const { id } = await table({ wines: TWO_FLIGHTS });
