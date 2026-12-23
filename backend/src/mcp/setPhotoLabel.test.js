@@ -23,7 +23,14 @@ test('a box goes to the shared op with the caller\'s user and via mcp', async ()
   setPhotoLabel.mockResolvedValue({ label: { box: { x: 0.1, y: 0.4, w: 0.8, h: 0.3 }, url: '/api/uploads/labels/n.webp', source: 'manual' } });
   const res = await tool().handler({ image_id: IMG, box: { x: 0.1, y: 0.4, w: 0.8, h: 0.3 } }, CTX);
   expect(setPhotoLabel).toHaveBeenCalledWith({ req: CTX.req, user: CTX.user, via: 'mcp' }, IMG, { box: { x: 0.1, y: 0.4, w: 0.8, h: 0.3 } });
-  expect(parse(res).data).toEqual({ image_id: IMG, label: { box: { x: 0.1, y: 0.4, w: 0.8, h: 0.3 }, source: 'manual', has_crop: true } });
+  expect(parse(res).data).toEqual({ image_id: IMG, label: { box: { x: 0.1, y: 0.4, w: 0.8, h: 0.3 }, source: 'manual', has_crop: true }, for_everyone: false });
+});
+
+test('says when the change shows for everyone', async () => {
+  setPhotoLabel.mockResolvedValue({ label: { box: null, url: null, source: 'manual' }, forEveryone: true });
+  const answer = parse(await tool().handler({ image_id: IMG, box: null }, CTX));
+  expect(answer.data.for_everyone).toBe(true);
+  expect(answer.summary).toMatch(/for everyone/);
 });
 
 test('exactly one of box and auto', async () => {
@@ -38,9 +45,7 @@ test('exactly one of box and auto', async () => {
 });
 
 test('the op\'s refusals keep their meaning, with the op\'s own words', async () => {
-  // 403 "not yours — report it" says what to do: invalid_input, never
-  // forbidden_scope (that one means the connection lacks the scope).
-  for (const [status, code] of [[404, 'not_found'], [403, 'invalid_input'], [409, 'conflict'], [400, 'invalid_input']]) {
+  for (const [status, code] of [[404, 'not_found'], [429, 'budget_exhausted'], [409, 'conflict'], [400, 'invalid_input']]) {
     setPhotoLabel.mockResolvedValueOnce({ error: { status, body: { error: 'the words', code: 'c' } } });
     const answer = parse(await tool().handler({ image_id: IMG, box: null }, CTX));
     expect(answer.error.code).toBe(code);
