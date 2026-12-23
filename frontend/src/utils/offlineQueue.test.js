@@ -179,18 +179,20 @@ describe('audit fixes', () => {
   });
 
   it('two conflicting edits of the same field: the newest wins in either order', async () => {
+    // Relative to now: the queue drops a change that is three months old.
+    const hoursAgo = (n) => new Date(Date.now() - n * 60 * 60 * 1000).toISOString();
     const put = async (notes, at) => {
       const { key } = await queue(`/api/bottles/${b1}`, 'PUT', { notes });
       mem.queue.set(key, { ...mem.queue.get(key), createdAt: at, status: 'attention', code: 'field_changed' });
       return key;
     };
-    const older = await put('first', '2026-09-24T10:00:00Z');
-    const newer = await put('second', '2026-09-24T11:00:00Z');
+    const older = await put('first', hoursAgo(2));
+    const newer = await put('second', hoursAgo(1));
     await resolveAttention(newer, 'force', 'u1'); // resolving the newer one first…
     expect([...mem.queue.values()].map((o) => o.body.notes)).toEqual(['second']); // …drops the older
     mem.queue.clear();
-    const o2 = await put('first', '2026-09-24T10:00:00Z');
-    await put('second', '2026-09-24T11:00:00Z');
+    const o2 = await put('first', hoursAgo(2));
+    await put('second', hoursAgo(1));
     await resolveAttention(o2, 'force', 'u1'); // forcing the older while a newer waits → superseded
     expect([...mem.queue.values()].map((o) => o.body.notes)).toEqual(['second']);
   });
