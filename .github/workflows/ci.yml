@@ -157,9 +157,10 @@ jobs:
 
       # The guard scripts' own tests (file sizes, comment-only proof). They
       # run in this job because the comment-only proof minifies with esbuild,
-      # which the install above provides.
+      # which the install above provides. The release check's tests need no
+      # install and run beside them.
       - name: Guard scripts
-        run: node --test scripts/guards.test.mjs
+        run: node --test scripts/guards.test.mjs scripts/release/verify-release.test.mjs
 
   mcp-bridge:
     # cellarion-mcp is published to npm on its own tag

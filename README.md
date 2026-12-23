@@ -173,6 +173,36 @@ docker volume ls | grep qdrant      # e.g. cellarion_qdrant-data → docker volu
 - If embeddings were never configured (no `VOYAGE_API_KEY` / `EMBEDDING_PROVIDER`), there is nothing to copy — just remove the old container.
 - Going back to v1.241.0 afterwards works, but run a full embedding job after that downgrade, and again after upgrading once more.
 
+### Published images
+
+Each release is also published as three images on GitHub's container registry: `ghcr.io/jagduvi1/cellarion-backend`, `ghcr.io/jagduvi1/cellarion-frontend` and `ghcr.io/jagduvi1/cellarion-rembg`, under the release's version (`1.2.3`) and under `latest`. A compose file that runs them instead of building can take each one from a variable, with the moving tag as the fallback:
+
+```yaml
+services:
+  backend:
+    image: ${CELLARION_BACKEND_IMAGE:-ghcr.io/jagduvi1/cellarion-backend:latest}
+  frontend:
+    image: ${CELLARION_FRONTEND_IMAGE:-ghcr.io/jagduvi1/cellarion-frontend:latest}
+  rembg:
+    image: ${CELLARION_REMBG_IMAGE:-ghcr.io/jagduvi1/cellarion-rembg:latest}
+```
+
+**Verifying a release.** The release workflow signs a build provenance attestation for every image it pushes: a statement that this workflow built that image from the release's commit. A tag is a name that can be moved, while a digest names exactly one image, so a deploy can check the release first and then hand the server the digests. On your own computer, in a clone of this repository, with `git` and the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`):
+
+```bash
+node scripts/release/verify-release.mjs v1.2.3
+```
+
+It checks that the tag's commit is on `main`, reads each image's digest from the registry, and has `gh attestation verify` confirm that the release workflow built that digest from that commit. When all of it holds, it prints three lines and exits 0:
+
+```
+CELLARION_BACKEND_IMAGE=ghcr.io/jagduvi1/cellarion-backend@sha256:…
+CELLARION_FRONTEND_IMAGE=ghcr.io/jagduvi1/cellarion-frontend@sha256:…
+CELLARION_REMBG_IMAGE=ghcr.io/jagduvi1/cellarion-rembg@sha256:…
+```
+
+Put them in the `.env` beside the compose file, then `docker compose pull && docker compose up -d`: the server runs exactly the images that were checked. When a check fails, the script says which one, prints no image and exits non-zero. A release that was published without attestations does not pass.
+
 ---
 
 ## Architecture
