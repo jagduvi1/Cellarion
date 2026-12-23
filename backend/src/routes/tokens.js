@@ -7,6 +7,7 @@ const { logAudit } = require('../services/audit');
 const eventBus = require('../services/eventBus');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const { deprecatedUseView } = require('../services/apiDeprecationNotices');
+const { noPasswordError } = require('../utils/staffAccount');
 
 const { TOKEN_SCOPES, DEVICE_SCOPES, MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
 
@@ -53,13 +54,14 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    // SSO-only accounts have no password at all — comparePassword would return
-    // a truthful-but-misleading "incorrect". Tell them the actual fix (the UI
-    // keys on the code to show the set-password flow instead of the field).
+    // An account without a password has nothing to confirm with, and
+    // comparePassword would answer a misleading "incorrect". It is told what
+    // holds for it (noPasswordError): set one first, or that none can be
+    // added. The app shows SetPasswordNotice in place of the field.
     if (!user.password) {
       logAudit(req, 'token.create_failed', { type: 'user', id: user._id }, { reason: 'no_password' });
       return res.status(403).json({
-        error: 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then create the token.',
+        error: noPasswordError(user, 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then create the token.'),
         code: 'no_password',
       });
     }

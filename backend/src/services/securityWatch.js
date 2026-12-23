@@ -1,6 +1,7 @@
 /**
  * The security watch: an email to the install's contact address when something
- * happens that only an admin does, or that touches an account holding a role.
+ * happens that only an admin does, or that touches a staff account (one that
+ * holds a role, or the super admin's).
  *
  * These are the first moves of someone who got hold of an admin's access:
  * giving an account a role, changing where alerts go, signing in to a staff
@@ -11,7 +12,7 @@
  * It reads the audit log, the one place every such event already lands, so a
  * route added later is covered without a hook of its own. Nothing a member
  * can do at will raises an event here: every rule is about an admin-only
- * action or about an account that holds a role. Spikes of ordinary events
+ * action or about a staff account. Spikes of ordinary events
  * (lockouts, rate limits) are services/securityAlertJob.
  *
  * A tripwire account (services/tripwires) is the one exception to "rare, so
@@ -28,6 +29,7 @@ const SiteConfig = require('../models/SiteConfig');
 const User = require('../models/User');
 const { updateSiteConfig } = require('../utils/siteConfig');
 const { maskIpForRateLimit } = require('../utils/clientIp');
+const { superAdminEmail } = require('../utils/staffAccount');
 const { logger } = require('./audit');
 const mailgun = require('./mailgun');
 const { loadTripwires, hasTripwires, dropLostTripwires } = require('./tripwires');
@@ -48,9 +50,12 @@ const LOOKBACK_MS = 24 * 60 * 60 * 1000;
 const SEND_TIMEOUT_MS = 15 * 1000;
 const MAX_ROWS = 200;
 
-// An account with any of these is staff: what happens to it is watched.
+// An account with any of these is staff: what happens to it is watched. So
+// is the super admin's account, which is named by its address and may hold
+// none of them (utils/staffAccount; loadStaff reads both).
 const STAFF_ROLES = ['admin', 'somm', 'moderator'];
 const ROLE_NAMES = { admin: 'admin', somm: 'sommelier', moderator: 'moderator' };
+const SUPER_ADMIN_NAME = 'super admin';
 
 const ROLES_CHANGED = 'admin.user.roles.change';
 // Every install setting, by prefix, so a setting added later is watched too.
@@ -58,6 +63,12 @@ const SETTINGS_PREFIX = 'admin.settings.';
 const SIGN_IN_ACTIONS = ['auth.login.success', 'auth.oauth.success'];
 // A presented-again refresh token is audited about the token, not the account.
 const TOKEN_REUSE = 'oauth.refresh_reuse_detected';
+// Written by routes/auth.js only for staff that signs in with a provider
+// only. Its detail.step tells the two events apart: 'request' (a link was
+// asked for, which anyone who knows the address can do) and 'link' (a link
+// that was still good was used, which takes an email sent to the account).
+const RESET_REFUSED = 'auth.password_reset.refused';
+const RESET_LINK_STEP = 'link';
 
 // Audit actions that are an event only when the account they are about is staff.
 const STAFF_EVENTS = {
@@ -66,8 +77,7 @@ const STAFF_EVENTS = {
   'auth.change_password': 'password_changed',
   'auth.password_reset': 'password_changed',
   'auth.password_reset_requested': 'password_reset_requested',
-  // Written only for a staff account that signs in with a provider only (routes/auth.js).
-  'auth.password_reset.refused': 'password_reset_refused',
+  [RESET_REFUSED]: 'password_reset_refused',
   'auth.account_locked': 'account_locked',
   'token.created': 'token_created',
   'oauth.consent_granted': 'assistant_connected',
@@ -126,7 +136,11 @@ const KINDS = {
   },
   password_reset_refused: {
     title: 'password reset refused for a staff account',
-    text: ({ who }) => `A password reset for ${lower(who)} was refused: it signs in with a provider only, and a reset never gives such an account a password.`,
+    text: ({ who }) => `A password reset was asked for ${lower(who)} and refused: it signs in with a provider only, and a reset never gives such an account a password. No link was sent. Anyone who knows the address can ask.`,
+  },
+  password_reset_link_refused: {
+    title: 'reset link refused on a staff account',
+    text: ({ who }) => `A reset link that was still good was used on ${lower(who)} and refused: it signs in with a provider only, and a reset never gives such an account a password. The link is removed and no password was set. A reset link comes from an email to the account's address: if this was not the account's owner, check who can read that mailbox.`,
   },
   account_locked: {
     title: 'staff account locked',
@@ -186,7 +200,7 @@ function event(kind, at, fields = {}) {
 
 function staffLabel(account) {
   const role = STAFF_ROLES.find((r) => account.roles.includes(r));
-  return `The ${ROLE_NAMES[role]} account "${account.username}"`;
+  return `The ${role ? ROLE_NAMES[role] : SUPER_ADMIN_NAME} account "${account.username}"`;
 }
 
 function rolesText(roles) {
@@ -228,7 +242,7 @@ function tripwireOf(row, wires) {
 /**
  * What one audit row means for the admin: an event, or null when there is
  * nothing to tell. `staff` is a Map of account id → { username, roles } for
- * the accounts that hold a role now; `lookups` answers the two questions a
+ * the accounts that are staff now; `lookups` answers the two questions a
  * row cannot answer by itself (whose token, a known address or not); `wires`
  * is a Map of account id → { username, setAt } for the tripwire accounts.
  */
@@ -250,7 +264,8 @@ async function classify(row, staff, lookups, wires = new Map()) {
   const wire = tripwireOf(row, wires);
   if (wire) return event('tripwire', row.timestamp, { account: wire.username, action: row.action });
 
-  const kind = STAFF_EVENTS[row.action];
+  const kind = row.action === RESET_REFUSED && row.detail?.step === RESET_LINK_STEP
+    ? 'password_reset_link_refused' : STAFF_EVENTS[row.action];
   if (!kind) return null;
   const accountId = row.action === TOKEN_REUSE ? await lookups.tokenOwner(row.resource?.id) : accountIdOf(row);
   const account = accountId ? staff.get(accountId) : null;
@@ -260,7 +275,10 @@ async function classify(row, staff, lookups, wires = new Map()) {
 }
 
 async function loadStaff() {
-  const accounts = await User.find({ roles: { $in: STAFF_ROLES } }).select('username roles').lean();
+  const address = superAdminEmail();
+  const accounts = await User.find({
+    $or: [{ roles: { $in: STAFF_ROLES } }, ...(address ? [{ email: address }] : [])],
+  }).select('username roles').lean();
   return new Map(accounts.map((a) => [String(a._id), { username: a.username, roles: a.roles || [] }]));
 }
 
@@ -318,7 +336,7 @@ async function eventsBetween(from, until, { newest = false } = {}) {
       { action: { $in: Object.keys(STAFF_EVENTS) }, $or: [{ 'resource.type': 'user', 'resource.id': { $in: staffIds } }, { 'actor.userId': { $in: staffIds } }] },
       ...touched,
     ],
-  }).select('timestamp action actor.userId actor.ipAddress resource detail.username detail.from detail.to')
+  }).select('timestamp action actor.userId actor.ipAddress resource detail.username detail.from detail.to detail.step')
     .sort({ timestamp: newest ? -1 : 1 }).limit(MAX_ROWS).lean();
   if (newest) rows.reverse();
 
@@ -464,5 +482,5 @@ module.exports = {
   runSecurityWatch,
   listSecurityEvents,
   // exported for tests
-  _internal: { classify, collapse, STATE_KEY, SETTLE_MS, MIN_GAP_MS, LOOKBACK_MS, STAFF_EVENTS },
+  _internal: { classify, collapse, STATE_KEY, SETTLE_MS, MIN_GAP_MS, LOOKBACK_MS, STAFF_EVENTS, STAFF_ROLES, ROLE_NAMES },
 };

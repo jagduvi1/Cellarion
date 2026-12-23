@@ -9,9 +9,12 @@ import { requestPasswordReset } from '../api/auth';
  * to email a set-password link — the SAME battle-tested reset flow the login
  * page uses, so control of the INBOX (not just this browser session) is what
  * mints the first password. A hijacked session must not be able to grant
- * itself a password silently. For a staff account the server sends no link
- * (backend routes/auth.js): a reset never adds a password to one, and the
- * answer here is the same.
+ * itself a password silently.
+ *
+ * A staff account that signs in with a provider only is never sent that link
+ * (backend utils/staffAccount.js). The server says which account that is with
+ * `user.canSetPassword === false`. The notice then says that no password can
+ * be added: it makes no offer and does not show `text`.
  *
  * Pass `text` to override the default "this action asks for a password"
  * explanation (e.g. the Settings card supplies its own hint).
@@ -20,6 +23,14 @@ export default function SetPasswordNotice({ text }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
+
+  if (user?.canSetPassword === false) {
+    return (
+      <div className="set-password-notice">
+        <p className="settings-hint">{t('admin.staffAccount.noPassword')}</p>
+      </div>
+    );
+  }
 
   const send = async () => {
     setStatus('sending');

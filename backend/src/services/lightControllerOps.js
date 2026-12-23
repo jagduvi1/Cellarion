@@ -15,6 +15,7 @@ const User = require('../models/User');
 const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
+const { noPasswordError } = require('../utils/staffAccount');
 const { errorBody } = require('../config/errorCodes');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
@@ -114,11 +115,11 @@ async function createController({ req, via }, userId, { name, cellarId, password
 
   const user = await User.findById(userId);
   if (!user) return err(404, 'User not found');
-  // An account that only signs in through Google has no password to confirm
-  // with. The app reads the code and offers to set one.
+  // An account without a password has nothing to confirm with, and is told
+  // what holds for it (noPasswordError), as in routes/tokens.js.
   if (!user.password) {
     logAudit(req, 'lights.controller.create_failed', { type: 'user', id: user._id }, { ...viaDetail(via), reason: 'no_password' });
-    return err(403, 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then add the controller.', { code: 'no_password' });
+    return err(403, noPasswordError(user, 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then add the controller.'), { code: 'no_password' });
   }
   if (!(await user.comparePassword(password))) {
     logAudit(req, 'lights.controller.create_failed', { type: 'user', id: user._id }, { ...viaDetail(via), reason: 'incorrect_password' });
