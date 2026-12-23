@@ -173,13 +173,25 @@ async function registryGet(host, repo, path, headers = {}) {
 }
 
 /**
+ * The registry's answer for the manifest under a tag or a digest, read
+ * anonymously: the status, the `docker-content-digest` header and the body
+ * are the caller's to judge. lookUp() below and the release check
+ * (scripts/release/verify-release.mjs) read through it.
+ *
+ * @returns {Promise<Response>}
+ */
+export function fetchManifest(host, repo, reference) {
+  return registryGet(host, repo, `manifests/${reference}`, { Accept: ACCEPT });
+}
+
+/**
  * A tag as its registry has it now: the digest a pin would carry, and the day
  * the image was built (the linux/amd64 one of a multi-platform image).
  *
  * @returns {Promise<{digest: string, created: string}|null>} null when the tag or repository does not exist
  */
 export async function lookUp({ host, repo }, tag) {
-  const res = await registryGet(host, repo, `manifests/${tag}`, { Accept: ACCEPT });
+  const res = await fetchManifest(host, repo, tag);
   // A registry answers 401 or 403, not 404, for a repository it does not have.
   if ([401, 403, 404].includes(res.status)) return null;
   if (!res.ok) throw new Error(`${host}/${repo}:${tag} answered ${res.status}`);
@@ -188,7 +200,7 @@ export async function lookUp({ host, repo }, tag) {
   if (manifest.manifests) {
     const one = manifest.manifests.find((m) => m.platform?.os === 'linux' && m.platform?.architecture === 'amd64')
       || manifest.manifests[0];
-    manifest = await (await registryGet(host, repo, `manifests/${one.digest}`, { Accept: ACCEPT })).json();
+    manifest = await (await fetchManifest(host, repo, one.digest)).json();
   }
   const config = await (await registryGet(host, repo, `blobs/${manifest.config.digest}`)).json();
   return { digest, created: config.created };

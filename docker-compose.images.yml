@@ -1,0 +1,27 @@
+# Runs the published release images in place of the three builds in
+# docker-compose.yml. Name both files in every command:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.images.yml up -d
+#
+# Each image comes from a variable in the .env beside this file, and each
+# variable is required: with one missing or empty, Compose stops and names it.
+# No image has a default here, so a moving tag only runs when someone writes
+# one into the .env. scripts/release/verify-release.mjs prints the three lines
+# for a release it has checked (README.md, "Published images").
+#
+# `build: !reset null` takes the stock file's build out of the service, so
+# nothing is built from source under a published image's name. The tag is read
+# by the `docker compose` plugin (Compose v2), not by `docker-compose` v1.
+services:
+  backend:
+    image: "${CELLARION_BACKEND_IMAGE:?see Published images in README.md}"
+    build: !reset null
+
+  frontend:
+    image: "${CELLARION_FRONTEND_IMAGE:?see Published images in README.md}"
+    build: !reset null
+
+  rembg:
+    image: "${CELLARION_REMBG_IMAGE:?see Published images in README.md}"
+    build: !reset null
