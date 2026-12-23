@@ -6,7 +6,7 @@ import { useFeature } from '../../utils/featureFlags';
 import { createTasting, getTastings, respondToTasting } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
-import { LIMITS, modeText, statusText } from '../../config/tastings';
+import { LIMITS, joinWaitingText, modeText, statusText } from '../../config/tastings';
 import LoadError from '../../components/LoadError';
 import './Tastings.css';
 
@@ -192,11 +192,13 @@ export default function Tastings() {
                       row.role !== 'host' && row.host.name ? t('tastings.hostedBy', { name: row.host.name, defaultValue: 'Hosted by {{name}}' }) : null,
                     ].filter(Boolean).join(' · ')}
                   </span>
-                  {group.key !== 'invited' && <span className={`tasting-status tasting-status--${row.status}`}>{statusText(t, row.status)}</span>}
+                  {group.key !== 'invited' && (row.state === 'waiting'
+                    ? <span className="tasting-status tasting-status--waiting">{t('tastings.seats.waitingList', 'Waiting list')}</span>
+                    : <span className={`tasting-status tasting-status--${row.status}`}>{statusText(t, row.status)}</span>)}
                 </Link>
                 {group.key === 'invited' && (
                   <span className="tastings-index-answer">
-                    <button type="button" className="btn btn-primary btn-small" onClick={() => respond(row.id, true)}>{t('tastings.lobby.accept', 'Join')}</button>
+                    <button type="button" className="btn btn-primary btn-small" onClick={() => respond(row.id, true)}>{row.offer === 'waiting' ? joinWaitingText(t) : t('tastings.lobby.accept', 'Join')}</button>
                     <button type="button" className="btn btn-secondary btn-small" onClick={() => respond(row.id, false)}>{t('tastings.lobby.decline', 'Decline')}</button>
                   </span>
                 )}

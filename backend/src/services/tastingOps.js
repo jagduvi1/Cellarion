@@ -41,6 +41,7 @@ const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
+const { fillSeats, waitingIn } = require('./tastingSeats');
 const {
   REFUSE, invalid, loadForHost, rowById, sameValue, changesIn, auditDetail, wineByLetter, mintPickKey,
 } = require('./tastingShared');
@@ -102,6 +103,13 @@ function parseSettings(body = {}, { creating = false } = {}) {
       return invalid('currency must be a three-letter code, such as EUR');
     }
     settings.currency = body.currency ? body.currency.toUpperCase() : null;
+  }
+  if (body.seats !== undefined) {
+    const none = body.seats === null || body.seats === '';
+    if (!none && !(Number.isInteger(body.seats) && body.seats >= 1 && body.seats <= LIMITS.tasters)) {
+      return invalid(`seats must be a whole number from 1 to ${LIMITS.tasters}, or null for no limit`);
+    }
+    settings.seats = none ? null : body.seats;
   }
   return { settings };
 }
@@ -419,9 +427,9 @@ const withGuessFields = (fields) => (fields.length
 const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
 
 /**
- * Change a tasting's settings. The name, date, place, theme and reveal step,
- * and whether the results show the wines' prices, can change until it is
- * closed; the mode, the key holder, who brings the bottles, whether the wines
+ * Change a tasting's settings. The name, date, place, theme, reveal step and
+ * number of seats, and whether the results show the wines' prices, can change
+ * until it is closed; the mode, the key holder, who brings the bottles, whether the wines
  * are scored or ranked, the scales and what is guessed only before it starts,
  * since they decide what the tasters were told and how they judged. Where the
  * price is guessed the currency is one of those: a price is judged in it, so
@@ -438,11 +446,16 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * A setting that leaves nothing for a helper to do makes them a taster like
  * the others again.
  *
+ * Fewer seats than there are people at the table take nobody's away; more of
+ * them, or no limit any more, seat the waiting list in its order, also once
+ * the scoring has begun (services/tastingSeats.fillSeats).
+ *
  * A tasting that shows its prices and has no currency gets the host's own
  * (fitCurrency). The first currency a tasting gets is also that of the prices
  * said before it had one. REST PATCH /api/tastings/:id and MCP update_tasting.
  * → { tasting, changed } | { error }: `changed` names the settings that differ
- * from before, the ones that came along with those sent among them.
+ * from before, the ones that came along with those sent among them; `seated` is
+ * how many people have a seat for it now, where anybody does.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -529,7 +542,9 @@ async function updateTasting({ req, via }, id, body = {}) {
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
-  return { tasting: updated, changed: Object.keys(settings).filter((key) => !sameValue(tasting[key], updated[key])) };
+  const changed = Object.keys(settings).filter((key) => !sameValue(tasting[key], updated[key]));
+  const filled = changed.includes('seats') ? await fillSeats(updated._id, { by: 'host', req, via }) : null;
+  return { tasting: filled?.tasting || updated, changed, ...(filled?.seated.length ? { seated: filled.seated.length } : {}) };
 }
 
 /**
@@ -634,20 +649,24 @@ async function addWines({ req, via }, id, inputs, { shown } = {}) {
 
 /**
  * The last hidden wine is out, revealed or taken away: the tasting as a
- * whole is revealed and its members are told. A step of its own after the
- * update that caused it, so a wine added in between is still counted; a
- * flight left without any wine stays running.
+ * whole is revealed and its members are told. There is no seat to wait for any
+ * more, so whoever still waits is taken off in the same step. A step of its own
+ * after the update that caused it, so a wine added in between is still counted;
+ * a flight left without any wine stays running.
  * → the revealed tasting, or null while a wine is still hidden.
  */
 async function revealWhenNothingIsHidden(tastingId, now) {
   const done = await Tasting.findOneAndUpdate(
     { _id: tastingId, status: 'running', 'wines.0': { $exists: true }, wines: { $not: { $elemMatch: { revealedAt: null } } } },
-    { $set: { status: 'revealed', revealedAt: now }, $inc: { version: 1 } },
+    { $set: { status: 'revealed', revealedAt: now }, $pull: { tasters: { state: 'waiting' } }, $inc: { version: 1 } },
     { new: true },
   ).lean();
   if (done) notifyResults(done);
   return done;
 }
+
+/** For the activity log: how many people without a seat went when the results came out or the tasting closed. Left out where nobody did. */
+const unseatedDetail = (count) => (count ? { unseated: count } : {});
 
 /** Why this wine cannot be taken out of a running tasting, or null when it can. */
 function removalRefusal(tasting, wine) {
@@ -708,9 +727,10 @@ async function removeWine({ req, via }, id, wineId) {
     const now = rowById(again.tasting.wines, String(wine._id));
     return (now && again.tasting.status === 'running' && removalRefusal(again.tasting, now)) || REFUSE.changed();
   }
+  const waited = waitingIn(updated).length;
   const done = tasting.status === 'running' ? await revealWhenNothingIsHidden(tasting._id, new Date()) : null;
   if (done) updated = done;
-  audit(req, 'tasting.wines.remove', updated, auditDetail(via, done ? { complete: true } : {}));
+  audit(req, 'tasting.wines.remove', updated, auditDetail(via, done ? { complete: true, ...unseatedDetail(waited) } : {}));
   return { tasting: updated, ...(done ? { complete: true } : {}) };
 }
 
@@ -919,10 +939,11 @@ async function revealWines({ req, via }, id, what) {
     { new: true, arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
   ).lean();
   if (!updated) return REFUSE.changed();
+  const waited = waitingIn(updated).length;
   const done = await revealWhenNothingIsHidden(tasting._id, now);
   if (done) updated = done;
   const revealed = target.wines.map((w) => w.letter);
-  audit(req, 'tasting.reveal', updated, auditDetail(via, { wines: revealed.length, complete: Boolean(done) }));
+  audit(req, 'tasting.reveal', updated, auditDetail(via, { wines: revealed.length, complete: Boolean(done), ...(done ? unseatedDetail(waited) : {}) }));
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
@@ -955,7 +976,8 @@ async function freezeResults(tasting) {
 /**
  * Close a tasting for good: nothing can be scored or joined any more, every
  * wine is revealed, and the group's figures are frozen as the record of the
- * evening. The guests' entries are deleted GUEST_RETENTION_DAYS later
+ * evening. It keeps the people who had a seat: whoever still waited for one, or
+ * was invited and said nothing or no, goes. The guests' entries are deleted GUEST_RETENTION_DAYS later
  * (services/tastingRetentionJob). REST POST /api/tastings/:id/close, MCP
  * update_tasting, and the retention job for a tasting nobody closed
  * (`closeAsSystem`).
@@ -964,11 +986,11 @@ async function closeTasting({ req, via }, id) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   if (loaded.tasting.status === 'closed') return REFUSE.closed();
-  const closed = await closeNow(loaded.tasting._id);
+  const { closed, unseated } = await closeNow(loaded.tasting._id);
   if (!closed) return REFUSE.changed();
   // Closed with wines still hidden: this is when the tasters get the results.
   if (loaded.tasting.status === 'running') notifyResults(closed);
-  audit(req, 'tasting.close', closed, auditDetail(via));
+  audit(req, 'tasting.close', closed, auditDetail(via, unseatedDetail(unseated)));
   return { tasting: closed };
 }
 
@@ -976,17 +998,24 @@ async function closeTasting({ req, via }, id) {
 // Once it has landed the tasting is closed for good, so a failure in what
 // follows is no failure to close: whoever closed it is answered, and the tasters
 // are told. Figures that were not frozen are, before anybody goes (freezeResults).
+// → { closed, unseated }: the closed tasting, or null where it did not land, and
+// how many people without a seat went with it
 async function closeNow(tastingId, onlyIf = {}) {
   const now = new Date();
+  const before = await Tasting.findById(tastingId).select('tasters.state').lean();
   // First the status, in one step with the reveal of what was still hidden:
   // from here no score can land (tastingEntryOps asks for a running tasting),
   // so the figures frozen next are final.
   const closed = await Tasting.findOneAndUpdate(
     { _id: tastingId, $and: [{ status: { $ne: 'closed' } }, onlyIf] },
-    { $set: { status: 'closed', closedAt: now, joinOpen: false, 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
+    {
+      $set: { status: 'closed', closedAt: now, joinOpen: false, 'wines.$[w].revealedAt': now },
+      $pull: { tasters: { state: { $ne: 'joined' } } },
+      $inc: { version: 1 },
+    },
     { new: true, arrayFilters: [{ 'w.revealedAt': null }] },
   ).lean();
-  if (!closed) return null;
+  if (!closed) return { closed: null, unseated: 0 };
   let record = closed;
   try {
     record = (await ensureLetters(record)) || record;
@@ -994,7 +1023,7 @@ async function closeNow(tastingId, onlyIf = {}) {
   } catch (err) {
     logger.warn({ err, tasting: String(tastingId) }, 'a tasting was closed, and its letters or its figures could not be written');
   }
-  return record;
+  return { closed: record, unseated: Math.max(0, (before?.tasters || []).length - closed.tasters.length) };
 }
 
 // A tasting closed before it ever started has wines without letters; a
@@ -1027,8 +1056,8 @@ async function ensureLetters(tasting) {
  * → the closed tasting, or null when it was left alone
  */
 async function closeAsSystem(tastingId, stillDue) {
-  const closed = await closeNow(tastingId, stillDue);
-  if (closed) logAudit(null, 'tasting.close', { type: 'tasting', id: closed._id }, { via: 'retention' });
+  const { closed, unseated } = await closeNow(tastingId, stillDue);
+  if (closed) logAudit(null, 'tasting.close', { type: 'tasting', id: closed._id }, { via: 'retention', ...unseatedDetail(unseated) });
   return closed;
 }
 

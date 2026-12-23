@@ -162,3 +162,20 @@ test('a member without a tasting is told so', async () => {
   expect(await screen.findByText('No tastings yet.')).toBeTruthy();
   expect(field()).toBeNull();
 });
+
+test('an invitation to a full tasting offers the waiting list, and a tasting the member waits for says so in place of its stage', async () => {
+  auth.apiFetch = vi.fn(async () => list([
+    row(1, { status: 'planned', state: 'invited', offer: 'waiting' }), row(2, { status: 'planned', state: 'invited', offer: 'seat' }),
+    row(3, { status: 'planned', state: 'waiting', waitingPlace: 2 }), row(4, { status: 'planned' }),
+  ]));
+  renderPage();
+  const rowOf = async (name) => (await screen.findByText(name)).closest('li');
+  expect((await rowOf('Evening 1')).textContent).toMatch(/Join the waiting list.*Decline/);
+  expect([...(await rowOf('Evening 2')).querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Join', 'Decline']);
+  // Among what is coming up, with nothing left to answer.
+  const waiting = await rowOf('Evening 3');
+  expect(waiting.closest('section').textContent).toMatch(/^Coming up/);
+  expect(waiting.querySelector('.tasting-status').textContent).toBe('Waiting list');
+  expect(waiting.querySelector('button')).toBeNull();
+  expect((await rowOf('Evening 4')).querySelector('.tasting-status').textContent).toBe('Planned');
+});

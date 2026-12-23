@@ -163,7 +163,12 @@ const tasterSchema = new mongoose.Schema({
   // The scale this taster scores on, where the host lets each choose.
   scale: { type: String, enum: SCALES, default: null },
   invitedAt: { type: Date, default: null },
+  // Since when they have their seat.
   joinedAt: { type: Date, default: null },
+  // When they said yes to a tasting whose seats were taken: the order of the
+  // waiting list. It stays when a seat becomes theirs, as the mark of where
+  // they came from (services/tastingSeats).
+  waitingSince: { type: Date, default: null },
   // "Save your notes to your cellar?" is asked once; this is when it was answered.
   notesAnsweredAt: { type: Date, default: null },
   notesSaved: { type: Boolean, default: false },
@@ -216,6 +221,10 @@ const tastingSchema = new mongoose.Schema({
   // Whether the results tell everyone in the tasting what each wine cost. The
   // host's to say; where the price is guessed the reveal tells it anyway.
   showPrices: { type: Boolean, default: false },
+  // How many people taste, the host included; null for as many as come. A seat
+  // is a taster row in the state 'joined', and there can be more of them than
+  // this by the host's own hand (services/tastingSeats).
+  seats: { type: Number, min: 1, max: LIMITS.tasters, default: null },
   status: { type: String, enum: STATUSES, default: 'planned' },
   // Counts every change another taster's screen has to show; a poll that
   // sends the number it holds gets the tasting back only when it moved.
@@ -238,9 +247,10 @@ const tastingSchema = new mongoose.Schema({
     default: [],
     validate: { validator: (v) => !v || v.length <= LIMITS.wines, message: `A tasting holds at most ${LIMITS.wines} wines` },
   },
-  // A seat is a row that has not declined. The row of a member who declined
-  // stays, so they are not invited a second time, and takes no seat
-  // (services/tastingPeopleOps counts the seats in its guarded writes).
+  // The row of a member who declined stays until the tasting closes, so they
+  // are not invited a second time, and does not count towards the most people
+  // a tasting holds (services/tastingPeopleOps counts them in its guarded
+  // writes).
   tasters: {
     type: [tasterSchema],
     default: [],

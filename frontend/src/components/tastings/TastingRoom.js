@@ -31,7 +31,7 @@ import '../../pages/tastings/Tastings.css';
 /**
  * One tasting, for one person, at whatever stage it is in: setting up (the
  * host), waiting or answering an invitation (everyone else), at the table,
- * and the results. A member's page and a guest's page both render this; the
+ * and the results. Who waits for a seat stays in the lobby at every stage. A member's page and a guest's page both render this; the
  * `session` says which (utils/tastingSession).
  *
  * `onGone` is called when the person is no longer in the tasting by their
@@ -307,7 +307,8 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
 
       {joined && <TastingPrint tasting={tasting} />}
 
-      {tasting.can.leave && tasting.me.state === 'joined' && (
+      {/* An invitation is answered instead. */}
+      {tasting.can.leave && tasting.me.state !== 'invited' && (
         <p className="tasting-leave">
           <button type="button" className="tasting-link-btn" onClick={() => setLeaving(true)}>{t('tastings.leave', 'Leave this tasting')}</button>
         </p>

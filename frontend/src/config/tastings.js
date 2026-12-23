@@ -24,7 +24,7 @@ export const SCALES = ['100', '20', '5'];
 export const METHODS = ['score', 'rank'];
 export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
+export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, tasters: 60, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
 
 // What a taster may be asked to guess about a glass, in the order the forms
 // show them. 'wine' (which wine of the line-up is this) is for a semi-blind
@@ -128,6 +128,12 @@ export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'What you en
 
 /** The same where the wines are ranked, with what a ranking is: in the lobby, and by the note at the table. */
 export const rankedAtRevealText = (t) => t('tastings.rank.shownAtReveal', 'You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.');
+
+/** "Seats taken: 9 of 12": for the host, and for whoever is asked to come. */
+export const seatsTakenText = (t, tasting) => t('tastings.seats.taken', { taken: tasting.counts.tasters, total: tasting.seats, defaultValue: 'Seats taken: {{taken}} of {{total}}' });
+/** What a yes gets somebody where every seat is taken, said before they tap it, and the button they tap: by the link, in the lobby and on the list of tastings. */
+export const seatsFullText = (t) => t('tastings.seats.full', 'Every seat is taken. If you join, you wait in line for a seat.');
+export const joinWaitingText = (t) => t('tastings.seats.joinWaiting', 'Join the waiting list');
 
 export function guessFieldText(t, field) {
   switch (field) {

@@ -145,7 +145,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
     const code = await openLink(id);
     const { invite } = (await guestApi('GET', `/invite/${code}`)).body;
     expect(invite.bring).toBe(true);
-    expect(Object.keys(invite).sort()).toEqual(['bring', 'date', 'host', 'name', 'place', 'started']);
+    expect(Object.keys(invite).sort()).toEqual(['bring', 'date', 'host', 'name', 'offer', 'place', 'started']);
   });
 
   describe('a member and a guest each bring one', () => {

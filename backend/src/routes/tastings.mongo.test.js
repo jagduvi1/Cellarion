@@ -174,7 +174,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
 
       const invite = await guestApi('GET', `/invite/${code}`);
-      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false, bring: false } });
+      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false, bring: false, offer: 'seat' } });
 
       expect((await guestApi('POST', '/join', null, { code, name: '   ' })).body.code).toBe('tasting_guest_name_needed');
       const joined = await guestApi('POST', '/join', null, { code, name: ' Carla <i>B</i> ' });
@@ -1035,7 +1035,8 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
         'bring', 'closedAt', 'createdAt', 'currency', 'date', 'flight', 'glasses', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
-        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'showPrices', 'startedAt', 'state', 'status', 'theme',
+        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'placeInLine', 'revealStep', 'revealedAt', 'role', 'scale', 'seats', 'showPrices', 'startedAt', 'state', 'status',
+        'theme', 'waitingSince',
       ]);
       // An open tasting names its wines for everyone, and so does the export.
       expect(row.glasses).toEqual([{ letter: 'A', flight: 1, revealed: false, revealedAt: null, wine: { name: 'One', producer: '', vintage: '', type: null, addedByMe: false } }]);
@@ -1145,7 +1146,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(JSON.stringify(row)).not.toMatch(new RegExp(stored.wines.flatMap((w) => [String(w._id), w.pick]).join('|')));
 
       // Ben said no. His export says he was asked and declined, and nothing of the evening he was not at.
-      await api('POST', `/${id}/close`, HOST);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
       const declined = tastingExportRow(await Tasting.findById(id).lean(), String(BEN));
       expect(declined).toEqual({ name: 'Friday flight', date: null, state: 'declined', invitedAt: expect.any(Date) });
     });

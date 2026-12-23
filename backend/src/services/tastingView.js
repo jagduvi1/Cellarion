@@ -41,6 +41,11 @@
  * started, and matches the glasses like everyone. Not before: a name that
  * appears as somebody's bottle does would say who brought what, and a key that
  * changes on the row of their own wine that somebody else brought it too.
+ *
+ * Whoever waits for a seat (services/tastingSeats) reads what an invited member
+ * does, the host and themselves, with their own place in the line. Who waits is
+ * for the host alone to see; somebody seated is not told that anybody does. The
+ * key and the card are for somebody seated.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -55,6 +60,7 @@ const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
+const { seatedIn, waitingIn, placeOf, offerIn } = require('./tastingSeats');
 const { REFUSE, asMember, meIn, loadFor, displayNames, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -169,7 +175,7 @@ function buildView(tasting, me, ctx) {
   const joined = me.state === 'joined';
   const started = tasting.status !== 'planned';
   const closed = tasting.status === 'closed';
-  const key = holdsKey(tasting, me);
+  const key = joined && holdsKey(tasting, me);
   const wines = tasting.wines || [];
   const entries = tasting.entries || [];
   const brought = (wine) => joined && isBringerOf(tasting, wine, me);
@@ -330,7 +336,7 @@ function buildView(tasting, me, ctx) {
 
   // The helper's card in a split tasting: what to write on each numbered bag.
   let card = null;
-  if (started && !closed && tasting.keyHolder === 'split' && me.role === 'helper') {
+  if (joined && started && !closed && tasting.keyHolder === 'split' && me.role === 'helper') {
     card = wines.map((wine, i) => ({ bag: bagOf(wine, i), letter: wine.letter })).filter((row) => row.letter)
       .sort((a, b) => a.bag - b.bag);
   }
@@ -358,6 +364,8 @@ function buildView(tasting, me, ctx) {
   const myEntries = entries.filter((e) => sameId(e.taster, me._id));
   const resultsOut = tasting.status === 'revealed' || closed;
   const hasGuests = (tasting.tasters || []).some((t) => !t.user);
+  // While people come and go: afterwards it says nothing any more who waited for their seat.
+  const seating = tasting.status === 'planned' || tasting.status === 'running';
   // What it all adds up to would say something of a wine that is still hidden.
   const nothingHidden = resultsOut && wines.every((w) => w.revealedAt);
 
@@ -377,6 +385,8 @@ function buildView(tasting, me, ctx) {
     guessFields,
     currency: tasting.currency || null,
     showPrices: Boolean(tasting.showPrices),
+    // How many people taste, or null for no limit. counts.tasters is how many seats are taken.
+    seats: tasting.seats ?? null,
     status: tasting.status,
     version: tasting.version,
     startedAt: tasting.startedAt,
@@ -391,6 +401,9 @@ function buildView(tasting, me, ctx) {
       name: nameOf(me),
       scale: (tasting.ownScale && me.scale) || tasting.scale,
       holdsKey: started && key,
+      // Their place in the line for a seat, from 1, and what an invited member's yes gets them (services/tastingSeats).
+      place: placeOf(tasting, me),
+      offer: me.state === 'invited' ? offerIn(tasting) : null,
     },
     can: {
       edit: isHost && !closed,
@@ -398,6 +411,8 @@ function buildView(tasting, me, ctx) {
       addWines: isHost && (tasting.status === 'planned' || tasting.status === 'running'),
       bring: joined && Boolean(tasting.bring) && (tasting.status === 'planned' || tasting.status === 'running'),
       invite: isHost && !closed,
+      // Give a seat to somebody on the waiting list.
+      seat: isHost && seating,
       start: isHost && tasting.status === 'planned',
       reveal: isHost && tasting.status === 'running',
       close: isHost && !closed,
@@ -409,7 +424,8 @@ function buildView(tasting, me, ctx) {
     counts: {
       wines: wines.length,
       flights: new Set(wines.map((w) => w.flight)).size,
-      tasters: (tasting.tasters || []).filter((t) => t.state === 'joined').length,
+      tasters: seatedIn(tasting),
+      ...(isHost ? { waiting: waitingIn(tasting).length } : {}),
       revealed: wines.filter((w) => w.revealedAt).length,
     },
     tasters: visibleTasters.map((t) => ({
@@ -418,6 +434,9 @@ function buildView(tasting, me, ctx) {
       ...(isHost && t.user ? { userId: t.user } : {}),
       // And whose sheets are theirs to type in.
       ...(isHost && onPaper.has(String(t._id)) ? { paper: true } : {}),
+      // Who waits, and where in the line, and who has their seat from there: a guest is told of it by nobody but the host.
+      ...(isHost && t.state === 'waiting' ? { place: placeOf(tasting, t) } : {}),
+      ...(isHost && seating && t.state === 'joined' && t.waitingSince ? { waited: true } : {}),
     })),
     flight,
     // The host's line-up beside the flight of a semi-blind tasting; else null.
@@ -553,7 +572,7 @@ async function listTastings(userId, { query } = {}) {
   const found = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
     // A search builds the member's view of each, and leaves out what no view
     // takes a wine's name from: the entries, the results, the guessing's answers.
-    .select(matches ? '-entries -wines.answer -wines.result' : 'name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
+    .select(matches ? '-entries -wines.answer -wines.result' : 'name date place status mode host seats updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state tasters.waitingSince')
     .sort({ updatedAt: -1 })
     .limit(LIMITS.listed + 1)
     // A batch is made into objects in one go, and whole tastings are large.
@@ -574,8 +593,12 @@ async function listTastings(userId, { query } = {}) {
       host: { name: names.get(String(r.host)) || '' },
       role: me.role,
       state: me.state,
+      // As the tasting itself says them: buildView's seats, me.place and me.offer.
+      seats: r.seats ?? null,
+      waitingPlace: placeOf(r, me),
+      offer: me.state === 'invited' ? offerIn(r) : null,
       wines: (r.wines || []).length,
-      tasters: (r.tasters || []).filter((t) => t.state === 'joined').length,
+      tasters: seatedIn(r),
       updatedAt: r.updatedAt,
     };
   });

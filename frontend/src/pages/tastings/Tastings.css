@@ -166,6 +166,12 @@
   border-color: var(--status-done-border);
 }
 
+.tasting-status--waiting {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  border-color: var(--status-waiting-border);
+}
+
 .tasting-banner {
   display: flex;
   gap: 0.5rem;
@@ -1258,6 +1264,54 @@
 .tasting-person--declined .tasting-person-name {
   color: var(--color-text-muted);
   text-decoration: line-through;
+}
+
+/* The number of seats with how many are taken beside it, below it where there
+   is no room; and the line of people waiting for one, by number. */
+.tasting-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 1rem;
+  margin: 0 0 1rem;
+}
+
+.tasting-seats .input {
+  width: 4.5rem;
+}
+
+.tasting-seats-taken {
+  margin: 0 0 1.25rem;
+}
+
+.tasting-seats .tasting-save-state,
+.tasting-seats .help-text {
+  flex-basis: 100%;
+  margin: 0 0 0.35rem;
+}
+
+.tasting-waiting h3 {
+  font: var(--text-ui);
+  margin: 1rem 0 0.25rem;
+}
+
+.tasting-waiting-place {
+  min-width: 1.25rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+/* The two buttons of a row go to the next line together, and stand at its end
+   there too, like the one beside a person with a seat. */
+.tasting-waiting-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tasting-waiting-actions,
+.tasting-person > .tasting-icon-btn {
+  margin-inline-start: auto;
 }
 
 /* ── Setup ────────────────────────────────────────────────────────────── */

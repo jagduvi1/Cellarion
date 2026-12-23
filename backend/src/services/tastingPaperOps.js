@@ -16,13 +16,15 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
-const { seatsIn, roomForGuests, guestNameOf, freeGuestName } = require('./tastingPeopleOps');
+const { roomForGuests, guestNameOf, freeGuestName } = require('./tastingPeopleOps');
+const { peopleIn } = require('./tastingSeats');
 const { REFUSE, invalid, loadForHost, auditDetail } = require('./tastingShared');
 
 /**
  * Add people without a phone, by name, until the tasting is closed: all of
  * the names or none. A name another guest has already gets a number, as when
- * a guest joins by link. Host only.
+ * a guest joins by link. Each has a seat at once, whether or not one is free:
+ * they are the host's own guests, and do not wait. Host only.
  * REST POST /api/tastings/:id/paper-tasters and MCP update_tasting.
  * → { tasting, added } | { error }
  */
@@ -40,7 +42,7 @@ async function addPaperTasters({ req, via }, id, rawNames) {
     const { tasting } = loaded;
     if (tasting.status === 'closed') return REFUSE.closed();
     const guests = tasting.tasters.filter((t) => !t.user).length;
-    if (guests + names.length > LIMITS.guests || seatsIn(tasting) + names.length > LIMITS.tasters) return REFUSE.full();
+    if (guests + names.length > LIMITS.guests || peopleIn(tasting) + names.length > LIMITS.tasters) return REFUSE.full();
     const rows = [];
     for (const name of names) {
       rows.push({

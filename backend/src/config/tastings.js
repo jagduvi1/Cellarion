@@ -67,17 +67,24 @@ const showsPrices = (tasting) => Boolean(tasting.showPrices) || asksForPrice(tas
 
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
-const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
+// Where a person stands: invited and still to answer; seated; no to the
+// invitation; or yes where every seat was taken, on the waiting list
+// (services/tastingSeats).
+const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined', 'waiting']);
 
 const LIMITS = Object.freeze({
   wines: 40,
   // Wines one taster may bring, where each taster brings a bottle.
   winesPerTaster: 4,
   flights: 10,
-  // Seats at the table: everyone who joined or is invited and still to
-  // answer, guests included. A member who declined holds none.
+  // The people of a tasting: everyone seated, waiting or invited and still to
+  // answer, guests included, and not a member who declined. The most seats a
+  // host can set, too.
   tasters: 60,
   guests: 40,
+  // People on the waiting list, from which on the join link adds nobody to it.
+  // Somebody the host invited may always wait.
+  waiting: 20,
   // Tastings one member may host that are not closed yet, and in all.
   openPerHost: 25,
   perHost: 500,
@@ -113,6 +120,10 @@ const GUEST_RETENTION_DAYS = 30;
 // (services/tastingRetentionJob).
 const AUTO_CLOSE_REVEALED_DAYS = 7;
 const AUTO_CLOSE_IDLE_DAYS = 45;
+
+// A seat given up sooner than this after it was taken is no news to the host:
+// somebody tapped, and tapped back.
+const SEAT_NOTICE_AFTER_MS = 10 * 60 * 1000;
 
 // Requests a person may send in 15 minutes. A table shares one address, so
 // these count each member and each guest, never the address; the address has
@@ -164,5 +175,6 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
+  SEAT_NOTICE_AFTER_MS, RATE, letterAt,
 };

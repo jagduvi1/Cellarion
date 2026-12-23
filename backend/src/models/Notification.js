@@ -94,7 +94,11 @@ const notificationSchema = new mongoose.Schema({
       // Tastings (services/tastingNotify): a host invited the member to a
       // tasting, and the results of a tasting the member took part in are out.
       'tasting_invitation',
-      'tasting_results'
+      'tasting_results',
+      // A seat came free for a member on the waiting list, and, to the host,
+      // somebody with a seat left.
+      'tasting_seat',
+      'tasting_dropout'
     ],
     required: true
   },

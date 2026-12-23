@@ -68,6 +68,7 @@ const changedInWords = (done) => [
   done.invited && done.invited.invited && `${done.invited.invited} member(s) invited`,
   done.paper_tasters_added && `${done.paper_tasters_added} taster(s) on paper added`,
   done.tasters_removed && `${done.tasters_removed} taster(s) removed`,
+  done.tasters_seated && `${done.tasters_seated} seat(s) given from the waiting list`,
   HELPER[done.helper],
   LINK[done.join_link],
   done.started && 'started',

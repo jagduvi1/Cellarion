@@ -32,7 +32,7 @@ const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const {
-  REFUSE, invalid, asMember, loadFor, rowById, changesIn, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
+  REFUSE, invalid, seatRefusal, asMember, loadFor, rowById, changesIn, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -109,7 +109,8 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   const written = writtenFor(loaded, who, req, forTaster);
   if (written.error) return written;
   const { me, seated, auditReq, whose } = written;
-  if (me.state !== 'joined') return REFUSE.notJoined();
+  const noSeat = seatRefusal(me);
+  if (noSeat) return noSeat;
   const wine = wineByLetter(tasting, letter);
   if (!wine && tasting.status !== 'planned') return REFUSE.noSuchGlass(letter);
   const refusal = scoringRefusal(tasting, wine);
@@ -336,7 +337,8 @@ async function saveNotes({ req, via }, id, save) {
   const loaded = await loadFor(asMember(req.user.id), id);
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
-  if (me.state !== 'joined') return REFUSE.notJoined();
+  const noSeat = seatRefusal(me);
+  if (noSeat) return noSeat;
   if (tasting.status !== 'revealed' && tasting.status !== 'closed') return invalid('The results are not out yet.');
   if (me.notesAnsweredAt) return { saved: me.notesSaved, journalEntries: [], bottlesRated: 0, already: true };
 

@@ -15,6 +15,11 @@
  *     evening, and closing it would reveal its wines for good
  * A tasting of members only that was left unfinished stays as its host left it.
  *
+ * A place on the waiting list goes sooner than any of it: when the results are
+ * out or the tasting closes (services/tastingOps). And because a seat is given
+ * up in one write and passed on in the next, the pass first seats whoever was
+ * left waiting where the server stopped between the two.
+ *
  * The group's figures are frozen when a tasting closes, the votes between the
  * first two wines with them, so the record of the evening reads the same after
  * its guests are gone; only who judged alike then compares the tasters who are
@@ -24,11 +29,24 @@ const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
+const { fillSeats, lineIsDue } = require('./tastingSeats');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH = 500;
 const HAS_GUEST = { $elemMatch: { user: null } };
+
+/** Pass on the seats that stayed free in front of a waiting list. A failure is logged: what has to be deleted today still is. → how many people got one. */
+async function settleWaitingLists() {
+  let seated = 0;
+  try {
+    const due = await Tasting.find(lineIsDue()).select('_id').limit(BATCH).lean();
+    for (const { _id } of due) seated += (await fillSeats(_id)).seated.length;
+  } catch (err) {
+    logger.warn({ err }, 'seating the waiting lists of the tastings failed');
+  }
+  return seated;
+}
 
 /** Close the tastings nobody closed. → how many. */
 async function closeLeftOpen(now) {
@@ -102,14 +120,15 @@ async function deleteOldGuests(now) {
   return { tastings, guests };
 }
 
-/** The whole daily pass. → { closed, tastings, guests } */
+/** The whole daily pass. → { seated, closed, tastings, guests } */
 async function runTastingRetention({ now = Date.now() } = {}) {
+  const seated = await settleWaitingLists();
   const closed = await closeLeftOpen(now);
   const { tastings, guests } = await deleteOldGuests(now);
   if (closed || guests) {
     console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s)`);
   }
-  return { closed, tastings, guests };
+  return { seated, closed, tastings, guests };
 }
 
 module.exports = { runTastingRetention };

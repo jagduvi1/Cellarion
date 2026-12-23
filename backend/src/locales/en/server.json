@@ -135,6 +135,15 @@
       "results": {
         "title": "Tasting results",
         "message": "The results of \"{{tasting}}\" are in."
+      },
+      "seat": {
+        "title": "A seat for you",
+        "message": "You have a seat at \"{{tasting}}\" now. If you cannot come, leave the tasting so the next person gets it."
+      },
+      "dropout": {
+        "title": "Someone left your tasting",
+        "message": "{{who}} left \"{{tasting}}\".",
+        "messageGuest": "{{who}} left \"{{tasting}}\". The seat went to a guest, who gets no notification: let them know."
       }
     }
   }

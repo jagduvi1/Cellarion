@@ -59,6 +59,9 @@ export const setTastingHelper = (apiFetch, id, tasterId) => apiFetch(`/api/tasti
 
 export const removeTaster = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/tasters/${tasterId}`, { method: 'DELETE' });
 
+/** The host gives a seat to somebody on the waiting list, first in line or not. */
+export const giveTastingSeat = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/tasters/${tasterId}/seat`, { method: 'PUT' });
+
 export const leaveTasting = (apiFetch, id, { signal } = {}) => apiFetch(`/api/tastings/${id}/me`, { method: 'DELETE', signal });
 
 export const setTastingJoinLink = (apiFetch, id, { open, reset = false }) =>
@@ -104,7 +107,7 @@ const guestFetch = (path, { guestKey, ...options } = {}) => fetch(`${API_URL}/ap
   headers: { ...(options.headers || {}), ...(guestKey ? { Authorization: `Bearer ${guestKey}` } : {}) },
 });
 
-/** What a join link leads to: { invite: { name, host, date, place, started, bring } }. */
+/** What a join link leads to: { invite: { name, host, date, place, started, bring, offer } }; offer is what a yes gets: 'seat', 'waiting' or 'none'. */
 export const getTastingInvite = (code, { signal } = {}) => guestFetch(`/invite/${encodeURIComponent(code)}`, { signal });
 
 /** → 201 { tastingId, guestKey, tasting }. The key is in this answer and nowhere else. */

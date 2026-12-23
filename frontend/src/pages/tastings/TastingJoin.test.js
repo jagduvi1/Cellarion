@@ -89,6 +89,31 @@ test('where each taster brings a bottle the link says so before anybody joins, a
   expect(await screen.findByText('Each taster brings a bottle')).toBeTruthy();
 });
 
+test('where every seat is taken the link says that a yes is a place in the line, to a guest and to a member, and seats are not spoken of elsewhere', async () => {
+  const first = renderPage();
+  await screen.findByRole('heading', { name: 'Friday flight' });
+  expect(screen.queryByText(/seat/)).toBeNull();
+  first.unmount();
+  const full = async (url, options = {}) => (options.method === 'POST'
+    ? answer({ tastingId: 'tasting1', guestKey: KEY, tasting: {} }, 201)
+    : answer({ invite: { ...INVITE.invite, offer: 'waiting' } }));
+  fetchMock.mockImplementation(full);
+  const asGuest = renderPage();
+  expect(await screen.findByText('Every seat is taken. If you join, you wait in line for a seat.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Join the tasting' })).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Carla' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Join the waiting list' }));
+  // Their place is told by the page a guest with a seat lands on too, and the key to it is kept.
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/guest/tasting1'));
+  expect(readGuestKey('tasting1')).toBe(KEY);
+  asGuest.unmount();
+
+  auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' }, waiting: true })) };
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Join the waiting list' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1'));
+});
+
 test('a signed-in member joins with their account, and no guest is made', async () => {
   auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' } })) };
   renderPage();

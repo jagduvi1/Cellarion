@@ -32,8 +32,8 @@ router.use(addressLimiter);
 const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
 
 // GET /api/tasting-guest/invite/:code — what a join link leads to: the
-// tasting's name, host, date and place, whether it has started and whether
-// each taster brings a bottle, before anyone joins.
+// tasting's name, host, date and place, whether it has started, whether each
+// taster brings a bottle, and whether there is a seat or a waiting list to join.
 router.get('/invite/:code', joinLimiter, asyncHandler(async (req, res) => {
   const result = await peekJoinLink(req.params.code);
   if (result.error) return sendError(res, result.error);
@@ -42,7 +42,8 @@ router.get('/invite/:code', joinLimiter, asyncHandler(async (req, res) => {
 }));
 
 // POST /api/tasting-guest/join { code, name } → 201 { tastingId, guestKey, tasting }
-// The key is in this answer and nowhere else.
+// The key is in this answer and nowhere else. Whether there was a seat, or a
+// place on the waiting list, the tasting says (me.state, me.place).
 router.post('/join', joinLimiter, asyncHandler(async (req, res) => {
   const result = await joinAsGuest({ req }, req.body?.code, req.body?.name);
   if (result.error) return sendError(res, result.error);

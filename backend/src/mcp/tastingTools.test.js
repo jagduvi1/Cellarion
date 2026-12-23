@@ -15,6 +15,7 @@ jest.mock('../services/tastingPeopleOps', () => ({
   removeTaster: jest.fn(), leaveTasting: jest.fn(), setJoinLink: jest.fn(), joinAsMember: jest.fn(),
 }));
 jest.mock('../services/tastingPaperOps', () => ({ addPaperTasters: jest.fn() }));
+jest.mock('../services/tastingSeats', () => ({ seatTaster: jest.fn() }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingBringOps', () => ({ bringWines: jest.fn(), takeWineBack: jest.fn(), setMyWineAnswer: jest.fn() }));
@@ -27,6 +28,7 @@ jest.mock('../services/tastingShared', () => ({
 const ops = require('../services/tastingOps');
 const people = require('../services/tastingPeopleOps');
 const paper = require('../services/tastingPaperOps');
+const seats = require('../services/tastingSeats');
 const entries = require('../services/tastingEntryOps');
 const ranking = require('../services/tastingRanking');
 const bringing = require('../services/tastingBringOps');
@@ -44,7 +46,7 @@ const READS = ['list_tastings', 'get_tasting', 'tasting_results'];
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
 const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } }, scopes: ['read', 'write', 'consume'] };
-const SERVICES = [ops, people, paper, entries, ranking, bringing, views];
+const SERVICES = [ops, people, paper, seats, entries, ranking, bringing, views];
 const noServiceRan = () => {
   for (const service of SERVICES) for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
 };

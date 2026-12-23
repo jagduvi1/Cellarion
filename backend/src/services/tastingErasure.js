@@ -4,8 +4,9 @@
  * member's data export.
  *
  * Erasure: a member's own row, scores and notes go from every tasting they
- * were in, and everybody else's stay. A wine they brought stays in a tasting
- * that started, and nobody is named for it. A tasting they hosted that never
+ * were in, and everybody else's stay. Their seat goes to the first on the
+ * waiting list, and the host is told that somebody left, not who. A wine they
+ * brought stays in a tasting that started, and nobody is named for it. A tasting they hosted that never
  * started is deleted, as when a host deletes one: it was their plan, and
  * without them it does not take place. Where each taster brings a bottle, what
  * the others said they would bring goes with it; the bottles are in their
@@ -29,6 +30,8 @@ const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
 const { freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
+const { fillSeats } = require('./tastingSeats');
+const { notifyDropout } = require('./tastingNotify');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -104,10 +107,15 @@ async function eraseMemberFromTastings(userId) {
 
   // Their row and their entries, wherever they still sit, and their hold on
   // the wines they brought.
-  const seated = await Tasting.find({ 'tasters.user': uid }).select('_id').lean();
-  for (const { _id } of seated) {
-    await Tasting.updateOne({ _id }, withoutTasters({ $eq: ['$$row.user', uid] }));
+  const theirsIn = await Tasting.find({ 'tasters.user': uid }).select('_id').lean();
+  for (const { _id } of theirsIn) {
+    // As it was when the row went, which says whether that held a seat.
+    const before = await Tasting.findOneAndUpdate({ _id, 'tasters.user': uid }, withoutTasters({ $eq: ['$$row.user', uid] })).lean();
     counts.left++;
+    const seat = before && before.tasters.find((t) => t.user && sameId(t.user, uid) && t.state === 'joined');
+    if (!seat) continue;
+    const { seated } = await fillSeats(_id);
+    if (!sameId(before.host, uid)) notifyDropout(before, seat, seated, { erased: true });
   }
 
   // Wines they put in a flight that is somebody else's stay; what only they knew of them does not.
@@ -179,6 +187,7 @@ function tastingExportRow(tasting, userId) {
     guessFields: view.guessFields,
     currency: view.currency,
     showPrices: view.showPrices,
+    seats: view.seats,
     status: view.status,
     hostedByMe: me.role === 'host',
     role: me.role,
@@ -186,6 +195,9 @@ function tastingExportRow(tasting, userId) {
     myScale: view.me.scale,
     invitedAt: me.invitedAt || null,
     joinedAt: me.joinedAt || null,
+    // When they said yes to a tasting that was full, and where in the line they stand while they wait.
+    waitingSince: me.waitingSince || null,
+    placeInLine: view.me.place,
     notesSaved: Boolean(me.notesSaved),
     // The wines by what they are, where this member's screen says so: the
     // host's flight in its own order (with the answers, which are the host's

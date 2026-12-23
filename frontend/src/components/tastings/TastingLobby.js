@@ -1,9 +1,10 @@
 import PropTypes from 'prop-types';
+import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { isRanked, lineupLine, rankedAtRevealText } from '../../config/tastings';
+import { isRanked, joinWaitingText, lineupLine, rankedAtRevealText, seatsFullText, seatsTakenText } from '../../config/tastings';
 import YourBottle from './YourBottle';
 
 /** What a mode means for someone tasting, in one sentence. */
@@ -14,9 +15,34 @@ function modeForTaster(t, mode) {
 }
 
 /**
- * Before the tasting starts, for everyone but the host: an invitation to
- * answer, then what to expect and who is coming. The page updates by itself
- * when the host starts. It says before anyone writes that a score and a note
+ * Where somebody stands in the line for a seat. Nobody can notify a guest, so
+ * they are told to look again, and offered to sign in: an account is notified,
+ * and their place moves to it (pages/tastings/TastingGuest).
+ */
+function InLine({ tasting, guest }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const location = useLocation();
+  return (
+    <div className="tasting-ask tasting-ask--quiet">
+      <p className="tasting-ask-title" role="status">{t('tastings.seats.place', { n: tasting.me.place, defaultValue: 'You are number {{n}} on the waiting list. This page shows it when a seat is yours.' })}</p>
+      {guest && <p className="tasting-ask-text">{t('tastings.seats.placeGuest', 'Nobody can notify a guest, so open this page again before the evening.')}</p>}
+      {guest && !user && (
+        <p className="tasting-ask-text">
+          {t('tastings.join.haveAccount', 'Have a Cellarion account?')}{' '}
+          <Link to="/login" state={{ from: location.pathname }}>{t('tastings.join.signIn', 'Sign in to join with it')}</Link>
+        </p>
+      )}
+    </div>
+  );
+}
+InLine.propTypes = { tasting: PropTypes.object.isRequired, guest: PropTypes.bool.isRequired };
+
+/**
+ * Before the tasting starts, for everyone but the host, and for whoever has no
+ * seat at any stage: an invitation to answer, or a place in the line for a seat,
+ * then what to expect and, for somebody seated, who is coming. The page updates
+ * by itself when the host starts, and when a seat is theirs. It says before anyone writes that a score and a note
  * are shown to the whole table at the reveal. Where each taster brings a
  * bottle an invitation says so, and once it is accepted this is where they say
  * which.
@@ -25,6 +51,10 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const invited = tasting.me.state === 'invited';
+  const joined = tasting.me.state === 'joined';
+  const queues = tasting.me.offer === 'waiting';
+  // A free seat is not for them where others wait for it: the count would deny what is said below it.
+  const counted = Boolean(tasting.seats) && !(queues && tasting.counts.tasters < tasting.seats);
   const others = tasting.tasters.filter((taster) => !taster.me && taster.state === 'joined');
 
   return (
@@ -32,8 +62,10 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
       {invited && (
         <div className="tasting-ask">
           <p className="tasting-ask-title">{t('tastings.lobby.invited', { host: tasting.host.name, defaultValue: '{{host}} invites you to this tasting.' })}</p>
+          {counted && <p className="tasting-ask-text">{seatsTakenText(t, tasting)}</p>}
+          {queues && <p className="tasting-ask-text">{seatsFullText(t)}</p>}
           <div className="tasting-ask-actions">
-            <button type="button" className="btn btn-primary" onClick={() => act(respondToTasting(apiFetch, tasting.id, true))}>{t('tastings.lobby.accept', 'Join')}</button>
+            <button type="button" className="btn btn-primary" onClick={() => act(respondToTasting(apiFetch, tasting.id, true))}>{queues ? joinWaitingText(t) : t('tastings.lobby.accept', 'Join')}</button>
             <button
               type="button"
               className="btn btn-secondary"
@@ -44,6 +76,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
           </div>
         </div>
       )}
+      {tasting.me.state === 'waiting' && <InLine tasting={tasting} guest={session.guest} />}
 
       <div className="tasting-card">
         {tasting.theme && <p className="tasting-theme">{tasting.theme}</p>}
@@ -53,7 +86,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
             ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
-        {invited && tasting.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
+        {!joined && tasting.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
         {tasting.flight && tasting.flight.length > 0 ? (
           <>
             <h2>{tasting.mode === 'open' ? t('tastings.flight.title', 'The flight') : t('tastings.lobby.lineup', 'The wines, in no particular order')}</h2>
@@ -66,12 +99,13 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
         )}
       </div>
 
-      {!invited && tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
+      {joined && tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
 
-      {!invited && (
+      {joined && (
         <div className="tasting-card">
           <h2>{t('tastings.people.title', 'People')}</h2>
           <p className="tasting-breaks">{[tasting.host.name, ...others.filter((taster) => taster.role !== 'host').map((taster) => taster.name)].filter(Boolean).join(', ')}</p>
+          {tasting.seats && <p>{seatsTakenText(t, tasting)}</p>}
           {tasting.status === 'planned' && (
             <p className="help-text" role="status">{t('tastings.lobby.waiting', 'The host has not started yet. This page updates by itself when they do.')}</p>
           )}

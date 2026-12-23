@@ -19,7 +19,7 @@ const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS, isRanked } = require('../config/tastings');
 const { scoringRefusal, writtenFor } = require('./tastingEntryOps');
-const { REFUSE, invalid, loadFor, auditDetail, wineByLetter } = require('./tastingShared');
+const { REFUSE, invalid, seatRefusal, loadFor, auditDetail, wineByLetter } = require('./tastingShared');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -181,7 +181,8 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}, { forT
   const written = writtenFor(loaded, who, req, forTaster);
   if (written.error) return written;
   const { me, seated, auditReq, whose } = written;
-  if (me.state !== 'joined') return REFUSE.notJoined();
+  const noSeat = seatRefusal(me);
+  if (noSeat) return noSeat;
   if (!isRanked(tasting)) return invalid('This tasting is scored, not ranked: score each wine instead.');
   const refusal = scoringRefusal(tasting);
   if (refusal) return refusal;

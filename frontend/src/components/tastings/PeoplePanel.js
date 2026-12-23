@@ -11,6 +11,7 @@ import {
   inviteToTasting, removeTaster, setTastingHelper, setTastingJoinLink, getTastingJoinQr,
 } from '../../api/tastings';
 import { needsHelper as asksForHelper } from '../../config/tastings';
+import { SeatsSetting, WaitingList } from './TastingSeats';
 
 const SEARCH_AFTER_MS = 250;
 
@@ -145,8 +146,9 @@ function InviteMember({ tasting, act }) {
 InviteMember.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
 
 /**
- * Who is in the tasting, for the host: the join link, inviting a member, and
- * the list with each person's state. In a double-blind tasting the list is
+ * Who is in the tasting, for the host: how many seats there are, the join link,
+ * inviting a member, the list with each person's state, and whoever waits for a
+ * seat in a list of their own (TastingSeats). In a double-blind tasting the list is
  * also where the helper is chosen, before the start. The join link is
  * offered while the tasting is planned or running: once every wine is
  * revealed the server lets nobody in by it.
@@ -160,16 +162,19 @@ export default function PeoplePanel({ tasting, act }) {
 
   return (
     <div className="tasting-people">
+      {tasting.can.edit && <SeatsSetting tasting={tasting} act={act} />}
       {tasting.can.invite && (tasting.status === 'planned' || tasting.status === 'running') && <JoinLink tasting={tasting} act={act} />}
       {tasting.can.invite && <InviteMember tasting={tasting} act={act} />}
 
       <ul className="tasting-people-list">
-        {tasting.tasters.map((taster) => (
+        {tasting.tasters.filter((taster) => taster.state !== 'waiting').map((taster) => (
           <li key={taster.id} className={`tasting-person${taster.state === 'declined' ? ' tasting-person--declined' : ''}`}>
             <span className="tasting-person-name">{taster.name || t('tastings.people.formerMember', 'Former member')}</span>
             {taster.role === 'host' && <span className="tasting-tag">{t('tastings.people.host', 'Host')}</span>}
             {needsHelper && taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
             {taster.guest && <span className="tasting-tag tasting-tag--quiet">{taster.paper ? t('tastings.people.paper', 'On paper') : t('tastings.people.guest', 'Guest')}</span>}
+            {/* A guest gets no notification that a seat is theirs: the host tells them. */}
+            {taster.waited && <span className="tasting-tag tasting-tag--quiet">{t('tastings.seats.fromWaiting', 'From the waiting list')}</span>}
             {taster.state === 'invited' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.invited', 'Invited')}</span>}
             {taster.state === 'declined' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.declined', 'Declined')}</span>}
             {canChooseHelper && taster.role !== 'host' && taster.state !== 'declined' && !taster.paper && (
@@ -192,6 +197,7 @@ export default function PeoplePanel({ tasting, act }) {
           </li>
         ))}
       </ul>
+      <WaitingList tasting={tasting} act={act} onRemove={setRemoving} />
       {needsHelper && tasting.status === 'planned' && !tasting.tasters.some((taster) => taster.role === 'helper') && (
         <p className="alert alert-info">{t('tastings.people.helperNeeded', 'Choose a helper: in a double-blind tasting someone other than you holds the key.')}</p>
       )}

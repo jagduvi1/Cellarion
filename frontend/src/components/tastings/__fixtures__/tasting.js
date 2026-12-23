@@ -31,6 +31,7 @@ export function tastingView(over = {}) {
     guessFields: [],
     currency: null,
     showPrices: false,
+    seats: null,
     leaderboard: null,
     stats: null,
     status: 'running',

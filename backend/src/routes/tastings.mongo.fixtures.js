@@ -37,7 +37,7 @@ function notifyThatCanBeAwaited(actual) {
     sends.push(sent);
     return sent;
   };
-  return { notifyInvited: kept(actual.notifyInvited), notifyResults: kept(actual.notifyResults), sendsStarted: sends };
+  return { ...Object.fromEntries(Object.entries(actual).map(([name, fn]) => [name, kept(fn)])), sendsStarted: sends };
 }
 
 function tastingSuite(database) {

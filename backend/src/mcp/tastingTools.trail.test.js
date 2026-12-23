@@ -15,6 +15,7 @@ jest.mock('../services/tastingPeopleOps', () => ({
   removeTaster: jest.fn(), leaveTasting: jest.fn(), setJoinLink: jest.fn(), joinAsMember: jest.fn(),
 }));
 jest.mock('../services/tastingPaperOps', () => ({ addPaperTasters: jest.fn() }));
+jest.mock('../services/tastingSeats', () => ({ seatTaster: jest.fn() }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingBringOps', () => ({ bringWines: jest.fn(), takeWineBack: jest.fn(), setMyWineAnswer: jest.fn() }));
@@ -24,6 +25,7 @@ const { logAction, replay } = require('./actionLedger');
 const ops = require('../services/tastingOps');
 const people = require('../services/tastingPeopleOps');
 const { addPaperTasters } = require('../services/tastingPaperOps');
+const { seatTaster } = require('../services/tastingSeats');
 const entries = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const bringing = require('../services/tastingBringOps');
@@ -79,6 +81,10 @@ const DID = [
     people.removeTaster.mockResolvedValue(tasting);
     people.setJoinLink.mockResolvedValue(tasting);
   }, 'Tasting "Friday flight": 1 member(s) invited, 1 taster(s) on paper added, 1 taster(s) removed, join link closed'],
+  ['update_tasting', { seats: 12, seat_taster_ids: [OLGA, W1], confirm: true }, () => {
+    ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['seats'], seated: 2 });
+    seatTaster.mockResolvedValueOnce(tasting).mockResolvedValueOnce({ ...tasting, already: true });
+  }, 'Tasting "Friday flight": settings changed (seats), 3 seat(s) given from the waiting list'],
   ['update_tasting', { delete: true, confirm: true }, () => ops.deleteTasting.mockResolvedValue({ deleted: true }), 'Tasting: deleted'],
   ['score_wine', { letter: 'c', score: 91, note: 'tar and roses' }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: 91, scale: '100', note: 'tar and roses' }, saved: ['score', 'note'], cleared: [] }),
     'Tasting: wine C, score and note saved'],
@@ -97,9 +103,11 @@ const DID = [
   }, 'Tasting "Friday flight": 1 of your bottles taken out, 1 of your bottles added'],
   ['reveal_tasting', { letters: ['A', 'B'], confirm: true }, () => ops.revealWines.mockResolvedValue({ ...tasting, revealed: ['A', 'B'], complete: false }), 'Tasting "Friday flight": revealed A, B'],
   ['respond_to_tasting', { action: 'accept' }, () => people.respondToInvitation.mockResolvedValue(tasting), 'Tasting "Friday flight": invitation accepted'],
+  ['respond_to_tasting', { action: 'accept' }, () => people.respondToInvitation.mockResolvedValue({ ...tasting, waiting: true }), 'Tasting "Friday flight": invitation accepted, on the waiting list'],
   ['respond_to_tasting', { action: 'decline', confirm: true }, () => people.respondToInvitation.mockResolvedValue({ declined: true }), 'Tasting: invitation declined'],
   ['respond_to_tasting', { action: 'leave', confirm: true }, () => people.leaveTasting.mockResolvedValue({ left: true }), 'Tasting: left'],
   ['respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) }, () => people.joinAsMember.mockResolvedValue(tasting), 'Tasting "Friday flight": joined by its link'],
+  ['respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) }, () => people.joinAsMember.mockResolvedValue({ ...tasting, waiting: true }), 'Tasting "Friday flight": joined by its link, on the waiting list'],
   ['save_tasting_notes', { save: true, bottles: [{ letter: 'A', drunk: true }, { letter: 'B', drunk: false }] }, () => {
     entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: ['j1'], bottlesRated: 2 });
     entries.answerDrunk.mockImplementation(async (...[, , , drunk]) => ({ drunk, bottleId: W1 }));
@@ -135,6 +143,11 @@ test('a call that was refused leaves nothing, and neither does an answer that ha
   entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: [], bottlesRated: 0, already: true });
   entries.answerDrunk.mockResolvedValue({ drunk: false, bottleId: W1, already: true });
   await call('save_tasting_notes', { save: true, bottles: [{ letter: 'A', drunk: true }] });
+  // A seat they had, and a yes said before.
+  seatTaster.mockResolvedValue({ ...tasting, already: true });
+  await call('update_tasting', { seat_taster_ids: [OLGA], confirm: true });
+  people.respondToInvitation.mockResolvedValue({ ...tasting, waiting: true, already: true });
+  await call('respond_to_tasting', { action: 'accept' });
   expect(read()).toEqual([]);
 });
 

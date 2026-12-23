@@ -67,6 +67,17 @@ const REFUSE = {
   changed: () => refuse(409, errorBody('tasting_changed')),
 };
 
+/**
+ * Why somebody who is in a tasting has no part in its evening, or null when
+ * they have a seat: they have an invitation to answer, or wait for a seat, which
+ * no screen lets them take part from (services/tastingEntryOps, tastingRanking,
+ * tastingBringOps).
+ */
+const seatRefusal = (me) => {
+  if (me.state === 'joined') return null;
+  return me.state === 'waiting' ? invalid('You are on the waiting list of this tasting: you can take part once a seat is yours.') : REFUSE.notJoined();
+};
+
 // A guest's key: shown to their browser once, stored only as its hash.
 const GUEST_KEY_PREFIX = 'ctg_';
 const isGuestKey = (raw) => typeof raw === 'string' && /^ctg_[a-f0-9]{64}$/.test(raw);
@@ -237,7 +248,7 @@ const wineByLetter = (tasting, letter) => {
 };
 
 module.exports = {
-  REFUSE, invalid, refuse,
+  REFUSE, invalid, refuse, seatRefusal,
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,
   LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,

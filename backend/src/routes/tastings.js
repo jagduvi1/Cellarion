@@ -15,6 +15,7 @@ const {
   inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
+const { seatTaster } = require('../services/tastingSeats');
 const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
@@ -55,10 +56,10 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // those of them the text is found in → { tastings, truncated }.
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, seats?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
-// POST /api/tastings/join { code } — a member joins by link.
+// POST /api/tastings/join { code } — a member joins by link → { tasting, waiting }: waiting where every seat was taken.
 router.post('/join', handle((req) => joinAsMember(ctx(req), req.body?.code)));
 
 // GET /api/tastings/vocabulary — the countries, regions and grapes a guess
@@ -109,7 +110,7 @@ router.delete('/:id/my-wines/:wineId', handle((req) => takeWineBack(ctx(req), wh
 // POST /api/tastings/:id/invitations { userIds }
 router.post('/:id/invitations', handle((req) => inviteMembers(ctx(req), req.params.id, req.body?.userIds)));
 
-// POST /api/tastings/:id/respond { accept }
+// POST /api/tastings/:id/respond { accept } → { tasting, waiting } | { declined }
 router.post('/:id/respond', handle((req) => respondToInvitation(ctx(req), req.params.id, req.body?.accept)));
 
 // PUT /api/tastings/:id/helper { tasterId | null }
@@ -120,6 +121,9 @@ router.post('/:id/paper-tasters', handle((req) => addPaperTasters(ctx(req), req.
 
 // DELETE /api/tastings/:id/tasters/:tasterId — the host takes someone out.
 router.delete('/:id/tasters/:tasterId', handle((req) => removeTaster(ctx(req), req.params.id, req.params.tasterId)));
+
+// PUT /api/tastings/:id/tasters/:tasterId/seat — the host gives a seat to somebody on the waiting list.
+router.put('/:id/tasters/:tasterId/seat', handle((req) => seatTaster(ctx(req), req.params.id, req.params.tasterId)));
 
 // DELETE /api/tastings/:id/me — leave.
 router.delete('/:id/me', handle((req) => leaveTasting(ctx(req), who(req), req.params.id)));

@@ -7665,6 +7665,18 @@
       "none": "No score yet",
       "type": "Type a score"
     },
+    "seats": {
+      "fromWaiting": "From the waiting list",
+      "full": "Every seat is taken. If you join, you wait in line for a seat.",
+      "give": "Give a seat",
+      "help": "Empty means no limit. When every seat is taken, the next people wait in line. A seat that comes free passes to the first of them by itself until the scoring begins, and by your hand after that.",
+      "joinWaiting": "Join the waiting list",
+      "label": "Seats, you included",
+      "place": "You are number {{n}} on the waiting list. This page shows it when a seat is yours.",
+      "placeGuest": "Nobody can notify a guest, so open this page again before the evening.",
+      "taken": "Seats taken: {{taken}} of {{total}}",
+      "waitingList": "Waiting list"
+    },
     "setup": {
       "bring": "Each taster brings a bottle",
       "bringHint": "You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others' bottles goes in which flight is dealt at the start.",

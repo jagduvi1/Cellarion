@@ -7,7 +7,7 @@ import { getTastingInvite, joinTasting, joinTastingAsGuest } from '../../api/tas
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
 import { readGuestKey, readJoinedTasting, writeGuestKey, writeJoinedTasting } from '../../utils/tastingStore';
-import { LIMITS, shownAtRevealText } from '../../config/tastings';
+import { LIMITS, joinWaitingText, seatsFullText, shownAtRevealText } from '../../config/tastings';
 import './Tastings.css';
 
 /**
@@ -21,7 +21,9 @@ import './Tastings.css';
  * in a tab of its own so a name already typed is still there. A member
  * is told that too: joining a tasting that is running takes them straight to
  * the table. The link does not say whether the wines are scored or ranked, so
- * the words hold for both.
+ * the words hold for both. Where every seat is taken it says so, and the button
+ * that a yes is a place on the waiting list; a seat that goes in the last moment
+ * is told by the page they land on.
  */
 export default function TastingJoin() {
   const { t } = useTranslation();
@@ -81,6 +83,9 @@ export default function TastingJoin() {
     });
   };
 
+  const queues = invite?.offer === 'waiting';
+  const joinText = queues ? joinWaitingText(t) : t('tastings.join.join', 'Join the tasting');
+
   return (
     <div className="tasting-page tasting-join-page">
       <Helmet><meta name="robots" content="noindex" /></Helmet>
@@ -99,11 +104,12 @@ export default function TastingJoin() {
           </p>
           {invite.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
           {error && <p className="alert alert-error" role="alert">{error}</p>}
+          {queues && <p className="alert alert-info">{seatsFullText(t)}</p>}
 
           {loading ? null : user ? (
             <div className="tasting-card">
               <p>{t('tastings.join.asMember', { name: user.displayName || user.username, defaultValue: 'You are signed in as {{name}}.' })}</p>
-              <button type="button" className="btn btn-primary tasting-wide-btn" onClick={joinAsMember} disabled={joining}>{t('tastings.join.join', 'Join the tasting')}</button>
+              <button type="button" className="btn btn-primary tasting-wide-btn" onClick={joinAsMember} disabled={joining}>{joinText}</button>
               <p className="help-text">{shownAtRevealText(t)}</p>
             </div>
           ) : (
@@ -113,7 +119,7 @@ export default function TastingJoin() {
                   <span>{t('tastings.join.name', 'Your name, as the others will see it')}</span>
                   <input className="input" type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.guestName} autoComplete="given-name" autoFocus />
                 </label>
-                <button type="submit" className="btn btn-primary tasting-wide-btn" disabled={!name.trim() || joining}>{t('tastings.join.join', 'Join the tasting')}</button>
+                <button type="submit" className="btn btn-primary tasting-wide-btn" disabled={!name.trim() || joining}>{joinText}</button>
                 <p className="help-text">
                   {t('tastings.join.privacy', 'No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.')}
                   {' '}<Link to="/privacy#tastings" target="_blank" rel="noopener">{t('tastings.join.privacyLink', 'Privacy Policy')}</Link>
