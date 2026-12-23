@@ -126,6 +126,10 @@ docker exec cellarion-backend node src/scripts/make-admin.js <your username or e
 
 Sign out and in again to see the admin pages. `--remove` takes the role away again.
 
+**Staff that sign in with Google or OIDC only.** A staff account (any role beyond the member's, or the `SUPER_ADMIN_EMAIL` address) that has no password and signs in with a provider this install offers is never given a password by the "Forgot password" email. It also cannot create what is confirmed with the account password: API tokens, climate devices, light controllers and registry keys. An account that needs those sets its password before it becomes staff. One that is staff already stops being staff for that moment (an admin takes the role off, or `SUPER_ADMIN_EMAIL` is cleared), sets the password, and is made staff again.
+
+A sign-in the install does not offer (its settings are not there, or it is of another `OIDC_ISSUER`) does not count, so such an account is sent the email like any other. A staff member who can no longer use the provider account itself needs an admin to take the role off first.
+
 ### Seed demo data
 
 After the containers are running:

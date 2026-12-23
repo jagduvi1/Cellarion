@@ -3184,6 +3184,10 @@
       "turnAiOn": "Turn AI look-up on",
       "turnCheckOff": "Stop checking new wines",
       "turnCheckOn": "Check new wines before they are public"
+    },
+    "staffAccount": {
+      "passwordTitle": "Password",
+      "noPassword": "This is a staff account that signs in through a sign-in provider only, so no password can be added to it. What asks for a password as extra confirmation (API tokens, devices, keys) is not available to this account."
     }
   },
   "somm": {

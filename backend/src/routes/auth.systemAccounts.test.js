@@ -21,6 +21,8 @@ jest.mock('../models/User', () => {
     if (q && q.passwordResetTokenHash) return mockByResetHash.get(q.passwordResetTokenHash) || null;
     return null;
   });
+  // forgot-password loads the whole account by id once it has decided to store a link.
+  User.findById = jest.fn(async (id) => [...mockByEmail.values()].find((u) => u._id === id) || null);
   User.BCRYPT_COST = 12;
   return User;
 });

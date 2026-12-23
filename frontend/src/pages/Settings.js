@@ -479,10 +479,16 @@ function Settings() {
       </div>
 
       {/* ── Set-password card: SSO-only accounts (no password) get the email
-             set-password flow instead of a change form they can't fill ── */}
+             set-password flow instead of a change form they can't fill. An
+             account that cannot be given one (canSetPassword false) is told
+             so by SetPasswordNotice, under a title that offers nothing ── */}
       {!user?.isDemo && user?.hasPassword === false && (
       <div className="card settings-card">
-        <h2 className="settings-section-title">{t('settings.setPassword.title', 'Set a password')}</h2>
+        <h2 className="settings-section-title">
+          {user?.canSetPassword === false
+            ? t('admin.staffAccount.passwordTitle')
+            : t('settings.setPassword.title', 'Set a password')}
+        </h2>
         <SetPasswordNotice text={t('settings.setPassword.hint',
           'You sign in with Google. Setting a password also lets you log in with email + password, and unlocks actions that ask for a password as extra confirmation (API tokens, climate devices).')} />
       </div>

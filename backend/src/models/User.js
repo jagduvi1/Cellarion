@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { CURRENT_PRIVACY_POLICY_VERSION } = require('../config/legal');
 const { PLAN_NAMES } = require('../config/plans');
+const { isProviderOnlyStaff } = require('../utils/staffAccount');
 
 // Single source of truth for the bcrypt work factor. The login route's dummy
 // hash (routes/auth.js) MUST be generated at this same cost — a cheaper dummy
@@ -716,6 +717,12 @@ userSchema.methods.toJSON = function() {
   // can hide "change password" and show "set a password" instead. Compute before
   // password is stripped below.
   obj.hasPassword = !!obj.password;
+  // Whether the emailed set-password link works for this account. false only
+  // for staff that signs in with a provider only (utils/staffAccount): the
+  // server sends that account no link, and the UI says so in place of the
+  // offer. Computed here because the UI cannot work it out: the super admin
+  // is named by an address the server alone knows.
+  obj.canSetPassword = !isProviderOnlyStaff(obj);
   // Surface only the linked provider NAMES (e.g. ['google']) — never the raw
   // provider ids — so the UI can show "Connected: Google".
   obj.linkedProviders = Array.isArray(obj.authProviders) ? obj.authProviders.map(p => p.provider) : [];

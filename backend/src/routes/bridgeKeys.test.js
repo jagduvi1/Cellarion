@@ -152,6 +152,24 @@ describe('POST /api/bridge/keys', () => {
     expect(BridgeKey.create).not.toHaveBeenCalled();
   });
 
+  test('a staff account that signs in with a provider only → 403 no_password, told that no password can be added, not to set one', async () => {
+    // Staff, no password, a Google sign-in, on an install that offers Google (utils/staffAccount).
+    const env = jest.replaceProperty(process, 'env', { ...process.env, GOOGLE_CLIENT_ID: 'google-id', GOOGLE_CLIENT_SECRET: 'google-secret' });
+    const staff = { _id: 'u1', roles: ['user', 'admin'], authProviders: [{ provider: 'google', providerId: 'g-1' }] };
+    User.findById.mockResolvedValue(userDoc({ ...staff, password: null }));
+    try {
+      const res = await call('POST', '/api/bridge/keys', { name: 'x', password: 'nope', acceptTerms: true });
+      expect(res.status).toBe(403);
+      const body = await res.json();
+      expect(body.code).toBe('no_password');
+      expect(body.error).toMatch(/no password can be added/i);
+      expect(body.error).not.toMatch(/set one first|set a password/i);
+    } finally {
+      env.restore();
+    }
+    expect(BridgeKey.create).not.toHaveBeenCalled();
+  });
+
   test('two active keys is the cap; a bad name is a 400', async () => {
     User.findById.mockResolvedValue(userDoc({ registryTerms: { accepted: true, version: '2026-09' } }));
     BridgeKey.countDocuments.mockResolvedValue(2);
