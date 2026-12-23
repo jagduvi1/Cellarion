@@ -94,18 +94,25 @@ const AUTO_CLOSE_IDLE_DAYS = 45;
 //   perAddress       every taster's screen asks whether anything moved every
 //                    four seconds while the tasting runs (frontend hooks/
 //                    useTasting), 225 times a window, and may spend their
-//                    whole write budget on top: 60 × (225 + 400) = 37,500
+//                    whole write budget on top, and the host the one for the
+//                    tasters on paper: 60 × (225 + 400) + 900 = 38,400
 //   joinsPerAddress  looking at the link and joining are one request each,
 //                    and every seat may do both twice over (a reload, a name
 //                    typed again): 60 × 2 × 2 = 240
 const WINDOW_MS = 15 * 60 * 1000;
 const POLLS_PER_WINDOW = WINDOW_MS / 4000;
 const WRITES_PER_PERSON = 400;
+// What a host types in for the tasters on paper has a budget of its own: one
+// person enters what a whole table wrote, and must still be able to score,
+// reveal and close. A save a second for the whole window is more than anyone
+// types.
+const PAPER_WRITES_PER_HOST = WINDOW_MS / 1000;
 const RATE = Object.freeze({
   windowMs: WINDOW_MS,
   readsPerPerson: 900,
   writesPerPerson: WRITES_PER_PERSON,
-  perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON),
+  paperWritesPerHost: PAPER_WRITES_PER_HOST,
+  perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON) + PAPER_WRITES_PER_HOST,
   joinsPerAddress: LIMITS.tasters * 2 * 2,
 });
 

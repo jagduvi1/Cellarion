@@ -24,6 +24,8 @@ const limiter = (name, max, keyGenerator, skip) => rateLimit({
 });
 
 const isRead = (req) => req.method === 'GET' || req.method === 'HEAD';
+// An entry a host types in for a taster on paper (routes/tastings.js).
+const isForPaper = (req) => req.method === 'PUT' && req.query.for !== undefined && /^\/[^/]+\/entries\//.test(req.path);
 
 /** Every request of a tasting router, by address: the flood ceiling. */
 const addressLimiter = limiter('tastingAddress', RATE.perAddress, (req) => rateLimitKey(req));
@@ -34,12 +36,16 @@ const joinLimiter = limiter('tastingJoin', RATE.joinsPerAddress, (req) => rateLi
 /**
  * Reads and writes of one person. `personKey(req)` names them: a member by
  * their account, a guest by the hash of their key, once that key is known to
- * be a guest's of the tasting it asks for (routes/tastingGuest.js).
+ * be a guest's of the tasting it asks for (routes/tastingGuest.js). With
+ * `paper`, on the router where a host types in other people's entries, those
+ * come out of a budget of their own.
  */
-function personLimiters(personKey) {
+function personLimiters(personKey, { paper = false } = {}) {
+  const forPaper = (req) => paper && isForPaper(req);
   return [
     limiter('tastingReads', RATE.readsPerPerson, (req) => `r:${personKey(req)}`, (req) => !isRead(req)),
-    limiter('tastingWrites', RATE.writesPerPerson, (req) => `w:${personKey(req)}`, isRead),
+    limiter('tastingWrites', RATE.writesPerPerson, (req) => `w:${personKey(req)}`, (req) => isRead(req) || forPaper(req)),
+    ...(paper ? [limiter('tastingPaperWrites', RATE.paperWritesPerHost, (req) => `p:${personKey(req)}`, (req) => !forPaper(req))] : []),
   ];
 }
 

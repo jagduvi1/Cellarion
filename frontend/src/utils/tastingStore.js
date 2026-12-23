@@ -60,7 +60,11 @@ export function forgetGuestSeat(tastingId) {
   forget(guestKeyName(tastingId));
 }
 
-/** The unsent entries of one taster in one tasting: { [letter]: { score?, scale?, note?, guess?, at } }. */
+/**
+ * The unsent entries of one taster in one tasting: { [letter]: { score?,
+ * scale?, note?, guess?, at } }. What a host typed in for the tasters on
+ * paper is kept the same way, all of it under 'paper' (hooks/usePaperEntries).
+ */
 export function readDrafts(tastingId, tasterId) {
   try {
     const parsed = JSON.parse(read(draftsName(tastingId, tasterId)) || '{}');

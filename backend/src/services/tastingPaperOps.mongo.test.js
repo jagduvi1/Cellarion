@@ -327,6 +327,19 @@ describeWithMongo('people without a phone (real MongoDB)', () => {
       expect(glass(await viewFor(id, HOST), 'A').result).toMatchObject({ average: 80, count: 3, low: 70, high: 90 });
     });
 
+    test('one who asks for it is deleted at once after the tasting closed, by the host, and the group\'s figures stay', async () => {
+      const { id, olga } = await table();
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 80 });
+      await typeIn(id, 'A', olga, { score: 90, note: 'Olga\'s words' });
+      await api('POST', `/${id}/close`, HOST);
+      const res = await api('DELETE', `/${id}/tasters/${olga}`, HOST);
+      expect(res.status).toBe(200);
+      expect(glass(res.body.tasting, 'A').result).toMatchObject({ average: 85, count: 2, low: 80, high: 90 });
+      const left = await stored(id);
+      expect(left.entries.map((e) => e.score)).toEqual([80]);
+      expect(JSON.stringify(left)).not.toMatch(/Olga/);
+    });
+
     test('they start the guests\' clock: a tasting with one of them in it closes by itself when nobody closes it', async () => {
       const { runTastingRetention } = require('./tastingRetentionJob');
       const id = await newTasting({ mode: 'blind' });

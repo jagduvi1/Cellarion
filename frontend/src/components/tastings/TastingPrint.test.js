@@ -56,6 +56,28 @@ describe('the scoring sheet', () => {
     expect(paper().textContent).toContain('shown to everyone in the tasting when the host reveals it');
   });
 
+  test('who writes on it reads that their name, scores and notes are kept, for how long, and whom to ask to delete them', () => {
+    render(<TastingPrint tasting={tastingView()} />);
+    sheets();
+    expect(paper().textContent).toMatch(/Your name, scores and notes are kept with the tasting/);
+    expect(paper().textContent).toMatch(/deleted 30 days after it closes, or sooner if you ask the host/);
+    // Before the glasses: a long flight takes what stands below it to a second page.
+    const told = [...paper().querySelectorAll('p')].find((p) => /are kept with the tasting/.test(p.textContent));
+    expect(told.compareDocumentPosition(tables()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('the rest of the page is told to stay off the paper before the browser prints, and only for as long as there is something to print', () => {
+    const told = () => document.body.classList.contains('tasting-printing');
+    const { unmount } = render(<TastingPrint tasting={tastingView()} />);
+    expect(told()).toBe(false);
+    let whenPrinted = null;
+    window.print.mockImplementation(() => { whenPrinted = told(); });
+    sheets();
+    expect(whenPrinted).toBe(true);
+    unmount();
+    expect(told()).toBe(false);
+  });
+
   test.each(['semi_blind', 'blind', 'double_blind'])('in a %s tasting it has letters only, also when the one who prints it holds the key and a wine is revealed', (mode) => {
     render(<TastingPrint tasting={holdingTheKey({ mode })} />);
     sheets();

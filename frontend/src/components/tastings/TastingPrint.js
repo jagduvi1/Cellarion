@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,8 @@ import { guessFieldText, letterAt, shownAtRevealText, wineLine } from '../../con
 
 // As many wines side by side as a sheet of paper has room for.
 const WINES_ACROSS = 12;
+// And as many things to guess, before the sheet is turned on its side.
+const GUESSES_UPRIGHT = 4;
 
 /**
  * The rows of a scoring sheet: every glass by its letter, and the wine only
@@ -27,19 +29,26 @@ function sheetRows(tasting) {
   return Array.from({ length: tasting.counts.wines }, (_, i) => ({ letter: letterAt(i), wine: poured[i] ? poured[i].wine : null }));
 }
 
+/**
+ * For somebody without a phone it is the only thing they read, so it says what
+ * a guest reads before joining: who is shown what they write, that it is kept,
+ * and how it goes away. Above the glasses, so it is on the first page however
+ * many there are.
+ */
 function Sheet({ tasting, rows }) {
   const { t } = useTranslation();
   const { min, max } = SCALE_META[tasting.scale];
   return (
     <>
       <p className="tasting-print-name">{t('common.name', 'Name')}: <span /></p>
-      <table className="tasting-print-sheet">
+      <p>{shownAtRevealText(t)} {t('tastings.print.kept', 'The host types in what you write here. Your name, scores and notes are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.')}</p>
+      <table className={`tasting-print-sheet${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`}>
         <thead>
           <tr>
-            <td />
-            <th scope="col">{t('tastings.tab.score', 'Score')} ({min}–{max})</th>
+            <td className={`tasting-print-letter${rows.some((row) => row.wine) ? ' tasting-print-letter--named' : ''}`} />
+            <th scope="col" className="tasting-print-score">{t('tastings.tab.score', 'Score')} <span>({min}–{max})</span></th>
             {tasting.guessFields.map(({ field }) => (
-              <th key={field} scope="col">{guessFieldText(t, field)}{field === 'price' && tasting.currency ? ` (${tasting.currency})` : ''}</th>
+              <th key={field} scope="col" className="tasting-print-guess">{guessFieldText(t, field)}{field === 'price' && tasting.currency ? ` (${tasting.currency})` : ''}</th>
             ))}
             <th scope="col" className="tasting-print-notes">{t('common.notes', 'Notes')}</th>
           </tr>
@@ -55,7 +64,6 @@ function Sheet({ tasting, rows }) {
           ))}
         </tbody>
       </table>
-      <p>{shownAtRevealText(t)}</p>
     </>
   );
 }
@@ -124,14 +132,22 @@ Results.propTypes = { tasting: PropTypes.object.isRequired, revealed: PropTypes.
  * Paper, with the browser's own print: scoring sheets for the table, and the
  * results. The two buttons are on the page; what they print is drawn into the
  * page when one is pressed, hidden on screen and the only thing on paper
- * (Tastings.css). It is made of the tasting as this person has it on screen,
- * so it can say no more than that.
+ * (Tastings.css): while it is there the document's body carries the class that
+ * keeps the rest of the page, the host's key with it, off the paper. It is
+ * made of the tasting as this person has it on screen, so it can say no more
+ * than that.
  */
 export default function TastingPrint({ tasting }) {
   const { t } = useTranslation();
   const [what, setWhat] = useState(null);
   const rows = sheetRows(tasting);
   const revealed = (tasting.glasses || []).filter((g) => g.revealed);
+  const printing = Boolean(what && rows.length);
+  useLayoutEffect(() => {
+    if (!printing) return undefined;
+    document.body.classList.add('tasting-printing');
+    return () => document.body.classList.remove('tasting-printing');
+  }, [printing]);
   if (!rows.length) return null;
 
   const print = (which) => {
@@ -148,7 +164,7 @@ export default function TastingPrint({ tasting }) {
         )}
       </p>
       {what && (
-        <div className="tasting-print">
+        <div className={`tasting-print${what === 'sheets' && tasting.guessFields.length > GUESSES_UPRIGHT ? ' tasting-print--wide' : ''}`}>
           <h1>{tasting.name}</h1>
           {(tasting.date || tasting.place) && <p>{[tasting.date && formatDateTime(tasting.date), tasting.place].filter(Boolean).join(' · ')}</p>}
           {what === 'sheets' ? <Sheet tasting={tasting} rows={rows} /> : <Results tasting={tasting} revealed={revealed} />}

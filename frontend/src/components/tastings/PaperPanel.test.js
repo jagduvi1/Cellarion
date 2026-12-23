@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { plannedHostView, tastingView, answer, deferred, memoryStorage } from './__fixtures__/tasting';
@@ -18,6 +18,7 @@ vi.mock('../WinePicker', () => ({ default: () => <input aria-label="wine search"
 const { default: PaperPanel } = await import('./PaperPanel');
 const { default: PeoplePanel } = await import('./PeoplePanel');
 const { default: TastingRoom } = await import('./TastingRoom');
+const { default: usePaperEntries } = await import('../../hooks/usePaperEntries');
 const { memberSession } = await import('../../utils/tastingSession');
 
 const OLGA = { id: 't-olga', name: 'Olga', role: 'taster', state: 'joined', guest: true, me: false, paper: true };
@@ -50,7 +51,21 @@ beforeEach(() => {
   auth = { user: { id: 'u1' }, apiFetch: vi.fn(async () => answer({})) };
 });
 afterEach(() => { vi.unstubAllGlobals(); });
-const renderPanel = (tasting = running()) => render(<PaperPanel tasting={tasting} act={act_} saveEntry={saveEntry} />);
+const nothing = () => {};
+
+/** The panel with the entries held above it, as the page does. `save(tasterId, letter, fields)` → the answer, or null when it did not get through. */
+function Held({ tasting, save }) {
+  const session = useMemo(() => ({
+    saveEntry: async (id, letter, fields, { forTaster }) => {
+      const body = await save(forTaster, letter, fields);
+      if (!body) throw new TypeError('Failed to fetch');
+      return answer(body);
+    },
+  }), [save]);
+  const entries = usePaperEntries({ session, tasting, onSaved: nothing });
+  return <PaperPanel tasting={tasting} act={act_} entries={entries} />;
+}
+const renderPanel = (tasting = running()) => render(<Held tasting={tasting} save={saveEntry} />);
 
 /** The panel on a page that shows what was saved, as TastingRoom does. */
 function Page({ answers }) {
@@ -62,7 +77,7 @@ function Page({ answers }) {
     }
     return body;
   }, [answers]);
-  return <PaperPanel tasting={tasting} act={act_} saveEntry={save} />;
+  return <Held tasting={tasting} save={save} />;
 }
 
 describe('the grid', () => {
@@ -204,6 +219,17 @@ test('among the people they are marked as on paper, can be taken out, and are no
   expect(within(row).getByRole('button', { name: 'Remove Olga' })).toBeTruthy();
 });
 
+test('once the tasting is closed the host can still take out somebody on paper, who has no way to leave by themselves', async () => {
+  const view = plannedHostView({ status: 'closed', can: { ...plannedHostView().can, invite: false } });
+  const carla = { ...OLGA, id: 't-carla', name: 'Carla', paper: undefined };
+  render(<PeoplePanel tasting={{ ...view, tasters: [...view.tasters, carla, OLGA] }} act={act_} />);
+  // A guest with a phone leaves by themselves, a member too.
+  expect(screen.getAllByRole('button', { name: /^Remove/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Remove Olga']);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Olga' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remove' })); });
+  expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/tasters/t-olga', { method: 'DELETE' });
+});
+
 describe('on the page of the tasting', () => {
   const openHostTab = async (view) => {
     auth.apiFetch = vi.fn(async (path, options = {}) => {
@@ -235,5 +261,279 @@ describe('on the page of the tasting', () => {
   test('once every wine is revealed there is nothing left to type in', async () => {
     await openHostTab(running({ status: 'revealed', glasses: running().glasses.map((g) => ({ ...running().glasses[0], letter: g.letter })) }));
     expect(screen.queryByText('People without a phone')).toBeNull();
+  });
+});
+
+describe('typed in where the signal comes and goes', () => {
+  // The tasting as the server has it, and whether it is reached at all.
+  let view;
+  let online;
+  let sent;
+  const paperOf = (letter, taster) => (view.glasses.find((g) => g.letter === letter).paper || []).find((e) => e.taster === taster) || null;
+  const store = (letter, taster, fields) => {
+    const entry = { score: null, note: '', guess: null, ...paperOf(letter, taster), ...fields, scale: '100', taster };
+    view = {
+      ...view,
+      version: view.version + 1,
+      glasses: view.glasses.map((g) => (g.letter === letter ? { ...g, paper: [...g.paper.filter((e) => e.taster !== taster), entry] } : g)),
+    };
+    return entry;
+  };
+  const lost = () => { throw new TypeError('Failed to fetch'); };
+  const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+  const openTab = async (name) => { fireEvent.click(screen.getByRole('tab', { name })); await tick(0); };
+  const reconnect = async () => {
+    online = true;
+    await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
+  };
+  const onPhone = () => localStorage.keys().map((key) => localStorage.getItem(key)).join();
+
+  let page;
+  const openPage = async () => {
+    page = render(
+      <MemoryRouter>
+        <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await tick(0);
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    view = running();
+    online = true;
+    sent = [];
+    auth.apiFetch = vi.fn(async (path, options = {}) => {
+      if (!online) return lost();
+      if (options.method === 'PUT') {
+        const [, letter, taster] = /entries\/(\w+)\?for=(.+)$/.exec(path);
+        const fields = JSON.parse(options.body);
+        if (view.glasses.find((g) => g.letter === letter).revealed) return answer({ error: 'revealed', code: 'tasting_wine_revealed' }, 409);
+        sent.push([letter, taster, fields]);
+        return answer({ entry: { letter, ...store(letter, taster, fields) }, version: view.version });
+      }
+      if (options.method === 'POST') { sent.push([path.split('/').pop(), JSON.parse(options.body)]); return answer({ tasting: view }); }
+      const held = /[?&]v=(\d+)/.exec(path);
+      return held && Number(held[1]) === view.version ? answer({ unchanged: true }) : answer({ tasting: view });
+    });
+  });
+  afterEach(() => { page.unmount(); vi.useRealTimers(); });
+
+  test('scores that did not get through are still there after another tab, and are sent when the connection is back', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    await tick(4100);
+    // The page says what happens to them, so that is what has to happen.
+    expect(screen.getByText(/What you enter is kept on this phone and sent when it is back/)).toBeTruthy();
+    for (const [name, value] of [['Olga, wine C', '88'], ['Per, wine B', '79'], ['Per, wine C', '90']]) {
+      type(field(name), value);
+      await leave(field(name));
+    }
+    await openTab('Results');
+    await openTab('Host');
+    expect(['Olga, wine C', 'Per, wine B', 'Per, wine C'].map((name) => field(name).value)).toEqual(['88', '79', '90']);
+    expect(field('Olga, wine C').getAttribute('aria-invalid')).toBe('true');
+
+    await openTab('Results');
+    await reconnect();
+    expect(sent).toEqual([['C', 't-olga', { score: 88 }], ['B', 't-per', { score: 79 }], ['C', 't-per', { score: 90 }]]);
+    await openTab('Host');
+    expect(field('Olga, wine C').value).toBe('88');
+    expect(field('Olga, wine C').getAttribute('aria-invalid')).toBeNull();
+    expect(onPhone()).toBe('');
+  });
+
+  test('they survive the page being closed: the next visit sends them, whichever tab it opens on', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    type(field('Per, wine C'), '90');
+    await leave(field('Per, wine C'));
+    page.unmount();
+    await tick(0);
+    online = true;
+    await openPage();
+    await tick(0);
+    expect(sent).toEqual([['C', 't-per', { score: 90 }]]);
+    expect(paperOf('C', 't-per').score).toBe(90);
+    expect(onPhone()).toBe('');
+  });
+
+  test('a score still being typed when the host opens another tab is sent, and one that fits no scale is still there, marked, on the way back', async () => {
+    await openPage();
+    await openTab('Host');
+    // The fields keep the focus: a tap on a button does not always take it.
+    type(field('Olga, wine C'), '888');
+    type(field('Per, wine C'), '90');
+    await openTab('Results');
+    expect(sent).toEqual([['C', 't-per', { score: 90 }]]);
+    await openTab('Host');
+    expect(field('Olga, wine C').value).toBe('888');
+    expect(field('Olga, wine C').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('That score does not fit the 100-point scale.')).toBeTruthy();
+  });
+
+  test('a score the server has, though its answer was lost, is not marked as missing, nor is another device\'s newer one', async () => {
+    await openPage();
+    await openTab('Host');
+    const answers = auth.apiFetch.getMockImplementation();
+    auth.apiFetch.mockImplementation(async (path, options = {}) => {
+      const res = await answers(path, options);
+      return options.method === 'PUT' ? lost() : res;
+    });
+    type(field('Per, wine C'), '88');
+    await leave(field('Per, wine C'));
+    expect(field('Per, wine C').getAttribute('aria-invalid')).toBe('true');
+    await tick(4100);
+    expect(paperOf('C', 't-per').score).toBe(88);
+    expect(field('Per, wine C').value).toBe('88');
+    expect(field('Per, wine C').getAttribute('aria-invalid')).toBeNull();
+
+    store('C', 't-per', { score: 90 });
+    await tick(4100);
+    expect(field('Per, wine C').value).toBe('90');
+    expect(field('Per, wine C').getAttribute('aria-invalid')).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+
+  test('a reveal sends what is still kept first, so no score is locked out by it', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    type(field('Per, wine C'), '90');
+    await leave(field('Per, wine C'));
+    online = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal all wines' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal' }));
+    await tick(0);
+    expect(sent).toEqual([['C', 't-per', { score: 90 }], ['reveal', { all: true }]]);
+  });
+
+  test('a score whose wine was revealed before it got there is named, with whose it was', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    type(field('Per, wine C'), '90');
+    await leave(field('Per, wine C'));
+    // Revealed on another device of the host's.
+    view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.letter === 'C' ? { ...running().glasses[0], letter: 'C', scores: [] } : g)) };
+    await reconnect();
+    await tick(4100);
+    expect(screen.getByText(/^Wine C \(Per\) was revealed before your score for it arrived/)).toBeTruthy();
+    expect(sent).toEqual([]);
+    expect(onPhone()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/was revealed before your score/)).toBeNull();
+  });
+
+  test('where each taster chooses a scale, one score kept on another scale says nothing about the next: that is on the sheet\'s', async () => {
+    view = running({ ownScale: true });
+    view.glasses[1].paper = [{ taster: 't-olga', score: 17, scale: '20', note: '' }];
+    await openPage();
+    await openTab('Host');
+    online = false;
+    type(field('Olga, wine B'), '18');
+    await leave(field('Olga, wine B'));
+    page.unmount();
+    await tick(0);
+    online = true;
+    await openPage();
+    await openTab('Host');
+    type(field('Per, wine B'), '88');
+    await leave(field('Per, wine B'));
+    await tick(0);
+    expect(sent).toEqual([['B', 't-olga', { score: 18, scale: '20' }], ['B', 't-per', { score: 88, scale: '100' }]]);
+  });
+
+  test('nothing of somebody who was taken out, or of a tasting that is gone, stays on the phone', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    for (const name of ['Olga, wine C', 'Per, wine C']) {
+      type(field(name), '90');
+      await leave(field(name));
+    }
+    expect(onPhone()).toMatch(/t-olga.*t-per/);
+    view = { ...view, version: view.version + 1, tasters: view.tasters.filter((taster) => taster.id !== 't-per') };
+    auth.apiFetch.mockImplementation(async (path, options = {}) => (options.method === 'PUT' ? lost() : answer({ tasting: view })));
+    await tick(4100);
+    expect(onPhone()).toContain('t-olga');
+    expect(onPhone()).not.toContain('t-per');
+    expect(screen.queryByText(/taken out of the tasting/)).toBeNull();
+
+    auth.apiFetch.mockImplementation(async () => answer({ error: 'Tasting not found', code: 'tasting_not_found' }, 404));
+    await tick(4100);
+    expect(screen.getByText(/not here any more/)).toBeTruthy();
+    expect(onPhone()).toBe('');
+  });
+
+  test('without a connection one send finds that out for all of them, and a reveal does not wait for each', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    for (const name of ['Olga, wine C', 'Per, wine B', 'Per, wine C']) {
+      type(field(name), '90');
+      await leave(field(name));
+    }
+    auth.apiFetch.mockClear();
+    await tick(6000);
+    expect(auth.apiFetch.mock.calls.filter(([, options]) => options.method === 'PUT')).toHaveLength(1);
+    for (const name of ['Olga, wine C', 'Per, wine B', 'Per, wine C']) expect(field(name).getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
+describe('the rest of a sheet', () => {
+  const guessing = () => running({
+    guessFields: [{ field: 'grape', points: 10 }, { field: 'vintage', points: 10 }, { field: 'producer', points: 10 }],
+    glasses: running().glasses.map((g) => (g.letter === 'B' ? { ...g, paper: [{ taster: 't-olga', score: 91, scale: '100', note: 'cherries', guess: { wine: null, grapes: [], country: null, region: null, appellation: '', vintage: '2015', producer: '', price: null } }] } : g)),
+  });
+  const openPage = async (view) => {
+    auth.apiFetch = vi.fn(async (path, options = {}) => {
+      if (options.method === 'PUT') return answer({ entry: { letter: 'C', score: null, scale: '100', note: '', guess: null, ...JSON.parse(options.body) }, version: view.version });
+      if (path.endsWith('/vocabulary')) return answer({ countries: [], regions: [], grapes: [] });
+      return answer({ tasting: view });
+    });
+    render(
+      <MemoryRouter>
+        <TastingRoom session={memberSession(auth.apiFetch)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+  };
+  const saved = () => auth.apiFetch.mock.calls.filter(([, o]) => o && o.method === 'PUT').map(([path, o]) => [path, JSON.parse(o.body)]);
+
+  test('what somebody guessed and noted is typed in under their name, glass by glass, and goes to the tasting as theirs', async () => {
+    await openPage(guessing());
+    fireEvent.click(screen.getByRole('button', { name: 'Olga' }));
+    const sheet = screen.getByRole('dialog', { name: 'Olga' });
+    // Every glass that can still be entered; what is there already is shown.
+    expect(within(sheet).getAllByRole('group').map((group) => group.querySelector('legend').textContent)).toEqual(['Wine B', 'Wine C']);
+    const [b, c] = within(sheet).getAllByRole('group').map((group) => within(group));
+    expect(b.getByLabelText('Vintage').value).toBe('2015');
+    expect(b.getByLabelText('Notes').value).toBe('cherries');
+
+    fireEvent.change(c.getByLabelText('Vintage'), { target: { value: '2016' } });
+    fireEvent.change(c.getByLabelText('Producer'), { target: { value: 'Brovia' } });
+    fireEvent.change(c.getByLabelText('Notes'), { target: { value: 'tar' } });
+    // The last field is still being typed in when the host is done with the sheet.
+    const grape = c.getByRole('combobox', { name: 'Grape' });
+    grape.focus();
+    fireEvent.change(grape, { target: { value: 'Nebbiolo' } });
+    expect(saved()).toEqual([]);
+    await act(async () => { fireEvent.click(within(sheet).getByRole('button', { name: 'Done' })); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]).toEqual(['/api/tastings/tasting1/entries/C?for=t-olga', { guess: expect.objectContaining({ grapes: [{ id: null, name: 'Nebbiolo' }], vintage: '2016', producer: 'Brovia' }), note: 'tar' }]);
+  });
+
+  test('where nothing is guessed it has the notes alone', async () => {
+    await openPage(running());
+    fireEvent.click(screen.getByRole('button', { name: 'Olga' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Olga' }));
+    expect(sheet.getAllByRole('textbox').map((input) => input.value)).toEqual(['cherries', '']);
+    fireEvent.change(sheet.getAllByRole('textbox')[1], { target: { value: 'flinty' } });
+    // A note is sent a moment after the typing stops, the sheet still open.
+    await waitFor(() => expect(saved()).toEqual([['/api/tastings/tasting1/entries/C?for=t-olga', { note: 'flinty' }]]), { timeout: 3000 });
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });

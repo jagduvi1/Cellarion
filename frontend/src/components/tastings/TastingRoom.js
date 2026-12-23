@@ -14,6 +14,7 @@ import HostPanel, { KeyCard } from './HostPanel';
 import TastingPrint from './TastingPrint';
 import useTasting from '../../hooks/useTasting';
 import useTastingEntries from '../../hooks/useTastingEntries';
+import usePaperEntries from '../../hooks/usePaperEntries';
 import useTastingVocabulary from '../../hooks/useTastingVocabulary';
 import { useAuth } from '../../contexts/AuthContext';
 import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
@@ -82,17 +83,15 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   }, [show]);
   const entries = useTastingEntries({ session, tasting, onSaved });
   // The same for what the host types in from the sheet of a taster on paper.
-  const savePaperEntry = useCallback(async (tasterId, letter, fields) => {
-    const body = await act(session.saveEntry(id, letter, fields, { forTaster: tasterId }));
-    if (body) {
-      show((current) => ({
-        glasses: (current.glasses || []).map((g) => (g.letter === letter && !g.revealed
-          ? { ...g, paper: [...(g.paper || []).filter((e) => e.taster !== tasterId), ...(body.entry ? [{ ...body.entry, taster: tasterId }] : [])] }
-          : g)),
-      }));
-    }
-    return body;
-  }, [act, session, id, show]);
+  const onPaperSaved = useCallback((tasterId, letter, entry) => {
+    show((current) => ({
+      glasses: (current.glasses || []).map((g) => (g.letter === letter && !g.revealed
+        ? { ...g, paper: [...(g.paper || []).filter((e) => e.taster !== tasterId), ...(entry ? [{ ...entry, taster: tasterId }] : [])] }
+        : g)),
+    }));
+  }, [show]);
+  const paper = usePaperEntries({ session, tasting, onSaved: onPaperSaved });
+  const refused = [...entries.refused, ...paper.refused];
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
 
   // The results are what everyone came for: when they are in, show them.
@@ -101,7 +100,13 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
 
   const seatGoneRef = useRef(onSeatGone);
   seatGoneRef.current = onSeatGone;
-  useEffect(() => { if (seatGone && seatGoneRef.current) seatGoneRef.current(); }, [seatGone]);
+  // The words of the tasters on paper are not this phone's to keep once the tasting is gone.
+  const discardPaper = paper.discard;
+  useEffect(() => {
+    if (!seatGone) return;
+    discardPaper();
+    if (seatGoneRef.current) seatGoneRef.current();
+  }, [seatGone, discardPaper]);
 
   const back = <Link to={backTo} className="tasting-back">← {backLabel}</Link>;
   if (gone) {
@@ -139,6 +144,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const shown = tabs.some((one) => one.key === wanted) ? wanted : 'results';
   const choose = (key) => {
     if (key !== 'score') entries.flush();
+    if (key !== 'host') paper.flush();
     setTab(key);
   };
   // Left and right move between the tabs, as a tab list is worked from the keyboard.
@@ -184,21 +190,21 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
           <Icon icon={CloudOff} size="sm" /> {t('tastings.offline', 'No connection. What you enter is kept on this phone and sent when it is back.')}
         </p>
       )}
-      {entries.refused.length > 0 && (
+      {refused.length > 0 && (
         <p className="alert alert-warning" role="alert">
-          {entries.refused.some((r) => r.why === 'late') && t('tastings.refused', {
-            letters: entries.refused.filter((r) => r.why === 'late').map((r) => r.letter).join(', '),
+          {refused.some((r) => r.why === 'late') && t('tastings.refused', {
+            letters: refused.filter((r) => r.why === 'late').map((r) => r.letter).join(', '),
             defaultValue: 'Wine {{letters}} was revealed before your score for it arrived, so it was not counted.',
           })}
-          {entries.refused.some((r) => r.why === 'gone') && t('tastings.refusedGone', {
-            letters: entries.refused.filter((r) => r.why === 'gone').map((r) => r.letter).join(', '),
+          {refused.some((r) => r.why === 'gone') && t('tastings.refusedGone', {
+            letters: refused.filter((r) => r.why === 'gone').map((r) => r.letter).join(', '),
             defaultValue: 'Wine {{letters}} was taken out of the tasting, so what you entered for it was not kept.',
           })}
-          {entries.refused.some((r) => r.why === 'invalid') && t('tastings.refusedInvalid', {
-            letters: entries.refused.filter((r) => r.why === 'invalid').map((r) => r.letter).join(', '),
+          {refused.some((r) => r.why === 'invalid') && t('tastings.refusedInvalid', {
+            letters: refused.filter((r) => r.why === 'invalid').map((r) => r.letter).join(', '),
             defaultValue: 'What you entered for wine {{letters}} was not accepted. Enter it again.',
           })}
-          {' '}<button type="button" className="tasting-link-btn" onClick={entries.clearRefused}>{t('common.close', 'Close')}</button>
+          {' '}<button type="button" className="tasting-link-btn" onClick={() => { entries.clearRefused(); paper.clearRefused(); }}>{t('common.close', 'Close')}</button>
         </p>
       )}
       {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
@@ -236,7 +242,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
               </>
             )}
             {shown === 'results' && <TastingResults tasting={tasting} answers={answers} />}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} savePaperEntry={savePaperEntry} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} />}
           </div>
         </>
       )}

@@ -41,8 +41,9 @@ describe('the request ceilings', () => {
   const POLLS = RATE.windowMs / 4000;
 
   test('the largest table there can be, all on one address, stays under the address ceiling', () => {
-    // Everybody polling for the whole window and spending their whole write budget.
-    expect(RATE.perAddress).toBeGreaterThanOrEqual(LIMITS.tasters * (POLLS + RATE.writesPerPerson));
+    // Everybody polling for the whole window and spending their whole write
+    // budget, and the host typing in what the tasters on paper wrote.
+    expect(RATE.perAddress).toBeGreaterThanOrEqual(LIMITS.tasters * (POLLS + RATE.writesPerPerson) + RATE.paperWritesPerHost);
     // One taster alone is never stopped by the address before their own budgets.
     expect(RATE.readsPerPerson).toBeGreaterThanOrEqual(POLLS);
     expect(RATE.perAddress).toBeGreaterThan(RATE.readsPerPerson + RATE.writesPerPerson);

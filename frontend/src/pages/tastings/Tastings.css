@@ -1316,6 +1316,8 @@
    so the grid scrolls inside its card while the names stay in view. */
 .tasting-paper-scroll {
   overflow-x: auto;
+  /* The names cover this much: a field moved to by keyboard stops clear of them. */
+  scroll-padding-left: 7.75rem;
   margin: 0 0 1rem;
 }
 
@@ -1347,6 +1349,11 @@
   overflow-wrap: anywhere;
 }
 
+.tasting-paper tbody th .tasting-link-btn {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .tasting-paper-score {
   width: 4rem;
   padding-inline: 0.35rem;
@@ -1356,6 +1363,12 @@
 .tasting-paper-score[aria-invalid="true"] {
   border-color: var(--color-danger);
   background: var(--color-danger-bg);
+}
+
+/* A score, only not sent yet: marked in the colour of the line that says so. */
+.tasting-paper-score.tasting-paper-score--waiting {
+  border-color: var(--status-waiting-text);
+  background: var(--status-waiting-bg);
 }
 
 .tasting-paper-unit {
@@ -1397,18 +1410,25 @@
     margin: 14mm 12mm;
   }
 
-  .tasting-page:has(> .tasting-print) {
+  @page tasting-wide {
+    size: landscape;
+  }
+
+  /* A class on the body while there is something to print (TastingPrint). No
+     newer selector here: a browser that does not know it drops the rule, and
+     the host's key would lie on the table beside the sheet. */
+  .tasting-printing .tasting-page {
     max-width: none;
     padding: 0;
   }
 
-  .tasting-page:has(> .tasting-print) > :not(.tasting-print) {
+  .tasting-printing .tasting-page > :not(.tasting-print) {
     display: none !important;
   }
 
   /* Ink on paper whatever the theme: the dark theme's text is light and its
      page dark, which a browser told to print backgrounds would print too. */
-  body:has(.tasting-print) {
+  body.tasting-printing {
     background: #fff;
   }
 
@@ -1475,6 +1495,42 @@
 
   .tasting-print-notes {
     width: 40%;
+  }
+
+  /* A heading is read whole: its column is never narrower than its words. */
+  .tasting-print-sheet thead th {
+    overflow-wrap: normal;
+  }
+
+  .tasting-print-sheet thead span {
+    white-space: nowrap;
+  }
+
+  /* With a column for each thing guessed there is room to write in every one:
+     the widths are shares of the page, stretched to fill it, and a sheet with
+     many of them lies on its side. */
+  .tasting-print-sheet--guessing .tasting-print-letter {
+    width: 1%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-letter--named {
+    width: 24%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-score {
+    width: 5%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-guess {
+    width: 8%;
+  }
+
+  .tasting-print-sheet--guessing .tasting-print-notes {
+    width: 16%;
+  }
+
+  .tasting-print--wide {
+    page: tasting-wide;
   }
 
   .tasting-print-scores td,

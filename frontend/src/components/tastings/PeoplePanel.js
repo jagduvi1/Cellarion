@@ -180,8 +180,9 @@ export default function PeoplePanel({ tasting, act }) {
                 {taster.role === 'helper' ? t('tastings.people.notHelper', 'Not the helper') : t('tastings.people.makeHelper', 'Make helper')}
               </button>
             )}
-            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row. */}
-            {taster.role !== 'host' && taster.state !== 'declined' && tasting.can.invite && (
+            {/* A member who said no stays on the list, so they are not asked again: the server keeps that row.
+                After the closing everyone else leaves by themselves; for somebody on paper the host does it. */}
+            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.paper) && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>

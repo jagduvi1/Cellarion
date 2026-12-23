@@ -29,7 +29,7 @@ const router = express.Router();
 router.use(requireFeatureOpen('tastings'));
 router.use(addressLimiter);
 router.use(requireAuth);
-router.use(personLimiters((req) => `u:${req.user.id}`));
+router.use(personLimiters((req) => `u:${req.user.id}`, { paper: true }));
 
 const ctx = (req) => ({ req, via: 'rest' });
 const who = (req) => asMember(req.user.id);
