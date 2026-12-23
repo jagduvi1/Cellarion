@@ -145,7 +145,8 @@ async function prepareImage(buffer) {
       .rotate()
       .jpeg({ quality: 95 })
       .toBuffer({ resolveWithObject: true }));
-  } catch {
+  } catch (err) {
+    console.warn('[receiptScan] photo did not decode: %s', err.message);
     throw unreadable();
   }
 

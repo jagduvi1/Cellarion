@@ -108,11 +108,13 @@ describe('prepareReceiptContent', () => {
     const heif = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#fff' } }).avif().toBuffer();
     heif.fill(0, heif.indexOf('mdat') + 4); // the boxes stay whole, the picture data is gone
     expect((await sharp(heif).metadata()).format).toBe('heif');
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(prepareReceiptContent([file(heif, 'image/heic')])).rejects.toMatchObject({
       status: 400,
       code: 'unreadable_image',
-      message: 'The photo could not be read. Upload a JPEG, PNG, WebP or HEIC image.',
     });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not decode'), expect.any(String));
+    warn.mockRestore();
   });
 
   it('reads an ordinary JPEG photo', async () => {

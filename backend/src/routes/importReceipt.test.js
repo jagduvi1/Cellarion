@@ -116,6 +116,7 @@ test('a photo whose pixels do not decode is a 400 that costs nothing', async () 
   receiptScan.prepareReceiptContent.mockImplementation(prepareReceiptContent);
   const heif = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#fff' } }).avif().toBuffer();
   heif.fill(0, heif.indexOf('mdat') + 4); // the header still reads, the picture data is gone
+  expect((await sharp(heif).metadata()).format).toBe('heif');
   const res = await post(1, undefined, heif);
   expect(res.status).toBe(400);
   expect((await res.json()).code).toBe('unreadable_image');
