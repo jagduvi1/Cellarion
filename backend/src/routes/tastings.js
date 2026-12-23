@@ -77,8 +77,9 @@ router.get('/:id', asyncHandler(async (req, res) => {
   return res.json(result.unchanged ? result : { tasting: result.view });
 }));
 
-// PATCH /api/tastings/:id — settings.
-router.patch('/:id', handle((req) => updateTasting(ctx(req), req.params.id, req.body || {})));
+// PATCH /api/tastings/:id — settings. With `seats`, `shown` is { seated: [ids] }:
+// whom of the waiting list the page said they give a seat.
+router.patch('/:id', handle((req) => updateTasting(ctx(req), req.params.id, req.body || {}, { shown: req.body?.shown })));
 
 // DELETE /api/tastings/:id
 router.delete('/:id', handle((req) => deleteTasting(ctx(req), req.params.id)));

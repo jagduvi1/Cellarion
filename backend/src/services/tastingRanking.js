@@ -157,6 +157,7 @@ function rankingUpdate(tasting, me, { wines, hidden }) {
       entries: wines.length
         ? { $concatArrays: [ranked, added] }
         : { $filter: { input: ranked, as: 'e', cond: { $not: [{ $and: [mine('$$e'), EMPTY] }] } } },
+      scoringBegun: true,
       version: { $add: ['$version', 1] },
     },
   }];

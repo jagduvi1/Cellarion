@@ -89,6 +89,32 @@ describe('the number of seats', () => {
   });
 });
 
+describe('whom a number of seats gives one', () => {
+  const table = (over = {}) => view({
+    seats: 3,
+    counts: { ...view().counts, tasters: 2, waiting: 2 },
+    tasters: [person(ME, 'Hanna', { role: 'host', me: true }), person(LEA, 'Lea', { state: 'waiting', place: 2 }), person(GUS, 'Gus', { state: 'waiting', place: 1, guest: true })],
+    ...over,
+  });
+  const shown = () => updateTasting.mock.calls.map(([, , settings, options]) => [settings.seats, options]);
+
+  test('fewer give nobody one, also while a seat is free: nothing to ask first', async () => {
+    views.getView.mockResolvedValue({ view: table({ seats: 4 }) });
+    expect((await update({ seats: 3 })).data.applied).toEqual({ settings: ['seats'] });
+    expect(shown()).toEqual([[3, { shown: { seated: [] } }]]);
+  });
+
+  test('more give one to the first in line, and the ones the user said yes to go along, so nobody else is seated by it', async () => {
+    views.getView.mockResolvedValue({ view: table({ seats: 2 }) });
+    await update({ seats: 3, confirm: true });
+    await update({ seats: null, confirm: true });
+    expect(shown()).toEqual([[3, { shown: { seated: [GUS] } }], [null, { shown: { seated: [GUS, LEA] } }]]);
+    // Somebody lined up since the look, and is not seated: the user is asked again.
+    updateTasting.mockResolvedValue(REFUSE.changed());
+    expect((await update({ seats: null, confirm: true })).error.code).toBe('conflict');
+  });
+});
+
 describe('seat_taster_ids', () => {
   test('gives each a seat, after a removal and before the helper and the start, and says how many', async () => {
     const order = [];

@@ -190,8 +190,9 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.fu
  * Who has no phone is added here too, by name, so their sheets are printed and
  * on the table before the start. `paper` is what is typed in off those sheets
  * (hooks/usePaperEntries): nothing yet, there is no glass before the start.
+ * `lookAgain` asks for the tasting as it is now (PeoplePanel).
  */
-export default function TastingSetup({ tasting, act, onDeleted, vocabulary, paper }) {
+export default function TastingSetup({ tasting, act, onDeleted, vocabulary, paper, lookAgain }) {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
   const [starting, setStarting] = useState(false);
@@ -328,7 +329,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
 
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
-        <PeoplePanel tasting={tasting} act={act} />
+        <PeoplePanel tasting={tasting} act={act} lookAgain={lookAgain} />
       </div>
       <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />
 
@@ -365,4 +366,5 @@ TastingSetup.propTypes = {
   onDeleted: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
   paper: PropTypes.object,
+  lookAgain: PropTypes.func,
 };

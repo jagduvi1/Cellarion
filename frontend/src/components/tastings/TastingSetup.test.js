@@ -49,6 +49,21 @@ test('a date left as it was is not saved again', () => {
   expect(run).not.toHaveBeenCalled();
 });
 
+test('a field the host only looked into saves nothing over what another screen has set since', () => {
+  const { rerender } = renderSetup(plannedHostView({ name: 'Friday flight', date: '2026-11-20T18:00:00.000Z' }));
+  const elsewhere = plannedHostView({ name: 'Barolo night', date: '2026-12-04T18:00:00.000Z' });
+  // The first field called that: the others are a wine's.
+  const name = () => screen.getAllByLabelText('Name')[0];
+  for (const field of [name, when]) {
+    rerender(<TastingSetup tasting={plannedHostView({ name: 'Friday flight', date: '2026-11-20T18:00:00.000Z' })} act={run} onDeleted={() => {}} vocabulary={null} />);
+    act(() => { field().focus(); });
+    rerender(<TastingSetup tasting={elsewhere} act={run} onDeleted={() => {}} vocabulary={null} />);
+    act(() => { field().blur(); });
+  }
+  expect(run).not.toHaveBeenCalled();
+  expect(name().value).toBe('Barolo night');
+});
+
 test('a date picked without the field ever having the focus is saved at once', () => {
   renderSetup(plannedHostView());
   fireEvent.change(when(), { target: { value: '2027-01-15T19:00' } });

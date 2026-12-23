@@ -18,7 +18,8 @@
  * A place on the waiting list goes sooner than any of it: when the results are
  * out or the tasting closes (services/tastingOps). And because a seat is given
  * up in one write and passed on in the next, the pass first seats whoever was
- * left waiting where the server stopped between the two.
+ * left waiting where the server stopped between the two, and tells the host when
+ * that was a guest, whom nobody else tells.
  *
  * The group's figures are frozen when a tasting closes, the votes between the
  * first two wines with them, so the record of the evening reads the same after
@@ -30,6 +31,7 @@ const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
 const { fillSeats, lineIsDue } = require('./tastingSeats');
+const { notifyGuestSeated } = require('./tastingNotify');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,7 +43,11 @@ async function settleWaitingLists() {
   let seated = 0;
   try {
     const due = await Tasting.find(lineIsDue()).select('_id').limit(BATCH).lean();
-    for (const { _id } of due) seated += (await fillSeats(_id)).seated.length;
+    for (const { _id } of due) {
+      const { tasting, seated: rows } = await fillSeats(_id);
+      if (tasting) notifyGuestSeated(tasting, rows);
+      seated += rows.length;
+    }
   } catch (err) {
     logger.warn({ err }, 'seating the waiting lists of the tastings failed');
   }

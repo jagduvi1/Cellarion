@@ -584,16 +584,19 @@ registerTool({
     const hidden = (now?.flight || []).filter((row) => !row.revealed);
     // With none left hidden the tasting is revealed (services/tastingOps.removeWine).
     const takesTheLast = running && hidden.length > 0 && hidden.every((row) => removing.has(String(row.id)));
-    // Seats for people who wait: whoever gets one is not put back in the line (services/tastingSeats.fillSeats).
-    const seatsTheLine = args.seats !== undefined && now?.counts.waiting > 0 && args.seats !== now.seats
-      && (args.seats === null || args.seats > now.counts.tasters);
+    // Whom more seats give one of the people who wait: nobody is put back in the line (services/tastingSeats.seatedBy, over the rows of the view).
+    const more = args.seats !== undefined && now?.counts.waiting > 0 && Boolean(now.seats) && (args.seats === null || args.seats > now.seats);
+    const seating = more
+      ? now.tasters.filter((t) => t.state === 'waiting').sort((a, b) => a.place - b.place)
+        .slice(0, args.seats === null ? undefined : Math.max(0, args.seats - now.counts.tasters)).map((t) => String(t.id))
+      : [];
     // What cannot be undone asks first, before any step of the call runs.
     const final = [
       ['add_wines (the tasting is running)', adding.length && running && now.keyHolder !== 'host'],
       ['remove_wine_entry_ids (a bottle somebody else brought)', now?.flight?.some((row) => 'broughtBy' in row && removing.has(String(row.id)))],
       ['remove_wine_entry_ids (taking out the last hidden wine reveals the tasting)', takesTheLast && !adding.length],
       ['remove_taster_ids', args.remove_taster_ids?.length],
-      ['seats (people are waiting, and the first of them get a seat)', seatsTheLine],
+      ['seats (people are waiting, and the first of them get a seat)', seating.length],
       ['seat_taster_ids', args.seat_taster_ids?.length],
       ['join_link "reset"', args.join_link === 'reset'],
       ['start', args.start], ['close', args.close], ['delete', args.delete],
@@ -612,7 +615,8 @@ registerTool({
 
     const settings = settingsFrom(args);
     if (Object.keys(settings).length) {
-      const res = await updateTasting(op(ctx), id, settings);
+      // The user said yes to these people: one who came into the line since is not among them.
+      const res = await updateTasting(op(ctx), id, settings, ...(settings.seats !== undefined && now ? [{ shown: { seated: seating } }] : []));
       const failed = await step('settings', res, (r) => r.changed);
       if (failed) return failed;
       if (res.seated) done.tasters_seated = res.seated;

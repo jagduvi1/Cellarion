@@ -258,7 +258,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       )}
       {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
 
-      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} paper={paper} />}
+      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} />}
       {!atTable && !isHost && <TastingLobby tasting={tasting} session={session} act={act} onDeclined={onGone} vocabulary={vocabulary} />}
 
       {atTable && (

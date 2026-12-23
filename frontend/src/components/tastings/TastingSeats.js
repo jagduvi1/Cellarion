@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
+import ConfirmModal from '../ConfirmModal';
 import SaveState from './SaveState';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
@@ -9,29 +11,69 @@ import useSavedField from '../../hooks/useSavedField';
 import { giveTastingSeat, updateTasting } from '../../api/tastings';
 import { LIMITS, seatsTakenText } from '../../config/tastings';
 
+/** The people on the waiting list, the first in line first. */
+const waitingIn = (tasting) => tasting.tasters.filter((taster) => taster.state === 'waiting').sort((a, b) => a.place - b.place);
+
+/**
+ * Whom of them another number of seats gives one (null for no limit): nobody
+ * where it is not more than there are. The server counts the same way
+ * (backend services/tastingSeats seatedBy).
+ */
+function seatedBy(tasting, seats) {
+  if (!tasting.seats || (seats !== null && seats <= tasting.seats)) return [];
+  const line = waitingIn(tasting);
+  return seats === null ? line : line.slice(0, Math.max(0, seats - tasting.counts.tasters));
+}
+
+const numberIn = (text) => (text ? Number(text) : null);
+
 /**
  * How many people taste, for the host to say until the tasting is closed: a
  * number, or an empty field for as many as come. Saved when they leave the
  * field and kept in it until that has got through (hooks/useSavedField);
  * anything but a number of seats there can be gives way to the one there was.
+ *
+ * A field is empty for a moment on the way to another number, and is left when
+ * the host only looks at another app. Where what is in it then would seat
+ * people who wait, who are told so and are not put back in the line, it asks
+ * first, by name, and for the tasting as it is now (`lookAgain`). Whom the host
+ * said yes to goes along: the server seats nobody else by it, also when it gets
+ * there late.
  */
-export function SeatsSetting({ tasting, act }) {
+export function SeatsSetting({ tasting, act, lookAgain }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const field = useSavedField({
     name: 'seats',
     stored: tasting.seats ? String(tasting.seats) : '',
-    save: (text, again) => {
-      const seats = text ? Number(text) : null;
-      return act(updateTasting(apiFetch, tasting.id, { seats }), again ? undefined : { seats }, { kept: true });
+    save: (text, again, shown) => {
+      const seats = numberIn(text);
+      return act(updateTasting(apiFetch, tasting.id, { seats, shown }), again ? undefined : { seats }, { kept: true });
     },
   });
+  // The text the host is being asked about, else null, and whom it seats as the tasting is now.
+  const [asking, setAsking] = useState(null);
+  const seated = asking === null ? [] : seatedBy(tasting, numberIn(asking));
+  const answer = (text) => {
+    setAsking(null);
+    field.leave(text, { seated: seated.map((taster) => taster.id) });
+  };
   const leave = () => {
     const typed = field.text.trim();
     const seats = /^\d+$/.test(typed) ? Number(typed) : 0;
-    if (!typed) field.leave('');
-    else field.leave(seats >= 1 && seats <= LIMITS.tasters ? String(seats) : undefined);
+    const text = !typed || (seats >= 1 && seats <= LIMITS.tasters) ? String(seats || '') : undefined;
+    if (text === undefined || !field.isNew(text) || !seatedBy(tasting, numberIn(text)).length) {
+      field.leave(text, { seated: [] });
+      return;
+    }
+    setAsking(text);
+    if (lookAgain) lookAgain();
   };
+  // Nobody is left to ask about: they have a seat by now, or are gone. The number stays as the tasting has it.
+  const settled = asking !== null && !seated.length;
+  const giveUp = useRef(null);
+  giveUp.current = () => answer();
+  useEffect(() => { if (settled) giveUp.current(); }, [settled]);
   return (
     <div className="tasting-seats">
       <label className="tasting-field">
@@ -51,10 +93,22 @@ export function SeatsSetting({ tasting, act }) {
       {tasting.seats && <p className="tasting-seats-taken" role="status">{seatsTakenText(t, tasting)}</p>}
       {field.waiting && <SaveState state="waiting" />}
       <p className="help-text">{t('tastings.seats.help', 'Empty means no limit. When every seat is taken, the next people wait in line. A seat that comes free passes to the first of them by itself until the scoring begins, and by your hand after that.')}</p>
+      {seated.length > 0 && (
+        <ConfirmModal
+          title={t('tastings.seats.waitingList', 'Waiting list')}
+          message={<span className="tasting-confirm-line">{seated.map((taster) => nameOf(t, taster)).join(', ')}</span>}
+          confirmLabel={t('tastings.seats.give', 'Give a seat')}
+          confirmClass="btn btn-primary btn-small"
+          onConfirm={() => answer(asking)}
+          onCancel={() => answer()}
+        />
+      )}
     </div>
   );
 }
-SeatsSetting.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
+SeatsSetting.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired, lookAgain: PropTypes.func };
+
+const nameOf = (t, taster) => taster.name || t('tastings.people.formerMember', 'Former member');
 
 /**
  * Who waits for a seat, the first in line first, for the host: they can give
@@ -65,7 +119,7 @@ export function WaitingList({ tasting, act, onRemove }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { busy, change } = useOneChange(act);
-  const waiting = tasting.tasters.filter((taster) => taster.state === 'waiting').sort((a, b) => a.place - b.place);
+  const waiting = waitingIn(tasting);
   if (!waiting.length) return null;
   const give = t('tastings.seats.give', 'Give a seat');
   return (
@@ -73,7 +127,7 @@ export function WaitingList({ tasting, act, onRemove }) {
       <h3>{t('tastings.seats.waitingList', 'Waiting list')}</h3>
       <ol className="tasting-people-list">
         {waiting.map((taster) => {
-          const name = taster.name || t('tastings.people.formerMember', 'Former member');
+          const name = nameOf(t, taster);
           return (
             <li key={taster.id} className="tasting-person">
               <span className="tasting-waiting-place">{taster.place}</span>

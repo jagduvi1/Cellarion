@@ -12,9 +12,10 @@
  *   - somebody waits only in a tasting that is planned or running and has a
  *     limit; clearing it seats everyone, and the results empty the line
  *   - a newcomer never passes the line, also not to a seat that is free
- *   - until the first entry is in, a seat that comes free passes to the first
- *     in line by itself; from then on the free seat waits for the host, who
- *     knows who is in the room
+ *   - until something is entered for a glass, a seat that comes free passes to
+ *     the first in line by itself; from then on the free seat waits for the
+ *     host, who knows who is in the room, also when the one who entered it has
+ *     left and taken it along (models/Tasting `scoringBegun`)
  *   - who waits has no role, no entry, no bottle and no key
  * There can be more people seated than seats by the host's own hand: a limit
  * lowered below the number at the table, a seat given (seatTaster), a taster
@@ -26,7 +27,7 @@
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
-const { notifySeated } = require('./tastingNotify');
+const { notifySeated, notifyGuestSeated } = require('./tastingNotify');
 const { LIMITS } = require('../config/tastings');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail } = require('./tastingShared');
 
@@ -70,6 +71,20 @@ function offerIn(tasting, { newcomer = false } = {}) {
   return isOpen(tasting) && !(newcomer && waitingIn(tasting).length >= LIMITS.waiting) ? 'waiting' : 'none';
 }
 
+/** Do these seats let more people in than those: a higher number, or no limit where there was one? */
+const moreSeats = (seats, than) => hasLimit({ seats: than }) && (!hasLimit({ seats }) || seats > than);
+/**
+ * The people on the waiting list whom another number of seats gives one, the
+ * first in line first: nobody where it is not more than there are. The host's
+ * screen (frontend components/tastings/TastingSeats) and MCP update_tasting
+ * count the same way when they ask before it.
+ */
+function seatedBy(tasting, seats) {
+  if (!moreSeats(seats, tasting.seats)) return [];
+  const line = waitingIn(tasting);
+  return hasLimit({ seats }) ? line.slice(0, Math.max(0, seats - seatedIn(tasting))) : line;
+}
+
 /** Why a yes got neither a seat nor a place in the line, read off the tasting as it is after the write missed. */
 function noPlaceRefusal(tasting, { newcomer = false } = {}) {
   if (tasting.status === 'closed') return REFUSE.closed();
@@ -88,9 +103,36 @@ const nobodyWaits = () => ({ tasters: { $not: { $elemMatch: { state: 'waiting' }
 const seatFree = () => ({ $or: [noLimit(), hasRoom()] });
 const seatOpen = () => ({ $or: [noLimit(), { $and: [hasRoom(), nobodyWaits()] }] });
 const lineHasRoom = () => ({ $expr: { $lt: [countOf('waiting'), LIMITS.waiting] } });
-// The line moves without the host: nothing is entered yet, or there is no limit to wait for.
-const movesByItself = () => ({ $or: [noLimit(), { 'entries.0': { $exists: false } }] });
+// The line moves without the host: nothing was entered yet, or there is no limit to wait for.
+const movesByItself = () => ({ $or: [noLimit(), { scoringBegun: { $ne: true } }] });
 const rowIs = (rowId, state) => ({ tasters: { $elemMatch: { _id: rowId, state } } });
+/**
+ * As many seats are taken as when this was read, and the same people wait: more
+ * seats give one to the same of them (seatedBy). For
+ * services/tastingOps.updateTasting.
+ */
+const lineAsRead = (tasting) => {
+  const line = waitingIn(tasting).map((t) => t._id);
+  return { $and: [
+    { $expr: { $eq: [countOf('joined'), seatedIn(tasting)] } },
+    { $expr: { $eq: [countOf('waiting'), line.length] } },
+    { tasters: { $not: { $elemMatch: { state: 'waiting', _id: { $nin: line } } } } },
+  ] };
+};
+/** Has any of it moved between these two reads: the limit, who has a seat, who waits? */
+const lineMoved = (before, now) => {
+  const said = (t) => JSON.stringify([t.seats ?? null, seatedIn(t), waitingIn(t).map((row) => row._id)]);
+  return said(before) !== said(now);
+};
+/**
+ * What becomes of `tasters` when the results come out or the tasting closes, as
+ * an expression for a pipeline update: the rows for which `stays` (a Mongo
+ * expression on '$$row') holds, and on none of them since when they had
+ * waited: the line is over, and nobody asks any more who came from it.
+ */
+const afterTheLine = (stays) => ({
+  $map: { input: { $filter: { input: '$tasters', as: 'row', cond: stays } }, as: 'row', in: { $mergeObjects: ['$$row', { waitingSince: null }] } },
+});
 
 /**
  * The filter for the tastings in which the first in line should have a seat
@@ -116,8 +158,10 @@ const seatRow = (tastingId, row, clauses) => Tasting.findOneAndUpdate(
  * there is a seat for them, and tell each member. Run after everything that can
  * leave a seat free; with nothing to do it does nothing, and two at once seat
  * the first two in order. `by` 'line' is the line moving by itself, which it
- * does until the first entry is in; 'host' is the host's own hand, which moves
- * it at any time (services/tastingOps.updateTasting).
+ * does until something is entered; 'host' is the host's own hand, which moves
+ * it at any time (services/tastingOps.updateTasting). A guest among them hears
+ * of it from nobody but the host: whoever calls this tells the host, unless it
+ * is the host's own doing (services/tastingNotify).
  * What fails here is logged and does not fail what freed the seat; the daily
  * pass (services/tastingRetentionJob) seats whoever was left standing.
  * → { tasting, seated }: the tasting as last read (null when it could not
@@ -132,7 +176,7 @@ async function fillSeats(tastingId, { by = 'line', req = null, via, quietFor } =
     for (let turn = 0; tasting && turn < LIMITS.tasters; turn++) {
       const [next] = waitingIn(tasting);
       if (!next || !isOpen(tasting) || !seatFreeIn(tasting)) break;
-      if (by === 'line' && hasLimit(tasting) && (tasting.entries || []).length) break;
+      if (by === 'line' && hasLimit(tasting) && tasting.scoringBegun) break;
       const updated = await seatRow(tastingId, next, [seatFree(), ...(by === 'line' ? [movesByItself()] : [])]);
       if (updated) {
         seated.push(rowById(updated.tasters, String(next._id)));
@@ -143,7 +187,8 @@ async function fillSeats(tastingId, { by = 'line', req = null, via, quietFor } =
   } catch (err) {
     logger.warn({ err, tasting: String(tastingId) }, 'seating the waiting list of a tasting failed');
   }
-  if (seated.length) notifySeated(tasting, seated, { quietFor });
+  // A tasting that was deleted meanwhile has no seat to tell anybody of.
+  if (seated.length && tasting) notifySeated(tasting, seated, { quietFor });
   return { tasting, seated };
 }
 
@@ -155,7 +200,9 @@ async function fillSeats(tastingId, { by = 'line', req = null, via, quietFor } =
  * Whoever lands in the line has no role there: a helper the host had chosen
  * before they answered is a taster again.
  * services/tastingPeopleOps: respondToInvitation, joinAsMember, joinAsGuest.
- * → { tasting, waiting }, or null when neither write found its place
+ * → { tasting, waiting }, or null when neither write found its place; with
+ *   `gone: true` where they had a place in the line and were taken off it before
+ *   this could be answered: the results came out, or the host removed them
  */
 async function takePlace(tasting, row, { clauses = [], newcomer = false } = {}) {
   const write = (also, fields) => Tasting.findOneAndUpdate(
@@ -176,9 +223,12 @@ async function takePlace(tasting, row, { clauses = [], newcomer = false } = {}) 
     { state: 'waiting', waitingSince: new Date(), role: 'taster' },
   );
   if (!lined) return null;
-  // A seat may have come free between the two.
-  const after = (await fillSeats(tasting._id, { quietFor: row._id })).tasting || lined;
-  return { tasting: after, waiting: placeOf(after, row) !== null };
+  // A seat may have come free between the two, or stand free since a server stopped before it was passed on.
+  const { tasting: read, seated: others } = await fillSeats(tasting._id, { quietFor: row._id });
+  const after = read || lined;
+  notifyGuestSeated(after, others.filter((one) => !sameId(one._id, row._id)));
+  const mine = after.tasters.find((one) => sameId(one._id, row._id));
+  return mine ? { tasting: after, waiting: mine.state === 'waiting' } : { tasting: after, waiting: true, gone: true };
 }
 
 /**
@@ -214,6 +264,7 @@ async function seatTaster({ req, via }, id, tasterId) {
 }
 
 module.exports = {
-  peopleIn, seatedIn, waitingIn, placeOf, seatFreeIn, seatOpenIn, offerIn, noPlaceRefusal, lineIsDue,
+  peopleIn, seatedIn, waitingIn, placeOf, seatFreeIn, seatOpenIn, offerIn, moreSeats, seatedBy, noPlaceRefusal,
+  lineIsDue, lineAsRead, lineMoved, afterTheLine,
   fillSeats, takePlace, seatTaster,
 };

@@ -46,7 +46,8 @@ describe('the host', () => {
     type('12');
     expect(auth.apiFetch).not.toHaveBeenCalled();
     await act(async () => { fireEvent.blur(seatsField()); });
-    expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats: 12 }]]);
+    // Nobody waits here, and that goes along: it is no yes to seating somebody who does by now.
+    expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats: 12, shown: { seated: [] } }]]);
     // What the page shows until the answer is in.
     expect(act_.mock.calls[0][1]).toEqual({ seats: 12 });
 
@@ -54,7 +55,7 @@ describe('the host', () => {
     expect(screen.getByRole('status').textContent).toBe('Seats taken: 3 of 12');
     type('');
     await act(async () => { fireEvent.blur(seatsField()); });
-    expect(sent()[1]).toEqual(['PATCH', '/api/tastings/tasting1', { seats: null }]);
+    expect(sent()[1]).toEqual(['PATCH', '/api/tastings/tasting1', { seats: null, shown: { seated: [] } }]);
   });
 
   test('a number there cannot be gives way to the one there was, and is not sent', async () => {
@@ -91,6 +92,68 @@ describe('the host', () => {
     ...over,
   });
 
+  describe('before a number seats people who wait, who are not put back in the line', () => {
+    const question = () => screen.queryByRole('dialog', { name: 'Waiting list' });
+    const leaveWith = async (text) => { type(text); await act(async () => { fireEvent.blur(seatsField()); }); };
+
+    test.each([
+      ['emptied on the way to another number', '', 'Gus, Lea', null, ['t-gus', 't-lea']],
+      ['one more', '4', 'Gus', 4, ['t-gus']],
+    ])('is asked whom it seats, and nothing is sent before the yes: %s', async (_, text, names, seats, seated) => {
+      const lookAgain = vi.fn();
+      render(<PeoplePanel tasting={line()} act={act_} lookAgain={lookAgain} />);
+      await leaveWith(text);
+      expect(auth.apiFetch).not.toHaveBeenCalled();
+      expect(within(question()).getByText(names)).toBeTruthy();
+      // The list on the screen is as old as the last look.
+      expect(lookAgain).toHaveBeenCalledTimes(1);
+      await act(async () => { fireEvent.click(within(question()).getByRole('button', { name: 'Give a seat' })); });
+      expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats, shown: { seated } }]]);
+      expect(question()).toBeNull();
+    });
+
+    test('a no puts the number there was back, and sends nothing', async () => {
+      render(<PeoplePanel tasting={line()} act={act_} />);
+      await leaveWith('');
+      await act(async () => { fireEvent.click(within(question()).getByRole('button', { name: 'common.cancel' })); });
+      expect(question()).toBeNull();
+      expect(seatsField().value).toBe('3');
+      await act(async () => { fireEvent.blur(seatsField()); });
+      expect(auth.apiFetch).not.toHaveBeenCalled();
+    });
+
+    test('fewer seats, or no more than there are people at the table, give nobody one and are not asked about', async () => {
+      const { rerender } = render(<PeoplePanel tasting={line()} act={act_} />);
+      await leaveWith('2');
+      rerender(<PeoplePanel tasting={line({ seats: 1 })} act={act_} />);
+      await leaveWith('3');
+      expect(question()).toBeNull();
+      expect(sent().map(([, , body]) => body)).toEqual([{ seats: 2, shown: { seated: [] } }, { seats: 3, shown: { seated: [] } }]);
+    });
+
+    test('a question about people who have a seat by now, or are gone, closes by itself and saves nothing', async () => {
+      const { rerender } = render(<PeoplePanel tasting={line()} act={act_} />);
+      await leaveWith('4');
+      expect(question()).toBeTruthy();
+      await act(async () => { rerender(<PeoplePanel tasting={line({ seats: 5, tasters: line().tasters.map((one) => ({ ...one, state: 'joined' })), counts: { ...line().counts, tasters: 5 } })} act={act_} />); });
+      expect(question()).toBeNull();
+      expect(seatsField().value).toBe('5');
+      expect(auth.apiFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  test('a field somebody only stood in saves nothing over what was set on another screen meanwhile', async () => {
+    const { rerender } = render(<PeoplePanel tasting={host()} act={act_} />);
+    fireEvent.focus(seatsField());
+    // Twelve seats from the phone, taken, and people wait for one: this field still shows the empty text it was entered with.
+    rerender(<PeoplePanel tasting={line()} act={act_} />);
+    expect(seatsField().value).toBe('');
+    await act(async () => { fireEvent.blur(seatsField()); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(auth.apiFetch).not.toHaveBeenCalled();
+    expect(seatsField().value).toBe('3');
+  });
+
   test('sees the line in its order, apart from the people with a seat, and nobody in it is offered as the helper', () => {
     render(<PeoplePanel tasting={line({ status: 'planned', mode: 'double_blind', keyHolder: 'helper' })} act={act_} />);
     const waiting = screen.getByRole('heading', { name: 'Waiting list' }).parentElement;
@@ -122,6 +185,60 @@ describe('the host', () => {
     render(<PeoplePanel tasting={plannedHostView({ status: 'closed', can: { edit: false } })} act={act_} />);
     expect(screen.queryByLabelText('Seats, you included')).toBeNull();
     expect(screen.queryByText('Waiting list')).toBeNull();
+  });
+});
+
+describe('the host, on the page of the tasting', () => {
+  const tick = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const seatsField = () => screen.getByLabelText('Seats, you included');
+  const GUS = person('t-gus', 'Gus', { state: 'waiting', place: 1, guest: true });
+  const LEA = person('t-lea', 'Lea', { state: 'waiting', place: 2 });
+  const full = (...waiting) => plannedHostView({ seats: 3, tasters: [...plannedHostView().tasters, ...waiting], can: { ...plannedHostView().can, seat: true } });
+  const open = async (session) => {
+    render(
+      <MemoryRouter>
+        <TastingRoom session={session} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await tick(0);
+  };
+  const leaveWith = async (text) => {
+    fireEvent.focus(seatsField());
+    fireEvent.change(seatsField(), { target: { value: text } });
+    await act(async () => { fireEvent.blur(seatsField()); });
+  };
+  beforeEach(() => vi.useFakeTimers());
+
+  test('the question asks for the tasting again as it opens, names whoever has come into the line since, and sends exactly them', async () => {
+    let view = full(GUS);
+    const session = { by: 'u1', guest: false, load: vi.fn(async () => answer({ tasting: view })) };
+    await open(session);
+    view = { ...full(GUS, LEA), version: 6 };
+    await leaveWith('');
+    await tick(0);
+    expect(session.load.mock.calls.at(-1)[1].version).toBeUndefined();
+    expect(within(screen.getByRole('dialog')).getByText('Gus, Lea')).toBeTruthy();
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Give a seat' })); });
+    expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats: null, shown: { seated: ['t-gus', 't-lea'] } }]]);
+  });
+
+  test('a number kept without a connection says, when it gets through, whom the host knew of then; where the line has moved it is dropped and said', async () => {
+    let view = full();
+    const session = { by: 'u1', guest: false, load: vi.fn(async () => answer({ tasting: view })) };
+    auth.apiFetch.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+    await open(session);
+    await leaveWith('5');
+    expect(seatsField().value).toBe('5');
+    // Hours later people wait, and the phone is back.
+    view = { ...full(GUS, LEA), version: 9 };
+    auth.apiFetch.mockReset();
+    auth.apiFetch.mockImplementation(async () => answer({ error: 'The tasting has changed.', code: 'tasting_changed' }, 409));
+    await tick(6500);
+    expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats: 5, shown: { seated: [] } }]]);
+    expect(screen.getByRole('alert').textContent).toMatch(/changed/);
+    expect(seatsField().value).toBe('3');
+    await tick(20000);
+    expect(auth.apiFetch).toHaveBeenCalledTimes(1);
   });
 });
 

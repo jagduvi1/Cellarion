@@ -202,7 +202,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
-        <PeoplePanel tasting={tasting} act={act} />
+        <PeoplePanel tasting={tasting} act={act} lookAgain={lookAgain} />
       </div>
 
       {tasting.can.close && (

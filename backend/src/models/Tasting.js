@@ -167,7 +167,8 @@ const tasterSchema = new mongoose.Schema({
   joinedAt: { type: Date, default: null },
   // When they said yes to a tasting whose seats were taken: the order of the
   // waiting list. It stays when a seat becomes theirs, as the mark of where
-  // they came from (services/tastingSeats).
+  // they came from, until the results are out or the tasting closes
+  // (services/tastingSeats.afterTheLine).
   waitingSince: { type: Date, default: null },
   // "Save your notes to your cellar?" is asked once; this is when it was answered.
   notesAnsweredAt: { type: Date, default: null },
@@ -260,6 +261,11 @@ const tastingSchema = new mongoose.Schema({
     },
   },
   entries: { type: [entrySchema], default: [] },
+  // Something has been entered for a glass: set by every write that adds an
+  // entry (services/tastingEntryOps, tastingRanking), and it stays when the
+  // entry goes again, with the person or by their own hand. From then on a seat
+  // that comes free is the host's to give (services/tastingSeats).
+  scoringBegun: { type: Boolean, default: false },
   // Null until the tasting closes, and after that where no two wines could be compared.
   headToHead: { type: headToHeadSchema, default: null },
   // The letter of the best wine for its money, frozen with the results: a price

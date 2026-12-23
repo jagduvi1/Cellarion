@@ -195,7 +195,7 @@ function tastingExportRow(tasting, userId) {
     myScale: view.me.scale,
     invitedAt: me.invitedAt || null,
     joinedAt: me.joinedAt || null,
-    // When they said yes to a tasting that was full, and where in the line they stand while they wait.
+    // When they said yes to a tasting that was full (kept until the results are out), and where in the line they stand while they wait.
     waitingSince: me.waitingSince || null,
     placeInLine: view.me.place,
     notesSaved: Boolean(me.notesSaved),

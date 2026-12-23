@@ -313,6 +313,34 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       expect((await guestApi('PUT', `/${id}/entries/A`, guestKey, { score: 80 })).status).toBe(200);
     });
 
+    test.each([
+      ['they leave', {}, async (id) => api('DELETE', `/${id}/me`, ANNA)],
+      ['the host takes them out', {}, async (id) => api('DELETE', `/${id}/tasters/${await idOf(id, 'Anna')}`, HOST)],
+      ['their account is erased', {}, () => erase(ANNA)],
+      ['they leave, and the wines were ranked', { method: 'rank' }, async (id) => api('DELETE', `/${id}/me`, ANNA)],
+      ['they had cleared their score again', {}, async (id) => {
+        await api('PUT', `/${id}/entries/A`, ANNA, { score: null });
+        await api('DELETE', `/${id}/me`, ANNA);
+      }],
+    ])('the line does not start to move by itself again when the only one who had entered anything is gone: %s', async (_, settings, goes) => {
+      const { runTastingRetention } = require('./tastingRetentionJob');
+      const { id } = await fullTable(settings);
+      await api('POST', `/${id}/start`, HOST);
+      const entered = settings.method
+        ? await api('PUT', `/${id}/ranking`, ANNA, { flight: 1, order: ['B', 'A', 'C'] })
+        : await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
+      expect(entered.status).toBe(200);
+      await goes(id);
+      // The host means to give that chair to whoever is in the room; Ben is at home.
+      expect((await stored(id)).entries).toEqual([]);
+      expect(await runTastingRetention()).toMatchObject({ seated: 0 });
+      expect(await seatedNames(id)).toEqual(['Hanna Host']);
+      expect(await lineOf(id)).toEqual(['Ben', 'Carla', 'Carl']);
+      expect((await told()).filter(([, type]) => type === 'tasting_seat')).toEqual([]);
+      expect((await giveSeat(id, await idOf(id, 'Carl'))).status).toBe(200);
+      expect(await seatedNames(id)).toEqual(['Hanna Host', 'Carl']);
+    });
+
     test('only the host gives a seat, once, and only to somebody who waits', async () => {
       const { id } = await fullTable();
       await invite(id, (await newMembers(1, 'asked'))[0]);
@@ -355,8 +383,11 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       expect(waylaid.used).toBe(true);
       expect(await seatedNames(id)).toEqual(['Hanna Host', 'Carla']);
       expect(await lineOf(id)).toEqual(['Carl']);
-      // The seat Ben held for a moment is no news of his to the host.
-      expect((await told()).filter(([, type]) => type === 'tasting_dropout').map(([, , text]) => text)).toEqual(['Anna left "Friday flight".']);
+      // The seat Ben held for a moment is news to the host for one reason: a guest has it now.
+      expect((await told()).filter(([, type]) => type === 'tasting_dropout').map(([, , text]) => text)).toEqual([
+        'Anna left "Friday flight".',
+        'Ben left "Friday flight". The seat went to a guest, who gets no notification: let them know.',
+      ]);
     });
 
     test('a seat held for less than ten minutes is given up without a word to the host', async () => {
@@ -365,6 +396,18 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       await api('DELETE', `/${id}/me`, ANNA);
       expect(await stateOf(id, BEN)).toBe('joined');
       expect((await told()).map(([, type]) => type)).toEqual(['tasting_seat']);
+    });
+
+    test('a seat given straight back is told to the host where a guest has it now, since nobody else tells that guest', async () => {
+      const { id } = await fullTable();
+      await api('DELETE', `/${id}/me`, ANNA);
+      expect((await told()).map(([, type, text]) => [type, text])).toEqual(expect.arrayContaining([['tasting_dropout', 'Anna left "Friday flight".']]));
+      // Ben reads that the seat is his and cannot come: what the notification asks of him then.
+      await api('DELETE', `/${id}/me`, BEN);
+      expect(await seatedNames(id)).toEqual(['Hanna Host', 'Carla']);
+      expect(await told()).toEqual([
+        [String(HOST), 'tasting_dropout', 'Ben left "Friday flight". The seat went to a guest, who gets no notification: let them know.', String(BEN)],
+      ]);
     });
 
     test('one that goes to a guest: the host is told that nobody else tells them, and who it was, for the host alone', async () => {
@@ -461,6 +504,114 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       await api('PUT', `/${id}/entries/A`, HOST, { score: 90 });
       await setSeats(id, 3);
       expect(await seatedNames(id)).toEqual(['Hanna Host', 'Anna', 'Ben']);
+    });
+
+    test('lowered it gives nobody a seat either, not even one that has stood free since the scoring began', async () => {
+      const id = await newTasting({ mode: 'open', seats: 4 });
+      const code = await openLink(id);
+      const [dina, emil] = await newMembers(2, 'seated');
+      for (const user of [dina, emil, ANNA, BEN, CARL]) await join(code, user);
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, HOST, { score: 90 });
+      for (const user of [dina, emil]) await api('DELETE', `/${id}/me`, user);
+      await told();
+
+      // Two of four chairs are empty, and one of them is put away.
+      const lowered = await setSeats(id, 3);
+      expect(lowered.body).toMatchObject({ changed: ['seats'], tasting: { seats: 3, counts: { tasters: 2, waiting: 2 } } });
+      expect(lowered.body).not.toHaveProperty('seated');
+      expect(await lineOf(id)).toEqual(['Ben', 'Carl']);
+      expect(await told()).toEqual([]);
+      // More of them is the host's yes to the line, for as many as there are chairs.
+      expect((await setSeats(id, 4)).body).toMatchObject({ seated: 2, tasting: { counts: { tasters: 4, waiting: 0 } } });
+    });
+
+    describe('sent with whom the host was told it gives a seat', () => {
+      const setShown = (id, seats, seated) => api('PATCH', `/${id}`, HOST, { seats, shown: { seated } });
+      const changed = { status: 409, body: { code: 'tasting_changed' } };
+      const nothingMoved = async (id, before) => {
+        const after = await stored(id);
+        expect([after.version, after.seats, after.tasters]).toEqual([before.version, before.seats, before.tasters]);
+        expect(auditRows('tasting.update')).toEqual([]);
+        expect(await told()).toEqual([]);
+      };
+
+      test('it seats them, and nobody a screen that was behind did not show', async () => {
+        const { id } = await fullTable();
+        const [ben, carla, carl] = [await idOf(id, 'Ben'), await idOf(id, 'Carla'), await idOf(id, 'Carl')];
+        const before = await stored(id);
+        // The screen still showed nobody in line; or one of the two; or two of the three.
+        expect(await setShown(id, null, [])).toMatchObject(changed);
+        expect(await setShown(id, 4, [ben])).toMatchObject(changed);
+        expect(await setShown(id, null, [ben, carl])).toMatchObject(changed);
+        await nothingMoved(id, before);
+
+        // Fewer seats give nobody one, so there is nothing to have been shown.
+        expect((await setShown(id, 1, [])).status).toBe(200);
+        expect((await setShown(id, 3, [ben])).body).toMatchObject({ seated: 1 });
+        expect(await seatedNames(id)).toEqual(['Hanna Host', 'Anna', 'Ben']);
+        // The answer was lost and the same is sent once more: it is so already.
+        expect((await setShown(id, 3, [ben])).body).toMatchObject({ changed: [], tasting: { counts: { tasters: 3, waiting: 2 } } });
+        // Somebody who has left the line since is nobody too many.
+        await api('DELETE', `/${id}/me`, CARL);
+        expect((await setShown(id, null, [carla, carl])).body).toMatchObject({ seated: 1, tasting: { counts: { tasters: 4, waiting: 0 } } });
+      });
+
+      test('whoever moves up to a place the host was not told of gets no seat by it', async () => {
+        const { id } = await fullTable();
+        const ben = await idOf(id, 'Ben');
+        await api('DELETE', `/${id}/me`, BEN);
+        const before = await stored(id);
+        await told();
+        expect(await setShown(id, 3, [ben])).toMatchObject(changed);
+        await nothingMoved(id, before);
+      });
+
+      test('somebody who joins the line in the moment it is saved is not seated by a yes that never named them', async () => {
+        const id = await newTasting({ mode: 'open', seats: 1 });
+        const code = await openLink(id);
+        audit.logAudit.mockClear();
+        const waylaid = beforeNextWrite('findOneAndUpdate', () => join(code, BEN));
+        expect(await setShown(id, null, [])).toMatchObject(changed);
+        expect(waylaid.used).toBe(true);
+        expect([await stateOf(id, BEN), (await stored(id)).seats]).toEqual(['waiting', 1]);
+        expect(auditRows('tasting.update')).toEqual([]);
+      });
+
+      test('and what is no list of people is refused', async () => {
+        const { id } = await fullTable();
+        for (const shown of [[], 3, {}, { seated: 'Ben' }, { seated: ['Ben'] }]) {
+          expect(await api('PATCH', `/${id}`, HOST, { seats: 3, shown })).toMatchObject({ status: 400, body: { error: expect.stringMatching(/^shown must/) } });
+        }
+        expect((await stored(id)).seats).toBe(2);
+      });
+    });
+
+    test('two numbers set in the same moment: the later one is measured against the first, and the same one twice seats once', async () => {
+      const { id } = await fullTable();
+      // Three were set while this one was on its way: one more than there are now, not two.
+      const first = beforeNextWrite('findOneAndUpdate', () => setSeats(id, 1));
+      expect((await setSeats(id, 3)).body).toMatchObject({ changed: ['seats'], seated: 1 });
+      expect(first.used).toBe(true);
+      expect(await seatedNames(id)).toEqual(['Hanna Host', 'Anna', 'Ben']);
+
+      let other;
+      const second = beforeNextWrite('findOneAndUpdate', async () => { other = await setSeats(id, 4); });
+      const mine = await setSeats(id, 4);
+      expect(second.used).toBe(true);
+      expect([other.body.changed, other.body.seated, mine.body.changed, mine.body.seated]).toEqual([['seats'], 1, [], undefined]);
+      expect(await lineOf(id)).toEqual(['Carl']);
+    });
+
+    test('a tasting deleted while its line is being seated fails nothing, and nobody is told of a seat in it', async () => {
+      const { id } = await fullTable();
+      let writes = 0;
+      // The number, Ben's seat, and before Carla's: gone.
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('DELETE', `/${id}`, HOST), () => { writes += 1; return writes === 3; });
+      expect((await setSeats(id, 4)).status).toBe(200);
+      expect(waylaid.used).toBe(true);
+      expect(await stored(id)).toBeNull();
+      expect(await told()).toEqual([]);
     });
 
     test('people the host adds on paper sit down at once, also past it, and hold their seats', async () => {
@@ -599,6 +750,80 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       expect(await sayYes(id, silent)).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
     });
 
+    test.each([
+      ['the results are out', (id) => api('POST', `/${id}/reveal`, HOST, { all: true })],
+      ['the tasting is closed', (id) => api('POST', `/${id}/close`, HOST)],
+    ])('since when somebody had waited for their seat goes with the line: %s', async (_, ends) => {
+      const { tastingExportRow } = require('./tastingErasure');
+      const { id } = await fullTable();
+      await setSeats(id, 4);
+      await api('POST', `/${id}/start`, HOST);
+      const exportOf = async (user) => tastingExportRow(await stored(id), String(user));
+      expect((await exportOf(BEN)).waitingSince).toBeInstanceOf(Date);
+      expect((await ends(id)).status).toBe(200);
+      const { tasters } = await stored(id);
+      expect(tasters.map((t) => [t.state, t.waitingSince])).toEqual(Array(4).fill(['joined', null]));
+      // The rest of each row is as it was.
+      expect(tasters.map((t) => (t.user ? String(t.user) : t.guestName))).toEqual([String(HOST), String(ANNA), String(BEN), 'Carla']);
+      expect(tasters.every((t) => t.joinedAt instanceof Date)).toBe(true);
+      expect((await exportOf(BEN)).waitingSince).toBeNull();
+    });
+
+    describe('a yes that lands in the line in the moment that ends', () => {
+      /** What gets in between the place in the line and the look for a seat: the first read of the tasting by its id that `nth` counts to. */
+      const beforeTheLook = (nth, between) => {
+        let reads = 0;
+        return beforeNextWrite('findById', between, () => { reads += 1; return reads === nth; });
+      };
+      const out = (id) => () => api('POST', `/${id}/reveal`, HOST, { all: true });
+      const running = async () => {
+        const table = await fullTable();
+        await api('POST', `/${table.id}/start`, HOST);
+        audit.logAudit.mockClear();
+        return table;
+      };
+
+      test('a guest is told that the link lets nobody in any more, and gets no key to nothing', async () => {
+        const { id, code } = await running();
+        const waylaid = beforeTheLook(1, out(id));
+        const res = await guestApi('POST', '/join', null, { code, name: 'Dorotea' });
+        expect(waylaid.used).toBe(true);
+        expect(res).toMatchObject({ status: 404, body: { code: 'tasting_join_closed' } });
+        expect(res.body).not.toHaveProperty('guestKey');
+        expect(auditRows('tasting.guest.join')).toEqual([expect.objectContaining({ waiting: true })]);
+        expect(JSON.stringify(await stored(id))).not.toContain('Dorotea');
+      });
+
+      test('a member by the link is told the same, and nobody is logged as seated who never was', async () => {
+        const { id, code } = await running();
+        const [late] = await newMembers(1, 'late');
+        beforeTheLook(1, out(id));
+        expect(await join(code, late)).toMatchObject({ status: 404, body: { code: 'tasting_join_closed' } });
+        expect(auditRows('tasting.join')).toEqual([expect.objectContaining({ waiting: true })]);
+      });
+
+      test('an invited member is told that the tasting has moved on', async () => {
+        const { id } = await running();
+        const [late] = await newMembers(1, 'late');
+        await invite(id, late);
+        // The first read is their own of the invitation.
+        const waylaid = beforeTheLook(2, out(id));
+        expect(await sayYes(id, late)).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+        expect(waylaid.used).toBe(true);
+        expect(auditRows('tasting.accept')).toEqual([expect.objectContaining({ waiting: true })]);
+      });
+
+      test('somebody the host takes off the line at once is not let in anew by the same yes', async () => {
+        const { id, code } = await running();
+        beforeTheLook(1, async () => {
+          const row = (await stored(id)).tasters.find((t) => t.guestName === 'Dorotea');
+          await api('DELETE', `/${id}/tasters/${row._id}`, HOST);
+        });
+        expect(await guestApi('POST', '/join', null, { code, name: 'Dorotea' })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+        expect(await lineOf(id)).toEqual(['Ben', 'Carla', 'Carl']);
+      });
+    });
+
     test('a yes that crosses the closing is told that the tasting is not there for them any more, and leaves nothing behind', async () => {
       const { id, code } = await fullTable();
       const [late] = await newMembers(1, 'late');
@@ -653,6 +878,33 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       expect(await runTastingRetention()).toMatchObject({ seated: 0 });
     });
 
+    describe('and the first in line is a guest, the host is told to tell them, and nobody is named', () => {
+      const GUEST_NEWS = [String(HOST), 'tasting_dropout', 'Someone left "Friday flight". The seat went to a guest, who gets no notification: let them know.', null];
+      /** Carla is first in line, and Anna's row went with nothing after it. */
+      const cutShort = async () => {
+        const table = await fullTable();
+        await api('DELETE', `/${table.id}/me`, BEN);
+        await Tasting.updateOne({ _id: table.id }, { $pull: { tasters: { user: ANNA } } });
+        await told();
+        return table;
+      };
+
+      test('by the daily pass', async () => {
+        const { runTastingRetention } = require('./tastingRetentionJob');
+        const { id } = await cutShort();
+        expect(await runTastingRetention()).toMatchObject({ seated: 1 });
+        expect(await seatedNames(id)).toEqual(['Hanna Host', 'Carla']);
+        expect(await told()).toEqual([GUEST_NEWS]);
+      });
+
+      test('and by the next yes, where that comes first', async () => {
+        const { id, code } = await cutShort();
+        expect((await join(code, BEN)).body).toMatchObject({ waiting: true, tasting: { me: { place: 2 } } });
+        expect(await seatedNames(id)).toEqual(['Hanna Host', 'Carla']);
+        expect(await told()).toEqual([GUEST_NEWS]);
+      });
+    });
+
     test('and where the limit was cleared, everyone who waited for it, also after the first score', async () => {
       const { runTastingRetention } = require('./tastingRetentionJob');
       const { id } = await fullTable();
@@ -661,6 +913,8 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       await Tasting.updateOne({ _id: id }, { $set: { seats: null } });
       expect(await runTastingRetention()).toMatchObject({ seated: 3 });
       expect(await rowsOf(id, 'waiting')).toEqual([]);
+      // Nobody left: the host is not told that somebody did.
+      expect((await told()).filter(([, type]) => type === 'tasting_dropout')).toEqual([]);
     });
 
     test('a waiting list that cannot be seated fails neither the leave that freed the seat nor the deletion of old guests', async () => {

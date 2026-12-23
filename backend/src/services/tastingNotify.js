@@ -5,7 +5,8 @@
  * tasting closes with wines still hidden), a seat for somebody who waited
  * (services/tastingSeats) and, to the host, a seat that was given up
  * (services/tastingPeopleOps.leaveTasting, services/tastingErasure). Guests
- * have no account and get none; their screen shows it by itself.
+ * have no account and get none; their screen shows it by itself, and where a
+ * seat became theirs without the host's doing the host is told to tell them.
  *
  * The actor is the member the text names, so erasing their account takes the
  * rows with it; where nobody is named there is none. Sending never fails the
@@ -24,10 +25,11 @@ const { SEAT_NOTICE_AFTER_MS } = require('../config/tastings');
 const linkTo = (tasting) => `/tastings/${tasting._id}`;
 const PUSH_CATEGORY = 'communityMention';
 
-// `actor` is the member the text is about, the host unless told otherwise; null for somebody it does not name.
-async function send(tasting, userIds, type, text, { actor = tasting.host } = {}) {
+// `about` is the member the text is about, the host unless told otherwise; null for somebody it does not name.
+async function send(tasting, userIds, type, text, { about } = {}) {
   if (!userIds.length) return;
   try {
+    const actor = about === undefined ? tasting.host : about;
     const names = await displayNames([actor]);
     const tOf = await tForUsers(userIds);
     await createNotifications(userIds.map((userId) => {
@@ -36,7 +38,7 @@ async function send(tasting, userIds, type, text, { actor = tasting.host } = {})
       return { userId, type, ...text(t, who), link: linkTo(tasting), category: PUSH_CATEGORY, actor };
     }));
   } catch (err) {
-    logger.warn({ err, tasting: String(tasting._id), type }, 'tasting notification failed');
+    logger.warn({ err, tasting: String(tasting?._id), type }, 'tasting notification failed');
   }
 }
 
@@ -72,25 +74,46 @@ function notifySeated(tasting, rows, { quietFor } = {}) {
   }));
 }
 
+// Nobody but the host tells a guest that a seat is theirs.
+const anyGuest = (rows) => rows.some((row) => !row.user);
+
+// The one text behind the two below, to the host; nothing where it is no `news`, nor once the results are out.
+function tellHostOfDropout(tasting, news, wentToGuest, about) {
+  const toHost = news && (tasting.status === 'planned' || tasting.status === 'running');
+  return send(tasting, toHost ? [String(tasting.host)] : [], 'tasting_dropout', (t, who) => ({
+    title: t('notifications.tastings.dropout.title'),
+    message: wentToGuest
+      ? t('notifications.tastings.dropout.messageGuest', { who, tasting: tasting.name })
+      : t('notifications.tastings.dropout.message', { who, tasting: tasting.name }),
+  }), { about });
+}
+
 /**
  * Tell the host that somebody gave up their seat before the results were out:
  * `leaver` is the taster row that went, `seated` the rows that got a seat for
  * it. A guest was promised that their name is deleted at once, and a
  * notification stays for weeks, so a guest is not named; nor is a member whose
  * account is being erased (`erased`). A seat held for less than
- * SEAT_NOTICE_AFTER_MS is not announced.
+ * SEAT_NOTICE_AFTER_MS is not announced, unless a guest has it now: whoever
+ * gets a seat from the line and cannot come gives it back at once, and the guest
+ * after them would hear of it from nobody.
  */
 function notifyDropout(tasting, leaver, seated, { erased = false } = {}) {
   const heldFor = leaver.joinedAt ? Date.now() - new Date(leaver.joinedAt).getTime() : Infinity;
-  const toHost = (tasting.status === 'planned' || tasting.status === 'running') && heldFor >= SEAT_NOTICE_AFTER_MS;
-  // Nobody else tells a guest that the seat is theirs.
-  const wentToGuest = seated.some((row) => !row.user);
-  return send(tasting, toHost ? [String(tasting.host)] : [], 'tasting_dropout', (t, who) => ({
-    title: t('notifications.tastings.dropout.title'),
-    message: wentToGuest
-      ? t('notifications.tastings.dropout.messageGuest', { who, tasting: tasting.name })
-      : t('notifications.tastings.dropout.message', { who, tasting: tasting.name }),
-  }), { actor: erased ? null : leaver.user || null });
+  const wentToGuest = anyGuest(seated);
+  return tellHostOfDropout(tasting, heldFor >= SEAT_NOTICE_AFTER_MS || wentToGuest, wentToGuest, erased ? null : leaver.user || null);
 }
 
-module.exports = { notifyInvited, notifyResults, notifySeated, notifyDropout };
+/**
+ * The same for a seat that was found free and passed on by somebody other than
+ * the one who gave it up: the daily pass (services/tastingRetentionJob) or the
+ * next yes (services/tastingSeats.takePlace). Who left is not known there, so
+ * nobody is named, and only a guest among `seated` is news. Where there is no
+ * limit nobody left: the host took it away.
+ */
+function notifyGuestSeated(tasting, seated) {
+  const limited = tasting.seats !== null && tasting.seats !== undefined;
+  return tellHostOfDropout(tasting, limited && anyGuest(seated), true, null);
+}
+
+module.exports = { notifyInvited, notifyResults, notifySeated, notifyDropout, notifyGuestSeated };

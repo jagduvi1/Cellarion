@@ -196,7 +196,7 @@ async function acceptInvitation({ req, via }, tasting, me) {
     return SAID_YES.includes(again.me.state) ? saidYes(again.tasting, again.me) : noPlaceRefusal(again.tasting);
   }
   audit(req, 'tasting.accept', place.tasting, auditDetail(via, { waiting: place.waiting }));
-  return place;
+  return place.gone ? REFUSE.changed() : place;
 }
 
 /**
@@ -433,8 +433,15 @@ async function joinAsMember({ req, via }, code) {
     return noPlaceRefusal(again, { newcomer: !now });
   }
   audit(req, 'tasting.join', place.tasting, auditDetail(via, { by: 'link', waiting: place.waiting }));
-  return place;
+  return place.gone ? takenOut(code) : place;
 }
+
+/**
+ * The answer to a yes by the link that was a place in the line for a moment
+ * (tastingSeats.takePlace `gone`): the results came out, and the link lets
+ * nobody in any more, or the host took them off it.
+ */
+const takenOut = async (code) => ((await findByJoinCode(code)) ? REFUSE.changed() : REFUSE.joinClosed());
 
 /**
  * The Mongo clause for "this link still lets people in": the code as the
@@ -491,6 +498,8 @@ async function joinAsGuest({ req }, code, rawName) {
     const place = await takePlace(tasting, row, { clauses: [admittedBy(tasting), roomForGuests(tasting, 1)], newcomer: true });
     if (place) {
       audit(auditRequestOf(req, { user: null }), 'tasting.guest.join', place.tasting, { via: 'guest', taster: String(row._id), waiting: place.waiting });
+      // Their key opens nothing: they are asked to look again, not let in anew where the host has just taken them out.
+      if (place.gone) return takenOut(code);
       return { ...place, tasterId: row._id, guestKey };
     }
   }

@@ -20,6 +20,7 @@ export const getTasting = (apiFetch, id, { version, signal } = {}) =>
 
 export const createTasting = (apiFetch, data) => apiFetch('/api/tastings', json('POST', data));
 
+/** settings: the fields to change; with `seats`, shown: { seated: [taster ids] }, whom of the waiting list the host was told it gives one. */
 export const updateTasting = (apiFetch, id, settings) => apiFetch(`/api/tastings/${id}`, json('PATCH', settings));
 
 export const deleteTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}`, { method: 'DELETE' });

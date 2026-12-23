@@ -151,9 +151,10 @@ InviteMember.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.
  * seat in a list of their own (TastingSeats). In a double-blind tasting the list is
  * also where the helper is chosen, before the start. The join link is
  * offered while the tasting is planned or running: once every wine is
- * revealed the server lets nobody in by it.
+ * revealed the server lets nobody in by it. `lookAgain` asks for the tasting as
+ * it is now, before a question about something that is not taken back.
  */
-export default function PeoplePanel({ tasting, act }) {
+export default function PeoplePanel({ tasting, act, lookAgain }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [removing, setRemoving] = useState(null);
@@ -162,7 +163,7 @@ export default function PeoplePanel({ tasting, act }) {
 
   return (
     <div className="tasting-people">
-      {tasting.can.edit && <SeatsSetting tasting={tasting} act={act} />}
+      {tasting.can.edit && <SeatsSetting tasting={tasting} act={act} lookAgain={lookAgain} />}
       {tasting.can.invite && (tasting.status === 'planned' || tasting.status === 'running') && <JoinLink tasting={tasting} act={act} />}
       {tasting.can.invite && <InviteMember tasting={tasting} act={act} />}
 
@@ -218,4 +219,5 @@ export default function PeoplePanel({ tasting, act }) {
 PeoplePanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  lookAgain: PropTypes.func,
 };

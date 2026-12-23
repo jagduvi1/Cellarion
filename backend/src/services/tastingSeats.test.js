@@ -8,7 +8,7 @@ jest.mock('../models/Tasting', () => ({}));
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./tastingNotify', () => ({ notifySeated: jest.fn() }));
 
-const { peopleIn, seatedIn, waitingIn, placeOf, seatFreeIn, seatOpenIn, offerIn, noPlaceRefusal } = require('./tastingSeats');
+const { peopleIn, seatedIn, waitingIn, placeOf, seatFreeIn, seatOpenIn, offerIn, seatedBy, noPlaceRefusal } = require('./tastingSeats');
 const { LIMITS } = require('../config/tastings');
 
 const at = (minute) => new Date(Date.UTC(2027, 0, 15, 18, minute));
@@ -44,6 +44,20 @@ test('a free seat is for the first in line, and open to a newcomer only where no
   expect(seatOpenIn(tasting(2, line.slice(0, 1)))).toBe(true);
   // No limit, set to null or never set: a seat for everyone.
   expect([seatOpenIn(tasting(null, line)), seatOpenIn(tasting(undefined, line))]).toEqual([true, true]);
+});
+
+test('another number of seats gives one to the first in line, as many as it leaves free, and only where it is more than there were', () => {
+  const [ben, carla, carl] = [1, 2, 3].map((minute) => row('waiting', { waitingSince: at(minute) }));
+  const table = (seats, ...seated) => tasting(seats, [carl, row('joined', { role: 'host' }), ...seated, carla, ben]);
+  const full = table(2, row('joined'));
+  expect(seatedBy(full, 3)).toEqual([ben]);
+  expect(seatedBy(full, 4)).toEqual([ben, carla]);
+  expect(seatedBy(full, null)).toEqual([ben, carla, carl]);
+  for (const seats of [2, 1]) expect(seatedBy(full, seats)).toEqual([]);
+  // A seat that is free while people wait is the host's to give: fewer seats give it to nobody.
+  expect([seatedBy(table(4, row('joined')), 3), seatedBy(table(4, row('joined')), 5)]).toEqual([[], [ben, carla, carl]]);
+  // More seats, and still no more than there are people at the table.
+  expect(seatedBy(table(1, row('joined'), row('joined')), 3)).toEqual([]);
 });
 
 describe('what a yes gets', () => {

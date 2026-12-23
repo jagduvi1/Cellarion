@@ -41,7 +41,7 @@ const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
-const { fillSeats, waitingIn } = require('./tastingSeats');
+const { fillSeats, waitingIn, moreSeats, seatedBy, lineAsRead, lineMoved, afterTheLine } = require('./tastingSeats');
 const {
   REFUSE, invalid, loadForHost, rowById, sameValue, changesIn, auditDetail, wineByLetter, mintPickKey,
 } = require('./tastingShared');
@@ -427,6 +427,19 @@ const withGuessFields = (fields) => (fields.length
 const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
 
 /**
+ * Whom the person changing the number of seats was told it gives one: the ids of
+ * the rows on the waiting list, none where nobody waited on their screen.
+ * → { shown: [ids] }, with null where nothing was sent | { error }
+ */
+function readShownSeated(raw) {
+  if (raw === undefined || raw === null) return { shown: null };
+  if (!Array.isArray(raw.seated) || !raw.seated.every(isValidId)) {
+    return invalid('shown must hold seated, the ids of the people on the waiting list whom the person was told this gives a seat');
+  }
+  return { shown: raw.seated.map((rowId) => rowId.toLowerCase()) };
+}
+
+/**
  * Change a tasting's settings. The name, date, place, theme, reveal step and
  * number of seats, and whether the results show the wines' prices, can change
  * until it is closed; the mode, the key holder, who brings the bottles, whether the wines
@@ -446,9 +459,13 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * A setting that leaves nothing for a helper to do makes them a taster like
  * the others again.
  *
- * Fewer seats than there are people at the table take nobody's away; more of
- * them, or no limit any more, seat the waiting list in its order, also once
- * the scoring has begun (services/tastingSeats.fillSeats).
+ * Fewer seats than there are people at the table take nobody's away, and give
+ * nobody one; more of them, or no limit any more, seat the waiting list in its
+ * order, also once the scoring has begun (services/tastingSeats.fillSeats).
+ * Nobody is put back in the line, so `shown` is whom the person was told it
+ * seats ({ seated: [taster ids] }): where it would seat anybody else, since
+ * their screen was behind or what they said has only now got through, it is
+ * refused and nothing is changed.
  *
  * A tasting that shows its prices and has no currency gets the host's own
  * (fitCurrency). The first currency a tasting gets is also that of the prices
@@ -457,7 +474,9 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * from before, the ones that came along with those sent among them; `seated` is
  * how many people have a seat for it now, where anybody does.
  */
-async function updateTasting({ req, via }, id, body = {}) {
+async function updateTasting({ req, via }, id, body = {}, { shown } = {}) {
+  const seen = readShownSeated(shown);
+  if (seen.error) return seen;
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
@@ -518,6 +537,14 @@ async function updateTasting({ req, via }, id, body = {}) {
   const firstCurrency = settings.currency && !tasting.currency;
   if (firstCurrency) guard.currency = null;
   const helperDone = settings.keyHolder !== undefined && !needsHelper(settings.keyHolder);
+  if (settings.seats !== undefined) {
+    // More or fewer than there were when it was read.
+    guard.seats = tasting.seats ?? null;
+    if (seen.shown) {
+      if (seatedBy(tasting, settings.seats).some((row) => !seen.shown.includes(String(row._id)))) return REFUSE.changed();
+      guard.$and = [lineAsRead(tasting)];
+    }
+  }
 
   const updated = await Tasting.findOneAndUpdate(
     guard,
@@ -540,10 +567,18 @@ async function updateTasting({ req, via }, id, body = {}) {
       ],
     },
   ).lean();
-  if (!updated) return REFUSE.changed();
+  if (!updated) {
+    if (settings.seats === undefined) return REFUSE.changed();
+    // The seats or the line moved in the same moment: once more, from what
+    // there is now. Each time somebody came, went or was seated, so this ends.
+    const again = await loadForHost(req.user.id, id);
+    if (again.error) return again;
+    return lineMoved(tasting, again.tasting) ? updateTasting({ req, via }, id, body, { shown }) : REFUSE.changed();
+  }
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
   const changed = Object.keys(settings).filter((key) => !sameValue(tasting[key], updated[key]));
-  const filled = changed.includes('seats') ? await fillSeats(updated._id, { by: 'host', req, via }) : null;
+  // A seat that is free although people wait is the host's to give: fewer seats are no yes to that.
+  const filled = settings.seats !== undefined && moreSeats(settings.seats, tasting.seats) ? await fillSeats(updated._id, { by: 'host', req, via }) : null;
   return { tasting: filled?.tasting || updated, changed, ...(filled?.seated.length ? { seated: filled.seated.length } : {}) };
 }
 
@@ -658,7 +693,7 @@ async function addWines({ req, via }, id, inputs, { shown } = {}) {
 async function revealWhenNothingIsHidden(tastingId, now) {
   const done = await Tasting.findOneAndUpdate(
     { _id: tastingId, status: 'running', 'wines.0': { $exists: true }, wines: { $not: { $elemMatch: { revealedAt: null } } } },
-    { $set: { status: 'revealed', revealedAt: now }, $pull: { tasters: { state: 'waiting' } }, $inc: { version: 1 } },
+    [{ $set: { status: 'revealed', revealedAt: now, tasters: afterTheLine({ $ne: ['$$row.state', 'waiting'] }), version: { $add: ['$version', 1] } } }],
     { new: true },
   ).lean();
   if (done) notifyResults(done);
@@ -1008,12 +1043,18 @@ async function closeNow(tastingId, onlyIf = {}) {
   // so the figures frozen next are final.
   const closed = await Tasting.findOneAndUpdate(
     { _id: tastingId, $and: [{ status: { $ne: 'closed' } }, onlyIf] },
-    {
-      $set: { status: 'closed', closedAt: now, joinOpen: false, 'wines.$[w].revealedAt': now },
-      $pull: { tasters: { state: { $ne: 'joined' } } },
-      $inc: { version: 1 },
-    },
-    { new: true, arrayFilters: [{ 'w.revealedAt': null }] },
+    // A pipeline, because it rewrites the rows it keeps: that somebody once waited for their seat goes with the line.
+    [{
+      $set: {
+        status: 'closed',
+        closedAt: now,
+        joinOpen: false,
+        wines: { $map: { input: '$wines', as: 'wine', in: { $mergeObjects: ['$$wine', { revealedAt: { $ifNull: ['$$wine.revealedAt', now] } }] } } },
+        tasters: afterTheLine({ $eq: ['$$row.state', 'joined'] }),
+        version: { $add: ['$version', 1] },
+      },
+    }],
+    { new: true },
   ).lean();
   if (!closed) return { closed: null, unseated: 0 };
   let record = closed;

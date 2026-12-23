@@ -236,7 +236,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     { ...guard, ...asRead },
     {
       ...write,
-      ...(rememberScale ? { $set: { ...write.$set, 'tasters.$[me].scale': scale } } : {}),
+      $set: { ...write.$set, scoringBegun: true, ...(rememberScale ? { 'tasters.$[me].scale': scale } : {}) },
       ...(bump ? { $inc: { version: 1 } } : {}),
     },
     {
