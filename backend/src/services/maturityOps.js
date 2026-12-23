@@ -60,6 +60,8 @@ function windowRange(profile) {
  *   { rule: 'retained', field, value }    a stored value this patch keeps is
  *                                         outside it (code 'conflict')
  *   { rule: 'order', field, after }       `field` lies before `after`
+ *   { rule: 'peak', field }               `complete` was asked for and the
+ *                                         window has no such peak year
  * each with ok: false, a code ('invalid_input' or 'conflict') and `relative`,
  * which says whether the range was NV offsets or years. Callers:
  * PUT /api/somm/maturity/:id, and mergeWindow below for set_vintage_maturity.
@@ -68,8 +70,13 @@ function windowRange(profile) {
  * flag — absolute years stored under vintage NV — from being half-rewritten:
  * the save flips relative, which would silently reread a carried-forward 2024
  * as "2024 years after purchase". Such a row has to be rewritten whole.
+ *
+ * `complete` is asked for by the writers that mark the row reviewed. A window
+ * without a whole peak must not get that far: with no years at all the row
+ * leaves the queue and its owners see nothing, and with an early phase alone
+ * the app shows the wine as too young for good.
  */
-function checkWindow(profile, incoming) {
+function checkWindow(profile, incoming, { complete = false } = {}) {
   const { relative, min, max } = windowRange(profile);
   const refuse = (code, rule, about) => ({ ok: false, code, rule, relative, ...about });
   const next = {};
@@ -96,15 +103,20 @@ function checkWindow(profile, incoming) {
   if (next.peakFrom != null && next.lateFrom != null && next.lateFrom < next.peakFrom) {
     return refuse('invalid_input', 'order', { field: 'lateFrom', after: 'peakFrom' });
   }
+  if (complete) {
+    const missing = ['peakFrom', 'peakUntil'].find((f) => next[f] == null);
+    if (missing) return refuse('invalid_input', 'peak', { field: missing });
+  }
   return { ok: true, next };
 }
 
 /**
  * checkWindow as set_vintage_maturity answers it: { ok: true, next } or
- * { ok: false, code, message }, the message in the tool's words.
+ * { ok: false, code, message }, the message in the tool's words. The tool marks
+ * the row reviewed, so the window has to be complete.
  */
 function mergeWindow(profile, incoming) {
-  const checked = checkWindow(profile, incoming);
+  const checked = checkWindow(profile, incoming, { complete: true });
   if (checked.ok) return checked;
   const { code, rule, relative, field, value, after } = checked;
   if (rule === 'range') {
@@ -116,6 +128,14 @@ function mergeWindow(profile, incoming) {
       code,
       message: `${field}=${value} retained from the stored profile is outside the ${relative ? 'NV offset range 0–100' : 'year range 1900–2200'} — ` +
         'this profile still carries values in the other unit. Rewrite all six phases in this call (pass null to clear a phase).',
+    };
+  }
+  if (rule === 'peak') {
+    return {
+      ok: false,
+      code,
+      message: `A window needs its peak: send peak_from and peak_until (${relative ? 'NV offsets' : 'years'}). A row you cannot settle yet is left with ` +
+        'defer_maturity_row; a vintage the wine was never released in is removed with remove_from_maturity_queue.',
     };
   }
   if (field === 'peakFrom' && after === 'earlyFrom') return { ok: false, code, message: 'peak_from cannot be before early_from' };

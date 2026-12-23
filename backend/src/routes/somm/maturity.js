@@ -45,6 +45,7 @@ function windowRefusal(refusal) {
     return `The stored ${field} (${value}) is outside ${relative ? 'the 0–100 year offsets an NV wine uses' : 'the years 1900–2200'}: ` +
       'this window still holds values in the other unit. Send all six fields to rewrite it.';
   }
+  if (rule === 'peak') return 'A window needs its peak: fill in both peak years. Early and late can stay blank.';
   return ORDER_WORDS[`${field}<${after}`];
 }
 
@@ -160,9 +161,10 @@ router.put('/:id', requireSommOrAdmin, async (req, res) => {
     }
     // The window the row would hold AFTER the patch is what is checked: the
     // range (year offsets for NV, years otherwise), stored values the patch
-    // keeps, and the ordering across sent and stored values alike. The same
-    // check as the MCP set_vintage_maturity (services/maturityOps).
-    const checked = maturityOps.checkWindow(profile, incoming);
+    // keeps, the ordering across sent and stored values alike, and a whole
+    // peak, since this marks the row reviewed. The same check as the MCP
+    // set_vintage_maturity (services/maturityOps).
+    const checked = maturityOps.checkWindow(profile, incoming, { complete: true });
     if (!checked.ok) {
       return res.status(checked.code === 'conflict' ? 409 : 400).json({ error: windowRefusal(checked) });
     }

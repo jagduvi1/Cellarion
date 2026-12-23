@@ -3196,7 +3196,7 @@
       "loadingProfiles": "Loading profiles…",
       "noPending": "No vintages awaiting review. Great work!",
       "noReviewed": "No reviewed profiles yet.",
-      "phaseHint": "Enter calendar years for each drinking phase. Leave a phase blank if it doesn't apply.",
+      "phaseHint": "Enter calendar years for each drinking phase. The peak is always needed; leave early or late blank if it doesn't apply.",
       "phaseEarly": "Early",
       "phasePeak": "Peak ⭐",
       "phaseLate": "Late",

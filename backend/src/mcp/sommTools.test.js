@@ -340,17 +340,17 @@ describe('set_vintage_maturity', () => {
   test('echoes the note it just saved, and the pre-existing note when none is sent', async () => {
     const p = profile();
     let body = parse(await tool('set_vintage_maturity').handler(
-      { profile_id: oid('1'), peak_from: 2026, somm_notes: 'Hold two more years.' }, SOMM_CTX));
+      { profile_id: oid('1'), peak_from: 2026, peak_until: 2030, somm_notes: 'Hold two more years.' }, SOMM_CTX));
     expect(body.error).toBeUndefined();
     expect(p.sommNotes).toBe('Hold two more years.');
     expect(body.data.somm_notes).toBe('Hold two more years.');
 
     profile({ sommNotes: 'Existing note.' });
-    body = parse(await tool('set_vintage_maturity').handler({ profile_id: oid('1'), peak_from: 2026 }, SOMM_CTX));
+    body = parse(await tool('set_vintage_maturity').handler({ profile_id: oid('1'), peak_from: 2026, peak_until: 2030 }, SOMM_CTX));
     expect(body.data.somm_notes).toBe('Existing note.');
 
     profile();
-    body = parse(await tool('set_vintage_maturity').handler({ profile_id: oid('1'), peak_from: 2026 }, SOMM_CTX));
+    body = parse(await tool('set_vintage_maturity').handler({ profile_id: oid('1'), peak_from: 2026, peak_until: 2030 }, SOMM_CTX));
     expect(body.data.somm_notes).toBeNull();
   });
 
@@ -386,7 +386,7 @@ describe('set_vintage_maturity', () => {
   test('profile_id wins when both address forms are sent; neither/half-address is invalid_input', async () => {
     const p = profile();
     let body = parse(await tool('set_vintage_maturity').handler(
-      { profile_id: oid('1'), wine_id: oid('f'), vintage: '2019', peak_from: 2026 }, SOMM_CTX));
+      { profile_id: oid('1'), wine_id: oid('f'), vintage: '2019', peak_from: 2026, peak_until: 2030 }, SOMM_CTX));
     expect(body.error).toBeUndefined();
     expect(WineVintageProfile.findOne).not.toHaveBeenCalled();
     expect(p.save).toHaveBeenCalled();

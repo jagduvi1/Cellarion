@@ -113,7 +113,7 @@ test('a field not sent keeps its stored value; null clears a field; an empty not
 test('a note that is not sent is left alone', async () => {
   const doc = profileDoc({ sommNotes: 'keep me' });
   WineVintageProfile.findById.mockResolvedValue(doc);
-  await put({ peakFrom: 2026 });
+  await put({ peakFrom: 2026, peakUntil: 2030 });
   expect(doc.sommNotes).toBe('keep me');
 });
 
@@ -135,6 +135,9 @@ test.each([
   ['an until before its from', { peakFrom: 2030, peakUntil: 2026 }, /Peak "until" must be after peak "from"/],
   ['a peak starting before early', { earlyFrom: 2030, peakFrom: 2026 }, /Peak phase cannot start before early phase/],
   ['a late phase starting before peak', { peakFrom: 2030, lateFrom: 2026 }, /Late phase cannot start before peak phase/],
+  ['a window with no years at all', {}, /needs its peak/],
+  ['an early phase alone', { earlyFrom: 2024, earlyUntil: 2026 }, /needs its peak/],
+  ['half a peak', { peakFrom: 2026 }, /needs its peak/],
 ])('%s is a 400 and nothing is saved, bumped or audited', async (_label, body, message, vintage = '2018') => {
   const doc = profileDoc({ vintage });
   WineVintageProfile.findById.mockResolvedValue(doc);
