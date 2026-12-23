@@ -105,8 +105,8 @@ export const answerTastingBottle = (apiFetch, id, letter, drunk) =>
   apiFetch(`/api/tastings/${id}/bottles/${encodeURIComponent(letter)}`, json('POST', { drunk }));
 
 /**
- * The host's text about a closed tasting, and whether it is published on a page of its own. shown: { published }, the
- * page there or not as the screen had it, with a text that is only saved. → { tasting, changed }
+ * The host's text about a closed tasting, and whether it is published on a page of its own. shown: what the screen had,
+ * with a text: { published }, the page there or not, and { editedAt }, of the text this one replaces. → { tasting, changed }
  */
 export const setTastingWriteup = (apiFetch, id, { text, published, shown }) => apiFetch(`/api/tastings/${id}/writeup`, json('PUT', { text, published, shown }));
 

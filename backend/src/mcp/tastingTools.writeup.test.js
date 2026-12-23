@@ -70,19 +70,33 @@ test('publishing needs the user\'s yes, to the very text that is sent: without e
 
   await call({ text: 'x', publish: true, confirm: true });
   await call({ text: null, publish: true, confirm: true });
+  // Neither says which text it replaces: then they know of none.
   expect(setWriteup.mock.calls.map(([op, id, change]) => [op, id, change])).toEqual([
-    [{ req: CTX.req, via: 'mcp' }, T, { text: 'x', published: true }], [{ req: CTX.req, via: 'mcp' }, T, { text: null, published: true }],
+    [{ req: CTX.req, via: 'mcp' }, T, { text: 'x', published: true, shown: { editedAt: null } }], [{ req: CTX.req, via: 'mcp' }, T, { text: null, published: true, shown: { editedAt: null } }],
   ]);
+});
+
+test('a text replaces the one the user has read and no other: without its edited_at, or with an older one, nothing is saved', async () => {
+  setWriteup.mockResolvedValue({ ...REFUSE.changed(), why: 'text' });
+  const res = await call({ text: 'New words' });
+  expect(res.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/another text.*get_tasting.*edited_at.*Nothing was saved/) });
+  expect(res.error.message).not.toMatch(/public at once/);
+  expect((await call({ text: 'New words', edited_at: '2026-11-22T10:00:00.000Z', publish: true, confirm: true })).error.message).toBe(res.error.message);
+  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: true, shown: { editedAt: '2026-11-22T10:00:00.000Z' } });
+  // To take a page down replaces nothing.
+  await call({ publish: false });
+  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: undefined, published: false, shown: { published: false } });
+  expect(tool('publish_tasting_writeup').description).toMatch(/not kept.*edited_at/);
 });
 
 test('a text that would be public at once, because the page is published, needs that yes too', async () => {
   setWriteup.mockResolvedValue(REFUSE.changed());
   const res = await call({ text: 'New words' });
-  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: undefined, shown: { published: false } });
+  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: undefined, shown: { published: false, editedAt: null } });
   expect(res.error).toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/public at once.*confirm:true.*Nothing was saved/) });
   // With the yes a refusal is what the service says.
   expect((await call({ text: 'New words', confirm: true })).error.code).toBe('conflict');
-  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: undefined });
+  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: undefined, shown: { editedAt: null } });
   // Taking a page down asks for nothing.
   setWriteup.mockResolvedValue({ tasting: { _id: T }, changed: ['published'] });
   expect((await call({ publish: false })).error).toBeUndefined();

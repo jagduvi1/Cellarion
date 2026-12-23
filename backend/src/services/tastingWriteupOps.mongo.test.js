@@ -76,6 +76,8 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
   const asDemo = () => token(HOST, { isDemo: true });
   const stored = (id) => Tasting.findById(id).lean();
   const write = (id, as, body) => api('PUT', `/${id}/writeup`, as, body);
+  /** The same without a request, for a case that saves more often than one member may. */
+  const saved = (id, text) => require('./tastingWriteupOps').setWriteup({ req: { user: { id: String(HOST) } } }, id, { text });
   const page = (link) => call('GET', `/api/tasting-writeups/${link}`);
   const report = (link, body = { reason: 'harassment' }, as) => call('POST', `/api/tasting-writeups/${link}/report`, { body, as });
   const takeDown = (id, body, as = asModerator()) => api('POST', `/${id}/writeup/takedown`, as, body);
@@ -171,6 +173,33 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
       expect((await page(link)).body.page).toMatchObject({ text: '', name: 'Friday flight' });
     });
 
+    test('glasses that are compared without a space lose nothing of what stands after them, on the page or in the draft', async () => {
+      const { id, link } = await published('First');
+      const said = [
+        ['By score it was A<B<C, and nobody expected that.\n\nThen came D.', 'By score it was A < B < C, and nobody expected that.\n\nThen came D.'],
+        ['To me A<B, and C>D. <b>Really</b>.', 'To me A < B, and C>D. Really.'],
+        ['A<B and C=D, so B>A', 'A < B and C=D, so B>A'],
+        ['a <b\nc> d, A</B, </3 and <3, 2016 < 2019', 'a < b\nc> d, A < /B, < /3 and <3, 2016 < 2019'],
+        ['See <a href="https://example.com">this</a><br/>and <img src=x onerror=alert(1)>that<!', 'See thisand that < !'],
+      ];
+      for (const [typed, kept] of said) {
+        expect((await saved(id, typed)).changed).toEqual(['text']);
+        expect((await page(link)).body.page.text).toBe(kept);
+        // What is kept is kept as it is when it is saved again.
+        expect((await saved(id, kept)).changed).toEqual([]);
+      }
+    });
+
+    test('no character that is taken out joins two pieces into markup', async () => {
+      const { id, link } = await published('First');
+      for (const gone of ['\u0001', '\u0007', '\u202A', '\u202E', '\u2066', '\u0085']) {
+        for (const typed of [`Hi <${gone}img src=x onerror=alert(1)> and <${gone}script>alert(2)<${gone}/script>!`, `<${gone}<${gone}b>script>x`, `<${gone}scr<${gone}b>ipt>x`]) {
+          expect((await saved(id, typed)).error).toBeUndefined();
+          expect((await page(link)).body.page.text).not.toMatch(/<[a-z/!?]|[\p{Cc}\u202A-\u202E\u2066-\u2069]/iu);
+        }
+      }
+    });
+
     test('unpublishing kills the link at once and keeps the text; publishing again makes a new link, and the old one stays dead', async () => {
       const { id, link } = await published();
       const off = await write(id, HOST, { published: false });
@@ -217,6 +246,54 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
       expect((await write(other, HOST, { text: 'Half a sent', shown: { published: false } })).status).toBe(409);
       expect(waylaid.used).toBe(true);
       expect((await stored(other)).writeup.text).toBe('For everyone');
+    });
+
+    test('what goes public is the text that is sent with it, also where another one is saved in the same moment; with the time of the text they read that is refused', async () => {
+      const { id } = await evening();
+      const anotherTab = (text) => beforeNextWrite('findOneAndUpdate', () => write(id, HOST, { text }), (filter) => 'writeup.token' in filter);
+      // On a screen that knows which text it read, and on one that sends no text at all.
+      for (const body of [{ text: 'The text I read' }, {}]) {
+        const read = (await write(id, HOST, { text: 'The text I read' })).body.tasting.writeup.editedAt;
+        const crossed = anotherTab('PRIVATE half a draft');
+        expect(await write(id, HOST, { ...body, published: true, shown: { published: false, editedAt: read } })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+        expect(crossed.used).toBe(true);
+        expect((await stored(id)).writeup).toMatchObject({ text: 'PRIVATE half a draft' });
+        expect((await stored(id)).writeup.token ?? null).toBeNull();
+      }
+
+      await write(id, HOST, { text: 'The text I read' });
+      const crossed = anotherTab('PRIVATE half a draft');
+      const { status, body } = await write(id, HOST, { text: 'The text I read', published: true });
+      expect([status, crossed.used]).toEqual([200, true]);
+      expect((await page(body.tasting.writeup.token)).body.page.text).toBe('The text I read');
+    });
+
+    test('a text that was changed since the person read it is not replaced, whether it is a draft or on the page; what they read is', async () => {
+      const { id } = await evening();
+      const changed = { status: 409, body: { code: 'tasting_changed' } };
+      // Written elsewhere while their field was still empty.
+      const { editedAt: first } = (await write(id, HOST, { text: 'Three thousand characters', shown: { published: false, editedAt: null } })).body.tasting.writeup;
+      expect(await write(id, HOST, { text: 'Half a sentence', shown: { published: false, editedAt: null } })).toMatchObject(changed);
+      const { link, editedAt: second } = await write(id, HOST, { text: 'Four thousand', published: true, shown: { published: false, editedAt: first } })
+        .then((res) => ({ link: res.body.tasting.writeup.token, editedAt: res.body.tasting.writeup.editedAt }));
+      for (const text of ['Three thousand characters, without the typo', null]) {
+        expect(await write(id, HOST, { text, shown: { published: true, editedAt: first } })).toMatchObject(changed);
+      }
+      expect((await page(link)).body.page.text).toBe('Four thousand');
+
+      expect((await write(id, HOST, { text: 'Four thousand and one', shown: { published: true, editedAt: second } })).body.changed).toEqual(['text']);
+      // Sent once more because the answer was lost: it is so already. And a page is taken down whatever its text is by now.
+      expect(await write(id, HOST, { text: 'Four thousand and one', shown: { published: true, editedAt: second } })).toMatchObject({ status: 200, body: { changed: [] } });
+      expect((await write(id, HOST, { published: false, shown: { editedAt: first } })).body.changed).toEqual(['published']);
+      for (const editedAt of ['yesterday', { a: 1 }]) expect((await write(id, HOST, { text: 'x', shown: { editedAt } })).status).toBe(400);
+    });
+
+    test('two screens that save another text over the same one do it once: the later is told to look again', async () => {
+      const { id } = await evening();
+      const { editedAt } = (await write(id, HOST, { text: 'Before' })).body.tasting.writeup;
+      const both = await Promise.all(['From the phone', 'From the laptop'].map((text) => write(id, HOST, { text, shown: { published: false, editedAt } })));
+      expect(both.map((res) => res.status).sort()).toEqual([200, 409]);
+      expect((await stored(id)).writeup.text).toBe(both.find((res) => res.status === 200).body.tasting.writeup.text);
     });
 
     test('a demo account and a member banned from discussions put no words before the public, and can always write a draft and take a page down', async () => {
@@ -324,6 +401,16 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
         [null, 'harassment', 'It says I was drunk', 'pending'], [String(OUTSIDER), 'spam', undefined, 'pending'],
       ]);
       expect(auditOf('discussion_report.create').map(([, , , detail]) => detail)).toEqual([{ target: 'tasting_writeup' }, { target: 'tasting_writeup' }]);
+    });
+
+    test('a member whose session ran out is told to renew it: their report never becomes one that nobody signed', async () => {
+      const { id, link } = await published();
+      const expired = token(OUTSIDER, { exp: Math.floor(Date.now() / 1000) - 60 });
+      expect(await report(link, { reason: 'spam', details: 'my words' }, expired)).toMatchObject({ status: 401 });
+      expect((await raw('POST', `/api/tasting-writeups/${link}/report`, { guestKey: 'ctg_nonsense', body: { reason: 'spam' } })).status).toBe(401);
+      expect(await DiscussionReport.countDocuments({})).toBe(0);
+      expect((await report(link, { reason: 'spam', details: 'my words' }, OUTSIDER)).status).toBe(201);
+      expect((await DiscussionReport.find({ tasting: id }).lean()).map((row) => String(row.user))).toEqual([String(OUTSIDER)]);
     });
 
     test('a report needs a reason off the list, is no demo account\'s to send, and one past twenty that wait is dropped', async () => {
@@ -472,6 +559,48 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
       // It is the new host's to write one of their own.
       const mine = await write(passed.id, ANNA, { text: 'Anna\'s words', published: true });
       expect(mine).toMatchObject({ status: 200, body: { tasting: { writeup: { text: 'Anna\'s words', takenDown: false } } } });
+    });
+
+    /** A published evening of somebody who is about to leave, with a report on its page and an heir. */
+    const leavingHost = async () => {
+      const leaving = suite.oid();
+      const made = await published('Written by who leaves');
+      const { tasters } = await stored(made.id);
+      await Tasting.updateOne({ _id: made.id }, { $set: { host: leaving, tasters: tasters.map((t) => (t.role === 'host' ? { ...t, user: leaving } : t)) } });
+      await report(made.link, { reason: 'harassment', details: 'about the erased host' });
+      jest.clearAllMocks();
+      return { ...made, leaving };
+    };
+
+    test('a report on the erased host\'s page never comes to stand beside the next host\'s words, though deleting it failed at first', async () => {
+      const { eraseMemberFromTastings } = require('./tastingErasure');
+      const { id, link, leaving } = await leavingHost();
+      const failing = jest.spyOn(DiscussionReport, 'deleteMany').mockRejectedValueOnce(new Error('the database is away'));
+      await expect(eraseMemberFromTastings(leaving)).rejects.toThrow('the database is away');
+      failing.mockRestore();
+      // Nothing is half done: the next run finds the tasting as theirs, and does all of it.
+      expect(String((await stored(id)).host)).toBe(String(leaving));
+      expect(await eraseMemberFromTastings(leaving)).toMatchObject({ handedOver: 1 });
+      expect(await page(link)).toEqual(GONE);
+      expect(await DiscussionReport.countDocuments({})).toBe(0);
+      expect((await write(id, ANNA, { text: 'Anna\'s words', published: true })).status).toBe(200);
+      expect(await queue()).toEqual([]);
+    });
+
+    test('a report that is sent while its page goes is deleted with the others; where that fails it is logged, and the erasure goes on', async () => {
+      const { eraseMemberFromTastings } = require('./tastingErasure');
+      for (const fails of [false, true]) {
+        const { id, link, leaving } = await leavingHost();
+        const waylaid = beforeNextWrite('updateOne', () => report(link, { reason: 'spam', details: 'just in time' }), (filter) => String(filter.host) === String(leaving));
+        const real = DiscussionReport.deleteMany;
+        const spy = jest.spyOn(DiscussionReport, 'deleteMany');
+        if (fails) spy.mockImplementationOnce((...args) => real.apply(DiscussionReport, args)).mockRejectedValueOnce(new Error('the database is away'));
+        expect(await eraseMemberFromTastings(leaving)).toMatchObject({ handedOver: 1 });
+        spy.mockRestore();
+        expect([waylaid.used, String((await stored(id)).host)]).toEqual([true, String(ANNA)]);
+        expect(await DiscussionReport.countDocuments({ tasting: id })).toBe(fails ? 1 : 0);
+        expect(logger.warn).toHaveBeenCalledTimes(fails ? 1 : 0);
+      }
     });
 
     test('somebody who leaves, is taken out or erased, and the end of the guests\' thirty days, change nothing on the page', async () => {

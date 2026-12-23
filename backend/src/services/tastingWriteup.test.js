@@ -99,6 +99,17 @@ describe('the page', () => {
     expect(pageOf(doc, named).wines[0]).toMatchObject({ letter: 'A', rank: 1, average: null, count: 1 });
   });
 
+  test('where one person alone ranked the wines, the places are that person\'s own ranking, and none is told', () => {
+    const doc = closed({ method: 'rank' });
+    doc.wines.forEach((wine, i) => { Object.assign(wine, { flight: 1, result: { average: [1, 2, 3][i], count: 1, spread: null, low: [1, 2, 3][i], high: [1, 2, 3][i], rank: [1, 2, 3][i] } }); });
+    // C, A, B is what they ranked; the page has them by letter.
+    expect(pageOf(selected(doc), named).wines.map((wine) => [wine.letter, wine.rank, wine.average, wine.count])).toEqual([['A', null, null, 1], ['B', null, null, 1], ['C', null, null, 1]]);
+    // A bottle that came late and one person placed: it stands last in its flight, without what they gave it.
+    doc.wines[0].result = figures(1.5, 1);
+    doc.wines[1].result = figures(1.75, 2);
+    expect(pageOf(doc, named).wines.map((wine) => [wine.letter, wine.rank, wine.average])).toEqual([['C', 1, 1.5], ['A', 2, 1.75], ['B', null, null]]);
+  });
+
   test('a wine nobody may open is named from the label kept with the tasting, and gets no link', () => {
     const [best, , last] = pageOf(selected(closed()), named).wines;
     expect(best).toMatchObject({ name: 'Chablis Les Clos', producer: 'Dauvissat', vintage: '2016', wineId: REGISTRY[1] });

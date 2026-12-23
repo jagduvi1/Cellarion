@@ -167,8 +167,8 @@ router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, 
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
 // PUT /api/tastings/:id/writeup { text?, published?, shown? } → { tasting, changed }
-// The host's text about a closed tasting and its page, which routes/tastingWriteups.js serves. `shown` is
-// { published }, the page there or not, as the host's screen had it.
+// The host's text about a closed tasting and its page, which routes/tastingWriteups.js serves. `shown` is what the
+// host's screen had: { published }, the page there or not, and { editedAt }, of the text that is replaced.
 router.put('/:id/writeup', handle((req) => setWriteup(ctx(req), req.params.id, req.body || {})));
 
 // POST /api/tastings/:id/writeup/takedown { shown? } → { takenDown, reports } — a moderator, who need not be in the

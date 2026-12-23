@@ -183,8 +183,8 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // own entries too, and then the tasting is asked for, not waited for.
   const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
-    // Nothing moves in a closed tasting but its write-up, which asks about it itself (WriteupCard).
-    if (key === 'host' && tasting.status !== 'closed') lookAgain();
+    // Nothing moves in a closed tasting but its write-up, which its host may have changed on another device.
+    if (key === 'host' && (tasting.status !== 'closed' || tasting.can.writeup)) lookAgain();
     if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
     setTab(key);

@@ -28,9 +28,12 @@ const report = (over = {}) => ({
 });
 let queue;
 let takeDown;
+// What a report is once it is dealt with, as the server answers it: with ids where the queue has what they stand for.
+const dealtWith = (status) => ({ ...queue[0], status, resolvedAt: '2026-11-25T10:00:00.000Z', resolvedBy: 'm1', tasting: 't1' });
 const open = async () => {
-  render(<MemoryRouter><AdminModerationReports /></MemoryRouter>);
+  const rendered = render(<MemoryRouter><AdminModerationReports /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: /Harassment/ }));
+  return rendered;
 };
 const pressTakeDown = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Take down' }));
@@ -41,7 +44,11 @@ const calls = () => auth.apiFetch.mock.calls.filter(([, options]) => options?.me
 beforeEach(() => {
   queue = [report()];
   takeDown = async () => { queue = []; return answer({ takenDown: true, reports: 1 }); };
-  auth = { apiFetch: vi.fn(async (url, options) => (options?.method === 'POST' ? takeDown() : answer({ reports: queue, total: queue.length, pages: 1 }))) };
+  auth = { apiFetch: vi.fn(async (url, options) => {
+    if (options?.method === 'POST') return takeDown();
+    if (options?.method === 'PATCH') { const body = { report: dealtWith(JSON.parse(options.body).status) }; queue = []; return answer(body); }
+    return answer({ reports: queue, total: queue.length, pages: 1 });
+  }) };
 });
 
 test('a reported write-up shows its text, its host and its page, and that nobody signed the report', async () => {
@@ -84,6 +91,18 @@ test('a text that was changed meanwhile is not taken down: the new one is there 
   expect(await screen.findByText(/^The tasting changed while you were working/)).toBeTruthy();
   expect(screen.getAllByText('He was tired.')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Take down' })).toBeTruthy();
+});
+
+test.each([['Dismiss', 'Report dismissed'], ['Mark Resolved', 'Report marked as resolved']])('%s leaves the report readable, whether the write-up is still published or not', async (name, said) => {
+  for (const tasting of [report().tasting, null]) {
+    queue = [report({ tasting })];
+    const { unmount } = await open();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+    expect(screen.getByText(new RegExp(said))).toBeTruthy();
+    expect(screen.getByText(tasting ? 'He fell asleep.' : 'This content has been removed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name })).toBeNull();
+    unmount();
+  }
 });
 
 test('a write-up that is published no more is content that was removed, and called nothing else', async () => {

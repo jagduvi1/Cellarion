@@ -152,7 +152,8 @@ function AdminModerationReports() {
       setSuccess(status === 'resolved'
         ? t('moderationReports.successResolved')
         : t('moderationReports.successDismissed'));
-      setSelected(prev => ({ ...prev, ...data.report, discussion: prev.discussion, reply: prev.reply, user: prev.user }));
+      // The answer has ids where the list had what is reported and who sent it.
+      setSelected(prev => ({ ...prev, ...data.report, discussion: prev.discussion, reply: prev.reply, tasting: prev.tasting, user: prev.user }));
       fetchReports();
     } catch {
       setError(t('moderationReports.networkError'));

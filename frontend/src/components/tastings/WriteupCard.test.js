@@ -35,7 +35,12 @@ const closed = (writeup, over = {}) => tastingView({
   writeup, ...over,
 });
 
-// The server: it holds the tasting, and does what a PUT asks for.
+const [WRITTEN, LATER] = ['2026-11-22T09:00:00.000Z', '2026-11-23T09:00:00.000Z'];
+const CHANGED = 'The tasting changed while you were working. Look again, then try once more.';
+const changedMeanwhile = async () => answer({ error: CHANGED, code: 'tasting_changed' }, 409);
+
+// The server: it holds the tasting, and does what a PUT asks for. A text is
+// replaced by who knows which one is there, and it is another one from then on.
 let view;
 let sent;
 let refuse;
@@ -45,8 +50,10 @@ const put = async (options) => {
   if (refuse) return refuse();
   const text = body.text === undefined ? view.writeup.text : body.text.trim();
   const published = body.published ?? view.writeup.published;
+  const isAnother = text !== view.writeup.text;
+  if (isAnother && body.shown.editedAt !== view.writeup.editedAt) return changedMeanwhile();
   view = closed({
-    ...view.writeup, text, published, token: published ? LINK : null, publishedAt: published ? PUBLISHED.publishedAt : null, takenDown: view.writeup.takenDown && !published, page: { ...PAGE, text },
+    ...view.writeup, text, editedAt: isAnother ? new Date(Date.parse(view.writeup.editedAt || WRITTEN) + 1000).toISOString() : view.writeup.editedAt, published, token: published ? LINK : null, publishedAt: published ? PUBLISHED.publishedAt : null, takenDown: view.writeup.takenDown && !published, page: { ...PAGE, text },
   }, { version: view.version + 1 });
   return answer({ tasting: view, changed: [] });
 };
@@ -59,7 +66,8 @@ const renderRoom = () => render(
 const openHostTab = async () => {
   await screen.findByRole('tab', { name: 'Host' });
   await act(async () => {});
-  fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+  // Opening the tab asks for the tasting, as it is by then.
+  await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); });
 };
 /** The room with the host's tab open. */
 const openCard = async (writeup, over) => {
@@ -92,7 +100,7 @@ test('Publish asks first, by the tasting\'s name and with what goes public, and 
   expect(question.textContent).toMatch(/Anyone who has the link can read it\..*Name a person in your text only if they said yes\./);
 
   await press('Publish', within(question));
-  expect(sent).toEqual([{ text: 'What an evening', published: true }]);
+  expect(sent).toEqual([{ text: 'What an evening', published: true, shown: { published: false, editedAt: null } }]);
   expect(dialog()).toBeNull();
   const link = screen.getByRole('link', { name: `${window.location.origin}/tastings/writeup/${LINK}` });
   expect([link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['_blank', 'noopener']);
@@ -127,8 +135,9 @@ test('Save sends the text and says so; there is nothing to save while the field 
   expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
   type('What an evening it was ');
   await press('Save');
-  // Whether the page was there as the host saw it goes along: a draft is never put on a page they have not heard of.
-  expect(sent).toEqual([{ text: 'What an evening it was ', shown: { published: false } }]);
+  // Whether the page was there as the host saw it goes along, and which text they typed it over: a draft is
+  // never put on a page they have not heard of, nor over a text they have not read.
+  expect(sent).toEqual([{ text: 'What an evening it was ', shown: { published: false, editedAt: null } }]);
   expect(await screen.findByRole('button', { name: 'Saved' })).toBeTruthy();
   // The field shows what the server made of it, and nothing waits on this phone.
   expect(field().value).toBe('What an evening it was');
@@ -189,10 +198,32 @@ describe('what is typed', () => {
     await press('Save');
     type('One, two');
     refuse = null;
-    await act(async () => { view = closed({ ...DRAFT, text: 'One' }, { version: 6 }); slow.resolve(answer({ tasting: view })); });
+    await act(async () => { view = closed({ ...DRAFT, text: 'One', editedAt: WRITTEN }, { version: 6 }); slow.resolve(answer({ tasting: view })); });
     expect(field().value).toBe('One, two');
     expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(false);
-    expect(readUnsent('u1', 'tasting1', 'writeup')).toEqual({ text: 'One, two' });
+    // Typed over what was just saved, and not over what was there before.
+    expect(readUnsent('u1', 'tasting1', 'writeup')).toEqual({ text: { text: 'One, two', over: WRITTEN } });
+    await press('Save');
+    expect(sent.at(-1)).toEqual({ text: 'One, two', shown: { published: false, editedAt: WRITTEN } });
+    expect(countUnsent()).toBe(0);
+  });
+
+  test('is not kept for ever where the server took it and only the answer was lost', async () => {
+    await openCard(DRAFT);
+    type('What an evening');
+    refuse = () => { view = closed({ ...DRAFT, text: 'What an evening', editedAt: WRITTEN }, { version: 6 }); throw new TypeError('Failed to fetch'); };
+    await press('Save');
+    expect(countUnsent()).toBe(1);
+    refuse = null;
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); });
+    expect(field().value).toBe('What an evening');
+    expect(countUnsent()).toBe(0);
+    // It is the stored text from here on: what is typed now is typed over it.
+    type('What an evening!');
+    expect(screen.queryByRole('button', { name: 'Keep mine' })).toBeNull();
+    await press('Save');
+    expect(sent.at(-1)).toEqual({ text: 'What an evening!', shown: { published: false, editedAt: WRITTEN } });
   });
 
   test('leaves this device at sign-out, also when a page that is still open is typed in after it', async () => {
@@ -236,6 +267,77 @@ describe('a card that is behind', () => {
     expect(await screen.findByText(/^The tasting changed while you were working/)).toBeTruthy();
     expect(await screen.findByRole('link', { name: /tastings\/writeup/ })).toBeTruthy();
     expect(field().value).toBe('Half a sentence');
+  });
+});
+
+describe('a text that was written on another device since', () => {
+  const button = (name) => screen.queryByRole('button', { name });
+  const theirs = () => within(screen.getByRole('region', { name: /^Saved: / }));
+  /** Half a sentence was typed here over an empty field; then the whole text was written and published elsewhere, and this page is opened again. */
+  const comeBack = async (over = {}) => {
+    const { unmount } = await openCard(DRAFT);
+    type('Half a sentence');
+    unmount();
+    return openCard({ ...PUBLISHED, text: 'Three thousand characters', editedAt: LATER, ...over });
+  };
+
+  test('is shown beside what was typed here, and nothing is saved or published before the host chose', async () => {
+    await comeBack();
+    expect(theirs().getByText('Three thousand characters')).toBeTruthy();
+    expect(screen.getByText(CHANGED)).toBeTruthy();
+    expect(field().value).toBe('Half a sentence');
+    type('Half a sentence more');
+    expect(button('Save').disabled).toBe(true);
+    // The page can still be taken down.
+    expect(button('Unpublish')).toBeTruthy();
+
+    await press('Keep mine');
+    expect(screen.queryByRole('region', { name: /^Saved: / })).toBeNull();
+    await press('Save');
+    expect(sent).toEqual([{ text: 'Half a sentence more', shown: { published: true, editedAt: LATER } }]);
+    expect(countUnsent()).toBe(0);
+  });
+
+  test('takes the place of what was typed where the host takes it', async () => {
+    await comeBack({ published: false, token: null, publishedAt: null });
+    expect(button('Publish').disabled).toBe(true);
+    await press('Use this');
+    expect(field().value).toBe('Three thousand characters');
+    expect(button('Save').disabled).toBe(true);
+    expect(button('Publish').disabled).toBe(false);
+    expect(countUnsent()).toBe(0);
+    expect(sent).toEqual([]);
+  });
+
+  test('is not lost to a page that has been open since before it: the save is refused, and the text is there to read', async () => {
+    await openCard({ ...PUBLISHED, text: 'With a tpyo', editedAt: WRITTEN });
+    view = closed({ ...PUBLISHED, text: 'Three thousand characters', editedAt: LATER }, { version: 9 });
+    type('With a typo');
+    await press('Save');
+    expect(sent).toEqual([{ text: 'With a typo', shown: { published: true, editedAt: WRITTEN } }]);
+    expect(await screen.findByRole('region', { name: /^Saved: / })).toBeTruthy();
+    expect(theirs().getByText('Three thousand characters')).toBeTruthy();
+    expect(field().value).toBe('With a typo');
+    expect(view.writeup.text).toBe('Three thousand characters');
+  });
+
+  test('is there when the host opens their tab, which a closed tasting is not asked about otherwise', async () => {
+    await openCard({ ...DRAFT, text: 'From the phone', editedAt: WRITTEN });
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    view = closed({ ...DRAFT, text: 'From the laptop', editedAt: LATER }, { version: 9 });
+    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); });
+    expect(field().value).toBe('From the laptop');
+  });
+
+  test('closes the question about publishing what was typed here', async () => {
+    await openCard({ ...DRAFT, text: 'Before', editedAt: WRITTEN });
+    type('What I typed');
+    view = closed({ ...DRAFT, text: 'From the laptop', editedAt: LATER }, { version: 9 });
+    await press('Publish');
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(theirs().getByText('From the laptop')).toBeTruthy();
+    expect(field().value).toBe('What I typed');
+    expect(sent).toEqual([]);
   });
 });
 

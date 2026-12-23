@@ -174,6 +174,13 @@ describe('a closed evening', () => {
     expect(won).toMatchObject({ wine: { name: 'Secret wine 1' }, average: null });
   });
 
+  test('nor is the winner of a flight that one person alone ranked: it is the wine that person put first', () => {
+    const alone = evening({ method: 'rank', entries: [score(HANNA, 1, null, { rank: 2 }), score(HANNA, 2, null, { rank: 1 })] });
+    expect(viewFor(ANNA, [alone]).history.rows[0].winners).toEqual([]);
+    const frozen = { average: 1, count: 1, spread: null, low: 1, high: 1, rank: 1 };
+    expect(viewFor(ANNA, [evening({ method: 'rank', entries: [], wines: [wine(1, { result: frozen })] })]).history.rows[0].winners).toEqual([]);
+  });
+
   test('the history has no place, theme or join link, and nobody\'s score, note or guess', () => {
     const guessed = score(ANNA, 1, 93, { guess: { country: { id: null, name: 'Secretland' }, grapes: [] } });
     const view = viewFor(HANNA, [evening({ guessFields: [{ field: 'country', points: 10 }], entries: [score(HANNA, 1, 91), guessed] })]);

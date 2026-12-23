@@ -115,7 +115,8 @@ function readSet(name) {
  *   'paper'           the same, typed in by the host for the tasters on paper (hooks/usePaperEntries)
  *   'paper-places'    where the wines are ranked, their places that are no whole order yet (hooks/usePaperPlaces)
  *   'forms'           what the forms saved, by the name of each: { [name]: value } (hooks/useUnsentForms)
- *   'writeup'         { text }, the host's write-up as it stands in its field (hooks/useWriteupDraft)
+ *   'writeup'         { text: { text, over } }, the host's write-up as it stands in its field, and which text
+ *                     it was typed over (hooks/useWriteupDraft)
  */
 export const readUnsent = (by, tastingId, set) => readSet(draftsName(by, tastingId, set)).entries;
 

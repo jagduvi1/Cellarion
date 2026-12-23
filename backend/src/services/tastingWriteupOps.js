@@ -6,9 +6,12 @@
  * services/tastingWriteup, the reports on one services/tastingWriteupReports.
  *
  * Text and publication are one update. What is sent with "publish" is what goes
- * public, so an older text saved in between is never published by it. A page has
- * a link of its own for each publication: once it is taken down the link is dead
- * for good, and the next publication makes another one.
+ * public, so an older text saved in between is never published by it. And a text
+ * that is replaced is kept nowhere, so whoever replaces it says which one they
+ * read (`shown`), by when it was last changed: another one is not lost to a
+ * screen that is behind. A page has a link of its own for each publication: once
+ * it is taken down the link is dead for good, and the next publication makes
+ * another one.
  */
 const crypto = require('crypto');
 const Tasting = require('../models/Tasting');
@@ -30,24 +33,65 @@ const RAW_MAX = 10000;
 // 22 characters, the shape services/tastingShared JOIN_CODE reads.
 const mintToken = () => crypto.randomBytes(16).toString('base64url');
 
+// Is this, between a '<' and its '>', a tag somebody pasted: its name in small letters, and at most attributes with a value?
+const isTag = (inside) => /^\/?[a-z][a-z0-9-]*\s*\/?$/.test(inside) || (/^[a-z]/.test(inside) && /\s[a-z][a-z-]*=\S/.test(inside));
+
+/**
+ * Glasses go by letters, so a host writes "A<B". utils/sanitize stripHtml takes
+ * that for a tag, as a browser would, and drops what follows it. A '<' that
+ * opens no tag gets the space on either side that a written comparison has, and
+ * nothing is lost. What looks like a tag is left to stripHtml.
+ */
+const spaceComparisons = (text) => text.replace(/<([^<>]*)(>?)/g, (all, inside, end, at) => {
+  if (!/^[a-z/!?]/i.test(inside) || (end && isTag(inside))) return all;
+  return `${at > 0 && /\S/.test(text[at - 1]) ? ' ' : ''}< ${inside}${end}`;
+});
+
 /**
  * What the host typed, as it is kept: plain text with its line breaks. A tab is
  * a space. Other control characters go, and with them the marks that turn the
- * direction of writing around, which can make a line read as another one.
+ * direction of writing around, which can make a line read as another one: all of
+ * them before the markup, or a '<' and a name they stood between would become a tag.
  * → { text } | { error }
  */
 function cleanWriteupText(raw) {
   if (raw === null) return { text: '' };
   if (typeof raw !== 'string') return invalid('text must be text');
-  if (raw.length > RAW_MAX) return invalid(`text too long (max ${LIMITS.writeup} characters)`);
-  const text = stripHtml(raw)
+  const tooLong = () => invalid(`text too long (max ${LIMITS.writeup} characters)`);
+  if (raw.length > RAW_MAX) return tooLong();
+  const typed = spaceComparisons(raw
     .replace(/\r\n?/g, '\n')
     .replace(/\t/g, ' ')
     .replace(/(?!\n)\p{Cc}/gu, '')
-    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-  return text.length > LIMITS.writeup ? invalid(`text too long (max ${LIMITS.writeup} characters)`) : { text };
+    .replace(/[\u202A-\u202E\u2066-\u2069]/g, ''));
+  if (typed.length > RAW_MAX) return tooLong();
+  const text = stripHtml(typed).replace(/\n{3,}/g, '\n\n').trim();
+  return text.length > LIMITS.writeup ? tooLong() : { text };
+}
+
+/**
+ * A text is known by when it was last changed: an ISO time, or null for one that
+ * never was. → { at: a Date or null } | { error }
+ */
+function readVersion(editedAt) {
+  const at = editedAt ? new Date(editedAt) : null;
+  return at && Number.isNaN(at.getTime()) ? invalid('shown.editedAt must be the time the text was last changed, as it was shown') : { at };
+}
+const sameVersion = (one, other) => (one ? new Date(one).getTime() : null) === (other ? new Date(other).getTime() : null);
+
+/**
+ * What the person's screen had, as setWriteup is told: { published } the page
+ * there or not, { editedAt } the text. → { published, seen } | { error }, `seen`
+ * undefined where nothing was said of the text
+ */
+function readShown(shown) {
+  if (shown === undefined || shown === null) return {};
+  const { published, editedAt } = shown;
+  if (published === undefined ? editedAt === undefined : typeof published !== 'boolean') {
+    return invalid('shown must say whether the page was published as the person saw it, or which text they read');
+  }
+  const { at, error } = editedAt === undefined ? {} : readVersion(editedAt);
+  return error ? { error } : { published, seen: at };
 }
 
 /** What this request changes on the write-up as it was read. → { live, textChanged, publishing, unpublishing, changed: [names] } */
@@ -58,6 +102,10 @@ function changeOf(tasting, { text, published }) {
   const unpublishing = published === false && live;
   return { live, textChanged, publishing, unpublishing, changed: [textChanged && 'text', (publishing || unpublishing) && 'published'].filter(Boolean) };
 }
+
+/** Would this request replace a text the person has not seen, or publish one? Sending the very text that is there is seeing it. */
+const isUnseen = (tasting, does, text, seen) => seen !== undefined
+  && (does.textChanged || (does.publishing && text === undefined)) && !sameVersion(tasting.writeup?.editedAt, seen);
 
 /** Why these words may not be put before the public, or null. A draft and a page taken down by its host are never refused. */
 async function publicRefusal(req, tasting, does, { published, shown }) {
@@ -72,17 +120,21 @@ async function publicRefusal(req, tasting, does, { published, shown }) {
   return null;
 }
 
-/** The one write: null when the write-up is no longer as it was read. */
+/** The one write: null when the write-up is no longer as it was read. A text that was sent stands there after it, changed or not. */
 async function storeWriteup(tasting, does, text) {
-  const { token, takenDownAt } = tasting.writeup || {};
+  const { token, takenDownAt, editedAt } = tasting.writeup || {};
   const now = new Date();
   try {
     return await Tasting.findOneAndUpdate(
-      // Published by the same link, or not at all, and no moderator in between. Null is also "never".
-      { _id: tasting._id, host: tasting.host, status: 'closed', 'writeup.token': does.live ? token : null, 'writeup.takenDownAt': takenDownAt || null },
+      // Published by the same link, or not at all, with the same text, and no moderator in between. Null is also "never".
+      {
+        _id: tasting._id, host: tasting.host, status: 'closed',
+        'writeup.token': does.live ? token : null, 'writeup.takenDownAt': takenDownAt || null, 'writeup.editedAt': editedAt || null,
+      },
       {
         $set: {
-          ...(does.textChanged ? { 'writeup.text': text, 'writeup.editedAt': now } : {}),
+          ...(text !== undefined ? { 'writeup.text': text } : {}),
+          ...(does.textChanged ? { 'writeup.editedAt': now } : {}),
           ...(does.publishing ? { 'writeup.token': mintToken(), 'writeup.publishedAt': now, 'writeup.takenDownAt': null } : {}),
           ...(does.unpublishing ? { 'writeup.token': null, 'writeup.publishedAt': null } : {}),
         },
@@ -101,21 +153,25 @@ async function storeWriteup(tasting, does, text) {
  * Save the text, publish the page, take it down, or both at once. Host only, for
  * a closed tasting with a wine in it. `text` is the whole text (null or ''
  * empties it; a page without one shows the results alone) and `published` whether
- * its page is there. While it is, a text that is saved shows on it at once: with
- * `shown`, { published } as the person's screen had it, a text meant as a draft is
- * refused where the page has been published since.
+ * its page is there. While it is, a text that is saved shows on it at once.
+ * `shown` is what the person had before them: with { published } a text meant as a
+ * draft is refused where the page has been published since, with { editedAt } a
+ * text is refused that would replace another one than they read, and so is
+ * publishing one unread.
  *
  * A demo account and a member who is banned from discussions may write and take
  * down, and put no words before the public. A page a moderator took down is
  * published again once its text has changed.
  * REST PUT /api/tastings/:id/writeup and MCP publish_tasting_writeup.
  * → { tasting, changed } | { error }: `changed` names what differs from before,
- * 'text' and 'published'; with neither nothing was written
+ * 'text' and 'published'; with neither nothing was written. `why: 'text'` beside
+ * the error says that the text there is not the one they read
  */
 async function setWriteup({ req, via }, id, { text: raw, published, shown } = {}) {
   if (raw === undefined && published === undefined) return invalid('Nothing to change');
   if (published !== undefined && typeof published !== 'boolean') return invalid('published must be true or false');
-  if (shown !== undefined && shown !== null && typeof shown.published !== 'boolean') return invalid('shown must say whether the page was published as the person saw it');
+  const had = readShown(shown);
+  if (had.error) return had;
   const { text, error } = raw === undefined ? {} : cleanWriteupText(raw);
   if (error) return { error };
 
@@ -130,8 +186,9 @@ async function setWriteup({ req, via }, id, { text: raw, published, shown } = {}
     if (!tasting.wines.length) return invalid('A tasting without wines has no write-up.');
     const does = changeOf(tasting, { text, published });
     if (!does.changed.length) return { tasting, changed: [] };
-    const refusal = await publicRefusal(req, tasting, does, { published, shown });
+    const refusal = await publicRefusal(req, tasting, does, { published, shown: had });
     if (refusal) return refusal;
+    if (isUnseen(tasting, does, text, had.seen)) return { ...REFUSE.changed(), why: 'text' };
     if (does.publishing) {
       // The page reads the frozen figures alone: a close that was cut short left none.
       const record = await freezeResults(tasting);
@@ -147,14 +204,6 @@ async function setWriteup({ req, via }, id, { text: raw, published, shown } = {}
   return REFUSE.changed();
 }
 
-// When the text the moderator read was last changed: an ISO time, or null for one that never was.
-function readShownText(shown) {
-  if (shown === undefined || shown === null) return {};
-  const editedAt = shown.editedAt ? new Date(shown.editedAt) : null;
-  if (editedAt && Number.isNaN(editedAt.getTime())) return invalid('shown.editedAt must be the time the text was last changed, as the queue had it');
-  return { filter: { 'writeup.editedAt': editedAt } };
-}
-
 /**
  * A moderator takes a page down: its link is dead from the next request, the
  * text stays with its host, who is told so where they write it, and the reports
@@ -167,12 +216,12 @@ function readShownText(shown) {
  */
 async function takeDownWriteup({ req, via }, id, { shown } = {}) {
   if (!isValidId(id)) return REFUSE.notFound();
-  const read = readShownText(shown);
-  if (read.error) return read;
+  const { at, error } = shown === undefined || shown === null ? {} : readVersion(shown.editedAt);
+  if (error) return { error };
   const now = new Date();
   const published = { _id: id, 'writeup.token': { $gt: '' } };
   const taken = await Tasting.findOneAndUpdate(
-    { ...published, ...read.filter },
+    { ...published, ...(at === undefined ? {} : { 'writeup.editedAt': at }) },
     { $set: { 'writeup.token': null, 'writeup.publishedAt': null, 'writeup.takenDownAt': now }, $inc: { version: 1 } },
     { projection: '_id' },
   ).lean();

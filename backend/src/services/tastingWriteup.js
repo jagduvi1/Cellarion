@@ -4,7 +4,7 @@
  * and what each person in the tasting may see of it is decided here.
  *
  * The page tells what the evening came to and never who was there: no taster,
- * host or bringer by name, nobody's own score, note or guess, no price, place or
+ * host or bringer by name, nobody's own score, rank, note or guess, no price, place or
  * theme. It is made of the fields in PAGE_FIELDS and of nothing else, so what a
  * page must not say is not even read for one. Only a closed tasting has a
  * write-up, and in a closed one no wine is hidden (services/tastingOps.closeNow
@@ -38,7 +38,8 @@ const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.local
  * of one anyone may open.
  *
  * The average of one taster is that taster's own score, so a wine only one of
- * them judged comes without it. Where the wines were ranked the average is an
+ * them judged comes without it, and in a ranked tasting without its place, which
+ * is the rank they gave it. Where the wines were ranked the average is an
  * average rank, lower is better, and with several flights the wines go flight by
  * flight, since a place is a place in its own flight.
  * → { name, date, mode, method, scale, text, wines: [{ letter, flight, name,
@@ -51,10 +52,11 @@ function pageOf(tasting, calledIn) {
   const tally = tallyFor(tasting, wines);
   const rows = wines.map((wine) => {
     const { average, count, rank, mostDivisive } = tally.get(String(wine._id));
+    const byOne = count <= 1;
     const { name, producer, vintage, wineId } = calledIn(wine);
     return {
       letter: wine.letter, flight: flights ? wine.flight : null, name, producer, vintage, wineId,
-      rank, average: count > 1 ? average : null, count, mostDivisive,
+      rank: ranked && byOne ? null : rank, average: byOne ? null : average, count, mostDivisive,
     };
   });
   return {

@@ -10,7 +10,7 @@ const { reportWriteup } = require('../services/tastingWriteupReports');
 // /api/tasting-writeups. Its host writes and publishes it in routes/tastings.js.
 //
 // The link is all it takes, to read the page and to report it, so no route here
-// asks who is reading. An answer is never kept by anything on the way: a page
+// asks for an account. An answer is never kept by anything on the way: a page
 // that is taken down is gone with the next request.
 //
 // Closed while the `tastings` flag is off. Mounted ahead of the app's
@@ -33,8 +33,13 @@ router.get('/:token', writeupReadLimiter, asyncHandler(async (req, res) => {
   return result.error ? sendError(res, result.error) : res.json(result);
 }));
 
+// Behind optionalAuth, which reads a session that ran out as nobody's. A report
+// sent with one is a member's: taken for nobody's it would be in no export and
+// outlive their account. The 401 makes the app renew the session and send it again.
+const sessionThatHolds = (req, res, next) => (req.headers.authorization && !req.user ? res.status(401).json({ error: 'Your session has ended. Send the report again.' }) : next());
+
 // POST /api/tasting-writeups/:token/report { reason, details? } → 201 { reported: true }
-router.post('/:token/report', writeupReportLimiter, optionalAuth, asyncHandler(async (req, res) => {
+router.post('/:token/report', writeupReportLimiter, optionalAuth, sessionThatHolds, asyncHandler(async (req, res) => {
   const result = await reportWriteup({ req }, req.params.token, req.body || {});
   return result.error ? sendError(res, result.error) : res.status(201).json(result);
 }));

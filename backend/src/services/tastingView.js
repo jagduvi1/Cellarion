@@ -662,7 +662,8 @@ function firstOfEach(rows) {
  * flight, as many of it. `scored` are the wines enough of the table gave a score.
  * An average rank is no score, so an evening that was ranked has winners and
  * nothing to compare with another evening's. The average of one taster is that
- * taster's own score, so a wine only one of them judged comes without it.
+ * taster's own score, so a wine only one of them judged comes without it, and
+ * where the wines were ranked it wins nothing: the first place is theirs too.
  * → { id, name, date, winners, scored, guessers: [{ user, points, of }] } | null
  */
 function closedRecordOf(tasting) {
@@ -675,7 +676,7 @@ function closedRecordOf(tasting) {
     const { average, count, rank } = tally.get(String(wine._id));
     return {
       is: { wineDefinition: wine.wineDefinition, label: wine.label },
-      average: count > 1 ? average : null, count, rank, scale: ranked ? null : tasting.scale, ...(ranked && several ? { flight: wine.flight } : {}),
+      average: count > 1 ? average : null, count, rank: ranked && count <= 1 ? null : rank, scale: ranked ? null : tasting.scale, ...(ranked && several ? { flight: wine.flight } : {}),
     };
   });
   const memberOf = new Map((tasting.tasters || []).filter((t) => t.user && t.state === 'joined').map((t) => [String(t._id), t.user]));

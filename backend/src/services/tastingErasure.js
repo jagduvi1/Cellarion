@@ -29,7 +29,7 @@
  */
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
-const { logAudit } = require('./audit');
+const { logAudit, logger } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
 const { freezeResults } = require('./tastingOps');
@@ -109,9 +109,17 @@ async function eraseMemberFromTastings(userId) {
 
   const hosted = await Tasting.find({ host: uid }).select('_id').lean();
   for (const { _id } of hosted) {
+    // Before it goes to its next host, whose own write-up they would come to
+    // stand beside: where this fails the tasting is still found here next time.
+    await forgetWriteupReports([_id]);
     const outcome = await passOnOrDelete(_id, uid);
     if (outcome) counts[outcome]++;
-    await forgetWriteupReports([_id]);
+    // And what a reader sent until the page was gone.
+    try {
+      await forgetWriteupReports([_id]);
+    } catch (err) {
+      logger.warn({ err, tasting: String(_id) }, 'a host was erased, and a report on their write-up may be left');
+    }
   }
 
   // Their row and their entries, wherever they still sit, and their hold on
