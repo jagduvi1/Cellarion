@@ -8,6 +8,7 @@ const eventBus = require('../services/eventBus');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const { deprecatedUseView } = require('../services/apiDeprecationNotices');
 const { noPasswordError } = require('../utils/staffAccount');
+const { ADDON_SCOPES } = require('../config/addOnRights');
 
 const { TOKEN_SCOPES, DEVICE_SCOPES, MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
 
@@ -22,8 +23,10 @@ const authLimiter = passwordConfirmLimiter;
 // by POST /api/climate/devices (a ClimateDevice), scope 'lights' by
 // POST /api/lights/controllers (a LightController). Minted here it would
 // belong to no device and be refused everywhere, so neither scope is
-// user-mintable via this route.
-const USER_MINTABLE_SCOPES = TOKEN_SCOPES.filter(s => !DEVICE_SCOPES.includes(s));
+// user-mintable via this route. Nor is an add-on right: it exists only on a
+// key the member granted an add-on on the consent screen (routes/mcpOAuth.js).
+const OTHER_KEY_SCOPES = [...DEVICE_SCOPES, ...ADDON_SCOPES];
+const USER_MINTABLE_SCOPES = TOKEN_SCOPES.filter(s => !OTHER_KEY_SCOPES.includes(s));
 
 // NOTE: of these routes only DELETE /self appears in the API-token scope
 // allowlist (middleware/apiTokenAuth.js) — a token may end ITSELF and nothing
@@ -76,9 +79,10 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Password is incorrect' });
     }
 
-    // The person's own tokens only: a device token is bounded by the cap of
-    // its device kind and takes none of these places.
-    const activeCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null, scopes: { $nin: DEVICE_SCOPES } });
+    // A device token and an add-on's key take none of these places: each is
+    // bounded by the cap of its own kind. An AI connection does take one,
+    // because it carries the same scopes as the tokens made here.
+    const activeCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null, scopes: { $nin: OTHER_KEY_SCOPES } });
     if (activeCount >= MAX_ACTIVE_TOKENS_PER_USER) {
       return res.status(400).json({ error: `Maximum of ${MAX_ACTIVE_TOKENS_PER_USER} active tokens reached — revoke one first` });
     }
@@ -136,7 +140,8 @@ router.get('/', requireAuth, async (req, res) => {
 // "delete integration") holds only its own bearer token — no session login
 // and no token id — so this is the one way it can clean up after itself.
 // Any scope may call it (middleware/apiTokenAuth.js allow-lists exactly this
-// route for every token); a JWT session has no "self" token and is told to
+// route for every token but an AI connection's, which ends itself at
+// /api/mcp/oauth/revoke); a JWT session has no "self" token and is told to
 // use DELETE /api/tokens/:id. Declared BEFORE /:id so "self" never casts.
 router.delete('/self', requireAuth, async (req, res) => {
   try {

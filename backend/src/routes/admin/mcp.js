@@ -9,8 +9,9 @@ const router = express.Router();
 
 router.use(requireAuth, requireRole('admin'));
 
-// Token scopes that mean "this credential can talk to /api/mcp" — climate-only
-// device tokens are not AI connections and are excluded from the counts.
+// Token scopes that mean "this credential can talk to /api/mcp" — device
+// tokens and add-on keys carry none of them, are not AI connections and are
+// excluded from the counts.
 const { MCP_PERSONAL_SCOPES: MCP_SCOPES } = require('../../config/constants');
 
 /**
@@ -86,11 +87,14 @@ router.get('/usage', async (req, res) => {
       // "how many users have MCP".
       //
       // Only the OAuth half gets an "active" number, and that is deliberate: an
-      // origin:'oauth' token is confined to POST /api/mcp by apiTokenAuth, so
-      // its lastUsedAt IS an MCP call. A hand-minted bearer token carrying
-      // `read` also reaches the REST GETs the Home Assistant integration polls,
-      // so ITS lastUsedAt proves nothing about MCP — counting those as active
-      // MCP users would inflate the number with pure HA traffic.
+      // OAuth token that carries one of these scopes is an AI connection,
+      // confined to /api/mcp by apiTokenAuth, so its lastUsedAt IS an MCP call.
+      // (An add-on's key never carries one, by the validator in
+      // models/ApiToken, so the $match leaves it out.) A hand-minted bearer
+      // token carrying `read` also reaches the REST GETs the Home Assistant
+      // integration polls, so ITS lastUsedAt proves nothing about MCP —
+      // counting those as active MCP users would inflate the number with pure
+      // HA traffic.
       ApiToken.aggregate([
         { $match: { revokedAt: null, scopes: { $in: MCP_SCOPES } } },
         // Collapse to one row per user first — the second $group then counts

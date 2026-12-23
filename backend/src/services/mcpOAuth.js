@@ -1,21 +1,27 @@
-// OAuth 2.1 authorization-server helpers for the MCP connector flow. Pure-ish
+// OAuth 2.1 authorization-server helpers for the consent flow. Pure-ish
 // logic — PKCE, scope handling, metadata documents, and token minting — kept
 // out of the route so it is unit-testable and the route stays a thin HTTP
 // shell.
+//
+// Keys are issued for one of two audiences: the MCP endpoint (an AI
+// connection) or the REST API (an add-on). The client's own row decides which
+// (clientTerms). The two metadata documents describe the MCP one only.
 //
 // Standards: OAuth 2.1 + RFC 8414 (AS metadata) + RFC 9728 (protected-resource
 // metadata) + RFC 7591 (DCR) + RFC 7636 (PKCE) + RFC 8707 (resource indicator).
 const crypto = require('crypto');
 const ApiToken = require('../models/ApiToken');
+const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
 
 // Access tokens are short-lived; the client refreshes silently. The refresh
 // token rotates on every use and the ApiToken row lives until revoked, so the
 // connection persists across access-token expiries.
 const ACCESS_TOKEN_TTL_SEC = 60 * 60; // 1 hour
 
-// The cel_ scopes an OAuth token may carry. offline_access is a meta-scope that
-// only signals "issue a refresh token" (we always do) — it is advertised for
-// client compatibility (claude.ai appends it) but never stored as a cel_ scope.
+// The cel_ scopes an AI connection may carry (an add-on's rights are a list of
+// their own, config/addOnRights). offline_access is a meta-scope that only
+// signals "issue a refresh token" (we always do) — it is advertised for client
+// compatibility (claude.ai appends it) but never stored as a cel_ scope.
 const { MCP_PERSONAL_SCOPES: GRANTABLE_SCOPES } = require('../config/constants');
 const SUPPORTED_SCOPES = [...GRANTABLE_SCOPES, 'offline_access'];
 
@@ -27,6 +33,14 @@ function issuer() {
 /** Canonical RFC 8707 resource identifier for the MCP endpoint (the audience). */
 function resourceUrl() {
   return `${issuer()}/api/mcp`;
+}
+
+/**
+ * RFC 8707 resource identifier for the REST API, the audience of an add-on's
+ * keys. Read by clientTerms below.
+ */
+function apiResourceUrl() {
+  return `${issuer()}/api`;
 }
 
 const OAUTH_BASE = () => `${issuer()}/api/mcp/oauth`;
@@ -109,6 +123,55 @@ function grantedScopes(scopeStr) {
   const requested = String(scopeStr || '').split(/\s+/).filter(Boolean);
   const granted = GRANTABLE_SCOPES.filter((s) => requested.includes(s));
   return granted.length ? [...new Set(granted)] : ['read'];
+}
+
+/**
+ * What a client's keys are for and what it may ask for, read from its own row:
+ * the request and the browser never decide either. Called by /authorize,
+ * /approve and /token in routes/mcpOAuth.js. Returns { audience, resource,
+ * resourceName, floor, offered(scopeStr), connectionName, connectionsLabel };
+ * `audience` is absent unless the row is marked 'api'.
+ */
+function clientTerms(client) {
+  if (client.audience === API_AUDIENCE) {
+    const ceiling = client.scopes || [];
+    return {
+      audience: API_AUDIENCE,
+      resource: apiResourceUrl(),
+      resourceName: 'the API URL',
+      floor: ADDON_BASE_SCOPE,
+      // `identity` always, and the requested rights inside the row's own list:
+      // /approve takes the scope string from the browser, so the ceiling cannot
+      // come from there.
+      offered: (scopeStr) => {
+        const requested = String(scopeStr || '').split(/\s+/);
+        return ADDON_SCOPES.filter((s) => s === ADDON_BASE_SCOPE || (requested.includes(s) && ceiling.includes(s)));
+      },
+      connectionName: (client.clientName || 'Add-on').slice(0, 100),
+      connectionsLabel: 'connected add-ons',
+    };
+  }
+  return {
+    resource: resourceUrl(),
+    resourceName: 'the MCP endpoint URL',
+    floor: 'read',
+    offered: grantedScopes,
+    // A client name may be 200 characters, a token's name 100: cut so that the
+    // suffix still fits.
+    connectionName: client.clientName ? `${client.clientName.slice(0, 95)} (AI)` : 'Connected AI',
+    connectionsLabel: 'active AI connections',
+  };
+}
+
+/**
+ * ApiToken filter for one kind of consent-screen key: an add-on's for
+ * API_AUDIENCE, AI connections for anything else. Called by the connection cap
+ * in routes/mcpOAuth.js (/token) and GET /api/chat/usage. `$ne` and not a
+ * value: an AI connection carries no `audience` at all, so a value would match
+ * none of them.
+ */
+function connectionFilter(audience) {
+  return { origin: 'oauth', audience: audience === API_AUDIENCE ? API_AUDIENCE : { $ne: API_AUDIENCE } };
 }
 
 // The longest Authorization header read as client credentials. A client id
@@ -205,9 +268,9 @@ function tokenResponse(rawAccess, rawRefresh, scopes) {
 }
 
 /**
- * Revoke every OAuth-connection token a user holds — the AI-assistant
- * connections minted through the consent flow (`oauthClientId` set), NOT the
- * user's own personal API tokens (HA integration, climate devices), which
+ * Revoke every OAuth-connection token a user holds — the AI connections and
+ * the add-ons' keys minted through the consent flow (`oauthClientId` set), NOT
+ * the user's own personal API tokens (HA integration, climate devices), which
  * carry a null `oauthClientId` and keep their deliberate PAT semantics
  * (they survive a password change).
  *
@@ -215,9 +278,10 @@ function tokenResponse(rawAccess, rawRefresh, scopes) {
  * phished OAuth connection is a third-party grant, and the natural "secure my
  * account" reflex must end it — the same trust boundary already applied to
  * login sessions and SSE streams right beside it in the auth handlers. Soft
- * revoke (`revokedAt`) so the connection still shows as revoked in the
- * Settings list; the MCP auth middleware filters `revokedAt: null`, so access
- * dies on the next request.
+ * revoke (`revokedAt`): the row stays for the data export, but Settings no
+ * longer lists it (routes/tokens.js finds only live tokens), and
+ * middleware/apiTokenAuth reads only `revokedAt: null`, so access dies on the
+ * next request.
  *
  * Returns the number of connections revoked (0 when the user had none).
  */
@@ -235,11 +299,14 @@ module.exports = {
   MAX_BASIC_AUTH_HEADER_LEN,
   issuer,
   resourceUrl,
+  apiResourceUrl,
   authServerMetadata,
   protectedResourceMetadata,
   s256,
   verifyPkce,
   grantedScopes,
+  clientTerms,
+  connectionFilter,
   parseClientBasicAuth,
   redirectUriRegistered,
   rotateCredentials,

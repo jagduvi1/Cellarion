@@ -71,11 +71,12 @@ const oauthLimiter = rateLimit({
 });
 const eventBus = require('../services/eventBus');
 const {
-  CLIENT_AUTH_METHODS, issuer, resourceUrl, verifyPkce, grantedScopes, redirectUriRegistered,
+  CLIENT_AUTH_METHODS, issuer, clientTerms, connectionFilter, verifyPkce, redirectUriRegistered,
   parseClientBasicAuth, rotateCredentials, tokenResponse,
 } = require('../services/mcpOAuth');
 
-// The OAuth 2.1 authorization server for the MCP connector (docs/mcp-oauth.md).
+// The OAuth 2.1 authorization server (docs/mcp-oauth.md): the MCP connector's,
+// and an add-on's when the client's row says so.
 // Mounted at /api/mcp/oauth. Endpoints:
 //   POST /register   RFC 7591 Dynamic Client Registration (public, rate-limited)
 //   GET  /authorize  validate the request, then bounce the browser to the
@@ -85,8 +86,10 @@ const {
 //   POST /revoke     RFC 7009 token revocation
 //
 // The issued access token is a scoped, EXPIRING cel_ ApiToken (origin:'oauth'),
-// so /api/mcp auth, the SCOPE_ALLOWLIST, instant revoke and the connected-tokens
-// UI treat it as any other token (middleware/apiTokenAuth.js).
+// so bearer auth, instant revoke and the connected-tokens UI treat it as any
+// other token. What it is for, the MCP endpoint or the REST API, is decided by
+// the client's own row (clientTerms in services/mcpOAuth), never by the request
+// or the browser, and enforced by middleware/apiTokenAuth.js on every call.
 
 // /token and /revoke are application/x-www-form-urlencoded (RFC 6749 §4.1.3 /
 // RFC 7009). The global express.json() skips those content-types, so add a
@@ -102,7 +105,10 @@ router.use(express.urlencoded({ extended: false }));
 const MAX_REDIRECT_URIS = 10;
 const MAX_REDIRECT_URI_LEN = 2048;
 const MAX_REDIRECT_URIS_TOTAL_LEN = 5 * MAX_REDIRECT_URI_LEN;
-const MAX_OAUTH_CONNECTIONS_PER_USER = 20; // Claude + ChatGPT + Desktop + … — generous, but bounded.
+// Per kind of connection: AI connections (Claude + ChatGPT + Desktop + …) and
+// add-ons are counted apart, so neither can lock the other out. Generous, but
+// bounded.
+const MAX_OAUTH_CONNECTIONS_PER_USER = 20;
 // A refresh token that was just rotated away is honoured once more for this
 // long after the rotation (OAUTH_REFRESH_GRACE_S seconds; 0 = never). A
 // client whose rotation response was lost in transit, or a second process of
@@ -191,6 +197,8 @@ router.post('/register', registerLimiter, async (req, res) => {
       clientSecretHash = OAuthClient.hashSecret(rawSecret);
     }
 
+    // A fixed list of fields, never a spread of the body: this request is
+    // anonymous, and `audience` and `scopes` would make the row an add-on's.
     const client = await OAuthClient.create({
       clientId,
       clientName: typeof body.client_name === 'string' ? body.client_name.slice(0, 200) : null,
@@ -245,8 +253,9 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     if (!code_challenge || code_challenge_method !== 'S256') {
       return redirectError(res, redirect_uri, 'invalid_request', 'PKCE code_challenge with method S256 is required', state);
     }
-    if (resource && resource !== resourceUrl()) {
-      return redirectError(res, redirect_uri, 'invalid_target', 'resource must be the MCP endpoint URL', state);
+    const terms = clientTerms(client);
+    if (resource && resource !== terms.resource) {
+      return redirectError(res, redirect_uri, 'invalid_target', `resource must be ${terms.resourceName}`, state);
     }
 
     // Hand off to the frontend consent screen, carrying the (validated) request.
@@ -299,7 +308,8 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     if (!code_challenge || code_challenge_method !== 'S256') {
       return res.status(400).json({ error: 'PKCE S256 challenge required' });
     }
-    if (resource && resource !== resourceUrl()) {
+    const terms = clientTerms(client);
+    if (resource && resource !== terms.resource) {
       return res.status(400).json({ error: 'invalid resource' });
     }
 
@@ -307,13 +317,15 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     // requested scopes ("connect read-only" is a promise the launch post
     // makes, and the consent moment is where it belongs). Rules: the choice
     // must be a subset of what the client requested (offered = requested ∩
-    // grantable), and 'read' is the floor — every flow starts with lookups,
-    // so a read-less grant would just be a broken connector. `scopes` absent
-    // (older consent pages, direct API callers) → the full intersection,
-    // exactly the previous behavior.
-    const offered = grantedScopes(scope);
+    // grantable), and the floor must be in it: 'read' for an assistant —
+    // every flow starts with lookups, so a read-less grant would just be a
+    // broken connector — and 'identity' for an add-on. `scopes` absent (older
+    // consent pages, direct API callers) → the full intersection, for an
+    // assistant only. An add-on's consent is always an explicit list: a page
+    // that does not show its rights must not be able to grant them.
+    const offered = terms.offered(scope);
     let scopes = offered;
-    if (req.body.scopes !== undefined) {
+    if (req.body.scopes !== undefined || terms.audience) {
       const chosen = req.body.scopes;
       if (!Array.isArray(chosen) || chosen.length === 0 || chosen.some((s) => typeof s !== 'string')) {
         return res.status(400).json({ error: 'scopes must be a non-empty array of scope strings' });
@@ -322,8 +334,8 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       if (invalid.length) {
         return res.status(400).json({ error: `scopes not requested by the client: ${invalid.join(', ')}` });
       }
-      if (!chosen.includes('read')) {
-        return res.status(400).json({ error: 'the read scope is required' });
+      if (!chosen.includes(terms.floor)) {
+        return res.status(400).json({ error: `the ${terms.floor} scope is required` });
       }
       scopes = offered.filter((s) => chosen.includes(s)); // canonical order, deduped
     }
@@ -336,7 +348,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       codeChallenge: code_challenge,
       codeChallengeMethod: 'S256',
       scopes,
-      resource: resource || resourceUrl(),
+      resource: resource || terms.resource,
       expiresAt: new Date(Date.now() + OAuthAuthCode.AUTH_CODE_TTL_MS),
     });
 
@@ -453,22 +465,27 @@ router.post('/token', oauthLimiter, async (req, res) => {
       if (codeDoc.clientId !== client.clientId) return refuse(client, 400, 'invalid_grant', 'code was issued to a different client');
       if (redirect_uri && redirect_uri !== codeDoc.redirectUri) return refuse(client, 400, 'invalid_grant', 'redirect_uri mismatch');
       if (!verifyPkce(code_verifier, codeDoc.codeChallenge)) return refuse(client, 400, 'invalid_grant', 'PKCE verification failed');
-      if (resource && resource !== (codeDoc.resource || resourceUrl())) return refuse(client, 400, 'invalid_target', 'resource mismatch');
+      // The key's audience comes from the client just authenticated, not from
+      // the code: the code is bound to that client and a client's audience
+      // cannot change, so a second copy could only disagree.
+      const terms = clientTerms(client);
+      if (resource && resource !== (codeDoc.resource || terms.resource)) return refuse(client, 400, 'invalid_target', 'resource mismatch');
 
-      // Bound how many live AI connections one account can accrue.
-      const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, origin: 'oauth', revokedAt: null });
+      // Bound how many live connections of this kind one account can accrue.
+      const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, ...connectionFilter(terms.audience), revokedAt: null });
       if (activeConnections >= MAX_OAUTH_CONNECTIONS_PER_USER) {
-        return refuse(client, 400, 'invalid_grant', `too many active AI connections (max ${MAX_OAUTH_CONNECTIONS_PER_USER}); revoke one in Settings`);
+        return refuse(client, 400, 'invalid_grant', `too many ${terms.connectionsLabel} (max ${MAX_OAUTH_CONNECTIONS_PER_USER}); revoke one in Settings`);
       }
 
       const cred = rotateCredentials();
       const token = await ApiToken.create({
         user: codeDoc.user,
-        name: client.clientName ? `${client.clientName} (AI)` : 'Connected AI',
+        name: terms.connectionName,
         scopes: codeDoc.scopes,
         origin: 'oauth',
         oauthClientId: client.clientId,
-        resource: codeDoc.resource || resourceUrl(),
+        resource: codeDoc.resource || terms.resource,
+        ...(terms.audience ? { audience: terms.audience } : {}),
         ...cred.fields,
       });
       // Mark used → make the client permanent (drop the never-used TTL).

@@ -6,6 +6,8 @@
  */
 const crypto = require('crypto');
 const oauth = require('./mcpOAuth');
+const ApiToken = require('../models/ApiToken');
+const { ADDON_SCOPES } = require('../config/addOnRights');
 
 beforeAll(() => { process.env.FRONTEND_URL = 'https://cellarion.app'; });
 
@@ -45,6 +47,86 @@ describe('grantedScopes — narrow only, read floor', () => {
     expect(oauth.grantedScopes('')).toEqual(['read']);
     expect(oauth.grantedScopes(undefined)).toEqual(['read']);
     expect(oauth.grantedScopes('write write')).toEqual(['write']); // deduped
+  });
+
+  test('a client asking only for add-on rights over MCP is offered read, as for any unknown word', () => {
+    for (const right of ADDON_SCOPES) expect(oauth.grantedScopes(right)).toEqual(['read']);
+    expect(oauth.grantedScopes(ADDON_SCOPES.join(' '))).toEqual(['read']);
+    // Beside a scope it may have, an add-on right adds nothing.
+    expect(oauth.grantedScopes(`write ${ADDON_SCOPES.join(' ')}`)).toEqual(['write']);
+  });
+});
+
+describe('clientTerms — the client\'s own row decides what its keys are for', () => {
+  const AI_TERMS = {
+    resource: 'https://cellarion.app/api/mcp',
+    resourceName: 'the MCP endpoint URL',
+    floor: 'read',
+    connectionName: 'Claude (AI)',
+    connectionsLabel: 'active AI connections',
+  };
+  // Lists its rights in another order than config/addOnRights does.
+  const addOn = (over = {}) => ({ clientName: 'Wine Journal', audience: 'api', scopes: ['cellar_read', 'wishlist_add'], ...over });
+
+  test.each([
+    ['without the mark', {}],
+    ['with null for a mark', { audience: null }],
+    ['with an empty mark', { audience: '' }],
+    ['marked "mcp"', { audience: 'mcp' }],
+    ['marked "API"', { audience: 'API' }],
+    ['with a list of rights but no mark', { scopes: ['wishlist_add', 'cellar_read'] }],
+  ])('a client %s gets the terms of an AI connection', (_label, row) => {
+    const { offered, ...terms } = oauth.clientTerms({ clientName: 'Claude', ...row });
+    // Strict: an `audience` key, even an undefined one, is a difference.
+    expect(terms).toStrictEqual(AI_TERMS);
+    expect(offered('write consume read')).toEqual(['read', 'consume', 'write']);
+    expect(offered('write cellar_read')).toEqual(['write']);
+    expect(offered('')).toEqual(['read']);
+  });
+
+  test('a client marked "api" gets the terms of an add-on', () => {
+    const { offered, ...terms } = oauth.clientTerms(addOn());
+    expect(terms).toStrictEqual({
+      audience: 'api',
+      resource: 'https://cellarion.app/api',
+      resourceName: 'the API URL',
+      floor: 'identity',
+      connectionName: 'Wine Journal',
+      connectionsLabel: 'connected add-ons',
+    });
+  });
+
+  test.each([
+    ['nothing', undefined, ['identity']],
+    ['an empty scope', '', ['identity']],
+    ['the scopes of an AI connection', 'read consume write', ['identity']],
+    ['a right outside its list', 'bottles_add', ['identity']],
+    ['rights inside and outside its list', 'wine_match cellar_read bottles_add', ['identity', 'cellar_read']],
+    ['all its rights, out of order and one twice', 'cellar_read wishlist_add identity cellar_read', ['identity', 'wishlist_add', 'cellar_read']],
+  ])('an add-on is offered identity and what it asks for inside its own list: %s', (_label, asked, offered) => {
+    expect(oauth.clientTerms(addOn()).offered(asked)).toEqual(offered);
+  });
+
+  test('an add-on\'s list can hold back rights but never add an AI connection\'s scopes', () => {
+    const everything = ['read', 'consume', 'write', ...ADDON_SCOPES].join(' ');
+    expect(oauth.clientTerms(addOn({ scopes: undefined })).offered(everything)).toEqual(['identity']);
+    expect(oauth.clientTerms(addOn({ scopes: ['read', 'write', 'wishlist_add'] })).offered(everything)).toEqual(['identity', 'wishlist_add']);
+  });
+
+  test('a client without a name still gives its key one', () => {
+    expect(oauth.clientTerms({ clientName: null }).connectionName).toBe('Connected AI');
+    expect(oauth.clientTerms(addOn({ clientName: null })).connectionName).toBe('Add-on');
+  });
+
+  test('a 200-character client name gives a name of 100, which a token can store', () => {
+    const clientName = 'x'.repeat(200); // the most /register keeps
+    const ai = oauth.clientTerms({ clientName }).connectionName;
+    const addOnName = oauth.clientTerms(addOn({ clientName })).connectionName;
+    expect(ai).toBe(`${'x'.repeat(95)} (AI)`);
+    expect(addOnName).toBe('x'.repeat(100));
+    for (const name of [ai, addOnName]) {
+      expect(new ApiToken({ name }).validateSync('name')).toBeUndefined();
+    }
   });
 });
 
@@ -87,6 +169,12 @@ describe('discovery documents', () => {
     expect(m.resource).toBe('https://cellarion.app/api/mcp');
     expect(m.authorization_servers).toEqual(['https://cellarion.app']);
     expect(m.bearer_methods_supported).toEqual(['header']);
+  });
+
+  test('both discovery documents advertise read, consume, write and offline_access, nothing else', () => {
+    const advertised = ['read', 'consume', 'write', 'offline_access'];
+    expect(oauth.authServerMetadata().scopes_supported).toEqual(advertised);
+    expect(oauth.protectedResourceMetadata().scopes_supported).toEqual(advertised);
   });
 });
 

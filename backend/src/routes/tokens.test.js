@@ -39,6 +39,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const ApiToken = require('../models/ApiToken');
 const { logAudit } = require('../services/audit');
+const { ADDON_SCOPES } = require('../config/addOnRights');
 const tokensRouter = require('./tokens');
 
 let server, baseUrl;
@@ -135,7 +136,7 @@ describe('POST /api/tokens', () => {
     ApiToken.countDocuments.mockResolvedValue(0);
     ApiToken.create.mockImplementation(async (doc) => ({ ...doc, _id: 't1', createdAt: new Date() }));
     await request('POST', '/api/tokens', validBody);
-    expect(ApiToken.countDocuments).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, scopes: { $nin: ['climate', 'lights'] } });
+    expect(ApiToken.countDocuments).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, scopes: { $nin: ['climate', 'lights', ...ADDON_SCOPES] } });
   });
 
   test.each([['climate'], ['lights']])('a %s token cannot be made here: it is minted with its device', async (scope) => {

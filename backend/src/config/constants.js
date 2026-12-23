@@ -189,7 +189,9 @@ const DISCUSSION_MAX_LENGTHS = { title: 200, body: 5000, replyBody: 3000 };
 // admin usage-view connection filter, so adding a scope can't silently miss
 // one of the three. NOT the same as ApiToken.TOKEN_SCOPES, which also
 // includes the device scopes 'climate' and 'lights' (ApiToken.DEVICE_SCOPES:
-// a device's own credential, never an MCP connection).
+// a device's own credential, never an MCP connection) and the rights of an
+// add-on's key (config/addOnRights). Never add those here: this list is
+// advertised to AI clients and granted to them.
 const MCP_PERSONAL_SCOPES = ['read', 'consume', 'write'];
 
 // Support-ticket categories — single source for the model enum, the
