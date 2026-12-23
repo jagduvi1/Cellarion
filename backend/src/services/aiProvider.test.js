@@ -265,9 +265,39 @@ describe('openai create', () => {
     const body = JSON.parse(init.body);
     expect(body.model).toBe('llama3.1');
     expect(body.max_tokens).toBe(600);
+    expect(body.max_completion_tokens).toBeUndefined();
     expect(body.thinking).toBeUndefined();
     expect(body.stream).toBeUndefined();
     expect(init.headers.Authorization).toBeUndefined(); // no key set
+  });
+
+  test.each([
+    ['api.openai.com', 'text-model', 'read this'],
+    ['eu.api.openai.com', 'text-model', 'read this'],
+    ['api.openai.com', 'vision-model', [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'BB' } }]],
+  ])('uses the completion token limit on %s for %s', async (host, model, content) => {
+    process.env.OPENAI_BASE_URL = `https://${host}/v1/`;
+    process.env.AI_MODEL = 'text-model';
+    process.env.AI_VISION_MODEL = 'vision-model';
+    global.fetch.mockResolvedValueOnce(okJson({ choices: [{ message: { content: 'ok' } }] }));
+    await aiProvider.getChatClient().messages.create({
+      max_tokens: 600, messages: [{ role: 'user', content }],
+    });
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(body.model).toBe(model);
+    expect(body.max_completion_tokens).toBe(600);
+    expect(body.max_tokens).toBeUndefined();
+  });
+
+  test.each(['proxyapi.openai.com', 'api.openai.com.example.org'])('keeps max_tokens on %s', async host => {
+    process.env.OPENAI_BASE_URL = `https://${host}/v1`;
+    global.fetch.mockResolvedValueOnce(okJson({ choices: [{ message: { content: 'ok' } }] }));
+    await aiProvider.getChatClient().messages.create({
+      max_tokens: 600, messages: [{ role: 'user', content: 'read this' }],
+    });
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(body.max_tokens).toBe(600);
+    expect(body.max_completion_tokens).toBeUndefined();
   });
 
   test('sends Authorization header when OPENAI_API_KEY is set and picks the vision model for images', async () => {
