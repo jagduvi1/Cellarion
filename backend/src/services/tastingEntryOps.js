@@ -23,7 +23,7 @@ const Cellar = require('../models/Cellar');
 const { stripHtml } = require('../utils/sanitize');
 const { scalarOf } = require('../utils/validation');
 const { isValidRating, toNormalized } = require('../utils/ratingUtils');
-const { logAudit } = require('./audit');
+const { logAudit, logger } = require('./audit');
 const { createEntry: createJournalEntry, MAX_PAIRINGS } = require('./journalOps');
 const { consumeBottle, updateBottleFields } = require('./bottleOps');
 const { CONSUMED_STATUSES } = require('../config/constants');
@@ -429,8 +429,9 @@ async function rateOwnBottles(req, scored) {
  * gave one. No leaves the bottle as it is. Either way it is not asked again.
  * REST POST /api/tastings/:id/bottles/:letter and MCP save_tasting_notes.
  * → { drunk, bottleId } | { error }: `drunk` says that this call marked it.
- * With `already: true` where the question had been answered, and `gone: true`
- * where a yes found the bottle drunk, or given away or sold, before
+ * With `already: true` where the question had been answered, also by the same
+ * answer sent twice in one moment, and `gone: true` where a yes found the bottle
+ * drunk, or given away or sold, before
  */
 async function answerDrunk({ req, via }, id, letter, drunk) {
   if (typeof drunk !== 'boolean') return invalid('drunk must be true or false');
@@ -442,33 +443,47 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   if (!tasting.startedAt || !wine.revealedAt || !wine.bottle || !wine.addedBy || !sameId(wine.addedBy, req.user.id)) {
     return REFUSE.notYourBottle();
   }
-  if (wine.drunkAnsweredAt) return { drunk: false, bottleId: wine.bottle, already: true };
+  const answered = { drunk: false, bottleId: wine.bottle, already: true };
+  if (wine.drunkAnsweredAt) return answered;
+  const bottle = drunk ? await editableBottle(req.user.id, wine.bottle) : null;
+  if (drunk && !bottle) return REFUSE.bottleGone();
+  const gone = Boolean(bottle) && CONSUMED_STATUSES.includes(bottle.status);
 
-  let marked = false;
-  let gone = false;
-  if (drunk) {
-    const bottle = await editableBottle(req.user.id, wine.bottle);
-    if (!bottle) return REFUSE.bottleGone();
-    gone = CONSUMED_STATUSES.includes(bottle.status);
-    if (!gone) {
-      const entry = entryOf(tasting, me, wine);
-      const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
+  // Answer first, in one guarded step, as saveNotes does: a second yes finds
+  // it answered and marks nothing twice.
+  const claimed = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, drunkAnsweredAt: null } } },
+    { $set: { 'wines.$.drunkAnsweredAt': new Date() } },
+    { new: true },
+  ).lean();
+  if (!claimed) return answered;
+  const marked = Boolean(bottle) && !gone;
+  if (marked) {
+    const entry = entryOf(tasting, me, wine);
+    const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
+    // Nothing was marked: let the question be asked again.
+    const askAgain = () => Tasting.updateOne({ _id: tasting._id, 'wines._id': wine._id }, { $set: { 'wines.$.drunkAnsweredAt': null } });
+    try {
       const result = await consumeBottle(bottle, {
         reason: 'drank',
         consumedAt: new Date(when).toISOString(),
         ...(entry && entry.score !== null ? { rating: entry.score, ratingScale: entry.scale } : {}),
         ...(entry && entry.note ? { note: entry.note } : {}),
       }, req);
-      if (result.error) return { error: { ...result.error, code: null, body: { error: result.error.message } } };
-      marked = true;
+      if (result.error) {
+        await askAgain();
+        return { error: { ...result.error, code: null, body: { error: result.error.message } } };
+      }
+    } catch (err) {
+      // It may have failed at what comes after the bottle was marked. Then it is drunk, and that is the answer.
+      if (!(await Bottle.exists({ _id: bottle._id, status: 'drank' }))) {
+        await askAgain();
+        throw err;
+      }
+      logger.warn({ err, bottle: String(bottle._id) }, 'a bottle was marked as drunk after a tasting, and what follows from it failed');
     }
   }
-  const updated = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, 'wines._id': wine._id },
-    { $set: { 'wines.$.drunkAnsweredAt': new Date() } },
-    { new: true },
-  ).lean();
-  if (updated) audit(req, 'tasting.bottle_answer', updated, auditDetail(via, { letter: wine.letter, drunk: marked }));
+  audit(req, 'tasting.bottle_answer', claimed, auditDetail(via, { letter: wine.letter, drunk: marked }));
   return { drunk: marked, bottleId: wine.bottle, ...(gone ? { gone: true } : {}) };
 }
 

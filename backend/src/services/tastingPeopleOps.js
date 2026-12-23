@@ -299,7 +299,9 @@ async function leaveTasting({ req, via }, who, id) {
  * nobody in, and opening one is refused like joining by it.
  * REST PUT /api/tastings/:id/join-link and MCP update_tasting.
  * → { tasting } | { error }, with `already: true` where the same link let people
- * in, or none did, before, and `replaced: true` where another link is dead now
+ * in, or none did, before, and `replaced: true` where another link is dead now.
+ * Two calls that would each make a new link make one: the later is answered with
+ * the first one's, `already: true`
  */
 async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
   if (req.user.isDemo) return DEMO_REFUSAL();
@@ -313,11 +315,18 @@ async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
   if (open && (reset === true || !tasting.joinCode)) $set.joinCode = mintJoinCode();
   const updated = await Tasting.findOneAndUpdate(
     // The stage that was read: a reveal landing in between must not leave a link open behind it.
-    { _id: tasting._id, status: tasting.status },
+    // And the link that was read, where a new one takes its place.
+    { _id: tasting._id, status: tasting.status, ...($set.joinCode ? { joinCode: tasting.joinCode ?? null } : {}) },
     { $set, $inc: { version: 1 } },
     { new: true },
   ).lean();
-  if (!updated) return REFUSE.changed();
+  if (!updated) {
+    // Another call made a new link in the same moment, and its address was handed out: it is this one's too.
+    const again = await loadForHost(req.user.id, id);
+    if (again.error) return again;
+    const made = linkAdmits(again.tasting) && again.tasting.joinCode !== tasting.joinCode;
+    return open && made ? { tasting: again.tasting, already: true } : REFUSE.changed();
+  }
   audit(req, 'tasting.join_link', updated, auditDetail(via, { open, reset: Boolean($set.joinCode) }));
   const already = !$set.joinCode && linkAdmits(tasting) === open;
   const replaced = Boolean($set.joinCode && tasting.joinCode);
@@ -468,6 +477,7 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
   const { tasting, me: guest } = loaded;
   const uid = oid(req.user.id);
   const own = tasting.tasters.find((t) => t.user && String(t.user) === String(uid));
+  // Said only to a key that still works: the guest's page reads from it that the seat has not moved (frontend TastingGuest).
   if (own && own.state === 'joined') return REFUSE.alreadyIn();
 
   // One update: the member's other row goes and the guest row becomes theirs

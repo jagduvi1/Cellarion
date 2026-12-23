@@ -10,10 +10,13 @@
  *
  * Every function takes { req, via } first (req.user is the member acting,
  * `via` names the surface in the audit row) and returns { tasting } — the
- * stored document, lean — or { error: { status, message, code, body } }. Where
- * what was asked for was so already the result says it with `already: true`,
- * here and in the other tasting services: the trail of an assistant's actions
- * holds only what changed (mcp/tastingTrail).
+ * stored document, lean — or { error: { status, message, code, body } }. The
+ * result says whether anything changed, here and in the other tasting services:
+ * the trail of an assistant's actions holds only what did (mcp/tastingTrail).
+ * Where one thing is asked for and was so already, that is refused or said with
+ * `already: true`; where it can be several, what changed is named or counted
+ * (`changed`, `saved` and `cleared`, `revealed`, `added`, `invited`), and an
+ * empty list or a zero means that nothing did.
  */
 const crypto = require('crypto');
 const mongoose = require('mongoose');
@@ -26,7 +29,7 @@ const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId, parseAndValidateVintage, scalarOf } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { findVisibleWine } = require('./wineVisibility');
-const { logAudit } = require('./audit');
+const { logAudit, logger } = require('./audit');
 const { tallyFor } = require('./tastingTally');
 const { headToHead, bestValue } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
@@ -970,6 +973,9 @@ async function closeTasting({ req, via }, id) {
 }
 
 // `onlyIf` is a filter the tasting still has to match when the close lands.
+// Once it has landed the tasting is closed for good, so a failure in what
+// follows is no failure to close: whoever closed it is answered, and the tasters
+// are told. Figures that were not frozen are, before anybody goes (freezeResults).
 async function closeNow(tastingId, onlyIf = {}) {
   const now = new Date();
   // First the status, in one step with the reveal of what was still hidden:
@@ -981,8 +987,14 @@ async function closeNow(tastingId, onlyIf = {}) {
     { new: true, arrayFilters: [{ 'w.revealedAt': null }] },
   ).lean();
   if (!closed) return null;
-  const withLetters = (await ensureLetters(closed)) || closed;
-  return (await freezeResults(withLetters)) || withLetters;
+  let record = closed;
+  try {
+    record = (await ensureLetters(record)) || record;
+    record = (await freezeResults(record)) || record;
+  } catch (err) {
+    logger.warn({ err, tasting: String(tastingId) }, 'a tasting was closed, and its letters or its figures could not be written');
+  }
+  return record;
 }
 
 // A tasting closed before it ever started has wines without letters; a

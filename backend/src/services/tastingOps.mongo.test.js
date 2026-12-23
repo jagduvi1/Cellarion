@@ -338,6 +338,33 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       await settle();
       expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
     });
+
+    test('where its figures cannot be written it is closed all the same: the host is answered, the members are told, and it is in the log', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
+      await settle();
+      jest.clearAllMocks();
+
+      const real = Tasting.findOneAndUpdate;
+      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
+        if (args[1].$set && 'headToHead' in args[1].$set) throw new Error('the database is away');
+        return real.apply(Tasting, args);
+      });
+      const closed = await api('POST', `/${id}/close`, HOST);
+      away.mockRestore();
+      expect(closed).toMatchObject({ status: 200, body: { tasting: { status: 'closed' } } });
+      expect((await sentNotifications()).map((n) => [String(n.userId), n.type])).toEqual([[String(ANNA), 'tasting_results']]);
+      const { logAudit, logger } = require('./audit');
+      expect(logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toHaveLength(1);
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ tasting: id }), expect.any(String));
+
+      // They are frozen before the first of its tasters goes.
+      expect((await Tasting.findById(id).lean()).wines.map((w) => w.result)).toEqual([null, null, null]);
+      expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(200);
+      expect((await Tasting.findById(id).lean()).wines.map((w) => w.result.average)).toEqual([90, null, null]);
+    });
   });
 
   describe('an assistant at work on a running tasting', () => {

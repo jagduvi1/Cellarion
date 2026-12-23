@@ -16,9 +16,10 @@ const nameIn = (sent) => (sent.isError ? null : JSON.parse(sent.content[0].text)
 /**
  * A tool's handler with its row in the trail. `run(args, ctx, done)` notes in
  * `done` what it changed as it changes it, so what was applied before a later
- * step was refused, or failed, is written down too; a tool that was sent no
- * tasting_id notes it there as soon as it has one. `words(done, args)` says it
- * in short parts; with none of them nothing changed, and there is no row.
+ * step was refused, or failed, is written down too; a tool that can find its
+ * tasting by something else than a tasting_id notes its id there, and that one
+ * is the row's whatever tasting_id was sent along. `words(done, args)` says it in
+ * short parts; with none of them nothing changed, and there is no row.
  *
  * The row holds the tasting's id and those words, whatever the caller was
  * answered: an answer has names, places and prices in it. It also completes the
@@ -36,7 +37,7 @@ function trailed(tool, words, run) {
     } finally {
       const parts = words(done, args);
       if (parts.length) {
-        const tastingId = String(args.tasting_id || done.tasting_id);
+        const tastingId = String(done.tasting_id || args.tasting_id);
         await logAction(ctx, {
           tool, action: 'tasting', detail: { tastingId, did: parts },
           idempotencyKey: args.idempotency_key || null,
@@ -87,10 +88,17 @@ const answerCount = ({ saved, cleared }) => (saved.length ? 'answers_set' : clea
 
 const forWhom = (args) => (args.for_taster_id ? ' for a taster on paper' : '');
 
-/** score_wine: which fields of which glass, never what is in them. */
+/**
+ * score_wine: which fields of which glass, never what is in them. A scale is the
+ * taster's for the glasses that follow, and no part of this one.
+ */
 const enteredInWords = ({ saved = [], cleared = [] }, args) => {
-  const parts = [saved.length && `${saved.join(' and ')} saved`, cleared.length && `${cleared.join(' and ')} cleared`].filter(Boolean);
-  return parts.length ? [`wine ${args.letter.toUpperCase()}, ${parts.join(', ')}${forWhom(args)}`] : [];
+  const kept = saved.filter((field) => field !== 'scale');
+  const parts = [kept.length && `${kept.join(' and ')} saved`, cleared.length && `${cleared.join(' and ')} cleared`].filter(Boolean);
+  return [
+    parts.length && `wine ${args.letter.toUpperCase()}, ${parts.join(', ')}${forWhom(args)}`,
+    kept.length < saved.length && `scale chosen for ${args.for_taster_id ? 'the scores of a taster on paper' : 'your scores'}`,
+  ].filter(Boolean);
 };
 
 /** rank_wines: which flight, never the order. */

@@ -210,6 +210,59 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
       });
       expect((await Tasting.findById(id).lean()).wines[0].drunkAnsweredAt).toBeNull();
     });
+
+    describe('answered once, whatever happens on the way', () => {
+      /** One bottle of the host's, poured and revealed. */
+      const poured = async (fields) => {
+        const bottle = await newBottle(fields);
+        const id = await newTasting({ mode: 'open', wines: [{ bottleId: String(bottle) }] });
+        await api('POST', `/${id}/start`, HOST);
+        await api('POST', `/${id}/reveal`, HOST, { all: true });
+        return { id, bottle, yes: () => api('POST', `/${id}/bottles/A`, HOST, { drunk: true }) };
+      };
+      const written = (action) => audit.logAudit.mock.calls.filter((c) => c[1] === action).map((c) => c[3]);
+      const statusOf = async (bottle) => (await Bottle.findById(bottle).lean()).status;
+
+      test('two yeses in one moment mark the bottle once, and only one of them says that it did', async () => {
+        const { bottle, yes } = await poured();
+        const both = await Promise.all([yes(), yes()]);
+        expect(both.map((res) => res.status)).toEqual([200, 200]);
+        expect(both.map((res) => res.body).sort((a, b) => b.drunk - a.drunk)).toEqual([
+          { drunk: true, bottleId: String(bottle) }, { drunk: false, bottleId: String(bottle), already: true },
+        ]);
+        expect(await statusOf(bottle)).toBe('drank');
+        expect(written('bottle.consume')).toHaveLength(1);
+        expect(written('tasting.bottle_answer')).toEqual([{ via: 'rest', letter: 'A', drunk: true }]);
+      });
+
+      test('a bottle that could not be marked is asked about again', async () => {
+        const { id, bottle, yes } = await poured();
+        const away = jest.spyOn(Bottle.prototype, 'save').mockRejectedValueOnce(new Error('the database is away'));
+        expect((await yes()).status).toBe(500);
+        away.mockRestore();
+        expect([await statusOf(bottle), (await glassOf(id, HOST, 'A')).askDrunk]).toEqual(['active', true]);
+
+        // On order it is not in the cellar yet: refused, and nothing is answered.
+        await Bottle.updateOne({ _id: bottle }, { $set: { status: 'ordered' } });
+        expect((await yes()).status).toBe(409);
+        expect((await Tasting.findById(id).lean()).wines[0].drunkAnsweredAt).toBeNull();
+        expect(written('tasting.bottle_answer')).toEqual([]);
+
+        await Bottle.updateOne({ _id: bottle }, { $set: { status: 'active' } });
+        expect((await yes()).body).toEqual({ drunk: true, bottleId: String(bottle) });
+      });
+
+      test('where the bottle was marked and what follows from it failed, the answer says that it was', async () => {
+        const { bottle, yes } = await poured();
+        const away = jest.spyOn(require('../models/Rack'), 'updateMany').mockRejectedValueOnce(new Error('the database is away'));
+        expect(await yes()).toEqual({ status: 200, body: { drunk: true, bottleId: String(bottle) } });
+        away.mockRestore();
+        expect(await statusOf(bottle)).toBe('drank');
+        expect(written('tasting.bottle_answer')).toEqual([{ via: 'rest', letter: 'A', drunk: true }]);
+        expect(audit.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ bottle: String(bottle) }), expect.any(String));
+        expect((await yes()).body).toEqual({ drunk: false, bottleId: String(bottle), already: true });
+      });
+    });
   });
 
   describe('each on their own scale', () => {

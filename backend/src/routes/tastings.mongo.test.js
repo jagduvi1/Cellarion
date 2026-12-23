@@ -252,6 +252,8 @@ describeWithMongo('tastings (real MongoDB)', () => {
       const stored = await Tasting.findById(id).lean();
       expect(stored.tasters.filter((t) => !t.user)).toEqual([]);
       expect(stored.entries).toHaveLength(1);
+      // Asked for again with the key that has moved: there is no such seat, and not that Carl has one of his own.
+      expect(await api('POST', `/${id}/claim`, CARL, { guestKey })).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
       // The host already has a seat: a guest key does not give them a second one.
       const { guestKey: second } = await joinGuest(code, 'Second');
       expect((await api('POST', `/${id}/claim`, HOST, { guestKey: second })).body.code).toBe('tasting_already_in');

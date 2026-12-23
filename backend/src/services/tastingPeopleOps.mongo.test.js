@@ -355,6 +355,33 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       for (const res of [mine, other]) expect(res).toMatchObject({ status: 200, body: { tasting: { id, me: { state: 'joined' } } } });
       expect((await Tasting.findById(id).lean()).tasters.filter((t) => String(t.user) === String(ANNA))).toHaveLength(1);
     });
+
+    test.each([
+      ['opened for the first time', null, { open: true }],
+      ['replaced', 'there is one', { open: true, reset: true }],
+    ])('a link %s from two devices at once is one link: the address each of them hands out lets people in', async (_, before, ask) => {
+      const id = await newTasting();
+      const first = before && await openLink(id);
+      const put = () => api('PUT', `/${id}/join-link`, HOST, ask);
+      let other;
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => { other = await put(); });
+      const mine = await put();
+      expect(waylaid.used).toBe(true);
+      const codes = [other, mine].map((res) => res.body.tasting.join.code);
+      expect(codes[0]).toBe(codes[1]);
+      expect(codes[0]).not.toBe(first);
+      expect([other.body.already, mine.body.already]).toEqual([undefined, true]);
+      expect((await guestApi('GET', `/invite/${codes[0]}`)).status).toBe(200);
+      expect(audit.logAudit.mock.calls.filter((c) => c[1] === 'tasting.join_link').slice(before ? 1 : 0)).toHaveLength(1);
+    });
+
+    test('a link that is to be replaced while the tasting starts is not answered with the one that should go', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/start`, HOST));
+      expect(await api('PUT', `/${id}/join-link`, HOST, { open: true, reset: true })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect((await Tasting.findById(id).lean()).joinCode).toBe(code);
+    });
   });
 
   describe('a demo account', () => {

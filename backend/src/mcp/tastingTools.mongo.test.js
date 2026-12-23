@@ -5,7 +5,8 @@
  *
  * WHY THIS TEST EXISTS:
  * A row in the trail is what a member is told their assistant did. Whether a
- * call changed anything only the services know, from what was stored before; and
+ * call changed anything only the services know, from what was stored before, and
+ * from which of two calls in one moment got there first; and
  * a key claimed by one call and completed by it is two writes on a unique
  * index. Neither shows with the services or the ledger mocked
  * (tastingTools.trail.test.js covers the words).
@@ -45,7 +46,7 @@ const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('mcp/tastingTools.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
-  const { api, HOST, ANNA, BOTTLE, newTasting, newBottle, openLink, clearTastings } = suite;
+  const { api, HOST, ANNA, BOTTLE, newTasting, newBottle, openLink, beforeNextWrite, clearTastings } = suite;
   let McpActionLog; let Tasting; let allTools; let budgetedHandler;
 
   beforeAll(async () => {
@@ -187,8 +188,12 @@ describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
       expect(await enter({ guess })).toBe('wine A, guess saved');
       expect(await enter({ guess })).toBeNull();
       expect(await enter({ score: 85, note: null })).toBe('wine A, score saved, note cleared');
-      expect(await enter({ scale: '20' })).toBe('wine A, scale saved');
+      // The glass keeps its 85 out of 100: the scale is for the ones that follow.
+      expect(await enter({ scale: '20' })).toBe('scale chosen for your scores');
       expect(await enter({ scale: '20' })).toBeNull();
+      expect((await viewed(id)).glasses.find((g) => g.letter === 'A').my).toMatchObject({ score: 85, scale: '100' });
+      expect(await enter({ score: 17, scale: '20' })).toBe('wine A, score saved');
+      expect(await enter({ score: 4.5, scale: '5' })).toBe('wine A, score saved, scale chosen for your scores');
       expect(await enter({ score: null, guess: null })).toBe('wine A, score and guess cleared');
       expect(await enter({ score: null })).toBeNull();
     });
@@ -237,6 +242,47 @@ describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
       const statuses = await mongoose.connection.collection('bottles').find({ _id: { $in: [drunk, given, poured, BOTTLE] } }).sort({ _id: 1 }).toArray();
       expect(Object.fromEntries(statuses.map((b) => [String(b._id), b.status])))
         .toEqual({ [drunk]: 'drank', [given]: 'gifted', [poured]: 'drank', [BOTTLE]: 'active' });
+    });
+
+    test('a call sent twice in one moment changed it once: a seat taken by a link, a bottle marked as drunk, a link opened', async () => {
+      const twice = async (user, name, args) => {
+        await McpActionLog.deleteMany({});
+        const both = await Promise.all([send(user, name, args), send(user, name, args)]);
+        expect(both.map((sent) => sent.error)).toEqual([undefined, undefined]);
+        return (await rows()).map((row) => row.detail.did.join(', '));
+      };
+      const bottle = await newBottle();
+      const id = await newTasting({ mode: 'open', wines: [{ bottleId: String(bottle) }] });
+      expect(await twice(HOST, 'update_tasting', { tasting_id: id, join_link: 'open' })).toEqual(['join link opened']);
+      expect(await twice(ANNA, 'respond_to_tasting', { join_code: (await viewed(id)).join.code })).toEqual(['joined by its link']);
+      await api('POST', `/${id}/start`, HOST);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(await twice(HOST, 'save_tasting_notes', { tasting_id: id, bottles: [{ letter: 'A', drunk: true }] })).toEqual(['1 of your bottles marked as drunk']);
+    });
+
+    test('a seat found taken by the first of two joins is no second join, also where the second had read the list before', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      let first;
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => { first = await send(ANNA, 'respond_to_tasting', { join_code: code }); });
+      expect((await send(ANNA, 'respond_to_tasting', { join_code: code })).summary).toBe('The user had joined "Friday flight" already');
+      expect(waylaid.used).toBe(true);
+      expect(first.summary).toBe('Joined "Friday flight"');
+      expect((await rows()).map((row) => row.detail.did)).toEqual([['joined by its link']]);
+    });
+
+    test('a tasting that was closed, and whose figures could not be written, is a row all the same', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', `/${id}/start`, HOST);
+      const real = Tasting.findOneAndUpdate;
+      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
+        if (args[1].$set && 'headToHead' in args[1].$set) throw new Error('the database is away');
+        return real.apply(Tasting, args);
+      });
+      const did = await wrote(HOST, 'update_tasting', { tasting_id: id, close: true, confirm: true });
+      away.mockRestore();
+      expect(did).toBe('closed');
+      expect((await viewed(id)).status).toBe('closed');
     });
   });
 

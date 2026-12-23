@@ -86,6 +86,9 @@ const DID = [
     'Tasting: wine C, note saved for a taster on paper'],
   ['score_wine', { letter: 'C', score: null, note: 'tar and roses' }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: 'tar and roses' }, saved: ['note'], cleared: ['score'] }),
     'Tasting: wine C, note saved, score cleared'],
+  ['score_wine', { letter: 'C', scale: '20' }, () => entries.saveEntry.mockResolvedValue({ entry: null, saved: ['scale'], cleared: [] }), 'Tasting: scale chosen for your scores'],
+  ['score_wine', { letter: 'C', score: 17.5, scale: '20', for_taster_id: OLGA }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: 17.5, scale: '20', note: '' }, saved: ['score', 'scale'], cleared: [] }),
+    'Tasting: wine C, score saved for a taster on paper, scale chosen for the scores of a taster on paper'],
   ['rank_wines', { flight: 2, order: ['D', 'C'] }, () => saveRanking.mockResolvedValue({ ranking: { flight: 2, order: ['D', 'C'] } }), 'Tasting: ranking of flight 2 saved'],
   ['rank_wines', { flight: 2, order: [] }, () => saveRanking.mockResolvedValue({ ranking: { flight: 2, order: [] } }), 'Tasting: ranking of flight 2 cleared'],
   ['bring_wine', { add: [{ name: 'Secret Syrah' }], remove_wine_entry_ids: [W1] }, () => {
@@ -152,6 +155,13 @@ test('a call that changed something and could not be answered names its tasting 
   await expect(call('respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) })).rejects.toThrow('the database is away');
   expect(logAction.mock.calls.map(([, row]) => [row.detail.tastingId, row.idempotencyKey, row.result.summary]))
     .toEqual([[T, 'k1', 'Tasting: created'], [T, null, 'Tasting: joined by its link']]);
+});
+
+test('a join by link is written down under the tasting that was joined, whichever id was sent along', async () => {
+  const looked = 'f'.repeat(24);
+  people.joinAsMember.mockResolvedValue(tasting);
+  await call('respond_to_tasting', { tasting_id: looked, join_code: 'a'.repeat(22) });
+  expect(logAction.mock.calls.map(([, row]) => [row.detail.tastingId, row.result.data])).toEqual([[T, { tasting_id: T }]]);
 });
 
 test('a key that is busy, or another tool\'s, is refused as the ledger says, and nothing is created or read', async () => {
