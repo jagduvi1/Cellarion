@@ -10,12 +10,14 @@
 //
 //   argument     the tag has the shape vX.Y.Z
 //   source       the project's repository has the tag, and its commit is on main
+//                (read from this clone's history, so the clone must be a full one)
 //   digest       the registry has the image under X.Y.Z, and the digest it
 //                names is the hash of the manifest it served
 //   attestation  GitHub holds a build provenance attestation for that digest,
 //                signed by .github/workflows/release-docker.yml on a
 //                GitHub-hosted runner, for that commit and that tag
-//                (`gh attestation verify`)
+//                (`gh attestation verify`), and the statement names the
+//                digest as that image
 //
 // With every check passed it prints three lines for the environment of a
 // compose file and exits 0:
@@ -27,10 +29,10 @@
 // Otherwise it names each check that failed, prints no image line and exits 1.
 // The report goes to stderr, so stdout holds the three lines or nothing.
 //
-// It runs on the computer of the person who deploys, from a clone of this
+// It runs on the computer of the person who deploys, from a full clone of this
 // repository, and never on the server: the server pulls by digest and has
-// nothing left to decide. Needs git and the GitHub CLI, signed in
-// (`gh auth login`). Node built-ins only.
+// nothing left to decide. Needs Node 20 or newer, git and the GitHub CLI,
+// signed in (`gh auth login`). Node built-ins only.
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -45,8 +47,8 @@ export const REPO = 'jagduvi1/Cellarion';
 // Asked by address, not through a remote of the clone: `origin` may be a fork.
 export const REPO_URL = `https://github.com/${REPO}.git`;
 export const REGISTRY = 'ghcr.io';
-/** The workflow that publishes the images; an attestation signed by any other is refused. */
-export const SIGNER_WORKFLOW = `${REPO}/.github/workflows/release-docker.yml`;
+/** The workflow that publishes the images, as a path in the repository. */
+export const WORKFLOW_PATH = '.github/workflows/release-docker.yml';
 /** The published images, with the compose variable each is handed over in. */
 export const IMAGES = [
   { variable: 'CELLARION_BACKEND_IMAGE', repo: 'jagduvi1/cellarion-backend' },
@@ -105,9 +107,19 @@ export function manifestDigest({ status, digestHeader, body }) {
 }
 
 /**
+ * The identity in the signing certificate of a release's attestations: the
+ * release workflow, run for that release's tag. It is compared whole, so a
+ * workflow at any other path, or a run for any other ref, is refused.
+ */
+export function signerIdentity(tag) {
+  return `https://github.com/${REPO}/${WORKFLOW_PATH}@refs/tags/${tag}`;
+}
+
+/**
  * The arguments of `gh` that check one image's attestation: the image by
  * digest, attested in this repository, signed by the release workflow on a
  * GitHub-hosted runner, built from the release's commit for the release's tag.
+ * The verified statements are printed as JSON for attestedNames().
  *
  * @returns {string[]}
  */
@@ -115,11 +127,36 @@ export function attestationArgs({ repo, digest, commit, tag }) {
   return [
     'attestation', 'verify', `oci://${REGISTRY}/${repo}@${digest}`,
     '--repo', REPO,
-    '--signer-workflow', SIGNER_WORKFLOW,
+    '--cert-identity', signerIdentity(tag),
     '--source-digest', commit,
     '--source-ref', `refs/tags/${tag}`,
     '--deny-self-hosted-runners',
+    '--format', 'json',
   ];
+}
+
+/**
+ * The image names under which the statements `gh attestation verify` verified
+ * list a digest. gh finds a statement by the digest alone, and the three
+ * images of a release share one workflow, one commit and one tag, so the
+ * caller compares the name: verifyRelease() below.
+ *
+ * @param {string} output what gh printed with --format json
+ * @returns {string[]} each name once; throws when the output is not the list gh prints
+ */
+export function attestedNames(output, digest) {
+  let entries = null;
+  try { entries = JSON.parse(output); } catch { /* not JSON: refused below */ }
+  if (!Array.isArray(entries)) throw new Error('gh printed no list of verified attestations');
+  const hex = digest.slice('sha256:'.length);
+  const names = new Set();
+  for (const entry of entries) {
+    const subjects = entry?.verificationResult?.statement?.subject;
+    for (const subject of Array.isArray(subjects) ? subjects : []) {
+      if (subject?.digest?.sha256 === hex && typeof subject.name === 'string') names.add(subject.name);
+    }
+  }
+  return [...names];
 }
 
 /** One line for a compose file's environment: the variable and the image by digest. */
@@ -168,7 +205,14 @@ export async function verifyRelease(argument, { git, gh, manifest, note = () => 
   const fetched = git(['fetch', '--quiet', '--no-tags', REPO_URL, 'refs/heads/main', `refs/tags/${tag}`]);
   if (fetched.status !== 0) { record('source', false, `git fetch: ${reason(fetched)}`); return failed(); }
   const onMain = git(['merge-base', '--is-ancestor', commit, main]);
-  if (onMain.status === 1) { record('source', false, `${tag} is commit ${commit}, which is not on main`); return failed(); }
+  if (onMain.status === 1) {
+    // A shallow clone's history is cut, so the same answer comes back for a commit that is on main.
+    const shallow = git(['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true';
+    record('source', false, shallow
+      ? `this clone is shallow, so its history cannot say whether ${tag} (commit ${commit}) is on main: run git fetch --unshallow, then check again`
+      : `${tag} is commit ${commit}, which is not on main`);
+    return failed();
+  }
   if (onMain.status !== 0) { record('source', false, `git merge-base: ${reason(onMain)}`); return failed(); }
   record('source', true, `${tag} is commit ${commit}, on main`);
 
@@ -185,15 +229,33 @@ export async function verifyRelease(argument, { git, gh, manifest, note = () => 
     record('digest', true, `${named} is ${digest}`);
     const verified = gh(attestationArgs({ repo: image.repo, digest, commit, tag }));
     if (verified.status !== 0) { record('attestation', false, `${image.repo}@${digest}: ${reason(verified)}`); continue; }
-    record('attestation', true, `${image.repo}@${digest} was built by the release workflow from that commit`);
+    const name = `${REGISTRY}/${image.repo}`;
+    let names;
+    try {
+      names = attestedNames(verified.stdout, digest);
+    } catch (err) {
+      record('attestation', false, `${image.repo}@${digest}: ${err.message}`);
+      continue;
+    }
+    if (!names.includes(name)) {
+      record('attestation', false, `${image.repo}@${digest}: the release workflow attested this digest as ${names.join(', ') || 'no named image'}, not as ${name}`);
+      continue;
+    }
+    record('attestation', true, `${image.repo}@${digest} was built by the release workflow from that commit, as ${name}`);
     lines.push(imageLine(image, digest));
   }
   const ok = report.every((entry) => entry.ok);
   return { ok, lines: ok ? lines : [], report };
 }
 
-// A tool that could not be started, or was stopped for taking too long, answers like one that failed.
-function run(command, args) {
+/**
+ * Runs git or gh for main() below. A tool that could not be started, or was
+ * stopped for taking too long, answers like one that failed: status -1, with
+ * the reason where the tool's own words would be.
+ *
+ * @returns {{status: number, stdout: string, stderr: string}}
+ */
+export function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: ROOT,
     encoding: 'utf8',

@@ -12,6 +12,9 @@ name: Dependabot auto-merge
 #     security updates; they get read by a person.
 #   - a node MAJOR bump. Already suppressed in dependabot.yml (majors are taken
 #     when a line reaches Active LTS, not when it appears).
+#   - the release-signing group: the action that signs the release images'
+#     build provenance. It runs at a release only, so the checks on its pull
+#     request never exercise it; a person reads each update.
 #
 # Auto-merge is a QUEUE, not a bypass: GitHub still waits for every required
 # check on main (Backend tests, Frontend tests, DCO sign-off) and merges only

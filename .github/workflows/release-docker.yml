@@ -19,7 +19,10 @@ jobs:
     # A permissions block on a job replaces the workflow's, so the first two
     # are repeated. The other two are for the attestation steps: id-token to
     # ask for the short-lived signing certificate, attestations to store the
-    # signed statement with the repository.
+    # signed statement with the repository. A job's permissions are held by
+    # every step in it. The steps before the attestation build the images the
+    # statement is about, so they are trusted with its content either way, and
+    # every action here is pinned to a commit.
     permissions:
       contents: read
       packages: write
@@ -103,22 +106,33 @@ jobs:
       # scripts/release/verify-release.mjs. The name carries no tag; the digest
       # says which image is meant. All three come after all three pushes, so a
       # signing failure cannot leave the version published for one image only.
+      # No check on a pull request runs these steps, so an update of the action
+      # is read by a person before it is merged: it has its own group in
+      # .github/dependabot.yml, which dependabot-automerge.yml leaves alone.
+      # NODE_OPTIONS gives the action room for a registry that answers the
+      # push with long headers.
       - name: Attest backend
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        env:
+          NODE_OPTIONS: --max-http-header-size=32768
         with:
           subject-name: ghcr.io/${{ steps.vars.outputs.owner }}/cellarion-backend
           subject-digest: ${{ steps.backend.outputs.digest }}
           push-to-registry: true
 
       - name: Attest frontend
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        env:
+          NODE_OPTIONS: --max-http-header-size=32768
         with:
           subject-name: ghcr.io/${{ steps.vars.outputs.owner }}/cellarion-frontend
           subject-digest: ${{ steps.frontend.outputs.digest }}
           push-to-registry: true
 
       - name: Attest rembg
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        env:
+          NODE_OPTIONS: --max-http-header-size=32768
         with:
           subject-name: ghcr.io/${{ steps.vars.outputs.owner }}/cellarion-rembg
           subject-digest: ${{ steps.rembg.outputs.digest }}
