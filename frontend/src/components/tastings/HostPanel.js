@@ -7,7 +7,7 @@ import PeoplePanel from './PeoplePanel';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
-import { wineLine } from '../../config/tastings';
+import { isRanked, wineLine } from '../../config/tastings';
 
 /**
  * What the key holder needs to prepare the bottles. The host of a blind
@@ -73,6 +73,8 @@ export default function HostPanel({ tasting, act, vocabulary }) {
   const [asking, setAsking] = useState(null);
   const [closing, setClosing] = useState(false);
   const glasses = tasting.glasses || [];
+  // Wines that are ranked are revealed a flight at a time, never one of a flight alone.
+  const ranking = isRanked(tasting);
   const hidden = glasses.filter((g) => !g.revealed);
   const joined = tasting.tasters.filter((taster) => taster.state === 'joined');
   const nameOf = new Map(tasting.tasters.map((taster) => [String(taster.id), taster.name]));
@@ -85,11 +87,11 @@ export default function HostPanel({ tasting, act, vocabulary }) {
   const nextFlight = hidden.length ? Math.min(...hidden.map((g) => g.flight)) : null;
   const inNextFlight = hidden.filter((g) => g.flight === nextFlight);
   const options = [];
-  if (next) options.push({ key: 'wine', what: { letters: [next.letter] }, glasses: [next], label: t('tastings.reveal.wine', { letter: next.letter, defaultValue: 'Reveal wine {{letter}}' }) });
+  if (next && !ranking) options.push({ key: 'wine', what: { letters: [next.letter] }, glasses: [next], label: t('tastings.reveal.wine', { letter: next.letter, defaultValue: 'Reveal wine {{letter}}' }) });
   if (tasting.counts.flights > 1 && inNextFlight.length && inNextFlight.length < hidden.length) {
     options.push({ key: 'flight', what: { flight: nextFlight }, glasses: inNextFlight, label: t('tastings.reveal.flight', { n: nextFlight, defaultValue: 'Reveal flight {{n}}' }) });
   }
-  if (hidden.length > 1) options.push({ key: 'end', what: { all: true }, glasses: hidden, label: t('tastings.reveal.all', 'Reveal all wines') });
+  if (hidden.length > (ranking ? 0 : 1)) options.push({ key: 'end', what: { all: true }, glasses: hidden, label: t('tastings.reveal.all', 'Reveal all wines') });
   // The step the host chose when setting up leads; the others stay within reach.
   const main = options.find((o) => o.key === tasting.revealStep) || options[options.length - 1];
   const others = options.filter((o) => o !== main);
@@ -112,7 +114,7 @@ export default function HostPanel({ tasting, act, vocabulary }) {
                   <li key={g.letter}>
                     <span className="tasting-progress-letter">{g.letter}</span>
                     <span className="tasting-progress-count">
-                      {t('tastings.reveal.scored', { n: joined.length - waiting.length, total: joined.length, defaultValue: '{{n}} of {{total}} have scored' })}
+                      {t('tastings.reveal.scored', { n: joined.length - waiting.length, total: joined.length, defaultValue: '{{n}} of {{total}} done' })}
                     </span>
                     {waiting.length > 0 && waiting.length < joined.length && (
                       <span className="tasting-progress-waiting">{t('tastings.reveal.waiting', { names: waiting.join(', '), defaultValue: 'Waiting for {{names}}' })}</span>
@@ -128,7 +130,7 @@ export default function HostPanel({ tasting, act, vocabulary }) {
               {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => setAsking(o.key)}>{o.label}</button>)}
             </div>
           )}
-          <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and everyone\'s scores, and locks those scores.')}</p>
+          <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and what everyone thought of it, and locks that.')}</p>
         </div>
       )}
 
@@ -148,12 +150,12 @@ export default function HostPanel({ tasting, act, vocabulary }) {
       {tasting.can.close && (
         <div className="tasting-card">
           <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
-          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be scored, and it stays here as a record.')}</p>
+          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.')}</p>
           <button type="button" className="btn btn-secondary" onClick={() => setClosing(true)}>{t('tastings.close.title', 'Close the tasting')}</button>
         </div>
       )}
       {tasting.guestsDeletedAt && (
-        <p className="help-text">{t('tastings.close.guests', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'The guests\' names and scores are deleted on {{date}}. The group\'s results stay.' })}</p>
+        <p className="help-text">{t('tastings.close.guests', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'The guests\' names and what they entered are deleted on {{date}}. The group\'s results stay.' })}</p>
       )}
 
       {reveal && (
@@ -161,10 +163,12 @@ export default function HostPanel({ tasting, act, vocabulary }) {
           title={reveal.label}
           message={(
             <>
-              {t('tastings.reveal.confirm', 'Their scores are locked from then on. This cannot be undone.')}
+              {t('tastings.reveal.confirm', 'What everyone entered for them is locked from then on. This cannot be undone.')}
               {stillToScore(reveal.glasses).map((row) => (
                 <span key={row.letter} className="tasting-confirm-line">
-                  {t('tastings.reveal.notScored', { letter: row.letter, names: row.names.join(', '), defaultValue: '{{letter}}: not scored yet by {{names}}' })}
+                  {ranking
+                    ? `${row.letter}: ${t('tastings.reveal.waiting', { names: row.names.join(', '), defaultValue: 'Waiting for {{names}}' })}`
+                    : t('tastings.reveal.notScored', { letter: row.letter, names: row.names.join(', '), defaultValue: '{{letter}}: not scored yet by {{names}}' })}
                 </span>
               ))}
             </>

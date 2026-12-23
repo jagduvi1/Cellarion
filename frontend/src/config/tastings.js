@@ -17,6 +17,10 @@ export const keyHoldersFor = (mode, bring = false) => (bring && mode !== 'open' 
 /** Does somebody have to bag the bottles for the host? Not where the host holds the key, or everyone bags their own. */
 export const needsHelper = (tasting) => tasting.keyHolder === 'helper' || tasting.keyHolder === 'split';
 export const SCALES = ['100', '20', '5'];
+// How the wines are judged: each taster scores them, or puts the wines of a
+// flight in order, best first.
+export const METHODS = ['score', 'rank'];
+export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
 export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
 
@@ -25,6 +29,10 @@ export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, 
 // tasting only.
 export const GUESS_FIELDS = ['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price'];
 export const GUESS_POINTS = { standard: 10, max: 100 };
+/** Is the price among the things guessed? */
+export const asksForPrice = (guessFields) => guessFields.some((f) => f.field === 'price');
+/** Does the host show what the wines cost, in a tasting where nobody guesses it? */
+export const onlyShowsPrices = (tasting) => Boolean(tasting.showPrices) && !asksForPrice(tasting.guessFields);
 
 /**
  * What this person is asked to guess about a glass: the tasting's guess
@@ -81,13 +89,24 @@ export function keyHolderText(t, keyHolder) {
       };
 }
 
+export function methodText(t, method) {
+  return method === 'rank' ? t('tastings.method.rank', 'Ranking') : t('tastings.method.score', 'Scores');
+}
+
+/** "2 of 6": where a wine stands in its flight. */
+export const placeText = (t, n, total) => t('tastings.table.place', { n, total, defaultValue: '{{n}} of {{total}}' });
+
 /**
- * What every taster is told before they write: a score and a note are read
- * by the whole table once the host reveals the wine. Said where a taster
- * comes in without passing the lobby or the guest's form: on a member's join
- * card, and by the note at the table.
+ * What every taster is told before they write: what they enter is read by the
+ * whole table once the host reveals the wine. Said where a taster comes in
+ * without passing the lobby or the guest's form: on a member's join card, and
+ * by the note at the table. A join link does not say how the wines are
+ * judged, so the words hold for scores and for ranks.
  */
-export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'Your score and note for a wine are shown to everyone in the tasting when the host reveals it.');
+export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'What you enter for a wine is shown to everyone in the tasting when the host reveals it.');
+
+/** The same where the wines are ranked, with what a ranking is: in the lobby, and by the note at the table. */
+export const rankedAtRevealText = (t) => t('tastings.rank.shownAtReveal', 'You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.');
 
 export function guessFieldText(t, field) {
   switch (field) {

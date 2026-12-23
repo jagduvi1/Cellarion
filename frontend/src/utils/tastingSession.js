@@ -1,6 +1,6 @@
 import {
-  getTasting, saveTastingEntry, leaveTasting, getTastingVocabulary, bringTastingWines, takeBackTastingWine, setMyTastingWineAnswer,
-  getGuestTasting, saveGuestEntry, leaveTastingAsGuest, getGuestVocabulary, bringGuestWines, takeBackGuestWine, setMyGuestWineAnswer,
+  getTasting, saveTastingEntry, saveTastingRanking, leaveTasting, getTastingVocabulary, bringTastingWines, takeBackTastingWine, setMyTastingWineAnswer,
+  getGuestTasting, saveGuestEntry, saveGuestRanking, leaveTastingAsGuest, getGuestVocabulary, bringGuestWines, takeBackGuestWine, setMyGuestWineAnswer,
 } from '../api/tastings';
 
 // How one person reaches one tasting. A member goes through their session
@@ -73,6 +73,7 @@ export const memberSession = (apiFetch) => ({
   guest: false,
   load: (id, { version, signal } = {}) => answered((s) => getTasting(apiFetch, id, { version, signal: s }), signal),
   saveEntry: (id, letter, fields, options = {}) => answered((s) => saveTastingEntry(apiFetch, id, letter, fields, { ...options, signal: s })),
+  saveRanking: (id, flight, order, options = {}) => answered((s) => saveTastingRanking(apiFetch, id, flight, order, { ...options, signal: s })),
   leave: (id) => answered((s) => leaveTasting(apiFetch, id, { signal: s })),
   vocabulary: () => answered((s) => getTastingVocabulary(apiFetch, { signal: s })),
   // The person's own bottle, where each taster brings one (components/tastings/YourBottle).
@@ -85,6 +86,7 @@ export const guestSession = (guestKey) => ({
   guest: true,
   load: (id, { version, signal } = {}) => answered((s) => getGuestTasting(guestKey, id, { version, signal: s }), signal),
   saveEntry: (id, letter, fields, options = {}) => answered((s) => saveGuestEntry(guestKey, id, letter, fields, { ...options, signal: s })),
+  saveRanking: (id, flight, order, options = {}) => answered((s) => saveGuestRanking(guestKey, id, flight, order, { ...options, signal: s })),
   leave: (id) => answered((s) => leaveTastingAsGuest(guestKey, id, { signal: s })),
   vocabulary: (id) => answered((s) => getGuestVocabulary(guestKey, id, { signal: s })),
   bringWines: (id, wines) => answered((s) => bringGuestWines(guestKey, id, wines, { signal: s })),

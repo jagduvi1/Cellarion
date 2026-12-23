@@ -45,8 +45,8 @@ function bringingRefusal(tasting, me) {
  * LIMITS.winesPerTaster for each taster (tastingBringers.countsFor). They go in
  * the last flight there is; the host arranges the flight without being told
  * what is in it. What a bottle cost its owner is not taken along: where the
- * price is guessed the table is told it at the reveal, so it is theirs to say
- * (setMyWineAnswer).
+ * price is guessed, or the host shows the prices, the table is told it at the
+ * reveal, so it is theirs to say (setMyWineAnswer).
  * REST POST /api/tastings/:id/my-wines, POST /api/tasting-guest/:id/my-wines
  * and MCP bring_wine. → { tasting, added, skipped } | { error }
  */
@@ -80,9 +80,10 @@ async function bringWines({ req, via }, who, id, inputs) {
       ...wine, flight, broughtBy: me._id, answer: { ...wine.answer, price: null, currency: null },
     }));
     // Room in this taster's share, and they still at the table, when the write lands.
-    const updated = await putInFlight(tasting, me, wines, [
+    const { tasting: updated, error } = await putInFlight(tasting, me, wines, [
       roomForTheirs(me, wines.length), { tasters: { $elemMatch: { _id: me._id, state: 'joined' } } },
     ]);
+    if (error) return { error };
     if (updated) {
       audit(req, me, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length, taster: String(me._id), guest }));
       return { tasting: updated, added: wines.length, skipped };
@@ -116,9 +117,10 @@ async function takeWineBack({ req, via }, who, id, wineId) {
 }
 
 /**
- * Say what the asker's own wine is, for the guessing: the host cannot, not
- * knowing it. The same shape and rules as services/tastingOps.setWineAnswer,
- * until that wine is revealed.
+ * Say what the asker's own wine is, for the guessing, and what it cost: the
+ * host cannot, not knowing it. The same shape and rules as services/
+ * tastingOps.setWineAnswer: until that wine is revealed, and a price nobody
+ * guesses until the tasting is closed.
  * REST PATCH /api/tastings/:id/my-wines/:wineId, PATCH
  * /api/tasting-guest/:id/my-wines/:wineId and MCP bring_wine.
  * → { tasting } | { error }

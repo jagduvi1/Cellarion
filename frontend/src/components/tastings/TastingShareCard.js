@@ -25,9 +25,10 @@ const TastingShareCard = forwardRef(function TastingShareCard({ tasting, podium 
   // A closed tasting loses its guests after a while and keeps its figures:
   // it had at least as many tasters as scored a wine.
   const tasters = Math.max(tasting.counts.tasters, ...podium.map((g) => g.result.count));
-  // Where the wines were ranked, not scored, a low figure is the good one: it says what it is.
+  // Where the wines were ranked, not scored, a low figure is the good one: it
+  // says what it is, to the two decimals the places go by, as the results do.
   const averageRank = (average) => {
-    const n = formatNumber(average, { maximumFractionDigits: 1 });
+    const n = formatNumber(average, { maximumFractionDigits: 2 });
     return t('tastings.share.averageRank', { n, defaultValue: 'average rank {{n}}' });
   };
   const figure = ({ average }) => (tasting.method === 'rank'

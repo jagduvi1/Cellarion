@@ -100,8 +100,18 @@ describe('the picture', () => {
     tasting.glasses = tasting.glasses.map((g) => ({ ...g, result: { ...g.result, average: g.result.rank + 0.25 } }));
     renderResults(tasting);
     const card = await pressed();
-    expect(card.querySelector('li').textContent).toContain('average rank 1.3');
+    expect(card.querySelector('li').textContent).toContain('average rank 1.25');
     expect(card.textContent).not.toContain('pts');
+  });
+
+  test('is not offered where flights were ranked one by one: a first of one flight is not ahead of a second of another', async () => {
+    const tasting = finished({ method: 'rank', counts: { wines: 4, flights: 2, tasters: 3, revealed: 4 } });
+    tasting.glasses = tasting.glasses.map((g, i) => ({ ...g, flight: i < 2 ? 1 : 2, result: { ...g.result, rank: (i % 2) + 1 } }));
+    renderResults(tasting);
+    expect(await screen.findAllByText(/^Average rank/)).toHaveLength(4);
+    // The picture's code is long there by now, had there been one to offer.
+    await act(async () => { await import('./TastingShare'); });
+    expect(screen.queryByRole('button', { name: 'Share the result' })).toBeNull();
   });
 
   test('of a vertical says which year came where: a vintage never stands in the text that can be cut', async () => {

@@ -3,7 +3,8 @@
  * /api/tastings, the guest router /api/tasting-guest and the MCP tasting
  * tools: the score and note for one glass, and the two questions a member is
  * asked once after the evening ("save your notes?", "mark your bottle as
- * drunk?").
+ * drunk?"). Ranking a flight, where the wines are not scored, is
+ * services/tastingRanking.
  *
  * A glass is addressed by its letter, never by a wine id: before the reveal
  * the letter is all a blind taster has. A score can change until the host
@@ -22,7 +23,7 @@ const { logAudit } = require('./audit');
 const { createEntry: createJournalEntry, MAX_PAIRINGS } = require('./journalOps');
 const { consumeBottle, updateBottleFields } = require('./bottleOps');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { SCALES, LIMITS } = require('../config/tastings');
+const { SCALES, LIMITS, isRanked } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
 const { guessFieldsFor } = require('./tastingBringers');
@@ -34,7 +35,7 @@ const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 't
 const sameId = (a, b) => String(a) === String(b);
 const entryOf = (tasting, me, wine) => (tasting.entries || []).find((e) => sameId(e.taster, me._id) && sameId(e.wine, wine._id)) || null;
 
-/** Why a glass cannot be scored right now, or null when it can. */
+/** Why a glass cannot be scored right now, or null when it can. Without a glass: why nothing can (services/tastingRanking). */
 function scoringRefusal(tasting, wine) {
   if (tasting.status === 'closed') return REFUSE.closed();
   if (tasting.status === 'revealed' || (wine && wine.revealedAt)) return REFUSE.wineRevealed();
@@ -49,10 +50,12 @@ function scoringRefusal(tasting, wine) {
  * none of them is removed. A "which wine" guess names its wine by the pick
  * key of its line-up row, going in and coming back. Where the host lets each
  * taster score on their own scale, `scale` chooses it and is remembered on
- * the taster's row, also when it is sent with nothing else.
+ * the taster's row, also when it is sent with nothing else. Where the wines
+ * are ranked a score is refused; an entry's rank is not this function's to
+ * change, and an entry that has one stays when its note and guess go.
  * REST PUT /api/tastings/:id/entries/:letter, PUT /api/tasting-guest/:id/
  * entries/:letter and MCP score_wine.
- * → { entry: { letter, score, scale, note, guess, updatedAt } | null, version } | { error }
+ * → { entry: { letter, score, scale, note, guess, updatedAt (and rank, where the wines are ranked) } | null, version } | { error }
  */
 async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   const loaded = await loadFor(who, id);
@@ -64,9 +67,14 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   const refusal = scoringRefusal(tasting, wine);
   if (refusal) return refusal;
 
+  const ranking = isRanked(tasting);
+  if (ranking && (fields.scale !== undefined || (fields.score !== undefined && fields.score !== null && fields.score !== ''))) {
+    return invalid('This tasting is ranked, not scored: put the wines of a flight in order instead.');
+  }
   // The scale this taster scores on.
+  const ownScale = tasting.ownScale && !ranking;
   let scale = tasting.scale;
-  if (tasting.ownScale) {
+  if (ownScale) {
     scale = fields.scale ?? me.scale ?? tasting.scale;
     if (!SCALES.includes(scale)) return invalid(`scale must be one of: ${SCALES.join(', ')}`);
   } else if (fields.scale !== undefined && fields.scale !== tasting.scale) {
@@ -74,7 +82,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   }
   // A scale with nothing else is something to save only where it is the taster's to choose.
   const nothingElse = fields.score === undefined && fields.note === undefined && fields.guess === undefined;
-  if (nothingElse && !(tasting.ownScale && fields.scale !== undefined)) return invalid('Send a score, a note or a guess');
+  if (nothingElse && !(ownScale && fields.scale !== undefined)) return invalid('Send a score, a note or a guess');
   // A guest's own actions are logged without the address they came from.
   const auditReq = auditRequestOf(req, me);
 
@@ -111,8 +119,9 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     if (note.length > LIMITS.note) return invalid(`note too long (max ${LIMITS.note} characters)`);
     next.note = note;
   }
-  const empty = next.score === null && !next.note && isEmptyGuess(next.guess);
-  const rememberScale = tasting.ownScale && me.scale !== scale;
+  const rank = before?.rank ?? null;
+  const empty = next.score === null && !next.note && isEmptyGuess(next.guess) && rank === null;
+  const rememberScale = ownScale && me.scale !== scale;
   const unchanged = before && before.score === next.score && before.scale === next.scale && before.note === next.note
     && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null);
   if (unchanged || (!before && empty)) {
@@ -142,7 +151,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   // entered: only a first score or guess, or the last one going away, is a
   // change for them. The taster's own screens read the scale they score on
   // from the tasting, so a new one moves the version too.
-  const bump = isDone(before) !== isDone(next) || rememberScale;
+  const bump = isDone(before) !== isDone({ ...next, rank }) || rememberScale;
   const extra = {
     ...(bump ? { $inc: { version: 1 } } : {}),
   };
@@ -155,7 +164,8 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   for (let attempt = 0; attempt < 2 && !updated; attempt++) {
     if (empty) {
       updated = await Tasting.findOneAndUpdate(
-        guard,
+        // An entry that was ranked since it was read holds more than nothing.
+        ranking ? { ...guard, entries: { $not: { $elemMatch: { ...mine, rank: { $ne: null } } } } } : guard,
         { $pull: { entries: mine }, ...(rememberScale ? { $set: scaleSet } : {}), ...extra },
         { new: true, arrayFilters: scaleFilter },
       ).lean();
@@ -198,6 +208,7 @@ const entryOut = (tasting, wine, entry) => ({
   scale: entry.scale,
   note: entry.note,
   guess: entry.guess ? { ...entry.guess, wine: pickKeyOf(tasting, entry.guess.wine) } : null,
+  ...(isRanked(tasting) ? { rank: entry.rank ?? null } : {}),
   updatedAt: entry.updatedAt,
 });
 
@@ -220,16 +231,28 @@ function onlyAsked(guess, asked) {
 
 /** "92/100", "17.5/20", "4.5/5": a score as a journal line can carry it in any language. */
 const scoreText = (entry) => (entry.score === null ? '' : `${entry.score}/${entry.scale}`);
+const hasRank = (entry) => Boolean(entry) && entry.rank !== null && entry.rank !== undefined;
+/**
+ * The same for a wine that was ranked: "2/6", second of the six wines this
+ * taster ranked in its flight. A bottle that joined late and that they did
+ * not place is none of them: last of three stays last.
+ */
+function rankText(tasting, me, wine, entry) {
+  if (!hasRank(entry)) return '';
+  const ranked = tasting.wines.filter((w) => w.flight === wine.flight && hasRank(entryOf(tasting, me, w)));
+  return `${entry.rank}/${ranked.length}`;
+}
 
 /**
  * The member's answer to "Save your notes to your cellar?", asked once when
  * the results are out. Yes writes the evening into their journal — one
- * private entry, a wine a line, each with their score and note (two entries
- * when the flight is longer than a journal entry holds) — and puts their
- * score on each bottle of the flight that is their own and still in the
- * cellar: one they put in the flight themselves and that belongs to them,
- * never somebody else's, whatever they may do in its cellar. No writes
- * nothing. Either way the question is not asked again.
+ * private entry, a wine a line, each with their score (or the rank they gave
+ * it in its flight) and note (two entries when the flight is longer than a
+ * journal entry holds) — and puts their score on each bottle of the flight
+ * that is their own and still in the cellar: one they put in the flight
+ * themselves and that belongs to them, never somebody else's, whatever they
+ * may do in its cellar. A rank is no rating and goes onto no bottle. No
+ * writes nothing. Either way the question is not asked again.
  * REST POST /api/tastings/:id/notes and MCP save_tasting_notes.
  * → { saved, journalEntries: [ids], bottlesRated } | { error }
  */
@@ -257,7 +280,7 @@ async function saveNotes({ req, via }, id, save) {
 
   const scored = tasting.wines
     .map((wine) => ({ wine, entry: entryOf(tasting, me, wine) }))
-    .filter(({ entry }) => entry && (entry.score !== null || entry.note));
+    .filter(({ entry }) => entry && (entry.score !== null || entry.note || hasRank(entry)));
   const journalEntries = [];
   let bottlesRated = 0;
   try {
@@ -266,7 +289,7 @@ async function saveNotes({ req, via }, id, save) {
       wine: wine.wineDefinition || null,
       wineName: wineLine(wine.label),
       vintage: wine.label?.vintage || '',
-      notes: [scoreText(entry), entry.note].filter(Boolean).join(' — '),
+      notes: [scoreText(entry) || rankText(tasting, me, wine, entry), entry.note].filter(Boolean).join(' — '),
     }));
     const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     const parts = Math.ceil(pairings.length / MAX_PAIRINGS);
@@ -370,4 +393,4 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   return { drunk: marked, bottleId: wine.bottle };
 }
 
-module.exports = { saveEntry, saveNotes, answerDrunk };
+module.exports = { saveEntry, saveNotes, answerDrunk, scoringRefusal };

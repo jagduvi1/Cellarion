@@ -24,12 +24,14 @@ const { isValidId, parseAndValidateVintage, scalarOf } = require('../utils/valid
 const { stripHtml } = require('../utils/sanitize');
 const { findVisibleWine } = require('./wineVisibility');
 const { logAudit } = require('./audit');
-const { tallyWines } = require('./tastingTally');
+const { tallyFor } = require('./tastingTally');
+const { headToHead } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
+const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, KEY_HOLDERS, keyHoldersFor, SCALES, REVEAL_STEPS, LIMITS, letterAt,
+  MODES, KEY_HOLDERS, keyHoldersFor, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { isBringerOf, isHostsOwn, knownBottles, withoutBottles } = require('./tastingBringers');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
@@ -40,7 +42,7 @@ const sameId = (a, b) => String(a) === String(b);
 // ── Settings ────────────────────────────────────────────────────────────────
 
 const TEXT_FIELDS = [['place', LIMITS.place], ['theme', LIMITS.theme]];
-const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['scale', SCALES], ['revealStep', REVEAL_STEPS]];
+const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['method', METHODS], ['scale', SCALES], ['revealStep', REVEAL_STEPS]];
 
 /** The settings a body names, checked. → { settings } | { error }. */
 function parseSettings(body = {}, { creating = false } = {}) {
@@ -72,9 +74,10 @@ function parseSettings(body = {}, { creating = false } = {}) {
     if (!allowed.includes(body[key])) return invalid(`${key} must be one of: ${allowed.join(', ')}`);
     settings[key] = body[key];
   }
-  if (body.ownScale !== undefined) {
-    if (typeof body.ownScale !== 'boolean') return invalid('ownScale must be true or false');
-    settings.ownScale = body.ownScale;
+  for (const key of ['ownScale', 'showPrices']) {
+    if (body[key] === undefined) continue;
+    if (typeof body[key] !== 'boolean') return invalid(`${key} must be true or false`);
+    settings[key] = body[key];
   }
   if (body.bring !== undefined) {
     if (typeof body.bring !== 'boolean') return invalid('bring must be true or false');
@@ -124,6 +127,23 @@ function fitKeyHolder(settings, current = {}) {
   return { keyHolder: allowed[0] };
 }
 
+/**
+ * Prices that are shown are in some currency: a price is stored in the
+ * tasting's, and without one the tasters read a bare number and nothing can be
+ * compared. Where the settings would leave a tasting that shows its prices
+ * without one it takes the host's own (User.preferences.currency).
+ * → { currency } | {}
+ */
+async function fitCurrency(settings, userId, current = {}) {
+  if (settings.showPrices === undefined && settings.currency === undefined) return {};
+  const shows = settings.showPrices ?? current.showPrices;
+  const has = settings.currency === undefined ? current.currency : settings.currency;
+  if (!shows || has) return {};
+  const User = require('../models/User');
+  const user = await User.findById(userId).select('preferences.currency').lean();
+  return { currency: user?.preferences?.currency || 'USD' };
+}
+
 // ── Wines ───────────────────────────────────────────────────────────────────
 
 function parseFlight(raw) {
@@ -162,9 +182,12 @@ function labelText(raw, what) {
  *   { name, producer?, vintage? }   a wine typed in, for one the registry lacks
  * each with an optional flight. A bottle or wine the member cannot see, and a
  * bottle already in the flight, is skipped with its reason; malformed input
- * is an error. Every row comes with its own pick key. A guest has no account
- * to see a cellar with: `req.user` is null, and a row is added by nobody
- * (services/tastingBringOps lets a guest type a wine and nothing else).
+ * is an error. Every row comes with its own pick key. A bottle brings its
+ * price along only out of the member's own cellar: what the owner of a shared
+ * one paid is not the member's to tell a table, and nobody asks the owner. A
+ * guest has no account to see a cellar with: `req.user` is null, and a row is
+ * added by nobody (services/tastingBringOps lets a guest type a wine and
+ * nothing else).
  * → { wines, skipped: [{ index, reason }] } | { error }
  */
 async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
@@ -204,8 +227,8 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
   const cellars = bottles.length
     ? await Cellar.find({ _id: { $in: [...new Set(bottles.map((b) => String(b.cellar)))] }, deletedAt: null }).select('user members').lean()
     : [];
-  const visibleCellars = new Set(cellars.filter((c) => getCellarRole(c, req.user.id)).map((c) => String(c._id)));
-  const bottleById = new Map(bottles.filter((b) => visibleCellars.has(String(b.cellar))).map((b) => [String(b._id), b]));
+  const roleIn = new Map(cellars.map((c) => [String(c._id), getCellarRole(c, req.user.id)]));
+  const bottleById = new Map(bottles.filter((b) => roleIn.get(String(b.cellar))).map((b) => [String(b._id), b]));
 
   const [bottleWines, requests] = await Promise.all([
     WineDefinition.find({ _id: { $in: [...bottleById.values()].map((b) => b.wineDefinition).filter(Boolean) } })
@@ -253,7 +276,9 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
           type: wine?.type || null,
         },
         answer: answerFrom(wine, {
-          producer: request?.producer, vintage: bottle.vintage, price: bottle.price, currency: bottle.currency,
+          producer: request?.producer,
+          vintage: bottle.vintage,
+          ...(roleIn.get(String(bottle.cellar)) === 'owner' ? { price: bottle.price, currency: bottle.currency } : {}),
         }),
       });
     }
@@ -344,6 +369,9 @@ async function createTasting({ req, via }, body = {}) {
   if (key.error) return key;
   const guessing = fitGuessFields(parsed.settings);
   if (guessing.error) return guessing;
+  const step = fitRevealStep(parsed.settings);
+  if (step.error) return step;
+  Object.assign(parsed.settings, await fitCurrency(parsed.settings, req.user.id));
 
   // Two caps with two ways out: closing one helps against the first, only
   // deleting one against the second.
@@ -372,8 +400,6 @@ async function createTasting({ req, via }, body = {}) {
   return { tasting: created.toObject(), skipped };
 }
 
-const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field === 'price');
-
 // The Mongo clause that matches a tasting whose guess fields are exactly
 // these: as many, and each with its points (a field is in the list once).
 const withGuessFields = (fields) => (fields.length
@@ -388,12 +414,13 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
 const TELLS = Object.freeze({ open: 2, semi_blind: 1, blind: 0, double_blind: 0 });
 
 /**
- * Change a tasting's settings. The name, date, place, theme and reveal step
- * can change until it is closed; the mode, the key holder, who brings the
- * bottles, the scales and what is guessed only before it starts, since they
- * decide what the tasters were told and how they scored. Where the price is
- * guessed the currency is one of those: a price is judged in it, so another
- * one would judge the guesses anew.
+ * Change a tasting's settings. The name, date, place, theme and reveal step,
+ * and whether the results show the wines' prices, can change until it is
+ * closed; the mode, the key holder, who brings the bottles, whether the wines
+ * are scored or ranked, the scales and what is guessed only before it starts,
+ * since they decide what the tasters were told and how they judged. Where the
+ * price is guessed the currency is one of those: a price is judged in it, so
+ * another one would judge the guesses anew.
  *
  * Where each taster brings a bottle, what the others brought is not the
  * host's to tell by changing a setting: while a bottle of somebody else's is in
@@ -401,8 +428,9 @@ const TELLS = Object.freeze({ open: 2, semi_blind: 1, blind: 0, double_blind: 0 
  * wines than its bringer was told it would (TELLS), and the flight does not go
  * back to being the host's.
  *
- * The first currency a tasting gets is also that of the prices said before it
- * had one. REST PATCH /api/tastings/:id and MCP update_tasting.
+ * A tasting that shows its prices and has no currency gets the host's own
+ * (fitCurrency). The first currency a tasting gets is also that of the prices
+ * said before it had one. REST PATCH /api/tastings/:id and MCP update_tasting.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -414,6 +442,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   const { settings } = parsed;
   const storedGuessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
   const structural = ['mode', 'keyHolder', 'scale', 'ownScale'].filter((k) => settings[k] !== undefined && settings[k] !== tasting[k]);
+  if (settings.method !== undefined && isRanked(settings) !== isRanked(tasting)) structural.push('method');
   // What is guessed, and for how many points, is part of the rules too.
   if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify(storedGuessFields)) {
     structural.push('guessFields');
@@ -449,6 +478,16 @@ async function updateTasting({ req, via }, id, body = {}) {
     Object.assign(settings, guessing);
     Object.assign(guard, { mode: tasting.mode }, withGuessFields(storedGuessFields));
   }
+  // The method and the reveal step are such a pair.
+  const step = fitRevealStep(settings, tasting);
+  if (step.error) return step;
+  if (settings.method !== undefined) guard.revealStep = tasting.revealStep;
+  if (settings.revealStep !== undefined) guard.method = tasting.method ?? null;
+  Object.assign(settings, step);
+  // And so are showing the prices and the currency they are in.
+  if (settings.showPrices && settings.currency === undefined) guard.currency = tasting.currency || null;
+  if (settings.currency === null && settings.showPrices === undefined) guard.showPrices = tasting.showPrices ? true : { $ne: true };
+  Object.assign(settings, await fitCurrency(settings, req.user.id, tasting));
   if (!Object.keys(settings).length) return invalid('Nothing to change');
   const firstCurrency = settings.currency && !tasting.currency;
   if (firstCurrency) guard.currency = null;
@@ -480,8 +519,10 @@ async function updateTasting({ req, via }, id, body = {}) {
  * bottles is in the flight already, the write counts itself, so others may add
  * theirs in the same moment; `clauses` are what else has to hold. In a running
  * tasting each wine also gets the next letter and bag number that were never
- * dealt. The host's addWines and a taster's own bottle (services/tastingBringOps).
- * → the updated tasting, or null when it moved since it was read.
+ * dealt; where the wines are ranked, a flight that is revealed takes none,
+ * whoever brings it. The host's addWines and a taster's own bottle
+ * (services/tastingBringOps).
+ * → { tasting }, null when it moved since it was read, or { error }
  */
 async function putInFlight(tasting, me, rows, clauses = []) {
   const wines = rows.map((w) => ({ ...w, _id: new mongoose.Types.ObjectId() }));
@@ -502,8 +543,13 @@ async function putInFlight(tasting, me, rows, clauses = []) {
     // it, and this one is told to look again.
     filter.lettersDealt = tasting.lettersDealt ?? null;
     update.$set = { lettersDealt: dealt + wines.length };
+    if (isRanked(tasting)) {
+      const open = openFlights(tasting, wines.map((w) => w.flight));
+      if (open.error) return open;
+      filter.$and.push({ wines: open.filter });
+    }
   }
-  return Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
+  return { tasting: await Tasting.findOneAndUpdate(filter, update, { new: true }).lean() };
 }
 
 /**
@@ -528,7 +574,8 @@ async function addWines({ req, via }, id, inputs) {
   if (tasting.wines.length + resolved.wines.length > LIMITS.wines) return REFUSE.winesFull();
 
   const wines = tasting.bring ? resolved.wines.map((w) => ({ ...w, broughtBy: me._id })) : resolved.wines;
-  const updated = await putInFlight(tasting, me, wines);
+  const { tasting: updated, error } = await putInFlight(tasting, me, wines);
+  if (error) return { error };
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length }));
   return { tasting: updated, added: wines.length, skipped };
@@ -608,9 +655,11 @@ async function removeWine({ req, via }, id, wineId) {
  * may lack a region or name a grape too few, and a wine that was typed in
  * has none. Only the fields sent change, and a price sent is in the
  * tasting's currency, the one the tasters guess in. Until that wine is
- * revealed: from then on its guesses have been judged against it. A wine
- * somebody else brought is theirs to answer for, not the host's
- * (services/tastingBringOps.setMyWineAnswer).
+ * revealed: from then on its guesses have been judged against it. A price
+ * nobody guesses at is judged by nothing, and is what the results show where
+ * the host shows the prices, so it alone can be put right until the tasting
+ * is closed. A wine somebody else brought is theirs to answer for, not the
+ * host's (services/tastingBringOps.setMyWineAnswer).
  * REST PATCH /api/tastings/:id/wines/:wineId and MCP update_tasting.
  */
 async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
@@ -633,20 +682,25 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
  */
 async function storeWineAnswer(tasting, wine, rawAnswer) {
   if (tasting.status === 'closed') return REFUSE.closed();
-  if (wine.revealedAt) return REFUSE.wineRevealed();
   const parsed = parseAnswer(rawAnswer, await vocabulary());
   if (parsed.error) return invalid(parsed.error);
   const fields = Object.keys(parsed.answer);
   if (!fields.length) return invalid('Nothing to change');
+  const onlyAPriceNobodyGuesses = fields.every((field) => field === 'price') && !asksForPrice(tasting.guessFields);
+  if (wine.revealedAt && !onlyAPriceNobodyGuesses) return REFUSE.wineRevealed();
   const $set = {};
   for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
-  // Still hidden, and still brought by whoever it was when it was read.
-  const filter = { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null, broughtBy: wine.broughtBy ?? null } } };
+  // Still brought by whoever it was when it was read.
+  const theirs = { _id: wine._id, broughtBy: wine.broughtBy ?? null };
+  const filter = onlyAPriceNobodyGuesses
+    ? { _id: tasting._id, status: { $ne: 'closed' }, 'guessFields.field': { $ne: 'price' }, wines: { $elemMatch: theirs } }
+    : { _id: tasting._id, wines: { $elemMatch: { ...theirs, revealedAt: null } } };
   if (fields.includes('price')) {
-    // A price taken away takes its currency along; one that is said is in the
-    // tasting's, the one it has when the price is stored.
-    $set['wines.$[w].answer.currency'] = parsed.answer.price === null ? null : tasting.currency || null;
-    filter.currency = tasting.currency || null;
+    // A price taken away takes its currency along.
+    const currency = parsed.answer.price === null ? null : tasting.currency || null;
+    $set['wines.$[w].answer.currency'] = currency;
+    // One that is set is in the currency that was read: it lands only while that is the tasting's still.
+    if (parsed.answer.price !== null) filter.currency = currency;
   }
   const updated = await Tasting.findOneAndUpdate(
     filter,
@@ -654,10 +708,10 @@ async function storeWineAnswer(tasting, wine, rawAnswer) {
     { new: true, arrayFilters: [{ 'w._id': wine._id }] },
   ).lean();
   if (!updated) {
-    // The guard said no: revealed in the meantime, or no longer theirs.
+    // The guard said no: was the wine revealed in the same moment, or has something else moved?
     const again = await Tasting.findById(tasting._id).select('wines._id wines.revealedAt').lean();
     const now = again && rowById(again.wines, String(wine._id));
-    return now && now.revealedAt ? REFUSE.wineRevealed() : REFUSE.changed();
+    return now && now.revealedAt && !onlyAPriceNobodyGuesses ? REFUSE.wineRevealed() : REFUSE.changed();
   }
   return { tasting: updated, fields };
 }
@@ -743,7 +797,7 @@ function winesToReveal(tasting, what = {}) {
   const inLetterOrder = (list) => list.slice()
     .sort((a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter));
   if (what.all === true) return { wines: hidden };
-  if (what.next === true) return { wines: inLetterOrder(hidden).slice(0, 1) };
+  if (what.next === true) return { wines: isRanked(tasting) ? nextFlight(hidden) : inLetterOrder(hidden).slice(0, 1) };
   // A flight sent as null names no flight (parseFlight would read it as the first).
   if (what.flight !== undefined && what.flight !== null) {
     const flight = parseFlight(what.flight);
@@ -767,6 +821,8 @@ function winesToReveal(tasting, what = {}) {
  * Reveal wines: their names and what the group thought of them. From then
  * on their scores cannot change. `what` is { letters: [...] }, { next: true }
  * (the next hidden glass in letter order), { flight: n } or { all: true }.
+ * Where the wines are ranked a reveal goes by whole flights: "next" is the
+ * next flight, and letters that leave out a hidden wine of one are refused.
  * When the last wine is revealed the tasting is "revealed".
  * REST POST /api/tastings/:id/reveal and MCP reveal_tasting.
  * → { tasting, revealed: [letters], complete } | { error }
@@ -779,10 +835,12 @@ async function revealWines({ req, via }, id, what) {
   const target = winesToReveal(tasting, what);
   if (target.error) return target;
   if (!target.wines.length) return { tasting, revealed: [], complete: false };
+  const whole = isRanked(tasting) ? wholeFlights(tasting, target.wines) : null;
+  if (whole && whole.error) return whole;
 
   const now = new Date();
   let updated = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, status: 'running' },
+    { _id: tasting._id, status: 'running', ...(whole ? { wines: whole.filter } : {}) },
     { $set: { 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
     { new: true, arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
   ).lean();
@@ -794,10 +852,11 @@ async function revealWines({ req, via }, id, what) {
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
-/** The $set and arrayFilters that write each wine's frozen figures. */
+/** The $set and arrayFilters that write each wine's frozen figures, and the votes between the first two. */
 function resultWrites(tasting) {
-  const tally = tallyWines(tasting.wines.map((w) => ({ ...w, result: null })), tasting.entries, tasting.scale);
-  const $set = {};
+  const unfrozen = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
+  const tally = tallyFor(unfrozen, unfrozen.wines);
+  const $set = { headToHead: headToHead(unfrozen) };
   const arrayFilters = [];
   tasting.wines.forEach((wine, i) => {
     const { average, count, spread, low, high, rank } = tally.get(String(wine._id));

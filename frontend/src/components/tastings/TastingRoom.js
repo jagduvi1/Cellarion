@@ -19,7 +19,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
-import { modeText, statusText } from '../../config/tastings';
+import { withRanking } from '../../utils/tastingRanking';
+import { isRanked, methodText, modeText, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
 
 /**
@@ -80,7 +81,10 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const onSaved = useCallback((letter, entry) => {
     show((current) => (current.glasses ? { glasses: current.glasses.map((g) => (g.letter === letter ? { ...g, my: entry } : g)) } : {}));
   }, [show]);
-  const entries = useTastingEntries({ session, tasting, onSaved });
+  const onRanked = useCallback((flight, order) => {
+    show((current) => (current.glasses ? { glasses: withRanking(current.glasses, flight, order) } : {}));
+  }, [show]);
+  const entries = useTastingEntries({ session, tasting, onSaved, onRanked });
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
 
   // The results are what everyone came for: when they are in, show them.
@@ -118,7 +122,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const running = tasting.status === 'running';
   // The tabs there are, in order: scoring while the tasting runs, the results, the host's side.
   const tabs = [
-    ...(running ? [{ key: 'score', label: t('tastings.tab.score', 'Score') }] : []),
+    ...(running ? [{ key: 'score', label: isRanked(tasting) ? methodText(t, 'rank') : t('tastings.tab.score', 'Score') }] : []),
     { key: 'results', label: t('tastings.tab.results', 'Results') },
     ...(isHost ? [{ key: 'host', label: t('tastings.tab.host', 'Host') }] : []),
   ];
@@ -176,7 +180,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
         <p className="alert alert-warning" role="alert">
           {entries.refused.some((r) => r.why === 'late') && t('tastings.refused', {
             letters: entries.refused.filter((r) => r.why === 'late').map((r) => r.letter).join(', '),
-            defaultValue: 'Wine {{letters}} was revealed before your score for it arrived, so it was not counted.',
+            defaultValue: 'Wine {{letters}} was revealed before what you entered for it arrived, so that was not counted.',
           })}
           {entries.refused.some((r) => r.why === 'gone') && t('tastings.refusedGone', {
             letters: entries.refused.filter((r) => r.why === 'gone').map((r) => r.letter).join(', '),
@@ -238,7 +242,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       {leaving && (
         <ConfirmModal
           title={t('tastings.leave', 'Leave this tasting')}
-          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and your scores and notes in it are deleted. Before the start, a bottle you were bringing leaves the flight too.')}
+          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and what you entered in it is deleted. Before the start, a bottle you were bringing leaves the flight too.')}
           confirmLabel={t('tastings.leaveYes', 'Leave')}
           onConfirm={leave}
           onCancel={() => setLeaving(false)}

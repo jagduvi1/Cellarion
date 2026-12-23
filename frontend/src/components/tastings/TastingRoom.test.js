@@ -137,7 +137,7 @@ describe('the results', () => {
     session.guest = true;
     view = tastingView({ status: 'closed', guestsDeletedAt: '2027-02-09T20:00:00.000Z', me: { ...tastingView().me, guest: true }, prompts: { notes: false, notesSaved: false } });
     renderRoom();
-    expect(await screen.findByText(/You joined as a guest\. Your name and scores are deleted on/)).toBeTruthy();
+    expect(await screen.findByText(/You joined as a guest\. Your name and what you entered are deleted on/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Create an account' })).toBeTruthy();
     expect(screen.queryByText('Save your notes to your cellar?')).toBeNull();
   });
@@ -201,7 +201,7 @@ describe('each taster brings a bottle', () => {
     view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, can: { ...canBring, score: false } });
     renderRoom();
     fireEvent.click(await screen.findByRole('button', { name: 'Leave this tasting' }));
-    expect(screen.getByText(/^You are taken out of the tasting, and your scores and notes in it are deleted\. Before the start, a bottle you were bringing/)).toBeTruthy();
+    expect(screen.getByText(/^You are taken out of the tasting, and what you entered in it is deleted\. Before the start, a bottle you were bringing/)).toBeTruthy();
   });
 });
 
@@ -229,7 +229,7 @@ describe('the host', () => {
     auth.apiFetch = vi.fn(async () => answer({ tasting: { ...view, version: 6 }, revealed: ['B', 'C'], complete: true }));
     renderRoom();
     fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
-    expect(screen.getByText('2 of 3 have scored')).toBeTruthy();
+    expect(screen.getByText('2 of 3 done')).toBeTruthy();
     expect(screen.getByText('Waiting for Ben')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reveal all wines' }));
@@ -460,7 +460,7 @@ describe('what a taster is told', () => {
     renderRoom();
     await screen.findByText('Wine C');
     const note = screen.getByRole('textbox', { name: 'Your note' });
-    const told = screen.getByText('Your score and note for a wine are shown to everyone in the tasting when the host reveals it.');
+    const told = screen.getByText('What you enter for a wine is shown to everyone in the tasting when the host reveals it.');
     expect(note.closest('.tasting-glass-entry').contains(told)).toBe(true);
     // Nothing is left to say it about once the wine is revealed.
     fireEvent.click(screen.getByRole('button', { name: 'Wine A, revealed' }));
@@ -483,7 +483,7 @@ describe('what a taster is told', () => {
     await screen.findByText('Wine C');
     fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
     expect(await screen.findByText(/Wine C was taken out of the tasting/, {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText(/was revealed before your score/)).toBeNull();
+    expect(screen.queryByText(/was revealed before what you entered/)).toBeNull();
   });
 });
 

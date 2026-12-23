@@ -7,9 +7,11 @@ import ConfirmModal from '../ConfirmModal';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
 import AddWine from './AddWine';
+import PriceSetting from './PriceSetting';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
-import { LIMITS, guessFieldText, wineLine } from '../../config/tastings';
+import { formatPrice } from '../../utils/appLocale';
+import { LIMITS, guessFieldText, isRanked, onlyShowsPrices, wineLine } from '../../config/tastings';
 
 const hasAnswer = (answer, field) => {
   if (field === 'grape') return answer.grapes.length > 0;
@@ -40,6 +42,10 @@ const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '')
  * form: it says what is on record with its own currency, names the price as
  * missing, and whatever the host then types is sent, the same number too,
  * which puts it in the tasting's currency.
+ *
+ * A price nobody guesses is among the `asked` where the results show the
+ * prices. No wine has to have one, so it is never named as missing; where it
+ * is all there is to set, the closed form says the price that will be shown.
  */
 export function WineAnswer({ tasting, row, asked, act, store, vocabulary }) {
   const { t } = useTranslation();
@@ -99,8 +105,10 @@ export function WineAnswer({ tasting, row, asked, act, store, vocabulary }) {
     timer.current = setTimeout(() => { sendNow.current(); }, SEND_AFTER_MS);
   };
   const shown = draft || counted;
-  const missing = asked.filter((field) => !hasAnswer(shown, field));
-  const amount = [row.answer.price, row.answer.currency].filter((part) => part !== null && part !== '').join(' ');
+  const priceIsShown = onlyShowsPrices(tasting);
+  const missing = asked.filter((field) => !hasAnswer(shown, field) && !(field === 'price' && priceIsShown));
+  const amount = [formatPrice(row.answer.price), row.answer.currency].filter(Boolean).join(' ');
+  const justThePrice = priceIsShown && asked.every((field) => field === 'price');
   const priceNote = !elsewhere ? ''
     : tasting.currency
       ? t('tastings.guess.priceElsewhere', { amount, currency: tasting.currency, defaultValue: 'On record as {{amount}}, which is not counted: prices here are in {{currency}}. Enter the price in {{currency}}.' })
@@ -108,7 +116,8 @@ export function WineAnswer({ tasting, row, asked, act, store, vocabulary }) {
   return (
     <details className="tasting-answer">
       <summary>
-        {t('tastings.guess.answer', 'The answer')}
+        {justThePrice ? guessFieldText(t, 'price') : t('tastings.guess.answer', 'The answer')}
+        {justThePrice && amount && <span className="tasting-answer-price">{amount}</span>}
         {missing.length > 0 && (
           <span className="tasting-answer-missing">
             {t('tastings.guess.missing', { fields: missing.map((field) => guessFieldText(t, field)).join(', '), defaultValue: 'Missing: {{fields}}' })}
@@ -155,13 +164,24 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const planned = tasting.can.arrange;
   const wineStays = tasting.status === 'running' && tasting.keyHolder !== 'host';
   const canRemove = tasting.can.addWines && !wineStays;
-  const lastFlight = Math.max(1, ...[...rows, ...(tasting.glasses || [])].map((r) => r.flight || 1));
+  // The row of somebody else's hidden bottle does not say its flight; a glass always does.
+  const poured = [...rows, ...(tasting.glasses || [])].filter((r) => r.flight);
+  const lastFlight = Math.max(1, ...poured.map((r) => r.flight));
+  // Where the wines are ranked, a flight that is revealed takes no late
+  // bottle: it goes to the last flight with a wine still hidden.
+  const openFlights = poured.filter((r) => !r.revealed).map((r) => r.flight);
+  const joins = isRanked(tasting) && openFlights.length ? Math.max(...openFlights) : lastFlight;
   const flightChoices = Array.from({ length: Math.min(LIMITS.flights, lastFlight + 1) }, (_, i) => i + 1);
   const full = rows.length >= LIMITS.wines;
   // "Which wine of the line-up" has no answer to set: the wine is the answer.
   const asked = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine');
+  // What the host can set of a wine: what is guessed, until its reveal has
+  // judged the guesses, and a price that is only shown until the tasting is
+  // closed. Nothing of a wine somebody else brought, which is theirs to answer for.
+  const toSet = (row) => ('broughtBy' in row ? []
+    : [...(row.revealed ? [] : asked), ...(onlyShowsPrices(tasting) && tasting.can.edit ? ['price'] : [])]);
 
-  const add = (wine, { waits } = {}) => change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: lastFlight }]), { waits });
+  const add = (wine, { waits } = {}) => change(() => addTastingWines(apiFetch, tasting.id, [{ ...wine, flight: joins }]), { waits });
   // What a row is called: its wine, or whose bottle it is where that is all the host is told.
   const nameOf = (row) => (row.wine
     ? wineLine(row.wine) || t('common.unknownWine', 'Unknown wine')
@@ -211,11 +231,13 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
               </button>
             )}
             </span>
-            {asked.length > 0 && row.answer && !row.revealed && (
+            {/* The reveal ends the one form, which sends what was typed last, and begins another. */}
+            {toSet(row).length > 0 && (
               <WineAnswer
+                key={row.revealed ? 'revealed' : 'hidden'}
                 tasting={tasting}
                 row={row}
-                asked={asked}
+                asked={toSet(row)}
                 act={act}
                 store={(changed) => setTastingWineAnswer(apiFetch, tasting.id, row.id, changed)}
                 vocabulary={vocabulary}
@@ -234,6 +256,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
           onCancel={() => setRemoving(null)}
         />
       )}
+      <PriceSetting tasting={tasting} act={act} />
     </div>
   );
 }

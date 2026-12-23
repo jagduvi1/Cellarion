@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, Check, CloudOff, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import Icon from '../Icon';
 import ScoreInput, { scoreText } from './ScoreInput';
+import RankingPanel from './RankingPanel';
+import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { LIMITS, SCALES, askedOf, shownAtRevealText, wineLine } from '../../config/tastings';
+import { formatNumber } from '../../utils/appLocale';
+import { LIMITS, SCALES, askedOf, isRanked, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -18,6 +21,9 @@ const SWIPE_PX = 60;
  * says that scores and notes are shown to the whole table at the reveal: a
  * taster who joined a running tasting has seen no lobby that told them.
  *
+ * Where the wines are ranked instead of scored, the glass shows the place the
+ * taster gave it, and below it is the order of its flight (RankingPanel).
+ *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
  * being typed in is finished for its own glass before the next is shown.
@@ -25,9 +31,10 @@ const SWIPE_PX = 60;
 export default function TastingTable({ tasting, entries, vocabulary, onShowResults }) {
   const { t } = useTranslation();
   const glasses = tasting.glasses || [];
+  const ranking = isRanked(tasting);
   // Open on the first glass still to do, not on glass A every time.
   const [where, setWhere] = useState(() => {
-    const open = glasses.findIndex((g) => !g.revealed && !(g.my && g.my.score !== null));
+    const open = glasses.findIndex((g) => !g.revealed && ((ranking ? g.my?.rank : g.my?.score) ?? null) === null);
     const index = open === -1 ? 0 : open;
     return { letter: glasses[index] ? glasses[index].letter : null, index };
   });
@@ -69,6 +76,14 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const canScore = tasting.can.score && !glass.revealed;
   const scale = entry.scale || tasting.scale;
   const asked = askedOf(tasting);
+  // Where the wines are ranked: the place the taster gave a wine that is still
+  // hidden, among the ones of its flight they have placed ("2 of 6"), or nothing.
+  const placeOf = (g) => {
+    const order = ranking && !g.revealed ? entries.rankingOf(g.flight).order : [];
+    const rank = order.indexOf(g.letter) + 1;
+    return rank ? placeText(t, rank, order.length) : '';
+  };
+  const myPlace = placeOf(glass);
 
   return (
     <section className="tasting-table" ref={table} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -95,15 +110,15 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
 
       {glass.revealed ? (
         <div className="tasting-glass-locked">
-          <p className="tasting-glass-locked-line"><Icon icon={Lock} size="sm" /> {t('tastings.table.revealed', 'Revealed. Scores are locked.')}</p>
+          <p className="tasting-glass-locked-line"><Icon icon={Lock} size="sm" /> {ranking ? t('tastings.status.revealed', 'Results are in') : t('tastings.table.revealed', 'Revealed. Scores are locked.')}</p>
           <dl className="tasting-glass-figures">
             <div>
               <dt>{t('tastings.results.group', 'Group')}</dt>
-              <dd>{glass.result && glass.result.average !== null ? scoreText(glass.result.average, tasting.scale) : '–'}</dd>
+              <dd>{!glass.result || glass.result.average === null ? '–' : ranking ? formatNumber(glass.result.average, { maximumFractionDigits: 2 }) : scoreText(glass.result.average, tasting.scale)}</dd>
             </div>
             <div>
               <dt>{t('tastings.results.you', 'You')}</dt>
-              <dd>{glass.my && glass.my.score !== null ? scoreText(glass.my.score, glass.my.scale) : '–'}</dd>
+              <dd>{ranking ? glass.my?.rank ?? '–' : glass.my && glass.my.score !== null ? scoreText(glass.my.score, glass.my.scale) : '–'}</dd>
             </div>
           </dl>
           {glass.my && glass.my.note && <p className="tasting-glass-mynote">{glass.my.note}</p>}
@@ -111,7 +126,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
         </div>
       ) : canScore ? (
         <div className="tasting-glass-entry" key={glass.letter}>
-          {tasting.ownScale && (
+          {tasting.ownScale && !ranking && (
             <label className="tasting-scale-pick">
               <span>{t('tastings.table.yourScale', 'Your scale')}</span>
               <select
@@ -124,7 +139,14 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
               </select>
             </label>
           )}
-          <ScoreInput value={entry.score} scale={scale} onChange={(score) => entries.edit(glass.letter, { score })} />
+          {ranking ? (
+            <dl className={`tasting-glass-rank${myPlace ? '' : ' tasting-glass-rank--none'}`}>
+              <dt>{methodText(t, 'rank')}</dt>
+              <dd>{myPlace || t('tastings.rank.none', 'Not ranked yet')}</dd>
+            </dl>
+          ) : (
+            <ScoreInput value={entry.score} scale={scale} onChange={(score) => entries.edit(glass.letter, { score })} />
+          )}
           <label className="tasting-note">
             <span className="tasting-sr">{t('tastings.table.note', 'Your note')}</span>
             <textarea
@@ -138,7 +160,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
               aria-describedby="tasting-note-shown"
             />
           </label>
-          <p className="help-text tasting-note-shown" id="tasting-note-shown">{shownAtRevealText(t)}</p>
+          <p className="help-text tasting-note-shown" id="tasting-note-shown">{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)}</p>
           {asked.length > 0 && (
             <fieldset className="tasting-guess">
               <legend>{t('tastings.guess.yours', 'Your guess')}</legend>
@@ -152,27 +174,26 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
               />
             </fieldset>
           )}
-          <p className={`tasting-save-state tasting-save-state--${state}`} role="status">
-            {state === 'saved' && <><Icon icon={Check} size="sm" /> {t('tastings.table.saved', 'Saved')}</>}
-            {state === 'saving' && t('common.saving', 'Saving…')}
-            {state === 'waiting' && <><Icon icon={CloudOff} size="sm" /> {t('tastings.table.kept', 'Kept on this phone. It is sent as soon as there is a connection.')}</>}
-            {state === 'empty' && t('tastings.table.hint', 'Drag, tap − and +, or type a score.')}
-          </p>
+          <SaveState state={state} empty={ranking ? null : t('tastings.table.hint', 'Drag, tap − and +, or type a score.')} />
         </div>
       ) : (
         <p className="tasting-glass-locked-line">{t('tastings.table.notOpen', 'This wine cannot be scored right now.')}</p>
       )}
 
+      {ranking && canScore && <RankingPanel key={glass.flight} tasting={tasting} entries={entries} flight={glass.flight} />}
+
       <ol className="tasting-dots" aria-label={t('tastings.table.allWines', 'All wines')}>
         {glasses.map((g, i) => {
-          const scored = entries.entryOf(g.letter).score !== null;
+          const place = placeOf(g);
+          const scored = ranking ? Boolean(place) : entries.entryOf(g.letter).score !== null;
           const kind = g.revealed ? 'revealed' : scored ? 'scored' : 'open';
+          const wine = t('tastings.table.wine', { letter: g.letter, defaultValue: 'Wine {{letter}}' });
           // The state is in the name, not in the colour alone.
           const name = g.revealed
             ? t('tastings.table.wineRevealed', { letter: g.letter, defaultValue: 'Wine {{letter}}, revealed' })
-            : scored
+            : scored && !ranking
               ? t('tastings.table.wineScored', { letter: g.letter, defaultValue: 'Wine {{letter}}, scored' })
-              : t('tastings.table.wine', { letter: g.letter, defaultValue: 'Wine {{letter}}' });
+              : [wine, place].filter(Boolean).join(', ');
           return (
             <li key={g.letter}>
               <button

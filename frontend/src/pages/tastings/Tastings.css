@@ -528,7 +528,8 @@
   color: var(--color-success);
 }
 
-.tasting-save-state--waiting {
+.tasting-save-state--waiting,
+.tasting-save-state--held {
   color: var(--status-waiting-text);
 }
 
@@ -569,6 +570,103 @@
 .tasting-dot--current {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
+}
+
+/* Where the wines are ranked: the place of the glass, in the score's stead,
+   and under it the order of the flight. */
+.tasting-glass-rank {
+  margin: 0;
+  text-align: center;
+}
+
+.tasting-glass-rank dt {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.tasting-glass-rank dd {
+  margin: 0;
+  font: var(--text-h1);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-glass-rank--none dd {
+  font: var(--text-body);
+  color: var(--color-text-muted);
+}
+
+.tasting-order {
+  margin: 1rem 0 0;
+}
+
+.tasting-order-flight {
+  color: var(--color-text-muted);
+}
+
+.tasting-order-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-order-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.tasting-order-place {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  margin-right: 0.35rem;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-order-row--open .tasting-order-place {
+  background: var(--color-surface-hover);
+  color: var(--color-text-muted);
+}
+
+.tasting-order-wine {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.tasting-order-open {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+/* A thumb's size: these are tapped again and again. */
+.tasting-order-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.tasting-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0 0;
 }
 
 /* ── Results ──────────────────────────────────────────────────────────── */
@@ -624,6 +722,19 @@
   flex: 1 1 10rem;
   min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* What the evening adds up to: a sentence a line. */
+.tasting-numbers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-numbers li {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--color-border-light);
   overflow-wrap: anywhere;
 }
 
@@ -703,6 +814,14 @@
   font: var(--text-h2);
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
+}
+
+/* "Average rank 1.8" is words, not a number to read across a table. */
+.tasting-ranked-average--rank {
+  max-width: 6.5rem;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Every taster's score as a dot on one line, the group's range behind them
@@ -1419,8 +1538,18 @@
   color: var(--status-waiting-text);
 }
 
+.tasting-answer-price {
+  margin-left: 0.6rem;
+  color: var(--color-text-secondary);
+}
+
 .tasting-answer .tasting-facts {
   margin-top: 0.6rem;
+}
+
+/* Whether the results show the prices, under the flight they belong to. */
+.tasting-prices {
+  margin: 0.75rem 0 0;
 }
 
 .tasting-leaderboard {

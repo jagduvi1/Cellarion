@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
-import { appLocale } from '../../utils/appLocale';
+import { appLocale, formatPrice } from '../../utils/appLocale';
 import { guessFieldText, wineLine } from '../../config/tastings';
 
 const fold = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -340,7 +340,7 @@ export function factsLine(facts, fields, { lineup = [], currency } = {}) {
     if (field === 'appellation' && facts.appellation) parts.push(facts.appellation);
     if (field === 'vintage' && facts.vintage) parts.push(facts.vintage);
     if (field === 'producer' && facts.producer) parts.push(facts.producer);
-    if (field === 'price' && facts.price !== null && facts.price !== undefined) parts.push([facts.price, facts.currency || currency].filter(Boolean).join(' '));
+    if (field === 'price' && facts.price !== null && facts.price !== undefined) parts.push([formatPrice(facts.price), facts.currency || currency].filter(Boolean).join(' '));
   }
   return parts.filter(Boolean).join(' · ');
 }

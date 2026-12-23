@@ -334,6 +334,14 @@ describe('where each taster brings a bottle', () => {
     render(<Room start={view} />);
     expect(screen.getByText('Brought by Anna').closest('li').textContent).toContain('Dauvissat — Chablis 2020');
   });
+
+  test('where the prices are shown the host sets their own, and never the one of a bottle somebody else brought', () => {
+    const view = bringing({ status: 'running', guessFields: [], showPrices: true });
+    view.flight[1] = { ...view.flight[1], letter: 'A', revealed: true, wine: { name: 'Chablis', producer: 'Dauvissat', vintage: '2020' }, answer: { price: 300, currency: 'SEK' } };
+    render(<Room start={view} />);
+    expect(within(rowOf('Brovia — Barolo Cannubi 2016')).getByLabelText('Price (SEK)')).toBeTruthy();
+    expect(within(rowOf('Dauvissat — Chablis 2020')).queryByLabelText('Price (SEK)')).toBeNull();
+  });
 });
 
 describe('a late bottle of the host\'s', () => {
@@ -358,6 +366,19 @@ describe('a late bottle of the host\'s', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pick b2' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
     await waitFor(() => expect(added()).toEqual([[{ bottleId: 'b2', flight: 2 }]]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('where the wines are ranked it goes in the last flight that is still hidden, also where only the glasses say which that is', async () => {
+    server = running({
+      mode: 'blind', keyHolder: 'bringers', bring: true, method: 'rank',
+      glasses: [{ letter: 'A', flight: 1, revealed: false }, { letter: 'B', flight: 2, revealed: false }, { letter: 'C', flight: 3, revealed: true }],
+    });
+    server.flight = [{ ...server.flight[0], letter: 'C', flight: 3, revealed: true }, { revealed: false, letter: null, wine: null, broughtBy: 'Anna' }];
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
+    await waitFor(() => expect(added()).toEqual([[{ bottleId: 'b1', flight: 2 }]]));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 

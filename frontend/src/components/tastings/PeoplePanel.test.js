@@ -33,7 +33,7 @@ test('a member who said no stays on the list and is not offered to be removed', 
 test('taking somebody out says what goes with them, a bottle they were bringing included', () => {
   render(<PeoplePanel tasting={plannedHostView({ bring: true, mode: 'blind', keyHolder: 'bringers' })} act={act_} />);
   fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }));
-  expect(screen.getByText(/^Ben leaves the tasting, and their scores and notes are deleted\. Before the start, a bottle they were bringing/)).toBeTruthy();
+  expect(screen.getByText(/^Ben leaves the tasting, and what they entered in it is deleted\. Before the start, a bottle they were bringing/)).toBeTruthy();
 });
 
 test('a QR code asked for before a new link was made never lands under the new link', async () => {

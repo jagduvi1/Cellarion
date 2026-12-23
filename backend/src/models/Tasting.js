@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const {
-  MODES, KEY_HOLDERS, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
+  MODES, KEY_HOLDERS, SCALES, METHODS, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
 } = require('../config/tastings');
 
 // A tasting: an evening with a host, a flight of wines and a group of
@@ -45,7 +45,10 @@ const regionSchema = new mongoose.Schema({
 
 // What a wine IS, for the guessing: taken from the registry and the bottle
 // when the wine joins the flight, and the host's to correct before the
-// reveal (the registry does not know every wine's region or grapes).
+// reveal (the registry does not know every wine's region or grapes); a price
+// nobody guesses, until the tasting is closed. The price a bottle brings along
+// is its owner's: one from somebody else's cellar comes without
+// (services/tastingOps.resolveWineInputs).
 const answerSchema = new mongoose.Schema({
   country: { type: namedSchema, default: null },
   region: { type: regionSchema, default: null },
@@ -80,13 +83,28 @@ const guessFieldSchema = new mongoose.Schema({
 // record of the evening stays as it was when a guest's entries are deleted
 // later, or a taster's account is.
 const resultSchema = new mongoose.Schema({
-  // All on the tasting's own scale (services/tastingTally).
+  // All on the tasting's own scale (services/tastingTally). In a tasting that
+  // is ranked they are ranks: average is the average rank, low the best rank
+  // the wine got (the smallest number), high the worst, rank its place.
   average: { type: Number, default: null },
   count: { type: Number, default: 0 },
   spread: { type: Number, default: null },    // standard deviation
   low: { type: Number, default: null },
   high: { type: Number, default: null },
   rank: { type: Number, default: null },
+}, { _id: false });
+
+// How many of the group preferred the first wine of the evening to the second,
+// frozen with the results and for the same reason: counted again from the
+// entries that are left, a clear winner could become a split group, or the
+// other way round. The wines go by their letters (services/tastingStats).
+const headToHeadSchema = new mongoose.Schema({
+  first: { type: String, maxlength: 3 },
+  second: { type: String, maxlength: 3 },
+  forFirst: { type: Number, default: 0 },
+  forSecond: { type: Number, default: 0 },
+  undecided: { type: Number, default: 0 },
+  clear: { type: Boolean, default: false },
 }, { _id: false });
 
 const wineSchema = new mongoose.Schema({
@@ -143,6 +161,9 @@ const entrySchema = new mongoose.Schema({
   // The score on the 0–100 scale of utils/ratingUtils, through which a score
   // given on one scale is read on another.
   normalized: { type: Number, default: null },
+  // Where the wines are ranked: this wine's place among the wines of its
+  // flight, 1 the best. A flight is ranked in one update (services/tastingRanking).
+  rank: { type: Number, min: 1, default: null },
   note: { type: String, maxlength: LIMITS.note, default: '' },
   guess: { type: guessSchema, default: null },
   updatedAt: { type: Date, default: Date.now },
@@ -165,6 +186,8 @@ const tastingSchema = new mongoose.Schema({
   // the wines are open, nobody else is told what it is before its reveal, the
   // host included (services/tastingBringers).
   bring: { type: Boolean, default: false },
+  // Scored or ranked. Where the wines are ranked the two scale settings stay as they are, unused.
+  method: { type: String, enum: METHODS, default: 'score' },
   scale: { type: String, enum: SCALES, default: '100' },
   // Each taster may score on the scale they are used to; the tally converts.
   ownScale: { type: Boolean, default: false },
@@ -174,6 +197,9 @@ const tastingSchema = new mongoose.Schema({
   guessFields: { type: [guessFieldSchema], default: [] },
   // The currency the wines' prices are in, for a price guess and for value.
   currency: { type: String, trim: true, maxlength: 3, default: null },
+  // Whether the results tell everyone in the tasting what each wine cost. The
+  // host's to say; where the price is guessed the reveal tells it anyway.
+  showPrices: { type: Boolean, default: false },
   status: { type: String, enum: STATUSES, default: 'planned' },
   // Counts every change another taster's screen has to show; a poll that
   // sends the number it holds gets the tasting back only when it moved.
@@ -208,6 +234,8 @@ const tastingSchema = new mongoose.Schema({
     },
   },
   entries: { type: [entrySchema], default: [] },
+  // Null until the tasting closes, and after that where no two wines could be compared.
+  headToHead: { type: headToHeadSchema, default: null },
 }, { timestamps: true });
 
 tastingSchema.index({ host: 1, updatedAt: -1 });

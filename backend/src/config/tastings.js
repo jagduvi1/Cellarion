@@ -35,6 +35,15 @@ const keyHoldersFor = (mode, bring = false) => (bring && mode !== 'open' ? BRING
 // The rating scales of utils/ratingUtils.
 const SCALES = Object.freeze(['5', '20', '100']);
 
+// How the wines are judged.
+//   score  each taster scores every wine, on the tasting's scale or their own
+//   rank   each taster puts the wines of a flight in order, best first, and
+//          the group's result is a wine's average rank: lower is better. The
+//          scales are not used (services/tastingRanking)
+const METHODS = Object.freeze(['score', 'rank']);
+/** Are the wines of this tasting ranked rather than scored? One without a method is scored. */
+const isRanked = (tasting) => tasting.method === 'rank';
+
 // How much the host means to reveal at a time. It words the host's button
 // and tells the tasters what to expect; the reveal itself names its wines.
 const REVEAL_STEPS = Object.freeze(['wine', 'flight', 'end']);
@@ -45,6 +54,14 @@ const REVEAL_STEPS = Object.freeze(['wine', 'flight', 'end']);
 // exists where the tasters know the line-up: a semi-blind tasting.
 const GUESS_FIELDS = Object.freeze(['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price']);
 const GUESS_POINTS = Object.freeze({ standard: 10, max: 100 });
+/** Is the price among the things guessed? */
+const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field === 'price');
+/**
+ * Is what a revealed wine cost told to everyone in the tasting? Where the
+ * price is guessed, and where the host chose to show the prices: a price is
+ * somebody's purchase data, so otherwise only the host reads it.
+ */
+const showsPrices = (tasting) => Boolean(tasting.showPrices) || asksForPrice(tasting.guessFields);
 
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
@@ -137,6 +154,6 @@ function letterAt(index) {
 }
 
 module.exports = {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

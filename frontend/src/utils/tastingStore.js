@@ -60,7 +60,10 @@ export function forgetGuestSeat(tastingId) {
   forget(guestKeyName(tastingId));
 }
 
-/** The unsent entries of one taster in one tasting: { [letter]: { score?, scale?, note?, guess?, at } }. */
+/**
+ * The unsent entries of one taster in one tasting: { [letter]: { score?, scale?, note?, guess?, at } },
+ * and beside them each flight's unsent ranking: { [rankingKey(flight)]: { order, at } } (utils/tastingRanking).
+ */
 export function readDrafts(tastingId, tasterId) {
   try {
     const parsed = JSON.parse(read(draftsName(tastingId, tasterId)) || '{}');

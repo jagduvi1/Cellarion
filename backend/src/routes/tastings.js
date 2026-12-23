@@ -16,6 +16,7 @@ const {
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
+const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
@@ -53,7 +54,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // those of them the text is found in → { tastings, truncated }.
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, scale?, ownScale?, revealStep?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.
@@ -86,7 +87,7 @@ router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.
 // PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
 router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
 
-// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing.
+// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing, and what it cost.
 router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.params.id, req.params.wineId, req.body?.answer)));
 
 // DELETE /api/tastings/:id/wines/:wineId
@@ -150,6 +151,9 @@ router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id))
 
 // PUT /api/tastings/:id/entries/:letter { score?, scale?, note? } → { entry, version }
 router.put('/:id/entries/:letter', handle((req) => saveEntry(ctx(req), who(req), req.params.id, req.params.letter, req.body || {})));
+
+// PUT /api/tastings/:id/ranking { flight, order: [letters, best first] } → { ranking, version }
+router.put('/:id/ranking', handle((req) => saveRanking(ctx(req), who(req), req.params.id, req.body || {})));
 
 // POST /api/tastings/:id/notes { save } — the answer to "Save your notes to your cellar?"
 router.post('/:id/notes', handle((req) => saveNotes(ctx(req), req.params.id, req.body?.save)));
