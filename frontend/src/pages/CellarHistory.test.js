@@ -147,10 +147,11 @@ test('the cellar page\'s orders: a new order asks again from the top, and a sect
   const select = screen.getByLabelText('cellarDetail.sortBottlesAria');
   expect(select).toHaveValue('-consumedAt');
   expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual([
-    '-consumedAt', 'consumedAt', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage',
+    '-consumedAt', 'consumedAt', '-rating', 'rating', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage',
     'price', '-price', '-quantity', 'quantity', 'maturity',
   ]);
-  expect(within(select).getAllByRole('option')[0]).toHaveTextContent('cellarDetail.sortNewest');
+  // The two date orders say which date they mean.
+  expect(within(select).getAllByRole('option').slice(0, 2).map((o) => o.textContent)).toEqual(['history.sortDateNew', 'history.sortDateOld']);
   // The default order is not sent: the request is the one it always was.
   expect(historyCalls()[0].get('sort')).toBeNull();
 
@@ -170,6 +171,24 @@ test('the cellar page\'s orders: a new order asks again from the top, and a sect
   expect(cardNames(section('history.reasonDrank'))).toEqual(['Wine b2', 'Wine b1', 'Wine b3']);
 });
 
+// The rating order places a bottle that was not rated when it left by the
+// rating it had in the cellar, so the card shows that one.
+test('a history card shows the rating given when the bottle left, else the one it had in the cellar', async () => {
+  answer = () => page([
+    { ...bottle('b1', 'drank', 9), consumedRating: 4.5, consumedRatingScale: '5', rating: 2, ratingScale: '5' },
+    { ...bottle('b2', 'drank', 8), rating: 3.5, ratingScale: '5' },
+    bottle('b3', 'drank', 7),
+  ]);
+  renderPage();
+  await waitFor(() => expect(screen.getByText('Wine b1')).toBeInTheDocument());
+  const ratingOf = (name) => screen.getByText(name).closest('.history-bottle-card')?.querySelector('.history-rating');
+  expect(ratingOf('Wine b1')).toHaveTextContent('4.5');
+  expect(ratingOf('Wine b1')).toHaveTextContent('history.atConsumption');
+  expect(ratingOf('Wine b2')).toHaveTextContent('3.5');
+  expect(ratingOf('Wine b2')).not.toHaveTextContent('history.atConsumption');
+  expect(ratingOf('Wine b3')).toBeNull();
+});
+
 test('Back from a bottle finds the same order; an order the page does not offer is newest first', async () => {
   const m = new Map();
   vi.stubGlobal('sessionStorage', {
@@ -186,7 +205,7 @@ test('Back from a bottle finds the same order; an order the page does not offer 
     unmount();
 
     api.mockClear();
-    sessionStorage.setItem('cellarion.historyView.c1', JSON.stringify({ filters: {}, sort: 'rating', scope: ['c1'] }));
+    sessionStorage.setItem('cellarion.historyView.c1', JSON.stringify({ filters: {}, sort: 'colour', scope: ['c1'] }));
     renderPage();
     await waitFor(() => expect(historyCalls().length).toBeGreaterThan(0));
     expect(historyCalls()[0].get('sort')).toBeNull();

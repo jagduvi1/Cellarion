@@ -65,6 +65,23 @@ describe('sortHistory: the cellar list\'s orders, newest and oldest by the day a
     expect(await order('-price')).toBe('acbde');
   });
 
+  test('rating: across scales, by the rating given when the bottle left, else the one it had; unrated last both ways', async () => {
+    const rated = {
+      a: { rating: 5, ratingScale: '5', consumedRating: 3, consumedRatingScale: '5' }, // the verdict given then wins
+      b: { rating: 4.5, ratingScale: '5' }, // not rated when it left
+      c: { consumedRating: 98, consumedRatingScale: '100' },
+      d: {},
+      e: { consumedRating: 16, consumedRatingScale: '20' },
+    };
+    const rows = () => fresh().map((b) => ({ ...b, ...rated[letter[b._id]] }));
+    const byRating = async (sort) => (await sortHistory(rows(), sort)).map((b) => letter[b._id]).join('');
+    expect(await byRating('-rating')).toBe('cbead');
+    expect(await byRating('rating')).toBe('aebcd');
+    // Nobody rated anything: the default order.
+    expect(await order('-rating')).toBe('adbce');
+    expect(await order('rating')).toBe('adbce');
+  });
+
   test('quantity counts identical bottles within their section, as a cellar card counts its bottles', async () => {
     // The two Barolos (drunk) first, then one of each, A to Z.
     expect(await order('-quantity')).toBe('acbde');
@@ -119,7 +136,7 @@ describe('a section\'s next page in another order', () => {
     expect(byDate.cursor).toEqual({ consumedAt: day(5), _id: id(1) });
 
     // An order the page does not offer, or a repeated parameter, is the default.
-    expect(historyPaging({ limit: '2', sort: 'rating' }).sort).toBe('-consumedAt');
+    expect(historyPaging({ limit: '2', sort: 'colour' }).sort).toBe('-consumedAt');
     expect(historyPaging({ limit: '2', sort: ['name', 'price'] }).sort).toBe('-consumedAt');
     expect(historyPaging({ limit: '2', sort: ['name'] }).sort).toBe('-consumedAt');
     expect(historyPaging({ limit: '2', sort: 'name', after: 'not-an-id' }).after).toBeNull();

@@ -53,11 +53,13 @@ const reasonOf = (bottle) => {
 const cursorOf = (bottle) => `${bottle.consumedAt || ''}|${bottle._id}`;
 const AFTER_IDS = 10;
 
-// The sort select's labels: the cellar page's, with newest and oldest meaning
-// the day a bottle left.
+// The sort select's labels: the cellar page's, and the history's own for the
+// date (the day a bottle left, not the day it came in) and for the rating.
 const HISTORY_SORT_LABELS = {
-  '-consumedAt': 'cellarDetail.sortNewest',
-  consumedAt: 'cellarDetail.sortOldest',
+  '-consumedAt': 'history.sortDateNew',
+  consumedAt: 'history.sortDateOld',
+  '-rating': 'history.sortRatingHigh',
+  rating: 'history.sortRatingLow',
   name: 'cellarDetail.sortNameAZ',
   '-name': 'cellarDetail.sortNameZA',
   producer: 'cellarDetail.sortProducerAZ',
@@ -704,12 +706,18 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
 
       {/* Consumption details */}
       <div className="history-bottle-details">
-        {bottle.consumedRating && (
+        {bottle.consumedRating ? (
           <div className="history-rating">
             <RatingDisplay value={bottle.consumedRating} scale={bottle.consumedRatingScale || '5'} preferredScale={user?.preferences?.ratingScale} />
             <span className="rating-label">{t('history.atConsumption')}</span>
           </div>
-        )}
+        ) : bottle.rating ? (
+          // Not rated when it left: the rating it had in the cellar, which is
+          // the one the rating order places it by.
+          <div className="history-rating">
+            <RatingDisplay value={bottle.rating} scale={bottle.ratingScale || '5'} preferredScale={user?.preferences?.ratingScale} />
+          </div>
+        ) : null}
         {bottle.consumedNote && (
           <p className="history-note">"{bottle.consumedNote}"</p>
         )}

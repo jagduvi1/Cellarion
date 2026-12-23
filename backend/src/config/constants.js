@@ -210,10 +210,11 @@ const CELLAR_SORTS = ['-createdAt', 'createdAt', 'name', '-name', 'producer', '-
 
 // The orders a cellar's history can be shown in: the cellar list's, except
 // that newest and oldest go by the day a bottle left the cellar (consumedAt),
-// not the day it came in. '-consumedAt' is the history's default. Read by
+// not the day it came in, and that a history can also be ordered by rating.
+// '-consumedAt' is the history's default. Read by
 // services/cellarHistory.js (both history routes) and the MCP list_history
 // tool; the frontend's utils/cellarSort.js keeps the same list.
-const HISTORY_SORTS = ['-consumedAt', 'consumedAt', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage', 'price', '-price', '-quantity', 'quantity', 'maturity'];
+const HISTORY_SORTS = ['-consumedAt', 'consumedAt', '-rating', 'rating', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage', 'price', '-price', '-quantity', 'quantity', 'maturity'];
 
 // The blocks of the wine and vintage page a member can fold away: its three
 // sections and the cards with a title of their own (the frontend's
