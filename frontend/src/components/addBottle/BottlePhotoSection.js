@@ -1,3 +1,5 @@
+import { useAuth } from '../../contexts/AuthContext';
+import { deleteImage } from '../../api/images';
 import ImageUpload from '../ImageUpload';
 import ImageGallery from '../ImageGallery';
 import Icon from '../Icon';
@@ -12,6 +14,21 @@ export default function BottlePhotoSection({
   t, selectedWineId, registryHasPhotos, setWineImageCounts, photoPromptReady, selectedWine,
   setUploadedImages, foundByBarcode, barcode, startBarcodeScan,
 }) {
+  const { apiFetch } = useAuth();
+
+  // A photo is on the server as soon as it is taken, before there is a bottle.
+  // One the member removes is deleted there too: left behind it would wait for
+  // review, and one uploaded with a chosen wine could be published. A failed
+  // delete is not shown, since the photo is out of the form either way.
+  const removePhoto = (imageId) => {
+    setUploadedImages(prev => prev.filter(img => img._id !== imageId));
+    deleteImage(apiFetch, imageId).then(res => {
+      if (!res.ok && res.status !== 404) throw new Error(`the server answered ${res.status}`);
+    }).catch(err => {
+      console.error('Failed to delete a removed photo:', err);
+    });
+  };
+
   return (
     <>
       <div className="photo-section">
@@ -46,7 +63,7 @@ export default function BottlePhotoSection({
         <ImageUpload
           wineDefinitionId={selectedWine?._id}
           onUploadComplete={(img) => setUploadedImages(prev => [...prev, img])}
-          onRemove={(imageId) => setUploadedImages(prev => prev.filter(img => img._id !== imageId))}
+          onRemove={removePhoto}
           readyHint={t('addBottle.photoReadyHint')}
         />
         <p className="photo-section-notice">{t('addBottle.photosNotice')}</p>
