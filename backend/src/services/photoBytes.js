@@ -11,11 +11,17 @@
 //
 // sharp is already a backend dependency (services/imageSanitizer).
 const { safeUploadPath } = require('./imageProcessor');
+const { acceptedImageFormat, PHOTO_FORMATS } = require('../utils/imageFormat');
 
 const IMAGE_MAX_EDGE = 1024;
 const IMAGE_QUALITY = 82;
 const UPLOAD_PREFIX = '/api/uploads/';
 const DATA_URI = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i;
+// What a stored reference may hold: a photo file, or an inline image, which
+// may also be a GIF (services/accountOps INLINE_IMAGE). Read from the first
+// bytes before sharp is given them, for a file as for an inline image: the
+// upload path can name any file under the uploads folder.
+const RENDERED_FORMATS = [...PHOTO_FORMATS, 'gif'];
 
 /** Where the bytes of a stored reference come from, or null when nowhere we serve. */
 function imageSource(ref) {
@@ -45,8 +51,9 @@ function framesSvg(frames, w, h) {
  * image) as a downscaled JPEG. `frames` (framesSvg) are drawn on it.
  * Returns { data (base64), mimeType, bytes } or
  * null when the reference is not something this server holds bytes for — an
- * external https URL, an empty field. Throws on an unreadable file or a
- * malformed image so the caller can answer `unavailable` honestly.
+ * external https URL, an empty field. Throws on an unreadable file, on
+ * bytes that are not one of RENDERED_FORMATS, or on a malformed image, so the
+ * caller can answer `unavailable` honestly.
  */
 async function renderImage(ref, { maxEdge = IMAGE_MAX_EDGE, quality = IMAGE_QUALITY, frames = [] } = {}) {
   const src = imageSource(ref);
@@ -59,6 +66,7 @@ async function renderImage(ref, { maxEdge = IMAGE_MAX_EDGE, quality = IMAGE_QUAL
     // mock the 'fs' module, and the read has to go through that mock.
     buf = await require('fs').promises.readFile(safeUploadPath(src.relative));
   }
+  if (!acceptedImageFormat(buf, RENDERED_FORMATS)) throw new Error('Not an image this server shows');
   const sharp = require('sharp');
   const sized = sharp(buf)
     .rotate()

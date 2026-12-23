@@ -140,7 +140,8 @@ const ROW = {
 beforeEach(() => {
   jest.clearAllMocks();
   queryPendingWines.mockResolvedValue({ rows: [ROW], total: 1, pendingTotal: 7 });
-  fs.promises.readFile.mockResolvedValue(Buffer.from('original-bytes'));
+  // The first bytes of a JPEG: the render reads the format before it calls sharp.
+  fs.promises.readFile.mockResolvedValue(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('original-bytes')]));
   sharp.__api.toBuffer.mockResolvedValue(Buffer.from('downscaled-jpeg-bytes'));
 });
 

@@ -20,6 +20,7 @@ const BottleImage = require('../../models/BottleImage');
 const WineDefinition = require('../../models/WineDefinition');
 const { photoState } = require('../../services/photoState');
 const { renderImage, imageSource, IMAGE_MAX_EDGE } = require('../../services/photoBytes');
+const { acceptedImageFormat } = require('../../utils/imageFormat');
 
 // Base64 payloads ride the JSON body (the /api/mcp limit is 2MB). ~1.5M base64
 // chars ≈ ~1.1MB image — plenty for a label; larger photos must come by URL.
@@ -31,8 +32,11 @@ const BOTTLE_SHAPED = 2;
 
 // The picture's upright width and height (EXIF orientations 5–8 turn it a
 // quarter), or null when it cannot be read — the shared pipeline then
-// refuses it with its own message.
+// refuses it with its own message. These are the caller's bytes before that
+// pipeline has seen them, so the format is read from the first bytes and
+// sharp is given a JPEG, PNG or WebP only.
 async function imageShape(buffer) {
+  if (!acceptedImageFormat(buffer)) return null;
   try {
     const meta = await sharp(buffer, { limitInputPixels: 100_000_000 }).metadata();
     if (!meta.width || !meta.height) return null;

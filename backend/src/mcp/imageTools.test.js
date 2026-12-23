@@ -16,6 +16,11 @@ const chain = (result) => {
   return c;
 };
 
+// sharp is real, behind a spy that counts its calls.
+jest.mock('sharp', () => {
+  const actual = jest.requireActual('sharp');
+  return Object.assign(jest.fn((...args) => actual(...args)), actual);
+});
 jest.mock('../models/Cellar', () => ({ find: jest.fn(), findById: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), findById: jest.fn(), aggregate: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ countDocuments: jest.fn().mockResolvedValue(0), find: jest.fn(), findOne: jest.fn(), deleteOne: jest.fn() }));
@@ -144,6 +149,31 @@ describe('attach_bottle_image', () => {
     const res2 = await tool('attach_bottle_image').handler({ bottle_id: oid('d'), image_base64: label, label_only: true }, CTX);
     expect(ingestBottleImage).toHaveBeenCalledWith(expect.objectContaining({ keepBackground: true }), CTX.req);
     expect(parse(res2).warnings || []).toEqual([]);
+  });
+
+  test('with label_only the shape is read from a JPEG, PNG or WebP only: other bytes reach the shared pipeline without sharp being called', async () => {
+    const sharp = require('sharp');
+    ownBottle();
+    // Real, decodable pictures of other formats, tall like a bottle shot.
+    const tall = () => sharp({ create: { width: 300, height: 900, channels: 3, background: '#ffffff' } });
+    const others = {
+      tiff: await tall().tiff().toBuffer(),
+      gif: await tall().gif().toBuffer(),
+      heif: await tall().avif().toBuffer(),
+      svg: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="900"><rect width="100%" height="100%"/></svg>'),
+    };
+    for (const bytes of Object.values(others)) {
+      // From a URL that declares a JPEG, and as base64.
+      for (const source of [{ image_url: 'https://shop.example.com/bottle.jpg' }, { image_base64: bytes.toString('base64') }]) {
+        safeFetchImage.mockResolvedValue({ buffer: bytes, contentType: 'image/jpeg' });
+        ingestBottleImage.mockClear();
+        sharp.mockClear();
+        await tool('attach_bottle_image').handler({ bottle_id: oid('d'), ...source, label_only: true }, CTX);
+        expect(sharp).not.toHaveBeenCalled();
+        // The pipeline gets the bytes as they came and answers for them.
+        expect(ingestBottleImage).toHaveBeenCalledWith(expect.objectContaining({ buffer: bytes, keepBackground: true }), CTX.req);
+      }
+    }
   });
 
   test('a caller that still sends keep_background is told it is ignored and what to use instead', async () => {

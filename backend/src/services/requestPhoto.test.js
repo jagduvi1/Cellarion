@@ -11,7 +11,7 @@
  */
 const sharp = require('sharp');
 const {
-  checkInboundImage, cleanInboundImage, encodeRequestImage, outgoingRequestImage, sniffImageFormat,
+  checkInboundImage, cleanInboundImage, encodeRequestImage, outgoingRequestImage,
   INLINE_REQUEST_IMAGE_MAX, INBOUND_MAX_PIXELS,
 } = require('./requestPhoto');
 
@@ -85,16 +85,6 @@ describe('cleanInboundImage: the re-encode after the quota', () => {
 
   test('a JPEG start with nothing readable behind it is refused', async () => {
     expect(await cleanInboundImage(inline([0xff, 0xd8, 0xff, 0xe0, ...Buffer.from('not really a jpeg')], 'jpeg'))).toBeNull();
-  });
-});
-
-describe('sniffImageFormat', () => {
-  test('names the three formats by their first bytes, and nothing else', async () => {
-    for (const format of ['jpeg', 'png', 'webp']) expect(sniffImageFormat(decode(await photo({ format })))).toBe(format);
-    expect(sniffImageFormat(Buffer.from(SVG))).toBeNull();
-    expect(sniffImageFormat(Buffer.from('RIFF\x00\x00\x00\x00WAVEfmt '))).toBeNull();
-    expect(sniffImageFormat(Buffer.alloc(4))).toBeNull();
-    expect(sniffImageFormat(null)).toBeNull();
   });
 });
 
