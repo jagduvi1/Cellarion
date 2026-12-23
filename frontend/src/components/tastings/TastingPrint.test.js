@@ -124,14 +124,14 @@ describe('the scoring sheet', () => {
 
     test('it names the wines there are to choose from, by name and with no letter beside one, whoever prints it', () => {
       const host = holdingTheKey(asked());
-      const { rerender } = render(<TastingPrint tasting={{ ...host, flight: poured(host) }} />);
+      const { rerender } = render(<TastingPrint tasting={{ ...host, flight: poured(host), lineup: WINES.map((wine, i) => ({ id: `pick-${i}`, wine })) }} />);
       sheets();
       expect(within(paper()).getByRole('heading', { name: 'The wines, in no particular order' })).toBeTruthy();
       expect(listed()).toEqual(IN_ORDER);
       expect(rowsOf(tables()[0])).toEqual([['', 'Score (50–100)', 'Which wine', 'Vintage', 'Notes'], ['A', '', '', '', ''], ['B', '', '', '', ''], ['C', '', '', '', '']]);
 
       // A taster's own line-up, where the row of a revealed wine says its letter.
-      const lineup = [WINES[1], WINES[2], WINES[0]].map((wine, i) => ({ id: `pick-${i}`, wine, ...(i === 0 ? { letter: 'B' } : {}) }));
+      const lineup = [WINES[1], WINES[2], WINES[0]].map((wine, i) => ({ id: `pick-${i}`, wine, ...(i === 0 ? { letters: ['B'] } : {}) }));
       rerender(<TastingPrint tasting={tastingView(asked({ flight: lineup }))} />);
       expect(listed()).toEqual(IN_ORDER);
     });

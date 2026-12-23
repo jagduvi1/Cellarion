@@ -29,6 +29,7 @@ const { headToHead, bestValue } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
+const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
 const { vocabulary } = require('./tastingVocabulary');
 const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
@@ -651,7 +652,8 @@ function removalRefusal(tasting, wine) {
  * glass. When the wine taken out was the last hidden one, the tasting is
  * revealed, for good: the host's screen and the MCP tool ask about that one
  * first. A bottle somebody else brought is the host's to take out before the
- * start, too.
+ * start, too. The guesses that said a glass was the wine taken out go with the
+ * same wine where it stays in another glass (tastingLineup.takenOutOfRow).
  * REST DELETE /api/tastings/:id/wines/:wineId and MCP update_tasting.
  */
 async function removeWine({ req, via }, id, wineId) {
@@ -664,18 +666,27 @@ async function removeWine({ req, via }, id, wineId) {
     return tasting.status === 'closed' ? REFUSE.closed() : REFUSE.notRunning();
   }
   const filter = { _id: tasting._id, status: tasting.status };
+  let update = { $pull: { wines: { _id: wine._id }, entries: { wine: wine._id } }, $inc: { version: 1 } };
   if (tasting.status === 'running') {
     const refusal = removalRefusal(tasting, wine);
     if (refusal) return refusal;
     // Still hidden and still without an entry when the write lands, not only when it was read.
     filter.wines = { $elemMatch: { _id: wine._id, revealedAt: null } };
     filter.entries = { $not: { $elemMatch: { wine: wine._id } } };
+    if (tasting.mode === 'semi_blind') {
+      const row = rowsByWine(tasting.wines).get(String(wine._id));
+      if (row.length > 1) {
+        const { stays, update: handingOver } = takenOutOfRow(row, wine);
+        update = handingOver;
+        // The one the guesses go to is still there when they do.
+        filter['wines._id'] = stays._id;
+      } else {
+        // And no bottle has come since that may be the same wine.
+        filter.lettersDealt = tasting.lettersDealt ?? null;
+      }
+    }
   }
-  let updated = await Tasting.findOneAndUpdate(
-    filter,
-    { $pull: { wines: { _id: wine._id }, entries: { wine: wine._id } }, $inc: { version: 1 } },
-    { new: true },
-  ).lean();
+  let updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it.
     const again = await loadForHost(req.user.id, id);

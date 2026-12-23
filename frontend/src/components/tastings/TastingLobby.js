@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { isRanked, rankedAtRevealText, wineLine } from '../../config/tastings';
+import { isRanked, lineupLine, rankedAtRevealText } from '../../config/tastings';
 import YourBottle from './YourBottle';
 
 /** What a mode means for someone tasting, in one sentence. */
@@ -58,7 +58,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
           <>
             <h2>{tasting.mode === 'open' ? t('tastings.flight.title', 'The flight') : t('tastings.lobby.lineup', 'The wines, in no particular order')}</h2>
             <ul className="tasting-lineup">
-              {tasting.flight.map((row, i) => <li key={i}>{wineLine(row.wine)}</li>)}
+              {tasting.flight.map((row, i) => <li key={i}>{lineupLine(row)}</li>)}
             </ul>
           </>
         ) : (

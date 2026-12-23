@@ -837,6 +837,10 @@ describe('the guessing game', () => {
     const taster = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data;
     expect(taster.flight).toEqual([{ lineup_id: PICK, wine: 'Brovia — Barolo', vintage: '2016' }]);
     expect(taster.glasses[0].my_guess).toEqual({ lineup_id: PICK });
+    // A wine that is poured twice is one row that says so, with the glasses of it that are revealed.
+    views.getView.mockResolvedValue({ view: view({ mode: 'semi_blind', guessFields: WHICH, flight: [{ id: PICK, wine, count: 2, letters: ['A'] }] }) });
+    expect(parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data.flight).toEqual([{ lineup_id: PICK, count: 2, letters: ['A'], wine: 'Brovia — Barolo', vintage: '2016' }]);
+    expect(tool('get_tasting').description).toMatch(/one row with count 2: a guess that names it is right for either glass/);
 
     // The host's rows keep their entry id for arranging the flight, and carry the same key to guess by.
     views.getView.mockResolvedValue({ view: view({
@@ -966,11 +970,11 @@ describe('each taster brings a bottle', () => {
   test('the host of a semi-blind one gets the line-up beside the flight, with the keys to guess by; the two are never joined', async () => {
     views.getView.mockResolvedValue({ view: atTable({
       mode: 'semi_blind', myWines: [], flight: [{ revealed: false, letter: null, wine: null, broughtBy: theirs('Anna') }],
-      lineup: [{ id: PICK, wine: { ...RIOJA, name: theirs('Rioja') } }, { id: 'd'.repeat(32), wine: RIOJA, letter: 'A' }],
+      lineup: [{ id: PICK, wine: { ...RIOJA, name: theirs('Rioja') } }, { id: 'd'.repeat(32), wine: RIOJA, count: 2, letters: ['A'] }],
     }) });
     const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
     expect(res.data.lineup).toEqual([
-      { lineup_id: PICK, wine: `Tondonia — ${theirs('Rioja')}`, vintage: '2011' }, { lineup_id: 'd'.repeat(32), letter: 'A', wine: 'Tondonia — Rioja', vintage: '2011' },
+      { lineup_id: PICK, wine: `Tondonia — ${theirs('Rioja')}`, vintage: '2011' }, { lineup_id: 'd'.repeat(32), count: 2, letters: ['A'], wine: 'Tondonia — Rioja', vintage: '2011' },
     ]);
     expect(res.data.flight).toEqual([{ revealed: false, brought_by: theirs('Anna'), wine: null, vintage: null }]);
     expect(unmarked(res)).toEqual([]);

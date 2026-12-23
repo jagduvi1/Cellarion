@@ -9,7 +9,7 @@ import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
-import { LIMITS, SCALES, isRanked, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -217,7 +217,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
         <details className="tasting-card tasting-wines">
           <summary>{t('tastings.lobby.lineup', 'The wines, in no particular order')}</summary>
           <ul className="tasting-lineup">
-            {lineup.map((row, i) => <li key={row.id || i}>{row.letter && <strong>{row.letter} </strong>}{wineLine(row.wine)}</li>)}
+            {lineup.map((row, i) => <li key={row.id || i}>{row.letters && <strong>{row.letters.join(', ')} </strong>}{lineupLine(row)}</li>)}
           </ul>
         </details>
       )}

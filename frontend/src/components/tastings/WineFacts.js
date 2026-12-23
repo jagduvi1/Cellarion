@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
 import { appLocale, formatPrice } from '../../utils/appLocale';
-import { guessFieldText, wineLine } from '../../config/tastings';
+import { guessFieldText, lineupLine, wineLine } from '../../config/tastings';
 
 const fold = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const SUGGESTIONS = 6;
@@ -184,10 +184,6 @@ function PriceField({ value, onChange, describedBy }) {
 }
 PriceField.propTypes = { value: PropTypes.number, onChange: PropTypes.func.isRequired, describedBy: PropTypes.string };
 
-// The key a "which wine" guess names a row of the line-up by: a taster's row
-// has it as its id; the host's flight row, whose id is the wine's own, as `pick`.
-const lineupKey = (row) => row.pick || row.id;
-
 /**
  * What a wine is, field by field: a taster's guess for a glass, and the
  * host's answer for a wine, are the same form. Only the `fields` asked for
@@ -195,8 +191,8 @@ const lineupKey = (row) => row.pick || row.id;
  *
  * `value` and what `onChange` hands back have the server's shape: { wine,
  * grapes: [{ id, name }], country, region, appellation, vintage, producer,
- * price }. `lineup` is the wines a glass can be matched to (semi-blind): the
- * tasting's `flight`, whose rows a guess names by their pick key.
+ * price }. `lineup` is the wines a glass can be matched to (semi-blind,
+ * config/tastings lineupOf): a guess names one by the id of its row.
  * `priceNote` is a line shown under the price, for what the field alone
  * cannot say (a price on record in another currency).
  */
@@ -226,7 +222,7 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
           <span>{label('wine')}</span>
           <select className="input" value={v.wine || ''} onChange={(e) => set({ wine: e.target.value || null })}>
             <option value="">–</option>
-            {lineup.map((row) => <option key={lineupKey(row)} value={lineupKey(row)}>{wineLine(row.wine)}</option>)}
+            {lineup.map((row) => <option key={row.id} value={row.id}>{lineupLine(row)}</option>)}
           </select>
         </label>
       )}
@@ -335,7 +331,7 @@ export function factsLine(facts, fields, { lineup = [], currency } = {}) {
   if (!facts) return '';
   const parts = [];
   for (const field of fields) {
-    if (field === 'wine' && facts.wine) parts.push(wineLine(lineup.find((row) => lineupKey(row) === facts.wine)?.wine) || '');
+    if (field === 'wine' && facts.wine) parts.push(wineLine(lineup.find((row) => row.id === facts.wine)?.wine) || '');
     if (field === 'grape' && facts.grapes?.length) parts.push(facts.grapes.map((g) => g.name).join(', '));
     if (field === 'country' && facts.country) parts.push(facts.country.name);
     if (field === 'region' && facts.region) parts.push(facts.region.name);

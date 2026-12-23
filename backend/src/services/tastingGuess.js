@@ -7,7 +7,8 @@
  * and the bottle when the wine joins the flight, and the host can correct it.
  *
  * What earns points:
- *   wine         the right wine of the line-up: all
+ *   wine         the right wine of the line-up: all, for every glass of a wine
+ *                that is poured twice (services/tastingLineup)
  *   country      the right country: all
  *   region       the right region: all; another region of the right country: half
  *   appellation  the same appellation, however it was spelled and with or
@@ -221,14 +222,16 @@ const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '')
 /**
  * The share (0 to 1) of a field's points this guess earns, or null when the
  * wine has no answer for it. `currency` is the tasting's: the tasters guess a
- * price in it, so a price on record in another currency is no answer.
+ * price in it, so a price on record in another currency is no answer. `row` is
+ * the wine's row of the line-up, the wines that are the same as it with itself
+ * among them: a "which wine" guess that names any of them is right.
  */
-function shareOf(field, wine, guess, currency) {
+function shareOf(field, wine, guess, currency, row = [wine]) {
   const answer = wine.answer || {};
   const g = guess || {};
   switch (field) {
     case 'wine':
-      return g.wine && String(g.wine) === String(wine._id) ? 1 : 0;
+      return g.wine && row.some((same) => String(same._id) === String(g.wine)) ? 1 : 0;
     case 'country':
       return answer.country ? Number(sameNamed(answer.country, g.country)) : null;
     case 'region': {
@@ -273,16 +276,17 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
  * What one guess earns on one wine of a tasting whose prices are in
- * `currency`. → { points, of, fields: { [field]: { points, of, known } } }:
- * `of` is what could be earned, and a field the wine has no answer for is in
- * neither sum (known: false).
+ * `currency`; `row` is the wine's row of the line-up, as in shareOf.
+ * → { points, of, fields: { [field]: { points, of, known } } }: `of` is what
+ * could be earned, and a field the wine has no answer for is in neither sum
+ * (known: false).
  */
-function scoreGuess(guessFields, wine, guess, currency) {
+function scoreGuess(guessFields, wine, guess, currency, row) {
   const fields = {};
   let points = 0;
   let of = 0;
   for (const { field, points: worth } of guessFields || []) {
-    const share = shareOf(field, wine, guess, currency);
+    const share = shareOf(field, wine, guess, currency, row);
     if (share === null) {
       fields[field] = { points: 0, of: 0, known: false };
       continue;

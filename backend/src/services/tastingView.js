@@ -7,10 +7,10 @@
  * a member's data export (services/tastingErasure).
  *
  * Two lists carry the wines, and they never share an id:
- *   flight   wines by what they ARE — for the host, who put them there; for
- *            everyone in an open tasting before it starts; as a line-up for
- *            the tasters of a semi-blind one, from the first day to the
- *            closed record
+ *   flight   wines by what they ARE — for the host, who put them there, a row
+ *            for each bottle; for everyone in an open tasting before it
+ *            starts; as a line-up for the tasters of a semi-blind one, a row
+ *            for each wine, from the first day to the closed record
  *   glasses  wines by their LETTER, once the tasting has started: the asker's
  *            own score (or rank) and note, and after the host revealed a
  *            wine its name, the group's figures (on the tasting's scale, or
@@ -24,6 +24,12 @@
  * flight rows, the pick key to the rows of a line-up, and a "which wine" guess
  * names its wine by that key.
  *
+ * The same wine poured twice is one row of the line-up (services/tastingLineup)
+ * with how many glasses there are of it. That one of them is still hidden
+ * follows from that; which one it is nothing says. The host of a semi-blind
+ * tasting gets the tasters' line-up as well, as a list of its own (lineup),
+ * beside the flight they manage the bottles in.
+ *
  * Where each taster brings a bottle (services/tastingBringers) a third list,
  * myWines, holds the asker's own with their ids and letters, and the host is
  * one of the tasters: a flight row of somebody else's wine says who brought
@@ -31,10 +37,10 @@
  * dealt it also holds nothing that would tie its bringer to a glass. The row
  * of a bottle that comes after that is one: it appears with its glass, and in a
  * semi-blind tasting with its name in the line-up, so it says of nobody that
- * it is theirs. In a semi-blind one the host gets the tasters' line-up as well
- * once it has started, as a list of its own (lineup), and matches the glasses
- * like everyone. Not before: a name that appears as somebody's bottle does
- * would say who brought what.
+ * it is theirs. In a semi-blind one the host gets the line-up once it has
+ * started, and matches the glasses like everyone. Not before: a name that
+ * appears as somebody's bottle does would say who brought what, and a key that
+ * changes on the row of their own wine that somebody else brought it too.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -48,7 +54,8 @@ const { scoreGuess, isDone } = require('./tastingGuess');
 const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
-const { REFUSE, asMember, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
+const { rowsByWine, rowKeyOf } = require('./tastingLineup');
+const { REFUSE, asMember, meIn, loadFor, displayNames, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
@@ -67,6 +74,9 @@ function holdsKey(tasting, me) {
   return false;
 }
 
+/** Did this person put the wine in the flight themselves? */
+const isMine = (wine, me) => Boolean(me.user && wine.addedBy && sameId(wine.addedBy, me.user));
+
 /** What a wine is, as the asker may read it. */
 function identityOf(wine, me, ctx) {
   const live = wine.wineDefinition ? ctx.wines.get(String(wine.wineDefinition)) : null;
@@ -78,7 +88,7 @@ function identityOf(wine, me, ctx) {
     type: (live ? live.type : label.type) || null,
     // A link to the wine's page, only for a wine anyone may open.
     wineId: live ? live._id : null,
-    mine: Boolean(me.user && wine.addedBy && sameId(wine.addedBy, me.user)),
+    mine: isMine(wine, me),
   };
 }
 
@@ -119,13 +129,15 @@ function toldAnswerOut(answer, fields) {
 }
 
 /**
- * A guess as its own taster, or everyone after the reveal, reads it. The
- * wine of the line-up it names goes out as that wine's pick key.
+ * A guess as its own taster, or everyone after the reveal, reads it. The wine
+ * it names goes out as the pick key of its row of the line-up, one key for
+ * every glass of that wine. `rowOf` is what tastingLineup.rowsByWine made of
+ * the wines.
  */
-function guessOut(guess, tasting) {
+function guessOut(guess, rowOf) {
   if (!guess) return null;
   return {
-    wine: pickKeyOf(tasting, guess.wine),
+    wine: rowKeyOf(rowOf, guess.wine),
     grapes: (guess.grapes || []).map((g) => ({ id: g.id, name: g.name })),
     country: guess.country ? { id: guess.country.id, name: guess.country.name } : null,
     region: guess.region ? { id: guess.region.id, name: guess.region.name } : null,
@@ -168,7 +180,9 @@ function buildView(tasting, me, ctx) {
   const matching = guessFields.some((f) => f.field === 'wine');
   const told = guessFields.map((f) => f.field);
   if (showsPrices(tasting) && !asksForPrice(guessFields)) told.push('price');
-  const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency);
+  // Which wines are one row of the line-up: only a semi-blind tasting has one.
+  const rowOf = rowsByWine(tasting.mode === 'semi_blind' ? wines : []);
+  const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency, rowOf.get(String(wine._id)));
   const ranking = isRanked(tasting);
   const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
 
@@ -193,20 +207,26 @@ function buildView(tasting, me, ctx) {
   // can name the wine each taster picked.
   // A row carries its pick key only where a glass can be matched to it. The
   // key is random and no glass carries one, so it says nothing about the
-  // letters; the row of a revealed wine may say its letter. By name, and two
-  // that read the same by that key: their order in the flight is the one they
-  // were put in.
+  // letters. `count` is how many glasses there are of a wine that is poured
+  // more than once, `letters` which glasses of it are revealed. By name, and
+  // two rows that read the same by that key: their order in the flight is the
+  // one they were put in.
   const lineupRows = () => {
     const called = (row) => `${row.wine.producer} ${row.wine.name} ${row.wine.vintage}`;
-    return wines
-      .map((wine) => ({
-        key: wine.pick || '',
-        row: {
-          ...(matching && wine.pick ? { id: wine.pick } : {}),
-          wine: identityOf(wine, me, ctx),
-          ...(joined && wine.revealedAt && wine.letter ? { letter: wine.letter } : {}),
-        },
-      }))
+    return [...new Set(rowOf.values())]
+      .map((same) => {
+        const [first] = same;
+        const letters = joined ? same.filter((wine) => wine.revealedAt && wine.letter).sort(byLetter).map((wine) => wine.letter) : [];
+        return {
+          key: first.pick || '',
+          row: {
+            ...(matching && first.pick ? { id: first.pick } : {}),
+            wine: { ...identityOf(first, me, ctx), mine: same.some((wine) => isMine(wine, me)) },
+            ...(same.length > 1 ? { count: same.length } : {}),
+            ...(letters.length ? { letters } : {}),
+          },
+        };
+      })
       .sort((a, b) => called(a.row).localeCompare(called(b.row)) || a.key.localeCompare(b.key))
       .map(({ row }) => row);
   };
@@ -220,7 +240,7 @@ function buildView(tasting, me, ctx) {
     // late bottle's bag number is the number of its letter, a flight may hold
     // one bottle, and an id tells when a wine was put in.
     const hiddenRows = [];
-    if (tasting.mode === 'semi_blind' && tasting.keyHolder === 'bringers' && started) lineup = lineupRows();
+    if (tasting.mode === 'semi_blind' && (started || tasting.keyHolder !== 'bringers')) lineup = lineupRows();
     flight = wines.flatMap((wine, i) => {
       const own = isHostsOwn(tasting, wine, me);
       if (!own && started && !mayKnow(wine)) {
@@ -236,9 +256,8 @@ function buildView(tasting, me, ctx) {
       }
       return {
         ...row,
-        // The key the tasters pick this wine by: for the host's own guess, and
-        // to name the wine in the others' once it is revealed.
-        ...(matching && wine.pick ? { pick: wine.pick } : {}),
+        // The row of the line-up beside it this bottle is one of.
+        ...(matching && lineup ? { pick: rowKeyOf(rowOf, wine._id) } : {}),
         wine: identityOf(wine, me, ctx),
         hasBottle: Boolean(wine.bottle),
         letter: wine.letter && (mayKnow(wine)) ? wine.letter : null,
@@ -273,14 +292,14 @@ function buildView(tasting, me, ctx) {
         revealedAt: wine.revealedAt,
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
-          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, tasting) } : {}) }
+          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}) }
           : null,
       };
       if (revealed) {
         glass.result = resultOut(tally.get(String(wine._id)), ranking ? mine?.rank ?? null : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
-          ...(guessing ? { guess: guessOut(e.guess, tasting), points: pointsFor(wine, e.guess) } : {}),
+          ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}),
         }));
         if (told.length) glass.answer = toldAnswerOut(wine.answer, told);
         if (tasting.bring) glass.broughtBy = bringerName(wine);
@@ -295,7 +314,7 @@ function buildView(tasting, me, ctx) {
         // The one exception: what was typed in for the tasters on paper.
         if (onPaper.size) {
           glass.paper = forWine.filter((e) => onPaper.has(String(e.taster))).map((e) => ({
-            taster: e.taster, score: e.score, scale: e.scale, ...rankOut(e), note: e.note, ...(guessing ? { guess: guessOut(e.guess, tasting) } : {}),
+            taster: e.taster, score: e.score, scale: e.scale, ...rankOut(e), note: e.note, ...(guessing ? { guess: guessOut(e.guess, rowOf) } : {}),
           }));
         }
       }
@@ -401,7 +420,7 @@ function buildView(tasting, me, ctx) {
       ...(isHost && onPaper.has(String(t._id)) ? { paper: true } : {}),
     })),
     flight,
-    // The host's line-up, where the flight's rows do not name the wines for them; else null.
+    // The host's line-up beside the flight of a semi-blind tasting; else null.
     lineup,
     glasses,
     myWines,

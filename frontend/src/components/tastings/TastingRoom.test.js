@@ -231,7 +231,7 @@ describe('each taster brings a bottle', () => {
     const everyones = [['', '–'], ['pick-a', 'Brovia — Barolo Cannubi 2016'], ['pick-b', 'Tondonia — Rioja 2011']];
 
     view = hostView({ mode: 'semi_blind', bring: true, keyHolder: 'bringers', guessFields, lineup });
-    view.flight = [{ ...view.flight[0], pick: 'pick-a' }, { revealed: false, letter: null, wine: null, broughtBy: 'Ben' }];
+    view.flight = [view.flight[0], { revealed: false, letter: null, wine: null, broughtBy: 'Ben' }];
     const first = renderRoom();
     expect(await offered()).toEqual(everyones);
     expect(screen.getByLabelText('Vintage')).toBeTruthy();
@@ -245,7 +245,7 @@ describe('each taster brings a bottle', () => {
   });
 
   test('at a semi-blind table everyone who matches the glasses reads the list of the wines, the host of a bring tasting too; a host with the key has no use for it', async () => {
-    const lineup = [{ wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' }, letter: 'A' }, { wine: { name: 'Rioja', producer: 'Tondonia', vintage: '2011' } }];
+    const lineup = [{ wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' }, letters: ['A'] }, { wine: { name: 'Rioja', producer: 'Tondonia', vintage: '2011' } }];
     const listed = async () => {
       const list = (await screen.findByText('The wines, in no particular order')).closest('details');
       return within(list).getAllByRole('listitem').map((li) => li.textContent);

@@ -37,10 +37,12 @@ export const asksForPrice = (guessFields) => guessFields.some((f) => f.field ===
 export const onlyShowsPrices = (tasting) => Boolean(tasting.showPrices) && !asksForPrice(tasting.guessFields);
 
 /**
- * The wines a glass can be matched to in a semi-blind tasting: a taster's
- * flight, and the host's too, but where each taster brings a bottle. There the
- * host's flight says whose bottles are there, and the server sends them the
- * tasters' line-up beside it once the tasting has started.
+ * The wines a glass can be matched to in a semi-blind tasting, a row for each:
+ * a taster's flight. The host's flight has a row for each bottle, and the
+ * server sends them the tasters' line-up beside it, where each taster brings a
+ * bottle once the tasting has started. The same wine poured twice is one row,
+ * and a guess that names it is right for either glass (backend
+ * services/tastingLineup, which says what the same wine is).
  */
 export const lineupOf = (tasting) => tasting.lineup || tasting.flight || [];
 
@@ -166,3 +168,6 @@ export function wineLine(wine) {
   const full = producer && name && !repeated ? `${producer} — ${name}` : name || producer;
   return [full, wine.vintage].filter(Boolean).join(' ');
 }
+
+/** A row of the line-up as it reads: its wine, and "× 2" after one that stands in two glasses. */
+export const lineupLine = (row) => [wineLine(row.wine), row.count > 1 && `×\u00a0${row.count}`].filter(Boolean).join(' ');

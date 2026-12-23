@@ -30,8 +30,9 @@ const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS, isRanked } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
+const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const {
-  REFUSE, invalid, asMember, loadFor, rowById, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine, pickKeyOf,
+  REFUSE, invalid, asMember, loadFor, rowById, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -84,11 +85,13 @@ function writtenFor({ tasting, me: asker }, who, req, forTaster) {
  * the fields sent change: `score` null clears the score, `note` '' the note,
  * `guess` null the guess (a guess is sent whole), and an entry left with
  * none of them is removed. A "which wine" guess names its wine by the pick
- * key of its line-up row, going in and coming back. Where the host lets each
- * taster score on their own scale, `scale` chooses it and is remembered on
- * the taster's row, also when it is sent with nothing else. Where the wines
- * are ranked a score is refused; an entry's rank is not this function's to
- * change, and an entry that has one stays when its note and guess go.
+ * key of its line-up row, going in and coming back; the key of another glass of
+ * the same wine is taken for the row's (services/tastingLineup). Where the host
+ * lets each taster score on their own scale, `scale` chooses it and is
+ * remembered on the taster's row, also when it is sent with nothing else. Where
+ * the wines are ranked a score is refused; an entry's rank is not this
+ * function's to change, and an entry that has one stays when its note and guess
+ * go.
  * `forTaster` is the id of a taster on paper: the host saves that taster's
  * entry instead of their own.
  * REST PUT /api/tastings/:id/entries/:letter[?for=], PUT /api/tasting-guest/
@@ -174,12 +177,19 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     return { entry: before ? entryOut(kept, wine, before) : null, version: kept.version };
   }
 
+  // The wine the guess names, whether it was sent now or stands there from
+  // before: an entry is written whole.
+  const namedIn = (list) => (next.guess?.wine ? list.find((w) => sameId(w._id, next.guess.wine)) : null);
+  const named = namedIn(tasting.wines);
   // Still running, this wine still hidden, this taster still in it: checked
-  // by the write itself.
+  // by the write itself. And the wine the guess names still in the flight: when
+  // it is taken out, the guesses go over to the same wine in another glass
+  // (tastingOps.removeWine), and this write would put the old one back.
   const guard = {
     _id: tasting._id,
     status: 'running',
     wines: { $elemMatch: { _id: wine._id, revealedAt: null } },
+    ...(named ? { 'wines._id': named._id } : {}),
     ...seated,
   };
   const mine = { taster: me._id, wine: wine._id };
@@ -234,7 +244,11 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     // The guard said no: say which part of it.
     const again = await loadFor(who, id);
     if (again.error) return again;
-    return scoringRefusal(again.tasting, wineByLetter(again.tasting, letter)) || REFUSE.changed();
+    const why = scoringRefusal(again.tasting, wineByLetter(again.tasting, letter));
+    if (why) return why;
+    // Only the wine the guess names has gone: once more, by the line-up there is now.
+    if (named && !namedIn(again.tasting.wines)) return saveEntry({ req, via }, who, id, letter, fields, { forTaster });
+    return REFUSE.changed();
   }
   audit(auditReq, 'tasting.score', updated, auditDetail(via, { ...whose, letter: wine.letter }));
   const saved = entryOf(updated, me, wine);
@@ -242,13 +256,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
 }
 
 // The wine a guess names is kept as that wine's id, which is the host's
-// alone: the taster gets back the pick key they sent.
+// alone: the taster gets back the pick key of its row.
 const entryOut = (tasting, wine, entry) => ({
   letter: wine.letter,
   score: entry.score,
   scale: entry.scale,
   note: entry.note,
-  guess: entry.guess ? { ...entry.guess, wine: pickKeyOf(tasting, entry.guess.wine) } : null,
+  guess: entry.guess ? { ...entry.guess, wine: rowKeyOf(rowsByWine(tasting.wines), entry.guess.wine) } : null,
   ...(isRanked(tasting) ? { rank: entry.rank ?? null } : {}),
   updatedAt: entry.updatedAt,
 });

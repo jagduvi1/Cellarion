@@ -62,7 +62,8 @@ const answerSchema = new mongoose.Schema({
 
 // A taster's guess for one glass: the same shapes, plus the wine of the
 // line-up they think it is (a wine's _id in this tasting; sent and shown as
-// that wine's pick key).
+// the pick key of its row, and right for every glass of the same wine:
+// services/tastingLineup).
 const guessSchema = new mongoose.Schema({
   wine: { type: ObjectId, default: null },
   grapes: { type: [namedSchema], default: [] },
@@ -117,7 +118,8 @@ const wineSchema = new mongoose.Schema({
   late: { type: Boolean, default: false },
   // What a taster calls this wine when they pick it from a semi-blind
   // line-up: random, so that unlike the _id it says nothing about the order
-  // the wines were added in.
+  // the wines were added in. Of the same wine poured twice the row goes by the
+  // key of the one put in first (services/tastingLineup).
   pick: { type: String, default: null },
   wineDefinition: { type: ObjectId, ref: 'WineDefinition', default: null },
   bottle: { type: ObjectId, ref: 'Bottle', default: null },

@@ -149,7 +149,9 @@ function tastingExportRow(tasting, userId) {
   }
   const view = buildView(tasting, me, exportContext());
   // The rows a "which wine" guess can name, by the key the guess carries.
-  const lineup = new Map((view.lineup || view.flight || []).filter((row) => row.pick || row.id).map((row) => [String(row.pick || row.id), row.wine]));
+  const lineup = new Map((view.lineup || view.flight || []).filter((row) => row.id).map((row) => [String(row.id), row.wine]));
+  // A row of the line-up: how many glasses there are of the wine, where it is more than one, and the ones that are revealed.
+  const poured = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
   const glasses = view.glasses || [];
   return {
     name: view.name,
@@ -176,18 +178,20 @@ function tastingExportRow(tasting, userId) {
     notesSaved: Boolean(me.notesSaved),
     // The wines by what they are, where this member's screen says so: the
     // host's flight in its own order (with the answers, which are the host's
-    // own words), an open flight before the start, a semi-blind line-up.
+    // own words), an open flight before the start, a semi-blind line-up, a row
+    // for each wine.
     flight: view.flight && view.flight.map((row) => ({
       ...(row.bag ? { bag: row.bag } : {}),
       ...(row.hasBottle !== undefined ? { hasBottle: row.hasBottle } : {}),
       ...(row.revealed !== undefined ? { revealed: row.revealed } : {}),
       ...(row.flight ? { flight: row.flight } : {}),
       ...(row.letter !== undefined ? { letter: row.letter } : {}),
+      ...poured(row),
       wine: wineOut(row.wine),
       ...(row.answer ? { answer: factsOut(row.answer, lineup) } : {}),
     })),
     // Where the host is shown the line-up beside their flight, that too.
-    ...(view.lineup ? { lineup: view.lineup.map((row) => ({ ...(row.letter ? { letter: row.letter } : {}), wine: wineOut(row.wine) })) } : {}),
+    ...(view.lineup ? { lineup: view.lineup.map((row) => ({ ...poured(row), wine: wineOut(row.wine) })) } : {}),
     // The glasses in letter order, each named only where the view names it.
     glasses: view.glasses && glasses.map((glass) => ({
       letter: glass.letter,

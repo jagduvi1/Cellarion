@@ -229,11 +229,11 @@ describe('a semi-blind tasting', () => {
     }
   });
 
-  test('a row of the line-up carries its letter once that wine is revealed, never before', () => {
+  test('a row of the line-up says the letter of its glass once that wine is revealed, never before', () => {
     const t = tasting({ mode: 'semi_blind', guessFields: WHICH_WINE });
     t.wines[1].revealedAt = new Date();
-    expect(viewFor(t, T_ANNA).flight.map((row) => [row.wine.name, row.letter])).toEqual([
-      ['Barolo Cannubi', undefined], ['Chablis Les Clos', 'A'], ['Rioja Gran Reserva', undefined],
+    expect(viewFor(t, T_ANNA).flight.map((row) => [row.wine.name, row.letters])).toEqual([
+      ['Barolo Cannubi', undefined], ['Chablis Les Clos', ['A']], ['Rioja Gran Reserva', undefined],
     ]);
   });
 });
@@ -358,10 +358,10 @@ describe('each taster brings a bottle', () => {
     expect(host.flight.map((row) => row.broughtBy)).toEqual([undefined, 'Anna', 'Carla']);
   });
 
-  test('the line-up stands in one order, whatever order the wines were added in, also where two of them read the same', () => {
+  test('the line-up stands in one order, whatever order the wines were added in, also where two rows read the same', () => {
     const t = bringing({ mode: 'semi_blind', guessFields: WHICH_WINE });
-    // Anna and Carla each brought the same wine, not knowing it.
-    t.wines[CARLAS] = { ...t.wines[CARLAS], wineDefinition: t.wines[ANNAS].wineDefinition, label: t.wines[ANNAS].label };
+    // The registry has merged two wines since, so both read by the one that is left. The labels they came with still tell them apart.
+    t.wines[CARLAS] = { ...t.wines[CARLAS], wineDefinition: t.wines[ANNAS].wineDefinition };
     const orders = [[0, 1, 2], [2, 1, 0], [1, 2, 0], [2, 0, 1]].map((order) => {
       const view = viewFor({ ...t, wines: order.map((i) => t.wines[i]) }, T_HOST);
       return view.lineup.map((row) => row.id);
@@ -369,11 +369,14 @@ describe('each taster brings a bottle', () => {
     expect(orders).toEqual(Array(4).fill([PICKS[HOSTS], PICKS[ANNAS], PICKS[CARLAS]]));
   });
 
-  test('only the host of a semi-blind tasting nobody holds the key of needs the list beside their flight: any other has it there, or must not have it', () => {
+  test('the host of a semi-blind tasting has the line-up beside their flight; nobody else needs a second list, and in the other modes there is none', () => {
     for (const mode of ['open', ...MODES_WITH_LETTERS]) {
       expect([mode, viewFor(bringing({ mode, keyHolder: mode === 'open' ? 'host' : 'bringers' }), T_HOST).lineup]).toEqual([mode, null]);
     }
-    expect(viewFor(tasting({ mode: 'semi_blind' }), T_HOST).lineup).toBeNull();
+    for (const status of ['planned', 'running']) {
+      const t = tasting({ mode: 'semi_blind', status });
+      expect([status, viewFor(t, T_HOST).lineup.map((row) => row.wine.name)]).toEqual([status, viewFor(t, T_ANNA).flight.map((row) => row.wine.name)]);
+    }
     for (const who of [T_ANNA, T_GUEST]) expect(viewFor(bringing({ mode: 'semi_blind' }), who).lineup).toBeNull();
   });
 

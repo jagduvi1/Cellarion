@@ -6,7 +6,7 @@ import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { appLocale, formatDateTime } from '../../utils/appLocale';
-import { averageRankText, guessFieldText, isRanked, letterAt, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { averageRankText, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // As many wines side by side as a sheet of paper has room for.
 const WINES_ACROSS = 12;
@@ -51,15 +51,14 @@ FlightTitle.propTypes = { tasting: PropTypes.object.isRequired, flight: PropType
 /**
  * The wines a sheet to guess on names under its table: in a semi-blind tasting
  * everyone with a phone can open that list, and guesses out of the same total.
- * By name, since the host's own rows stand in the order they are poured in, and
- * without the letter of one that is revealed. Before the start the host of a
- * tasting each taster brings a bottle to is not told what the others brought:
- * then there is no list.
+ * By name, and without the letters of the ones that are revealed. Before the
+ * start the host of a tasting each taster brings a bottle to is not told what
+ * the others brought: then there is no list.
  */
 function sheetLineup(tasting) {
   if (tasting.mode !== 'semi_blind' || !tasting.guessFields.length) return [];
   const rows = lineupOf(tasting);
-  return rows.every((row) => row.wine) ? rows.map((row) => wineLine(row.wine)).sort((a, b) => a.localeCompare(b, appLocale())) : [];
+  return rows.every((row) => row.wine) ? rows.map(lineupLine).sort((a, b) => a.localeCompare(b, appLocale())) : [];
 }
 
 /**

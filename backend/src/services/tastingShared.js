@@ -73,13 +73,9 @@ const hashGuestKey = (raw) => crypto.createHash('sha256').update(raw).digest('he
 const mintGuestKey = () => GUEST_KEY_PREFIX + crypto.randomBytes(32).toString('hex');
 
 // A wine's pick key: what a taster calls it when they pick it from a
-// semi-blind line-up. Random, so it says nothing about the flight.
+// semi-blind line-up (services/tastingLineup says which wine's key a row goes
+// by). Random, so it says nothing about the flight.
 const mintPickKey = () => crypto.randomBytes(16).toString('hex');
-/** The pick key of the wine of this tasting with that id, or null. */
-const pickKeyOf = (tasting, wineId) => {
-  const wine = wineId ? (tasting.wines || []).find((w) => String(w._id) === String(wineId)) : null;
-  return (wine && wine.pick) || null;
-};
 
 const asMember = (userId) => ({ userId: String(userId) });
 /** Who a guest key stands for, or null when it is not shaped like one. */
@@ -223,7 +219,7 @@ const wineByLetter = (tasting, letter) => {
 
 module.exports = {
   REFUSE, invalid, refuse,
-  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, pickKeyOf, asMember, asGuest,
+  isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, auditDetail, auditRequestOf,
   LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

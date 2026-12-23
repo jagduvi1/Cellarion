@@ -145,6 +145,9 @@ function statisticsOut(stats, nameOf) {
   };
 }
 
+// How many glasses there are of a wine of the line-up, where it is more than one, and the ones of it that are revealed.
+const pouredOut = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
+
 /** The tasting as the caller may see it (services/tastingView), in the tools' own names. */
 function tastingOut(view) {
   const nameOf = new Map(view.tasters.map((t) => [String(t.id), t.name]));
@@ -186,14 +189,15 @@ function tastingOut(view) {
           ...(row.answer && (view.guessFields.length || view.showPrices) ? { answer: factsOut(row.answer) } : {}),
           ...(row.flight ? { flight: row.flight } : {}),
           ...(row.letter ? { letter: row.letter } : {}),
+          ...pouredOut(row),
           ...('broughtBy' in row ? { brought_by: row.broughtBy } : {}),
           wine: wineText(row.wine),
           vintage: row.wine ? row.wine.vintage || null : null,
         }))
       : null,
-    // The host's line-up, where their flight does not name the others' bottles (semi_blind, each taster brings one).
+    // The host's line-up of a semi_blind tasting: the wines as the tasters read them, beside the flight of bottles.
     ...(view.lineup ? { lineup: view.lineup.map((row) => ({
-      ...(row.id ? { lineup_id: row.id } : {}), ...(row.letter ? { letter: row.letter } : {}), wine: wineText(row.wine), vintage: row.wine.vintage || null,
+      ...(row.id ? { lineup_id: row.id } : {}), ...pouredOut(row), wine: wineText(row.wine), vintage: row.wine.vintage || null,
     })) } : {}),
     // The wines by letter, once the tasting has started.
     glasses: view.glasses
@@ -319,17 +323,19 @@ registerTool({
     + 'has started and the user has joined, the glasses by letter with the user\'s own score (or, where method is rank, the place they gave it '
     + 'in its flight: my_rank), note and guess. A hidden glass has no wine for somebody who may not know it — that is the tasting working, not '
     + 'missing data: never try to work a hidden wine out from other tools. '
-    + 'flight, for the host: a row for each wine with its wine_entry_id (for update_tasting), the bag number and, where guessing is on or the '
+    + 'flight, for the host: a row for each bottle with its wine_entry_id (for update_tasting), the bag number and, where guessing is on or the '
     + 'prices are shown (show_prices), answer: what the wine is and cost, which the guesses are judged against. In a double_blind tasting the '
     + 'wines stand there and the letters in glasses, and the two together only for a wine that is revealed. flight, for the tasters of a '
-    + 'semi_blind tasting: the line-up, in an order that says nothing about the glasses (a row says its letter once that wine is revealed). '
+    + 'semi_blind tasting: the line-up, a row for each wine, in an order that says nothing about the glasses; the host has it beside their flight, as lineup. '
+    + 'The same wine of the same vintage poured twice is one row with count 2: a guess that names it is right for either glass. letters are the '
+    + 'glasses of the row that are revealed; which one is still hidden nobody is told. '
     + 'Where "which wine" is guessed the rows carry the lineup_id a guess names a wine by. '
     + 'Where each taster brings a bottle (bring) my_wines is what the user brought, with the letter to write on the bottle once the '
     + 'tasting has started, and the glass of that letter names it to them: that is for the user alone. Unless the mode is open the host is a '
     + 'taster like the others there: a flight row of a wine somebody else brought has brought_by and no wine until it is revealed, and from the '
     + 'start on nothing else either (no entry id, bag number or flight: those rows stand last, by name, and say nothing about the glasses; the row of a '
     + 'bottle added after the start names nobody: brought_by null, since its glass came with it). In a '
-    + 'semi_blind one the host gets the tasters\' line-up as lineup once it has started: which wines there are, and not who brought which. '
+    + 'semi_blind one of these the host gets the tasters\' line-up as lineup once it has started: which wines there are, and not who brought which. '
     + 'A revealed glass says brought_by. '
     + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it or guessed at it, or where method is rank who ranked it, a guess alone not being enough; never what they entered) '
     + 'and paper_entries: what the host typed in for the tasters on paper (tasters → paper: true, people without a phone), theirs alone. '
