@@ -21,4 +21,10 @@ const CURRENT_PRIVACY_POLICY_VERSION = '2026-12-22';
 // new version and the Settings page asks for re-acceptance before the next one.
 const CURRENT_REGISTRY_TERMS_VERSION = '2026-12';
 
-module.exports = { CURRENT_PRIVACY_POLICY_VERSION, CURRENT_REGISTRY_TERMS_VERSION };
+// The add-on rules (frontend/src/components/AddOnRules.js), which a builder
+// accepts when they register an add-on. That text shows the version it is given
+// by GET /api/add-ons, so this is the only place it is written: bump it when
+// the text changes. Each add-on keeps the version its builder accepted.
+const CURRENT_ADDON_RULES_VERSION = '2026-12';
+
+module.exports = { CURRENT_PRIVACY_POLICY_VERSION, CURRENT_REGISTRY_TERMS_VERSION, CURRENT_ADDON_RULES_VERSION };

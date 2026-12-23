@@ -36,6 +36,10 @@
  * None has a rule in middleware/apiTokenAuth until a call exists for it, so a
  * key that holds them all can only end itself (DELETE /api/tokens/self).
  *
+ * REGISTRABLE_SCOPES is what a builder can ask for beside `identity` when they
+ * register an add-on (services/addOnOps). `cellar_read` is not in it, so no
+ * add-on can be registered with the wide right.
+ *
  * The names: no ':' and no '.', because the labels in Settings are i18next
  * keys built from them and i18next splits a key on both. A name stored on a
  * key or on an add-on's client row (`scopes` in models/OAuthClient) cannot be
@@ -48,5 +52,6 @@
 const API_AUDIENCE = 'api';
 const ADDON_BASE_SCOPE = 'identity';
 const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read']);
+const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match']);
 
-module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES };
+module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES };

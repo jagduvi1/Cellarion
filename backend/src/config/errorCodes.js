@@ -57,6 +57,22 @@ const ERROR_CODES = {
   // Confirming an action with the account password
   password_confirmation_required: 'Password confirmation is required',
   password_incorrect: 'Password is incorrect',
+  // Add-ons: registering one and changing it (/api/add-ons; services/addOnOps.js)
+  addon_not_found: 'Add-on not found',
+  addon_limit: 'An account can have {{max}} add-ons. Remove one to add another.',
+  addon_rules_required: 'Accept the add-on rules first.',
+  addon_name_invalid: 'Give the add-on a name of {{min}} to {{max}} characters.',
+  addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion".',
+  addon_name_characters: 'The name of the add-on, or of who runs it, has hidden characters or mixes alphabets that look alike.',
+  addon_name_taken: 'Another add-on already has this name, or one that looks the same.',
+  addon_field_invalid: 'A field is empty, too long or has hidden characters: {{field}}',
+  addon_https_required: 'The website and the privacy policy must be addresses that start with https://',
+  addon_email_invalid: 'Enter a valid contact email address.',
+  addon_return_addresses_invalid: 'Give 1 to {{max}} return addresses that start with https:// (http:// only for localhost), without # or a user name.',
+  addon_runs_on_invalid: 'runsOn must be server or device.',
+  addon_rights_invalid: 'An add-on cannot ask for this right: {{right}}',
+  addon_no_secret: 'This add-on has no secret.',
+  addon_incomplete: 'This add-on was not removed completely. Remove it again.',
   // Cellar lights: light controllers
   lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',

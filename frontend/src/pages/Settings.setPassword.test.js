@@ -27,6 +27,7 @@ vi.mock('../components/AiConnectSection', () => ({ default: () => null }));
 vi.mock('../components/SelfHostedBridgeSection', () => ({ default: () => null }));
 vi.mock('../components/RegistryAppKeysSection', () => ({ default: () => null }));
 vi.mock('../components/RegistryConnectionSection', () => ({ default: () => null }));
+vi.mock('../components/BuildAddOnSection', () => ({ default: () => null }));
 vi.mock('../components/LightControllersSection', () => ({ default: () => null }));
 vi.mock('../components/McpActivitySection', () => ({ default: () => null }));
 vi.mock('../components/ClimateDevicesSection', () => ({ default: () => null }));

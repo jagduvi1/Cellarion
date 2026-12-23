@@ -310,6 +310,12 @@
   color: var(--color-text-secondary, #777);
 }
 
+/* An id without a space (an add-on's is 54 characters) breaks instead of
+   running out of the row on a phone. */
+.api-token-meta code {
+  overflow-wrap: anywhere;
+}
+
 /* The routes-going-away warning on a token: the shared .alert-warning
    colours (both themes), sized to sit inside the row. */
 .api-token-deprecated {

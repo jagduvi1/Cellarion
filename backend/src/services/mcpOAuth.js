@@ -12,6 +12,7 @@
 const crypto = require('crypto');
 const ApiToken = require('../models/ApiToken');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
+const { isOpen } = require('../config/featureFlags');
 
 // Access tokens are short-lived; the client refreshes silently. The refresh
 // token rotates on every use and the ApiToken row lives until revoked, so the
@@ -164,6 +165,27 @@ function clientTerms(client) {
 }
 
 /**
+ * Whether a client is an add-on that is switched off. /authorize, /approve and
+ * /token in routes/mcpOAuth.js answer it as they answer an id they do not know.
+ * /revoke does not ask: ending a key always works.
+ */
+function isSwitchedOffAddOn(client) {
+  return client.audience === API_AUDIENCE && !isOpen('addOns');
+}
+
+/**
+ * What is left of the scopes a member approved, for both grants of /token in
+ * routes/mcpOAuth.js: for an add-on the rights its row still has, because a
+ * builder can take one away; for an AI connection the list as it is.
+ * middleware/apiTokenAuth judges an add-on's key by the same row on every
+ * request.
+ */
+function scopesLeft(client, approved) {
+  const terms = clientTerms(client);
+  return terms.audience ? terms.offered(approved.join(' ')) : approved;
+}
+
+/**
  * ApiToken filter for one kind of consent-screen key: an add-on's for
  * API_AUDIENCE, AI connections for anything else. Called by the connection cap
  * in routes/mcpOAuth.js (/token) and GET /api/chat/usage. `$ne` and not a
@@ -222,6 +244,20 @@ function parseClientBasicAuth(header) {
   const clientSecret = formDecode(decoded.slice(colon + 1));
   if (!clientId || clientSecret === null) return MALFORMED_BASIC;
   return { clientId, clientSecret };
+}
+
+/**
+ * Whether an address may be registered as a client's redirect_uri: https, or
+ * http on this machine. Called by /register in routes/mcpOAuth.js and by the
+ * add-on registration (services/addOnOps), which adds rules of its own.
+ */
+function isAllowedRedirectUri(uri) {
+  let u;
+  try { u = new URL(uri); } catch { return false; }
+  if (u.protocol === 'https:') return true;
+  // Loopback for native clients (RFC 8252) — http only on localhost/127.0.0.1/::1.
+  if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname)) return true;
+  return false;
 }
 
 /**
@@ -306,8 +342,11 @@ module.exports = {
   verifyPkce,
   grantedScopes,
   clientTerms,
+  isSwitchedOffAddOn,
+  scopesLeft,
   connectionFilter,
   parseClientBasicAuth,
+  isAllowedRedirectUri,
   redirectUriRegistered,
   rotateCredentials,
   tokenResponse,

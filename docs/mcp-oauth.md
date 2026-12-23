@@ -35,9 +35,39 @@ decides which. The request and the browser never do.
 | `api` (an add-on) | the REST API only, never `/api/mcp` | from the list in `config/addOnRights.js`: `identity` always, the others only when they are in the `scopes` on the client's row |
 
 Dynamic Client Registration can never set `audience` or `scopes`: `/register`
-stores a fixed list of fields. No other code writes the mark on a client either,
-so no add-on can ask for a key yet, and none of the add-on rights opens a route:
-such a key could only end itself (`DELETE /api/tokens/self`).
+stores a fixed list of fields. An add-on's row is made when a signed-in member
+registers the add-on (`POST /api/add-ons`, `services/addOnOps.js`), which also
+writes the `AddOn` row that says who built it and what it is. The client row
+holds the add-on's name, its rights, its return addresses and, for one that runs
+on a server, the hash of its secret. It has no `expiresAt`, so it is never
+reaped as unused, and no reference to the member who built it.
+
+None of the add-on rights opens a route: a key that holds them all can only end
+itself (`DELETE /api/tokens/self`).
+
+**Rights are judged live.** An add-on's key lists the rights its member
+approved, but `middleware/apiTokenAuth.js` reads the add-on's client row on
+every request and counts only the ones that row still has (`identity` always
+counts). An edit that takes a right away also takes it off the stored keys; the
+live check is what holds for a key made while the edit was running. A right the
+builder takes away ends at the next request, and so does every key when the row
+is deleted: it is answered `401` like a revoked one. `/token` follows the same
+row. A code gives only the approved rights that are left, and nothing at all
+when the return address it was sent to is no longer registered; a refresh names
+only the rights that are left. No other key costs that extra read, and nothing
+in this paragraph applies to an AI connection.
+
+**The switch.** Add-ons sit behind the feature flag `addOns`
+(SuperAdmin → Feature flags). While it is off:
+
+- `/api/add-ons` answers `404`;
+- `/authorize`, `/approve` and `/token` answer an add-on as they answer a client
+  id they do not know;
+- an add-on's key counts as one without rights, so it can only end itself;
+- `/revoke` works as always.
+
+AI connections, personal tokens and device tokens are the same in every state of
+the flag.
 
 `resource` on a key is a record of what the consent named. It is not compared
 when the key is used, because the address follows `FRONTEND_URL`.

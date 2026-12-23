@@ -29,3 +29,10 @@ test.each([[undefined], [null], ['mcp']])('a stored add-on keeps the mark when i
   expect(addOn.audience).toBe('api');
   expect(addOn.validateSync()).toBeUndefined();
 });
+
+test('the id of an add-on can be told from the id of an assistant', () => {
+  const ids = [OAuthClient.generateAddOnClientId(), OAuthClient.generateAddOnClientId()];
+  for (const id of ids) expect(id).toMatch(/^addon_[a-f0-9]{48}$/);
+  expect(ids[0]).not.toBe(ids[1]);
+  expect(OAuthClient.generateClientId()).toMatch(/^mcpc_[a-f0-9]{48}$/);
+});

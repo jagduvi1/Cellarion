@@ -229,7 +229,19 @@
       "tasting_score_invalid": "That score does not fit the {{scale}}-point scale.",
       "tasting_not_your_bottle": "That is not a bottle of yours to mark, or its wine is not revealed yet.",
       "tasting_bottle_gone": "That bottle is no longer in a cellar you can change.",
-      "tasting_changed": "The tasting changed while you were working. Look again, then try once more."
+      "tasting_changed": "The tasting changed while you were working. Look again, then try once more.",
+      "addon_not_found": "Add-on not found",
+      "addon_limit": "An account can have {{max}} add-ons. Remove one to add another.",
+      "addon_rules_required": "Accept the add-on rules first.",
+      "addon_name_invalid": "Give the add-on a name of {{min}} to {{max}} characters.",
+      "addon_name_reserved": "The name of the add-on, and of who runs it, cannot contain \"Cellarion\".",
+      "addon_name_characters": "The name of the add-on, or of who runs it, has hidden characters or mixes alphabets that look alike.",
+      "addon_name_taken": "Another add-on already has this name, or one that looks the same.",
+      "addon_field_invalid": "A field is empty, too long or has hidden characters: {{field}}",
+      "addon_https_required": "The website and the privacy policy must be addresses that start with https://",
+      "addon_email_invalid": "Enter a valid contact email address.",
+      "addon_return_addresses_invalid": "Give 1 to {{max}} return addresses that start with https:// (http:// only for localhost), without # or a user name.",
+      "addon_incomplete": "This add-on was not removed completely. Remove it again."
     }
   },
   "auth": {
@@ -653,6 +665,42 @@
       "revokeTitle": "Revoke app key",
       "revokeConfirm": "Revoke \"{{name}}\"? The app using it loses registry access at once; wines it already stored stay with it.",
       "errorLoad": "Failed to load app keys."
+    },
+    "addOns": {
+      "title": "Build an add-on",
+      "hint": "Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.",
+      "empty": "You have no add-ons yet.",
+      "registerBtn": "Register add-on",
+      "registering": "Registering…",
+      "registered": "Your add-on is registered. It connects to Cellarion with this client id.",
+      "clientId": "Client id",
+      "clientSecret": "Client secret",
+      "secretOnce": "Copy the secret now. It is not shown again. Keep it on your server, never in an app or on a web page.",
+      "whoSees": "Members can see what you fill in here, except the contact email. Only Cellarion sees that.",
+      "purposeLabel": "What it adds",
+      "purposeHint": "One sentence that says what a member gets from it.",
+      "operatorLabel": "Who runs it",
+      "operatorHint": "Your own name, or the name of your company.",
+      "websiteLabel": "Website",
+      "privacyLabel": "Privacy policy",
+      "emailLabel": "Contact email",
+      "costLabel": "What it costs",
+      "costHint": "In your own words. \"Free\" is an answer too.",
+      "runsOnLabel": "Where it runs",
+      "runsOnServer": "On a server",
+      "runsOnDevice": "In a phone or desktop app, with no server of its own",
+      "runsOnHint": "You cannot change this later. An add-on on a server also gets a secret. A web page without a server cannot connect.",
+      "rightsLabel": "What it may do",
+      "rightsHint": "Members read these words before they connect. Choose only what your add-on needs.",
+      "rightsEditHint": "What you take away ends at once for everyone who has connected. What you add starts for each member when they connect again.",
+      "redirectLabel": "Return addresses",
+      "redirectHint": "Where members are sent when they have connected your add-on. Put each address on its own line.",
+      "acceptRules": "I accept the add-on rules",
+      "editTitle": "Edit add-on",
+      "newSecretBtn": "New secret",
+      "secretConfirm": "Make a new secret for \"{{name}}\"? The old one stops working at once, so put the new one on your server straight away. Members stay connected.",
+      "removeTitle": "Remove add-on",
+      "removeConfirm": "Remove \"{{name}}\"? Everyone who connected it loses the connection at once. This cannot be undone."
     },
     "registryConnection": {
       "title": "Shared wine registry",
@@ -6909,6 +6957,11 @@
         "name": "Tastings",
         "description": "Run a tasting alone or with a group, open or blind. Everyone scores from their own phone, guests join by link or QR code without an account, you decide when each wine is revealed, and the results are worked out for you. Afterwards your notes can go to your journal and your own bottles.",
         "where": "In the menu: Tastings, beside Journal."
+      },
+      "addOns": {
+        "name": "Add-ons",
+        "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never change or delete what a member has.",
+        "where": "In Settings, under AI & connections: Build an add-on."
       }
     }
   },
@@ -7748,5 +7801,25 @@
     "title": "Tastings",
     "wineCount_one": "{{count}} wine",
     "wineCount_other": "{{count}} wines"
+  },
+  "addOns": {
+    "rights": {
+      "identity": {
+        "label": "See your user name, language, currency and rating scale",
+        "hint": "This does not include your email address or anything in your cellars."
+      },
+      "wishlist_add": {
+        "label": "Add wines to your wishlist",
+        "hint": "It cannot see, change or remove what is already on the list."
+      },
+      "bottles_add": {
+        "label": "See the names of your cellars, and add bottles to the one you choose",
+        "hint": "This does not let it see, move, change or remove the bottles you have."
+      },
+      "wine_match": {
+        "label": "Ask about one wine at a time: whether you own it or have rated it, and how well it fits your taste",
+        "hint": "This does not give it a list of your wines."
+      }
+    }
   }
 }
