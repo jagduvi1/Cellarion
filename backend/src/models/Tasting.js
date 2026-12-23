@@ -46,7 +46,9 @@ const regionSchema = new mongoose.Schema({
 // What a wine IS, for the guessing: taken from the registry and the bottle
 // when the wine joins the flight, and the host's to correct before the
 // reveal (the registry does not know every wine's region or grapes); a price
-// nobody guesses, until the tasting is closed.
+// nobody guesses, until the tasting is closed. The price a bottle brings along
+// is its owner's: one from somebody else's cellar comes without
+// (services/tastingOps.resolveWineInputs).
 const answerSchema = new mongoose.Schema({
   country: { type: namedSchema, default: null },
   region: { type: regionSchema, default: null },
@@ -90,6 +92,19 @@ const resultSchema = new mongoose.Schema({
   low: { type: Number, default: null },
   high: { type: Number, default: null },
   rank: { type: Number, default: null },
+}, { _id: false });
+
+// How many of the group preferred the first wine of the evening to the second,
+// frozen with the results and for the same reason: counted again from the
+// entries that are left, a clear winner could become a split group, or the
+// other way round. The wines go by their letters (services/tastingStats).
+const headToHeadSchema = new mongoose.Schema({
+  first: { type: String, maxlength: 3 },
+  second: { type: String, maxlength: 3 },
+  forFirst: { type: Number, default: 0 },
+  forSecond: { type: Number, default: 0 },
+  undecided: { type: Number, default: 0 },
+  clear: { type: Boolean, default: false },
 }, { _id: false });
 
 const wineSchema = new mongoose.Schema({
@@ -211,6 +226,8 @@ const tastingSchema = new mongoose.Schema({
     },
   },
   entries: { type: [entrySchema], default: [] },
+  // Null until the tasting closes, and after that where no two wines could be compared.
+  headToHead: { type: headToHeadSchema, default: null },
 }, { timestamps: true });
 
 tastingSchema.index({ host: 1, updatedAt: -1 });

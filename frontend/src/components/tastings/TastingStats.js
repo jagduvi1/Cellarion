@@ -4,9 +4,14 @@ import { SCALE_META } from '../../utils/ratingUtils';
 import { formatPrice } from '../../utils/appLocale';
 import { scoreText } from './ScoreInput';
 
-// Two people's opinion of two wines is not a verdict of the group, and two
-// people at a table are always the two most alike.
+// Two people's opinion of two wines is not a verdict of the group.
 const A_GROUP = 3;
+// A vote was close when neither wine had two thirds of those with a
+// preference, the share that makes a winner clear (backend
+// services/tastingStats). A winner can miss being clear without a close vote:
+// most preferred the wine with the lower average, or nobody preferred either.
+// Nothing is said then, the ranking below has the figures.
+const wasClose = ({ forFirst, forSecond }) => Math.max(forFirst, forSecond) * 3 < (forFirst + forSecond) * 2;
 
 /**
  * "The evening in numbers", above the results once every wine is revealed:
@@ -24,9 +29,8 @@ export default function TastingStats({ tasting }) {
 
   if (winner && winner.forFirst + winner.forSecond + winner.undecided >= A_GROUP) {
     const { first, second, forFirst, forSecond } = winner;
-    lines.push(winner.clear
-      ? t('tastings.stats.clear', { first, second, forFirst, forSecond, defaultValue: 'A clear winner: {{first}} over {{second}}, {{forFirst}} to {{forSecond}}' })
-      : t('tastings.stats.close', { first, second, forFirst, forSecond, defaultValue: 'Too close to call between {{first}} and {{second}} ({{forFirst}} to {{forSecond}})' }));
+    if (winner.clear) lines.push(t('tastings.stats.clear', { first, second, forFirst, forSecond, defaultValue: 'A clear winner: {{first}} over {{second}}, {{forFirst}} to {{forSecond}}' }));
+    else if (wasClose(winner)) lines.push(t('tastings.stats.close', { first, second, forFirst, forSecond, defaultValue: 'Too close to call between {{first}} and {{second}} ({{forFirst}} to {{forSecond}})' }));
   }
 
   // The best of one is no best.
@@ -44,10 +48,8 @@ export default function TastingStats({ tasting }) {
     if (mine && mine.closest.taster !== mine.furthest.taster && nameOf(mine.closest.taster)) {
       lines.push(t('tastings.stats.closest', { name: nameOf(mine.closest.taster), defaultValue: 'Your palate was closest to {{name}}\'s' }));
     }
-    const [a, b] = [nameOf(closestPair.a), nameOf(closestPair.b)];
-    if (a && b && tasting.counts.tasters >= A_GROUP) {
-      lines.push(t('tastings.stats.alike', { a, b, defaultValue: 'Most alike: {{a}} and {{b}}' }));
-    }
+    const [a, b] = closestPair ? [nameOf(closestPair.a), nameOf(closestPair.b)] : [];
+    if (a && b) lines.push(t('tastings.stats.alike', { a, b, defaultValue: 'Most alike: {{a}} and {{b}}' }));
   }
 
   if (!lines.length) return null;

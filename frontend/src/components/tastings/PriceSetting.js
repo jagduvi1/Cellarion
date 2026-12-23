@@ -30,22 +30,19 @@ CurrencyField.propTypes = { tasting: PropTypes.object.isRequired, save: PropType
  * the prices it is about. Where the price is guessed the reveal tells it and
  * there is nothing to choose.
  *
- * Prices need a currency to be compared in: the host's own, until they
- * choose another.
+ * Prices need a currency to be compared in: the host's own, which the server
+ * gives a tasting that has none (services/tastingOps), until they choose
+ * another.
  */
 export default function PriceSetting({ tasting, act }) {
   const { t } = useTranslation();
-  const { apiFetch, user } = useAuth();
+  const { apiFetch } = useAuth();
   if (!tasting.can.edit || asksForPrice(tasting.guessFields)) return null;
   const save = (settings) => act(updateTasting(apiFetch, tasting.id, settings), settings);
-  const choose = (showPrices) => {
-    const currency = showPrices && !tasting.currency && user?.preferences?.currency;
-    save({ showPrices, ...(currency ? { currency } : {}) });
-  };
   return (
     <div className="tasting-prices">
       <label className="tasting-switch">
-        <input type="checkbox" checked={Boolean(tasting.showPrices)} onChange={(e) => choose(e.target.checked)} />
+        <input type="checkbox" checked={Boolean(tasting.showPrices)} onChange={(e) => save({ showPrices: e.target.checked })} />
         <span>{t('tastings.setup.showPrices', 'Show the wines\' prices with the results')}</span>
       </label>
       {tasting.showPrices && <CurrencyField tasting={tasting} save={save} />}

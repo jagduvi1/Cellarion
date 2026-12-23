@@ -55,9 +55,35 @@ test('a group that was split is told so, not given a winner', () => {
   expect(sentences()).toEqual(['Too close to call between A and C (3 to 3)']);
 });
 
+test('it is not called close when most preferred the wine with the lower average, or when the two are level and one had the votes', () => {
+  // One or two very high scores put A first; the vote was not close at all.
+  for (const votes of [winner(1, 5), winner(1, 8), winner(0, 3), winner(5, 1), winner(2, 1)]) {
+    const { unmount } = show(results({ winner: votes }));
+    expect([votes.forFirst, votes.forSecond, title()]).toEqual([votes.forFirst, votes.forSecond, null]);
+    unmount();
+  }
+  // One vote short of two thirds, on either side, it was.
+  for (const [forFirst, forSecond] of [[5, 3], [3, 5]]) {
+    const { unmount } = show(results({ winner: winner(forFirst, forSecond) }));
+    expect(sentences()).toEqual([`Too close to call between A and C (${forFirst} to ${forSecond})`]);
+    unmount();
+  }
+});
+
+test('where nobody preferred either wine there was no vote to tell of', () => {
+  show(results({ winner: winner(0, 0, { undecided: 3 }) }));
+  expect(title()).toBeNull();
+});
+
+test('nobody is called the most alike where only one pair could be compared, however many are at the table', () => {
+  const mine = { closest: to('t-ben'), furthest: to('t-ben') };
+  show(results({ palates: { mine, closestPair: null } }));
+  expect(title()).toBeNull();
+});
+
 test('two tasters are no group: nothing is said of a winner, or of who is most alike', () => {
   show(results({
-    winner: winner(2, 0), palates: { mine: { closest: to('t-host'), furthest: to('t-host') }, closestPair: pair('t-host', 't-me') },
+    winner: winner(2, 0), palates: { mine: { closest: to('t-host'), furthest: to('t-host') }, closestPair: null },
   }, { tasters: TASTERS.slice(0, 2), counts: { wines: 3, flights: 1, tasters: 2, revealed: 3 } }));
   expect(title()).toBeNull();
   // One of three who liked both the same is a judge as well.

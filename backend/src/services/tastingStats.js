@@ -4,11 +4,10 @@
  * judged most alike. services/tastingView sends it as `stats`, and with it
  * every results screen and MCP tasting_results.
  *
- * It is worked out from the entries that still exist: where a closed tasting
- * has lost some (its guests are deleted, a member left), which wines came
- * first and what each scored are read from the frozen figures all the same,
- * while who preferred which wine, and who judged alike, counts the tasters
- * who are left.
+ * A closed tasting loses entries (its guests are deleted, a member leaves):
+ * its winner, with the votes, and what each wine scored are read as they were
+ * frozen when it closed, while who judged alike compares the tasters who are
+ * left.
  *
  * Pure functions over plain objects. The caller answers for nothing being
  * hidden any more: what is said here compares wines by their letters.
@@ -54,9 +53,11 @@ function leadOf(tasting, a, b) {
  * thirds of those with a preference had the first one and three judged both;
  * two wines that share first place have no winner between them, whatever the
  * count. → { first, second (letters), forFirst, forSecond, undecided, clear }
- * or null with fewer than two wines to compare. Where the wines are ranked a
- * place is one in the wine's own flight, so with several flights there is no
- * first and second of the evening.
+ * or null where there are no two wines to compare: fewer than two have a
+ * place, or the second and the third share theirs, so that only the alphabet
+ * would choose between them. Where the wines are ranked a place is one in the
+ * wine's own flight, so with several flights there is no first and second of
+ * the evening.
  */
 function winnerOf(tasting, wines, tally, judgements) {
   const placeOf = (wine) => tally.get(String(wine._id)).rank;
@@ -65,7 +66,8 @@ function winnerOf(tasting, wines, tally, judgements) {
   if (placed.length < 2) return null;
   if (isRanked(tasting) && new Set(placed.map((wine) => wine.flight)).size > 1) return null;
 
-  const [first, second] = placed;
+  const [first, second, third] = placed;
+  if (third && placeOf(third) === placeOf(second)) return null;
   let forFirst = 0;
   let forSecond = 0;
   let undecided = 0;
@@ -122,7 +124,10 @@ function between(tasting, mine, theirs) {
 /**
  * Who judged alike, over the pairs with enough wines in common. Of two pairs
  * equally close (or equally far apart) the one with more wines in common
- * counts, then the one that sat down first. Tasters go by their ids.
+ * counts, then the one that sat down first. Tasters go by their ids. The only
+ * pair there is to compare is the closest and the furthest at once, however
+ * far apart they were, so it is no closestPair; and where the asker has one
+ * taster to be compared with, `mine` names that one twice.
  * → { mine: { closest, furthest: { taster, difference, wines } } | null,
  *     closestPair: { a, b, difference, wines } | null } | null
  */
@@ -142,8 +147,21 @@ function palatesOf(tasting, judgements, meId) {
     .map(({ a, b, difference, wines }) => ({ taster: a === me ? b : a, difference, wines }));
   return {
     mine: mine.length ? { closest: closestOf(mine), furthest: furthestOf(mine) } : null,
-    closestPair: closestOf(pairs),
+    closestPair: pairs.length > 1 ? closestOf(pairs) : null,
   };
+}
+
+const lettered = (tasting) => (tasting.wines || []).filter((wine) => wine.letter);
+
+/**
+ * How the first two wines stand against each other by the entries there are
+ * now. services/tastingOps freezes it beside the wines' figures when the
+ * tasting closes (REST POST /api/tastings/:id/close, MCP update_tasting, the
+ * retention job). → { first, second, forFirst, forSecond, undecided, clear } | null
+ */
+function headToHead(tasting) {
+  const wines = lettered(tasting);
+  return winnerOf(tasting, wines, tallyFor(tasting, wines), judgementsOf(tasting));
 }
 
 /**
@@ -153,14 +171,15 @@ function palatesOf(tasting, judgements, meId) {
  * → { winner, value, palates }, each null where there is nothing to say
  */
 function tastingStats(tasting, meId) {
-  const wines = (tasting.wines || []).filter((wine) => wine.letter);
-  const tally = tallyFor(tasting, wines);
-  const judgements = judgementsOf(tasting);
+  const wines = lettered(tasting);
+  // Frozen figures come with their votes. The entries that are left are not
+  // the ones the figures were made of, so they are not counted in their place.
+  const frozen = wines.length > 0 && wines.every((wine) => wine.result);
   return {
-    winner: winnerOf(tasting, wines, tally, judgements),
-    value: valueOf(tasting, wines, tally),
-    palates: palatesOf(tasting, judgements, meId),
+    winner: frozen ? tasting.headToHead || null : headToHead(tasting),
+    value: valueOf(tasting, wines, tallyFor(tasting, wines)),
+    palates: palatesOf(tasting, judgementsOf(tasting), meId),
   };
 }
 
-module.exports = { tastingStats };
+module.exports = { tastingStats, headToHead };

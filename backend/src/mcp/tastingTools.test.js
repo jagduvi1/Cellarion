@@ -628,6 +628,9 @@ describe('what an evening adds up to, and what its wines cost', () => {
     });
     views.getView.mockResolvedValue({ view: view({ stats: { winner: null, value: null, palates: null } }) });
     expect(parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data.statistics).toEqual({ winner: null, value: null, palates: null });
+    // One pair could be compared: the asker has somebody, and nobody is called the most alike.
+    views.getView.mockResolvedValue({ view: view({ stats: { winner: null, value: null, palates: { mine: STATS.palates.mine, closestPair: null } } }) });
+    expect(parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data.statistics.palates).toMatchObject({ mine: { closest: { taster: 'Anna' } }, closest_pair: null });
   });
 
   test('show_prices is a setting of both tools, a yes or a no', async () => {
@@ -665,7 +668,23 @@ describe('what an evening adds up to, and what its wines cost', () => {
     expect(tool('update_tasting').inputSchema.answers.description).toMatch(/a price that is not guessed: until the tasting is closed/);
     const paragraph = INSTRUCTIONS.split('\n').find((line) => line.startsWith('- Tastings'));
     expect(paragraph).toMatch(/show_prices[^;]*only when the user asks/);
-    expect(paragraph).toMatch(/clear false means the group was split/);
+    // "Not clear" is no split: two who agree are too few, and most may have preferred the second.
+    for (const text of [description, paragraph]) {
+      expect(text).toMatch(/clear false says only that there was no clear winner/);
+      expect(text).toMatch(/fewer than three/);
+      expect(text).toMatch(/more (?:of them )?preferred the second/);
+      expect(text).toMatch(/split only where neither wine had two thirds/);
+      expect(text).not.toMatch(/false means the group was split|otherwise the group was split/);
+    }
+    expect(description).toMatch(/closest_pair, null when only one pair can be compared/);
+    expect(description).toMatch(/lost tasters[^.]*winner and value still read as they did when it closed/);
+  });
+
+  test('the descriptions say which bottles bring their price along, and that a price needs the tasting\'s currency', () => {
+    const { shape } = tool('update_tasting').inputSchema.add_wines.unwrap().element;
+    expect(shape.bottle_id.description).toMatch(/user's own cellar.*somebody else's cellar brings no price/);
+    expect(tool('update_tasting').inputSchema.show_prices.description).toMatch(/no currency yet takes the user's own/);
+    expect(tool('update_tasting').inputSchema.answers.description).toMatch(/tasting's currency, so set that first/);
   });
 });
 

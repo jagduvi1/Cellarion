@@ -128,7 +128,7 @@ function statisticsOut(stats, nameOf) {
     value: value && value.map(({ perPoint, ...row }) => ({ ...row, per_point: perPoint })),
     palates: palates && {
       mine: palates.mine && { closest: other(palates.mine.closest), furthest: other(palates.mine.furthest) },
-      closest_pair: { ...palates.closestPair, a: named(palates.closestPair.a), b: named(palates.closestPair.b) },
+      closest_pair: palates.closestPair && { ...palates.closestPair, a: named(palates.closestPair.a), b: named(palates.closestPair.b) },
     },
   };
 }
@@ -217,8 +217,8 @@ const settingsShape = {
   own_scale: z.boolean().optional().describe('true lets each taster score on the scale they are used to; the tally converts to the tasting scale'),
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, each with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
-  currency: z.string().length(3).nullable().optional().describe('The currency a price is guessed and judged in (EUR, SEK …). Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers)'),
-  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what its bottle was bought for, or the price the user set (update_tasting → answers). It is off, and only the host reads a price, until the USER asks for it. Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
+  currency: z.string().length(3).nullable().optional().describe('The currency the prices are in (EUR, SEK …): a price the user sets is stored in it, and a price is guessed and judged in it. null clears it, or gives the user\'s own back while the prices are shown. Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers)'),
+  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what its bottle was bought for, or the price the user set (update_tasting → answers). It is off, and only the host reads a price, until the USER asks for it. A tasting that has no currency yet takes the user\'s own with it (currency chooses another). Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect. Not wine where the wines are ranked'),
 };
 const settingsFrom = (args) => {
@@ -232,7 +232,7 @@ const settingsFrom = (args) => {
 };
 
 const WINE_INPUT = z.object({
-  bottle_id: objectId.optional().describe('A bottle in a cellar the user can see (from search_bottles). What it cost becomes the wine\'s price (what a price guess is judged against, and what show_prices shows), in the bottle\'s own currency'),
+  bottle_id: objectId.optional().describe('A bottle in a cellar the user can see (from search_bottles). What one from the user\'s own cellar cost becomes the wine\'s price (what a price guess is judged against, and what show_prices shows), in the bottle\'s own currency; one from somebody else\'s cellar brings no price, since that is its owner\'s to tell: the user can set one (update_tasting → answers)'),
   wine_id: objectId.optional().describe('A registry wine when no bottle of the user is involved (from search_registry); not a private draft'),
   name: z.string().max(LIMITS.labelText).optional().describe('A wine typed in, for one neither the cellar nor the registry has'),
   producer: z.string().max(LIMITS.labelText).optional(),
@@ -310,11 +310,15 @@ registerTool({
     + 'Wines not revealed yet are listed by letter only (not_revealed). Once every wine is revealed, statistics (null before that) says what it '
     + 'adds up to. winner: of the tasters who judged both the first and the second wine, how many preferred each (for_first, for_second, '
     + 'undecided); clear is true when the first has the better average, at least two thirds of those with a preference had it ahead and three '
-    + 'judged both — otherwise the group was split, so do not call it the winner (null with fewer than two wines to compare, and where wines '
-    + 'were ranked in several flights: each flight has its own first). value: price for each point of the average on a 0–100 scale (per_point), the best wine for its '
+    + 'judged both. clear false says only that there was no clear winner, and the counts say why: fewer than three judged both, neither wine had '
+    + 'two thirds (or nobody had a preference), more of them preferred the second, or the two share first place. Then give the counts and name no winner, and call the group '
+    + 'split only where neither wine had two thirds. winner is null with fewer than two wines to compare, where a third wine shares the place of '
+    + 'the second, and where wines were ranked in several flights (each flight has its own first). value: price for each point of the average on a 0–100 scale (per_point), the best wine for its '
     + 'money first; only where the prices are shown and two wines have one in the tasting\'s currency, never where they are ranked. palates: '
-    + 'who judged most like the user and least like them (mine) and the two who judged most alike (closest_pair), by the mean difference over '
-    + 'the wines both judged, four at the least. In a closed tasting that has lost tasters (guests are deleted) the counts are of those who are left. Where the host '
+    + 'who judged most like the user and least like them (mine; the same taster twice when there is only one to compare with) and the two who '
+    + 'judged most alike (closest_pair, null when only one pair can be compared), by the mean difference over the wines both judged, four at the '
+    + 'least. In a closed tasting that has lost tasters (guests are deleted) winner and value still read as they did when it closed, and palates '
+    + 'compares those who are left. Where the host '
     + 'shows the prices (show_prices) a wine\'s answer has what it cost, to every taster, and currency is what the tasting counts in. Where the host '
     + 'turned guessing on: guess_fields and the currency prices are guessed in; on each wine answer, what it is for the fields that are guessed '
     + '(a field with nothing on record is left out and earned nobody points; a price on record in another currency than the '
@@ -425,7 +429,7 @@ registerTool({
     remove_wine_entry_ids: z.array(objectId).max(LIMITS.wines).optional().describe('wine_entry_id values from get_tasting → flight'),
     add_wines: z.array(WINE_INPUT).max(LIMITS.wines).optional(),
     answers: z.array(z.object({ wine_entry_id: objectId, ...FACTS_INPUT })).max(LIMITS.wines).optional()
-      .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change (null, or [] for grapes, clears one); a price sent is stored in the tasting\'s currency; until that wine is revealed (a price that is not guessed: until the tasting is closed)'),
+      .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change (null, or [] for grapes, clears one); a price sent is stored in the tasting\'s currency, so set that first where it has none (in this call or before it), or the price is not counted; until that wine is revealed (a price that is not guessed: until the tasting is closed)'),
     order: z.array(z.object({ wine_entry_id: objectId, flight: z.number().int().min(1).max(LIMITS.flights).optional() })).max(LIMITS.wines).optional()
       .describe('Before the start: every wine of the flight once, in pouring order (the order the bags are numbered in), each with its flight'),
     invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),

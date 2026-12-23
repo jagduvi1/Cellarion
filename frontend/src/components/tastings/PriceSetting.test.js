@@ -17,6 +17,7 @@ vi.mock('../WinePicker', () => ({ default: () => <input aria-label="wine search"
 const { default: FlightEditor } = await import('./FlightEditor');
 
 // The page around the flight: runs a request and shows the tasting its answer carried (TastingRoom's act).
+// A tasting that is to show its prices and has no currency gets the host's own from the server (services/tastingOps).
 let server;
 let sent;
 function Room() {
@@ -46,26 +47,26 @@ beforeEach(() => {
   server = flightView();
   sent = [];
   auth = {
-    user: { id: 'u1', preferences: { currency: 'SEK' } },
+    user: { id: 'u1' },
     apiFetch: vi.fn(async (url, options) => {
       const body = JSON.parse(options.body);
       sent.push([url.replace('/api/tastings/tasting1', ''), body]);
       server = body.answer
         ? { ...server, flight: server.flight.map((row) => (url.endsWith(row.id) ? { ...row, answer: { ...row.answer, ...body.answer, currency: server.currency } } : row)) }
-        : { ...server, ...body };
+        : { ...server, ...body, ...(body.showPrices && !server.currency ? { currency: 'SEK' } : {}) };
       return answer({ tasting: server });
     }),
   };
 });
 
-test('is off until the host turns it on, which takes their own currency along; then each wine shows its price and takes one', async () => {
+test('is off until the host turns it on, which gives the tasting their own currency; then each wine shows its price and takes one', async () => {
   render(<Room />);
   expect(setting().checked).toBe(false);
   expect(screen.queryByText('Price')).toBeNull();
   expect(screen.queryByLabelText('Prices are in')).toBeNull();
 
   await act(async () => { fireEvent.click(setting()); });
-  expect(sent).toEqual([['', { showPrices: true, currency: 'SEK' }]]);
+  expect(sent).toEqual([['', { showPrices: true }]]);
   expect(setting().checked).toBe(true);
   expect(screen.getByLabelText('Prices are in').value).toBe('SEK');
   // What everyone will read is on the closed row; a wine without a price is not nagged about.

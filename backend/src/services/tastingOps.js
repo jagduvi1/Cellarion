@@ -24,6 +24,7 @@ const { stripHtml } = require('../utils/sanitize');
 const { findVisibleWine } = require('./wineVisibility');
 const { logAudit } = require('./audit');
 const { tallyFor } = require('./tastingTally');
+const { headToHead } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
@@ -118,6 +119,23 @@ function fitKeyHolder(settings, current = {}) {
   return { keyHolder: allowed[0] };
 }
 
+/**
+ * Prices that are shown are in some currency: a price is stored in the
+ * tasting's, and without one the tasters read a bare number and nothing can be
+ * compared. Where the settings would leave a tasting that shows its prices
+ * without one it takes the host's own (User.preferences.currency).
+ * → { currency } | {}
+ */
+async function fitCurrency(settings, userId, current = {}) {
+  if (settings.showPrices === undefined && settings.currency === undefined) return {};
+  const shows = settings.showPrices ?? current.showPrices;
+  const has = settings.currency === undefined ? current.currency : settings.currency;
+  if (!shows || has) return {};
+  const User = require('../models/User');
+  const user = await User.findById(userId).select('preferences.currency').lean();
+  return { currency: user?.preferences?.currency || 'USD' };
+}
+
 // ── Wines ───────────────────────────────────────────────────────────────────
 
 function parseFlight(raw) {
@@ -156,7 +174,9 @@ function labelText(raw, what) {
  *   { name, producer?, vintage? }   a wine typed in, for one the registry lacks
  * each with an optional flight. A bottle or wine the member cannot see, and a
  * bottle already in the flight, is skipped with its reason; malformed input
- * is an error. Every row comes with its own pick key.
+ * is an error. Every row comes with its own pick key. A bottle brings its
+ * price along only out of the member's own cellar: what the owner of a shared
+ * one paid is not the member's to tell a table, and nobody asks the owner.
  * → { wines, skipped: [{ index, reason }] } | { error }
  */
 async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
@@ -196,8 +216,8 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
   const cellars = bottles.length
     ? await Cellar.find({ _id: { $in: [...new Set(bottles.map((b) => String(b.cellar)))] }, deletedAt: null }).select('user members').lean()
     : [];
-  const visibleCellars = new Set(cellars.filter((c) => getCellarRole(c, req.user.id)).map((c) => String(c._id)));
-  const bottleById = new Map(bottles.filter((b) => visibleCellars.has(String(b.cellar))).map((b) => [String(b._id), b]));
+  const roleIn = new Map(cellars.map((c) => [String(c._id), getCellarRole(c, req.user.id)]));
+  const bottleById = new Map(bottles.filter((b) => roleIn.get(String(b.cellar))).map((b) => [String(b._id), b]));
 
   const [bottleWines, requests] = await Promise.all([
     WineDefinition.find({ _id: { $in: [...bottleById.values()].map((b) => b.wineDefinition).filter(Boolean) } })
@@ -244,7 +264,9 @@ async function resolveWineInputs(req, inputs, bottlesInFlight = []) {
           type: wine?.type || null,
         },
         answer: answerFrom(wine, {
-          producer: request?.producer, vintage: bottle.vintage, price: bottle.price, currency: bottle.currency,
+          producer: request?.producer,
+          vintage: bottle.vintage,
+          ...(roleIn.get(String(bottle.cellar)) === 'owner' ? { price: bottle.price, currency: bottle.currency } : {}),
         }),
       });
     }
@@ -322,6 +344,7 @@ async function createTasting({ req, via }, body = {}) {
   if (guessing.error) return guessing;
   const step = fitRevealStep(parsed.settings);
   if (step.error) return step;
+  Object.assign(parsed.settings, await fitCurrency(parsed.settings, req.user.id));
 
   // Two caps with two ways out: closing one helps against the first, only
   // deleting one against the second.
@@ -362,8 +385,9 @@ const withGuessFields = (fields) => (fields.length
  * the scales and what is guessed only before it starts,
  * since they decide what the tasters were told and how they judged. Where the
  * price is guessed the currency is one of those: a price is judged in it, so
- * another one would judge the guesses anew. REST PATCH /api/tastings/:id and
- * MCP update_tasting.
+ * another one would judge the guesses anew. A tasting that shows its prices
+ * and has no currency gets the host's own (fitCurrency). REST PATCH
+ * /api/tastings/:id and MCP update_tasting.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -410,6 +434,10 @@ async function updateTasting({ req, via }, id, body = {}) {
   if (settings.method !== undefined) guard.revealStep = tasting.revealStep;
   if (settings.revealStep !== undefined) guard.method = tasting.method ?? null;
   Object.assign(settings, step);
+  // And so are showing the prices and the currency they are in.
+  if (settings.showPrices && settings.currency === undefined) guard.currency = tasting.currency || null;
+  if (settings.currency === null && settings.showPrices === undefined) guard.showPrices = tasting.showPrices ? true : { $ne: true };
+  Object.assign(settings, await fitCurrency(settings, req.user.id, tasting));
   if (!Object.keys(settings).length) return invalid('Nothing to change');
 
   const updated = await Tasting.findOneAndUpdate(
@@ -561,16 +589,27 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   if (wine.revealedAt && !onlyAPriceNobodyGuesses) return REFUSE.wineRevealed();
   const $set = {};
   for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
-  // A price taken away takes its currency along.
-  if (fields.includes('price')) $set['wines.$[w].answer.currency'] = parsed.answer.price === null ? null : tasting.currency || null;
+  const filter = onlyAPriceNobodyGuesses
+    ? { _id: tasting._id, status: { $ne: 'closed' }, 'guessFields.field': { $ne: 'price' }, 'wines._id': wine._id }
+    : { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } };
+  if (fields.includes('price')) {
+    // A price taken away takes its currency along.
+    const currency = parsed.answer.price === null ? null : tasting.currency || null;
+    $set['wines.$[w].answer.currency'] = currency;
+    // One that is set is in the currency that was read: it lands only while that is the tasting's still.
+    if (parsed.answer.price !== null) filter.currency = currency;
+  }
   const updated = await Tasting.findOneAndUpdate(
-    onlyAPriceNobodyGuesses
-      ? { _id: tasting._id, status: { $ne: 'closed' }, 'guessFields.field': { $ne: 'price' }, 'wines._id': wine._id }
-      : { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } },
+    filter,
     { $set, $inc: { version: 1 } },
     { new: true, arrayFilters: [{ 'w._id': wine._id }] },
   ).lean();
-  if (!updated) return onlyAPriceNobodyGuesses ? REFUSE.changed() : REFUSE.wineRevealed();
+  if (!updated) {
+    // The guard said no: was the wine revealed in the same moment, or has something else moved?
+    const again = await loadForHost(req.user.id, id);
+    if (again.error) return again;
+    return !onlyAPriceNobodyGuesses && rowById(again.tasting.wines, wineId)?.revealedAt ? REFUSE.wineRevealed() : REFUSE.changed();
+  }
   audit(req, 'tasting.wines.answer', updated, auditDetail(via, { fields }));
   return { tasting: updated };
 }
@@ -708,10 +747,11 @@ async function revealWines({ req, via }, id, what) {
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
-/** The $set and arrayFilters that write each wine's frozen figures. */
+/** The $set and arrayFilters that write each wine's frozen figures, and the votes between the first two. */
 function resultWrites(tasting) {
-  const tally = tallyFor(tasting, tasting.wines.map((w) => ({ ...w, result: null })));
-  const $set = {};
+  const unfrozen = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
+  const tally = tallyFor(unfrozen, unfrozen.wines);
+  const $set = { headToHead: headToHead(unfrozen) };
   const arrayFilters = [];
   tasting.wines.forEach((wine, i) => {
     const { average, count, spread, low, high, rank } = tally.get(String(wine._id));

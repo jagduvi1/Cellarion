@@ -13,6 +13,7 @@ jest.mock('../models/User', () => ({}));
 
 const { tastingStats } = require('./tastingStats');
 const { buildView } = require('./tastingView');
+const { tallyFor } = require('./tastingTally');
 const { toNormalized } = require('../utils/ratingUtils');
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -122,11 +123,43 @@ describe('a clear winner, or a group that was split', () => {
     expect(winnerOf(points)).toMatchObject({ first: 'C', second: 'A', clear: true });
   });
 
-  test('once entries are gone from a closed tasting the frozen figures still say which wines came first', () => {
-    const tasting = scored({ anna: [80, 90, 70] });
+  test('says nothing where the alphabet would choose the two: three share first place, or two share the second', () => {
+    expect(winnerOf(scored({ anna: [90, 90, 90], ben: [90, 90, 90], carl: [90, 90, 90] }))).toBeNull();
+    expect(winnerOf(scored({ anna: [95, 80, 80], ben: [95, 80, 80], carl: [95, 80, 80] }))).toBeNull();
+    // Ranked: A is first with everyone, and B and C come to the same average behind it.
+    expect(winnerOf(ranked({ anna: 'ABC', ben: 'ACB', carl: 'ABCD', dora: 'ACBD' }))).toBeNull();
+    // Two who share first place are the two there are to compare, and a tie further down is nobody's business here.
+    expect(winnerOf(scored({ anna: [90, 90, 70, 70], ben: [90, 90, 70, 70], carl: [90, 90, 70, 70] }))).toMatchObject({ first: 'A', second: 'B', clear: false });
+    expect(winnerOf(scored({ anna: [95, 90, 70, 70], ben: [95, 90, 70, 70], carl: [95, 90, 70, 70] }))).toMatchObject({ first: 'A', second: 'B', clear: true });
+  });
+
+  /** The tasting as its closing leaves it (services/tastingOps): the figures and the count of the first two are frozen. */
+  const closed = (tasting) => {
+    const headToHead = winnerOf(tasting);
+    const tally = tallyFor(tasting, tasting.wines);
+    return { ...tasting, headToHead, wines: tasting.wines.map((wine) => ({ ...wine, result: tally.get(wine._id) })) };
+  };
+  const without = (tasting, gone) => ({ ...tasting, entries: tasting.entries.filter((e) => !gone.test(e.taster)), tasters: tasting.tasters.filter((t) => !gone.test(t._id)) });
+  const people = (name, scores) => Object.fromEntries(scores.map((pair, i) => [`${name}${i}`, pair]));
+
+  test('the verdict of a closed evening does not turn when the guests are deleted: a clear winner stays one', () => {
+    const evening = closed(scored({ ...people('member', [[88, 90], [88, 90], [88, 90]]), ...people('guest', Array(7).fill([95, 85])) }));
+    const verdict = { first: 'A', second: 'B', forFirst: 7, forSecond: 3, undecided: 0, clear: true };
+    expect(winnerOf(evening)).toEqual(verdict);
+    expect(winnerOf(without(evening, /guest/))).toEqual(verdict);
+  });
+
+  test('and a group that was split is not made a clear winner by those who are left', () => {
+    const evening = closed(scored({ ...people('member', [[95, 88], [94, 88], [95, 87]]), ...people('guest', [[88, 89], [88, 89], [87, 89]]) }));
+    const verdict = { first: 'A', second: 'B', forFirst: 3, forSecond: 3, undecided: 0, clear: false };
+    expect(winnerOf(evening)).toEqual(verdict);
+    expect(winnerOf(without(evening, /guest/))).toEqual(verdict);
+  });
+
+  test('frozen figures without a count of the first two have no verdict: those who are left cannot give it', () => {
+    const tasting = scored({ anna: [80, 90, 70], ben: [80, 90, 70], carl: [80, 90, 70] });
     [[88, 1], [84, 3], [86, 2]].forEach(([average, rank], i) => { tasting.wines[i].result = { average, count: 6, spread: 1, low: 70, high: 95, rank }; });
-    // Anna is the only one left, and preferred A to C.
-    expect(winnerOf(tasting)).toEqual({ first: 'A', second: 'C', forFirst: 1, forSecond: 0, undecided: 0, clear: false });
+    expect(winnerOf(tasting)).toBeNull();
   });
 });
 
@@ -216,13 +249,26 @@ describe('who judged alike', () => {
   });
 
   test('exactly four wines in common are enough, three are not', () => {
-    const four = scored({ anna: [90, 80, 70, 85, null, 88], ben: [88, 82, 72, 83, 95, null] });
+    const four = scored({ anna: [90, 80, 70, 85, null, 88], ben: [88, 82, 72, 83, 95, null], carl: [80, 70, 60, null, 95, 78] });
     expect(palatesFor(four)).toEqual({
-      mine: { closest: { taster: 'ben', difference: 2, wines: 4 }, furthest: { taster: 'ben', difference: 2, wines: 4 } },
+      mine: { closest: { taster: 'ben', difference: 2, wines: 4 }, furthest: { taster: 'carl', difference: 10, wines: 4 } },
+      // Ben and Carl have four in common too.
       closestPair: { a: 'anna', b: 'ben', difference: 2, wines: 4 },
     });
     const three = scored({ anna: [90, 80, 70, 85, null, 88], ben: [88, 82, 72, null, 95, null] });
     expect(palatesFor(three)).toBeNull();
+  });
+
+  test('the only two who can be compared are not called the most alike: they are the least alike as well', () => {
+    // They disagreed on every wine, and a third at the table judged too little to be compared.
+    const tasting = scored({ anna: [95, 60, 95, 60], ben: [60, 95, 60, 95], carl: [90, null, null, null] });
+    expect(palatesFor(tasting)).toEqual({
+      mine: { closest: { taster: 'ben', difference: 35, wines: 4 }, furthest: { taster: 'ben', difference: 35, wines: 4 } },
+      closestPair: null,
+    });
+    // Two pairs are enough to say which is the closer.
+    const pairs = scored({ anna: [95, 60, 95, 60, null], ben: [90, 65, 90, 65, 80], carl: [null, 95, 60, 95, 80] });
+    expect(palatesFor(pairs).closestPair).toEqual({ a: 'anna', b: 'ben', difference: 5, wines: 4 });
   });
 
   test('scores on different scales meet on the tasting\'s', () => {
@@ -230,7 +276,7 @@ describe('who judged alike', () => {
     expect(palatesFor(tasting).closestPair).toEqual({ a: 'anna', b: 'ben', difference: 0, wines: 4 });
     // Decimals add up to what they say.
     const stars = scored({ anna: [4.1, 4.1, 4.1, 4.1], ben: [3.8, 3.8, 3.8, 3.8] }, { scale: '5' });
-    expect(palatesFor(stars).closestPair.difference).toBe(0.3);
+    expect(palatesFor(stars).mine.closest.difference).toBe(0.3);
   });
 
   test('where the wines are ranked it is the places that are compared', () => {
@@ -249,7 +295,7 @@ describe('who judged alike', () => {
   });
 
   test('someone who judged too little to compare is told of the others, not of themselves', () => {
-    const tasting = scored({ anna: [90, null, null, null], ben: [91, 82, 73, 85], carl: [80, 90, 80, 95] });
+    const tasting = scored({ anna: [90, null, null, null], ben: [91, 82, 73, 85], carl: [80, 90, 80, 95], dora: [60, 60, 60, 60] });
     expect(palatesFor(tasting)).toEqual({ mine: null, closestPair: { a: 'ben', b: 'carl', difference: 9, wines: 4 } });
     expect(palatesFor(tasting, 'nobody').mine).toBeNull();
   });
@@ -265,7 +311,10 @@ describe('what each person is sent of it', () => {
   const HOST = 'aaaaaaaaaaaaaaaaaaaaaaa1';
   const ANNA = 'aaaaaaaaaaaaaaaaaaaaaaa2';
   const BEN = 'aaaaaaaaaaaaaaaaaaaaaaa3';
-  const [T_HOST, T_ANNA, T_GUEST, T_INVITED] = [1, 2, 3, 4].map((n) => `dddddddddddddddddddddd0${n}`);
+  const DORA = 'aaaaaaaaaaaaaaaaaaaaaaa4';
+  const [T_HOST, T_ANNA, T_GUEST, T_INVITED, T_HELPER] = [1, 2, 3, 4, 5].map((n) => `dddddddddddddddddddddd0${n}`);
+  // Everyone at the table. The helper pours and scores nothing, and in a double-blind tasting holds the key.
+  const AT_THE_TABLE = [T_HOST, T_ANNA, T_GUEST, T_HELPER];
   const PRICES = [98761, 98762, 98763, 98764];
   const row = (id, user, over = {}) => ({ _id: id, user, guestName: null, role: 'taster', state: 'joined', scale: null, ...over });
   /** Four wines, everyone's scores, prices on record in SEK; `hidden` of them not revealed yet. */
@@ -277,11 +326,12 @@ describe('what each person is sent of it', () => {
       _id: `w${LETTERS[i]}`, flight: 1, bag: i + 1, letter: LETTERS[i], label: { name: `Wine number ${i}`, producer: '', vintage: '' }, addedBy: HOST,
       answer: { price, currency: 'SEK' }, revealedAt: i < PRICES.length - hidden ? new Date() : null, result: null,
     })),
-    tasters: [row(T_HOST, HOST, { role: 'host' }), row(T_ANNA, ANNA), row(T_GUEST, null, { guestName: 'Carla' }), row(T_INVITED, BEN, { state: 'invited' })],
+    tasters: [row(T_HOST, HOST, { role: 'host' }), row(T_ANNA, ANNA), row(T_GUEST, null, { guestName: 'Carla' }), row(T_INVITED, BEN, { state: 'invited' }),
+      row(T_HELPER, DORA, { role: 'helper' })],
     ...over,
   });
   const viewFor = (t, tasterId) => buildView(t, t.tasters.find((one) => one._id === tasterId), {
-    names: new Map([[HOST, 'Hanna'], [ANNA, 'Anna'], [BEN, 'Ben']]), wines: new Map(), askDrunk: new Set(),
+    names: new Map([[HOST, 'Hanna'], [ANNA, 'Anna'], [BEN, 'Ben'], [DORA, 'Dora']]), wines: new Map(), askDrunk: new Set(),
   });
   const MODES = [['open', 'host'], ['semi_blind', 'host'], ['blind', 'host'], ['double_blind', 'helper'], ['double_blind', 'split']];
 
@@ -289,7 +339,7 @@ describe('what each person is sent of it', () => {
     for (const [mode, keyHolder] of MODES) {
       for (const hidden of [1, 3, 4]) {
         const t = evening(hidden, { mode, keyHolder, showPrices: true });
-        for (const id of [T_HOST, T_ANNA, T_GUEST]) expect([mode, hidden, id, viewFor(t, id).stats]).toEqual([mode, hidden, id, null]);
+        for (const id of AT_THE_TABLE) expect([mode, hidden, id, viewFor(t, id).stats]).toEqual([mode, hidden, id, null]);
       }
       const out = evening(0, { mode, keyHolder, showPrices: true });
       for (const status of ['revealed', 'closed']) {
@@ -301,7 +351,7 @@ describe('what each person is sent of it', () => {
     }
     // Also where the status says more than the wines do.
     const odd = evening(1, { status: 'revealed', showPrices: true });
-    for (const id of [T_HOST, T_ANNA, T_GUEST]) expect(viewFor(odd, id).stats).toBeNull();
+    for (const id of AT_THE_TABLE) expect(viewFor(odd, id).stats).toBeNull();
   });
 
   test('a member who has not answered the invitation is sent none of it', () => {
@@ -311,17 +361,27 @@ describe('what each person is sent of it', () => {
   test('what a wine cost reaches nobody but the host until the host shows the prices', () => {
     for (const guessFields of [[], [{ field: 'grape', points: 10 }]]) {
       const t = evening(0, { guessFields });
-      for (const id of [T_ANNA, T_GUEST]) expect(JSON.stringify(viewFor(t, id))).not.toMatch(/9876\d/);
+      for (const id of [T_ANNA, T_GUEST, T_HELPER]) expect(JSON.stringify(viewFor(t, id))).not.toMatch(/9876\d/);
       const host = viewFor(t, T_HOST);
       expect(host.flight.map((one) => one.answer.price)).toEqual(PRICES);
       expect(JSON.stringify([host.glasses, host.stats])).not.toMatch(/9876\d/);
     }
   });
 
+  test('the helper who holds the key knows the hidden wines by name, and is told no price of them, nor any at all where they are not shown', () => {
+    for (const [mode, keyHolder] of MODES) {
+      const names = viewFor(evening(2, { mode, keyHolder, showPrices: true }), T_HELPER).glasses.map((g) => Boolean(g.wine));
+      expect([mode, keyHolder, names]).toEqual([mode, keyHolder, [true, true, mode === 'open' || keyHolder === 'helper', mode === 'open' || keyHolder === 'helper']]);
+      for (const id of [T_ANNA, T_GUEST, T_HELPER]) {
+        expect([mode, keyHolder, id, JSON.stringify(viewFor(evening(2, { mode, keyHolder }), id)).match(/9876\d/g)]).toEqual([mode, keyHolder, id, null]);
+      }
+    }
+  });
+
   test('with the prices shown a revealed glass carries its own and its currency, and one that is hidden none', () => {
     for (const [mode, keyHolder] of MODES) {
       const t = evening(2, { mode, keyHolder, showPrices: true });
-      for (const id of [T_HOST, T_ANNA, T_GUEST]) {
+      for (const id of AT_THE_TABLE) {
         const { glasses } = viewFor(t, id);
         expect(glasses.map((g) => g.answer)).toEqual([{ price: 98761, currency: 'SEK' }, { price: 98762, currency: 'SEK' }, undefined, undefined]);
         // Read as text, whatever field one might hide in.
