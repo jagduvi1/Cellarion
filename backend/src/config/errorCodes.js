@@ -77,8 +77,7 @@ const ERROR_CODES = {
   photo_not_ready: 'This photo is not ready yet — try again once it has been processed.',
   photo_changed: 'The photo changed meanwhile — reload it and try again.',
   // A photo's label close-up (PUT /api/images/:id/label, MCP set_photo_label)
-  label_crop_not_yours: 'Only the person who took this photo can change its label close-up. Report the photo if the close-up is wrong.',
-  label_crop_registry_photo: "This photo is the wine's picture in the shared registry, so its label close-up shows for everyone. Report it instead and a curator will fix it.",
+  label_crop_daily_limit: 'You have changed {{max}} label close-ups in the last 24 hours, which is the most one member can change in a day. Try again tomorrow.',
   label_crop_body_invalid: 'Send box ({ x, y, w, h }, or null for the whole photo) or auto: true — exactly one.',
   label_crop_box_invalid: 'box must be { x, y, w, h }: fractions of the photo, each side at least 0.05.',
   label_crop_failed: 'The label close-up could not be cut from this photo. Try again, or report the photo.',

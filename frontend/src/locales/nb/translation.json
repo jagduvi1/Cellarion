@@ -179,8 +179,6 @@
       "image_not_found": "Bildet finnes ikke lenger.",
       "photo_not_ready": "Bildet blir fortsatt behandlet. Prøv igjen om et minutt.",
       "photo_changed": "Bildet er endret i mellomtiden. Last inn siden på nytt, og prøv igjen.",
-      "label_crop_not_yours": "Bare den som tok bildet, kan endre etikettutsnittet. Rapporter bildet hvis utsnittet er feil.",
-      "label_crop_registry_photo": "Dette er bildet alle ser av vinen, så etikettutsnittet kan ikke endres her. Rapporter bildet, så retter en kurator det.",
       "label_crop_failed": "Kunne ikke klippe ut etiketten fra bildet. Prøv igjen, eller rapporter bildet.",
       "cabinet_edit_bottles_without_place_one": "Endringen ville gitt én flaske uten plass, på hylle {{shelves}} (regnet ovenfra, slik vinskapet er nå). Flytt den først, og endre hyllene etterpå.",
       "cabinet_edit_bottles_without_place_other": "Endringen ville gitt {{count}} flasker uten plass, på hylle {{shelves}} (regnet ovenfra, slik vinskapet er nå). Flytt dem først, og endre hyllene etterpå.",

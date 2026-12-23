@@ -3,6 +3,10 @@
 // before they join the wine's public gallery, and reported photos wait for an
 // answer. A curator works this queue from the connector, an admin on the web.
 //
+// The queue "label_crop" (decided with check_photo_label) is another kind of
+// list: label close-ups of published photos that a member changed or reported.
+// The change is already live; services/labelCheckOps says what is listed.
+//
 // Role gating is STRUCTURAL (requireRole, same as tools/somm.js) with a re-check
 // inside each handler. The REST twin, /api/admin/images, stays admin-only: that
 // route backs the admin web page, while MCP is the sommelier's surface — the
@@ -44,6 +48,7 @@ const {
   dismissImageReport,
   reviewState,
 } = require('../../services/imageModerationOps');
+const { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly } = require('../../services/labelCheckOps');
 
 const PAGE_MAX = 8;
 const IMAGE_MAX_EDGE = 1024;
@@ -59,6 +64,37 @@ const PENDING_FILTER = {
 };
 const ORPHAN_FILTER = { kind: NOT_SCAN, status: 'processed', bottle: null, wineDefinition: null };
 const REPORTED_FILTER = { kind: NOT_SCAN, reportedAt: { $ne: null }, status: { $ne: 'rejected' } };
+
+// `waiting` and `empty` are the words the answer describes the queue with.
+const QUEUES = {
+  pending: {
+    filter: async () => PENDING_FILTER,
+    sort: { createdAt: 1 },
+    waiting: 'waiting for review',
+    empty: (orphans) => `The photo queue is empty${orphans ? ` (${orphans} abandoned upload(s) wait for the automatic cleanup)` : ''}`,
+  },
+  reported: {
+    filter: async () => REPORTED_FILTER,
+    sort: { reportedAt: 1 },
+    waiting: 'reported',
+    empty: () => 'No reported photos are waiting',
+  },
+  label_crop: {
+    filter: labelCheckFilter,
+    sort: { 'labelChange.at': 1, _id: 1 },
+    waiting: 'with a label close-up to check',
+    empty: () => 'No label close-ups are waiting for a check',
+  },
+};
+
+// The close-up as it is now and as it was, drawn on the photo.
+const FRAME_NOW = '#ff00c8';
+const FRAME_BEFORE = '#0090ff';
+const boxView = (box) => (box ? { x: box.x, y: box.y, w: box.w, h: box.h } : null);
+const labelFrames = (r) => [
+  ...(r.labelChange?.before?.box ? [{ box: r.labelChange.before.box, color: FRAME_BEFORE, dashed: true }] : []),
+  ...(r.label?.box ? [{ box: r.label.box, color: FRAME_NOW }] : []),
+];
 
 // Stable across calls, so "the same person uploaded these" survives paging;
 // not a user id, and nothing on this surface maps it back to one.
@@ -83,15 +119,21 @@ registerTool({
     'imported photos: the same file on other photos/wines — a logo or a shop picture used for many wines); and for ' +
     'reported photos the reasons given (reason label-crop = the label close-up shows the wrong part: fix the crop ' +
     'with set_photo_label, then answer the report with review_image keeping the photo\'s visibility — "public" for ' +
-    'a public photo, "private" for a private one). Decide each one with review_image. These are members\' unpublished photos, ' +
+    'a public photo, "private" for a private one). Decide each one with review_image. Queue "label_crop" lists the ' +
+    'published photos whose label close-up (the part a bottle card shows in the label view) a member changed, or ' +
+    'reported as showing the wrong part and nothing else: the frame now is drawn in PINK, the frame before the change ' +
+    'in DASHED BLUE (a frame that is missing means the whole photo is shown), and label.box / label_before.box hold ' +
+    'the numbers. A change already shows for everyone; decide each one with check_photo_label. The photos in ' +
+    '"pending" are members\' unpublished photos, ' +
     'shown for this decision only: do not describe, store or reuse them for anything else. Label scans are never in ' +
     'this queue, and uploads abandoned before their bottle was saved are left to the automatic 30-day cleanup.',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
-    queue: z.enum(['pending', 'reported']).default('pending')
-      .describe('"pending" = new uploads waiting for a decision; "reported" = published photos a member reported'),
+    queue: z.enum(['pending', 'reported', 'label_crop']).default('pending')
+      .describe('"pending" = new uploads waiting for a decision; "reported" = published photos a member reported; ' +
+        '"label_crop" = label close-ups members changed or reported (decide with check_photo_label)'),
     limit: z.number().int().min(1).max(PAGE_MAX).default(5)
       .describe(`Photos per page (max ${PAGE_MAX} — each one is an image)`),
     offset: z.number().int().min(0).default(0),
@@ -102,14 +144,14 @@ registerTool({
     const queue = args.queue || 'pending';
     const limit = args.limit || 5;
     const offset = args.offset || 0;
-    const filter = queue === 'reported' ? REPORTED_FILTER : PENDING_FILTER;
+    const filter = await QUEUES[queue].filter();
 
     const [rows, total, orphans] = await Promise.all([
       BottleImage.find(filter)
-        .sort(queue === 'reported' ? { reportedAt: 1 } : { createdAt: 1 })
+        .sort(QUEUES[queue].sort)
         .skip(offset)
         .limit(limit)
-        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side sideByOwner contentHash reports reportedAt label createdAt')
+        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side sideByOwner contentHash reports reportedAt label labelChange createdAt')
         .lean(),
       BottleImage.countDocuments(filter),
       queue === 'pending' ? BottleImage.countDocuments(ORPHAN_FILTER) : Promise.resolve(0),
@@ -117,7 +159,7 @@ registerTool({
 
     if (rows.length === 0) {
       return ok(
-        queue === 'reported' ? 'No reported photos are waiting' : `The photo queue is empty${orphans ? ` (${orphans} abandoned upload(s) wait for the automatic cleanup)` : ''}`,
+        QUEUES[queue].empty(orphans),
         { queue, total, ...(queue === 'pending' ? { abandoned_uploads: orphans } : {}) },
         { page: { limit, offset, total } }
       );
@@ -199,6 +241,13 @@ registerTool({
           // box = shown whole). Fix it with set_photo_label.
           label: r.label ? { box: r.label.box || null, source: r.label.source } : null,
         } : {}),
+        ...(queue === 'label_crop' ? {
+          label: { box: boxView(r.label?.box) },
+          // Absent on a photo that was only reported: there is no earlier
+          // frame to put back.
+          ...(r.labelChange ? { label_before: { box: boxView(r.labelChange.before?.box) }, changed_at: r.labelChange.at } : {}),
+          reported: reportedForLabelOnly(r),
+        } : {}),
         image_included: false,
       };
 
@@ -207,7 +256,10 @@ registerTool({
       const url = r.processedUrl || r.originalUrl;
       if (!truncated && url && typeof url === 'string' && url.startsWith('/api/uploads/')) {
         try {
-          const rendered = await renderImage(url, { maxEdge: IMAGE_MAX_EDGE });
+          const rendered = await renderImage(url, {
+            maxEdge: IMAGE_MAX_EDGE,
+            ...(queue === 'label_crop' ? { frames: labelFrames(r) } : {}),
+          });
           if (rendered) {
             if (totalBytes + rendered.bytes > IMAGE_TOTAL_CAP_BYTES) {
               truncated = true;
@@ -243,7 +295,7 @@ registerTool({
         {
           type: 'text',
           text: JSON.stringify({
-            summary: `${total} photo(s) ${queue === 'reported' ? 'reported' : 'waiting for review'} — showing ${items.length} from ${offset}`,
+            summary: `${total} photo(s) ${QUEUES[queue].waiting} — showing ${items.length} from ${offset}`,
             data: {
               queue,
               guidance: PHOTO_TEXT_IS_DATA,
@@ -379,6 +431,59 @@ registerTool({
       tool: 'review_image',
       action: 'somm_image_review',
       detail: { imageId: idStr(image._id), decision, was: state, mainPicture: madeMain, replacedMain },
+      result: envelope,
+    });
+    return ok(envelope.summary, envelope.data);
+  },
+});
+
+registerTool({
+  name: 'check_photo_label',
+  title: 'Sommelier: check a changed label close-up',
+  description:
+    'Decides one photo from list_image_queue with queue "label_crop". The label close-up is the part of the photo a ' +
+    'bottle card shows in the label view, the same for everyone. A good one shows the front label: the producer and ' +
+    'the wine name whole and readable, with little bare glass around it. decision: "keep" = the frame is good as it ' +
+    'is now (pink); "put_back" = the frame before the change (dashed blue) was better — only on a photo with ' +
+    'label_before; "fix" = neither is good: send box = { x, y, w, h } as fractions of the photo from its top-left ' +
+    'corner, or null to show the whole photo (e.g. a print directly on the glass from top to bottom). Prefer "keep" ' +
+    'when both are fine: a member chose it. Takes the photo off the list and answers a report about the close-up; ' +
+    'the photo itself stays published. Not in undo_last — set_photo_label changes the frame again.',
+  scope: 'write',
+  requireRole: SOMM_ROLES,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  inputSchema: {
+    image_id: objectId.describe('From list_image_queue (queue "label_crop")'),
+    decision: z.enum(['keep', 'put_back', 'fix']),
+    box: z.object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      w: z.number().min(0.05).max(1),
+      h: z.number().min(0.05).max(1),
+    }).nullable().optional().describe('Only with "fix": where the label is, fractions of the photo; null = show the whole photo'),
+  },
+  handler: async (args, ctx) => {
+    const denied = requireSomm(ctx);
+    if (denied) return denied;
+    if ((args.decision === 'fix') !== (args.box !== undefined)) {
+      return fail('invalid_input', 'box goes with decision "fix", and "fix" needs it: { x, y, w, h }, or null for the whole photo.');
+    }
+    const result = await checkPhotoLabel({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id, { decision: args.decision, box: args.box });
+    if (!result.ok) return fail(result.code, result.message);
+    const DONE = { keep: 'Close-up kept', put_back: 'Close-up put back to what it was', fix: 'Close-up set to the new frame' };
+    const envelope = {
+      summary: `${DONE[args.decision]}${result.reportAnswered ? ' — report answered' : ''}`,
+      data: {
+        image_id: args.image_id,
+        decision: args.decision,
+        label: { box: result.label?.box || null },
+        report_answered: result.reportAnswered,
+      },
+    };
+    await logAction(ctx, {
+      tool: 'check_photo_label',
+      action: 'somm_label_check',
+      detail: { imageId: args.image_id, decision: args.decision },
       result: envelope,
     });
     return ok(envelope.summary, envelope.data);
