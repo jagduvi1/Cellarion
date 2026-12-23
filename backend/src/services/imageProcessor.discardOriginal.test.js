@@ -213,6 +213,51 @@ describe('processImage', () => {
   });
 });
 
+describe('a photo its uploader deletes while rembg runs', () => {
+  const PROC_FILE = expect.stringMatching(/processed[\\/]abc\.webp$/);
+
+  test('gone when the result is ready: the file just written is deleted and no row is saved', async () => {
+    const doc = makeDoc();
+    rembg();
+    BottleImage.findById.mockReset();
+    BottleImage.findById
+      .mockResolvedValueOnce(doc)
+      .mockImplementation(() => ({ select: jest.fn().mockResolvedValue(null) }));
+    await processImage('img1');
+    expect(fs.promises.unlink).toHaveBeenCalledWith(PROC_FILE);
+    expect(doc.save).toHaveBeenCalledTimes(1); // only 'processing', before rembg
+    expect(warmThumbFor).not.toHaveBeenCalled();
+    expect(approvePhotoIfTrusted).not.toHaveBeenCalled();
+  });
+
+  test('gone between that check and the save: the failed save deletes the file too', async () => {
+    const doc = makeDoc();
+    doc.save.mockResolvedValueOnce(undefined).mockRejectedValue(new Error('No document found for query'));
+    rembg();
+    const answers = [{ assignedToWine: false }, null];
+    BottleImage.findById.mockReset();
+    BottleImage.findById
+      .mockResolvedValueOnce(doc)
+      .mockImplementation(() => ({ select: jest.fn().mockResolvedValue(answers.shift()) }));
+    await expect(processImage('img1')).resolves.toBeUndefined();
+    expect(fs.promises.unlink).toHaveBeenCalledWith(PROC_FILE);
+    expect(doc.save).toHaveBeenCalledTimes(2); // not put back to 'uploaded'
+  });
+
+  test('a check that fails is not taken for a deletion: the row is put back for a retry', async () => {
+    const doc = makeDoc();
+    rembg({ ok: false, status: 500 });
+    BottleImage.findById.mockReset();
+    BottleImage.findById
+      .mockResolvedValueOnce(doc)
+      .mockImplementation(() => ({ select: jest.fn().mockRejectedValue(new Error('database away')) }));
+    await processImage('img1');
+    expect(doc.status).toBe('uploaded');
+    expect(doc.save).toHaveBeenCalledTimes(2);
+    expect(fs.promises.unlink).not.toHaveBeenCalled();
+  });
+});
+
 describe('discardOriginal', () => {
   test("keeps a file another record still references, but drops this record's pointer", async () => {
     BottleImage.countDocuments.mockResolvedValue(1);

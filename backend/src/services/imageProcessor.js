@@ -191,6 +191,11 @@ async function runProcessImage(imageId) {
   image.status = 'processing';
   await image.save();
 
+  // The uploader can delete the photo while this runs. No row then knows the
+  // file written here and no sweep covers its folder, so it goes at once.
+  let writtenUrl = null;
+  const dropWrittenFile = () => unlinkIfUnreferenced(imageId, writtenUrl);
+
   try {
     // Read original file from disk
     const originalPath = safeUploadPath(image.originalUrl.replace('/api/uploads/', ''));
@@ -223,12 +228,13 @@ async function runProcessImage(imageId) {
     const basename = path.basename(image.originalUrl, path.extname(image.originalUrl));
     const processedFilename = `${basename}.${KEPT_EXTENSION}`;
     const processedPath = path.join(PROCESSED_DIR, processedFilename);
+    writtenUrl = `/api/uploads/processed/${processedFilename}`;
 
     // Into a publicly served, immutably cached folder: never half-written.
     await writeFileAtomic(processedPath, keptBuffer);
     // A re-run (retry / admin reprocess) rewrites the same filename: drop the
     // thumbnail rendered from the previous bytes so the next request re-renders.
-    await unlinkThumbFor(`/api/uploads/processed/${processedFilename}`);
+    await unlinkThumbFor(writtenUrl);
 
     // Official wine images (assignedToWine) may have been APPROVED before (or
     // while) this job ran — admin-direct uploads are, and a web approval of an
@@ -239,17 +245,21 @@ async function runProcessImage(imageId) {
     // the clean processed version, so an early approval never leaves the wine
     // pointing at the original.
     const official = await BottleImage.findById(imageId).select('assignedToWine wineDefinition status');
+    if (!official) {
+      await dropWrittenFile();
+      return;
+    }
 
     // Update document. The processed (cropped) image is the version we keep
     // and export, so the dedup hash is computed from it (overriding the
     // original-bytes hash stamped at upload) — keeping it consistent with what a
     // cellar export carries and re-imports.
-    image.processedUrl = `/api/uploads/processed/${processedFilename}`;
-    image.status = official?.status === 'approved' ? 'approved' : settledStatus;
+    image.processedUrl = writtenUrl;
+    image.status = official.status === 'approved' ? 'approved' : settledStatus;
     image.contentHash = hashImageBytes(keptBuffer);
     await image.save();
 
-    if (official?.assignedToWine && official.wineDefinition) {
+    if (official.assignedToWine && official.wineDefinition) {
       if (official.status !== 'approved') {
         await BottleImage.updateOne({ _id: imageId }, { status: 'approved' });
       }
@@ -276,6 +286,14 @@ async function runProcessImage(imageId) {
 
     console.log(`Image ${imageId} processed successfully`);
   } catch (error) {
+    // Deleted while this ran: its original was gone, or the save found no row.
+    // Not a failure, and there is nothing to put back. (undefined = the check
+    // itself failed: treat the row as still there.)
+    const current = await BottleImage.findById(imageId).select('assignedToWine status').catch(() => undefined);
+    if (current === null) {
+      await dropWrittenFile();
+      return;
+    }
     console.error(`Image processing failed for ${imageId}:`, error.message);
     // Revert to the prior status so it can be retried (POST /api/images/:id/
     // retry accepts 'uploaded', and 'approved' with no processed file) — and
@@ -284,7 +302,6 @@ async function runProcessImage(imageId) {
     // job's doc snapshot can predate it (attachOfficialWineImage makes the row
     // official right after starting this job). The original stays on disk:
     // it is the retry's source.
-    const current = await BottleImage.findById(imageId).select('assignedToWine status').catch(() => null);
     const keepApproved = image.assignedToWine || current?.assignedToWine || current?.status === 'approved';
     image.status = keepApproved ? 'approved' : priorStatus;
     await image.save();
