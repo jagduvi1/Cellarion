@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp } from 'lucide-react';
@@ -31,27 +31,31 @@ export default function RankingPanel({ tasting, entries, flight }) {
   // along, and the focus follows them, so a wine is moved several places
   // without looking for it again. A button below the list goes once it is
   // pressed: the focus stays in the panel, on its first button.
+  //
+  // The wish is state, set together with the change it follows, so the render
+  // that shows the change meets it. A ref would not do: React may still have to
+  // run the effect of the render before when a button is pressed, and that one
+  // would use the wish up on a button that is about to go.
   const panel = useRef(null);
-  const focusOn = useRef(null);
-  useEffect(() => {
-    if (!focusOn.current || !panel.current) return;
-    const { letter, way } = focusOn.current;
-    focusOn.current = null;
+  const [focusOn, setFocusOn] = useState(null);
+  useLayoutEffect(() => {
+    if (!focusOn || !panel.current) return;
+    const { letter, way } = focusOn;
     const buttons = [...panel.current.querySelectorAll('button')].filter((b) => !b.disabled && (!letter || b.dataset.letter === letter));
     const next = (letter && buttons.find((b) => b.dataset.way === way)) || buttons[0];
     if (next) next.focus();
-  });
+  }, [focusOn]);
   // Where the wine moved last stands now, said for whoever does not see the row
   // move: its button keeps its name, so the focus alone does not tell.
   const [moved, setMoved] = useState(null);
   const place = order.indexOf(moved) + 1;
   const move = (i, by) => {
-    focusOn.current = { letter: rows[i], way: by < 0 ? 'up' : 'down' };
+    setFocusOn({ letter: rows[i], way: by < 0 ? 'up' : 'down' });
     setMoved(rows[i]);
     entries.rank(flight, afterMove({ order, rest }, i, by));
   };
   const rankAll = (next) => {
-    focusOn.current = {};
+    setFocusOn({});
     setMoved(null);
     entries.rank(flight, next);
   };

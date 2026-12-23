@@ -202,6 +202,24 @@ describe('at the table', () => {
     expect(document.activeElement).toBe(button('Clear'));
   });
 
+  test('a button pressed in the very moment it is drawn hands the focus on as well', async () => {
+    view = rankedView({ glasses: [hiddenGlass('A')], counts: { wines: 1, flights: 1, tasters: 3, revealed: 0 } });
+    // As soon as the row is on the page, before React has run the effects of the render that drew it.
+    const pressed = new Promise((resolve) => {
+      const drawn = new MutationObserver(() => {
+        const asIs = screen.queryByRole('button', { name: 'Rank them in this order' });
+        if (!asIs) return;
+        drawn.disconnect();
+        asIs.click();
+        resolve();
+      });
+      drawn.observe(document.body, { childList: true, subtree: true });
+    });
+    renderRoom();
+    await pressed;
+    expect(await screen.findByRole('button', { name: 'Clear' })).toBe(document.activeElement);
+  });
+
   test('a note saved for a wine leaves its place on screen', async () => {
     view = rankedView({ glasses: [hiddenGlass('A', 1, 2), hiddenGlass('B', 1, 1)] });
     session.saveEntry = vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, scale: '100', guess: null, rank: 2, ...fields }, version: 5 }));
