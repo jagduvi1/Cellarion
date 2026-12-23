@@ -1,5 +1,7 @@
 import ImageUpload from '../ImageUpload';
 import ImageGallery from '../ImageGallery';
+import Icon from '../Icon';
+import { Camera } from 'lucide-react';
 
 /**
  * The photo part of the bottle details: add a photo of this bottle, and the
@@ -14,10 +16,7 @@ export default function BottlePhotoSection({
     <>
       <div className="photo-section">
         <div className="photo-section-header">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="photo-section-icon">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
+          <Icon icon={Camera} size="lg" className="photo-section-icon" />
           <span className="photo-section-title">{t('addBottle.bottlePhotos')}</span>
         </div>
         {/* What the registry already holds for this wine. Shown BEFORE the

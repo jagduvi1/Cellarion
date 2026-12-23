@@ -10,7 +10,7 @@ import { CONSUMED_LABEL_KEYS } from '../components/BottleJourney';
 import { formatDate, formatDateTime } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
 import Icon from '../components/Icon';
-import { ArchiveRestore, ArrowRightLeft, ClipboardList, Droplet, FileInput, Grid3x3, History, ImagePlus, Lightbulb, LogOut, NotebookPen, Plus, RefreshCw, RotateCcw, SquarePen, Thermometer, Trash2, Truck, Undo2, UserMinus, UserPen, UserPlus, Wine } from 'lucide-react';
+import { ArchiveRestore, ArrowRightLeft, ChevronLeft, ClipboardList, Droplet, FileInput, Grid3x3, History, ImagePlus, Lightbulb, LogOut, NotebookPen, Plus, RefreshCw, RotateCcw, SquarePen, Thermometer, Trash2, Truck, Undo2, UserMinus, UserPen, UserPlus, Wine } from 'lucide-react';
 
 function formatTimestamp(ts) {
   return formatDateTime(ts, {
@@ -262,7 +262,7 @@ function CellarAudit() {
     <div className="cellar-audit-page">
       <div className="audit-header">
         <Link to={`/cellars/${id}`} className="back-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <Icon icon={ChevronLeft} />
           {backLabel(t('cellarAudit.backToCellar'))}
         </Link>
         <h1 style={h1Style}>{cellarName ? `${cellarName} — ${t('cellarAudit.auditLogTitle')}` : t('cellarAudit.auditLogTitle')}</h1>

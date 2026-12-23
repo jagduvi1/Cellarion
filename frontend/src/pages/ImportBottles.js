@@ -34,6 +34,8 @@ import {
   undoSelections
 } from '../utils/importReview';
 import { getTotalSlots } from '../utils/rackLayouts';
+import Icon from '../components/Icon';
+import { ChevronLeft, TriangleAlert } from 'lucide-react';
 import { TYPE_DIMENSIONS } from '../components/racks/RackTypeSelector';
 import AnchorPicker from './import/AnchorPicker';
 import CurrencyPicker from './import/CurrencyPicker';
@@ -2188,8 +2190,7 @@ function ImportBottles() {
                             ? r.priceWarnings.map(describePriceWarning).join('\n')
                             : undefined}
                         >
-                          {r.priceWarnings?.length ? '⚠️ ' : ''}
-                          {r.item.price} {r.item.currency}
+                          {r.priceWarnings?.length > 0 && <Icon icon={TriangleAlert} size="sm" label={t('importBottles.review.priceWarnings')} />} {r.item.price} {r.item.currency}
                         </span>
                       )}
                       {r.item.rating && <span className="detail-tag">{t('importBottles.review.ratingTag', { rating: r.item.rating })}</span>}
@@ -2626,8 +2627,7 @@ function ImportBottles() {
     <div className="import-page">
       <div className="import-header">
         <Link to={`/cellars/${cellarId}`} className="back-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          {backLabel(t('importBottles.backToCellar'))}
+          <Icon icon={ChevronLeft} />{backLabel(t('importBottles.backToCellar'))}
         </Link>
         <h1>{t('importBottles.title')}</h1>
       </div>

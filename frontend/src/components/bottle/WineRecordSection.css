@@ -43,10 +43,6 @@
   opacity: 1;
 }
 
-.wr-icon {
-  flex: none;
-}
-
 .wr-intro {
   margin: 0.15rem 0 0.4rem;
   font: var(--text-meta);

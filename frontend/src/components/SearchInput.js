@@ -1,5 +1,7 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import Icon from './Icon';
+import { X } from 'lucide-react';
 import './SearchInput.css';
 
 /**
@@ -38,9 +40,7 @@ export default function SearchInput({ value, onChange, placeholder, ariaLabel, c
           aria-label={t('common.clearSearch')}
           title={t('common.clearSearch')}
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          <Icon icon={X} />
         </button>
       )}
     </div>

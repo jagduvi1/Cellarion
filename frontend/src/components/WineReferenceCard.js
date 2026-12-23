@@ -7,6 +7,8 @@ import WineImage from './WineImage';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
+import Icon from './Icon';
+import { ChevronRight } from 'lucide-react';
 import './WineReferenceCard.css';
 
 /**
@@ -61,9 +63,7 @@ export default function WineReferenceCard({ wine }) {
           {typeLabel && <span className="wine-ref-card__type">{typeLabel}</span>}
           {wine.country?.name && <span className="wine-ref-card__country">{taxonomyName(wine.country, taxonomyNames)}</span>}
         </div>
-        <svg className="wine-ref-card__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
+        <Icon icon={ChevronRight} size="sm" className="wine-ref-card__chevron" />
       </button>
 
       {showModal && (

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import Icon from './Icon';
+import { MessageSquare } from 'lucide-react';
 import './JumpToReplyButton.css';
 
 // Floating "Reply" button anchored to the bottom-right of the viewport.
@@ -60,9 +62,7 @@ export default function JumpToReplyButton({ composerRef, enabled = true }) {
       aria-label={t('discussions.jumpToReply')}
       title={t('discussions.jumpToReply')}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-      </svg>
+      <Icon icon={MessageSquare} size={20} />
       <span className="jump-to-reply-btn__label">{t('discussions.replyShort')}</span>
     </button>
   );
