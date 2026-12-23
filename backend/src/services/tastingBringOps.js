@@ -133,7 +133,7 @@ async function takeWineBack({ req, via }, who, id, wineId) {
  * guesses until the tasting is closed.
  * REST PATCH /api/tastings/:id/my-wines/:wineId, PATCH
  * /api/tasting-guest/:id/my-wines/:wineId and MCP bring_wine.
- * → { tasting } | { error }
+ * → { tasting, saved, cleared } | { error }, the two as storeWineAnswer has them
  */
 async function setMyWineAnswer({ req, via }, who, id, wineId, rawAnswer) {
   const loaded = await loadFor(who, id);
@@ -143,8 +143,9 @@ async function setMyWineAnswer({ req, via }, who, id, wineId, rawAnswer) {
   if (!wine || !isBringerOf(tasting, wine, me)) return REFUSE.changed();
   const result = await storeWineAnswer(tasting, wine, rawAnswer);
   if (result.error) return result;
-  audit(req, me, 'tasting.wines.answer', result.tasting, auditDetail(via, { fields: result.fields, taster: String(me._id), guest: !me.user }));
-  return { tasting: result.tasting };
+  const { fields, ...stored } = result;
+  audit(req, me, 'tasting.wines.answer', stored.tasting, auditDetail(via, { fields, taster: String(me._id), guest: !me.user }));
+  return stored;
 }
 
 module.exports = { bringWines, takeWineBack, setMyWineAnswer };

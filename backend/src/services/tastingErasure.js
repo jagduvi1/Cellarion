@@ -15,7 +15,8 @@
  * other member is in it (its guests' entries with it). Where that member was
  * the helper, who holds the key of a double-blind tasting, it goes on as a
  * blind one, whose host holds it. The figures frozen on a
- * closed tasting are the group's, not a person's, and stay as they are.
+ * closed tasting are the group's, not a person's, and stay as they are; one
+ * whose close was cut short before that gets them first.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -26,6 +27,7 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
+const { freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
 
 const sameId = (a, b) => String(a) === String(b);
@@ -85,6 +87,14 @@ async function passOnOrDelete(tastingId, uid) {
 async function eraseMemberFromTastings(userId) {
   const uid = new mongoose.Types.ObjectId(String(userId));
   const counts = { handedOver: 0, deleted: 0, left: 0 };
+
+  // Counted while their entries, and what their bottles cost, are still there.
+  const theirs = { $or: [{ 'tasters.user': uid }, { 'wines.addedBy': uid }] };
+  const unfrozen = await Tasting.find({ status: 'closed', wines: { $elemMatch: { result: null } }, ...theirs }).select('_id').lean();
+  for (const { _id } of unfrozen) {
+    const tasting = await Tasting.findById(_id).lean();
+    if (tasting) await freezeResults(tasting);
+  }
 
   const hosted = await Tasting.find({ host: uid }).select('_id').lean();
   for (const { _id } of hosted) {

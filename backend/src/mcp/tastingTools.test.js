@@ -98,6 +98,7 @@ describe('where the tools are', () => {
     featureFlags.set({});
     const names = toolsForScopes(['read', 'write']).map((t) => t.name);
     for (const name of TOOLS) expect(names).not.toContain(name);
+    for (const name of TOOLS) expect(instructionsNow()).not.toContain(name);
     expect(instructionsNow()).not.toContain('list_tastings');
     expect(INSTRUCTIONS).toContain('list_tastings');
   });
@@ -106,6 +107,11 @@ describe('where the tools are', () => {
     expect(toolsForScopes(['read']).map((t) => t.name).filter((n) => TOOLS.includes(n)).sort()).toEqual([...READS].sort());
     expect(toolsForScopes(['read', 'write']).map((t) => t.name).filter((n) => TOOLS.includes(n)).sort()).toEqual([...TOOLS].sort());
     for (const name of TOOLS) expect(instructionsNow()).toContain(name);
+  });
+
+  test('the instructions name the tool that takes an idempotency_key, and it is the only one that does', () => {
+    expect(TOOLS.filter((name) => 'idempotency_key' in tool(name).inputSchema)).toEqual(['create_tasting']);
+    expect(instructionsNow()).toMatch(/create_tasting makes one \([^)]*it takes an idempotency_key, the only tasting tool that does/);
   });
 
   test('once the flag goes back to off no tasting tool runs, also on a session that was given them', async () => {
@@ -341,7 +347,7 @@ describe('what a refusal of the services is called here', () => {
 
 describe('errors that are a budget', () => {
   test('a day\'s invitations spent is told as a limit, with the steps that were applied before it', async () => {
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['name'] });
     people.memberIdsByUsername.mockResolvedValue({ ids: [TASTER_ANNA], unknown: [] });
     people.inviteMembers.mockResolvedValue({ error: { status: 429, message: 'You have sent 60 invitations in the last day. Try again tomorrow, or share the join link.' } });
     const res = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'Renamed', invite_usernames: ['anna'] }, CTX));
@@ -368,7 +374,7 @@ describe('create_tasting and update_tasting', () => {
   test('update applies several changes in one call, in its fixed order', async () => {
     const order = [];
     const done = (name, extra = {}) => async () => { order.push(name); return { tasting: { _id: T }, ...extra }; };
-    ops.updateTasting.mockImplementation(done('settings'));
+    ops.updateTasting.mockImplementation(done('settings', { changed: ['name'] }));
     ops.removeWine.mockImplementation(done('remove'));
     ops.addWines.mockImplementation(done('add', { added: 1, skipped: [] }));
     ops.arrangeWines.mockImplementation(done('order'));
@@ -394,7 +400,7 @@ describe('create_tasting and update_tasting', () => {
   });
 
   test('a step that fails says what was applied before it', async () => {
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['name'] });
     ops.startTasting.mockResolvedValue({ error: { status: 400, message: 'Choose a helper first' } });
     const res = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'Renamed', start: true, confirm: true }, CTX));
     expect(res.error.code).toBe('invalid_input');
@@ -493,7 +499,7 @@ describe('create_tasting and update_tasting', () => {
     const asked = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'x', join_link: 'reset' }, CTX));
     expect(asked.error.message).toMatch(/^join_link "reset" cannot be undone and needs confirm:true.*Nothing of this call was applied/);
     noServiceRan();
-    people.setJoinLink.mockResolvedValue({ tasting: { _id: T } });
+    people.setJoinLink.mockImplementation(async (...[, , { reset }]) => ({ tasting: { _id: T }, ...(reset ? { replaced: true } : {}) }));
     views.viewOf.mockResolvedValue(view());
     for (const args of [{ join_link: 'reset', confirm: true }, { join_link: 'open' }, { join_link: 'closed' }]) {
       expect(parse(await tool('update_tasting').handler({ tasting_id: T, ...args }, CTX)).data.applied).toEqual({ join_link: args.join_link });
@@ -510,7 +516,7 @@ describe('create_tasting and update_tasting', () => {
   });
 
   test('what can be changed back needs no confirm: settings, wines, the helper, the join link, invitations', async () => {
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['name'] });
     people.setHelper.mockResolvedValue({ tasting: { _id: T } });
     people.setJoinLink.mockResolvedValue({ tasting: { _id: T } });
     views.viewOf.mockResolvedValue(view());
@@ -578,14 +584,14 @@ describe('create_tasting and update_tasting', () => {
 
 describe('score_wine and reveal_tasting', () => {
   test('score_wine sends only what was given, as this member', async () => {
-    entries.saveEntry.mockResolvedValue({ entry: { letter: 'B', score: 91, scale: '100', note: '' }, version: 5 });
+    entries.saveEntry.mockResolvedValue({ entry: { letter: 'B', score: 91, scale: '100', note: '' }, version: 5, saved: ['score'], cleared: [] });
     const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'b', score: 91 }, CTX));
     expect(entries.saveEntry).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { userId: 'u1' }, T, 'b', { score: 91 });
     expect(res.data).toEqual({ tasting_id: T, letter: 'B', score: 91, scale: '100', note: null });
   });
 
   test('a scale sent alone is passed on as that, and the answer says what it did', async () => {
-    entries.saveEntry.mockResolvedValue({ entry: null, version: 5 });
+    entries.saveEntry.mockResolvedValue({ entry: null, version: 5, saved: ['scale'], cleared: [] });
     const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'b', scale: '20' }, CTX));
     expect(entries.saveEntry).toHaveBeenCalledWith(expect.objectContaining({ via: 'mcp' }), { userId: 'u1' }, T, 'b', { scale: '20' });
     expect(res.summary).toBe('Scoring on the 20-point scale from here on');
@@ -641,7 +647,7 @@ describe('a tasting whose wines are ranked', () => {
 
   test('the method is a setting of create_tasting and update_tasting, and only the two there are', async () => {
     ops.createTasting.mockResolvedValue({ tasting: { _id: T }, skipped: [] });
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['method'] });
     views.viewOf.mockResolvedValue(ranked());
     await tool('create_tasting').handler({ name: 'Ranked', method: 'rank' }, CTX);
     expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'Ranked', method: 'rank' });
@@ -698,7 +704,7 @@ describe('a tasting whose wines are ranked', () => {
   });
 
   test('a note saved with score_wine answers with the rank the wine has', async () => {
-    entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', rank: 1, note: 'tar', guess: null }, version: 5 });
+    entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', rank: 1, note: 'tar', guess: null }, version: 5, saved: ['note'], cleared: [] });
     const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'C', note: 'tar' }, CTX));
     expect(res.data).toEqual({ tasting_id: T, letter: 'C', rank: 1, note: 'tar' });
     expect(res.summary).toBe('Wine C: ranked 1, with a note');
@@ -757,7 +763,7 @@ describe('what an evening adds up to, and what its wines cost', () => {
 
   test('show_prices is a setting of both tools, a yes or a no', async () => {
     ops.createTasting.mockResolvedValue({ tasting: { _id: T }, skipped: [] });
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['showPrices'] });
     views.viewOf.mockResolvedValue(view({ showPrices: true }));
     await tool('create_tasting').handler({ name: 'x', show_prices: false }, CTX);
     expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'x', showPrices: false });
@@ -832,7 +838,7 @@ describe('the guessing game', () => {
     await tool('create_tasting').handler({ name: 'Guess night', guess_fields: [{ field: 'grape' }, { field: 'vintage', points: 5 }], currency: 'SEK' }, CTX);
     expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'Guess night', guessFields: [{ field: 'grape' }, { field: 'vintage', points: 5 }], currency: 'SEK' });
 
-    entries.saveEntry.mockResolvedValue({ entry: { letter: 'B', score: null, scale: '100', note: '', guess: { grapes: [{ id: 'g1', name: 'Nebbiolo' }], region: { id: 'r1', name: 'Piedmont' }, vintage: '2016', price: 400 } }, version: 5 });
+    entries.saveEntry.mockResolvedValue({ entry: { letter: 'B', score: null, scale: '100', note: '', guess: { grapes: [{ id: 'g1', name: 'Nebbiolo' }], region: { id: 'r1', name: 'Piedmont' }, vintage: '2016', price: 400 } }, version: 5, saved: ['guess'], cleared: [] });
     const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'B', guess: { grapes: ['Spanna'], region: 'Piedmont', country: null, vintage: 2016, price: 400, lineup_id: PICK } }, CTX));
     expect(entries.saveEntry).toHaveBeenCalledWith(expect.anything(), { userId: 'u1' }, T, 'B', {
       guess: { grapes: ['Spanna'], region: { name: 'Piedmont' }, country: null, vintage: 2016, price: 400, wine: PICK },
@@ -873,7 +879,7 @@ describe('the guessing game', () => {
   });
 
   test('the host corrects a wine\'s answer through update_tasting', async () => {
-    ops.setWineAnswer.mockResolvedValue({ tasting: { _id: T } });
+    ops.setWineAnswer.mockResolvedValue({ tasting: { _id: T }, saved: ['region', 'grapes'], cleared: ['price'] });
     views.viewOf.mockResolvedValue(guessing());
     const res = parse(await tool('update_tasting').handler({ tasting_id: T, answers: [{ wine_entry_id: W1, region: 'Tuscany', grapes: ['Sangiovese'], price: null }] }, CTX));
     expect(ops.setWineAnswer).toHaveBeenCalledWith(expect.anything(), T, W1, { grapes: ['Sangiovese'], price: null, region: { name: 'Tuscany' } });
@@ -953,7 +959,7 @@ describe('each taster brings a bottle', () => {
 
   test('is a setting, by its own name', async () => {
     ops.createTasting.mockResolvedValue({ tasting: { _id: T }, skipped: [] });
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['bring', 'keyHolder'] });
     views.viewOf.mockResolvedValue(bringView());
     const made = parse(await tool('create_tasting').handler({ name: 'Bring one', mode: 'blind', bring: true }, CTX));
     expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'Bring one', mode: 'blind', bring: true });
@@ -1013,7 +1019,7 @@ describe('each taster brings a bottle', () => {
     views.viewOf.mockResolvedValue(bringView());
     bringing.takeWineBack.mockImplementation(done('remove'));
     bringing.bringWines.mockImplementation(done('add', { added: 1, skipped: [{ index: 1, reason: 'not_found' }] }));
-    bringing.setMyWineAnswer.mockImplementation(done('answer'));
+    bringing.setMyWineAnswer.mockImplementation(done('answer', { saved: ['region', 'price'], cleared: [] }));
     const res = parse(await tool('bring_wine').handler({
       tasting_id: T, answers: [{ wine_entry_id: W1, region: 'Rioja', price: 30 }], add: [{ bottle_id: W1 }, { wine_id: PICK.slice(0, 24) }], remove_wine_entry_ids: [W1],
     }, CTX));
@@ -1034,7 +1040,7 @@ describe('each taster brings a bottle', () => {
     for (const fn of Object.values(bringing)) expect(fn).not.toHaveBeenCalled();
 
     bringing.bringWines.mockResolvedValue({ tasting: { _id: T }, added: 1, skipped: [] });
-    bringing.setMyWineAnswer.mockResolvedValue({ tasting: { _id: T } });
+    bringing.setMyWineAnswer.mockResolvedValue({ tasting: { _id: T }, saved: ['vintage'], cleared: [] });
     views.viewOf.mockResolvedValue(atTable());
     const added = parse(await tool('bring_wine').handler({ tasting_id: T, add: [RIOJA], confirm: true }, CTX));
     expect(added.summary).toMatch(/: B$/);
@@ -1074,7 +1080,7 @@ describe('each taster brings a bottle', () => {
     expect(ops.addWines.mock.calls[0][3]).toEqual({ shown: { status: 'running', mode: 'blind' } });
     // Read as planned, and in the mode this very call sets: a start that gets in between is not theirs to be surprised by.
     views.getView.mockResolvedValue({ view: hostView() });
-    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['mode'] });
     await tool('update_tasting').handler({ tasting_id: T, mode: 'semi_blind', add_wines: [RIOJA] }, CTX);
     expect(ops.addWines.mock.calls[1][3]).toEqual({ shown: { status: 'planned', mode: 'semi_blind' } });
     // Before the start, and where the host holds the key, it can be taken out again.

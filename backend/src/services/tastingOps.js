@@ -10,7 +10,10 @@
  *
  * Every function takes { req, via } first (req.user is the member acting,
  * `via` names the surface in the audit row) and returns { tasting } — the
- * stored document, lean — or { error: { status, message, code, body } }.
+ * stored document, lean — or { error: { status, message, code, body } }. Where
+ * what was asked for was so already the result says it with `already: true`,
+ * here and in the other tasting services: the trail of an assistant's actions
+ * holds only what changed (mcp/tastingTrail).
  */
 const crypto = require('crypto');
 const mongoose = require('mongoose');
@@ -35,7 +38,9 @@ const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
-const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
+const {
+  REFUSE, invalid, loadForHost, rowById, sameValue, changesIn, auditDetail, wineByLetter, mintPickKey,
+} = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
 const sameId = (a, b) => String(a) === String(b);
@@ -433,6 +438,8 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * A tasting that shows its prices and has no currency gets the host's own
  * (fitCurrency). The first currency a tasting gets is also that of the prices
  * said before it had one. REST PATCH /api/tastings/:id and MCP update_tasting.
+ * → { tasting, changed } | { error }: `changed` names the settings that differ
+ * from before, the ones that came along with those sent among them.
  */
 async function updateTasting({ req, via }, id, body = {}) {
   const loaded = await loadForHost(req.user.id, id);
@@ -519,7 +526,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
-  return { tasting: updated };
+  return { tasting: updated, changed: Object.keys(settings).filter((key) => !sameValue(tasting[key], updated[key])) };
 }
 
 /**
@@ -589,11 +596,11 @@ async function putInFlight(tasting, me, rows, clauses = []) {
  * tasting each also gets the next letter, for the bottle that turns up late.
  * Where each taster brings a bottle these are the host's own.
  *
- * `shown` is what the host's screen said of the tasting (readShown). One sent
- * from a device that has not heard of the start is refused where it could not
- * be made undone: a wine that got its letter stays where the host does not hold
- * the key, and in a semi-blind tasting everyone has read by then which wine is
- * in the new glass.
+ * `shown` is what the host's screen said of the tasting (readShown). A wine sent
+ * from a device that has not heard of the start, or of another mode, is refused
+ * where it could not be made undone: one that got its letter stays where the
+ * host does not hold the key, and in a semi-blind tasting everyone has read by
+ * then which wine is in the new glass.
  * REST POST /api/tastings/:id/wines and MCP update_tasting.
  * → { tasting, added, skipped } | { error }
  */
@@ -658,6 +665,7 @@ function removalRefusal(tasting, wine) {
  * start, too. The guesses that said a glass was the wine taken out go with the
  * same wine where it stays in another glass (tastingLineup.takenOutOfRow).
  * REST DELETE /api/tastings/:id/wines/:wineId and MCP update_tasting.
+ * → { tasting } | { error }, with `complete: true` where that revealed it
  */
 async function removeWine({ req, via }, id, wineId) {
   const loaded = await loadForHost(req.user.id, id);
@@ -700,7 +708,7 @@ async function removeWine({ req, via }, id, wineId) {
   const done = tasting.status === 'running' ? await revealWhenNothingIsHidden(tasting._id, new Date()) : null;
   if (done) updated = done;
   audit(req, 'tasting.wines.remove', updated, auditDetail(via, done ? { complete: true } : {}));
-  return { tasting: updated };
+  return { tasting: updated, ...(done ? { complete: true } : {}) };
 }
 
 /**
@@ -714,6 +722,7 @@ async function removeWine({ req, via }, id, wineId) {
  * is closed. A wine somebody else brought is theirs to answer for, not the
  * host's (services/tastingBringOps.setMyWineAnswer).
  * REST PATCH /api/tastings/:id/wines/:wineId and MCP update_tasting.
+ * → { tasting, saved, cleared } | { error }, the two as storeWineAnswer has them
  */
 async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   const loaded = await loadForHost(req.user.id, id);
@@ -724,14 +733,20 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   if (!isHostsOwn(tasting, wine, me)) return invalid('Somebody else brought that wine: only they can say what it is.');
   const result = await storeWineAnswer(tasting, wine, rawAnswer);
   if (result.error) return result;
-  audit(req, 'tasting.wines.answer', result.tasting, auditDetail(via, { fields: result.fields }));
-  return { tasting: result.tasting };
+  const { fields, ...stored } = result;
+  audit(req, 'tasting.wines.answer', stored.tasting, auditDetail(via, { fields }));
+  return stored;
 }
+
+// The same number in another currency is another price.
+const withPriced = (answer = {}) => ({ ...answer, price: typeof answer.price === 'number' ? { price: answer.price, currency: answer.currency || null } : null });
 
 /**
  * The one write behind setWineAnswer and setMyWineAnswer: the caller has
  * established that this wine is the asker's to answer for, and writes the
- * audit row. → { tasting, fields } | { error }
+ * audit row. → { tasting, fields, saved, cleared } | { error }: the fields that
+ * were sent, and which of them hold something new or nothing any more
+ * (tastingShared.changesIn)
  */
 async function storeWineAnswer(tasting, wine, rawAnswer) {
   if (tasting.status === 'closed') return REFUSE.closed();
@@ -766,7 +781,8 @@ async function storeWineAnswer(tasting, wine, rawAnswer) {
     const now = again && rowById(again.wines, String(wine._id));
     return now && now.revealedAt && !onlyAPriceNobodyGuesses ? REFUSE.wineRevealed() : REFUSE.changed();
   }
-  return { tasting: updated, fields };
+  const stands = rowById(updated.wines, String(wine._id));
+  return { tasting: updated, fields, ...changesIn(fields, withPriced(wine.answer), withPriced(stands.answer)) };
 }
 
 /**
@@ -774,6 +790,7 @@ async function storeWineAnswer(tasting, wine, rawAnswer) {
  * start: `order` names every wine once, as [{ id, flight? }], in the order
  * the host pours (or numbers the bags). REST PUT /api/tastings/:id/wines
  * and MCP update_tasting.
+ * → { tasting } | { error }, with `already: true` where that was the order
  */
 async function arrangeWines({ req, via }, id, order) {
   const loaded = await loadForHost(req.user.id, id);
@@ -805,7 +822,8 @@ async function arrangeWines({ req, via }, id, order) {
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.arrange', updated, auditDetail(via));
-  return { tasting: updated };
+  const already = wines.every((wine, i) => sameId(wine._id, tasting.wines[i]._id) && wine.flight === tasting.wines[i].flight);
+  return { tasting: updated, ...(already ? { already: true } : {}) };
 }
 
 /**
@@ -921,8 +939,9 @@ function resultWrites(tasting) {
 
 /**
  * Freeze the group's figures on a closed tasting whose wines do not all
- * carry them yet. closeTasting calls it; so does the retention job before it
- * deletes guests, for a tasting whose close was cut short.
+ * carry them yet. closeTasting calls it; for a tasting whose close was cut
+ * short so does whatever takes a taster out of it, while their entries are
+ * still there to count: the retention job, tastingPeopleOps and tastingErasure.
  */
 async function freezeResults(tasting) {
   if (tasting.status !== 'closed' || !tasting.wines.length || tasting.wines.every((w) => w.result)) return tasting;

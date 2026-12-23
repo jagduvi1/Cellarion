@@ -171,7 +171,8 @@ function rankingUpdate(tasting, me, { wines, hidden }) {
  * the host saves that taster's ranking instead of their own.
  * REST PUT /api/tastings/:id/ranking[?for=], PUT /api/tasting-guest/:id/ranking
  * (one's own only) and MCP rank_wines.
- * → { ranking: { flight, order: [letters] }, version } | { error }
+ * → { ranking: { flight, order: [letters] }, version } | { error }, with
+ * `already: true` where that was their ranking before
  */
 async function saveRanking({ req, via }, who, id, { flight, order } = {}, { forTaster } = {}) {
   const loaded = await loadFor(who, id);
@@ -191,7 +192,7 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}, { forT
 
   const entryOf = (wine) => (tasting.entries || []).find((e) => sameId(e.taster, me._id) && sameId(e.wine, wine._id)) || null;
   const rankOf = (wine) => (wines.length ? wines.indexOf(wine) + 1 : null);
-  if (hidden.every((wine) => (entryOf(wine)?.rank ?? null) === rankOf(wine))) return { ranking: saved, version: tasting.version };
+  if (hidden.every((wine) => (entryOf(wine)?.rank ?? null) === rankOf(wine))) return { ranking: saved, version: tasting.version, already: true };
 
   const ids = hidden.map((w) => w._id);
   const updated = await Tasting.findOneAndUpdate(

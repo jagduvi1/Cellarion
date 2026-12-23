@@ -169,6 +169,30 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(String(stored.host)).toBe(String(HOST));
   });
 
+  test('a closed tasting whose close was cut short keeps the figures the table saw, the best buy with them', async () => {
+    const leaving = await leavingHost();
+    const { id } = await hostedBy(leaving, { showPrices: true });
+    await Tasting.updateOne({ _id: id }, { $set: { 'wines.1.answer.price': 900, 'wines.1.answer.currency': 'SEK' } });
+    await api('POST', `/${id}/start`, leaving.user);
+    for (const [letter, scores] of [['A', [95, 85, 90]], ['B', [70, 80, 90]]]) {
+      for (const [i, as] of [leaving.user, ANNA, BEN].entries()) await api('PUT', `/${id}/entries/${letter}`, as, { score: scores[i] });
+    }
+    await api('POST', `/${id}/close`, leaving.user);
+    const figures = async () => {
+      const { wines, headToHead, bestValue } = await Tasting.findById(id).lean();
+      return { results: wines.map((wine) => wine.result), headToHead, bestValue };
+    };
+    const asClosed = await figures();
+    expect(asClosed).toMatchObject({ results: [{ average: 90, count: 3 }, { average: 80, count: 3 }], headToHead: { first: 'A', forFirst: 2 }, bestValue: 'A' });
+    await Tasting.updateOne({ _id: id }, { $set: { 'wines.$[].result': null, headToHead: null, bestValue: null } });
+
+    expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 1, left: 1 });
+    const stored = await Tasting.findById(id).lean();
+    expect(stored.entries).toHaveLength(4);
+    expect(stored.wines.map((wine) => wine.answer.price)).toEqual([null, null]);
+    expect(await figures()).toEqual(asClosed);
+  });
+
   test('when the heir leaves in the same moment, the next member gets it', async () => {
     const leaving = await leavingHost();
     const { id } = await hostedBy(leaving);

@@ -154,7 +154,7 @@ router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, 
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
-// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version }
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.
 router.put('/:id/entries/:letter', handle((req) => saveEntry(
   ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },

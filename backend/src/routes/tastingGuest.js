@@ -88,7 +88,7 @@ router.get('/:id/vocabulary', asThisGuest, asyncHandler(async (req, res) => {
   return res.json((await vocabulary()).body);
 }));
 
-// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess? } → { entry, version }
+// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
 router.put('/:id/entries/:letter', asThisGuest, asyncHandler(async (req, res) => {
   const result = await saveEntry({ req, via: 'guest' }, req.guest, req.params.id, req.params.letter, req.body || {});
   if (result.error) return sendError(res, result.error);

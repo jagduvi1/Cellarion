@@ -27,7 +27,8 @@ const { registerTool } = require('../registry');
 const { ok, fail, objectId, writtenByOthers } = require('../toolUtil');
 const { replay } = require('../actionLedger');
 const {
-  trailed, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords,
+  trailed, UNCHANGED, answerCount,
+  createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords,
 } = require('../tastingTrail');
 const { asMember, wineLine, joinUrlOf, joinCodeIn } = require('../../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../../services/tastingView');
@@ -446,12 +447,30 @@ registerTool({
   },
 });
 
-const create = trailed('create_tasting', (done) => (done.created ? ['created'] : []), async (args, ctx, done) => {
+const create = trailed('create_tasting', createdInWords, async (args, ctx, done) => {
   const res = await createTasting(op(ctx), { ...settingsFrom(args), ...(args.wines?.length ? { wines: winesFrom(args.wines) } : {}) });
   if (res.error) return failFrom(res.error);
-  done.created = true;
+  // Before it is read back: where that fails, the retry has to find this one.
+  done.tasting_id = res.tasting._id;
   return sendTasting(ctx, (v) => `Created "${v.name}" with ${v.counts.wines} wine(s)`, res, { skipped: res.skipped });
-}, { keyed: true });
+});
+
+/**
+ * The answer to a create_tasting that was sent before with the same key. The
+ * ledger kept which tasting that made, not the answer (mcp/tastingTrail), so the
+ * tasting is read as it is now, as the caller may see it. `kept` is what
+ * actionLedger.replay found: that row, or a refusal of the key.
+ */
+async function createdBefore(kept, ctx) {
+  if (kept.isError) return kept;
+  const res = await getView(who(ctx), JSON.parse(kept.content[0].text).data.tasting_id);
+  // Its host cannot leave it: a tasting that is not there for them was deleted.
+  if (res.error) {
+    return fail('not_found', 'The tasting that was created with this idempotency_key has been deleted since, and no new one was created. '
+      + 'Ask the user whether they want another; if so, send the call with a new key.');
+  }
+  return sendTasting(ctx, (v) => `"${v.name}" was created before with this key, and no second one now — ${v.status}, ${v.counts.wines} wine(s)`, res);
+}
 
 registerTool({
   name: 'create_tasting',
@@ -470,9 +489,12 @@ registerTool({
     ...settingsShape,
     name: z.string().min(1).max(LIMITS.name),
     wines: z.array(WINE_INPUT).max(LIMITS.wines).optional(),
-    idempotency_key: z.string().max(100).optional().describe('Retry-safe key: a retry with the same key returns the original result instead of creating a second tasting'),
+    idempotency_key: z.string().max(100).optional().describe('Retry-safe key: a retry with the same key creates no second tasting and answers with the first one as it is now (skipped comes with the first answer only)'),
   },
-  handler: async (args, ctx) => (await replay(ctx, args.idempotency_key, 'create_tasting')) || create(args, ctx),
+  handler: async (args, ctx) => {
+    const kept = await replay(ctx, args.idempotency_key, 'create_tasting');
+    return kept ? createdBefore(kept, ctx) : create(args, ctx);
+  },
 });
 
 registerTool({
@@ -483,6 +505,7 @@ registerTool({
     + '(the other way round only where the last hidden wine of a running tasting is taken out); the '
     + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; choose the helper; the join link; '
     + 'start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
+    + 'applied in the answer says what each step did: unchanged, or an empty list of settings, where it was so already. '
     + 'Settings: the name, date, place, theme, reveal step and show_prices can change until the tasting is closed; the mode, the key holder, '
     + 'bring, the method (scored or ranked), the scales, what is guessed, the flight order, the helper and, where the price is guessed, the '
     + 'currency only before the start (where no price is guessed the currency can change until the tasting is closed). '
@@ -565,13 +588,15 @@ registerTool({
 
     const settings = settingsFrom(args);
     if (Object.keys(settings).length) {
-      const failed = await step('settings', await updateTasting(op(ctx), id, settings), () => Object.keys(settings));
+      const failed = await step('settings', await updateTasting(op(ctx), id, settings), (r) => r.changed);
       if (failed) return failed;
     }
     const takeOut = async () => {
       for (const wineId of args.remove_wine_entry_ids || []) {
-        const failed = await step('wines_removed', await removeWine(op(ctx), id, wineId), () => (done.wines_removed || 0) + 1);
+        const res = await removeWine(op(ctx), id, wineId);
+        const failed = await step('wines_removed', res, () => (done.wines_removed || 0) + 1);
         if (failed) return failed;
+        if (res.complete) done.tasting_revealed = true;
       }
       return null;
     };
@@ -604,12 +629,14 @@ registerTool({
       if (failed) return failed;
     }
     for (const { wine_entry_id: wineId, ...facts } of args.answers || []) {
-      const failed = await step('answers_set', await setWineAnswer(op(ctx), id, wineId, factsFrom(facts)), () => (done.answers_set || 0) + 1);
-      if (failed) return failed;
+      const res = await setWineAnswer(op(ctx), id, wineId, factsFrom(facts));
+      if (res.error) return failAfter(res.error);
+      last = res.tasting;
+      done[answerCount(res)] = (done[answerCount(res)] || 0) + 1;
     }
     if (args.order?.length) {
       const order = args.order.map((o) => ({ id: o.wine_entry_id, ...(o.flight !== undefined ? { flight: o.flight } : {}) }));
-      const failed = await step('order', await arrangeWines(op(ctx), id, order), () => 'set');
+      const failed = await step('order', await arrangeWines(op(ctx), id, order), (r) => (r.already ? UNCHANGED : 'set'));
       if (failed) return failed;
     }
     if (args.invite_usernames?.length) {
@@ -633,7 +660,7 @@ registerTool({
       if (failed) return failed;
     }
     if (args.helper_taster_id !== undefined) {
-      const failed = await step('helper', await setHelper(op(ctx), id, args.helper_taster_id), () => (args.helper_taster_id ? 'set' : 'cleared'));
+      const failed = await step('helper', await setHelper(op(ctx), id, args.helper_taster_id), (r) => (r.already ? UNCHANGED : args.helper_taster_id ? 'set' : 'cleared'));
       if (failed) return failed;
     }
     if (args.join_link) {
@@ -642,7 +669,11 @@ registerTool({
       if (linked.error && linked.error.code === 'tasting_join_closed') {
         return failAfter(linked.error, 'conflict', 'The join link lets people in only while the tasting is planned or running, and every wine of this one is revealed.');
       }
-      const failed = await step('join_link', linked, () => args.join_link);
+      // "reset" where there was no link yet has opened the first one.
+      const failed = await step('join_link', linked, (r) => {
+        if (r.already) return UNCHANGED;
+        return args.join_link === 'reset' && !r.replaced ? 'open' : args.join_link;
+      });
       if (failed) return failed;
     }
     if (args.start) {
@@ -702,14 +733,14 @@ registerTool({
     const forTaster = args.for_taster_id;
     const res = await saveEntry(op(ctx), who(ctx), args.tasting_id, args.letter, fields, ...(forTaster ? [{ forTaster }] : []));
     if (res.error) return failFrom(res.error);
-    done.fields = Object.keys(fields);
-    const { entry } = res;
+    const { entry, saved, cleared } = res;
+    Object.assign(done, { saved, cleared });
     const onlyScale = Object.keys(fields).length === 1 && fields.scale !== undefined;
-    const cleared = onlyScale ? `Scoring on the ${fields.scale}-point scale from here on` : 'Entry cleared';
+    const noEntry = onlyScale ? `Scoring on the ${fields.scale}-point scale from here on` : cleared.length ? 'Entry cleared' : 'Nothing is entered for that glass';
     // An entry carries a rank only where the wines are ranked; there it has no score to speak of.
     const ranked = Boolean(entry && entry.rank !== undefined);
     const verdict = ranked ? (entry.rank === null ? 'not ranked' : `ranked ${entry.rank}`) : entry?.score ?? 'no score';
-    return ok(entry ? `Wine ${entry.letter}: ${verdict}${entry.note ? ', with a note' : ''}` : cleared, {
+    return ok(entry ? `Wine ${entry.letter}: ${verdict}${entry.note ? ', with a note' : ''}` : noEntry, {
       tasting_id: args.tasting_id,
       ...(forTaster ? { for_taster_id: forTaster } : {}),
       letter: entry ? entry.letter : args.letter.toUpperCase(),
@@ -751,7 +782,7 @@ registerTool({
     }
     if (res.error) return failFrom(res.error);
     const { ranking } = res;
-    done.ranked = ranking.order.length ? 'saved' : 'cleared';
+    if (!res.already) done.ranked = ranking.order.length ? 'saved' : 'cleared';
     return ok(ranking.order.length ? `Flight ${ranking.flight}, best first: ${ranking.order.join(', ')}` : `The ranking of flight ${ranking.flight} is cleared`, {
       tasting_id: args.tasting_id, ...(forTaster ? { for_taster_id: forTaster } : {}), flight: ranking.flight, order: ranking.order,
     });
@@ -800,16 +831,18 @@ registerTool({
     }
     // What this look-up said is what the user was asked about: a tasting that starts, or is opened, in between takes no bottle of theirs.
     const shown = { status: now.view.status, mode: now.view.mode };
+    // Each with what it is counted as in `applied`, and how much it counts for.
     const steps = [
-      ...removing.map((wineId) => ['removed', () => takeWineBack(op(ctx), me, id, wineId), () => 1]),
-      ...(adding.length ? [['added', () => bringWines(op(ctx), me, id, winesFrom(adding), { shown }), (r) => r.added]] : []),
-      ...answers.map(({ wine_entry_id: wineId, ...facts }) => ['answers_set', () => setMyWineAnswer(op(ctx), me, id, wineId, factsFrom(facts)), () => 1]),
+      ...removing.map((wineId) => [() => takeWineBack(op(ctx), me, id, wineId), () => ['removed', 1]]),
+      ...(adding.length ? [[() => bringWines(op(ctx), me, id, winesFrom(adding), { shown }), (r) => ['added', r.added]]] : []),
+      ...answers.map(({ wine_entry_id: wineId, ...facts }) => [() => setMyWineAnswer(op(ctx), me, id, wineId, factsFrom(facts)), (r) => [answerCount(r), 1]]),
     ];
     let last = null;
-    for (const [name, run, count] of steps) {
+    for (const [run, counted] of steps) {
       const res = await run();
       if (res.error) return failedAfter(done, codeFor(res.error), res.error.message);
-      done[name] = (done[name] || 0) + count(res);
+      const [name, count] = counted(res);
+      done[name] = (done[name] || 0) + count;
       if (res.skipped && res.skipped.length) done.skipped = res.skipped;
       last = res;
     }
@@ -861,6 +894,8 @@ registerTool({
   }),
 });
 
+const joined = (res) => (view) => (res.already ? `The user had joined "${view.name}" already` : `Joined "${view.name}"`);
+
 registerTool({
   name: 'respond_to_tasting',
   title: 'Answer a tasting invitation, join or leave',
@@ -886,8 +921,9 @@ registerTool({
       if (!code) return fail('invalid_input', 'join_code holds no join code: send the join link the user was given (it ends in /tastings/join/ and a 22-character code) or that code.');
       const res = await joinAsMember(op(ctx), code);
       if (res.error) return failFrom(res.error);
-      done.answered = 'joined by its link';
-      return sendTasting(ctx, (v) => `Joined "${v.name}"`, res);
+      done.tasting_id = res.tasting._id;
+      if (!res.already) done.answered = 'joined by its link';
+      return sendTasting(ctx, joined(res), res);
     }
     if (!args.tasting_id || !args.action) return fail('invalid_input', 'Pass tasting_id with action (accept, decline or leave), or join_code.');
     if (args.action !== 'accept' && args.confirm !== true) {
@@ -901,9 +937,9 @@ registerTool({
     }
     const res = await respondToInvitation(op(ctx), args.tasting_id, args.action === 'accept');
     if (res.error) return failFrom(res.error);
-    done.answered = res.declined ? 'invitation declined' : 'invitation accepted';
+    if (!res.already) done.answered = res.declined ? 'invitation declined' : 'invitation accepted';
     if (res.declined) return ok('Invitation declined', { tasting_id: args.tasting_id, declined: true });
-    return sendTasting(ctx, (v) => `Joined "${v.name}"`, res);
+    return sendTasting(ctx, joined(res), res);
   }),
 });
 
@@ -912,7 +948,7 @@ registerTool({
 function bottleAnswerOut(letter, res) {
   if (res.error) return { letter, error: res.error.message };
   if (res.already) return { letter, bottle_id: res.bottleId, already_answered: true };
-  return { letter, marked_drunk: res.drunk, bottle_id: res.bottleId };
+  return { letter, marked_drunk: res.drunk, bottle_id: res.bottleId, ...(res.gone ? { already_gone: true } : {}) };
 }
 
 registerTool({
@@ -925,7 +961,8 @@ registerTool({
     + 'own (one they put in the flight and that belongs to them) and still in the cellar; where the wines were ranked the line has the rank '
     + '("2/6", second of six) and no bottle is rated; false writes nothing. bottles answers "mark it as '
     + 'drunk?" for a bottle the user put in the flight, once its wine is revealed (get_tasting → glasses → ask_mark_drunk), by letter: '
-    + 'drunk:true marks it as drunk on the day of the tasting with their score and note, as consume_bottle does, and frees its rack slot; '
+    + 'drunk:true marks it as drunk on the day of the tasting with their score and note, as consume_bottle does, and frees its rack slot '
+    + '(already_gone: it had left the cellar before, and nothing was changed on it); '
     + `false leaves it. A bottle marked as drunk comes back with restore_bottle within ${RESTORE_WINDOW_DAYS} days (undo_last does not cover it). Nothing in the cellar `
     + 'changes without that yes, and neither question is asked twice: an answer cannot be changed afterwards. Scopes: save needs the write '
     + 'scope and a bottle answered drunk:true needs the consume scope (marking a bottle as drunk is consuming; a no needs no more than '
@@ -955,14 +992,17 @@ registerTool({
     if (args.save !== undefined) {
       const res = await saveNotes(op(ctx), args.tasting_id, args.save);
       if (res.error) return failFrom(res.error);
-      if (!res.already) Object.assign(done, { notes: res.saved, rated: res.bottlesRated });
+      if (!res.already) Object.assign(done, { notes: res.saved, journal_entries: res.journalEntries.length, rated: res.bottlesRated });
       data.notes = { saved: res.saved, journal_entries: res.journalEntries.length, bottles_rated: res.bottlesRated, ...(res.already ? { already_answered: true } : {}) };
     }
     if (args.bottles?.length) {
       data.bottles = [];
       for (const { letter, drunk } of args.bottles) {
         const res = await answerDrunk(op(ctx), args.tasting_id, letter, drunk);
-        if (!res.error && !res.already) done[res.drunk ? 'drunk' : 'kept'] = (done[res.drunk ? 'drunk' : 'kept'] || 0) + 1;
+        if (!res.error && !res.already) {
+          const answer = res.drunk ? 'drunk' : res.gone ? 'gone' : 'kept';
+          done[answer] = (done[answer] || 0) + 1;
+        }
         data.bottles.push(bottleAnswerOut(letter.toUpperCase(), res));
       }
     }

@@ -492,6 +492,39 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('somebody who goes after the closing, where the close was cut short before the figures were frozen', () => {
+    test.each([
+      ['a guest leaves', (id, { guestKey }) => guestApi('DELETE', `/${id}/me`, guestKey)],
+      ['a member leaves', (id) => api('DELETE', `/${id}/me`, ANNA)],
+      ['the host takes a guest out', async (id) => api('DELETE', `/${id}/tasters/${(await tasterOf(id, 'Carla')).id}`, HOST)],
+    ])('%s: the group\'s figures are what the table saw', async (_, goes) => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      const carla = await joinGuest(code, 'Carla');
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', `/${id}/start`, HOST);
+      for (const [letter, hosts, annas, carlas] of [['A', 60, 80, 100], ['B', 70, 75, 95]]) {
+        await api('PUT', `/${id}/entries/${letter}`, HOST, { score: hosts });
+        await api('PUT', `/${id}/entries/${letter}`, ANNA, { score: annas });
+        await guestApi('PUT', `/${id}/entries/${letter}`, carla.guestKey, { score: carlas });
+      }
+      await api('POST', `/${id}/close`, HOST);
+      const figures = async () => {
+        const { wines, headToHead } = await Tasting.findById(id).lean();
+        return { results: wines.map((wine) => wine.result), headToHead };
+      };
+      const asClosed = await figures();
+      expect(asClosed).toMatchObject({ results: [{ average: 80, count: 3 }, { average: 80, count: 3 }, { count: 0 }], headToHead: { forFirst: 2, forSecond: 1 } });
+      await Tasting.updateOne({ _id: id }, { $set: { 'wines.$[].result': null, headToHead: null } });
+
+      expect((await goes(id, carla)).status).toBe(200);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters).toHaveLength(2);
+      expect(stored.entries).toHaveLength(4);
+      expect(await figures()).toEqual(asClosed);
+    });
+  });
+
   describe('the guest router', () => {
     test('a key that is no guest\'s of that tasting gets the ordinary 404 before it is counted as a person, and the tasting is never loaded', async () => {
       const id = await newTasting({ mode: 'open' });

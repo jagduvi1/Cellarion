@@ -32,7 +32,7 @@ const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const {
-  REFUSE, invalid, asMember, loadFor, rowById, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
+  REFUSE, invalid, asMember, loadFor, rowById, changesIn, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -97,7 +97,10 @@ function writtenFor({ tasting, me: asker }, who, req, forTaster) {
  * entry instead of their own.
  * REST PUT /api/tastings/:id/entries/:letter[?for=], PUT /api/tasting-guest/
  * :id/entries/:letter (one's own only) and MCP score_wine.
- * → { entry: { letter, score, scale, note, guess, updatedAt (and rank, where the wines are ranked) } | null, version } | { error }
+ * → { entry: { letter, score, scale, note, guess, updatedAt (and rank, where the wines are ranked) } | null, version, saved, cleared } | { error }
+ *   saved, cleared   which of score, note, guess and scale this save changed, by
+ *                    whether they hold anything now; both empty when it was all
+ *                    there before
  */
 async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster } = {}) {
   const loaded = await loadFor(who, id);
@@ -163,11 +166,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   const bare = next.score === null && !next.note && isEmptyGuess(next.guess);
   const empty = bare && rank === null;
   const rememberScale = ownScale && me.scale !== scale;
+  const changes = changesIn(['score', 'note', 'guess'], putDown(before), putDown(next));
+  if (rememberScale && fields.scale !== undefined) changes.saved.push('scale');
   const unchanged = before && before.score === next.score && before.scale === next.scale && before.note === next.note
     && JSON.stringify(before.guess ?? null) === JSON.stringify(next.guess ?? null);
   if (unchanged || (!before && empty)) {
     // Nothing of the entry changes. A scale they chose is still theirs to keep.
-    if (!rememberScale || fields.scale === undefined) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version };
+    if (!rememberScale || fields.scale === undefined) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version, ...changes };
     const kept = await Tasting.findOneAndUpdate(
       { _id: tasting._id, status: 'running', ...seated },
       { $set: { 'tasters.$.scale': scale }, $inc: { version: 1 } },
@@ -175,7 +180,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     ).lean();
     if (!kept) return REFUSE.changed();
     audit(auditReq, 'tasting.scale', kept, auditDetail(via, { ...whose, scale }));
-    return { entry: before ? entryOut(kept, wine, before) : null, version: kept.version };
+    return { entry: before ? entryOut(kept, wine, before) : null, version: kept.version, ...changes };
   }
 
   // The wine the guess names, whether it was sent now or stands there from
@@ -258,8 +263,15 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   }
   audit(auditReq, 'tasting.score', updated, auditDetail(via, { ...whose, letter: wine.letter }));
   const saved = entryOf(updated, me, wine);
-  return { entry: saved ? entryOut(updated, wine, saved) : null, version: updated.version };
+  return { entry: saved ? entryOut(updated, wine, saved) : null, version: updated.version, ...changes };
 }
+
+// What a taster put in an entry, to tell what a save changed: the same number on another scale is another score.
+const putDown = (entry) => ({
+  score: entry && typeof entry.score === 'number' ? { score: entry.score, scale: entry.scale } : null,
+  note: entry?.note,
+  guess: entry?.guess,
+});
 
 // The wine a guess names is kept as that wine's id, which is the host's
 // alone: the taster gets back the pick key of its row.
@@ -315,7 +327,9 @@ function rankText(tasting, me, wine, entry) {
  * may do in its cellar. A rank is no rating and goes onto no bottle. No
  * writes nothing. Either way the question is not asked again.
  * REST POST /api/tastings/:id/notes and MCP save_tasting_notes.
- * → { saved, journalEntries: [ids], bottlesRated } | { error }
+ * → { saved, journalEntries: [ids], bottlesRated } | { error }, with
+ * `already: true` where the question had been answered. A yes from a member who
+ * wrote nothing down makes no journal entry.
  */
 async function saveNotes({ req, via }, id, save) {
   if (typeof save !== 'boolean') return invalid('save must be true or false');
@@ -414,7 +428,9 @@ async function rateOwnBottles(req, scored) {
  * drunk on the day of the tasting, with their own score and note when they
  * gave one. No leaves the bottle as it is. Either way it is not asked again.
  * REST POST /api/tastings/:id/bottles/:letter and MCP save_tasting_notes.
- * → { drunk, bottleId } | { error }
+ * → { drunk, bottleId } | { error }: `drunk` says that this call marked it.
+ * With `already: true` where the question had been answered, and `gone: true`
+ * where a yes found the bottle drunk, or given away or sold, before
  */
 async function answerDrunk({ req, via }, id, letter, drunk) {
   if (typeof drunk !== 'boolean') return invalid('drunk must be true or false');
@@ -429,10 +445,12 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   if (wine.drunkAnsweredAt) return { drunk: false, bottleId: wine.bottle, already: true };
 
   let marked = false;
+  let gone = false;
   if (drunk) {
     const bottle = await editableBottle(req.user.id, wine.bottle);
     if (!bottle) return REFUSE.bottleGone();
-    if (!CONSUMED_STATUSES.includes(bottle.status)) {
+    gone = CONSUMED_STATUSES.includes(bottle.status);
+    if (!gone) {
       const entry = entryOf(tasting, me, wine);
       const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
       const result = await consumeBottle(bottle, {
@@ -451,7 +469,7 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
     { new: true },
   ).lean();
   if (updated) audit(req, 'tasting.bottle_answer', updated, auditDetail(via, { letter: wine.letter, drunk: marked }));
-  return { drunk: marked, bottleId: wine.bottle };
+  return { drunk: marked, bottleId: wine.bottle, ...(gone ? { gone: true } : {}) };
 }
 
 module.exports = { saveEntry, saveNotes, answerDrunk, scoringRefusal, writtenFor };

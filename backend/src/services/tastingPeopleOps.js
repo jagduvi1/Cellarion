@@ -22,12 +22,13 @@ const { isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
+const { freezeResults } = require('./tastingOps');
 const { notifyInvited } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const { withoutTasters } = require('./tastingBringers');
 const {
   REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
-  tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, JOIN_CODE, displayNames,
+  tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, linkAdmits, JOIN_CODE, displayNames,
 } = require('./tastingShared');
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
@@ -156,7 +157,8 @@ async function memberIdsByUsername(usernames) {
  * Accept or decline an invitation. Declining takes the member out of the
  * tasting; the host can share the link if they change their mind.
  * REST POST /api/tastings/:id/respond and MCP respond_to_tasting.
- * → { tasting } | { declined: true } | { error }
+ * → { tasting } | { declined: true } | { error }, with `already: true` where
+ * the member had joined before
  */
 async function respondToInvitation({ req, via }, id, accept) {
   if (typeof accept !== 'boolean') return invalid('accept must be true or false');
@@ -164,7 +166,7 @@ async function respondToInvitation({ req, via }, id, accept) {
   if (loaded.error) return loaded;
   const { tasting, me } = loaded;
   // A no from a member who has joined is a screen that is behind: leaving is its own action.
-  if (me.state !== 'invited') return accept ? { tasting } : REFUSE.alreadyIn();
+  if (me.state !== 'invited') return accept ? { tasting, already: true } : REFUSE.alreadyIn();
   if (accept && tasting.status === 'closed') return REFUSE.closed();
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, state: 'invited' } } },
@@ -185,6 +187,8 @@ async function respondToInvitation({ req, via }, id, accept) {
  * takes the role away. Only before the start: a second person learning the
  * key mid-tasting is what double blind rules out.
  * REST PUT /api/tastings/:id/helper and MCP update_tasting.
+ * → { tasting } | { error }, with `already: true` where the role was theirs, or
+ * nobody's, before
  */
 async function setHelper({ req, via }, id, tasterId) {
   const loaded = await loadForHost(req.user.id, id);
@@ -212,7 +216,8 @@ async function setHelper({ req, via }, id, tasterId) {
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.helper', updated, auditDetail(via, { taster: target ? String(target._id) : null }));
-  return { tasting: updated };
+  const already = target ? target.role === 'helper' : !tasting.tasters.some((t) => t.role === 'helper');
+  return { tasting: updated, ...(already ? { already: true } : {}) };
 }
 
 // Take one taster row out with the entries that are theirs, and their hold on
@@ -220,11 +225,16 @@ async function setHelper({ req, via }, id, tasterId) {
 // record of their answer. Never the host's either, asked by the write: an
 // erasure can hand the tasting to this very member after they were read as a
 // taster (services/tastingErasure), and nobody would be left to run it.
-const pullTaster = (tastingId, tasterId) => Tasting.findOneAndUpdate(
-  { _id: tastingId, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
-  withoutTasters({ $eq: ['$$row._id', tasterId] }),
-  { new: true },
-).lean();
+// Out of a closed tasting nobody goes before the group's figures are frozen:
+// counted without them they would be another result than the table saw.
+async function pullTaster(tasting, tasterId) {
+  await freezeResults(tasting);
+  return Tasting.findOneAndUpdate(
+    { _id: tasting._id, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
+    withoutTasters({ $eq: ['$$row._id', tasterId] }),
+    { new: true },
+  ).lean();
+}
 
 /**
  * The host takes someone out of the tasting, with their scores and notes, and
@@ -246,7 +256,7 @@ async function removeTaster({ req, via }, id, tasterId) {
   const found = await read();
   if (found.error) return found;
   const { tasting, target } = found;
-  const updated = await pullTaster(tasting._id, target._id);
+  const updated = await pullTaster(tasting, target._id);
   if (!updated) {
     // The guard said no: read once more and say which part of it.
     const again = await read();
@@ -272,7 +282,7 @@ async function leaveTasting({ req, via }, who, id) {
   const found = await read();
   if (found.error) return found;
   const { tasting, me } = found;
-  const updated = await pullTaster(tasting._id, me._id);
+  const updated = await pullTaster(tasting, me._id);
   if (!updated) {
     // The guard said no: they are gone already, or the tasting is theirs to host now.
     const again = await read();
@@ -288,6 +298,8 @@ async function leaveTasting({ req, via }, who, id) {
  * tasting is planned or running: once every wine is revealed a link lets
  * nobody in, and opening one is refused like joining by it.
  * REST PUT /api/tastings/:id/join-link and MCP update_tasting.
+ * → { tasting } | { error }, with `already: true` where the same link let people
+ * in, or none did, before, and `replaced: true` where another link is dead now
  */
 async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
   if (req.user.isDemo) return DEMO_REFUSAL();
@@ -307,7 +319,9 @@ async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.join_link', updated, auditDetail(via, { open, reset: Boolean($set.joinCode) }));
-  return { tasting: updated };
+  const already = !$set.joinCode && linkAdmits(tasting) === open;
+  const replaced = Boolean($set.joinCode && tasting.joinCode);
+  return { tasting: updated, ...(already ? { already: true } : {}), ...(replaced ? { replaced: true } : {}) };
 }
 
 /**
@@ -336,7 +350,8 @@ async function peekJoinLink(code) {
 /**
  * A member joins by link: no invitation needed, and an invitation they had
  * (or had declined) becomes a seat. REST POST /api/tastings/join and MCP
- * respond_to_tasting. → { tasting } | { error }
+ * respond_to_tasting. → { tasting } | { error }, with `already: true` where they
+ * had joined before
  */
 async function joinAsMember({ req, via }, code) {
   const tasting = await findByJoinCode(code);
@@ -344,7 +359,7 @@ async function joinAsMember({ req, via }, code) {
   const userId = String(req.user.id);
   const mine = (t) => t.user && String(t.user) === userId;
   const row = tasting.tasters.find(mine);
-  if (row && row.state === 'joined') return { tasting };
+  if (row && row.state === 'joined') return { tasting, already: true };
   const now = new Date();
   // The link as the tasting holds it, not as it was sent, still open and in a
   // stage that lets people in: a link replaced or shut between the read and
@@ -370,7 +385,7 @@ async function joinAsMember({ req, via }, code) {
     const again = await findByJoinCode(code);
     if (!again) return REFUSE.joinClosed();
     const seat = again.tasters.find(mine);
-    if (seat && seat.state === 'joined') return { tasting: again };
+    if (seat && seat.state === 'joined') return { tasting: again, already: true };
     const needsSeat = !seat || seat.state === 'declined';
     return needsSeat && seatsIn(again) >= LIMITS.tasters ? REFUSE.full() : REFUSE.changed();
   }

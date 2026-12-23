@@ -62,7 +62,7 @@ beforeEach(() => {
 test('add_paper_tasters passes the names on, after the settings and before a removal, and says how many were added', async () => {
   const order = [];
   const done = (name, extra) => async () => { order.push(name); return { ...stored, ...extra }; };
-  updateTasting.mockImplementation(done('settings'));
+  updateTasting.mockImplementation(done('settings', { changed: ['name'] }));
   addPaperTasters.mockImplementation(done('paper', { added: 2 }));
   removeTaster.mockImplementation(done('remove'));
   startTasting.mockImplementation(done('start'));
@@ -88,7 +88,7 @@ test('adding people on paper needs no confirm: they can be taken out again; an e
 });
 
 test('a refusal says what was applied before it, and names longer than are kept do not pass the input', async () => {
-  updateTasting.mockResolvedValue(stored);
+  updateTasting.mockResolvedValue({ ...stored, changed: ['name'] });
   addPaperTasters.mockResolvedValue(REFUSE.full());
   const res = parse(await tool('update_tasting').handler({ tasting_id: T, name: 'Renamed', add_paper_tasters: ['Olga'] }, CTX));
   expect(res.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/full.*already applied: \{"settings":\["name"\]\}/) });
@@ -98,7 +98,7 @@ test('a refusal says what was applied before it, and names longer than are kept 
 });
 
 test('score_wine for_taster_id saves the entry of that taster, as the host; without it the user\'s own', async () => {
-  saveEntry.mockResolvedValue({ entry: { letter: 'A', score: 91, scale: '100', note: 'cherries' }, version: 5 });
+  saveEntry.mockResolvedValue({ entry: { letter: 'A', score: 91, scale: '100', note: 'cherries' }, version: 5, saved: ['score'], cleared: [] });
   const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'a', score: 91, for_taster_id: OLGA }, CTX));
   expect(saveEntry).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { userId: USER }, T, 'a', { score: 91 }, { forTaster: OLGA });
   expect(res.data).toEqual({ tasting_id: T, for_taster_id: OLGA, letter: 'A', score: 91, scale: '100', note: 'cherries' });
