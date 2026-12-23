@@ -117,20 +117,19 @@ regionSchema.index({ country: 1, normalizedName: 1 }, { unique: true });
 
 // Keep normalizedSynonyms in lockstep with synonyms (admin edits and the
 // taxonomy merge service both go through .save()).
-regionSchema.pre('save', function(next) {
+regionSchema.pre('save', function() {
   if (this.isModified('synonyms') || this.isNew) {
     this.normalizedSynonyms = (this.synonyms || [])
       .map(s => normalizeString(s))
       .filter(Boolean);
   }
-  next();
 });
 
 // Auto-generate slug for new regions. Never overwrite an existing slug.
-regionSchema.pre('save', async function(next) {
-  if (this.slug || !this.isNew) return next();
+regionSchema.pre('save', async function() {
+  if (this.slug || !this.isNew) return;
   const base = slugify(this.name);
-  if (!base) return next();
+  if (!base) return;
   let candidate = base;
   for (let i = 2; i < 100; i++) {
     const hit = await this.constructor.findOne({ slug: candidate }).select('_id').lean();
@@ -138,7 +137,6 @@ regionSchema.pre('save', async function(next) {
     candidate = `${base}-${i}`;
   }
   this.slug = candidate;
-  next();
 });
 
 module.exports = mongoose.model('Region', regionSchema);

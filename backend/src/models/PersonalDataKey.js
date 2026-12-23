@@ -62,14 +62,12 @@ const personalDataKeySchema = new mongoose.Schema({
 
 personalDataKeySchema.index({ user: 1, nameKey: 1 }, { unique: true });
 
-personalDataKeySchema.pre('validate', function (next) {
+personalDataKeySchema.pre('validate', function () {
   if (this.name && !this.nameKey) this.nameKey = this.name.toLowerCase();
-  next();
 });
 
-personalDataKeySchema.pre('save', function (next) {
+personalDataKeySchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('PersonalDataKey', personalDataKeySchema);

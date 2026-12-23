@@ -348,9 +348,8 @@ bottleSchema.index({ cellar: 1, createdAt: -1 });
 bottleSchema.index({ user: 1, createdAt: -1 });
 
 // Update timestamp on save
-bottleSchema.pre('save', function(next) {
+bottleSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('Bottle', bottleSchema);

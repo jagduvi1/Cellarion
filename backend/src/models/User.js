@@ -621,21 +621,20 @@ function normalizeLegacyNotifications(notif) {
   return changed;
 }
 
-userSchema.pre('save', function(next) {
+userSchema.pre('save', function() {
   const notif = this.preferences && this.preferences.notifications;
   const changed = normalizeLegacyNotifications(notif);
   for (const key of changed) {
     this.markModified('preferences.notifications.' + key);
   }
-  next();
 });
 
 // Hash password before saving
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function() {
   // Only hash if password is modified or new. A password cleared to nothing
   // (an account becoming sign-in-provider only) has nothing to hash.
   if (!this.isModified('password') || this.password == null) {
-    return next();
+    return;
   }
 
   // Ephemeral demo accounts skip the expensive bcrypt hash entirely: they never
@@ -647,16 +646,11 @@ userSchema.pre('save', async function(next) {
   // a non-bcrypt value, so it can never authenticate. (Do NOT substitute a fixed
   // sentinel here: full-document validation on the next save would reject it.)
   if (this.isDemo) {
-    return next();
+    return;
   }
 
-  try {
-    const salt = await bcrypt.genSalt(BCRYPT_COST);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
-  }
+  const salt = await bcrypt.genSalt(BCRYPT_COST);
+  this.password = await bcrypt.hash(this.password, salt);
 });
 
 // Method to compare password for login. Returns false for SSO-only accounts

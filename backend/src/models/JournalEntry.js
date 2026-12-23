@@ -112,9 +112,8 @@ const journalEntrySchema = new mongoose.Schema({
 journalEntrySchema.index({ user: 1, date: -1 });
 journalEntrySchema.index({ user: 1, createdAt: -1 });
 
-journalEntrySchema.pre('save', function (next) {
+journalEntrySchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('JournalEntry', journalEntrySchema);

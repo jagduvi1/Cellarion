@@ -47,10 +47,10 @@ const countrySchema = new mongoose.Schema({
 
 // (Implicit unique index on `name` from the field declaration covers name lookups.)
 
-countrySchema.pre('save', async function(next) {
-  if (this.slug || !this.isNew) return next();
+countrySchema.pre('save', async function() {
+  if (this.slug || !this.isNew) return;
   const base = slugify(this.name);
-  if (!base) return next();
+  if (!base) return;
   let candidate = base;
   for (let i = 2; i < 100; i++) {
     const hit = await this.constructor.findOne({ slug: candidate }).select('_id').lean();
@@ -58,7 +58,6 @@ countrySchema.pre('save', async function(next) {
     candidate = `${base}-${i}`;
   }
   this.slug = candidate;
-  next();
 });
 
 module.exports = mongoose.model('Country', countrySchema);

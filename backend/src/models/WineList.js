@@ -299,7 +299,7 @@ function entryCapError(doc) {
   return null;
 }
 
-wineListSchema.pre('save', function(next) {
+wineListSchema.pre('save', function() {
   this.updatedAt = Date.now();
   // groupBy, the single-level field, always mirrors the first nested level, so
   // a reader of groupBy alone (and a client that only sends groupBy) agrees.
@@ -307,7 +307,8 @@ wineListSchema.pre('save', function(next) {
   if (Array.isArray(levels) && levels.length) {
     this.autoGrouping.groupBy = levels[0] === 'appellation' ? 'region' : levels[0];
   }
-  next(entryCapError(this)); // null when within the cap
+  const capError = entryCapError(this);
+  if (capError) throw capError;
 });
 
 module.exports = mongoose.model('WineList', wineListSchema);

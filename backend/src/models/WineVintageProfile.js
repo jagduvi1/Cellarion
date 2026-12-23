@@ -118,9 +118,8 @@ const wineVintageProfileSchema = new mongoose.Schema({
 // One profile per wine + vintage — prevents duplicates
 wineVintageProfileSchema.index({ wineDefinition: 1, vintage: 1 }, { unique: true });
 
-wineVintageProfileSchema.pre('save', function(next) {
+wineVintageProfileSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('WineVintageProfile', wineVintageProfileSchema);

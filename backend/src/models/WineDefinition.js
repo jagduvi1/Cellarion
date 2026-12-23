@@ -931,9 +931,8 @@ wineDefinitionSchema.index(
 );
 
 // Update timestamp on save
-wineDefinitionSchema.pre('save', function(next) {
+wineDefinitionSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // The label sweetness term's WORD, for the identity keys and the slug below:
@@ -1005,7 +1004,7 @@ wineDefinitionSchema.pre('validate', async function() {
 // unify-producer-spellings.js (rewrites producer to a spelling variant with the
 // same canonicalKey). Admin LWIN import wraps both in $ifNull, so it can only
 // fill them on upsert-insert.
-wineDefinitionSchema.pre('validate', function(next) {
+wineDefinitionSchema.pre('validate', function() {
   // AUTO-PROMOTE. A pending row exists only because its identity was
   // incomplete; the moment producer AND name are both real (present, not a
   // sentinel like "Unknown"/"N/A", and PLAUSIBLY SHAPED) the reason to hide it
@@ -1162,7 +1161,6 @@ wineDefinitionSchema.pre('validate', function(next) {
     const inferred = inferColourFromName(this.name, this.producer);
     if (inferred) this.colour = inferred;
   }
-  next();
 });
 
 /**
@@ -1304,7 +1302,7 @@ wineDefinitionSchema.statics.shouldRegenerateSlug = function (doc) {
 // it on a rename — keeping the outgoing slug alive in previousSlugs, which
 // every :idOrSlug lookup resolves. Regeneration is checked first: a doc that
 // has a slug can only ever be in that branch.
-wineDefinitionSchema.pre('save', async function(next) {
+wineDefinitionSchema.pre('save', async function() {
   if (this.constructor.shouldRegenerateSlug(this)) {
     const outgoing = this.slug;
     const base = generateWineSlug(this.name, this.producer, this.$locals.sweetnessSpellings || this.$locals.sweetnessName || null);
@@ -1313,13 +1311,12 @@ wineDefinitionSchema.pre('save', async function(next) {
     // Oldest first, newest-kept last, bounded — and the ORIGINAL slug survives
     // the bound whatever else is dropped (see boundPreviousSlugs).
     this.previousSlugs = boundPreviousSlugs([...kept, outgoing]);
-    return next();
+    return;
   }
-  if (!this.constructor.shouldAssignSlug(this)) return next();
+  if (!this.constructor.shouldAssignSlug(this)) return;
   const base = generateWineSlug(this.name, this.producer, this.$locals.sweetnessSpellings || this.$locals.sweetnessName || null);
-  if (!base) return next();
+  if (!base) return;
   this.slug = await this.constructor.findFreeSlug(base);
-  next();
 });
 
 /**
