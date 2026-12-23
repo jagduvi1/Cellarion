@@ -7456,6 +7456,7 @@
       "flightN": "Flight {{n}}",
       "flightOf": "Flight of {{wine}}",
       "lateHelp": "A bottle that turns up late gets the next letter.",
+      "lateTold": "{{wine}} gets the next letter. The others see the new glass and the new wine in their list at the same moment, so they know which wine it is.",
       "notFound": "That wine could not be added.",
       "orderBlind": "The letters are dealt at random when you start, so this order gives nothing away.",
       "orderOpen": "In pouring order.",

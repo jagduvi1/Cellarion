@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
+import DeleteTasting from './DeleteTasting';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
 import PriceSetting, { CurrencyField } from './PriceSetting';
+import SaveState from './SaveState';
 import { useAuth } from '../../contexts/AuthContext';
-import { deleteTasting, startTasting, updateTasting } from '../../api/tastings';
+import useSavedField from '../../hooks/useSavedField';
+import { startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
   GUESS_FIELDS, GUESS_POINTS, LIMITS, METHODS, MODES, REVEAL_STEPS, SCALES,
@@ -28,29 +31,30 @@ const fromLocalInput = (value) => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
-/** A text field that saves when the host leaves it, and follows the tasting while they are elsewhere. */
-function SavedField({ label, value, maxLength, onSave, multiline = false, placeholder }) {
-  const [text, setText] = useState(value || '');
-  const [editing, setEditing] = useState(false);
-  useEffect(() => { if (!editing) setText(value || ''); }, [value, editing]);
-  const done = () => {
-    setEditing(false);
-    if (text.trim() !== (value || '')) onSave(text.trim());
+/** A text field that is saved when the host leaves it (hooks/useSavedField). One that is `required` is never saved empty. */
+function SavedField({ tasting, name, label, stored, maxLength, onSave, multiline = false, required = false, placeholder }) {
+  const field = useSavedField({ tastingId: tasting.id, name, stored: stored || '', save: onSave });
+  const leave = () => {
+    const text = field.text.trim();
+    field.leave(required && !text ? undefined : text);
   };
   const props = {
-    className: 'input', value: text, maxLength, placeholder,
-    onFocus: () => setEditing(true), onChange: (e) => setText(e.target.value), onBlur: done,
+    className: 'input', value: field.text, maxLength, placeholder,
+    onFocus: () => field.type(field.text), onChange: (e) => field.type(e.target.value), onBlur: leave,
   };
   return (
-    <label className="tasting-field">
-      <span>{label}</span>
-      {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
-    </label>
+    <>
+      <label className="tasting-field">
+        <span>{label}</span>
+        {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
+      </label>
+      {field.waiting && <SaveState state="waiting" />}
+    </>
   );
 }
 SavedField.propTypes = {
-  label: PropTypes.string.isRequired, value: PropTypes.string, maxLength: PropTypes.number, onSave: PropTypes.func.isRequired,
-  multiline: PropTypes.bool, placeholder: PropTypes.string,
+  tasting: PropTypes.object.isRequired, name: PropTypes.string.isRequired, label: PropTypes.string.isRequired, stored: PropTypes.string,
+  maxLength: PropTypes.number, onSave: PropTypes.func.isRequired, multiline: PropTypes.bool, required: PropTypes.bool, placeholder: PropTypes.string,
 };
 
 /**
@@ -60,13 +64,12 @@ SavedField.propTypes = {
  * focus (a picker some browsers open beside it) is saved at once, and one
  * still in the field when the page is put away is saved then.
  */
-function SavedDate({ label, value, onSave }) {
-  const [text, setText] = useState(toLocalInput(value));
-  const [editing, setEditing] = useState(false);
-  useEffect(() => { if (!editing) setText(toLocalInput(value)); }, [value, editing]);
-  const save = (next) => { if (next !== toLocalInput(value)) onSave(fromLocalInput(next)); };
+function SavedDate({ tasting, label, onSave }) {
+  const field = useSavedField({
+    tastingId: tasting.id, name: 'date', stored: toLocalInput(tasting.date), save: (text, again) => onSave(fromLocalInput(text), again),
+  });
   const saveShown = useRef(() => {});
-  saveShown.current = () => save(text);
+  saveShown.current = () => field.save(field.text);
   useEffect(() => {
     const onHide = () => { if (document.hidden) saveShown.current(); };
     document.addEventListener('visibilitychange', onHide);
@@ -76,23 +79,23 @@ function SavedDate({ label, value, onSave }) {
     };
   }, []);
   return (
-    <label className="tasting-field">
-      <span>{label}</span>
-      <input
-        className="input"
-        type="datetime-local"
-        value={text}
-        onFocus={() => setEditing(true)}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (document.activeElement !== e.target) save(e.target.value);
-        }}
-        onBlur={() => { setEditing(false); save(text); }}
-      />
-    </label>
+    <>
+      <label className="tasting-field">
+        <span>{label}</span>
+        <input
+          className="input"
+          type="datetime-local"
+          value={field.text}
+          onFocus={() => field.type(field.text)}
+          onChange={(e) => (document.activeElement === e.target ? field.type(e.target.value) : field.save(e.target.value))}
+          onBlur={() => field.leave(field.text)}
+        />
+      </label>
+      {field.waiting && <SaveState state="waiting" />}
+    </>
   );
 }
-SavedDate.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string, onSave: PropTypes.func.isRequired };
+SavedDate.propTypes = { tasting: PropTypes.object.isRequired, label: PropTypes.string.isRequired, onSave: PropTypes.func.isRequired };
 
 /** One of a few choices, as buttons in a row. */
 function Choice({ legend, options, value, onChange }) {
@@ -115,7 +118,7 @@ Choice.propTypes = { legend: PropTypes.string.isRequired, options: PropTypes.arr
  * What the tasters guess about each glass, and for how many points. A field
  * is on or off; its points can be changed while it is on.
  */
-function GuessSetup({ tasting, save, currency }) {
+function GuessSetup({ tasting, act, save, currency }) {
   const { t } = useTranslation();
   const on = new Map(tasting.guessFields.map((f) => [f.field, f.points]));
   const offered = GUESS_FIELDS.filter((field) => field !== 'wine' || tasting.mode === 'semi_blind');
@@ -166,16 +169,17 @@ function GuessSetup({ tasting, save, currency }) {
       {on.size > 0 && (
         <p className="help-text">{t('tastings.guess.partial', 'Close guesses earn half: another region of the right country, a vintage within two years, a price within 30%. A blend earns the share of its grapes that match.')}</p>
       )}
-      {on.has('price') && <CurrencyField tasting={tasting} save={save} />}
+      {on.has('price') && <CurrencyField tasting={tasting} act={act} />}
     </fieldset>
   );
 }
-GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, save: PropTypes.func.isRequired, currency: PropTypes.string };
+GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired, save: PropTypes.func.isRequired, currency: PropTypes.string };
 
 /**
  * Setting a tasting up, for its host, before it starts: what and when, how
  * it runs, the flight, the people, and the start. Every change is saved as it
- * is made.
+ * is made: a choice that does not get through goes back to what it was, and a
+ * text waits in its field for the connection.
  *
  * How it runs is one form, in the order a host decides it: how the wines are
  * judged, what the tasters know, who brings (and bags) the bottles, what is
@@ -186,9 +190,10 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
   const [starting, setStarting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   // A choice shows as chosen at once; the server's answer follows.
   const save = (settings) => act(updateTasting(apiFetch, tasting.id, settings), settings);
+  // A text is kept by its field until it has got through, so it is said there and nowhere else.
+  const saveText = (settings, again) => act(updateTasting(apiFetch, tasting.id, settings), again ? undefined : settings, { kept: true });
   const helper = tasting.tasters.find((taster) => taster.role === 'helper' && taster.state === 'joined');
   const needsHelper = asksForHelper(tasting);
   // Where each taster brings a bottle nobody holds the key, so a blind tasting
@@ -220,16 +225,18 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
     <div className="tasting-setup">
       <div className="tasting-card">
         <h2>{t('tastings.setup.details', 'The evening')}</h2>
-        <SavedField label={t('tastings.setup.name', 'Name')} value={tasting.name} maxLength={LIMITS.name} onSave={(name) => name && save({ name })} />
-        <SavedDate label={t('tastings.setup.when', 'When')} value={tasting.date} onSave={(date) => save({ date })} />
-        <SavedField label={t('tastings.setup.place', 'Where')} value={tasting.place} maxLength={LIMITS.place} onSave={(place) => save({ place })} />
+        <SavedField tasting={tasting} name="name" label={t('tastings.setup.name', 'Name')} stored={tasting.name} maxLength={LIMITS.name} required onSave={(name, again) => saveText({ name }, again)} />
+        <SavedDate tasting={tasting} label={t('tastings.setup.when', 'When')} onSave={(date, again) => saveText({ date }, again)} />
+        <SavedField tasting={tasting} name="place" label={t('tastings.setup.place', 'Where')} stored={tasting.place} maxLength={LIMITS.place} onSave={(place, again) => saveText({ place }, again)} />
         <SavedField
+          tasting={tasting}
+          name="theme"
           label={t('tastings.setup.theme', 'Theme')}
-          value={tasting.theme}
+          stored={tasting.theme}
           maxLength={LIMITS.theme}
           multiline
           placeholder={t('tastings.setup.themePlaceholder', 'e.g. Nebbiolo under 400 kr, one bottle each')}
-          onSave={(theme) => save({ theme })}
+          onSave={(theme, again) => saveText({ theme }, again)}
         />
       </div>
 
@@ -294,7 +301,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
             })}
           </fieldset>
         )}
-        <GuessSetup tasting={tasting} save={save} currency={user?.preferences?.currency} />
+        <GuessSetup tasting={tasting} act={act} save={save} currency={user?.preferences?.currency} />
         <PriceSetting tasting={tasting} act={act} />
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}
@@ -327,7 +334,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
         {blocked
           ? <p className="help-text">{blocked}</p>
           : <p className="help-text">{t('tastings.setup.startHelp', 'You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.')}</p>}
-        <button type="button" className="tasting-link-btn tasting-danger-link" onClick={() => setDeleting(true)}>{t('tastings.setup.delete', 'Delete this tasting')}</button>
+        <DeleteTasting tasting={tasting} act={act} onDeleted={onDeleted} />
       </div>
 
       {starting && (
@@ -341,14 +348,6 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await act(startTasting(apiFetch, tasting.id)); setStarting(false); }}
           onCancel={() => setStarting(false)}
-        />
-      )}
-      {deleting && (
-        <ConfirmModal
-          title={t('tastings.setup.delete', 'Delete this tasting')}
-          message={t('tastings.setup.deleteConfirm', 'The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.')}
-          onConfirm={async () => { const body = await act(deleteTasting(apiFetch, tasting.id)); setDeleting(false); if (body) onDeleted(); }}
-          onCancel={() => setDeleting(false)}
         />
       )}
     </div>

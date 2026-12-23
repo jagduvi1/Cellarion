@@ -168,7 +168,7 @@ export default function PeoplePanel({ tasting, act }) {
           <li key={taster.id} className={`tasting-person${taster.state === 'declined' ? ' tasting-person--declined' : ''}`}>
             <span className="tasting-person-name">{taster.name || t('tastings.people.formerMember', 'Former member')}</span>
             {taster.role === 'host' && <span className="tasting-tag">{t('tastings.people.host', 'Host')}</span>}
-            {taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
+            {needsHelper && taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
             {taster.guest && <span className="tasting-tag tasting-tag--quiet">{taster.paper ? t('tastings.people.paper', 'On paper') : t('tastings.people.guest', 'Guest')}</span>}
             {taster.state === 'invited' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.invited', 'Invited')}</span>}
             {taster.state === 'declined' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.declined', 'Declined')}</span>}

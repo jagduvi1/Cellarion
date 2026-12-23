@@ -112,6 +112,14 @@ test('a taster who ranked a glass is done with it, whatever else they left out',
   expect(isDone({ score: null, note: 'tar' })).toBe(false);
 });
 
+test('where the wines are ranked a guess does not make a taster done: their order is still to come', () => {
+  const guessed = { score: null, rank: null, guess: { vintage: '2016' } };
+  expect(isDone(guessed, { ranked: true })).toBe(false);
+  expect(isDone({ ...guessed, rank: 1 }, { ranked: true })).toBe(true);
+  // Where they are scored it is: a taster may play the guessing alone.
+  expect(isDone(guessed)).toBe(true);
+});
+
 describe('what each person may see of the ranks', () => {
   const HOST = 'aaaaaaaaaaaaaaaaaaaaaaa1';
   const ANNA = 'aaaaaaaaaaaaaaaaaaaaaaa2';
@@ -163,6 +171,14 @@ describe('what each person may see of the ranks', () => {
       expect(glass).not.toHaveProperty('scores');
     }
     expect(JSON.stringify(view).match(/"rank":/g)).toHaveLength(3); // the host's own
+  });
+
+  test('somebody who only guessed is not among those the host is told are done', () => {
+    const entries = [...tasting().entries, ...WINE_IDS.map((wine) => ({ taster: T_GUEST, wine, score: null, rank: null, note: '', guess: { vintage: '2016' } }))];
+    const guessFields = [{ field: 'vintage', points: 10 }];
+    const doneWith = (over) => viewFor(tasting({ entries, guessFields, ...over }), T_HOST).glasses.map((g) => g.scoredBy);
+    expect(doneWith({})).toEqual([[T_HOST, T_ANNA], [T_HOST, T_ANNA], [T_HOST, T_ANNA]]);
+    expect(doneWith({ method: 'score' }).every((who) => who.includes(T_GUEST))).toBe(true);
   });
 
   test('a revealed wine has its average rank, its place, everybody\'s rank, and how far the asker\'s is from the group\'s', () => {

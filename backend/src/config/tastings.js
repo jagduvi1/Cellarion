@@ -31,6 +31,8 @@ const BRINGERS_ONLY = Object.freeze(['bringers']);
  * wines are open and there is no key to hold.
  */
 const keyHoldersFor = (mode, bring = false) => (bring && mode !== 'open' ? BRINGERS_ONLY : KEY_HOLDERS_BY_MODE[mode]);
+/** Does this key holder need a taster who helps the host: somebody who bags the bottles, or turns bag numbers into letters? */
+const needsHelper = (keyHolder) => keyHolder === 'helper' || keyHolder === 'split';
 
 // The rating scales of utils/ratingUtils.
 const SCALES = Object.freeze(['5', '20', '100']);
@@ -161,6 +163,6 @@ function letterAt(index) {
 }
 
 module.exports = {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
   GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

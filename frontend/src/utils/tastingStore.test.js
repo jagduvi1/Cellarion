@@ -1,6 +1,6 @@
 import { memoryStorage, blockedStorage } from '../components/tastings/__fixtures__/tasting';
 import {
-  readGuestKey, writeGuestKey, readJoinedTasting, writeJoinedTasting, forgetGuestSeat, readDrafts, writeDrafts,
+  readGuestKey, writeGuestKey, readJoinedTasting, writeJoinedTasting, forgetGuestSeat, readDrafts, writeDrafts, readUnsentForms, keepUnsent,
 } from './tastingStore';
 
 // What a tasting keeps on the device: a guest's seat (the key, and where the
@@ -39,6 +39,18 @@ describe('with storage that works', () => {
     expect(readDrafts('t1', 'me')).toEqual({ C: { score: 90, at: 1 } });
     expect(readDrafts('t1', 'other')).toEqual({});
     writeDrafts('t1', 'me', {});
+    expect(window.localStorage.size).toBe(0);
+  });
+
+  test('what a form saved is kept by its name until it is forgotten, and the last one leaves nothing behind', () => {
+    keepUnsent('t1', 'setting.name', 'Barolo night');
+    keepUnsent('t1', 'answer.w1', { price: 45 });
+    expect(readUnsentForms('t1')).toEqual({ 'setting.name': 'Barolo night', 'answer.w1': { price: 45 } });
+    expect(readUnsentForms('t2')).toEqual({});
+    keepUnsent('t1', 'setting.name', undefined);
+    keepUnsent('t1', 'never.kept', undefined);
+    expect(readUnsentForms('t1')).toEqual({ 'answer.w1': { price: 45 } });
+    keepUnsent('t1', 'answer.w1', undefined);
     expect(window.localStorage.size).toBe(0);
   });
 

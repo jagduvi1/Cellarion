@@ -159,6 +159,37 @@ describe('each taster brings a bottle', () => {
     expect(screen.queryByText('Your bottle')).toBeNull();
   });
 
+  test('an invitation says that there is a bottle to bring, and one to a tasting where there is none does not', async () => {
+    const invited = { ...tastingView().me, state: 'invited' };
+    view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, me: invited });
+    const first = renderRoom();
+    await screen.findByText('Hanna invites you to this tasting.');
+    expect(screen.getByText('Each taster brings a bottle')).toBeTruthy();
+    first.unmount();
+    view = tastingView({ status: 'planned', glasses: null, me: invited });
+    renderRoom();
+    await screen.findByText('Hanna invites you to this tasting.');
+    expect(screen.queryByText('Each taster brings a bottle')).toBeNull();
+  });
+
+  test('in the lobby a long name without a space breaks, so the list of people stays on a phone', async () => {
+    const name = 'Wolfeschlegelsteinhausenbergerdorffmaier';
+    view = tastingView({ status: 'planned', glasses: null, tasters: tastingView().tasters.map((one) => (one.id === 't-ben' ? { ...one, name } : one)) });
+    renderRoom();
+    expect((await screen.findByText(`Hanna, ${name}`)).className).toBe('tasting-breaks');
+  });
+
+  test('the lobby has no heading over wines nobody has put in yet: it counts them', async () => {
+    const counts = { wines: 0, flights: 0, tasters: 3, revealed: 0 };
+    for (const mode of ['semi_blind', 'open']) {
+      view = tastingView({ bring: true, mode, keyHolder: mode === 'open' ? 'host' : 'bringers', status: 'planned', glasses: null, flight: [], counts });
+      const shown = renderRoom();
+      expect(await screen.findByText('0 wines')).toBeTruthy();
+      expect(screen.queryByText(/^The wines, in no particular order$|^The flight$/)).toBeNull();
+      shown.unmount();
+    }
+  });
+
   test('a bottle sent from a lobby that has not heard of the start is not added, and the page looks again at once: there is the table', async () => {
     view = tastingView({ bring: true, keyHolder: 'bringers', myWines: [], status: 'planned', glasses: null, can: { ...tastingView().can, bring: true, score: false } });
     session.bringWines = vi.fn(async () => {
@@ -311,6 +342,25 @@ describe('the host', () => {
     const key = screen.getByText('The key').closest('.tasting-key');
     expect(key.textContent).toContain('BDauvissat — Chablis Les Clos 2020');
     expect(key.textContent).not.toContain('Barolo'); // revealed already
+  });
+
+  test('can delete the tasting at every stage after the start too, from the foot of their side, and only on a yes', async () => {
+    const calls = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'DELETE').map(([url]) => url);
+    auth.apiFetch = vi.fn(async (url, options = {}) => (options.method === 'DELETE' ? answer({ deleted: true }) : answer({ tasting: view })));
+    for (const status of ['running', 'closed']) {
+      view = hostView(status === 'running' ? {} : { status, can: { ...hostView().can, edit: false, addWines: false, invite: false, reveal: false, close: false, score: false } });
+      const shown = renderRoom();
+      fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete this tasting' }));
+      expect(screen.getByText('The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.')).toBeTruthy();
+      expect(onGone).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(onGone).toHaveBeenCalledTimes(1));
+      expect(calls()).toEqual(['/api/tastings/tasting1']);
+      shown.unmount();
+      onGone.mockClear();
+      auth.apiFetch.mockClear();
+    }
   });
 
   test('a refusal from the server is said on the page', async () => {

@@ -115,6 +115,60 @@ describe('the scoring sheet', () => {
     ]);
   });
 
+  describe('of a semi-blind tasting where something is guessed', () => {
+    const asked = (over = {}) => ({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }, { field: 'vintage', points: 10 }], ...over });
+    const listed = () => [...paper().querySelectorAll('li')].map((li) => li.textContent);
+    const IN_ORDER = ['Brovia — Barolo Cannubi 2016', 'Dauvissat — Chablis Les Clos 2020', 'Tondonia — Rioja 2011'];
+    // The host's rows stand in the order the wines are poured in, with the letters of the ones that are revealed.
+    const poured = (view) => [2, 0, 1].map((i, at) => ({ ...view.flight[i], letter: 'ABC'[at], revealed: at === 0 }));
+
+    test('it names the wines there are to choose from, by name and with no letter beside one, whoever prints it', () => {
+      const host = holdingTheKey(asked());
+      const { rerender } = render(<TastingPrint tasting={{ ...host, flight: poured(host) }} />);
+      sheets();
+      expect(within(paper()).getByRole('heading', { name: 'The wines, in no particular order' })).toBeTruthy();
+      expect(listed()).toEqual(IN_ORDER);
+      expect(rowsOf(tables()[0])).toEqual([['', 'Score (50–100)', 'Which wine', 'Vintage', 'Notes'], ['A', '', '', '', ''], ['B', '', '', '', ''], ['C', '', '', '', '']]);
+
+      // A taster's own line-up, where the row of a revealed wine says its letter.
+      const lineup = [WINES[1], WINES[2], WINES[0]].map((wine, i) => ({ id: `pick-${i}`, wine, ...(i === 0 ? { letter: 'B' } : {}) }));
+      rerender(<TastingPrint tasting={tastingView(asked({ flight: lineup }))} />);
+      expect(listed()).toEqual(IN_ORDER);
+    });
+
+    test('where each taster brings a bottle the host\'s has the list once they are sent it, and before the start not a part of one', () => {
+      const planned = plannedHostView(asked({ bring: true, keyHolder: 'bringers' }));
+      planned.flight = [planned.flight[0], { id: 'w-b', bag: 2, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Anna' }, planned.flight[2]];
+      const { rerender } = render(<TastingPrint tasting={planned} />);
+      sheets();
+      expect(listed()).toEqual([]);
+      expect(paper().textContent).not.toMatch(/no particular order|Barolo|Anna/);
+      rerender(<TastingPrint tasting={{ ...holdingTheKey(asked({ bring: true, keyHolder: 'bringers' })), flight: planned.flight, lineup: WINES.map((wine) => ({ wine })) }} />);
+      expect(listed()).toEqual(IN_ORDER);
+    });
+
+    test('nothing of the wines is on the sheet of a blind one', () => {
+      for (const mode of ['blind', 'double_blind']) {
+        const shown = render(<TastingPrint tasting={holdingTheKey(asked({ mode, guessFields: [{ field: 'vintage', points: 10 }] }))} />);
+        sheets();
+        expect(paper().textContent).not.toMatch(ANY_WINE);
+        shown.unmount();
+      }
+    });
+  });
+
+  test('it is offered for as long as something can be entered: once every wine is revealed only the results are', () => {
+    const offered = () => screen.queryAllByRole('button').map((button) => button.textContent);
+    const done = tastingView().glasses.map((g) => ({ ...tastingView().glasses[0], letter: g.letter }));
+    for (const status of ['revealed', 'closed']) {
+      const shown = render(<TastingPrint tasting={tastingView({ status, glasses: done })} />);
+      expect([status, offered()]).toEqual([status, ['Print the results']]);
+      shown.unmount();
+    }
+    render(<TastingPrint tasting={tastingView()} />);
+    expect(offered()).toEqual(['Print scoring sheets', 'Print the results']);
+  });
+
   test('without a wine there is nothing to print', () => {
     render(<TastingPrint tasting={plannedHostView({ flight: [], counts: { wines: 0, flights: 0, tasters: 1, revealed: 0 } })} />);
     expect(screen.queryByRole('button')).toBeNull();

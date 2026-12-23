@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
 import { SCALE_META } from '../../utils/ratingUtils';
-import { formatDateTime } from '../../utils/appLocale';
-import { averageRankText, guessFieldText, isRanked, letterAt, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { appLocale, formatDateTime } from '../../utils/appLocale';
+import { averageRankText, guessFieldText, isRanked, letterAt, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // As many wines side by side as a sheet of paper has room for.
 const WINES_ACROSS = 12;
@@ -49,15 +49,31 @@ function FlightTitle({ tasting, flight }) {
 FlightTitle.propTypes = { tasting: PropTypes.object.isRequired, flight: PropTypes.number };
 
 /**
+ * The wines a sheet to guess on names under its table: in a semi-blind tasting
+ * everyone with a phone can open that list, and guesses out of the same total.
+ * By name, since the host's own rows stand in the order they are poured in, and
+ * without the letter of one that is revealed. Before the start the host of a
+ * tasting each taster brings a bottle to is not told what the others brought:
+ * then there is no list.
+ */
+function sheetLineup(tasting) {
+  if (tasting.mode !== 'semi_blind' || !tasting.guessFields.length) return [];
+  const rows = lineupOf(tasting);
+  return rows.every((row) => row.wine) ? rows.map((row) => wineLine(row.wine)).sort((a, b) => a.localeCompare(b, appLocale())) : [];
+}
+
+/**
  * For somebody without a phone it is the only thing they read, so it says what
  * a guest reads before joining: who is shown what they write, that it is kept,
  * and how it goes away. Above the glasses, so it is on the first page however
- * many there are.
+ * many there are. Under them are the wines there are to choose from, where the
+ * tasting names them (sheetLineup).
  */
 function Sheet({ tasting, rows: all }) {
   const { t } = useTranslation();
   const ranking = isRanked(tasting);
   const { min, max } = SCALE_META[tasting.scale];
+  const lineup = sheetLineup(tasting);
   const kind = `tasting-print-sheet${ranking ? ' tasting-print-sheet--ranked' : ''}${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`;
   return (
     <>
@@ -92,6 +108,12 @@ function Sheet({ tasting, rows: all }) {
           </table>
         </Fragment>
       ))}
+      {lineup.length > 0 && (
+        <>
+          <h2>{t('tastings.lobby.lineup', 'The wines, in no particular order')}</h2>
+          <ul className="tasting-print-lineup">{lineup.map((wine, i) => <li key={i}>{wine}</li>)}</ul>
+        </>
+      )}
     </>
   );
 }
@@ -174,8 +196,8 @@ function Results({ tasting, revealed }) {
 Results.propTypes = { tasting: PropTypes.object.isRequired, revealed: PropTypes.array.isRequired };
 
 /**
- * Paper, with the browser's own print: scoring sheets for the table, and the
- * results. The two buttons are on the page; what they print is drawn into the
+ * Paper, with the browser's own print: scoring sheets for the table, until
+ * every wine is revealed, and the results. The two buttons are on the page; what they print is drawn into the
  * page when one is pressed, hidden on screen and the only thing on paper
  * (Tastings.css): while it is there the document's body carries the class that
  * keeps the rest of the page, the host's key with it, off the paper. It is
@@ -187,9 +209,11 @@ export default function TastingPrint({ tasting }) {
   const [what, setWhat] = useState(null);
   const rows = sheetRows(tasting);
   const revealed = (tasting.glasses || []).filter((g) => g.revealed);
-  // A sheet to rank on has to say which wines are ranked together. A taster of
-  // a tasting that hides its wines is not told that before the start.
-  const sheets = !isRanked(tasting) || tasting.counts.flights < 2 || rows.every((row) => row.flight);
+  // A sheet is for what can still be entered. One to rank on also has to say
+  // which wines are ranked together, and a taster of a tasting that hides its
+  // wines is not told that before the start.
+  const sheets = (tasting.status === 'planned' || tasting.status === 'running')
+    && (!isRanked(tasting) || tasting.counts.flights < 2 || rows.every((row) => row.flight));
   const printing = Boolean(what && rows.length);
   useLayoutEffect(() => {
     if (!printing) return undefined;

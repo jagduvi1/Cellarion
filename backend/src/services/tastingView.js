@@ -290,8 +290,8 @@ function buildView(tasting, me, ctx) {
         glass.askDrunk = Boolean(tasting.startedAt && wine.bottle && !wine.drunkAnsweredAt
           && me.user && wine.addedBy && sameId(wine.addedBy, me.user) && ctx.askDrunk.has(String(wine.bottle)));
       } else if (isHost) {
-        // Who is done with it (a score, a rank or a guess), never what they entered.
-        glass.scoredBy = forWine.filter(isDone).map((e) => e.taster);
+        // Who is done with it (tastingGuess.isDone), never what they entered.
+        glass.scoredBy = forWine.filter((e) => isDone(e, { ranked: ranking })).map((e) => e.taster);
         // The one exception: what was typed in for the tasters on paper.
         if (onPaper.size) {
           glass.paper = forWine.filter((e) => onPaper.has(String(e.taster))).map((e) => ({

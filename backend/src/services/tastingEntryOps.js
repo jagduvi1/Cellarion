@@ -186,10 +186,11 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   const now = new Date();
   // The others' screens show who is done with a glass, not what they
   // entered: only a first score or guess, or the last one going away, is a
-  // change for them. The taster's own screens read the scale they score on
+  // change for them (nothing here is where the wines are ranked: a place comes
+  // with saveRanking). The taster's own screens read the scale they score on
   // from the tasting, so a new one moves the version too; and an entry typed
   // in for a taster on paper is on every screen of the host's.
-  const bump = isDone(before) !== isDone({ ...next, rank }) || rememberScale || Boolean(whose.paper);
+  const bump = isDone(before, { ranked: ranking }) !== isDone({ ...next, rank }, { ranked: ranking }) || rememberScale || Boolean(whose.paper);
   const extra = {
     ...(bump ? { $inc: { version: 1 } } : {}),
   };

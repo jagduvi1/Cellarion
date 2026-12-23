@@ -16,7 +16,7 @@ import { LIMITS, asShown, onlyShowsPrices, wineLine } from '../../config/tasting
  *
  * In the lobby, and above the table while the tasting runs, where somebody
  * who has not brought one yet can still open it and add a late bottle, which
- * asks first (AddWine `stays`). The host puts wines in with the flight, before
+ * asks first (AddWine `asks`). The host puts wines in with the flight, before
  * the start and after; here they only read the letters of their own.
  *
  * What the bottle cost is theirs to say or not, and is asked for where the
@@ -52,7 +52,7 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
       {blind && planned && !rows.length && (
         <p className="help-text">{t('tastings.bring.help', 'Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.')}</p>
       )}
-      <AddWine onAdd={add} busy={busy} guest={session.guest} stays={!planned} />
+      <AddWine onAdd={add} busy={busy} guest={session.guest} asks={planned ? null : 'stays'} />
     </>
   );
   // At the table the scoring comes first: a taster without a bottle gets one line to open.

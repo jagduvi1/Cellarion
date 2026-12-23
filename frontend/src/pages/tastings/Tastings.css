@@ -24,6 +24,17 @@
   white-space: nowrap;
 }
 
+/* A name or a wine as somebody typed it, in a sentence or a dialog's title:
+   one without a space breaks where the line ends. */
+.tasting-breaks {
+  overflow-wrap: anywhere;
+}
+
+/* A dialog opened from a centred row reads from the left, like every other. */
+.tasting-dialog {
+  text-align: start;
+}
+
 /* ── Overview ─────────────────────────────────────────────────────────── */
 
 .tastings-new {
@@ -1057,6 +1068,7 @@
 .tasting-confirm-line {
   display: block;
   margin-top: 0.4rem;
+  overflow-wrap: anywhere;
   font: var(--text-meta);
   color: var(--color-text-secondary);
 }
@@ -1529,7 +1541,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  counter-reset: place;
 }
 
 .tasting-leaderboard li {
@@ -1538,12 +1549,11 @@
   gap: 0.75rem;
   padding: 0.4rem 0;
   border-bottom: 1px solid var(--color-border-light);
-  counter-increment: place;
   overflow-wrap: anywhere;
 }
 
 .tasting-leaderboard li::before {
-  content: counter(place);
+  content: attr(data-place);
   min-width: 1.5rem;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
@@ -1763,6 +1773,21 @@
 
   .tasting-print tr {
     break-inside: avoid;
+  }
+
+  /* The wines to match the glasses to, under the table: side by side where there is room. */
+  .tasting-print-lineup {
+    columns: 2;
+    column-gap: 2rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tasting-print-lineup li {
+    padding: 0.15rem 0;
+    break-inside: avoid;
+    overflow-wrap: anywhere;
   }
 
   /* Room to write in by hand. */

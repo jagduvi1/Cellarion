@@ -73,7 +73,9 @@ function NamedPick({ label, options, onPick, placeholder }) {
       // Focus moves on as it would; the suggestion goes with it.
       if (on) pick(on);
     } else if (e.key === 'Escape' && showing) {
+      // The list's alone: a dialog around the form closes on the next one (components/Modal listens on the document).
       e.preventDefault();
+      e.stopPropagation();
       close();
     }
   };

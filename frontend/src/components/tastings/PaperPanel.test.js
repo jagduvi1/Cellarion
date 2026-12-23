@@ -409,6 +409,18 @@ describe('typed in where the signal comes and goes', () => {
     expect(sent).toEqual([['C', 't-per', { score: 90 }], ['reveal', { all: true }]]);
   });
 
+  test('a score that fits no scale is not saved, so a reveal asks for it, also from somebody whose guess is in', async () => {
+    view = running();
+    view.glasses = view.glasses.map((g) => (g.revealed ? g : { ...g, scoredBy: ['t-host', 't-me', 't-ben', 't-olga', 't-per'] }));
+    await openPage();
+    await openTab('Host');
+    type(field('Olga, wine C'), '888');
+    await leave(field('Olga, wine C'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal all wines' }));
+    expect(screen.getByText('C: not scored yet by Olga')).toBeTruthy();
+    expect(screen.queryByText(/^B: not scored/)).toBeNull();
+  });
+
   test('a score whose wine was revealed before it got there is named, with whose it was', async () => {
     await openPage();
     await openTab('Host');
@@ -487,10 +499,10 @@ describe('the rest of a sheet', () => {
     guessFields: [{ field: 'grape', points: 10 }, { field: 'vintage', points: 10 }, { field: 'producer', points: 10 }],
     glasses: running().glasses.map((g) => (g.letter === 'B' ? { ...g, paper: [{ taster: 't-olga', score: 91, scale: '100', note: 'cherries', guess: { wine: null, grapes: [], country: null, region: null, appellation: '', vintage: '2015', producer: '', price: null } }] } : g)),
   });
-  const openPage = async (view) => {
+  const openPage = async (view, grapes = []) => {
     auth.apiFetch = vi.fn(async (path, options = {}) => {
       if (options.method === 'PUT') return answer({ entry: { letter: 'C', score: null, scale: '100', note: '', guess: null, ...JSON.parse(options.body) }, version: view.version });
-      if (path.endsWith('/vocabulary')) return answer({ countries: [], regions: [], grapes: [] });
+      if (path.endsWith('/vocabulary')) return answer({ countries: [], regions: [], grapes });
       return answer({ tasting: view });
     });
     render(
@@ -539,6 +551,23 @@ describe('the rest of a sheet', () => {
     fireEvent.change(c, { target: { value: 'pick-a' } });
     await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Done' })); });
     await waitFor(() => expect(saved()).toEqual([['/api/tastings/tasting1/entries/C?for=t-olga', { guess: expect.objectContaining({ wine: 'pick-a' }) }]]));
+  });
+
+  test('Escape closes the suggestions and leaves the sheet open, with what was typed and nothing saved; the next one closes the sheet', async () => {
+    await openPage(guessing(), [{ id: 'g1', name: 'Nebbiolo', synonyms: [] }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Olga' }));
+    const grape = within(screen.getByRole('dialog', { name: 'Olga' })).getAllByRole('combobox', { name: 'Grape' })[0];
+    act(() => { grape.focus(); });
+    fireEvent.change(grape, { target: { value: 'Neb' } });
+    expect(await screen.findByRole('option', { name: 'Nebbiolo' })).toBeTruthy();
+
+    fireEvent.keyDown(grape, { key: 'Escape' });
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Olga' })).toBeTruthy();
+    expect(grape.value).toBe('Neb');
+    expect(saved()).toEqual([]);
+    fireEvent.keyDown(grape, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   test('where nothing is guessed it has the notes alone', async () => {

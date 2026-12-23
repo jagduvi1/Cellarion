@@ -140,6 +140,14 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
     });
   });
 
+  test('whoever holds the join link reads that there is a bottle to bring before they join, and nothing of the bottles', async () => {
+    const { id } = await bottlesIn();
+    const code = await openLink(id);
+    const { invite } = (await guestApi('GET', `/invite/${code}`)).body;
+    expect(invite.bring).toBe(true);
+    expect(Object.keys(invite).sort()).toEqual(['bring', 'date', 'host', 'name', 'place', 'started']);
+  });
+
   describe('a member and a guest each bring one', () => {
     test('the host is told whose bottles are there and nothing of what they are, before and after the start', async () => {
       const { id, bottle, guestKey } = await bottlesIn();

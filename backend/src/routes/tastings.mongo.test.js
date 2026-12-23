@@ -174,7 +174,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
 
       const invite = await guestApi('GET', `/invite/${code}`);
-      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false } });
+      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false, bring: false } });
 
       expect((await guestApi('POST', '/join', null, { code, name: '   ' })).body.code).toBe('tasting_guest_name_needed');
       const joined = await guestApi('POST', '/join', null, { code, name: ' Carla <i>B</i> ' });

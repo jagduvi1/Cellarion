@@ -18,7 +18,8 @@ function modeForTaster(t, mode) {
  * answer, then what to expect and who is coming. The page updates by itself
  * when the host starts. It says before anyone writes that a score and a note
  * are shown to the whole table at the reveal. Where each taster brings a
- * bottle, this is where they say which.
+ * bottle an invitation says so, and once it is accepted this is where they say
+ * which.
  */
 export default function TastingLobby({ tasting, session, act, onDeclined, vocabulary }) {
   const { t } = useTranslation();
@@ -52,7 +53,8 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
             ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
-        {tasting.flight ? (
+        {invited && tasting.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
+        {tasting.flight && tasting.flight.length > 0 ? (
           <>
             <h2>{tasting.mode === 'open' ? t('tastings.flight.title', 'The flight') : t('tastings.lobby.lineup', 'The wines, in no particular order')}</h2>
             <ul className="tasting-lineup">
@@ -69,7 +71,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
       {!invited && (
         <div className="tasting-card">
           <h2>{t('tastings.people.title', 'People')}</h2>
-          <p>{[tasting.host.name, ...others.filter((taster) => taster.role !== 'host').map((taster) => taster.name)].filter(Boolean).join(', ')}</p>
+          <p className="tasting-breaks">{[tasting.host.name, ...others.filter((taster) => taster.role !== 'host').map((taster) => taster.name)].filter(Boolean).join(', ')}</p>
           {tasting.status === 'planned' && (
             <p className="help-text" role="status">{t('tastings.lobby.waiting', 'The host has not started yet. This page updates by itself when they do.')}</p>
           )}

@@ -182,6 +182,33 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('the helper of a double-blind tasting', () => {
+    const rolesIn = async (id) => (await Tasting.findById(id).lean()).tasters.map((t) => t.role);
+    const withHelper = async () => {
+      const id = await newTasting({ mode: 'double_blind' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      const anna = (await api('GET', `/${id}`, HOST)).body.tasting.tasters.find((t) => t.name.startsWith('Anna'));
+      await api('PUT', `/${id}/helper`, HOST, { tasterId: anna.id });
+      expect(await rolesIn(id)).toEqual(['host', 'helper']);
+      return id;
+    };
+
+    test('is one of the tasters again once a setting leaves nothing to help with, in the same step', async () => {
+      for (const setting of [{ bring: true }, { mode: 'blind' }, { mode: 'open' }]) {
+        const id = await withHelper();
+        const { body } = await api('PATCH', `/${id}`, HOST, setting);
+        expect([setting, body.tasting.tasters.map((t) => t.role)]).toEqual([setting, ['host', 'taster']]);
+        expect(await rolesIn(id)).toEqual(['host', 'taster']);
+      }
+    });
+
+    test('stays the helper through every setting that still needs one', async () => {
+      const id = await withHelper();
+      for (const setting of [{ keyHolder: 'split' }, { mode: 'double_blind', name: 'Renamed' }, { guessFields: ['grape'] }]) await api('PATCH', `/${id}`, HOST, setting);
+      expect(await rolesIn(id)).toEqual(['host', 'helper']);
+    });
+  });
+
   describe('the currency a price is guessed in', () => {
     const PRICE = [{ field: 'price', points: 10 }];
 

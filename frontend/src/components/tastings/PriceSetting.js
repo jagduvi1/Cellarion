@@ -1,27 +1,47 @@
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import SaveState from './SaveState';
 import { useAuth } from '../../contexts/AuthContext';
+import useSavedField from '../../hooks/useSavedField';
 import { updateTasting } from '../../api/tastings';
 import { asksForPrice } from '../../config/tastings';
 
-/** The currency of a tasting's prices, by its three letters: saved when the host leaves the field with a whole one in it. */
-export function CurrencyField({ tasting, save }) {
+/**
+ * The currency of a tasting's prices, by its three letters: saved when the host leaves the field with a whole one in it,
+ * and kept in it until that has got through (hooks/useSavedField).
+ */
+export function CurrencyField({ tasting, act }) {
   const { t } = useTranslation();
+  const { apiFetch } = useAuth();
+  const field = useSavedField({
+    tastingId: tasting.id,
+    name: 'currency',
+    stored: tasting.currency || '',
+    save: (currency, again) => act(updateTasting(apiFetch, tasting.id, { currency }), again ? undefined : { currency }, { kept: true }),
+  });
+  const leave = () => {
+    const next = field.text.trim().toUpperCase();
+    field.leave(/^[A-Z]{3}$/.test(next) ? next : undefined);
+  };
   return (
-    <label className="tasting-field">
-      <span>{t('tastings.guess.currency', 'Prices are in')}</span>
-      <input
-        className="input tasting-currency"
-        type="text"
-        maxLength={3}
-        defaultValue={tasting.currency || ''}
-        key={tasting.currency || ''}
-        onBlur={(e) => { const next = e.target.value.trim().toUpperCase(); if (/^[A-Z]{3}$/.test(next) && next !== tasting.currency) save({ currency: next }); }}
-      />
-    </label>
+    <>
+      <label className="tasting-field">
+        <span>{t('tastings.guess.currency', 'Prices are in')}</span>
+        <input
+          className="input tasting-currency"
+          type="text"
+          maxLength={3}
+          value={field.text}
+          onFocus={() => field.type(field.text)}
+          onChange={(e) => field.type(e.target.value)}
+          onBlur={leave}
+        />
+      </label>
+      {field.waiting && <SaveState state="waiting" />}
+    </>
   );
 }
-CurrencyField.propTypes = { tasting: PropTypes.object.isRequired, save: PropTypes.func.isRequired };
+CurrencyField.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
 
 /**
  * Whether the results tell the tasters what the wines cost, for the host to
@@ -46,7 +66,7 @@ export default function PriceSetting({ tasting, act }) {
         <input type="checkbox" checked={Boolean(tasting.showPrices)} onChange={(e) => save({ showPrices: e.target.checked })} />
         <span>{t('tastings.setup.showPrices', 'Show the wines\' prices with the results')}</span>
       </label>
-      {tasting.showPrices && <CurrencyField tasting={tasting} save={save} />}
+      {tasting.showPrices && <CurrencyField tasting={tasting} act={act} />}
     </div>
   );
 }

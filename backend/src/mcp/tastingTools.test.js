@@ -516,6 +516,17 @@ describe('create_tasting and update_tasting', () => {
     expect(respond.description).toMatch(/confirm:true/);
   });
 
+  test('the descriptions say what a late bottle tells a semi-blind table, whoever holds the key', () => {
+    const { description } = tool('update_tasting');
+    expect(description).toMatch(/added while it runs gets the next letter, and in a semi_blind tasting everyone sees one wine and one glass more at the same moment, and so knows which is which/);
+    // Said once, where it is about every tasting, not where it asks for confirm:true.
+    expect(description.match(/one wine and one glass more/g)).toHaveLength(1);
+  });
+
+  test('the descriptions say that where the wines are ranked a guess alone does not make a taster done', () => {
+    expect(tool('get_tasting').description).toMatch(/scored_by \(who is done with it: [^)]*where method is rank who ranked it, a guess alone not being enough/);
+  });
+
   test('the descriptions say that the currency of a price guess is set before the start and fixed by it', () => {
     const update = tool('update_tasting');
     // Not among what can change until the tasting is closed.

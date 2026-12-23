@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
+import DeleteTasting from './DeleteTasting';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
@@ -68,10 +69,14 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
 /**
  * The host's side of a running tasting: who has scored what (never what they
  * scored), the reveal, the key, a late bottle, the people, with a phone and
- * without, and closing. `paper` is what is typed in for the tasters on paper
- * (hooks/usePaperEntries).
+ * without, closing, and deleting it. `paper` is what is typed in for the
+ * tasters on paper (hooks/usePaperEntries).
+ *
+ * What a reveal would lock somebody out of is said before it, on the list and
+ * in the question: who is not done with a glass by the server's count, and whose
+ * sheet is typed in only so far here that it is not saved.
  */
-export default function HostPanel({ tasting, act, vocabulary, paper }) {
+export default function HostPanel({ tasting, act, vocabulary, paper, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // Which reveal the host is being asked to confirm, by its key: what it
@@ -86,7 +91,8 @@ export default function HostPanel({ tasting, act, vocabulary, paper }) {
   const nameOf = new Map(tasting.tasters.map((taster) => [String(taster.id), taster.name]));
   const waitingFor = (glass) => {
     const scored = new Set((glass.scoredBy || []).map(String));
-    return joined.filter((taster) => !scored.has(String(taster.id))).map((taster) => nameOf.get(String(taster.id)));
+    const unfinished = (taster) => Boolean(taster.paper && paper && paper.unfinished(taster.id, glass.letter));
+    return joined.filter((taster) => !scored.has(String(taster.id)) || unfinished(taster)).map((taster) => nameOf.get(String(taster.id)));
   };
 
   const next = hidden[0];
@@ -109,9 +115,17 @@ export default function HostPanel({ tasting, act, vocabulary, paper }) {
     return act(request());
   };
 
-  const stillToScore = (list) => list
-    .map((g) => ({ letter: g.letter, names: waitingFor(g) }))
-    .filter((row) => row.names.length);
+  // Glass by glass, who is not done with it.
+  const stillToCome = (list) => list
+    .map((g) => ({ letter: g.letter, names: waitingFor(g).join(', ') }))
+    .filter((row) => row.names)
+    .map(({ letter, names }) => (
+      <span key={letter} className="tasting-confirm-line">
+        {ranking
+          ? `${letter}: ${t('tastings.reveal.waiting', { names, defaultValue: 'Waiting for {{names}}' })}`
+          : t('tastings.reveal.notScored', { letter, names, defaultValue: '{{letter}}: not scored yet by {{names}}' })}
+      </span>
+    ));
 
   return (
     <section className="tasting-host">
@@ -173,19 +187,15 @@ export default function HostPanel({ tasting, act, vocabulary, paper }) {
         <p className="help-text">{t('tastings.close.guests', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'The guests\' names and what they entered are deleted on {{date}}. The group\'s results stay.' })}</p>
       )}
 
+      <div className="tasting-leave"><DeleteTasting tasting={tasting} act={act} onDeleted={onDeleted} /></div>
+
       {reveal && (
         <ConfirmModal
           title={reveal.label}
           message={(
             <>
               {t('tastings.reveal.confirm', 'What everyone entered for them is locked from then on. This cannot be undone.')}
-              {stillToScore(reveal.glasses).map((row) => (
-                <span key={row.letter} className="tasting-confirm-line">
-                  {ranking
-                    ? `${row.letter}: ${t('tastings.reveal.waiting', { names: row.names.join(', '), defaultValue: 'Waiting for {{names}}' })}`
-                    : t('tastings.reveal.notScored', { letter: row.letter, names: row.names.join(', '), defaultValue: '{{letter}}: not scored yet by {{names}}' })}
-                </span>
-              ))}
+              {stillToCome(reveal.glasses)}
             </>
           )}
           confirmLabel={t('tastings.reveal.yes', 'Reveal')}
@@ -197,7 +207,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper }) {
       {closing && (
         <ConfirmModal
           title={t('tastings.close.title', 'Close the tasting')}
-          message={t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.')}
+          message={<>{t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.')}{stillToCome(hidden)}</>}
           confirmLabel={t('tastings.close.yes', 'Close it')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await locking(() => closeTasting(apiFetch, tasting.id)); setClosing(false); }}
@@ -213,4 +223,5 @@ HostPanel.propTypes = {
   act: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
   paper: PropTypes.object,
+  onDeleted: PropTypes.func.isRequired,
 };

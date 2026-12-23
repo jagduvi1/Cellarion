@@ -42,6 +42,11 @@ describe('on paper', () => {
   });
 });
 
+test('a name somebody typed without a space breaks at the edge, in a dialog and in the list of people', () => {
+  // `anywhere`, not `break-word`: only that lets a dialog's title, which stands in a row, be narrower than the word.
+  for (const selector of ['.tasting-breaks', '.tasting-confirm-line']) expect(rule(selector)['overflow-wrap']).toBe('anywhere');
+});
+
 test('a score moved to backwards is not left behind the names, which stay in view over the scrolling grid', () => {
   const name = rule('.tasting-paper tbody th');
   const cell = rule('.tasting-paper td');

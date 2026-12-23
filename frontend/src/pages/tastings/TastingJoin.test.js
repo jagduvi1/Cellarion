@@ -76,6 +76,16 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   expect(auth.apiFetch).not.toHaveBeenCalled();
 });
 
+test('where each taster brings a bottle the link says so before anybody joins, and says nothing of it elsewhere', async () => {
+  const first = renderPage();
+  await screen.findByRole('heading', { name: 'Friday flight' });
+  expect(screen.queryByText('Each taster brings a bottle')).toBeNull();
+  first.unmount();
+  fetchMock.mockImplementation(async () => answer({ invite: { ...INVITE.invite, bring: true } }));
+  renderPage();
+  expect(await screen.findByText('Each taster brings a bottle')).toBeTruthy();
+});
+
 test('a signed-in member joins with their account, and no guest is made', async () => {
   auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' } })) };
   renderPage();

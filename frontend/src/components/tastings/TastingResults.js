@@ -102,6 +102,9 @@ export default function TastingResults({ tasting, answers }) {
   const said = (facts) => factsLine(facts, asked, { lineup: lineupOf(tasting), currency: tasting.currency });
   // What a wine is, for what was guessed, and what it cost where the host shows that. An answer brings its own currency.
   const answerText = (g) => (g.answer ? factsLine(g.answer, onlyShowsPrices(tasting) ? [...asked, 'price'] : asked) : '');
+  // The guessing, where a revealed wine has an answer to earn points on; the same points are the same place.
+  const guessers = (tasting.leaderboard || []).filter((row) => row.of > 0)
+    .map((row, _, all) => ({ ...row, place: 1 + all.filter((other) => other.points > row.points).length }));
   const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
 
   const answer = async (key, call) => {
@@ -155,12 +158,12 @@ export default function TastingResults({ tasting, answers }) {
         </div>
       )}
 
-      {tasting.leaderboard && tasting.leaderboard.length > 0 && (
+      {guessers.length > 0 && (
         <div className="tasting-card">
           <h2>{t('tastings.guess.leaderboard', 'Best guessers')}</h2>
           <ol className="tasting-leaderboard">
-            {tasting.leaderboard.map((row) => (
-              <li key={row.taster} className={String(row.taster) === String(tasting.me.tasterId) ? 'me' : ''}>
+            {guessers.map((row) => (
+              <li key={row.taster} data-place={row.place} className={String(row.taster) === String(tasting.me.tasterId) ? 'me' : ''}>
                 <span>{nameOf.get(String(row.taster)) || someone}</span>
                 <span>{points(row)}</span>
               </li>

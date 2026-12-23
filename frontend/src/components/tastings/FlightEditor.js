@@ -6,7 +6,9 @@ import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
+import { useUnsentForm } from '../../hooks/useUnsentForms';
 import AddWine from './AddWine';
+import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
 import { formatPrice } from '../../utils/appLocale';
@@ -34,7 +36,9 @@ const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '')
  * The answer is edited here and sent a moment after the host stops typing,
  * or at once when they leave a field: one request at a time, only the
  * fields that changed. While the host is in the form it shows what they
- * typed; once they have left it, it follows the tasting again.
+ * typed; once they have left it, it follows the tasting again, with what has
+ * no answer yet over it: that is kept on the phone and sent again until the
+ * server has it (hooks/useUnsentForms).
  *
  * A price is judged in the tasting's currency, and the server takes one on
  * record in another (a bottle bought in it) as no answer. So does this
@@ -49,50 +53,28 @@ const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '')
  */
 export function WineAnswer({ tasting, row, asked, act, store, vocabulary, priceHint = '' }) {
   const { t } = useTranslation();
-  // The answer as it is being edited here, or null when nothing is.
+  // The answer while somebody is in the form, or null.
   const [draft, setDraft] = useState(null);
   // The same, for a send that starts in the event that made the edit, before the page has drawn it.
   const newest = useRef(null);
   const box = useRef(null);
   const timer = useRef(null);
-  const sending = useRef(false);
-  const again = useRef(false);
-  // What the server took of this draft, until the tasting on screen says so itself.
-  const taken = useRef({});
+  const unsent = useUnsentForm(tasting.id, `answer.${row.id}`, (fields) => act(store(fields), undefined, { kept: true }));
   const elsewhere = (row.answer.price ?? null) !== null && !sameCurrency(row.answer.currency, tasting.currency);
-  // The answer as the tasting counts it.
+  // The answer as the tasting counts it, and over it what was typed here and has not got through.
   const counted = elsewhere ? { ...row.answer, price: null } : row.answer;
   const onRecord = useRef(counted);
   onRecord.current = counted;
-  useEffect(() => { taken.current = {}; }, [row.answer]);
   const hold = (next) => { newest.current = next; setDraft(next); };
 
-  // `staysIn`: the focus is moving to another field of this form.
-  const send = async (staysIn = false) => {
-    if (sending.current) { again.current = true; return; }
-    sending.current = true;
-    let mine = null;
-    let waited = false;
-    try {
-      do {
-        again.current = false;
-        // What the timer was set for goes out now.
-        clearTimeout(timer.current);
-        mine = newest.current;
-        if (!mine) break;
-        const has = { ...onRecord.current, ...taken.current };
-        const changed = Object.fromEntries(ANSWER_KEYS.filter((key) => !sameFact(mine[key], has[key])).map((key) => [key, mine[key]]));
-        if (Object.keys(changed).length) {
-          waited = true;
-          if (await act(store(changed))) taken.current = { ...taken.current, ...changed };
-        }
-      } while (again.current);
-    } finally {
-      sending.current = false;
-    }
-    // Nothing newer was typed and nobody is in the form: show the wine's own answer again.
-    const typingHere = (box.current && box.current.contains(document.activeElement)) || (staysIn && !waited);
-    if (!typingHere && newest.current === mine) hold(null);
+  // Save what was changed: only the fields that say something else than the wine's answer does.
+  const send = () => {
+    clearTimeout(timer.current);
+    const mine = newest.current;
+    if (!mine) return;
+    const has = { ...onRecord.current, ...unsent.now() };
+    const changed = ANSWER_KEYS.filter((key) => !sameFact(mine[key], has[key])).map((key) => [key, mine[key]]);
+    if (changed.length) unsent.put({ ...unsent.now(), ...Object.fromEntries(changed) });
   };
   const sendNow = useRef(send);
   sendNow.current = send;
@@ -102,9 +84,17 @@ export function WineAnswer({ tasting, row, asked, act, store, vocabulary, priceH
   const edit = (next) => {
     hold(next);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => { sendNow.current(); }, SEND_AFTER_MS);
+    timer.current = setTimeout(() => {
+      sendNow.current();
+      // Nobody is in the form: a grape that was tapped away took the focus with it.
+      if (!box.current.contains(document.activeElement)) hold(null);
+    }, SEND_AFTER_MS);
   };
-  const shown = draft || counted;
+  const onLeave = (e) => {
+    sendNow.current();
+    if (!e.currentTarget.contains(e.relatedTarget)) hold(null);
+  };
+  const shown = draft || { ...counted, ...unsent.value };
   const priceIsShown = onlyShowsPrices(tasting);
   const missing = asked.filter((field) => !hasAnswer(shown, field) && !(field === 'price' && priceIsShown));
   const amount = [formatPrice(row.answer.price), row.answer.currency].filter(Boolean).join(' ');
@@ -124,8 +114,9 @@ export function WineAnswer({ tasting, row, asked, act, store, vocabulary, priceH
           </span>
         )}
       </summary>
-      <div ref={box} onBlur={(e) => { sendNow.current(e.currentTarget.contains(e.relatedTarget)); }}>
+      <div ref={box} onBlur={onLeave}>
         <WineFacts fields={asked} value={shown} onChange={edit} vocabulary={vocabulary} currency={tasting.currency} priceNote={[priceNote, priceHint].filter(Boolean).join(' ')} maxGrapes={12} />
+        {unsent.waiting && <SaveState state="waiting" />}
       </div>
     </details>
   );
@@ -142,7 +133,9 @@ WineAnswer.propTypes = {
  * bottle can still be added, and a wine nobody has entered anything for taken
  * out, except where the host does not hold the key: there the server lets no
  * wine go once the letters are dealt (which wine could go would tell the host
- * what is in a glass), so there a late bottle asks first (AddWine `stays`).
+ * what is in a glass), so there a late bottle asks first. So it does in a
+ * semi-blind tasting whoever holds the key, since it gives itself away (AddWine
+ * `asks`).
  * Where each taster brings a bottle, a row the host did not bring says whose it
  * is, or of one that came late only that it is there; the server sends no more
  * of it before its reveal, and once the letters are dealt neither an id nor a
@@ -167,6 +160,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const planned = tasting.can.arrange;
   const wineStays = tasting.status === 'running' && tasting.keyHolder !== 'host';
   const canRemove = tasting.can.addWines && !wineStays;
+  const asks = wineStays ? 'stays' : tasting.status === 'running' && tasting.mode === 'semi_blind' ? 'told' : null;
   // The row of somebody else's hidden bottle does not say its flight; a glass always does.
   const poured = [...rows, ...(tasting.glasses || [])].filter((r) => r.flight);
   const lastFlight = Math.max(1, ...poured.map((r) => r.flight));
@@ -251,10 +245,10 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
         ))}
       </ol>
 
-      {tasting.can.addWines && !full && <AddWine onAdd={add} busy={busy} stays={wineStays} />}
+      {tasting.can.addWines && !full && <AddWine onAdd={add} busy={busy} asks={asks} />}
       {removing && (
         <ConfirmModal
-          title={removeText(removing)}
+          title={<span className="tasting-breaks">{removeText(removing)}</span>}
           message={endsIt(removing) ? t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.') : undefined}
           confirmLabel={t('tastings.people.removeYes', 'Remove')}
           onConfirm={async () => { await remove(removing); setRemoving(null); }}

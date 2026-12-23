@@ -31,7 +31,7 @@ const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
+  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
@@ -426,6 +426,9 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * be tried and taken back: what decides is the mode a bottle was brought in,
  * not the one before.
  *
+ * A setting that leaves nothing for a helper to do makes them a taster like
+ * the others again.
+ *
  * A tasting that shows its prices and has no currency gets the host's own
  * (fitCurrency). The first currency a tasting gets is also that of the prices
  * said before it had one. REST PATCH /api/tastings/:id and MCP update_tasting.
@@ -490,6 +493,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   if (!Object.keys(settings).length) return invalid('Nothing to change');
   const firstCurrency = settings.currency && !tasting.currency;
   if (firstCurrency) guard.currency = null;
+  const helperDone = settings.keyHolder !== undefined && !needsHelper(settings.keyHolder);
 
   const updated = await Tasting.findOneAndUpdate(
     guard,
@@ -500,10 +504,17 @@ async function updateTasting({ req, via }, id, body = {}) {
         // by them from here on, or by nobody again.
         ...(bringTurned ? { 'wines.$[].broughtBy': settings.bring ? me._id : null } : {}),
         ...(firstCurrency ? { 'wines.$[priced].answer.currency': settings.currency } : {}),
+        ...(helperDone ? { 'tasters.$[helper].role': 'taster' } : {}),
       },
       $inc: { version: 1 },
     },
-    { new: true, ...(firstCurrency ? { arrayFilters: [{ 'priced.answer.price': { $ne: null }, 'priced.answer.currency': null }] } : {}) },
+    {
+      new: true,
+      arrayFilters: [
+        ...(firstCurrency ? [{ 'priced.answer.price': { $ne: null }, 'priced.answer.currency': null }] : []),
+        ...(helperDone ? [{ 'helper.role': 'helper' }] : []),
+      ],
+    },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
@@ -799,7 +810,7 @@ async function startTasting({ req, via }, id) {
   const { tasting, me } = loaded;
   if (tasting.status !== 'planned') return REFUSE.notPlanned();
   if (!tasting.wines.length) return REFUSE.noWines();
-  if (['helper', 'split'].includes(tasting.keyHolder) && !tasting.tasters.some((t) => t.role === 'helper' && t.state === 'joined')) {
+  if (needsHelper(tasting.keyHolder) && !tasting.tasters.some((t) => t.role === 'helper' && t.state === 'joined')) {
     return REFUSE.helperNeeded();
   }
   if (asksForPrice(tasting.guessFields) && !tasting.currency) return REFUSE.currencyNeeded();

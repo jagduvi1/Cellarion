@@ -19,12 +19,14 @@ const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
  * its way: the search stays within reach meanwhile, and what is picked from it
  * must not be dropped.
  *
- * `stays`: a wine added now gets its letter at once and cannot be taken out
- * again, so it is asked about first. The question also says what the others can
- * tell: they see the new glass, and in a semi-blind tasting the line-up grows by
- * its wine in the same moment.
+ * `asks` says why a wine added now is asked about first. In a running tasting it
+ * gets its letter at once, and the others see the new glass, and in a semi-blind
+ * one the line-up grows by its wine in the same moment.
+ *   'stays'  it cannot be taken out again either: the question says both
+ *   'told'   it can, by the host who holds the key, but not from what the others
+ *            have read: which wine the new glass is
  */
-export default function AddWine({ onAdd, busy, guest = false, stays = false }) {
+export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState(EMPTY_PICK);
   const [pickerKey, setPickerKey] = useState(0);
@@ -50,7 +52,7 @@ export default function AddWine({ onAdd, busy, guest = false, stays = false }) {
     empty();
   };
   const add = (wine, called, options) => {
-    if (stays) setAsking({ wine, called });
+    if (asks) setAsking({ wine, called });
     else send(wine, options);
   };
   const onPick = (next) => {
@@ -87,7 +89,13 @@ export default function AddWine({ onAdd, busy, guest = false, stays = false }) {
       {asking && (
         <ConfirmModal
           title={t('addBottle.title', 'Add Bottle')}
-          message={t('tastings.bring.late', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.' })}
+          message={(
+            <span className="tasting-breaks">
+              {asks === 'told'
+                ? t('tastings.flight.lateTold', { wine: asking.called, defaultValue: '{{wine}} gets the next letter. The others see the new glass and the new wine in their list at the same moment, so they know which wine it is.' })
+                : t('tastings.bring.late', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.' })}
+            </span>
+          )}
           confirmLabel={t('addBottle.title', 'Add Bottle')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await send(asking.wine, { waits: true }); setAsking(null); }}
@@ -102,5 +110,5 @@ AddWine.propTypes = {
   onAdd: PropTypes.func.isRequired,
   busy: PropTypes.bool,
   guest: PropTypes.bool,
-  stays: PropTypes.bool,
+  asks: PropTypes.oneOf(['stays', 'told']),
 };

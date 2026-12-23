@@ -98,7 +98,7 @@ beforeEach(() => {
     }),
   };
 });
-afterEach(() => { page.unmount(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { page.unmount(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('the order of a sheet', () => {
   test('is sent once its flight holds every place once, and is marked as not complete until then, never as wrong', async () => {
@@ -178,6 +178,36 @@ describe('kept on the phone first', () => {
     expect(onPhone()).toBe('');
   });
 
+  test('a flight that was whole when the phone dropped the page is sent on the next visit, not only shown', async () => {
+    await openPage();
+    await type('Olga, wine A', '2');
+    await type('Olga, wine B', '1');
+    // The last place is typed, and nobody leaves its field.
+    fireEvent.change(field('Olga, wine C'), { target: { value: '3' } });
+    page.unmount();
+    expect(sent).toEqual([]);
+    await openPage();
+    await tick(1000);
+    expect(sent).toEqual([['t-olga', 1, 'BAC']]);
+    expect(placesOf('Olga')).toEqual(['2', '1', '3']);
+    expect(onPhone()).toBe('');
+  });
+
+  test('it is sent when the phone is locked with the last field still open, and half a flight is not', async () => {
+    const locked = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    await openPage();
+    await type('Per, wine A', '1');
+    await type('Olga, wine A', '2');
+    await type('Olga, wine B', '1');
+    fireEvent.change(field('Olga, wine C'), { target: { value: '3' } });
+    locked.mockReturnValue(true);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(0); });
+    expect(sent).toEqual([['t-olga', 1, 'BAC']]);
+    // The way out of the page takes a send with it only when the browser is told to finish it.
+    expect(auth.apiFetch.mock.calls.find(([, options]) => options && options.method === 'PUT')[1].keepalive).toBe(true);
+    expect(placesOf('Per')).toEqual(['1', '', '']);
+  });
+
   test('a whole flight that finds no connection waits, marked as that, and is sent when it is back', async () => {
     await openPage();
     online = false;
@@ -190,6 +220,122 @@ describe('kept on the phone first', () => {
     await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
     expect(sent).toEqual([['t-olga', 1, 'CBA']]);
     expect(placesOf('Olga')).toEqual(['3', '2', '1']);
+  });
+});
+
+describe('typed in on two phones of the host\'s', () => {
+  test('an order that is whole on one takes the place of what was only begun on the other, and nothing is called missing', async () => {
+    await openPage();
+    await type('Olga, wine A', '1');
+    await type('Per, wine A', '1');
+    // On the other phone the whole of Olga's sheet is typed in.
+    store('t-olga', 1, ['B', 'A', 'C']);
+    await tick(4100);
+    expect(placesOf('Olga')).toEqual(['2', '1', '3']);
+    expect(screen.getByText(/^Not complete yet: Per\./)).toBeTruthy();
+    expect(onPhone()).not.toContain('t-olga');
+
+    // The reveal then has nothing of hers to name.
+    view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.flight === 1
+      ? { ...g, revealed: true, wine: wine(g.letter), paper: undefined, scoredBy: undefined, scores: g.paper, result: { ...tastingView().glasses[0].result, average: 1, count: 1 } } : g)) };
+    await tick(4100);
+    expect(screen.getByRole('alert').textContent).toMatch(/^Wine A \(Per\) was revealed/);
+    expect(sent).toEqual([]);
+  });
+
+  test('a correction that was begun gives way to the order given meanwhile, also when the page was closed in between', async () => {
+    store('t-olga', 1, ['A', 'B', 'C']);
+    await openPage();
+    await type('Olga, wine A', '3');
+    page.unmount();
+    store('t-olga', 1, ['B', 'C', 'A']);
+    await openPage();
+    await tick(1000);
+    expect(placesOf('Olga')).toEqual(['3', '1', '2']);
+    expect(marked()).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  test('this phone\'s own order, stored while the next correction is being typed, takes nothing away', async () => {
+    store('t-olga', 1, ['A', 'B', 'C']);
+    await openPage();
+    const answers = auth.apiFetch.getMockImplementation();
+    let letThrough;
+    auth.apiFetch.mockImplementation(async (path, options = {}) => {
+      if (options.method === 'PUT') await new Promise((resolve) => { letThrough = resolve; });
+      return answers(path, options);
+    });
+    await type('Olga, wine A', '2');
+    await type('Olga, wine B', '1');
+    // On its way; and the next correction is begun.
+    await type('Olga, wine C', '2');
+    await act(async () => { letThrough(); await vi.advanceTimersByTimeAsync(0); });
+    await tick(4100);
+    expect(sent).toEqual([['t-olga', 1, 'BAC']]);
+    expect(placesOf('Olga')).toEqual(['2', '1', '2']);
+    expect(marked()).toHaveLength(3);
+  });
+
+  test('nor does an older one of this phone\'s, answered while a newer one waits its turn', async () => {
+    store('t-olga', 1, ['A', 'B', 'C']);
+    await openPage();
+    const answers = auth.apiFetch.getMockImplementation();
+    const held = [];
+    auth.apiFetch.mockImplementation(async (path, options = {}) => {
+      if (options.method === 'PUT') await new Promise((resolve) => { held.push(resolve); });
+      return answers(path, options);
+    });
+    const letOneThrough = () => act(async () => { held.shift()(); await vi.advanceTimersByTimeAsync(0); });
+    // Two whole orders one after the other, and a third begun before either has its answer.
+    for (const [letter, place] of [['A', '2'], ['B', '1'], ['C', '2'], ['A', '3'], ['B', '2']]) await type(`Olga, wine ${letter}`, place);
+    await letOneThrough();
+    expect(sent).toEqual([['t-olga', 1, 'BAC']]);
+    expect(placesOf('Olga')).toEqual(['3', '2', '2']);
+    await letOneThrough();
+    expect(sent[1]).toEqual(['t-olga', 1, 'BCA']);
+    expect(placesOf('Olga')).toEqual(['3', '2', '2']);
+  });
+
+  test('a poll that still has the old order does not undo what is typed on the way to a new one', async () => {
+    store('t-olga', 1, ['A', 'B', 'C']);
+    await openPage();
+    await type('Olga, wine A', '2');
+    // Something else moved: a name was added on another screen.
+    view = { ...view, version: view.version + 1, place: 'At home' };
+    await tick(4100);
+    expect(placesOf('Olga')).toEqual(['2', '2', '3']);
+    await type('Olga, wine B', '1');
+    expect(sent).toEqual([['t-olga', 1, 'BAC']]);
+  });
+});
+
+describe('before what cannot be undone', () => {
+  const dialogText = () => screen.getByRole('dialog').textContent;
+  const progress = () => [...document.querySelectorAll('.tasting-progress li')].map((li) => li.textContent);
+  /** Everybody with a phone has ranked everything; the server says who. */
+  const allRanked = () => {
+    view = { ...view, glasses: view.glasses.map((g) => ({ ...g, scoredBy: ['t-host', 't-me', 't-ben', 't-per', 't-olga'] })) };
+  };
+
+  test('a sheet whose order is not complete here is named on the list, before a reveal of its flight and before the closing', async () => {
+    store('t-olga', 1, ['A', 'B', 'C']);
+    allRanked();
+    await openPage();
+    expect(progress()[0]).toBe('A5 of 5 done');
+    // Being corrected: until the other place changes too, the new order is on this phone alone.
+    await type('Olga, wine A', '2');
+    expect(progress()).toEqual(['A4 of 5 doneWaiting for Olga', 'B4 of 5 doneWaiting for Olga', 'C4 of 5 doneWaiting for Olga', 'D5 of 5 done', 'E5 of 5 done']);
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal flight 1' }));
+    expect(dialogText()).toContain('A: Waiting for OlgaB: Waiting for OlgaC: Waiting for Olga');
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close the tasting' }));
+    expect(dialogText()).toContain('A: Waiting for OlgaB: Waiting for OlgaC: Waiting for Olga');
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+
+    await type('Olga, wine B', '1');
+    expect(progress()[0]).toBe('A5 of 5 done');
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal flight 1' }));
+    expect(dialogText()).not.toContain('Waiting');
   });
 });
 

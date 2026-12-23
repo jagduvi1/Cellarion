@@ -319,6 +319,14 @@ describe('where each taster brings a bottle', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  test('a long name without a space breaks in the question about their bottle, so the dialog stays on a phone', () => {
+    server = bringing();
+    server.flight[1] = hidden('w-b', 2, 'Wolfeschlegelsteinhausenbergerdorffmaier');
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Wolfeschlegelsteinhausenbergerdorffmaier\'s bottle' }));
+    expect(within(screen.getByRole('dialog')).getByText(/^Remove Wolfe/).className).toBe('tasting-breaks');
+  });
+
   test('once the letters are dealt the row of somebody else\'s bottle has no number to put on a bag, and none can be taken out', () => {
     const view = bringing({ status: 'running', can: { ...plannedHostView().can, arrange: false } });
     view.flight = [{ ...view.flight[0], letter: 'B' }, dealt('Anna'), dealt(null)];
@@ -391,17 +399,37 @@ describe('a late bottle of the host\'s', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  test('in a semi-blind tasting asks first too, though the host holds the key: everyone reads at once which wine the new glass is', async () => {
+    server = running({ mode: 'semi_blind', keyHolder: 'host' });
+    render(<Room start={server} />);
+    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+    const told = await screen.findByText(/^b1 gets the next letter\. The others see the new glass and the new wine in their list at the same moment/);
+    // It can be taken out again here: nothing says that it cannot.
+    expect(told.textContent).not.toMatch(/cannot be taken out/);
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(added()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'pick b2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
+    await waitFor(() => expect(added()).toEqual([[{ bottleId: 'b2', flight: 2 }]]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   test('goes in at once where the host holds the key, and before the start: there it can be taken out again', async () => {
     server = running({ mode: 'blind', keyHolder: 'host' });
     const first = render(<Room start={server} />);
     fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
     await waitFor(() => expect(added()).toHaveLength(1));
     first.unmount();
-    server = plannedHostView({ mode: 'blind', keyHolder: 'bringers', bring: true });
-    render(<Room start={server} />);
-    fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
-    await waitFor(() => expect(added()).toHaveLength(2));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const [i, mode] of ['blind', 'semi_blind'].entries()) {
+      server = plannedHostView({ mode, keyHolder: 'bringers', bring: true });
+      const planned = render(<Room start={server} />);
+      fireEvent.click(screen.getByRole('button', { name: 'pick b1' }));
+      await waitFor(() => expect(added()).toHaveLength(2 + i));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      planned.unmount();
+    }
   });
 });
 

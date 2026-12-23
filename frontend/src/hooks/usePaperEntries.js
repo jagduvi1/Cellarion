@@ -74,7 +74,7 @@ function asCells(tasting) {
  * → { entryOf(tasterId, letter), edit(tasterId, letter, patch), stateOf(tasterId, letter),
  *     scoreField(tasterId, letter), typeScore(tasterId, letter, text), leaveScore(tasterId, letter),
  *     placeField(tasterId, letter), typePlace(tasterId, letter, text), leavePlace(tasterId, letter),
- *     misfit, unplaced, waiting, flush, discard, refused, clearRefused }
+ *     misfit, unplaced, unfinished(tasterId, letter), waiting, flush, discard, refused, clearRefused }
  *   entryOf, edit, stateOf, discard   as in useTastingEntries, for one cell
  *   scoreField   { text, misfit }: what is typed in a score field and is no score yet
  *                (null when nothing is), and whether it was left as one that fits no scale
@@ -85,6 +85,8 @@ function asCells(tasting) {
  *                A flight is sent when it does
  *   misfit       the scale a score that was left does not fit, or null
  *   unplaced     the names of the tasters with such an open flight
+ *   unfinished   would a reveal of this glass now lose what is typed in for this taster: a flight that is open, or a
+ *                score that fits no scale?
  *   waiting      is anything kept here that a send did not get through?
  *   flush        leave every field, and send what is kept; resolves when all of it has an answer
  *   refused      [{ letter: 'C (Olga)', why }]: what was typed in and did not count
@@ -160,10 +162,13 @@ export default function usePaperEntries({ session, tasting, onSaved, onRanked })
       const flight = flightAt(tasterId, letter);
       return { text: places.textOf(cellOf(tasterId, letter), flight), state: places.stateOf(flight) };
     },
-    typePlace: (tasterId, letter, text) => places.type(cellOf(tasterId, letter), text),
+    typePlace: (tasterId, letter, text) => places.type(cellOf(tasterId, letter), flightAt(tasterId, letter), text),
     leavePlace: (tasterId, letter) => { places.leave(flightAt(tasterId, letter)); kept.flush(); },
     misfit: misfits.length ? kept.entryOf(misfits[misfits.length - 1]).scale : null,
     unplaced: (tasting?.tasters || []).filter((taster) => unplaced.has(String(taster.id))).map((taster) => taster.name),
+    unfinished: (tasterId, letter) => (ranking
+      ? places.stateOf(flightAt(tasterId, letter)) === 'open'
+      : misfits.includes(cellOf(tasterId, letter))),
     waiting: [...open].some((cell) => kept.stateOf(cell) === 'waiting') || flights.some((flight) => places.stateOf(flight) === 'waiting'),
     flush,
     discard,

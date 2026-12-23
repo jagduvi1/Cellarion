@@ -142,10 +142,16 @@ function isEmptyGuess(guess) {
     || guess.appellation || guess.vintage || guess.producer || (guess.price !== null && guess.price !== undefined));
 }
 
-/** A taster is done with a glass once they scored it, ranked it or guessed at it. */
-function isDone(entry) {
+/**
+ * Is a taster done with a glass? Once they scored it or guessed at it. Where
+ * the wines are ranked (`ranked`) only once it has its place: an order counts
+ * when it is whole, so somebody who only guessed still has theirs to give, and
+ * a reveal that did not wait for them would lose it.
+ */
+function isDone(entry, { ranked = false } = {}) {
   const given = (value) => value !== null && value !== undefined;
-  return Boolean(entry && (given(entry.score) || given(entry.rank) || !isEmptyGuess(entry.guess)));
+  if (!entry) return false;
+  return given(entry.rank) || (!ranked && (given(entry.score) || !isEmptyGuess(entry.guess)));
 }
 
 /**

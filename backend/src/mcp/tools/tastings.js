@@ -331,7 +331,7 @@ registerTool({
     + 'bottle added after the start names nobody: brought_by null, since its glass came with it). In a '
     + 'semi_blind one the host gets the tasters\' line-up as lineup once it has started: which wines there are, and not who brought which. '
     + 'A revealed glass says brought_by. '
-    + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: a score, a rank or a guess, never what they entered) '
+    + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it or guessed at it, or where method is rank who ranked it, a guess alone not being enough; never what they entered) '
     + 'and paper_entries: what the host typed in for the tasters on paper (tasters → paper: true, people without a phone), theirs alone. '
     + 'relabel_card (the helper of a split double_blind tasting, from the start until it is closed) says which letter goes on each numbered bag. '
     + '`allowed` lists what the user may do now; ask_save_notes and, on a glass, ask_mark_drunk are the two questions to put to the user after the '
@@ -473,7 +473,8 @@ registerTool({
     + 'Wines: before the start any wine can be taken out; while the tasting runs only one that is not revealed and that nobody has entered anything for '
     + '(a score, a rank, a note or a guess), and none at all in a double_blind tasting, or where each taster brings a bottle and the mode is not open. Taking out the last hidden wine reveals '
     + 'the tasting for good: its members are told, and no wine can be added any more. So swap a bottle that is corked in ONE call, the new one in '
-    + 'add_wines and the old one in remove_wine_entry_ids. A wine added while it runs gets the next letter; '
+    + 'add_wines and the old one in remove_wine_entry_ids. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
+    + 'wine and one glass more at the same moment, and so knows which is which: tell the user before you add one there; '
     + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
     + 'People: join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
     + 'it, people without an account join as guests with a name, and it lets people in only while the tasting is planned or running; never post '
@@ -489,9 +490,7 @@ registerTool({
     + 'were bringing), close and delete; remove_wine_entry_ids for a bottle somebody else brought (its row has brought_by: only they can put it '
     + 'back, and nobody tells them it is gone), and where it takes out the last hidden wine of a running tasting and add_wines puts none in; '
     + 'join_link reset (the old link is dead for good, also for those it was sent to); and add_wines while the tasting runs and the key_holder is '
-    + 'not the host (the wine stays; in a '
-    + 'semi_blind tasting everyone sees one wine and one glass more at the same moment, and so knows which is which). Without it nothing of '
-    + 'the call is applied.',
+    + 'not the host (the wine stays). Without it nothing of the call is applied.',
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
@@ -507,7 +506,7 @@ registerTool({
     invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),
     add_paper_tasters: z.array(z.string().min(1).max(LIMITS.guestName)).max(LIMITS.guests).optional().describe('Names of people at the table without a phone, until the tasting is closed: all of them are added or none. A name another guest has gets a number. None of them can be the helper. Their taster_id, for score_wine, is in the answer\'s tasters (paper: true)'),
     remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Not the host, and not a member who declined: that row stays'),
-    helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away'),
+    helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away, and so does a setting that leaves nothing for a helper to do (another mode, or bring on)'),
     join_link: z.enum(['open', 'closed', 'reset']).optional().describe('reset replaces the link, cutting off for good whoever holds the old one and has not joined yet: it needs confirm:true'),
     start: z.boolean().optional().describe('Needs confirm:true'),
     close: z.boolean().optional().describe('Needs confirm:true'),

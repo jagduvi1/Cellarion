@@ -30,6 +30,15 @@ test('a member who said no stays on the list and is not offered to be removed', 
   expect(screen.getByRole('button', { name: 'Remove Ben' })).toBeTruthy();
 });
 
+test('nobody is called the helper where nothing is left to help with', () => {
+  const people = (over) => ({ ...plannedHostView(over), tasters: plannedHostView().tasters.map((one) => (one.id === 't-ben' ? { ...one, role: 'helper' } : one)) });
+  const { rerender } = render(<PeoplePanel tasting={people({ mode: 'double_blind', keyHolder: 'helper' })} act={act_} />);
+  expect(screen.getByText('Helper')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Not the helper' })).toBeTruthy();
+  rerender(<PeoplePanel tasting={people({ mode: 'double_blind', bring: true, keyHolder: 'bringers' })} act={act_} />);
+  expect(screen.queryByText('Helper')).toBeNull();
+});
+
 test('taking somebody out says what goes with them, a bottle they were bringing included', () => {
   render(<PeoplePanel tasting={plannedHostView({ bring: true, mode: 'blind', keyHolder: 'bringers' })} act={act_} />);
   fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }));

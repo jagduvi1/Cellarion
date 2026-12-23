@@ -16,6 +16,7 @@ import TastingPrint from './TastingPrint';
 import useTasting from '../../hooks/useTasting';
 import useTastingEntries from '../../hooks/useTastingEntries';
 import usePaperEntries from '../../hooks/usePaperEntries';
+import { UnsentForms, useUnsentForms } from '../../hooks/useUnsentForms';
 import useTastingVocabulary from '../../hooks/useTastingVocabulary';
 import { useAuth } from '../../contexts/AuthContext';
 import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
@@ -55,8 +56,12 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // fields go back to what they were, and the whole tasting is asked for. So it
   // is when the answer is that the tasting has moved on from what is shown: the
   // person is told to look again.
-  const act = useCallback(async (call, shownNow) => {
-    setNotice('');
+  // Resolves to the answer's body, to null when the server said no, and to false
+  // when nothing was settled: no connection, a server in trouble, too many
+  // requests, a session that has to be renewed. What is `kept` by its form is
+  // sent again then (hooks/useUnsentForms), so that is said there and not here.
+  const act = useCallback(async (call, shownNow, { kept = false } = {}) => {
+    if (!kept) setNotice('');
     const held = shownNow && latest.current ? latest.current : null;
     if (held) show(shownNow, { unconfirmed: true });
     const putBack = () => {
@@ -68,19 +73,21 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       const res = await call;
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setNotice(messageForResponse(res, body, null, t));
+        const unsettled = res.status === 401 || res.status === 429 || res.status >= 500;
+        if (!(kept && unsettled)) setNotice(messageForResponse(res, body, null, t));
         putBack();
         if (!held && body && body.code === 'tasting_changed') reload();
-        return null;
+        return unsettled ? false : null;
       }
       if (body && body.tasting) apply(body.tasting);
       return body || {};
     } catch (err) {
-      setNotice(friendlyError(err, t));
+      if (!kept) setNotice(friendlyError(err, t));
       putBack();
-      return null;
+      return false;
     }
   }, [apply, show, reload, t]);
+  const forms = useUnsentForms(id);
 
   // What the server stored for a glass goes straight into the page.
   const onSaved = useCallback((letter, entry) => {
@@ -108,6 +115,9 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // The results are what everyone came for: when they are in, show them.
   const status = tasting?.status;
   useEffect(() => { if (status === 'revealed' || status === 'closed') setTab('results'); }, [status]);
+  // Nothing is changed in a closed tasting: what a form still kept has nowhere to go.
+  const discardForms = forms.discard;
+  useEffect(() => { if (status === 'closed') discardForms(); }, [status, discardForms]);
 
   const seatGoneRef = useRef(onSeatGone);
   seatGoneRef.current = onSeatGone;
@@ -116,8 +126,9 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   useEffect(() => {
     if (!seatGone) return;
     discardPaper();
+    discardForms();
     if (seatGoneRef.current) seatGoneRef.current();
-  }, [seatGone, discardPaper]);
+  }, [seatGone, discardPaper, discardForms]);
 
   const back = <Link to={backTo} className="back-link"><Icon icon={ChevronLeft} /> {backLabel}</Link>;
   if (gone) {
@@ -174,15 +185,21 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
     notes: async (save) => { const body = await act(answerTastingNotes(apiFetch, id, save)); await reload(); return body; },
     bottle: async (letter, drunk) => { const body = await act(answerTastingBottle(apiFetch, id, letter, drunk)); await reload(); return body; },
   };
+  // Out of the tasting, or the tasting gone with everything in it: what the phone still kept of it goes too.
+  const forgetAll = () => {
+    entries.discard();
+    paper.discard();
+    forms.discard();
+    onGone();
+  };
   const leave = async () => {
     const res = await session.leave(id);
     if (!res.ok) throw new Error(messageForResponse(res, await res.json().catch(() => null), null, t));
-    // Their scores and notes are deleted: what the phone still kept of them goes too.
-    entries.discard();
-    onGone();
+    forgetAll();
   };
 
   return (
+    <UnsentForms.Provider value={forms}>
     <div className="tasting-page">
       {back}
       <header className="tasting-head">
@@ -198,7 +215,10 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
 
       {offline && (
         <p className="tasting-banner" role="status">
-          <Icon icon={CloudOff} size="sm" /> {t('tastings.offline', 'No connection. What you enter is kept on this phone and sent when it is back.')}
+          {/* Before the start it is mostly choices and bottles, and those are not kept: they are made again. */}
+          <Icon icon={CloudOff} size="sm" /> {atTable
+            ? t('tastings.offline', 'No connection. What you enter is kept on this phone and sent when it is back.')
+            : t('errors.network', 'Cellarion could not be reached. Check your connection and try again.')}
         </p>
       )}
       {refused.length > 0 && (
@@ -220,7 +240,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       )}
       {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
 
-      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={onGone} vocabulary={vocabulary} />}
+      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} />}
       {!atTable && !isHost && <TastingLobby tasting={tasting} session={session} act={act} onDeclined={onGone} vocabulary={vocabulary} />}
 
       {atTable && (
@@ -262,7 +282,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 )}
               </>
             )}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} onDeleted={forgetAll} />}
           </div>
         </>
       )}
@@ -285,6 +305,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       )}
       <ActionNotice message={notice} onDismiss={() => setNotice('')} />
     </div>
+    </UnsentForms.Provider>
   );
 }
 

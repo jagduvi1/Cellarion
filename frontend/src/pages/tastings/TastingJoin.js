@@ -11,8 +11,8 @@ import { LIMITS, shownAtRevealText } from '../../config/tastings';
 import './Tastings.css';
 
 /**
- * Where a join link or QR code leads. It says what the tasting is and who
- * hosts it, and lets the visitor in: a member with their account, anyone
+ * Where a join link or QR code leads. It says what the tasting is, who hosts
+ * it and whether there is a bottle to bring, and lets the visitor in: a member with their account, anyone
  * else as a guest with just a name — no account, no install.
  *
  * A guest is a person whose data we hold, so the page says before they join
@@ -96,6 +96,7 @@ export default function TastingJoin() {
             {invite.date && <span>{formatDateTime(invite.date)}</span>}
             {invite.place && <span>{invite.place}</span>}
           </p>
+          {invite.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
           {error && <p className="alert alert-error" role="alert">{error}</p>}
 
           {loading ? null : user ? (

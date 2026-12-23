@@ -312,9 +312,10 @@ async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
 
 /**
  * What someone holding a join link may know before they join: what the
- * tasting is called, who hosts it, when and where. Nothing about its wines
- * or its other tasters. GET /api/tasting-guest/invite/:code.
- * → { invite: { name, host, date, place, started } } | { error }
+ * tasting is called, who hosts it, when and where, and whether there is a
+ * bottle to bring. Nothing about its wines or its other tasters.
+ * GET /api/tasting-guest/invite/:code.
+ * → { invite: { name, host, date, place, started, bring } } | { error }
  */
 async function peekJoinLink(code) {
   const tasting = await findByJoinCode(code);
@@ -327,6 +328,7 @@ async function peekJoinLink(code) {
       date: tasting.date,
       place: tasting.place,
       started: tasting.status !== 'planned',
+      bring: Boolean(tasting.bring),
     },
   };
 }

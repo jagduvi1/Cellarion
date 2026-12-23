@@ -15,6 +15,8 @@ import { readStored, writeStored, removeStored } from './safeStorage';
 //                     entered and taken out when the server has it, so a
 //                     cellar with no signal, a reload or a closed tab loses
 //                     nothing
+//   unsent forms      the same for what a form saves in one piece: a setting
+//                     of the tasting, or what a wine is
 //
 // A browser that blocks site storage can still take part for as long as the
 // page stays open: what storage did not take is held in memory, and memory is
@@ -80,4 +82,13 @@ export function readDrafts(tastingId, tasterId) {
 export function writeDrafts(tastingId, tasterId, drafts) {
   if (!drafts || !Object.keys(drafts).length) forget(draftsName(tastingId, tasterId));
   else keep(draftsName(tastingId, tasterId), JSON.stringify(drafts));
+}
+
+/** What the forms of a tasting saved and got no answer for, by the name of each: { [name]: value } (hooks/useUnsentForms). */
+export const readUnsentForms = (tastingId) => readDrafts(tastingId, 'forms');
+/** Keep what one of them saved, or with undefined forget it. */
+export function keepUnsent(tastingId, name, value) {
+  const { [name]: before, ...others } = readUnsentForms(tastingId);
+  if (value !== undefined) writeDrafts(tastingId, 'forms', { ...others, [name]: value });
+  else if (before !== undefined) writeDrafts(tastingId, 'forms', others);
 }
