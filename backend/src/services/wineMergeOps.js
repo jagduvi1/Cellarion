@@ -40,6 +40,7 @@ const PersonalDataEntry = require('../models/PersonalDataEntry');
 const RegistryDataValue = require('../models/RegistryDataValue');
 const Tasting = require('../models/Tasting');
 const { bumpDataVersion } = require('./dataVersion');
+const { releaseDeferred } = require('./maturityOps');
 // Pending correction proposals close with their wine THROUGH this service, so
 // a user who filed one is told what happened (it owns the model access).
 const { closePendingForWine } = require('./wineCorrectionNotify');
@@ -289,6 +290,8 @@ function reassignWineListEntries(sourceId, keeperId) {
 //     source window (drop the keeper's pending, then re-point the source's)
 //   - otherwise (keeper already 'reviewed', or both 'pending') → drop the
 //     source's; the keeper is the golden record and wins ties.
+// The keeper's deferred rows go back to the front of the maturity queue: what
+// a curator could not settle on one record the other may answer.
 // Idempotent + re-runnable: moved/dropped source profiles are simply not found
 // on a re-run. Errors propagate to the route's catch (sources deleted last).
 async function reassignVintageProfiles(sourceId, keeperId) {
@@ -315,6 +318,7 @@ async function reassignVintageProfiles(sourceId, keeperId) {
       await WineVintageProfile.deleteOne({ _id: sp._id });
     }
   }
+  await releaseDeferred([keeperId]);
 }
 
 // Re-point docs of a model that has a UNIQUE index of (wineDefinition + keyFields)

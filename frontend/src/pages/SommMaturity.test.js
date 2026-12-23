@@ -93,3 +93,14 @@ test('the wine line shows the country in the reader\'s language', async () => {
   await screen.findByText('Brut Réserve');
   expect(document.querySelector('.somm-wine-meta').textContent).toBe('Example House · Frankrike');
 });
+
+test('a pending row a curator set aside shows when and why; the reason is shown as it was written', async () => {
+  const profile = {
+    _id: 'p2', wineDefinition: WINE, vintage: '2019', status: 'pending',
+    deferral: { at: '2026-03-01T10:00:00Z', count: 2, reason: 'Two cuvées fit; {{ask}} the owner' },
+  };
+  apiFetch.mockResolvedValue(ok({ profiles: [profile], total: 1 }));
+  render(<SommMaturity />);
+  // A pending card opens by itself.
+  expect(await screen.findByText(/somm\.maturity\.deferredOn/)).toHaveTextContent('Two cuvées fit; {{ask}} the owner');
+});

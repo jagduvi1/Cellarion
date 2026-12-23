@@ -1,7 +1,8 @@
 // Drink-window (maturity) curation, the one body behind both doors: the REST
 // routes in routes/somm/maturity.js (the web somm page) and the MCP tools in
 // mcp/tools/somm/maturity.js (set_vintage_maturity, reset_maturity_row,
-// remove_from_maturity_queue), plus the undo inverses mcp/revert.js applies.
+// remove_from_maturity_queue, defer_maturity_row), plus the undo inverses
+// mcp/revert.js applies.
 //
 // A WineVintageProfile row is one wine+vintage pair. Setting its window marks
 // it reviewed with the curator's stamp; withdrawing (reset) clears it back to
@@ -24,6 +25,16 @@ const PHASE_FIELDS = ['earlyFrom', 'earlyUntil', 'peakFrom', 'peakUntil', 'lateF
 const PHASE_PAIRS = [['earlyFrom', 'earlyUntil'], ['peakFrom', 'peakUntil'], ['lateFrom', 'lateUntil']];
 /** The curator note's length limit, as the WineVintageProfile schema enforces it. */
 const SOMM_NOTES_MAX = 2000;
+/** The length limit of a deferral's reason, as the schema enforces it. */
+const DEFER_REASON_MAX = 300;
+/**
+ * The order of the maturity queue, for the REST list and list_maturity_queue:
+ * pending before reviewed, the rows nobody has deferred first (a missing date
+ * sorts before every date) and newest first, then the deferred ones, least
+ * recently deferred first. _id keeps the pages stable when a file import
+ * created many rows at one instant.
+ */
+const QUEUE_SORT = { status: 1, 'deferral.at': 1, createdAt: -1, _id: -1 };
 
 /** The wine id of a profile whether or not wineDefinition is populated. */
 const wineIdOf = (profile) => profile.wineDefinition?._id || profile.wineDefinition;
@@ -119,6 +130,7 @@ function mergeWindow(profile, incoming) {
  */
 function windowSnapshot(profile) {
   const s = profile.suggestion;
+  const d = profile.deferral;
   return {
     ...PHASE_FIELDS.reduce((acc, f) => ((acc[f] = profile[f] ?? null), acc), {}),
     sommNotes: profile.sommNotes ?? null,
@@ -128,6 +140,7 @@ function windowSnapshot(profile) {
     setAt: profile.setAt || null,
     // An install's proposal (seedSuggestedWindows), so an undo brings it back.
     suggestion: s ? JSON.parse(JSON.stringify(typeof s.toObject === 'function' ? s.toObject() : s)) : null,
+    deferral: d?.at ? { at: d.at, count: d.count || 1, reason: d.reason || null } : null,
   };
 }
 
@@ -145,8 +158,9 @@ function hasWindowContent(profile) {
  * Write a validated window onto the row: the phases named in `next` (null
  * clears; a phase `next` does not name is left as it is), the note when given
  * (undefined leaves it), reviewed with the curator's stamp and the row's
- * relative flag, and drops a suggestion the row carried. Saves, moves the
- * owners' data version, audits somm.maturity.review. Returns the relative flag.
+ * relative flag, and drops a suggestion or a deferral the row carried. Saves,
+ * moves the owners' data version, audits somm.maturity.review. Returns the
+ * relative flag.
  */
 async function applyWindow(profile, next, { sommNotes, actorId, req, via }) {
   for (const f of PHASE_FIELDS) {
@@ -161,6 +175,7 @@ async function applyWindow(profile, next, { sommNotes, actorId, req, via }) {
   profile.setAt = new Date();
   // A suggestion has done its job once a curator set the window.
   profile.suggestion = undefined;
+  profile.deferral = undefined;
   await profile.save();
   bumpWineOwners([wineIdOf(profile)]);
   logAudit(req, 'somm.maturity.review',
@@ -180,11 +195,72 @@ async function resetWindow(profile, { reason, req, via } = {}) {
   profile.status = 'pending';
   profile.setBy = null;
   profile.setAt = null;
+  profile.deferral = undefined;
   await profile.save();
   bumpWineOwners([wineIdOf(profile)]);
   logAudit(req, 'somm.maturity.reset',
     { type: 'wine', id: wineIdOf(profile) },
     { vintage: profile.vintage, ...(reason ? { reason } : {}), ...(via ? { via } : {}) });
+}
+
+/**
+ * A curator looked at a pending row and could not settle it this time: record
+ * when and why, and count it. The wine, its bottles and its owners are
+ * untouched; the queue (QUEUE_SORT) lists the row after the ones nobody has
+ * deferred. Atomic, and refused once the row was reviewed or removed. Writes
+ * the audit row (somm.maturity.defer).
+ *
+ * Called by the MCP tool defer_maturity_row. The twin for a wine waiting for a
+ * check is services/pendingWineOps.deferPendingCheck.
+ *
+ * @param {object} profile  the row, wineDefinition populated or not
+ * @param {string} reason  why it could not be settled, 1–300 characters
+ * @returns {{ ok:true, count, at }} | {{ ok:false, code, message }}
+ */
+async function deferRow(profile, reason, { req, via } = {}) {
+  const text = typeof reason === 'string' ? reason.trim().replace(/\s+/g, ' ') : '';
+  if (!text) return { ok: false, code: 'invalid_input', message: 'Say why the row cannot be settled yet — the next curator starts from it' };
+  if (text.length > DEFER_REASON_MAX) {
+    return { ok: false, code: 'invalid_input', message: `The reason must be at most ${DEFER_REASON_MAX} characters` };
+  }
+  const at = new Date();
+  const updated = await WineVintageProfile.findOneAndUpdate(
+    { _id: profile._id, status: 'pending' },
+    { $set: { 'deferral.at': at, 'deferral.reason': text }, $inc: { 'deferral.count': 1 } },
+    { new: true, projection: { deferral: 1 } }
+  ).lean();
+  if (!updated) {
+    return { ok: false, code: 'conflict', message: 'That row is no longer pending — someone reviewed or removed it. list_maturity_queue shows where it stands.' };
+  }
+  const count = updated.deferral?.count || 1;
+  logAudit(req, 'somm.maturity.defer',
+    { type: 'wine', id: wineIdOf(profile) },
+    { vintage: profile.vintage, count, reason: text, ...(via ? { via } : {}) });
+  return { ok: true, count, at };
+}
+
+/**
+ * What a curator could not settle may be settled now, so the wines' deferred
+ * rows go back among the ones nobody has deferred. Callers: the WineDefinition
+ * post-save hook (the record was edited), services/wineMergeOps (another
+ * record's evidence joined it), a rejected proposal and a resolved owner
+ * question (the ruling the row waited for is there). Best-effort: a missed
+ * release leaves the row deferred, where the queue still shows it, and never
+ * fails the write that caused it. Returns how many rows came back.
+ */
+async function releaseDeferred(wineIds) {
+  const ids = (Array.isArray(wineIds) ? wineIds : [wineIds]).filter(Boolean);
+  if (!ids.length) return 0;
+  try {
+    const res = await WineVintageProfile.updateMany(
+      { wineDefinition: { $in: ids }, 'deferral.at': { $exists: true } },
+      { $unset: { deferral: '' } }
+    );
+    return res?.modifiedCount || 0;
+  } catch (err) {
+    logger.warn({ err, wineIds: ids.map(String) }, 'deferred maturity rows not released');
+    return 0;
+  }
 }
 
 /**
@@ -206,14 +282,14 @@ async function removePendingRow(profile, { reason, req, via } = {}) {
 
 /**
  * What the undo of a removal needs: the pair, and the row's content when it
- * had any (windowSnapshot's shape, so an imported suggestion comes back whole).
- * A plain stub records the pair alone.
+ * had any (windowSnapshot's shape, so an imported suggestion or a deferral
+ * comes back whole). A plain stub records the pair alone.
  */
 function removalSnapshot(profile) {
   return {
     wineDefinition: String(wineIdOf(profile)),
     vintage: profile.vintage,
-    ...(hasWindowContent(profile) ? windowSnapshot(profile) : {}),
+    ...(hasWindowContent(profile) || profile.deferral?.at ? windowSnapshot(profile) : {}),
   };
 }
 
@@ -233,8 +309,9 @@ async function restoreWindow(profile, prev) {
   profile.relative = !!prev.relative;
   profile.setBy = prev.setBy || null;
   profile.setAt = prev.setAt || null;
-  // A snapshot from before suggestions existed has no key: leave the row's own.
+  // A snapshot without the key says nothing about it: leave the row's own.
   if ('suggestion' in prev) profile.suggestion = prev.suggestion || undefined;
+  if ('deferral' in prev) profile.deferral = prev.deferral || undefined;
   await profile.save();
   bumpWineOwners([wineIdOf(profile)]);
 }
@@ -244,7 +321,7 @@ async function restoreWindow(profile, prev) {
  * back by upsert on the unique (wineDefinition, vintage) index, so a bottle
  * add that re-seeded it in the meantime is simply found. It comes back as it
  * was: relative for an NV pair (as the seeding helper writes it), and with
- * the phases, note and author an imported suggestion carried. A direct upsert
+ * the phases, note, author and deferral the row carried. A direct upsert
  * rather than the seeding helper, which swallows errors: an undo must fail
  * loudly so its ledger row can be unclaimed and retried.
  */
@@ -257,6 +334,7 @@ async function reseedPendingRow(prev) {
   if (prev.sommNotes) content.sommNotes = prev.sommNotes;
   if (prev.setBy) content.setBy = prev.setBy;
   if (prev.suggestion) content.suggestion = prev.suggestion;
+  if (prev.deferral) content.deferral = prev.deferral;
   const relative = prev.relative !== undefined ? !!prev.relative : vintage === 'NV';
   await WineVintageProfile.findOneAndUpdate(
     { wineDefinition, vintage },
@@ -318,6 +396,8 @@ async function seedSuggestedWindows(wineId, windows, { requestId = null } = {}) 
 module.exports = {
   PHASE_FIELDS,
   SOMM_NOTES_MAX,
+  DEFER_REASON_MAX,
+  QUEUE_SORT,
   wineIdOf,
   canonicalVintage,
   windowRange,
@@ -327,6 +407,8 @@ module.exports = {
   hasWindowContent,
   applyWindow,
   resetWindow,
+  deferRow,
+  releaseDeferred,
   removePendingRow,
   removalSnapshot,
   restoreWindow,

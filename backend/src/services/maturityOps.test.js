@@ -6,12 +6,12 @@
  * snapshot, and what each write saves, bumps and audits.
  */
 
-jest.mock('../models/WineVintageProfile', () => ({ deleteOne: jest.fn(), findOneAndUpdate: jest.fn() }));
-jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../models/WineVintageProfile', () => ({ deleteOne: jest.fn(), findOneAndUpdate: jest.fn(), updateMany: jest.fn() }));
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./dataVersion', () => ({ bumpWineOwners: jest.fn() }));
 
 const WineVintageProfile = require('../models/WineVintageProfile');
-const { logAudit } = require('./audit');
+const { logAudit, logger } = require('./audit');
 const { bumpWineOwners } = require('./dataVersion');
 const ops = require('./maturityOps');
 
@@ -76,7 +76,7 @@ describe('windowSnapshot', () => {
     const setAt = new Date('2026-01-01');
     expect(ops.windowSnapshot(row({ peakFrom: 2020, peakUntil: 2030, status: 'reviewed', setBy: 'u9', setAt, sommNotes: 'n' }))).toEqual({
       earlyFrom: null, earlyUntil: null, peakFrom: 2020, peakUntil: 2030, lateFrom: null, lateUntil: null,
-      sommNotes: 'n', status: 'reviewed', relative: false, setBy: 'u9', setAt, suggestion: null,
+      sommNotes: 'n', status: 'reviewed', relative: false, setBy: 'u9', setAt, suggestion: null, deferral: null,
     });
     expect(ops.windowSnapshot(row())).toMatchObject({ sommNotes: null, setBy: null, setAt: null, relative: false });
   });
@@ -195,5 +195,83 @@ describe('the undo inverses', () => {
 
     expect(ops.hasWindowContent(row())).toBe(false);
     expect(ops.removalSnapshot(row())).toEqual({ wineDefinition: 'w1', vintage: '2019' });
+  });
+});
+
+describe('deferRow', () => {
+  const answers = (doc) => WineVintageProfile.findOneAndUpdate.mockReturnValue({ lean: async () => doc });
+
+  test('records when and why, counts it, and audits it; only a pending row matches', async () => {
+    answers({ deferral: { count: 2 } });
+    const res = await ops.deferRow(row(), '  No photo;\n two  cuvées fit ', { req: { id: 'req' }, via: 'mcp' });
+    expect(res).toEqual({ ok: true, count: 2, at: expect.any(Date) });
+    const [filter, update] = WineVintageProfile.findOneAndUpdate.mock.calls[0];
+    expect(filter).toEqual({ _id: 'p1', status: 'pending' });
+    expect(update).toEqual({
+      $set: { 'deferral.at': res.at, 'deferral.reason': 'No photo; two cuvées fit' },
+      $inc: { 'deferral.count': 1 },
+    });
+    expect(logAudit).toHaveBeenCalledWith({ id: 'req' }, 'somm.maturity.defer', { type: 'wine', id: 'w1' },
+      { vintage: '2019', count: 2, reason: 'No photo; two cuvées fit', via: 'mcp' });
+    // Nothing about the wine's owners changed.
+    expect(bumpWineOwners).not.toHaveBeenCalled();
+  });
+
+  test('a reason is required and bounded, and nothing is written without one', async () => {
+    for (const bad of [undefined, '   ', { $set: 'x' }, 'x'.repeat(ops.DEFER_REASON_MAX + 1)]) {
+      expect(await ops.deferRow(row(), bad)).toMatchObject({ ok: false, code: 'invalid_input' });
+    }
+    expect(WineVintageProfile.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test('a row reviewed or removed meanwhile is a conflict, with nothing audited', async () => {
+    answers(null);
+    expect(await ops.deferRow(row(), 'No source')).toMatchObject({ ok: false, code: 'conflict' });
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a deferral ends when what it was about is over', () => {
+  const deferral = { at: new Date('2026-03-01'), count: 1, reason: 'No source' };
+
+  test('setting a window and withdrawing one both drop it', async () => {
+    const set = row({ deferral });
+    await ops.applyWindow(set, { peakFrom: 2026, peakUntil: 2030 }, { actorId: 's', req: {} });
+    expect(set.deferral).toBeUndefined();
+    const reset = row({ status: 'reviewed', deferral });
+    await ops.resetWindow(reset, { req: {} });
+    expect(reset.deferral).toBeUndefined();
+  });
+
+  test('releaseDeferred puts the rows of the named wines back, and never throws into the write that called it', async () => {
+    WineVintageProfile.updateMany.mockResolvedValueOnce({ modifiedCount: 2 });
+    expect(await ops.releaseDeferred(['w1', null])).toBe(2);
+    expect(WineVintageProfile.updateMany).toHaveBeenCalledWith(
+      { wineDefinition: { $in: ['w1'] }, 'deferral.at': { $exists: true } }, { $unset: { deferral: '' } });
+
+    WineVintageProfile.updateMany.mockRejectedValueOnce(new Error('down'));
+    expect(await ops.releaseDeferred('w1')).toBe(0);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+
+    expect(await ops.releaseDeferred([])).toBe(0);
+    expect(WineVintageProfile.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  test('undoing a review or a removal brings the deferral back; a snapshot without the key leaves the row alone', async () => {
+    const prev = ops.windowSnapshot(row({ deferral }));
+    expect(prev.deferral).toEqual(deferral);
+    const reviewed = row({ status: 'reviewed' });
+    await ops.restoreWindow(reviewed, prev);
+    expect(reviewed).toMatchObject({ status: 'pending', deferral });
+
+    const { deferral: _absent, ...older } = prev;
+    const untouched = row({ deferral });
+    await ops.restoreWindow(untouched, older);
+    expect(untouched.deferral).toBe(deferral);
+
+    const removed = ops.removalSnapshot(row({ deferral }));
+    WineVintageProfile.findOneAndUpdate.mockResolvedValueOnce({});
+    await ops.reseedPendingRow(removed);
+    expect(WineVintageProfile.findOneAndUpdate.mock.calls[0][1].$setOnInsert).toMatchObject({ status: 'pending', deferral });
   });
 });

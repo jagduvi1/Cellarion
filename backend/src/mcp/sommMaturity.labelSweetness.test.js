@@ -18,6 +18,7 @@ const chain = (result) => {
   return c;
 };
 
+jest.mock('../services/labelEvidence', () => ({ labelEvidenceFor: jest.fn(async () => new Map()) }));
 jest.mock('../models/Cellar', () => ({ find: jest.fn(), findById: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), findById: jest.fn(), aggregate: jest.fn(), countDocuments: jest.fn() }));
 jest.mock('../models/Rack', () => ({ find: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn() }));

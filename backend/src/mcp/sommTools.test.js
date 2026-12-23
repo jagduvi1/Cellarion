@@ -98,6 +98,7 @@ jest.mock('../services/bottleOps', () => ({
 jest.mock('./mutationBudget', () => ({ takeMutationSlot: jest.fn(() => true), WRITE_WINDOW_MS: 15 * 60 * 1000 }));
 // list_colour_conflicts reads the deterministic scan; the queue-gap tests
 // below exercise the caveat it adds around that scan, not the scan itself.
+jest.mock('../services/labelEvidence', () => ({ labelEvidenceFor: jest.fn(async () => new Map()) }));
 jest.mock('../services/crossFieldScan', () => ({ scanCrossFieldChecks: jest.fn(async () => ({ rows: [] })) }));
 // propose_wine_correction names the registry's other spellings of a proposed
 // producer; the lookup itself is unit-tested in its own suite.
@@ -125,7 +126,7 @@ const USER_CTX = { user: { id: ME, roles: ['user'] }, scopes: ['read', 'write'],
 
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
-const SOMM_TOOLS = ['list_maturity_queue', 'set_vintage_maturity', 'reset_maturity_row', 'remove_from_maturity_queue', 'set_wine_profile', 'add_grape', 'edit_grape', 'propose_wine_correction', 'list_price_tracking_requests', 'set_vintage_price', 'reject_price_request', 'list_wine_reports', 'respond_to_wine_report', 'sample_published_profiles', 'list_unverified_core_wines', 'list_held_profiles', 'review_held_profile', 'list_pending_corrections', 'record_profile_audit', 'list_profile_audits', 'list_colour_conflicts', 'dismiss_colour_conflict', 'restore_colour_conflict', 'list_rule_downgrades', 'list_ungrounded_descriptions'];
+const SOMM_TOOLS = ['list_maturity_queue', 'set_vintage_maturity', 'reset_maturity_row', 'remove_from_maturity_queue', 'defer_maturity_row', 'set_wine_profile', 'add_grape', 'edit_grape', 'propose_wine_correction', 'list_price_tracking_requests', 'set_vintage_price', 'reject_price_request', 'list_wine_reports', 'respond_to_wine_report', 'sample_published_profiles', 'list_unverified_core_wines', 'list_held_profiles', 'review_held_profile', 'list_pending_corrections', 'record_profile_audit', 'list_profile_audits', 'list_colour_conflicts', 'dismiss_colour_conflict', 'restore_colour_conflict', 'list_rule_downgrades', 'list_ungrounded_descriptions'];
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -188,7 +189,6 @@ describe('list_maturity_queue', () => {
     await tool('list_maturity_queue').handler({ wine_id: oid('f'), vintage: 'nv ' }, SOMM_CTX);
     expect(WineVintageProfile.find.mock.calls[2][0]).toEqual({ wineDefinition: oid('f'), vintage: 'NV' });
 
-    // Unscoped calls keep the pending-queue default — the killer workflow is untouched.
     await tool('list_maturity_queue').handler({}, SOMM_CTX);
     expect(WineVintageProfile.find.mock.calls[3][0]).toEqual({ status: 'pending' });
   });

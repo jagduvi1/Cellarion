@@ -25,7 +25,7 @@ jest.mock('../../models/WineDefinition', () => {
 jest.mock('../../models/Bottle', () => mockModel('distinct', 'updateMany', 'countDocuments', 'aggregate'));
 jest.mock('../../models/DeletedBottle', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/BottleImage', () => mockModel('findOne', 'find', 'updateMany', 'findByIdAndUpdate', 'deleteMany'));
-jest.mock('../../models/WineVintageProfile', () => mockModel('find', 'updateOne', 'deleteOne', 'deleteMany'));
+jest.mock('../../models/WineVintageProfile', () => mockModel('find', 'updateOne', 'updateMany', 'deleteOne', 'deleteMany'));
 jest.mock('../../models/WineVintagePrice', () => mockModel('updateMany', 'deleteMany'));
 jest.mock('../../models/WineReport', () => mockModel('updateMany', 'deleteMany'));
 jest.mock('../../models/Review', () => mockModel('updateMany', 'countDocuments'));
@@ -312,6 +312,9 @@ describe('reassignWineRefs', () => {
     ]);
     const order = calls.filter((c) => c.startsWith('WineVintageProfile.') && !c.endsWith('.find'));
     expect(order.slice(1, 3)).toEqual(['WineVintageProfile.deleteOne', 'WineVintageProfile.updateOne']);
+    // Last, once every row is on the keeper: its deferred rows go back to the front of the queue.
+    expect(order.at(-1)).toBe('WineVintageProfile.updateMany');
+    expect(WineVintageProfile.updateMany.mock.calls[0][0]).toMatchObject({ wineDefinition: { $in: [K] } });
   });
 
   test('price-tracking requests: moved when free, folded into the keeper on a vintage collision', async () => {

@@ -1132,6 +1132,8 @@ wineDefinitionSchema.pre('validate', function(next) {
   )) {
     this.crossChecksCleared = undefined;
     this.crossChecksClearedAt = null;
+    // For the post('save') hook below, where isModified() cannot be read.
+    this.$locals.recordEdited = true;
   }
   // CLASSIFICATION is a quality tier on top of the appellation (Riserva, Grand
   // Cru Classé, a Prädikat). The appellation's regulatory mark (DOCG, DOC, AOC,
@@ -1364,6 +1366,15 @@ wineDefinitionSchema.post('save', async function (doc) {
   await stampPromotedScanRetention(doc);
   // Registry content now: the barcodes on its bottles can teach it.
   require('../services/barcodeRegistry').learnWineBarcodesSoon(doc._id, { via: 'promoted' });
+});
+
+// A curator who deferred this wine's row in the maturity queue wrote why the
+// record AS IT STOOD could not be settled. An edit of what the wine is makes
+// the row worth another look. A hook, so no write path can forget it.
+wineDefinitionSchema.post('save', async function (doc) {
+  if (!doc.$locals?.recordEdited) return;
+  doc.$locals.recordEdited = false;
+  await require('../services/maturityOps').releaseDeferred([doc._id]);
 });
 
 // A wine loaded by a read that ASKED for its sweetness style ('+sweetnessStyle',

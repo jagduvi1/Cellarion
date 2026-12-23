@@ -330,6 +330,7 @@ async function applyWindows(wineId, windows, userId, now, syncedAt = null) {
           lateFrom: late.from, lateUntil: late.until,
           status: 'reviewed', setBy: userId, setAt: now, sommNotes: REGISTRY_NOTE,
         },
+        $unset: { deferral: '' },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );

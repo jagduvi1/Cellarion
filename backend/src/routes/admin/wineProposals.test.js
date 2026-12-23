@@ -40,6 +40,7 @@ jest.mock('../../services/ownerInquiryOps', () => ({ liveBottleLink: jest.fn().m
 // (services/moveTarget.test.js); here it answers what a test says.
 jest.mock('../../services/moveTarget', () => ({ ...jest.requireActual('../../services/moveTarget'), findMoveTarget: jest.fn() }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../../services/maturityOps', () => ({ releaseDeferred: jest.fn(async () => 0) }));
 jest.mock('../../services/indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../../services/search', () => ({ indexWine: jest.fn() }));
 jest.mock('../../services/embeddingJob', () => ({ reembedActiveVintages: jest.fn().mockResolvedValue(undefined) }));
@@ -986,11 +987,15 @@ describe('POST /:id/reject', () => {
     const [filter, update] = WineCorrectionProposal.findOneAndUpdate.mock.calls[0];
     expect(filter).toMatchObject({ status: 'pending' });
     expect(update.$set).toMatchObject({ status: 'rejected', rejectReason: 'Target is a different cuvée — not a duplicate.' });
+    // The ruling settles what the wine's maturity rows waited for; a lost claim rules on nothing.
+    const { releaseDeferred } = require('../../services/maturityOps');
+    expect(releaseDeferred.mock.calls).toEqual([[[W1]]]);
 
     WineCorrectionProposal.findOneAndUpdate.mockResolvedValueOnce(null);
     WineCorrectionProposal.exists.mockResolvedValueOnce({ _id: P1 });
     res = await post(`/${P1}/reject`, { reason: 'Late second opinion.' });
     expect(res.status).toBe(409);
+    expect(releaseDeferred).toHaveBeenCalledTimes(1);
   });
 
   // "Your bottle is another wine than this record" is the most common reason
