@@ -6,13 +6,14 @@
  * not produce itself (an upload, an API or MCP client, a fetched URL, an
  * archive, a stored inline image, a file in the uploads folder) asks here
  * first, names the formats it takes, and answers with its own error for
- * anything else before sharp is called: only the decoders of the formats a
- * path takes ever run for it.
+ * anything else before sharp is called.
  *
  * For every format a path may take (JPEG, PNG, WebP, GIF, HEIF) the signature
  * is at least as strict as the one sharp's own loader answers to, and no two
- * signatures can match the same bytes: the name returned is the decoder sharp
- * would start. TIFF is named only so that a path can say what it refuses.
+ * signatures can match the same bytes. sharp then opens the bytes with that
+ * format's loader; a JPEG that carries a gain map goes to its Ultra HDR
+ * loader, which answers to the same first bytes. TIFF is named only so that a
+ * path can say what it refuses.
  */
 
 const fs = require('fs');
