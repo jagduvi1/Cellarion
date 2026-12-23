@@ -141,6 +141,7 @@ const ERROR_CODES = {
   tasting_group_owner_only: 'Only the organiser of the group can do that.',
   tasting_group_full: 'A group holds at most {{max}} members.',
   tasting_too_many_groups: 'You organise {{max}} groups. Delete one first.',
+  tasting_group_organiser_full: 'This member organises {{max}} groups already, the most there can be. Choose somebody else.',
   tasting_group_sends: 'This group has been invited to {{max}} tastings today. Try again tomorrow.',
   tasting_group_invites_spent: 'You have sent {{max}} invitations in the last day. Try again tomorrow.',
   tasting_group_changed: 'The group changed while you were working. Look again, then try once more.',

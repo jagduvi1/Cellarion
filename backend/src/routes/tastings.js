@@ -59,7 +59,8 @@ router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query
 
 // POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, wines? }
 // With group (one the member is in) it is that group's next evening: its members are invited, and it runs like the
-// group's last one; copyFrom names another tasting to take the settings from. → { tasting, skipped, invited? }
+// group's last one; copyFrom names another tasting to take the settings from. With requestKey the same start sent
+// again is answered with the first tasting. → { tasting, skipped, invited?, already? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.

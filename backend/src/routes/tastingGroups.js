@@ -2,6 +2,7 @@ const express = require('express');
 const { requireAuth } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const asyncHandler = require('../utils/asyncHandler');
+const { coerceStringQuery } = require('../utils/validation');
 const { getGroupView, viewOfGroup, listGroups } = require('../services/tastingGroupView');
 const {
   createGroup, renameGroup, deleteGroup, inviteToGroup, respondToGroupInvitation, removeGroupMember, leaveGroup, handOverGroup,
@@ -42,7 +43,7 @@ router.post('/', handle((req) => createGroup(ctx(req), req.body || {}), 201));
 
 // GET /api/tasting-groups/:id[?page=&limit=] — the group as this member may see it → { group }
 router.get('/:id', asyncHandler(async (req, res) => {
-  const result = await getGroupView(req.user.id, req.params.id, { page: req.query.page, limit: req.query.limit });
+  const result = await getGroupView(req.user.id, req.params.id, { page: coerceStringQuery(req.query.page), limit: coerceStringQuery(req.query.limit) });
   if (result.error) return sendError(res, result.error);
   return res.json({ group: result.view });
 }));

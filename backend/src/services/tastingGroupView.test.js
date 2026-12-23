@@ -161,6 +161,14 @@ describe('a closed evening', () => {
     expect(viewFor(ANNA, [evening({ entries: [] })]).history.rows[0].winners).toEqual([]);
   });
 
+  test('of an evening ranked in many flights the winner of each is named, and where a flight has several, up to three of it', () => {
+    const won = (n, flight, rank = 1) => wine(n, { flight, result: { average: 1.5, count: 4, spread: 0.5, low: 1, high: 3, rank } });
+    const five = evening({ method: 'rank', entries: [], wines: [...[1, 2, 3, 4, 5].map((n) => won(n, n)), won(6, 5, 2)] });
+    expect(viewFor(ANNA, [five]).history.rows[0].winners.map((one) => [one.flight, one.wine.name])).toEqual([1, 2, 3, 4, 5].map((n) => [n, `Secret wine ${n}`]));
+    const shared = evening({ method: 'rank', entries: [], wines: [won(1, 1), won(2, 1), won(3, 1), won(4, 1), won(5, 2)] });
+    expect(viewFor(ANNA, [shared]).history.rows[0].winners.map((one) => one.flight)).toEqual([1, 1, 1, 2]);
+  });
+
   test('the average of one taster is that taster\'s score, and is told to nobody who was not there', () => {
     const [won] = viewFor(ANNA, [evening({ entries: [score(HANNA, 1, 77)] })]).history.rows[0].winners;
     expect(won).toMatchObject({ wine: { name: 'Secret wine 1' }, average: null });
@@ -233,11 +241,27 @@ describe('members who come and go', () => {
     expect(view.members.find((one) => one.name === 'Hanna')).toMatchObject({ tastings: 1, hosted: 1 });
   });
 
-  test('Join is offered only in a planned or running tasting the asker has no seat in, and a row opens only for who has one', () => {
+  test('Join is offered only in a planned or running tasting the asker has no seat in, and a row opens only for who has one, or can still say yes', () => {
     const at = (status, state) => evening({ status, tasters: [seat(HANNA, { role: 'host' }), ...(state ? [seat(ANNA, { state })] : [])] });
     const rows = (status) => viewFor(ANNA, [at(status, null), at(status, 'invited'), at(status, 'declined'), at(status, 'joined')]).history.rows.map((one) => [one.canJoin, one.mine]);
     for (const status of ['planned', 'running']) expect(rows(status)).toEqual([[true, null], [true, 'invited'], [true, null], [false, 'joined']]);
-    for (const status of ['revealed', 'closed']) expect(rows(status)).toEqual([[false, null], [false, 'invited'], [false, null], [false, 'joined']]);
+    // Nobody comes in any more: an invitation that was never answered opens nothing.
+    for (const status of ['revealed', 'closed']) expect(rows(status)).toEqual([[false, null], [false, null], [false, null], [false, 'joined']]);
+  });
+
+  test('Join is not offered to one the host has taken out, nor to anyone once the host is not in the group; the page says neither', () => {
+    const planned = (over) => evening({ status: 'planned', tasters: [seat(HANNA, { role: 'host' })], ...over });
+    const offered = (user, tasting, of) => viewFor(user, [tasting], of ? { of } : {}).history.rows[0].canJoin;
+    expect(offered(ANNA, planned())).toBe(true);
+    expect(offered(ANNA, planned({ keptOut: [ANNA] }))).toBe(false);
+    expect(offered(HANNA, planned({ keptOut: [ANNA], host: ANNA, tasters: [seat(ANNA, { role: 'host' })] }))).toBe(true);
+    expect(text(viewFor(HANNA, [planned({ keptOut: [ANNA] })]).history)).not.toMatch(new RegExp(`keptOut|${ANNA}`));
+    // Hanna has left, was never in it, or is only invited again.
+    const without = group({ owner: ANNA, members: [row(ANNA), row(BEN)] });
+    expect(offered(BEN, planned(), without)).toBe(false);
+    expect(offered(BEN, planned(), group({ owner: ANNA, members: [row(ANNA), row(BEN), row(HANNA, 'invited')] }))).toBe(false);
+    // One who took the evening over with somebody's account and is in the group is its host.
+    expect(offered(BEN, planned({ hostInherited: true }), group({ members: [row(HANNA), row(BEN)] }))).toBe(true);
   });
 });
 

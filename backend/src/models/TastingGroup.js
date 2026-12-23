@@ -33,6 +33,13 @@ const tastingGroupSchema = new mongoose.Schema({
     default: [],
     validate: { validator: (v) => !v || v.length <= LIMITS.groupMembers, message: `A group holds at most ${LIMITS.groupMembers} members` },
   },
+  // Who was a member and left, or was taken out, and when: the organiser is
+  // not offered them again as somebody to invite (services/tastingGroupView).
+  // Kept as long as a no is, and gone at once when they are invited again.
+  former: {
+    type: [new mongoose.Schema({ user: { type: ObjectId, ref: 'User', required: true }, leftAt: { type: Date, required: true } }, { _id: false })],
+    default: [],
+  },
   // The tastings started from the group on one day (config/tastings groupSendsPerDay).
   sends: {
     type: new mongoose.Schema({ day: { type: String, maxlength: 10 }, count: { type: Number, min: 0, default: 0 } }, { _id: false }),
@@ -41,6 +48,7 @@ const tastingGroupSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 tastingGroupSchema.index({ 'members.user': 1 });
+tastingGroupSchema.index({ 'former.user': 1 });
 tastingGroupSchema.index({ owner: 1 });
 
 module.exports = mongoose.model('TastingGroup', tastingGroupSchema);

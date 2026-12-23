@@ -68,16 +68,20 @@ test('a QR code of the link on screen is shown', async () => {
   expect((await screen.findByRole('img')).getAttribute('src')).toBe('data:image/png;base64,now');
 });
 
-test('once every wine is revealed the join link is not offered: the server lets nobody in by it then', () => {
-  const revealed = plannedHostView({ status: 'revealed', join: { open: false, code: 'OLDCODEOLDCODEOLDCODE1' } });
-  render(<PeoplePanel tasting={revealed} act={act_} />);
+test('once every wine is revealed neither the join link nor an invitation is offered: the server lets nobody in then; somebody can still be taken out', () => {
+  const revealed = plannedHostView({ status: 'revealed', can: { ...plannedHostView().can, invite: false }, join: { open: false, code: 'OLDCODEOLDCODEOLDCODE1' } });
+  const { rerender } = render(<PeoplePanel tasting={revealed} act={act_} />);
   expect(screen.queryByRole('checkbox')).toBeNull();
-  // A member can still be invited by name.
-  expect(screen.getByRole('searchbox')).toBeTruthy();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Remove Ben' })).toBeTruthy();
+  // Out of a closed one a member goes by themselves.
+  rerender(<PeoplePanel tasting={{ ...revealed, status: 'closed' }} act={act_} />);
+  expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull();
 });
 
-test('while the tasting is planned or running the link can be opened', () => {
+test('while the tasting is planned or running the link can be opened, and a member invited by name', () => {
   render(<PeoplePanel tasting={plannedHostView({ status: 'running' })} act={act_} />);
+  expect(screen.getByRole('searchbox')).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: 'Let people join by link or QR code' })).toBeTruthy();
 });
 
@@ -111,7 +115,8 @@ describe('making a group of the people', () => {
     auth.apiFetch = vi.fn(async () => answer({ group: { id: 'g1' }, invited: 2, skipped: [] }, 201));
     open(founding({ name: `${'Barolo '.repeat(14)}night` }));
     fireEvent.click(link());
-    expect(screen.getByText('Everyone here with an account gets an invitation. Guests are not included.')).toBeTruthy();
+    // Not everyone on the list: one who is only invited to the tasting is not asked (services/tastingGroupOps.createGroup).
+    expect(screen.getByText('Everyone who has joined with an account gets an invitation. Guests are not included.')).toBeTruthy();
     const field = screen.getByRole('textbox');
     expect(field.value.length).toBeLessThanOrEqual(80);
     expect(auth.apiFetch).not.toHaveBeenCalled();

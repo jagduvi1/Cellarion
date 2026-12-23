@@ -6,7 +6,8 @@
  * member's row until they leave. An invitation is not kept like that: one that
  * nobody answered goes GROUP_INVITE_RETENTION_DAYS after it was sent, and one
  * that was declined as long after the no, which is how long the organiser cannot
- * ask again.
+ * ask again. That a member has left is forgotten after as many days, which is as
+ * long as the organiser is not offered them (services/tastingGroupView).
  */
 const mongoose = require('mongoose');
 const TastingGroup = require('../models/TastingGroup');
@@ -39,6 +40,13 @@ async function expireGroupInvitations(now = Date.now()) {
   return expired;
 }
 
+/** Forget who left a group long enough ago. → how many groups remembered somebody no longer */
+async function forgetWhoLeft(now = Date.now()) {
+  const old = { leftAt: { $lt: new Date(now - GROUP_INVITE_RETENTION_DAYS * DAY_MS) } };
+  const { modifiedCount } = await TastingGroup.updateMany({ former: { $elemMatch: old } }, { $pull: { former: old } }, { timestamps: false });
+  return modifiedCount;
+}
+
 /**
  * Take the tastings out of a group that is gone: one whose deletion was cut
  * short before its tastings were told, or that a tasting was just being started
@@ -54,14 +62,15 @@ async function clearGroupPointers() {
     { $limit: BATCH },
   ]);
   if (!gone.length) return 0;
-  const { modifiedCount } = await Tasting.updateMany({ group: { $in: gone.map((row) => row._id) } }, { $set: { group: null }, $inc: { version: 1 } });
+  // No change of the tastings themselves (tastingGroupOps.tellItsTastings).
+  const { modifiedCount } = await Tasting.updateMany({ group: { $in: gone.map((row) => row._id) } }, { $set: { group: null }, $inc: { version: 1 } }, { timestamps: false });
   return modifiedCount;
 }
 
-/** Both, each on its own: one that fails does not keep the other from running. → { groupInvitations, groupPointers } */
+/** All three, each on its own: one that fails does not keep the others from running. → { groupInvitations, groupsForgetting, groupPointers } */
 async function runGroupRetention(now = Date.now()) {
-  const done = { groupInvitations: 0, groupPointers: 0 };
-  for (const [key, run] of [['groupInvitations', () => expireGroupInvitations(now)], ['groupPointers', clearGroupPointers]]) {
+  const done = { groupInvitations: 0, groupsForgetting: 0, groupPointers: 0 };
+  for (const [key, run] of [['groupInvitations', () => expireGroupInvitations(now)], ['groupsForgetting', () => forgetWhoLeft(now)], ['groupPointers', clearGroupPointers]]) {
     try {
       done[key] = await run();
     } catch (err) {

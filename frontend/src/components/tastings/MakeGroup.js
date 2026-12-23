@@ -44,7 +44,7 @@ export default function MakeGroup({ tasting, act }) {
               <span>{t('tastings.setup.name', 'Name')}</span>
               <input className="input" type="text" value={name} maxLength={LIMITS.groupName} onChange={(e) => setName(e.target.value)} disabled={making} />
             </label>
-            <p className="help-text">{t('tastings.groups.fromTastingHelp', 'Everyone here with an account gets an invitation. Guests are not included.')}</p>
+            <p className="help-text">{t('tastings.groups.fromTastingHelp', 'Everyone who has joined with an account gets an invitation. Guests are not included.')}</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setName(null)}>{t('common.cancel', 'Cancel')}</button>
               <button type="submit" className="btn btn-primary" disabled={!name.trim() || making}>{t('common.create', 'Create')}</button>

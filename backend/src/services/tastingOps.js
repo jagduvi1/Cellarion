@@ -40,7 +40,7 @@ const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
 const { vocabulary } = require('./tastingVocabulary');
 const { seedFrom, reserveSend } = require('./tastingGroupOps');
 const {
-  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
+  MODES, STATUSES, NEVER_SEATED, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
 const {
@@ -49,6 +49,8 @@ const {
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
 const sameId = (a, b) => String(a) === String(b);
+// What MongoDB answers where a unique index says no.
+const DUPLICATE_KEY = 11000;
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
@@ -377,7 +379,8 @@ function dealFlights(tasting, host) {
 async function settingsFor(body, seed, userId) {
   const copied = parseSettings(seed.copied || {});
   if (copied.error) return copied;
-  const named = seed.name && !String(body.name ?? '').trim() ? { ...body, name: seed.name } : body;
+  const unnamed = body.name === undefined || body.name === null || (typeof body.name === 'string' && !body.name.trim());
+  const named = seed.name && unnamed ? { ...body, name: seed.name } : body;
   const parsed = parseSettings(named, { creating: true });
   if (parsed.error) return parsed;
   const settings = { ...copied.settings, ...parsed.settings };
@@ -389,6 +392,9 @@ async function settingsFor(body, seed, userId) {
   return { settings: { ...settings, ...await fitCurrency(settings, userId) } };
 }
 
+// The key a form sends along with a start: random text, made when the form opens.
+const REQUEST_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+
 /**
  * Create a tasting hosted by the member, optionally with its first wines.
  *
@@ -398,10 +404,26 @@ async function settingsFor(body, seed, userId) {
  * the group. `copyFrom` names another tasting to take the settings from; alone
  * it invites nobody. How often a group can be invited in a day is counted last
  * (tastingGroupOps.reserveSend), so a tasting that is refused uses none up.
+ *
+ * With `requestKey` the same start sent again, by a second tap or from a page
+ * that never heard the answer, makes no second tasting and invites nobody twice:
+ * it is answered with the first one, as it is now. (MCP keeps its
+ * idempotency_key in its own ledger.)
  * REST POST /api/tastings and MCP create_tasting.
- * → { tasting, skipped, invited (with a group) } | { error }
+ * → { tasting, skipped, invited (with a group) } | { error }, with
+ * `already: true` where it was there
  */
 async function createTasting({ req, via }, body = {}) {
+  const { requestKey } = body;
+  if (requestKey !== undefined && !(typeof requestKey === 'string' && REQUEST_KEY.test(requestKey))) {
+    return invalid('requestKey must be 16 to 64 letters, digits, "-" or "_"');
+  }
+  const madeBefore = async () => {
+    const tasting = requestKey ? await Tasting.findOne({ host: req.user.id, requestKey }).lean() : null;
+    return tasting && { tasting, skipped: [], already: true };
+  };
+  const before = await madeBefore();
+  if (before) return before;
   const seed = await seedFrom(req.user.id, body);
   if (seed.error) return seed;
   const { settings, error } = await settingsFor(body, seed, req.user.id);
@@ -423,13 +445,15 @@ async function createTasting({ req, via }, body = {}) {
 
   const now = new Date();
   const send = seed.group ? await reserveSend(req.user.id, seed.group._id, now) : null;
-  if (send && send.error) return send;
+  // The last start of the day may have gone to this very request, sent a moment earlier.
+  if (send && send.error) return (await madeBefore()) || send;
   const invited = send ? send.members : [];
   const hostSeat = new mongoose.Types.ObjectId();
   let created = null;
   try {
     created = await Tasting.create({
       ...settings,
+      ...(requestKey ? { requestKey } : {}),
       host: req.user.id,
       group: seed.group ? seed.group._id : null,
       wines: settings.bring ? wines.map((w) => ({ ...w, broughtBy: hostSeat })) : wines,
@@ -438,9 +462,13 @@ async function createTasting({ req, via }, body = {}) {
         ...invited.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })),
       ],
     });
+  } catch (err) {
+    // The same start, sent twice in one moment: the index on the key let one through.
+    if (!requestKey || err?.code !== DUPLICATE_KEY) throw err;
   } finally {
     if (!created && send) await send.giveBack();
   }
+  if (!created) return (await madeBefore()) || REFUSE.changed();
   const tasting = created.toObject();
   audit(req, 'tasting.create', tasting, auditDetail(via, {
     mode: tasting.mode, wines: wines.length, ...(send ? { group: true, invited: invited.length } : {}), ...(seed.copied ? { copied: true } : {}),
@@ -995,10 +1023,12 @@ async function freezeResults(tasting) {
 /**
  * Close a tasting for good: nothing can be scored or joined any more, every
  * wine is revealed, and the group's figures are frozen as the record of the
- * evening. The guests' entries are deleted GUEST_RETENTION_DAYS later
- * (services/tastingRetentionJob). REST POST /api/tastings/:id/close, MCP
- * update_tasting, and the retention job for a tasting nobody closed
- * (`closeAsSystem`).
+ * evening. Who never sat at it is out of it: an invitation nobody answered and
+ * the note of a no go with the same update, so that nobody opens an evening they
+ * missed, and so does the note of whom the host had taken out. The guests'
+ * entries are deleted GUEST_RETENTION_DAYS later (services/tastingRetentionJob).
+ * REST POST /api/tastings/:id/close, MCP update_tasting, and the retention job
+ * for a tasting nobody closed (`closeAsSystem`).
  */
 async function closeTasting({ req, via }, id) {
   const loaded = await loadForHost(req.user.id, id);
@@ -1023,7 +1053,11 @@ async function closeNow(tastingId, onlyIf = {}) {
   // so the figures frozen next are final.
   const closed = await Tasting.findOneAndUpdate(
     { _id: tastingId, $and: [{ status: { $ne: 'closed' } }, onlyIf] },
-    { $set: { status: 'closed', closedAt: now, joinOpen: false, 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
+    {
+      $set: { status: 'closed', closedAt: now, joinOpen: false, keptOut: [], 'wines.$[w].revealedAt': now },
+      $pull: { tasters: { state: { $in: NEVER_SEATED } } },
+      $inc: { version: 1 },
+    },
     { new: true, arrayFilters: [{ 'w.revealedAt': null }] },
   ).lean();
   if (!closed) return null;

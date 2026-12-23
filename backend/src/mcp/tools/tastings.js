@@ -264,7 +264,7 @@ const settingsShape = {
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, the host among them, each field with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
   currency: z.string().length(3).nullable().optional().describe('The currency the prices are in (EUR, SEK …): a price the user sets is stored in it, and a price is guessed and judged in it. null clears it, or gives the user\'s own back while the prices are shown. Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers), or whoever brought the wine does (bring_wine → answers)'),
-  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what the user\'s own bottle was bought for, or the price the user set (update_tasting → answers); of a wine another taster brought only the price that taster said (bring_wine → answers), never what their bottle cost. It is off until the USER asks for it (one made from another tasting has what that one had: tell the user when it is on), and while it is off a price is read by the host, and of a wine another taster brought by that taster alone. A tasting that has no currency yet takes the user\'s own with it (currency chooses another). Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
+  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what the user\'s own bottle was bought for, or the price the user set (update_tasting → answers); of a wine another taster brought only the price that taster said (bring_wine → answers), never what their bottle cost. It is off until the USER asks for it (one made from another tasting the user hosted has what that one had: tell the user when it is on), and while it is off a price is read by the host, and of a wine another taster brought by that taster alone. A tasting that has no currency yet takes the user\'s own with it (currency chooses another). Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect. Not wine where the wines are ranked'),
 };
 const settingsFrom = (args) => {
@@ -495,9 +495,9 @@ registerTool({
     + '(method, scale), what the tasters know (mode), who brings the wines, what is guessed, and whether the prices are shown. '
     + 'group_id makes it the next evening of a tasting group the user is in (list_tasting_groups): every other member is invited at once, each with a notification, so get the '
     + 'date, the place and the user\'s yes to inviting them first. It then runs like the group\'s newest tasting (mode, key_holder, bring, method, scale, own_scale, '
-    + 'reveal_step, guess_fields, currency, show_prices) wherever this call says nothing else, and without a name it is called after the group. '
+    + 'reveal_step, guess_fields, currency) wherever this call says nothing else, and without a name it is called after the group. '
     + `A group can be invited to ${LIMITS.groupSendsPerDay} tastings a day. copy_from_tasting_id takes those settings from another tasting instead; alone it invites nobody. Wines, date, place `
-    + 'and theme are never copied: tell the user how it will run. '
+    + 'and theme are never copied, and show_prices only from a tasting the user hosted themselves, since it tells what the host\'s own bottles cost: tell the user how it will run. '
     + `A member hosts at most ${LIMITS.openPerHost} tastings that are not closed, and ${LIMITS.perHost} in all.`,
   scope: 'write',
   feature: FEATURE,
@@ -534,15 +534,16 @@ registerTool({
     + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
     + 'wine and one glass more at the same moment, and so knows which is which: tell the user before you add one there; '
     + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
-    + 'People: join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
+    + 'People: members are invited while the tasting is planned or running, since nobody can come once every wine is revealed. join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
     + 'it, people without an account join as guests with a name, and it lets people in only while the tasting is planned or running; never post '
     + 'the link anywhere yourself. add_paper_tasters seats people without a phone by name: they get no screen, the host types in what they '
     + 'wrote (score_wine and rank_wines, for_taster_id), and in everything else they are guests; they bring no bottle of their own. '
-    + 'group_id puts the tasting in a tasting group the user is in, at whatever stage it is, and null takes it out: the group\'s members then see it in the group\'s history, '
-    + 'and nobody is invited by it. '
+    + 'A member who was removed from a tasting of a tasting group cannot take a seat in it as a member of the group again, but can be invited again. '
+    + 'group_id puts the tasting in a tasting group the user is in, at whatever stage it is: the group\'s members then see it in the group\'s history '
+    + 'and can take a seat in it while it is planned or running, and nobody is invited by it. null takes it out. '
     + 'start:true deals each wine one letter and lets the tasters score or rank (a double_blind tasting needs its helper to have joined first, unless '
     + 'bring is on, and one that asks for the price needs its currency). close:true '
-    + `ends it for good (every wine is revealed, the figures are frozen, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
+    + `ends it for good (every wine is revealed, the figures are frozen, the invitations nobody accepted are deleted, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
     + 'removes it with everything in it. '
     + 'These cannot be undone and need confirm:true, sent only after the user said yes to exactly '
     + 'that: start (it fixes the mode, the key holder, bring, the method, the scales, what is guessed and the currency of a price guess, and deals the '
@@ -926,12 +927,12 @@ registerTool({
   name: 'respond_to_tasting',
   title: 'Answer a tasting invitation, join or leave',
   description:
-    'The user\'s own place in a tasting: accept or decline an invitation (tasting_id + action), leave a tasting they are in (action leave; the '
+    'The user\'s own place in a tasting: accept or decline an invitation (tasting_id + action; accept while the tasting is planned or running), leave a tasting they are in (action leave; the '
     + 'host cannot leave), join one by a join link someone gave them (join_code: the whole link or just the code at its end; no invitation '
     + 'is needed), or take a seat in a planned or running tasting of a tasting group they are in (tasting_id + action join; get_tasting_group → history → can_join). decline and leave need confirm:true, sent only after the user said yes to exactly that, and nothing is answered without '
     + 'it: leaving deletes the user\'s scores, notes and guesses in that tasting for good (and before the start takes the bottle they were '
     + 'bringing out of the flight), and a member who declined is not invited a second '
-    + 'time (the way back in, while the tasting is planned or running, is its join link, or for a member of its group action join).',
+    + 'time (the way back in, while the tasting is planned or running, is its join link, or for a member of its group action join, unless the host took them out). An invitation that was not accepted is deleted when the tasting closes.',
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },

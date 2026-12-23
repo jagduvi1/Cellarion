@@ -40,7 +40,7 @@ test('a translation only uses values the server sends with that code', () => {
 // this list when it gets its sentence.
 const IN_ENGLISH_ONLY = [
   'tasting_group_not_found', 'tasting_group_owner_only', 'tasting_group_full', 'tasting_too_many_groups', 'tasting_group_sends',
-  'tasting_group_invites_spent', 'tasting_group_changed',
+  'tasting_group_invites_spent', 'tasting_group_changed', 'tasting_group_organiser_full',
 ];
 
 test('every tasting refusal has an English sentence to translate, naming the values the server sends, but for the ones listed as English only', () => {

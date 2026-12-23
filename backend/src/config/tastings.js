@@ -68,6 +68,9 @@ const showsPrices = (tasting) => Boolean(tasting.showPrices) || asksForPrice(tas
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
 const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
+// The states of a row that never had a seat at the table. Such a row says who
+// was asked, and goes when the tasting closes (services/tastingOps).
+const NEVER_SEATED = Object.freeze(TASTER_STATES.filter((state) => state !== 'joined'));
 
 const LIMITS = Object.freeze({
   wines: 40,
@@ -119,7 +122,8 @@ const LIMITS = Object.freeze({
 
 // An invitation to a group that nobody answered, or that was declined, is kept
 // this many days: long enough that somebody who said no is not asked again at
-// once (services/tastingGroupRetention).
+// once (services/tastingGroupRetention). As long is kept that a member has left
+// or was taken out, so the organiser is not offered them again.
 const GROUP_INVITE_RETENTION_DAYS = 90;
 
 // What the page of a group reads and shows (services/tastingGroupView).
@@ -133,18 +137,23 @@ const GROUP = Object.freeze({
   // ones whose figures the tables are made of.
   maxTastings: 600,
   statTastings: 120,
-  // Winners named beside one evening, where a place is shared or each flight has its own.
+  // Winners named beside one evening where the first place is shared; where the
+  // wines were ranked in several flights, as many of each.
   winners: 3,
   // The best wines, and how many must have scored one: two people who agree make no best wine of a group.
   bestWines: 10,
   bestMinScores: 3,
   // People from the group's tastings the organiser is offered to invite.
   candidates: 20,
+  // Of the members who have left, the last ones that are remembered.
+  former: 200,
 });
 
 // How a tasting runs: what one that is started from a group, or held again,
 // takes over from the one before it (services/tastingGroupOps.seedFrom). Never
-// what it was about, when, where, which wines, or who.
+// what it was about, when, where, which wines, or who; and showPrices only from
+// a tasting of the same host, since it tells the table what the host's own
+// bottles cost.
 const COPIED_SETTINGS = Object.freeze([
   'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'currency', 'showPrices',
 ]);
@@ -209,6 +218,6 @@ function letterAt(index) {
 }
 
 module.exports = {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, NEVER_SEATED,
   GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

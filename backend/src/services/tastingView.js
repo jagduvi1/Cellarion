@@ -60,7 +60,7 @@ const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
-const { REFUSE, asMember, meIn, memberIn, loadFor, displayNames, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
+const { REFUSE, asMember, meIn, memberIn, loadFor, displayNames, LINK_STAGES, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
@@ -424,13 +424,14 @@ function buildView(tasting, me, ctx) {
       arrange: isHost && tasting.status === 'planned',
       addWines: isHost && (tasting.status === 'planned' || tasting.status === 'running'),
       bring: joined && Boolean(tasting.bring) && (tasting.status === 'planned' || tasting.status === 'running'),
-      invite: isHost && !closed,
+      // As long as whoever is asked can say yes.
+      invite: isHost && LINK_STAGES.includes(tasting.status),
       start: isHost && tasting.status === 'planned',
       reveal: isHost && tasting.status === 'running',
       close: isHost && !closed,
       delete: isHost,
       score: joined && tasting.status === 'running',
-      respond: me.state === 'invited',
+      respond: me.state === 'invited' && LINK_STAGES.includes(tasting.status),
       leave: !isHost,
       // Make a group of its people, where it has none yet; put it in one, or take it out.
       makeGroup: isHost && !ctx.group,
@@ -536,8 +537,8 @@ async function getView(who, id, { since } = {}) {
 
 // The poll's cheap read: only what says "is it theirs" and "did it move".
 async function loadForProbe(who, id) {
-  if (!who || !isValidId(String(id))) return REFUSE.notFound();
-  const tasting = await Tasting.findById(String(id))
+  if (!who || !isValidId(id)) return REFUSE.notFound();
+  const tasting = await Tasting.findById(id)
     .select('version tasters._id tasters.user tasters.state tasters.guestKeyHash').lean();
   if (!tasting || !meIn(tasting, who)) return REFUSE.notFound();
   return { version: tasting.version };
@@ -571,18 +572,22 @@ async function rowsWith(matches, rows, userId) {
 }
 
 /**
- * The member's tastings: the ones they host and the ones they are in or
- * invited to, running first, then planned by date, then the past, newest
- * first. At most LIMITS.listed of them, the most recently changed; `truncated`
- * says when there are more. With `query`, only the ones of these it is found
- * in (services/tastingSearch): their name, their place, or a wine the member
- * may know to be in them. REST GET /api/tastings[?q=] and MCP list_tastings.
- * → { tastings: [...], truncated }
+ * The member's tastings: the ones they host and the ones they are in, or are
+ * invited to and can still join, running first, then planned by date, then the
+ * past, newest first. At most LIMITS.listed of them, the most recently changed;
+ * `truncated` says when there are more. With `query`, only the ones of these it
+ * is found in (services/tastingSearch): their name, their place, or a wine the
+ * member may know to be in them. REST GET /api/tastings[?q=] and MCP
+ * list_tastings. → { tastings: [...], truncated }
  */
 async function listTastings(userId, { query } = {}) {
   const matches = textMatcher(query);
   // One more than is listed, to know whether any was left out.
-  const found = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
+  const found = await Tasting.find({
+    tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } },
+    // An evening they never answered and can no longer come to is none of theirs.
+    $nor: [{ status: { $nin: LINK_STAGES }, tasters: { $elemMatch: { user: userId, state: 'invited' } } }],
+  })
     // A search builds the member's view of each, and leaves out what no view
     // takes a wine's name from: the entries, the results, the guessing's answers.
     .select(matches ? '-entries -wines.answer -wines.result' : 'name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
@@ -624,6 +629,17 @@ async function listTastings(userId, { query } = {}) {
 /** The day of an evening: the one its host gave it, else the day it was started. Null for one that has neither. */
 const heldOn = (tasting) => tasting.date || tasting.startedAt || null;
 
+/** Of these rows the ones in first place, so many of each flight; rows of an evening that names no flight are one. */
+function firstOfEach(rows) {
+  const named = new Map();
+  return rows.filter((row) => {
+    const so = named.get(row.flight) || 0;
+    if (row.rank !== 1 || so >= GROUP.winners) return false;
+    named.set(row.flight, so + 1);
+    return true;
+  });
+}
+
 /**
  * What a closed tasting came to, for the page of its group: the group's figures
  * and one sum for each member who guessed. Never what anybody entered. Null for
@@ -631,9 +647,9 @@ const heldOn = (tasting) => tasting.date || tasting.startedAt || null;
  * a caller asks for. The figures are the frozen ones, and where a close was cut
  * short before they were, the ones its entries give.
  *
- * `winners` are the wines in first place, at most GROUP.winners: more than one
- * where a place is shared, and where the wines were ranked in several flights
- * the first of each. `scored` are the wines enough of the table gave a score.
+ * `winners` are the wines in first place, at most GROUP.winners where it is
+ * shared; where the wines were ranked in several flights the first of each
+ * flight, as many of it. `scored` are the wines enough of the table gave a score.
  * An average rank is no score, so an evening that was ranked has winners and
  * nothing to compare with another evening's. The average of one taster is that
  * taster's own score, so a wine only one of them judged comes without it.
@@ -660,7 +676,7 @@ function closedRecordOf(tasting) {
     id: tasting._id,
     name: tasting.name,
     date: heldOn(tasting),
-    winners: rows.filter((row) => row.rank === 1).slice(0, GROUP.winners),
+    winners: firstOfEach(rows),
     scored: ranked ? [] : rows.filter((row) => row.count >= GROUP.bestMinScores),
     guessers: judged.filter((row) => row.of > 0 && memberOf.has(String(row.taster)))
       .map(({ taster, points, of }) => ({ user: memberOf.get(String(taster)), points, of })),

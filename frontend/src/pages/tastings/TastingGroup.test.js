@@ -80,8 +80,10 @@ describe('somebody who is invited', () => {
   test('Join makes them a member on the spot; Decline goes back to the list', async () => {
     now = invited('invited', true);
     const { unmount } = renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    const join = await screen.findByRole('button', { name: 'Join' });
+    // The answer to the yes is the group as a member sees it.
     now = groupView();
+    fireEvent.click(join);
     expect(await screen.findByText('People')).toBeTruthy();
     expect(sent()).toEqual([['POST', '/api/tasting-groups/g1/respond', { accept: true }]]);
     unmount();
@@ -122,7 +124,31 @@ describe('a member', () => {
     fireEvent.change(within(form).getByLabelText('Where'), { target: { value: ' At mine ' } });
     fireEvent.submit(form);
     await waitFor(() => expect(at()).toBe('/tastings/t9'));
-    expect(sent()).toEqual([['POST', '/api/tastings', { group: 'g1', name: 'Tuesday Club 2', date: new Date('2027-02-06T19:00').toISOString(), place: 'At mine' }]]);
+    expect(sent()).toEqual([['POST', '/api/tastings', { group: 'g1', name: 'Tuesday Club 2', date: new Date('2027-02-06T19:00').toISOString(), place: 'At mine', requestKey: expect.stringMatching(/^[0-9a-f]{32}$/) }]]);
+  });
+
+  test('starts one evening however often they tap: a start that was never answered is sent again as the same one, and the next time the page is opened it is another', async () => {
+    let connected = false;
+    auth.apiFetch = vi.fn(async (url, options) => {
+      if (options?.method !== 'POST') return answer({ group: now });
+      if (!connected) throw new TypeError('Failed to fetch');
+      return answer({ tasting: { id: 't9' }, already: true }, 201);
+    });
+    const { unmount } = renderPage();
+    const button = await screen.findByRole('button', { name: 'New tasting' });
+    fireEvent.submit(button.closest('form'));
+    await screen.findByRole('alert');
+    await waitFor(() => expect(button.disabled).toBe(false));
+    connected = true;
+    fireEvent.submit(button.closest('form'));
+    await waitFor(() => expect(at()).toBe('/tastings/t9'));
+    unmount();
+    renderPage();
+    fireEvent.submit((await screen.findByRole('button', { name: 'New tasting' })).closest('form'));
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    const [first, second, third] = sent().map(([, , body]) => body.requestKey);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   test('is told why an evening could not be started, and what was typed stays; without the flag none is offered', async () => {
@@ -220,6 +246,64 @@ describe('the evenings', () => {
 
 describe('the organiser', () => {
   beforeEach(() => { now = organisersView(); });
+  const gets = () => calls().filter(([method]) => method === 'GET');
+
+  test('sees what a change did from its answer: the page is not worked out a second time', async () => {
+    renderPage();
+    const olle = await screen.findByRole('button', { name: 'Olle' });
+    now = organisersView({ candidates: [], members: [...now.members, { ...member('m-olle', 'Olle', { userId: 'u-olle' }), state: 'invited', tastings: undefined }] });
+    fireEvent.click(olle);
+    expect(await screen.findByRole('button', { name: 'Remove Olle' })).toBeTruthy();
+    expect(gets()).toHaveLength(1);
+  });
+
+  test('where a change is answered with another page of the history than the one that is open, or refused, the page is read again', async () => {
+    now = organisersView({ history: { page: 1, pages: 2, rows: [row(1)] } });
+    renderPage();
+    now = organisersView({ history: { page: 2, pages: 2, rows: [row(31)] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await screen.findByText('Evening 31');
+    const answers = { POST: () => answer({ group: organisersView({ history: { page: 1, pages: 2, rows: [row(1)] } }), invited: 1, skipped: [] }), GET: () => answer({ group: now }) };
+    auth.apiFetch.mockImplementation(async (url, options) => answers[options?.method || 'GET']());
+    fireEvent.click(screen.getByRole('button', { name: 'Olle' }));
+    await waitFor(() => expect(gets()).toHaveLength(3));
+    expect(gets().at(-1)[1]).toBe('/api/tasting-groups/g1?page=2');
+    expect(screen.getByText('Evening 31')).toBeTruthy();
+
+    answers.POST = () => answer({ error: 'A group holds at most 40 members.', code: 'tasting_group_full' }, 409);
+    fireEvent.click(screen.getByRole('button', { name: 'Olle' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/at most 40/);
+    await waitFor(() => expect(gets()).toHaveLength(4));
+  });
+
+  test('a page turned while a change is on its way is the one that stays', async () => {
+    now = organisersView({ history: { page: 1, pages: 2, rows: [row(1)] } });
+    renderPage();
+    const olle = await screen.findByRole('button', { name: 'Olle' });
+    const slow = deferred();
+    auth.apiFetch.mockImplementationOnce(() => slow.promise);
+    fireEvent.click(olle);
+    const second = organisersView({ history: { page: 2, pages: 2, rows: [row(31)] } });
+    now = second;
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('Evening 31');
+    await act(async () => { slow.resolve(answer({ group: organisersView({ history: { page: 1, pages: 2, rows: [row(1)] } }), invited: 1, skipped: [] })); });
+    await waitFor(() => expect(gets().at(-1)[1]).toBe('/api/tasting-groups/g1?page=2'));
+    expect(screen.getByText('Evening 31')).toBeTruthy();
+  });
+
+  test('a question about somebody whose name is one long word stays on a phone', async () => {
+    const name = 'Wolfeschlegelsteinhausenbergerdorffmaier';
+    now = organisersView({ members: now.members.map((one) => (one.id === 'm-anna' ? { ...one, name } : one)) });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: `Remove ${name}` }));
+    const dialog = () => within(screen.getByRole('dialog'));
+    expect(dialog().getByText(`Remove ${name}`).className).toBe('tasting-breaks');
+    expect(dialog().getByText(new RegExp(`^${name} is taken out`)).className).toBe('tasting-breaks');
+    fireEvent.click(dialog().getByRole('button', { name: 'common.cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make organiser' }));
+    expect(dialog().getByText(new RegExp(`^${name} takes over`)).className).toBe('tasting-breaks');
+  });
 
   test('is offered the people of the group\'s table before anything is typed, and one tap invites', async () => {
     renderPage();

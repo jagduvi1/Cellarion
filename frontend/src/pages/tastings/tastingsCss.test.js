@@ -49,7 +49,7 @@ describe('on paper', () => {
 
 test('a name somebody typed without a space breaks at the edge, in a dialog and in the list of people', () => {
   // `anywhere`, not `break-word`: only that lets a dialog's title, which stands in a row, be narrower than the word.
-  for (const selector of ['.tasting-breaks', '.tasting-confirm-line']) expect(rule(selector)['overflow-wrap']).toBe('anywhere');
+  for (const selector of ['.tasting-breaks', '.tasting-confirm-line', '.tasting-group .confirm-modal__label']) expect(rule(selector)['overflow-wrap']).toBe('anywhere');
 });
 
 test('the room a list in a question keeps has the space above its first line in it', () => {

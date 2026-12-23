@@ -91,12 +91,27 @@ function GroupPage({ id }) {
       return false;
     }
   }, [t]);
-  // The same for what changes the group: then, also after a no, it is read again as it is now.
+  const latest = useRef(load);
+  latest.current = load;
+  const changes = useRef(0);
+  // The same for what changes the group. The answer to a change is the group as
+  // it is now, with the newest page of its history: it is shown, and not asked
+  // for a second time. It is read again after a no, where another page is open,
+  // and where something was asked for since, whose answer may be the newer one.
   const change = useCallback(async (call, options) => {
+    const asked = seq.current;
+    const mine = ++changes.current;
     const body = await act(call, options);
-    if (body !== false) await load();
+    if (body === false) return body;
+    if (body && body.group && page === 1 && asked === seq.current && mine === changes.current) {
+      seq.current += 1;
+      setError('');
+      setGroup(body.group);
+    } else {
+      await latest.current();
+    }
     return body;
-  }, [act, load]);
+  }, [act, page]);
 
   const forms = useUnsentForms(user ? String(user.id || user._id) : null, id);
   const { discard } = forms;
@@ -125,9 +140,10 @@ function GroupPage({ id }) {
 
   const joined = group.me.state === 'joined';
   const respond = async (accept) => {
-    const body = await act(respondToTastingGroup(apiFetch, id, accept));
-    if (body && !accept) navigate('/tastings');
-    else if (body !== false) await load();
+    if (accept) { await change(respondToTastingGroup(apiFetch, id, true)); return; }
+    const body = await act(respondToTastingGroup(apiFetch, id, false));
+    if (body) navigate('/tastings');
+    else if (body === null) await load();
   };
   const start = async (evening) => {
     const body = await act(createTasting(apiFetch, { group: id, ...evening }));
@@ -147,6 +163,8 @@ function GroupPage({ id }) {
   };
   const confirmed = async (call) => { await change(call); setAsking(null); };
   const nameOf = (member) => member.name || t('tastings.people.formerMember', 'Former member');
+  // A name typed without a space breaks at the edge of the dialog it is said in.
+  const said = (text) => <span className="tasting-breaks">{text}</span>;
 
   return (
     <UnsentForms.Provider value={forms}>
@@ -202,8 +220,8 @@ function GroupPage({ id }) {
 
         {stands && asking.what === 'remove' && (
           <ConfirmModal
-            title={t('tastings.people.remove', { name: nameOf(about), defaultValue: 'Remove {{name}}' })}
-            message={t('tastings.groups.removeConfirm', { name: nameOf(about), defaultValue: '{{name}} is taken out of the group. The tastings they were in are not changed.' })}
+            title={said(t('tastings.people.remove', { name: nameOf(about), defaultValue: 'Remove {{name}}' }))}
+            message={said(t('tastings.groups.removeConfirm', { name: nameOf(about), defaultValue: '{{name}} is taken out of the group. The tastings they were in are not changed.' }))}
             confirmLabel={t('tastings.people.removeYes', 'Remove')}
             onConfirm={() => confirmed(removeTastingGroupMember(apiFetch, id, about.id))}
             onCancel={() => setAsking(null)}
@@ -212,7 +230,7 @@ function GroupPage({ id }) {
         {stands && asking.what === 'handOver' && (
           <ConfirmModal
             title={t('tastings.groups.makeOrganiser', 'Make organiser')}
-            message={t('tastings.groups.makeOrganiserConfirm', { name: nameOf(about), defaultValue: '{{name}} takes over the group and decides who is in it. You stay as a member.' })}
+            message={said(t('tastings.groups.makeOrganiserConfirm', { name: nameOf(about), defaultValue: '{{name}} takes over the group and decides who is in it. You stay as a member.' }))}
             confirmLabel={t('tastings.groups.makeOrganiser', 'Make organiser')}
             confirmClass="btn btn-primary btn-small"
             onConfirm={() => confirmed(handOverTastingGroup(apiFetch, id, about.id))}

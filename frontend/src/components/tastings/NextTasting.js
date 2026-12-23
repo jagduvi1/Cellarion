@@ -2,6 +2,7 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { fromLocalInput } from './localTime';
+import { newKey } from '../../utils/randomKey';
 import { LIMITS } from '../../config/tastings';
 
 /**
@@ -10,8 +11,10 @@ import { LIMITS } from '../../config/tastings';
  * where. Everything else is as it was the last time, and the host's to change
  * in its setup, where they land. It invites everybody at once, so it says so.
  *
- * `onStart({ name, date, place })` resolves once it is settled; on a no the form
- * stays as it was filled in.
+ * `onStart({ name, date, place, requestKey })` resolves once it is settled; on a
+ * no the form stays as it was filled in. The key is the form's own: a start that
+ * was sent and never heard of again is, at the next tap, the same one, and
+ * nobody is invited twice.
  */
 export default function NextTasting({ nextName, onStart }) {
   const { t } = useTranslation();
@@ -20,13 +23,14 @@ export default function NextTasting({ nextName, onStart }) {
   const [when, setWhen] = useState('');
   const [place, setPlace] = useState('');
   const [starting, setStarting] = useState(false);
+  const [requestKey] = useState(newKey);
   const name = typed ?? nextName;
 
   const start = async (e) => {
     e.preventDefault();
     if (!name.trim() || starting) return;
     setStarting(true);
-    await onStart({ name: name.trim(), date: fromLocalInput(when), place: place.trim() });
+    await onStart({ name: name.trim(), date: fromLocalInput(when), place: place.trim(), requestKey });
     setStarting(false);
   };
 

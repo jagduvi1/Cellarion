@@ -204,6 +204,9 @@ describe('save_tasting_group', () => {
     expect(description).toMatch(/Members see each other's names, the group's tastings with their winning wines.*say so before you invite anyone/);
     expect(description).toContain(`${LIMITS.invitesPerDay} a day, together with those to tastings`);
     expect(description).toContain(`at most ${LIMITS.groupMembers} members`);
+    expect(description).toContain(`a member who organises ${LIMITS.groupsPerOwner} makes no other and is handed none`);
+    // A no is one group's to remember: it goes with the group.
+    expect(description).toMatch(/One who said no is not asked again by that group for \d+ days/);
     expect(tool('update_tasting').inputSchema.invite_usernames.description).toMatch(/over all their tastings and tasting groups/);
   });
 });
@@ -240,7 +243,9 @@ describe('the tasting tools and a group', () => {
     expect(ops.createTasting).toHaveBeenLastCalledWith(expect.anything(), { name: 'Again', copyFrom: T });
     expect(z.object(tool('create_tasting').inputSchema).safeParse({ group_id: G }).success).toBe(true);
     expect(tool('create_tasting').description).toMatch(/every other member is invited at once.*get the date, the place and the user's yes to inviting them first/);
-    expect(tool('create_tasting').description).toMatch(/show_prices\) wherever this call says nothing else/);
+    expect(tool('create_tasting').description).toMatch(/guess_fields, currency\) wherever this call says nothing else/);
+    // What the host's own bottles cost is no other host's to tell.
+    expect(tool('create_tasting').description).toMatch(/show_prices only from a tasting the user hosted themselves/);
   });
 
   test('update_tasting puts a tasting in a group and takes it out; respond_to_tasting takes the user\'s own seat in one, and that needs no confirm', async () => {
@@ -251,6 +256,14 @@ describe('the tasting tools and a group', () => {
     takeGroupSeat.mockResolvedValue({ tasting: { _id: T } });
     expect((await call('respond_to_tasting', { tasting_id: T, action: 'join' })).summary).toBe('Joined "Tuesday Club 3"');
     expect(takeGroupSeat).toHaveBeenCalledWith(expect.anything(), T);
+  });
+
+  test('the tools say who can still come in: nobody once every wine is revealed, and not through the group whom the host took out', () => {
+    expect(tool('respond_to_tasting').description).toMatch(/accept while the tasting is planned or running/);
+    expect(tool('respond_to_tasting').description).toMatch(/for a member of its group action join, unless the host took them out/);
+    expect(tool('update_tasting').description).toMatch(/members are invited while the tasting is planned or running/);
+    expect(tool('update_tasting').description).toMatch(/A member who was removed from a tasting of a tasting group cannot take a seat in it as a member of the group again, but can be invited again/);
+    expect(tool('get_tasting_group').description).toMatch(/can_join[^:]*: while the tasting is planned or running, unless its host took them out or is not in the group any more/);
   });
 
   test('a tasting whose group the user is not in names it without an id', async () => {

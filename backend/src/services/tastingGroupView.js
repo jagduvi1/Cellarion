@@ -19,18 +19,21 @@
  * Only members who are in the group now have their name on it. A guest, a
  * taster from outside the group and one who left it are in no table, and an
  * evening whose host is no longer a member, or whose host got it when an
- * account was erased, has none.
+ * account was erased, has none. The organiser alone also reads whom they
+ * invited, and is offered people to invite: those they lately sat at a table of
+ * the group with, never one who has left it (candidatesFor).
  */
 const mongoose = require('mongoose');
 const TastingGroup = require('../models/TastingGroup');
 const Tasting = require('../models/Tasting');
 const User = require('../models/User');
-const { GROUP } = require('../config/tastings');
+const { GROUP, GROUP_INVITE_RETENTION_DAYS } = require('../config/tastings');
 const { toNormalized } = require('../utils/ratingUtils');
 const { parsePagination } = require('../utils/pagination');
 const { closedRecords, registryOf, calledIn, heldOn } = require('./tastingView');
-const { loadGroupFor, memberIn, displayNames, nextTastingName, LINK_STAGES } = require('./tastingShared');
+const { loadGroupFor, memberIn, hasJoined, seatOpenTo, displayNames, nextTastingName, LINK_STAGES } = require('./tastingShared');
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
 const round2 = (n) => Math.round(n * 100) / 100;
 const joinedIn = (group) => group.members.filter((row) => row.state === 'joined');
@@ -122,7 +125,8 @@ function buildGroupView(group, me, ctx) {
 
   const historyRow = (tasting) => {
     const mine = seatOf(tasting, me.user);
-    const host = joined.some((row) => sameId(row.user, tasting.host)) && !tasting.hostInherited;
+    const host = hasJoined(group, tasting.host) && !tasting.hostInherited;
+    const lets = LINK_STAGES.includes(tasting.status);
     const record = ctx.recordOf.get(String(tasting._id));
     return {
       id: tasting._id,
@@ -134,9 +138,9 @@ function buildGroupView(group, me, ctx) {
       host: host ? { name: nameOf(tasting.host) } : null,
       wines: (tasting.wines || []).length,
       tasters: (tasting.tasters || []).filter((taster) => taster.state === 'joined').length,
-      // The asker's own seat in it, which opens it. One they declined is none.
-      mine: mine && mine.state !== 'declined' ? mine.state : null,
-      canJoin: LINK_STAGES.includes(tasting.status) && mine?.state !== 'joined',
+      // The asker's own seat in it, which opens it, or an invitation they can still say yes to.
+      mine: mine && (mine.state === 'joined' || (mine.state === 'invited' && lets)) ? mine.state : null,
+      canJoin: lets && mine?.state !== 'joined' && seatOpenTo(group, tasting, me.user),
       winners: record ? record.winners.map((row) => wineOut(row, ctx.registry)) : [],
     };
   };
@@ -179,10 +183,19 @@ async function heldBy(groupIds) {
  * Whom the organiser may want to invite: members who took a seat in a tasting of
  * the group and have no row in it, the last ones seen first. A search among the
  * members does not find everyone; these have sat at the group's table.
+ *
+ * Only from tastings the organiser is in, where they read those names anyway:
+ * who goes to one they are not in is not theirs to know. Never one who has left
+ * the group or was taken out of it. That is remembered for so many days
+ * (`former`), so no tasting from longer ago is looked at: one from before
+ * somebody left would name them when it is forgotten.
  */
 async function candidatesFor(group, tastings) {
-  const seen = [...new Set(tastings.flatMap((tasting) => (tasting.tasters || [])
-    .filter((taster) => taster.user && taster.state === 'joined' && !memberIn(group, taster.user)).map((taster) => String(taster.user))))];
+  const since = Date.now() - GROUP_INVITE_RETENTION_DAYS * DAY_MS;
+  const left = new Set((group.former || []).map((row) => String(row.user)));
+  const seen = [...new Set(tastings.filter((tasting) => sortDay(tasting) > since && seatOf(tasting, group.owner)?.state === 'joined')
+    .flatMap((tasting) => tasting.tasters.filter((taster) => taster.user && taster.state === 'joined').map((taster) => String(taster.user))))]
+    .filter((userId) => !memberIn(group, userId) && !left.has(userId));
   if (!seen.length) return [];
   const users = await User.find({ _id: { $in: seen }, isDemo: { $ne: true } }).select('_id').lean();
   const possible = new Set(users.map((user) => String(user._id)));
@@ -198,7 +211,7 @@ async function contextFor(group, me, { page, limit }) {
   }
   // Nothing here says what a wine is or what anybody entered.
   const tastings = await Tasting.find({ group: group._id })
-    .select('name date status mode method host hostInherited startedAt createdAt wines._id tasters._id tasters.user tasters.state')
+    .select('name date status mode method host hostInherited startedAt createdAt keptOut wines._id tasters._id tasters.user tasters.state')
     .sort({ createdAt: -1 }).limit(GROUP.maxTastings).lean();
   tastings.sort((a, b) => sortDay(b) - sortDay(a));
   const held = tastings.length < GROUP.maxTastings ? tastings.length : await Tasting.countDocuments({ group: group._id });

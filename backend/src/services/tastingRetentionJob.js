@@ -20,8 +20,8 @@
  * its guests are gone; only who judged alike then compares the tasters who are
  * left (services/tastingStats).
  *
- * The same pass deletes the old invitations to tasting groups
- * (services/tastingGroupRetention).
+ * The same pass deletes the old invitations to tasting groups, and that
+ * somebody left one (services/tastingGroupRetention).
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
@@ -106,7 +106,7 @@ async function deleteOldGuests(now) {
   return { tastings, guests };
 }
 
-/** The whole daily pass. → { closed, tastings, guests, groupInvitations, groupPointers } */
+/** The whole daily pass. → { closed, tastings, guests, groupInvitations, groupsForgetting, groupPointers } */
 async function runTastingRetention({ now = Date.now() } = {}) {
   const closed = await closeLeftOpen(now);
   const { tastings, guests } = await deleteOldGuests(now);

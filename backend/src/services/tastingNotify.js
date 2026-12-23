@@ -18,7 +18,11 @@ const { createNotifications } = require('./notifications');
 const { tForUsers } = require('./recipientLanguage');
 const { displayNames } = require('./tastingShared');
 const { logger } = require('./audit');
+const { isValidId } = require('../utils/validation');
+const Notification = require('../models/Notification');
+const TastingGroup = require('../models/TastingGroup');
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const PUSH_CATEGORY = 'communityMention';
 // Who a notification is from, and where it leads.
 const ofTasting = (tasting) => ({ actor: tasting.host, link: `/tastings/${tasting._id}` });
@@ -58,9 +62,33 @@ function notifyResults(tasting) {
   }));
 }
 
-/** Tell the members just invited to a tasting group. */
-function notifyGroupInvited(group, userIds) {
-  return send(ofGroup(group), userIds, 'tasting_group_invitation', (t, who) => ({
+/**
+ * Of these members, the ones the organiser has not told in the last day: of
+ * this group, or of one that is gone since. An invitation taken back and sent
+ * again, or one to a group deleted and made anew, is there for them to answer,
+ * and rings once a day.
+ */
+async function notToldToday(group, userIds) {
+  const told = await Notification.find({
+    user: { $in: userIds }, actor: group.owner, type: 'tasting_group_invitation', createdAt: { $gt: new Date(Date.now() - DAY_MS) },
+  }).select('user link').lean();
+  if (!told.length) return userIds;
+  // Another group that is still there is another matter, and is told of.
+  const groupIn = (row) => String(row.link).split('/').pop();
+  const others = new Set(await TastingGroup.distinct('_id', { _id: { $in: told.map(groupIn).filter(isValidId), $ne: group._id } }).then((ids) => ids.map(String)));
+  const again = new Set(told.filter((row) => !others.has(groupIn(row))).map((row) => String(row.user)));
+  return userIds.filter((userId) => !again.has(String(userId)));
+}
+
+/** Tell the members just invited to a tasting group, but for those who were told today. */
+async function notifyGroupInvited(group, userIds) {
+  let untold = userIds;
+  try {
+    if (userIds.length) untold = await notToldToday(group, userIds);
+  } catch (err) {
+    logger.warn({ err, group: String(group._id) }, 'who was told of a tasting group today could not be read');
+  }
+  return send(ofGroup(group), untold, 'tasting_group_invitation', (t, who) => ({
     title: t('notifications.tastings.groupInvitation.title'),
     message: t('notifications.tastings.groupInvitation.message', { who, group: group.name }),
   }));

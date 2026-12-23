@@ -179,6 +179,11 @@
   margin-top: 0.75rem;
 }
 
+/* What to type before the group is deleted: its name, which may be one long word. */
+.tasting-group .confirm-modal__label {
+  overflow-wrap: anywhere;
+}
+
 /* A thumb's size for what is decided about a member. */
 .tasting-group .tasting-icon-btn {
   width: 2.75rem;

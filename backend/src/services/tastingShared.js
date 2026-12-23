@@ -71,6 +71,7 @@ const REFUSE = {
   groupOwnerOnly: () => refuse(403, errorBody('tasting_group_owner_only')),
   groupFull: () => refuse(409, errorBody('tasting_group_full', { max: LIMITS.groupMembers })),
   tooManyGroups: () => refuse(400, errorBody('tasting_too_many_groups', { max: LIMITS.groupsPerOwner })),
+  organiserFull: () => refuse(409, errorBody('tasting_group_organiser_full', { max: LIMITS.groupsPerOwner })),
   groupSends: () => refuse(429, errorBody('tasting_group_sends', { max: LIMITS.groupSendsPerDay })),
   // The budget of invitesSpent, asked for a group: it has no link to pass on instead.
   groupInvitesSpent: () => refuse(429, errorBody('tasting_group_invites_spent', { max: LIMITS.invitesPerDay })),
@@ -121,11 +122,12 @@ function tasterMatch(who) {
 
 /**
  * Load a tasting for the one asking. → { tasting (lean), me } | { error }.
- * Missing, or not theirs: the same not-found.
+ * Missing, or not theirs: the same not-found. The id is text, from a path or a
+ * body; a body value of any other kind names nothing.
  */
 async function loadFor(who, id) {
-  if (!who || !isValidId(String(id))) return REFUSE.notFound();
-  const tasting = await Tasting.findById(String(id)).lean();
+  if (!who || !isValidId(id)) return REFUSE.notFound();
+  const tasting = await Tasting.findById(id).lean();
   const me = meIn(tasting, who);
   if (!tasting || !me) return REFUSE.notFound();
   return { tasting, me };
@@ -141,15 +143,25 @@ async function loadForHost(userId, id) {
 
 /** A member's row in a group, whatever its state, or null. */
 const memberIn = (group, userId) => (group?.members || []).find((row) => String(row.user) === String(userId)) || null;
+/** Is this account a member of the group now: one who said yes and is still in it? */
+const hasJoined = (group, userId) => memberIn(group, userId)?.state === 'joined';
+/**
+ * May this member take a seat in a tasting of the group by being in it, as far
+ * as the two of them go? Its host has to be in the group still, since a seat
+ * shows where the tasting is, and must not have taken this member out of it. The
+ * page of the group offers Join by it, services/tastingGroupSeat gives the seat.
+ */
+const seatOpenTo = (group, tasting, userId) => hasJoined(group, tasting.host)
+  && !(tasting.keptOut || []).some((user) => String(user) === String(userId));
 
 /**
  * Load a group for a member with a row in it: joined, invited, or declined and
  * free to change their mind. → { group (lean), me: their row } | { error }.
- * Missing, or not theirs: the same not-found.
+ * Missing, or not theirs: the same not-found. The id is text, as for loadFor.
  */
 async function loadGroupFor(userId, id) {
-  if (!isValidId(String(id))) return REFUSE.groupNotFound();
-  const group = await TastingGroup.findById(String(id)).lean();
+  if (!isValidId(id)) return REFUSE.groupNotFound();
+  const group = await TastingGroup.findById(id).lean();
   const me = memberIn(group, userId);
   return me ? { group, me } : REFUSE.groupNotFound();
 }
@@ -291,7 +303,7 @@ const wineByLetter = (tasting, letter) => {
 module.exports = {
   REFUSE, DEMO_REFUSAL, invalid, refuse,
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
-  memberIn, loadGroupFor, loadJoinedGroup, loadGroupForOwner, cutTo, nextTastingName,
+  memberIn, hasJoined, seatOpenTo, loadGroupFor, loadJoinedGroup, loadGroupForOwner, cutTo, nextTastingName,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,
   LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

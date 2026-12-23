@@ -157,6 +157,21 @@ describe('a list that could not be fetched', () => {
   });
 });
 
+test('an invitation that can no longer be accepted is said to be so, and leaves the list', async () => {
+  let there = [row(1, { state: 'invited', status: 'running' })];
+  auth.apiFetch = vi.fn(async (url, options) => {
+    if (options?.method !== 'POST') return url === '/api/tasting-groups' ? answer({ groups: [], truncated: false }) : list(there);
+    // The last wine was revealed while the page was open.
+    there = [];
+    return answer({ error: 'The tasting is not running.', code: 'tasting_not_running' }, 409);
+  });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText('Evening 1')).toBeNull());
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
 test('a member without a tasting is told so', async () => {
   auth.apiFetch = vi.fn(async () => list([]));
   renderPage();

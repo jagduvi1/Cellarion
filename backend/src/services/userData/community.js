@@ -264,22 +264,23 @@ module.exports = [
     // another member or is deleted (services/tastingErasure). The export is
     // each tasting as the member's own screen shows it, with their own
     // entries only, never another taster's.
-    model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy'],
+    model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy', 'keptOut'],
     purge: (ctx) => eraseMemberFromTastings(ctx.userId),
     exportFragment: async (ctx) => ({
-      tastings: markTrunc(ctx, 'tastings', await Tasting.find({ 'tasters.user': ctx.userId }).limit(EXPORT_MAX).lean())
+      // The second kind: only one that is not closed remembers whom its host took out.
+      tastings: markTrunc(ctx, 'tastings', await Tasting.find({ $or: [{ 'tasters.user': ctx.userId }, { status: { $ne: 'closed' }, keptOut: ctx.userId }] }).limit(EXPORT_MAX).lean())
         .map((tasting) => tastingExportRow(tasting, ctx.userId)),
     }),
   },
   {
     // Tasting groups: the member's own row goes, and a group they organise
     // passes to another member or is deleted (services/tastingGroupErasure).
-    // The export holds what each group is called and their own row in it,
-    // never another member's name.
-    model: TastingGroup, category: 'shared-content', userFields: ['owner', 'members.user'],
+    // The export holds what each group is called and their own row in it, or
+    // that they left it, never another member's name.
+    model: TastingGroup, category: 'shared-content', userFields: ['owner', 'members.user', 'former.user'],
     purge: (ctx) => eraseMemberFromGroups(ctx.userId),
     exportFragment: async (ctx) => ({
-      tastingGroups: markTrunc(ctx, 'tastingGroups', await TastingGroup.find({ 'members.user': ctx.userId }).limit(EXPORT_MAX).lean())
+      tastingGroups: markTrunc(ctx, 'tastingGroups', await TastingGroup.find({ $or: [{ 'members.user': ctx.userId }, { 'former.user': ctx.userId }] }).limit(EXPORT_MAX).lean())
         .map((group) => groupExportRow(group, ctx.userId)),
     }),
   },

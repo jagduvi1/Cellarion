@@ -320,7 +320,7 @@ describe('what a refusal of the services is called here', () => {
     currencyNeeded: 'invalid_input', full: 'conflict', winesFull: 'invalid_input', myWinesFull: 'invalid_input', bottlesBrought: 'conflict', flightRevealed: 'conflict', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
     guestNameNeeded: 'invalid_input', alreadyIn: 'conflict', notJoined: 'conflict', invitesSpent: 'rate_limited', declinedStays: 'conflict',
     noSuchGlass: 'not_found', scoreInvalid: 'invalid_input', notYourBottle: 'conflict', bottleGone: 'conflict', changed: 'conflict',
-    groupNotFound: 'not_found', groupOwnerOnly: 'invalid_input', groupFull: 'conflict', tooManyGroups: 'invalid_input', groupSends: 'rate_limited',
+    groupNotFound: 'not_found', groupOwnerOnly: 'invalid_input', groupFull: 'conflict', tooManyGroups: 'invalid_input', organiserFull: 'conflict', groupSends: 'rate_limited',
     groupInvitesSpent: 'rate_limited', groupChanged: 'conflict',
   };
 

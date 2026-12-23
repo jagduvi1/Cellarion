@@ -1144,10 +1144,14 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(keyedRows(row)).toEqual([]);
       expect(JSON.stringify(row)).not.toMatch(new RegExp(stored.wines.flatMap((w) => [String(w._id), w.pick]).join('|')));
 
-      // Ben said no. His export says he was asked and declined, and nothing of the evening he was not at.
+      // Ben said no. His export says he was asked and declined, and nothing of the evening he is not at.
+      const declined = { name: 'Friday flight', date: null, state: 'declined', invitedAt: expect.any(Date) };
+      expect(tastingExportRow(stored, String(BEN))).toEqual(declined);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(tastingExportRow(await Tasting.findById(id).lean(), String(BEN))).toEqual(declined);
+      // The no is kept until the tasting closes. After that the tasting holds nothing of his, so his export has none of it.
       await api('POST', `/${id}/close`, HOST);
-      const declined = tastingExportRow(await Tasting.findById(id).lean(), String(BEN));
-      expect(declined).toEqual({ name: 'Friday flight', date: null, state: 'declined', invitedAt: expect.any(Date) });
+      expect(await Tasting.exists({ _id: id, $or: [{ 'tasters.user': BEN }, { keptOut: BEN }] })).toBeNull();
     });
   });
 

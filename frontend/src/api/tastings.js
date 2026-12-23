@@ -18,7 +18,10 @@ export const getTastings = (apiFetch, { q, ...options } = {}) => apiFetch(`/api/
 export const getTasting = (apiFetch, id, { version, signal } = {}) =>
   apiFetch(`/api/tastings/${id}${since(version)}`, { signal });
 
-/** data: its settings; with `group` it is that group's next evening, whose members are invited. */
+/**
+ * data: its settings; with `group` it is that group's next evening, whose members are invited. With a `requestKey`
+ * (utils/randomKey) the same start sent again answers with the first tasting.
+ */
 export const createTasting = (apiFetch, data) => apiFetch('/api/tastings', json('POST', data));
 
 export const updateTasting = (apiFetch, id, settings) => apiFetch(`/api/tastings/${id}`, json('PATCH', settings));

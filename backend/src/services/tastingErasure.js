@@ -112,6 +112,9 @@ async function eraseMemberFromTastings(userId) {
     counts.left++;
   }
 
+  // And that a host took them out of a tasting, which only one that is not closed holds.
+  await Tasting.updateMany({ status: { $ne: 'closed' }, keptOut: uid }, { $pull: { keptOut: uid } }, { timestamps: false });
+
   // Wines they put in a flight that is somebody else's stay; what only they knew of them does not.
   const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
   await Tasting.updateMany({ 'wines.addedBy': uid }, { $set }, { arrayFilters });
@@ -152,13 +155,15 @@ function factsOut(facts, lineup) {
  * screen has them, the wines they brought and their own entries. What the view
  * holds of other people (the tasters, who brought which wine, their scores,
  * notes, guesses and points, the group's figures) is left out, and so is every
- * id. A member who declined gets the invitation and nothing of the evening.
+ * id. A member who declined gets the invitation and nothing of the evening, and
+ * one its host took out that this is remembered (models/Tasting keptOut).
  * → a plain object
  */
 function tastingExportRow(tasting, userId) {
   const me = (tasting.tasters || []).find((t) => t.user && sameId(t.user, userId));
   if (!me || me.state === 'declined') {
-    return { name: tasting.name, date: tasting.date, state: me ? me.state : null, invitedAt: me ? me.invitedAt : null };
+    const takenOut = !me && (tasting.keptOut || []).some((user) => sameId(user, userId));
+    return { name: tasting.name, date: tasting.date, state: me ? me.state : takenOut ? 'removed' : null, invitedAt: me ? me.invitedAt : null };
   }
   const view = buildView(tasting, me, exportContext());
   // The rows a "which wine" guess can name, by the key the guess carries.

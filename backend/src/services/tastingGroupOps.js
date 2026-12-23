@@ -12,7 +12,9 @@
  *
  * Nobody is in a group before they said yes themselves. One who said no is not
  * asked again until their row is deleted (services/tastingGroupRetention); they
- * can still change their mind. What a member may see is services/
+ * can still change their mind. One who left, or was taken out, is remembered as
+ * long (`former`), so that the organiser is not offered them again; asked for by
+ * name they can be invited. What a member may see is services/
  * tastingGroupView, what an erased account leaves services/tastingGroupErasure.
  *
  * Functions take { req, via } first and return { group } (lean, as stored) with
@@ -27,7 +29,7 @@ const User = require('../models/User');
 const { isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { logAudit, logger } = require('./audit');
-const { LIMITS, COPIED_SETTINGS } = require('../config/tastings');
+const { LIMITS, GROUP, COPIED_SETTINGS } = require('../config/tastings');
 const { notifyGroupInvited } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const {
@@ -73,13 +75,19 @@ const whyMissed = async (userId, id) => {
   return again.error ? again : REFUSE.groupChanged();
 };
 const invitedRows = (userIds, now) => userIds.map((user) => ({ user, state: 'invited', invitedAt: now }));
+// What a member's going leaves in the group: that they were in it, for a while.
+const remembered = (user) => ({ former: { $each: [{ user, leftAt: new Date() }], $slice: -GROUP.former } });
+/** How many groups this member organises. */
+const organisedBy = (user) => TastingGroup.countDocuments({ owner: user });
 
 // What follows a change of the group that has landed: the tastings that show it.
 // Failing is no failure of the change; a group that is gone reads as none, and
-// a name is read each time.
+// a name is read each time. Nothing about the tastings themselves changed, so
+// the time of their last change stays: a tasting with guests that everybody
+// forgot is closed by it (services/tastingRetentionJob).
 async function tellItsTastings(group, filter, update) {
   try {
-    const { modifiedCount } = await Tasting.updateMany({ group: group._id, ...filter }, update);
+    const { modifiedCount } = await Tasting.updateMany({ group: group._id, ...filter }, update, { timestamps: false });
     return modifiedCount;
   } catch (err) {
     logger.warn({ err, group: String(group._id) }, 'the tastings of a group were not told that it changed');
@@ -96,7 +104,8 @@ async function tellItsTastings(group, filter, update) {
  *
  * A tasting belongs to one group: the group is written first and linked in one
  * guarded update, and one whose link misses is deleted again before anybody is
- * told of it.
+ * told of it. So is one that would be more than a member may organise, counted
+ * once it is there: of two made in the same moment each sees the other.
  * REST POST /api/tasting-groups and MCP save_tasting_group.
  * → { group, invited, skipped: [{ id, reason }] } | { error }
  */
@@ -112,7 +121,7 @@ async function createGroup({ req, via }, { name, fromTasting } = {}) {
   }
   const parsed = parseName(tasting && (name === undefined || name === null) ? cutTo(tasting.name, LIMITS.groupName) : name);
   if (parsed.error) return parsed;
-  if (await TastingGroup.countDocuments({ owner: me }) >= LIMITS.groupsPerOwner) return REFUSE.tooManyGroups();
+  if (await organisedBy(me) >= LIMITS.groupsPerOwner) return REFUSE.tooManyGroups();
 
   const atTheTable = (tasting ? tasting.tasters : [])
     .filter((taster) => taster.user && taster.state === 'joined' && !sameId(taster.user, me)).map((taster) => String(taster.user));
@@ -131,12 +140,14 @@ async function createGroup({ req, via }, { name, fromTasting } = {}) {
     members: [{ user: me, state: 'joined', joinedAt: now }, ...invitedRows(day.granted, now)],
   };
   let group = null;
+  let oneTooMany = false;
   try {
     const made = await TastingGroup.create(row);
-    const linked = !tasting || await Tasting.findOneAndUpdate(
+    oneTooMany = await organisedBy(me) > LIMITS.groupsPerOwner;
+    const linked = !oneTooMany && (!tasting || await Tasting.findOneAndUpdate(
       { _id: tasting._id, host: me, group: tasting.group ?? null },
       { $set: { group: row._id }, $inc: { version: 1 } },
-    ).lean();
+    ).lean());
     if (linked) group = made.toObject();
   } finally {
     if (!group) {
@@ -144,7 +155,7 @@ async function createGroup({ req, via }, { name, fromTasting } = {}) {
       await day.giveBack();
     }
   }
-  if (!group) return REFUSE.groupChanged();
+  if (!group) return oneTooMany ? REFUSE.tooManyGroups() : REFUSE.groupChanged();
   audit(req, 'tasting.group.create', group, auditDetail(via, { members: day.granted.length, fromTasting: tasting ? String(tasting._id) : null }));
   notifyGroupInvited(group, day.granted);
   return {
@@ -192,11 +203,13 @@ async function deleteGroup({ req, via }, id) {
 }
 
 /**
- * Invite members by id. Each gets a notification and is in the group once they
- * accept. A member already in it or invited, one who declined, the organiser
- * themselves and an account that cannot be in a group are skipped with the
- * reason, and so are those past what is left of the organiser's invitations for
- * the day (reason invites_spent); with none left it is refused.
+ * Invite members by id. Each gets a notification (one a day, however often they
+ * are asked: services/tastingNotify) and is in the group once they accept, one
+ * who had left it like anybody. A member already in it or invited, one who
+ * declined, the organiser themselves and an account that cannot be in a group
+ * are skipped with the reason, and so are those past what is left of the
+ * organiser's invitations for the day (reason invites_spent); with none left it
+ * is refused.
  * REST POST /api/tasting-groups/:id/invitations and MCP save_tasting_group.
  * → { group, invited, skipped: [{ id, reason }] } | { error }
  */
@@ -239,7 +252,7 @@ async function inviteToGroup({ req, via }, id, userIds) {
             { [`members.${LIMITS.groupMembers - day.granted.length}`]: { $exists: false } },
           ],
         },
-        { $push: { members: { $each: invitedRows(day.granted, now) } } },
+        { $push: { members: { $each: invitedRows(day.granted, now) } }, $pull: { former: { user: { $in: day.granted.map(oid) } } } },
         { new: true },
       ).lean();
     }
@@ -286,9 +299,10 @@ async function respondToGroupInvitation({ req, via }, id, accept) {
 }
 
 /**
- * The organiser takes a member out of the group, or an invitation back. Not the
- * row of one who declined: it keeps them from being asked again. The tastings
- * they were in, or are invited to, are not changed.
+ * The organiser takes a member out of the group, or an invitation back: the one
+ * of the two it was when it was read. Not the row of one who declined: it keeps
+ * them from being asked again. The tastings they were in, or are invited to, are
+ * not changed.
  * REST DELETE /api/tasting-groups/:id/members/:memberId and MCP
  * save_tasting_group. → { group } | { error }
  */
@@ -310,9 +324,9 @@ async function removeGroupMember({ req, via }, id, memberId) {
     {
       _id: group._id,
       owner: oid(req.user.id),
-      members: { $elemMatch: { _id: target._id, user: { $ne: oid(req.user.id) }, state: { $in: ['invited', 'joined'] } } },
+      members: { $elemMatch: { _id: target._id, user: { $ne: oid(req.user.id) }, state: target.state } },
     },
-    { $pull: { members: { _id: target._id } } },
+    { $pull: { members: { _id: target._id } }, ...(target.state === 'joined' ? { $push: remembered(target.user) } : {}) },
     { new: true },
   ).lean();
   if (!updated) {
@@ -344,7 +358,7 @@ async function leaveGroup({ req, via }, id) {
   const { group, me } = found;
   const updated = await TastingGroup.findOneAndUpdate(
     { _id: group._id, owner: { $ne: me.user }, members: { $elemMatch: { _id: me._id, state: 'joined' } } },
-    { $pull: { members: { _id: me._id } } },
+    { $pull: { members: { _id: me._id } }, $push: remembered(me.user) },
     { new: true },
   ).lean();
   if (!updated) {
@@ -358,8 +372,9 @@ async function leaveGroup({ req, via }, id) {
 
 /**
  * Hand the group to another member who has joined. The former organiser stays a
- * member like the others, and cannot take it back. One update, so two at once
- * leave one organiser. REST PUT /api/tasting-groups/:id/owner and MCP
+ * member like the others, and cannot take it back. Not to one who organises as
+ * many groups as a member can already. One update, so two at once leave one
+ * organiser. REST PUT /api/tasting-groups/:id/owner and MCP
  * save_tasting_group. → { group } | { error }, with `already: true` where it is
  * the asker's own row
  */
@@ -372,6 +387,7 @@ async function handOverGroup({ req, via }, id, memberId) {
   if (!target) return REFUSE.groupChanged();
   if (sameId(target._id, me._id)) return { group, already: true };
   if (target.state !== 'joined') return invalid('Only a member who has joined the group can organise it.');
+  if (await organisedBy(target.user) >= LIMITS.groupsPerOwner) return REFUSE.organiserFull();
   const updated = await TastingGroup.findOneAndUpdate(
     { _id: group._id, owner: me.user, members: { $elemMatch: { _id: target._id, user: target.user, state: 'joined' } } },
     { $set: { owner: target.user } },
@@ -385,7 +401,8 @@ async function handOverGroup({ req, via }, id, memberId) {
 
 /**
  * The organiser takes a tasting out of the group, whoever hosts it. The tasting
- * itself stays as it is; only its host can put it back.
+ * itself stays as it is, the time of its last change included; only its host can
+ * put it back.
  * REST DELETE /api/tasting-groups/:id/tastings/:tastingId and MCP
  * save_tasting_group. → { group } | { error }
  */
@@ -396,7 +413,7 @@ async function removeTastingFromGroup({ req, via }, id, tastingId) {
   const { group } = loaded;
   // One that is in no group, in another one, or not there at all: the same answer.
   const updated = isValidId(tastingId)
-    ? await Tasting.findOneAndUpdate({ _id: tastingId, group: group._id }, { $set: { group: null }, $inc: { version: 1 } }, { new: true }).lean()
+    ? await Tasting.findOneAndUpdate({ _id: tastingId, group: group._id }, { $set: { group: null }, $inc: { version: 1 } }, { new: true, timestamps: false }).lean()
     : null;
   if (!updated) return REFUSE.notFound();
   audit(req, 'tasting.group.tasting.remove', group, auditDetail(via, { tasting: String(updated._id) }));
@@ -438,17 +455,22 @@ async function setTastingGroup({ req, via }, id, groupId) {
 
 // ── The next evening ────────────────────────────────────────────────────────
 
-const pickSettings = (tasting) => Object.fromEntries(COPIED_SETTINGS
+// Did this member choose the settings of that tasting: do they host it, and not only since an account was erased?
+const choseIt = (tasting, userId) => sameId(tasting.host, userId) && !tasting.hostInherited;
+const pickSettings = (tasting, userId) => Object.fromEntries(COPIED_SETTINGS
   .filter((key) => tasting[key] !== undefined && tasting[key] !== null)
+  // Showing the prices tells what this host's own bottles cost: theirs to choose, whatever another host did.
+  .filter((key) => key !== 'showPrices' || choseIt(tasting, userId))
   .map((key) => [key, key === 'guessFields' ? tasting.guessFields.map(({ field, points }) => ({ field, points })) : tasting[key]]));
 
 /**
  * What a tasting starts with that is made from another one: how that one runs
  * (config/tastings COPIED_SETTINGS), never its wines, date, place, theme or
- * people. `copyFrom` names it: a tasting the member hosts, or with `group` one
- * of that group. With a group alone it is the group's newest; a group without a
- * tasting copies nothing. For services/tastingOps.createTasting, which checks
- * the settings as if the host had sent them.
+ * people, and that the prices are shown only where this member chose it.
+ * `copyFrom` names it: a tasting the member hosts, or with `group` one of that
+ * group. With a group alone it is the group's newest; a group without a tasting
+ * copies nothing. For services/tastingOps.createTasting, which checks the
+ * settings as if the host had sent them.
  * → { group (or null), copied (or null), name (or null) } | { error }
  */
 async function seedFrom(userId, { group: groupId, copyFrom } = {}) {
@@ -458,7 +480,7 @@ async function seedFrom(userId, { group: groupId, copyFrom } = {}) {
     if (loaded.error) return loaded;
     ({ group } = loaded);
   }
-  const fields = COPIED_SETTINGS.join(' ');
+  const fields = ['host', 'hostInherited', ...COPIED_SETTINGS].join(' ');
   let source = null;
   if (copyFrom !== undefined && copyFrom !== null) {
     source = isValidId(copyFrom)
@@ -470,7 +492,7 @@ async function seedFrom(userId, { group: groupId, copyFrom } = {}) {
   }
   return {
     group,
-    copied: source ? pickSettings(source) : null,
+    copied: source ? pickSettings(source, userId) : null,
     name: group ? nextTastingName(group, await Tasting.countDocuments({ group: group._id })) : null,
   };
 }

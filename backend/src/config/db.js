@@ -49,6 +49,14 @@ const connectDB = async () => {
     WineEmbedding.syncIndexes().catch(err =>
       console.warn('[db] WineEmbedding.syncIndexes failed:', err.message)
     );
+    // Tasting: a database can hold a joinCode index with a {$type:'string'}
+    // filter, which MongoDB does not use to look a code up, and one on the
+    // guests' key hashes that nothing reads by. The sync drops both and makes
+    // the joinCode index of the model.
+    const Tasting = require('../models/Tasting');
+    Tasting.syncIndexes().catch(err =>
+      console.warn('[db] Tasting.syncIndexes failed:', err.message)
+    );
   } catch (error) {
     // Log the reason (DNS, auth, TLS, bad URI) but mask any credentials
     // embedded in a mongodb:// URI that error messages may echo back.

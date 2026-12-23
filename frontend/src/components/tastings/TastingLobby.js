@@ -15,7 +15,8 @@ function modeForTaster(t, mode) {
 
 /**
  * Before the tasting starts, for everyone but the host: an invitation to
- * answer, then what to expect and who is coming. The page updates by itself
+ * answer (as long as a yes would let them in: not once every wine is
+ * revealed), then what to expect and who is coming. The page updates by itself
  * when the host starts. It says before anyone writes that a score and a note
  * are shown to the whole table at the reveal. Where each taster brings a
  * bottle an invitation says so, and once it is accepted this is where they say
@@ -29,7 +30,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
 
   return (
     <div className="tasting-lobby">
-      {invited && (
+      {tasting.can.respond && (
         <div className="tasting-ask">
           <p className="tasting-ask-title">{t('tastings.lobby.invited', { host: tasting.host.name, defaultValue: '{{host}} invites you to this tasting.' })}</p>
           <div className="tasting-ask-actions">

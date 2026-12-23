@@ -102,13 +102,13 @@ registerTool({
   description:
     'One tasting group as the user may see it. For a member who has joined: the members with how many of the group\'s tastings each took part in and hosted '
     + '(closed ones), and history, the group\'s tastings, newest first and a page at a time (page), with day, status, mode, host (null where the host is no '
-    + 'longer in the group) and, for a closed one, its winners: the wines in first place, more than one where a place is shared or where the wines were ranked in several '
-    + 'flights (flight). average is the group\'s average on that tasting\'s scale; where the wines were ranked it is average_rank, lower is better, and it cannot be compared with a '
-    + 'score; null where one taster alone judged the wine. my_state says whether the user has a place in a tasting (get_tasting opens only those), can_join whether they may take one now '
-    + `(respond_to_tasting action join). best_wines: the wines the group scored highest in its ${GROUP.statTastings} newest closed tastings, each on its own scale and scored by at least ${GROUP.bestMinScores}; `
+    + 'longer in the group) and, for a closed one, its winners: the wines in first place, more than one where a place is shared (at most ' + GROUP.winners + ') or where the wines were ranked in several '
+    + 'flights (flight: as many of each). average is the group\'s average on that tasting\'s scale; where the wines were ranked it is average_rank, lower is better, and it cannot be compared with a '
+    + 'score; null where one taster alone judged the wine. my_state says whether the user has a place in a tasting, or an invitation they can still accept (get_tasting opens only those), can_join whether they may take one now '
+    + `(respond_to_tasting action join): while the tasting is planned or running, unless its host took them out or is not in the group any more. best_wines: the wines the group scored highest in its ${GROUP.statTastings} newest closed tastings, each on its own scale and scored by at least ${GROUP.bestMinScores}; `
     + 'wines that were ranked are not in it. guess_record: each member\'s points in the guessing game out of what there was to earn (of) in those they entered anything in. '
     + 'next_name is what the next tasting is called unless its host says otherwise. A tasting that is not closed says nothing of its wines here: that is the tasting '
-    + 'working. The organiser also gets who is invited and who said no (state), and can_be_invited: members who sat at one of the group\'s tastings and are not in it. '
+    + 'working. The organiser also gets who is invited and who said no (state), and can_be_invited: members the organiser sat at a tasting of the group with in the last ' + GROUP_INVITE_RETENTION_DAYS + ' days, who are not in it and have not left it. '
     + 'A user who has not accepted gets the name, the organiser and two counts. Nobody\'s own scores or notes are here, nor where a tasting was held.',
   scope: 'read',
   feature: FEATURE,
@@ -131,10 +131,10 @@ registerTool({
     'Without group_id: makes a tasting group the user organises, from name alone, or with from_tasting_id of the people of a tasting they host. That one becomes '
     + 'its first entry, every member who has joined it is invited, guests and tasters on paper are not included, and it is called what the tasting is unless name says otherwise. '
     + 'With group_id, for its organiser only, any combination, applied in this order: name; invitations; remove members; take tastings out; hand it over; delete. A '
-    + 'step that fails stops the call, and its message lists what was applied before it. Invitations also go with a new group. Whoever is invited gets a notification and is in '
+    + 'step that fails stops the call, and its message lists what was applied before it. Invitations also go with a new group. Whoever is invited gets a notification (one a day, however often they are asked) and is in '
     + `the group once they accept; invitations count in the user's ${LIMITS.invitesPerDay} a day, together with those to tastings (the ones past that come back skipped as invites_spent). One who `
-    + `said no is not asked again for ${GROUP_INVITE_RETENTION_DAYS} days and can still accept until then. A group has at most ${LIMITS.groupMembers} members, invited ones and those who said no included, and a user organises at most `
-    + `${LIMITS.groupsPerOwner}. Members see each other's names, the group's tastings with their winning wines, how many each took part in and each one's points in the `
+    + `said no is not asked again by that group for ${GROUP_INVITE_RETENTION_DAYS} days and can still accept until then. A group has at most ${LIMITS.groupMembers} members, invited ones and those who said no included, and a member who organises `
+    + `${LIMITS.groupsPerOwner} makes no other and is handed none. Members see each other's names, the group's tastings with their winning wines, how many each took part in and each one's points in the `
     + 'guessing game, and any of them can start the next tasting: say so before you invite anyone. '
     + 'remove_member_ids, remove_tasting_ids, make_organiser_member_id and delete cannot be undone by the user and need confirm:true, sent only after the user said yes '
     + 'to exactly that; without it nothing of the call is applied. None of them changes a tasting, its people or its results.',
@@ -146,7 +146,7 @@ registerTool({
     name: z.string().min(1).max(LIMITS.groupName).optional(),
     from_tasting_id: objectId.optional().describe('For a new group: a tasting the user hosts that is in no group yet (get_tasting → allowed has makeGroup)'),
     invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.groupMembers).optional().describe('Cellarion usernames'),
-    invite_user_ids: z.array(objectId).max(LIMITS.groupMembers).optional().describe('user_id values from get_tasting_group → can_be_invited'),
+    invite_user_ids: z.array(objectId).max(LIMITS.groupMembers).optional().describe('user_id values from get_tasting_group → can_be_invited. One who left the group is not among them: invite them by username, if the user asks for them'),
     remove_member_ids: z.array(objectId).max(LIMITS.groupMembers).optional().describe('member_id values from get_tasting_group → members, joined or invited (that takes the invitation back). Not the organiser, and not one who said no: that row goes by itself. Needs confirm:true'),
     remove_tasting_ids: z.array(objectId).max(60).optional().describe('tasting_id values from get_tasting_group → history: they stay as they are and leave the group; only their host can put them back. Needs confirm:true'),
     make_organiser_member_id: objectId.optional().describe('The member (joined) who organises the group from now on; the user stays a member. Needs confirm:true'),

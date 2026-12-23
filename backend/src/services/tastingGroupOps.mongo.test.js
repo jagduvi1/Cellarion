@@ -6,9 +6,9 @@
  * Who is in a group decides who is invited to an evening, who may take a seat
  * in it and whose name stands on a page others read. Each of those is one
  * guarded update on a stored document, and two people act at once: two make a
- * group of one tasting, two hand it on, the last seat goes twice. Whether a
- * guard holds only shows there. What the page of a group may say is
- * services/tastingGroupView.test.js.
+ * group of one tasting, two hand it on. Whether a guard holds only shows there.
+ * What the page of a group may say is services/tastingGroupView.test.js; what
+ * a group must not let happen, services/tastingGroupGuards.mongo.test.js.
  *
  * Needs CONTRACT_MONGO_URI; skipped without it. Shares its members and its
  * app with routes/tastings.mongo.test.js (routes/tastings.mongo.fixtures.js).
@@ -35,6 +35,7 @@ jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.
 
 const mongoose = require('mongoose');
 const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
+const { groupHelpers } = require('../routes/tastingGroups.mongo.fixtures');
 const { logAudit } = require('./audit');
 const { createNotifications } = require('./notifications');
 const { LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS } = require('../config/tastings');
@@ -50,6 +51,7 @@ describeWithMongo('tasting groups (real MongoDB)', () => {
   const {
     oid, api, guestApi, groupApi, raw, token, HOST, ANNA, BEN, CARL, OUTSIDER, CHABLIS, newTasting, openLink, joinGuest, settle, sentNotifications, beforeNextWrite, clearTastings,
   } = suite;
+  const { stored, rowOf, memberId, page, newGroup, newEvening, crowd, rowsFor } = groupHelpers(suite);
   const NAMES = ['Hanna Host', 'Anna', 'Ben', 'Carl', 'Olle'];
 
   let Tasting; let TastingGroup; let TastingInviteBudget; let runTastingRetention;
@@ -65,37 +67,6 @@ describeWithMongo('tasting groups (real MongoDB)', () => {
   afterEach(suite.tidy);
   afterEach(clearTastings);
   afterEach(() => TastingGroup.deleteMany({}));
-
-  const stored = (id) => TastingGroup.findById(id).lean();
-  const rowOf = (group, user) => group.members.find((row) => String(row.user) === String(user));
-  const memberId = async (id, user) => String(rowOf(await stored(id), user)._id);
-  const page = async (id, as) => (await groupApi('GET', `/${id}`, as)).body.group;
-
-  /** A group organised by HOST in which the others of `joined` have said yes and `invited` have not answered; returns its id. */
-  const newGroup = async ({ name = 'Tuesday Club', joined = [ANNA, BEN], invited = [] } = {}) => {
-    const made = await groupApi('POST', '', HOST, { name });
-    if (made.status !== 201) throw new Error(`the group was not made: ${made.status} ${JSON.stringify(made.body)}`);
-    const { id } = made.body.group;
-    const others = [...joined, ...invited];
-    if (others.length) await groupApi('POST', `/${id}/invitations`, HOST, { userIds: others.map(String) });
-    for (const user of joined) await groupApi('POST', `/${id}/respond`, user, { accept: true });
-    await settle();
-    jest.clearAllMocks();
-    return id;
-  };
-  /** A tasting of `host`'s in that group, made with these settings. */
-  const newEvening = async (group, host = HOST, body = {}) => {
-    const res = await api('POST', '', host, { group, ...body });
-    if (res.status !== 201) throw new Error(`the tasting was not made: ${res.status} ${JSON.stringify(res.body)}`);
-    return res.body.tasting.id;
-  };
-  /** Members who exist only to fill a group or a table; returns their ids. */
-  const crowd = async (count, fields = {}) => {
-    const people = Array.from({ length: count }, () => oid());
-    await mongoose.connection.collection('users').insertMany(people.map((_id) => ({ _id, username: `crowd${_id}`, displayName: `Crowd ${_id}`, email: `${_id}@example.invalid`, ...fields })));
-    return people;
-  };
-  const rowsFor = (users, state = 'joined') => users.map((user) => ({ user, state, invitedAt: new Date(), joinedAt: state === 'joined' ? new Date() : null }));
 
   test('while the flag is off the group routes answer the ordinary 404, and nobody comes in without an account', async () => {
     const id = await newGroup();
@@ -275,6 +246,8 @@ describeWithMongo('tasting groups (real MongoDB)', () => {
       await api('POST', '/join', OUTSIDER, { code: await openLink(newer, ANNA) });
       await api('POST', '/join', BEN, { code: await openLink(newer, ANNA) });
       await joinGuest(await openLink(newer, ANNA), 'Carla');
+      // Of an evening they are not at the organiser is told of nobody (tastingGroupGuards.mongo.test.js): they come to Anna's too.
+      await api('POST', `/${newer}/respond`, HOST, { accept: true });
       expect((await page(id, HOST)).candidates).toEqual([{ userId: String(OUTSIDER), name: 'Olle' }, { userId: String(CARL), name: 'Carl' }]);
       expect(await page(id, ANNA)).not.toHaveProperty('candidates');
     });
@@ -298,7 +271,8 @@ describeWithMongo('tasting groups (real MongoDB)', () => {
       expect(res).toMatchObject({ status: 201, body: { invited: 2 } });
       const { tasting } = res.body;
       expect(tasting).toMatchObject({ name: 'Tuesday Club 3', date: null, place: '', theme: '', status: 'planned', me: { role: 'host' }, group: { id, name: 'Tuesday Club' }, counts: { wines: 0 } });
-      expect(settingsOf(tasting)).toEqual({ ...SETTINGS, keyHolder: 'host' });
+      // All but one: that the prices are shown is each host's own to choose (tastingGroupGuards.mongo.test.js).
+      expect(settingsOf(tasting)).toEqual({ ...SETTINGS, showPrices: false, keyHolder: 'host' });
       expect(tasting.tasters.map((taster) => [taster.name, taster.role, taster.state])).toEqual([['Anna', 'host', 'joined'], ['Hanna Host', 'taster', 'invited'], ['Ben', 'taster', 'invited']]);
       const sent = await sentNotifications();
       expect(sent.map((one) => [String(one.userId), one.type, one.link])).toEqual([HOST, BEN].map((user) => [String(user), 'tasting_invitation', `/tastings/${tasting.id}`]));
@@ -321,11 +295,12 @@ describeWithMongo('tasting groups (real MongoDB)', () => {
       expect(await Tasting.countDocuments({})).toBe(before);
     });
 
-    test('ranking, bringing a bottle and showing the prices are copied like the rest, and what each brings is their own again', async () => {
+    test('ranking and bringing a bottle are copied like the rest, showing the prices only to the host who chose it, and what each brings is their own again', async () => {
       const id = await newGroup();
       await newEvening(id, HOST, { mode: 'blind', method: 'rank', bring: true, showPrices: true, currency: 'EUR' });
+      expect((await api('POST', '', HOST, { group: id })).body.tasting).toMatchObject({ method: 'rank', bring: true, keyHolder: 'bringers', showPrices: true, currency: 'EUR' });
       const next = await api('POST', '', ANNA, { group: id, wines: [{ name: 'Anna\'s own' }] });
-      expect(next.body.tasting).toMatchObject({ method: 'rank', bring: true, keyHolder: 'bringers', showPrices: true, currency: 'EUR' });
+      expect(next.body.tasting).toMatchObject({ method: 'rank', bring: true, keyHolder: 'bringers', showPrices: false, currency: 'EUR' });
       const mine = (await Tasting.findById(next.body.tasting.id).lean());
       expect(String(mine.wines[0].broughtBy)).toBe(String(mine.tasters[0]._id));
     });

@@ -594,6 +594,15 @@ describe('who sees whom', () => {
     expect(leaks(view)).toEqual([]);
   });
 
+  test('an invitation can be answered, and one sent, while the tasting is planned or running: after that nobody would be let in', () => {
+    const at = (status) => {
+      const t = tasting({ status });
+      t.tasters[2].state = 'invited';
+      return [viewFor(t, T_BEN).can.respond, viewFor(t, T_HOST).can.invite];
+    };
+    expect(['planned', 'running', 'revealed', 'closed'].map(at)).toEqual([[true, true], [true, true], [false, false], [false, false]]);
+  });
+
   test('a taster sees the others who joined, not the ones only invited', () => {
     const t = tasting();
     t.tasters[2].state = 'invited';

@@ -89,9 +89,9 @@ JoinLink.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func
 /**
  * Who is in the tasting, for the host: the join link, inviting a member, and
  * the list with each person's state. In a double-blind tasting the list is
- * also where the helper is chosen, before the start. The join link is
- * offered while the tasting is planned or running: once every wine is
- * revealed the server lets nobody in by it. At the foot of the list, also after
+ * also where the helper is chosen, before the start. The join link and the
+ * invitations are offered while the tasting is planned or running: once every
+ * wine is revealed the server lets nobody in. At the foot of the list, also after
  * the evening, a group can be made of the people in it.
  */
 export default function PeoplePanel({ tasting, act }) {
@@ -103,7 +103,7 @@ export default function PeoplePanel({ tasting, act }) {
 
   return (
     <div className="tasting-people">
-      {tasting.can.invite && (tasting.status === 'planned' || tasting.status === 'running') && <JoinLink tasting={tasting} act={act} />}
+      {tasting.can.invite && <JoinLink tasting={tasting} act={act} />}
       {tasting.can.invite && (
         <InviteMember
           taken={new Set(tasting.tasters.map((taster) => taster.userId).filter(Boolean))}
@@ -132,7 +132,7 @@ export default function PeoplePanel({ tasting, act }) {
             {/* A member who said no stays on the list, so they are not asked again: the server keeps that row.
                 After the closing a member leaves by themselves. A guest may have lost the page that lets them, and
                 somebody on paper never had one: for them the host does it as long as they are listed. */}
-            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.guest) && (
+            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.status !== 'closed' || taster.guest) && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>

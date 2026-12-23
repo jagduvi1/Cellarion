@@ -147,7 +147,8 @@ export default function Tastings() {
     setError('');
     try {
       const res = await respondToTasting(apiFetch, id, accept);
-      if (!res.ok) { setError(messageForResponse(res, await res.json().catch(() => null), null, t)); return; }
+      // A no may mean that the list is behind: the tasting went on without them, or is gone.
+      if (!res.ok) { setError(messageForResponse(res, await res.json().catch(() => null), null, t)); load(); return; }
       if (accept) navigate(`/tastings/${id}`);
       else load();
     } catch (err) {

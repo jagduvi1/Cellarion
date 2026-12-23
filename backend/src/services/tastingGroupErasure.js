@@ -4,11 +4,12 @@
  * data export.
  *
  * Erasure: their row goes from every group, and with it their name from its page
- * and its tables. A group they organise passes to the member who has been in it
+ * and its tables, and so does the note that they left one. A group they organise passes to the member who has been in it
  * longest, or is deleted when nobody else has joined it; its tastings then stay
  * and belong to no group. Nobody is told whom a group passed from.
  *
- * Export: the member's own rows, never anybody else's name.
+ * Export: the member's own rows, those they left included while that is kept,
+ * never anybody else's name.
  */
 const mongoose = require('mongoose');
 const TastingGroup = require('../models/TastingGroup');
@@ -36,7 +37,8 @@ async function passOnOrDelete(groupId, uid) {
         _id: groupId, owner: uid, members: { $not: { $elemMatch: { user: { $ne: uid }, state: 'joined' } } },
       });
       if (!gone.deletedCount) continue;
-      await Tasting.updateMany({ group: groupId }, { $set: { group: null }, $inc: { version: 1 } });
+      // No change of the tastings themselves (tastingGroupOps.tellItsTastings).
+      await Tasting.updateMany({ group: groupId }, { $set: { group: null }, $inc: { version: 1 } }, { timestamps: false });
       return 'deleted';
     }
     const handed = await TastingGroup.updateOne(
@@ -62,6 +64,7 @@ async function eraseMemberFromGroups(userId) {
   }
   const { modifiedCount } = await TastingGroup.updateMany({ 'members.user': uid, owner: { $ne: uid } }, { $pull: { members: { user: uid } } });
   counts.left = modifiedCount;
+  await TastingGroup.updateMany({ 'former.user': uid }, { $pull: { former: { user: uid } } }, { timestamps: false });
   return counts;
 }
 
@@ -71,6 +74,8 @@ async function eraseMemberFromGroups(userId) {
  */
 function groupExportRow(group, userId) {
   const me = memberIn(group, userId);
+  const was = me ? null : (group.former || []).find((row) => sameId(row.user, userId));
+  if (was) return { name: group.name, state: 'left', organiser: false, leftAt: was.leftAt, createdAt: group.createdAt };
   return {
     name: group.name,
     state: me ? me.state : null,

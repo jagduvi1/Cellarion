@@ -218,6 +218,9 @@ const tastingSchema = new mongoose.Schema({
   // What the tasters are asked to guess about each glass, with the points of
   // each. Empty: a tasting that only scores.
   guessFields: { type: [guessFieldSchema], default: [] },
+  // The key the form it was started from sent along (services/tastingOps.
+  // createTasting): the same start sent again finds this tasting.
+  requestKey: { type: String, maxlength: 64 },
   // The currency the wines' prices are in, for a price guess and for value.
   currency: { type: String, trim: true, maxlength: 3, default: null },
   // Whether the results tell everyone in the tasting what each wine cost. The
@@ -256,6 +259,10 @@ const tastingSchema = new mongoose.Schema({
       message: `A tasting holds at most ${LIMITS.tasters} tasters`,
     },
   },
+  // The members of its group the host has taken out of it: they cannot take a
+  // seat through the group again (services/tastingGroupSeat), only by an
+  // invitation or a link of the host's. Empty again when the tasting closes.
+  keptOut: { type: [{ type: ObjectId, ref: 'User' }], default: [] },
   entries: { type: [entrySchema], default: [] },
   // Null until the tasting closes, and after that where no two wines could be compared.
   headToHead: { type: headToHeadSchema, default: null },
@@ -268,11 +275,13 @@ const tastingSchema = new mongoose.Schema({
 tastingSchema.index({ host: 1, updatedAt: -1 });
 tastingSchema.index({ 'tasters.user': 1, updatedAt: -1 });
 // A group's evenings, newest first. Most tastings have no group and are not in
-// it. "After the first id there can be" is every id: a filter by $type says the
-// same, but MongoDB does not use such an index to look one id up.
+// it. "After the first id there can be" is every id, and "after the empty text"
+// below every text: a filter by $type says the same, but MongoDB does not use
+// such an index to look one of them up.
 tastingSchema.index({ group: 1, createdAt: -1 }, { partialFilterExpression: { group: { $gt: new mongoose.Types.ObjectId('0'.repeat(24)) } } });
-tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $type: 'string' } } });
-tastingSchema.index({ 'tasters.guestKeyHash': 1 }, { partialFilterExpression: { 'tasters.guestKeyHash': { $type: 'string' } } });
+tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $gt: '' } } });
+// One tasting for each start a member sent, however often it was sent.
+tastingSchema.index({ host: 1, requestKey: 1 }, { unique: true, partialFilterExpression: { requestKey: { $gt: '' } } });
 tastingSchema.index({ 'wines.wineDefinition': 1 });
 // Erasing an account clears who added which wine (services/tastingErasure).
 tastingSchema.index({ 'wines.addedBy': 1 });
