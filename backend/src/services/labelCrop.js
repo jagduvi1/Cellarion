@@ -4,9 +4,10 @@
 // BottleImage.label (see the model) holds the box and the rendered file. Three
 // writers: a new photo once it is processed (imageProcessor → detectLabel),
 // the backfill over photos that have none yet or were cropped by an older
-// finder (runLabelBackfill, from the scheduler), and a person adjusting it
-// (services/labelCropOps → setManualLabel). The finder never replaces a
-// person's crop.
+// finder (runLabelBackfill, from the scheduler), and a person: anyone adjusting
+// it (services/labelCropOps → setManualLabel) or a curator putting back what a
+// change replaced (services/labelCheckOps → restoreLabel). The finder never
+// replaces a person's crop.
 //
 // The crop file is /api/uploads/labels/<uuid>.webp: public by unguessable
 // name like the photo it is cut from, and cached as immutable, so every new
@@ -126,13 +127,16 @@ function createLabelCrop({ uploadsRoot = '/app/uploads', sharp: sharpImpl = null
   /**
    * Store a label on a photo if the photo is still the one it was found on
    * (same processedUrl) and, unless `overManual`, nobody has set one by hand
-   * since. Deletes the crop it replaces, or the new crop when nothing was
-   * stored. Returns the stored label, or null when the row had moved on.
+   * since. `change` is the note for the curator's list (BottleImage.labelChange),
+   * written with the label; undefined leaves it as it is. Deletes the crop it
+   * replaces, or the new crop when nothing was stored. Returns the stored
+   * label, or null when the row had moved on.
    */
-  async function storeLabel(image, label, { overManual = false } = {}) {
+  async function storeLabel(image, label, { overManual = false, change } = {}) {
     const filter = { _id: image._id, processedUrl: image.processedUrl };
     if (!overManual) filter.$or = [{ label: null }, { 'label.source': 'auto' }];
-    const before = await BottleImage.findOneAndUpdate(filter, { $set: { label } }, { returnDocument: 'before', projection: { label: 1 } }).lean();
+    const set = change === undefined ? { label } : { label, labelChange: change };
+    const before = await BottleImage.findOneAndUpdate(filter, { $set: set }, { returnDocument: 'before', projection: { label: 1 } }).lean();
     if (!before) {
       if (label.url) await unlinkLabelFile(label.url);
       return null;
@@ -149,16 +153,18 @@ function createLabelCrop({ uploadsRoot = '/app/uploads', sharp: sharpImpl = null
    * kept unless `overManual` ("find it again" on the bottle page). A photo
    * kept with its background is shown whole: it is usually already a picture
    * of the label. A photo the finder cannot read is stored as whole too, so
-   * the backfill does not return to it on every run. Returns the stored
-   * label, or null (no kept file, a label scan, or the photo changed).
+   * the backfill does not return to it on every run. `changeFor(box)` gives
+   * the note for the curator's list once the box is known (storeLabel). Returns
+   * the stored label, or null (no kept file, a label scan, or the photo changed).
    */
-  async function detectLabel(imageId, { overManual = false } = {}) {
+  async function detectLabel(imageId, { overManual = false, changeFor } = {}) {
+    const opts = (box) => ({ overManual, change: changeFor ? changeFor(box) : undefined });
     const image = await BottleImage.findById(imageId).select('kind processedUrl originalUrl keepBackground label').lean();
     if (!image || image.kind === 'label-scan' || !image.processedUrl) return null;
     if (!overManual && image.label && image.label.source === 'manual') return image.label;
     const base = { source: 'auto', finder: LABEL_FINDER_VERSION, setAt: new Date(), box: null, url: null, confidence: null };
     if (image.keepBackground || image.processedUrl === image.originalUrl) {
-      return storeLabel(image, base, { overManual });
+      return storeLabel(image, base, opts(null));
     }
     let found = null;
     let url = null;
@@ -175,16 +181,28 @@ function createLabelCrop({ uploadsRoot = '/app/uploads', sharp: sharpImpl = null
       box: url ? found.box : null,
       url,
       confidence: found ? found.confidence : null,
-    }, { overManual });
+    }, opts(url ? found.box : null));
   }
 
   /**
    * A person's crop: `box` (already cleanBox'ed) or null for the whole photo.
-   * Returns the stored label, or null when the photo changed meanwhile.
+   * `change`: the note for the curator's list (storeLabel). Returns the stored
+   * label, or null when the photo changed meanwhile.
    */
-  async function setManualLabel(image, box) {
+  async function setManualLabel(image, box, { change } = {}) {
     const url = box ? await renderLabelFile(image.processedUrl, box) : null;
-    return storeLabel(image, { source: 'manual', finder: null, confidence: null, setAt: new Date(), box, url }, { overManual: true });
+    return storeLabel(image, { source: 'manual', finder: null, confidence: null, setAt: new Date(), box, url }, { overManual: true, change });
+  }
+
+  /**
+   * Put back the close-up a change replaced (BottleImage.labelChange.before),
+   * with its own origin, so the finder's crop stays one a better finder may
+   * redo. Takes the photo off the curator's list. Returns the stored label, or
+   * null when the photo changed meanwhile.
+   */
+  async function restoreLabel(image, { box = null, source, finder = null, confidence = null }) {
+    const url = box ? await renderLabelFile(image.processedUrl, box) : null;
+    return storeLabel(image, { source, finder, confidence, setAt: new Date(), box, url }, { overManual: true, change: null });
   }
 
   let backfillRunning = false;
@@ -253,7 +271,7 @@ function createLabelCrop({ uploadsRoot = '/app/uploads', sharp: sharpImpl = null
     return removed;
   }
 
-  return { renderLabelFile, unlinkLabelFile, detectLabel, setManualLabel, runLabelBackfill, sweepOrphanLabels };
+  return { renderLabelFile, unlinkLabelFile, detectLabel, setManualLabel, restoreLabel, runLabelBackfill, sweepOrphanLabels };
 }
 
 const defaultLabelCrop = createLabelCrop();
@@ -264,6 +282,7 @@ module.exports = {
   labelView,
   detectLabel: defaultLabelCrop.detectLabel,
   setManualLabel: defaultLabelCrop.setManualLabel,
+  restoreLabel: defaultLabelCrop.restoreLabel,
   unlinkLabelFile: defaultLabelCrop.unlinkLabelFile,
   runLabelBackfill: defaultLabelCrop.runLabelBackfill,
   sweepOrphanLabels: defaultLabelCrop.sweepOrphanLabels,

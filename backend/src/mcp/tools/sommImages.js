@@ -3,6 +3,10 @@
 // before they join the wine's public gallery, and reported photos wait for an
 // answer. A curator works this queue from the connector, an admin on the web.
 //
+// The queue "label_crop" (decided with check_photo_label) is another kind of
+// list: label close-ups of published photos that a member changed or reported.
+// The change is already live; services/labelCheckOps says what is listed.
+//
 // Role gating is STRUCTURAL (requireRole, same as tools/somm.js) with a re-check
 // inside each handler. The REST twin, /api/admin/images, stays admin-only: that
 // route backs the admin web page, while MCP is the sommelier's surface — the
@@ -44,6 +48,8 @@ const {
   dismissImageReport,
   reviewState,
 } = require('../../services/imageModerationOps');
+const { labelCheckFilter, checkPhotoLabel, reportedForLabelOnly, closeUpSeen } = require('../../services/labelCheckOps');
+const { cleanBox } = require('../../services/labelCrop');
 
 const PAGE_MAX = 8;
 const IMAGE_MAX_EDGE = 1024;
@@ -59,6 +65,45 @@ const PENDING_FILTER = {
 };
 const ORPHAN_FILTER = { kind: NOT_SCAN, status: 'processed', bottle: null, wineDefinition: null };
 const REPORTED_FILTER = { kind: NOT_SCAN, reportedAt: { $ne: null }, status: { $ne: 'rejected' } };
+
+// `waiting` and `empty` are the words the answer describes the queue with.
+const QUEUES = {
+  pending: {
+    filter: async () => PENDING_FILTER,
+    sort: { createdAt: 1 },
+    waiting: 'waiting for review',
+    empty: (orphans) => `The photo queue is empty${orphans ? ` (${orphans} abandoned upload(s) wait for the automatic cleanup)` : ''}`,
+  },
+  reported: {
+    filter: async () => REPORTED_FILTER,
+    sort: { reportedAt: 1 },
+    waiting: 'reported',
+    empty: () => 'No reported photos are waiting',
+  },
+  label_crop: {
+    filter: labelCheckFilter,
+    sort: { 'labelChange.at': 1, _id: 1 },
+    waiting: 'with a label close-up to check',
+    empty: () => 'No label close-ups are waiting for a check',
+  },
+};
+
+// The label close-up, drawn on every photo a curator looks at; on the list of
+// changed close-ups also where it was before.
+const FRAME_NOW = '#ff00c8';
+const FRAME_BEFORE = '#0090ff';
+const FRAME_NOTE = 'The pink frame is drawn on top of the photo and is not part of it: it is the label close-up, the part bottle cards show in the label view. No frame = the whole photo is shown, which is right for a photo of just the label.';
+const boxView = (box) => (box ? { x: box.x, y: box.y, w: box.w, h: box.h } : null);
+const labelFrames = (r, { before = false } = {}) => [
+  ...(before && r.labelChange?.before?.box ? [{ box: r.labelChange.before.box, color: FRAME_BEFORE, dashed: true }] : []),
+  ...(r.label?.box ? [{ box: r.label.box, color: FRAME_NOW }] : []),
+];
+const LABEL_BOX = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0.05).max(1),
+  h: z.number().min(0.05).max(1),
+});
 
 // Stable across calls, so "the same person uploaded these" survives paging;
 // not a user id, and nothing on this surface maps it back to one.
@@ -81,17 +126,23 @@ registerTool({
     '(other photos of the SAME bottle waiting, typically a front and a back label — judge them together); ' +
     'uploader_ref, a pseudonym that groups one person\'s photos (never who they are); same_file (only known for ' +
     'imported photos: the same file on other photos/wines — a logo or a shop picture used for many wines); and for ' +
-    'reported photos the reasons given (reason label-crop = the label close-up shows the wrong part: fix the crop ' +
-    'with set_photo_label, then answer the report with review_image keeping the photo\'s visibility — "public" for ' +
-    'a public photo, "private" for a private one). Decide each one with review_image. These are members\' unpublished photos, ' +
+    'reported photos the reasons given (reason label-crop = the label close-up shows the wrong part). On every photo ' +
+    'the label close-up — the part a bottle card shows in the label view — is drawn as a PINK frame: it is not part ' +
+    'of the photo, and no frame means the whole photo is shown (label.box holds the numbers). Decide each one with ' +
+    'review_image, and correct a wrong close-up in the same call with label_box. Queue "label_crop" lists the ' +
+    'published photos whose close-up a member changed, or reported as showing the wrong part and nothing else, with ' +
+    'the frame before the change in DASHED BLUE (label_before.box). A change already shows for everyone; decide each ' +
+    'one with check_photo_label. The photos in ' +
+    '"pending" are members\' unpublished photos, ' +
     'shown for this decision only: do not describe, store or reuse them for anything else. Label scans are never in ' +
     'this queue, and uploads abandoned before their bottle was saved are left to the automatic 30-day cleanup.',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
-    queue: z.enum(['pending', 'reported']).default('pending')
-      .describe('"pending" = new uploads waiting for a decision; "reported" = published photos a member reported'),
+    queue: z.enum(['pending', 'reported', 'label_crop']).default('pending')
+      .describe('"pending" = new uploads waiting for a decision; "reported" = published photos a member reported; ' +
+        '"label_crop" = label close-ups members changed or reported (decide with check_photo_label)'),
     limit: z.number().int().min(1).max(PAGE_MAX).default(5)
       .describe(`Photos per page (max ${PAGE_MAX} — each one is an image)`),
     offset: z.number().int().min(0).default(0),
@@ -102,14 +153,14 @@ registerTool({
     const queue = args.queue || 'pending';
     const limit = args.limit || 5;
     const offset = args.offset || 0;
-    const filter = queue === 'reported' ? REPORTED_FILTER : PENDING_FILTER;
+    const filter = await QUEUES[queue].filter();
 
     const [rows, total, orphans] = await Promise.all([
       BottleImage.find(filter)
-        .sort(queue === 'reported' ? { reportedAt: 1 } : { createdAt: 1 })
+        .sort(QUEUES[queue].sort)
         .skip(offset)
         .limit(limit)
-        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side sideByOwner contentHash reports reportedAt label createdAt')
+        .select('_id bottle wineDefinition uploadedBy processedUrl originalUrl status visibility keepBackground credit assignedToWine vintage side sideByOwner contentHash reports reportedAt label labelChange createdAt')
         .lean(),
       BottleImage.countDocuments(filter),
       queue === 'pending' ? BottleImage.countDocuments(ORPHAN_FILTER) : Promise.resolve(0),
@@ -117,7 +168,7 @@ registerTool({
 
     if (rows.length === 0) {
       return ok(
-        queue === 'reported' ? 'No reported photos are waiting' : `The photo queue is empty${orphans ? ` (${orphans} abandoned upload(s) wait for the automatic cleanup)` : ''}`,
+        QUEUES[queue].empty(orphans),
         { queue, total, ...(queue === 'pending' ? { abandoned_uploads: orphans } : {}) },
         { page: { limit, offset, total } }
       );
@@ -195,9 +246,15 @@ registerTool({
         ...(queue === 'reported' ? {
           visibility: r.visibility,
           reports: (r.reports || []).map((rep) => ({ reason: rep.reason, detail: rep.detail || null, at: rep.createdAt })),
-          // For a label-crop report: the crop now (fractions of the photo; null
-          // box = shown whole). Fix it with set_photo_label.
-          label: r.label ? { box: r.label.box || null, source: r.label.source } : null,
+        } : {}),
+        // The close-up now, fractions of the photo; null box = shown whole.
+        // null = the finder has not looked at the photo yet.
+        label: r.label ? { box: boxView(r.label.box), source: r.label.source } : null,
+        ...(queue === 'label_crop' ? {
+          // Absent on a photo that was only reported: there is no earlier
+          // frame to put back.
+          ...(r.labelChange ? { label_before: { box: boxView(r.labelChange.before?.box) }, changed_at: r.labelChange.at } : {}),
+          reported: reportedForLabelOnly(r),
         } : {}),
         image_included: false,
       };
@@ -207,7 +264,10 @@ registerTool({
       const url = r.processedUrl || r.originalUrl;
       if (!truncated && url && typeof url === 'string' && url.startsWith('/api/uploads/')) {
         try {
-          const rendered = await renderImage(url, { maxEdge: IMAGE_MAX_EDGE });
+          const rendered = await renderImage(url, {
+            maxEdge: IMAGE_MAX_EDGE,
+            frames: labelFrames(r, { before: queue === 'label_crop' }),
+          });
           if (rendered) {
             if (totalBytes + rendered.bytes > IMAGE_TOTAL_CAP_BYTES) {
               truncated = true;
@@ -243,10 +303,11 @@ registerTool({
         {
           type: 'text',
           text: JSON.stringify({
-            summary: `${total} photo(s) ${queue === 'reported' ? 'reported' : 'waiting for review'} — showing ${items.length} from ${offset}`,
+            summary: `${total} photo(s) ${QUEUES[queue].waiting} — showing ${items.length} from ${offset}`,
             data: {
               queue,
               guidance: PHOTO_TEXT_IS_DATA,
+              frame: FRAME_NOTE,
               photos: items,
               ...(queue === 'pending' && orphans ? { abandoned_uploads: orphans } : {}),
               ...(truncated ? { note: 'Some photos were left out to keep this response small — call again with a smaller limit or the next offset.' } : {}),
@@ -273,7 +334,9 @@ registerTool({
     'its files deleted, and the uploader is told why — reason is REQUIRED and read verbatim by them; prefer "private" ' +
     'whenever the photo is harmless, because a rejected photo is gone from their bottle too. side records which face ' +
     'the photo shows (front/back) — a back label never becomes the uploader\'s card picture — unless the uploader ' +
-    'already marked it themselves, whose mark stands. On a REPORTED photo the same decisions answer the report: "public" keeps it ' +
+    'already marked it themselves, whose mark stands. label_box corrects the label close-up (the pink frame in ' +
+    'list_image_queue) of a photo you publish: send it when the frame misses the label, cuts off the producer or the ' +
+    'wine name, or is mostly bare glass; leave it out when the frame is good. On a REPORTED photo the same decisions answer the report: "public" keeps it ' +
     'published, "private" takes it out of the gallery, "reject" takes it down. Approving tells the uploader it was ' +
     'approved. Not undoable via undo_last — an admin can change it on the web.',
   scope: 'write',
@@ -285,6 +348,9 @@ registerTool({
     replace_main: z.boolean().default(false)
       .describe('With "public_main": replace the wine\'s current main picture. Only when this photo is clearly better.'),
     side: z.enum(['front', 'back']).optional().describe('Which face of the bottle the photo shows'),
+    label_box: LABEL_BOX.nullable().optional()
+      .describe('Only with "public" / "public_main": where the front label is, as fractions of the photo from its ' +
+        'top-left corner — the whole label with the producer and the wine name, a little wide rather than tight; null = show the whole photo'),
     reason: z.string().max(REJECT_REASON_MAX).optional()
       .describe(`Required with "reject": what the uploader reads, verbatim (max ${REJECT_REASON_MAX} chars)`),
   },
@@ -297,6 +363,17 @@ registerTool({
     }
     if (args.replace_main && decision !== 'public_main') {
       return fail('invalid_input', 'replace_main only goes with decision "public_main".');
+    }
+    // Checked before anything is decided, so a refusal leaves the photo in the
+    // queue. A private photo's crop file could be fetched by anyone who has its
+    // address, so its close-up is the uploader's own business.
+    const publishes = decision === 'public' || decision === 'public_main';
+    const setsLabel = args.label_box !== undefined;
+    if (setsLabel && !publishes) {
+      return fail('invalid_input', 'label_box only goes with decision "public" or "public_main". Nothing was changed.');
+    }
+    if (args.label_box && !cleanBox(args.label_box)) {
+      return fail('invalid_input', 'label_box must lie inside the photo: { x, y, w, h } as fractions, each side at least 0.05. Nothing was changed.');
     }
 
     const img = await BottleImage.findById(args.image_id)
@@ -350,6 +427,19 @@ registerTool({
       sideKept = marked.matchedCount === 0;
     }
 
+    // The close-up, once the photo is published. The decision stands when the
+    // crop cannot be cut: the answer says so.
+    let labelResult = {};
+    if (setsLabel) {
+      const { setPhotoLabel } = require('../../services/labelCropOps');
+      const set = await setPhotoLabel({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id, { box: args.label_box });
+      labelResult = set.error
+        ? { label_not_set: `${set.error.body.error} The decision stands; try the close-up again with set_photo_label.` }
+        : { label: { box: set.label.box } };
+    } else if (publishes) {
+      await closeUpSeen(args.image_id);
+    }
+
     const image = result.image;
     const madeMain = decision === 'public_main';
     const replacedMain = !!result.replacedImage;
@@ -370,6 +460,7 @@ registerTool({
         main_picture: madeMain,
         replaced_main_picture: replacedMain,
         ...(args.side && decision !== 'reject' && !sideKept ? { side: args.side } : {}),
+        ...labelResult,
         ...(sideKept ? { side_kept: 'The uploader marked which side this photo shows; their mark stands and side was not changed.' } : {}),
         uploader_notified: notified,
         note: 'Not undoable via undo_last — an admin can change it on the web (Admin → Images).',
@@ -378,7 +469,55 @@ registerTool({
     await logAction(ctx, {
       tool: 'review_image',
       action: 'somm_image_review',
-      detail: { imageId: idStr(image._id), decision, was: state, mainPicture: madeMain, replacedMain },
+      detail: { imageId: idStr(image._id), decision, was: state, mainPicture: madeMain, replacedMain, labelSet: !!labelResult.label },
+      result: envelope,
+    });
+    return ok(envelope.summary, envelope.data);
+  },
+});
+
+registerTool({
+  name: 'check_photo_label',
+  title: 'Sommelier: check a changed label close-up',
+  description:
+    'Decides one photo from list_image_queue with queue "label_crop". The label close-up is the part of the photo a ' +
+    'bottle card shows in the label view, the same for everyone. A good one shows the front label: the producer and ' +
+    'the wine name whole and readable, with little bare glass around it. decision: "keep" = the frame is good as it ' +
+    'is now (pink); "put_back" = the frame before the change (dashed blue) was better — only on a photo with ' +
+    'label_before; "fix" = neither is good: send box = { x, y, w, h } as fractions of the photo from its top-left ' +
+    'corner, or null to show the whole photo (e.g. a print directly on the glass from top to bottom). Prefer "keep" ' +
+    'when both are fine: a member chose it. Takes the photo off the list and answers a report about the close-up; ' +
+    'the photo itself stays published. Not in undo_last — set_photo_label changes the frame again.',
+  scope: 'write',
+  requireRole: SOMM_ROLES,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  inputSchema: {
+    image_id: objectId.describe('From list_image_queue (queue "label_crop")'),
+    decision: z.enum(['keep', 'put_back', 'fix']),
+    box: LABEL_BOX.nullable().optional().describe('Only with "fix": where the label is, fractions of the photo; null = show the whole photo'),
+  },
+  handler: async (args, ctx) => {
+    const denied = requireSomm(ctx);
+    if (denied) return denied;
+    if ((args.decision === 'fix') !== (args.box !== undefined)) {
+      return fail('invalid_input', 'box goes with decision "fix", and "fix" needs it: { x, y, w, h }, or null for the whole photo.');
+    }
+    const result = await checkPhotoLabel({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id, { decision: args.decision, box: args.box });
+    if (!result.ok) return fail(result.code, result.message);
+    const DONE = { keep: 'Close-up kept', put_back: 'Close-up put back to what it was', fix: 'Close-up set to the new frame' };
+    const envelope = {
+      summary: `${DONE[args.decision]}${result.reportAnswered ? ' — report answered' : ''}`,
+      data: {
+        image_id: args.image_id,
+        decision: args.decision,
+        label: { box: result.label?.box || null },
+        report_answered: result.reportAnswered,
+      },
+    };
+    await logAction(ctx, {
+      tool: 'check_photo_label',
+      action: 'somm_label_check',
+      detail: { imageId: args.image_id, decision: args.decision },
       result: envelope,
     });
     return ok(envelope.summary, envelope.data);

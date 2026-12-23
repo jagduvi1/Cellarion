@@ -239,7 +239,7 @@ describe('rejectImage — the uploader is told why', () => {
     await ops.rejectImage({ imageId: IMAGE_ID, actorId: ACTOR });
 
     expect(BottleImage.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: IMAGE_ID, 'label.url': { $type: 'string' } }, { $set: { label: null } }, expect.anything());
+      { _id: IMAGE_ID, 'label.url': { $type: 'string' } }, { $set: { label: null, labelChange: null } }, expect.anything());
     expect(unlinkLabelFile).toHaveBeenCalledWith('/api/uploads/labels/late.webp');
   });
 

@@ -278,7 +278,7 @@ router.get('/bottle/:bottleId', requireAuth, async (req, res) => {
     const me = String(req.user.id);
     const publicImage = (doc) => {
       const o = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
-      const { uploadedBy, reviewedBy, reviewedAt, reports, reportedAt, contentHash, retainUntil, label, ...rest } = o;
+      const { uploadedBy, reviewedBy, reviewedAt, reports, reportedAt, contentHash, retainUntil, label, labelChange, ...rest } = o;
       return { ...rest, label: labelView(label), mine: uploadedBy != null && String(uploadedBy) === me };
     };
     const images = [...bottleImages, ...wineImages].map(publicImage);
@@ -642,8 +642,10 @@ router.post('/:id/retry', requireAuth, requireNonDemo, async (req, res) => {
 // reject flow. Everything else is just someone's own picture, and they may
 // delete it without asking.
 
-// 'label-crop': the label close-up cut from the photo shows the wrong part. A
-// curator fixes it with PUT /:id/label below; the photo itself stays.
+// 'label-crop': the label close-up cut from the photo shows the wrong part.
+// Anyone who sees a published photo can fix it with PUT /:id/label below;
+// reported, it waits on the curator's close-up list (services/labelCheckOps).
+// The photo itself stays.
 const REPORT_REASONS = ['private-info', 'not-this-wine', 'poor-quality', 'label-crop', 'offensive', 'other'];
 const REPORTS_MAX = 20;
 
@@ -671,8 +673,9 @@ router.delete('/:id', requireAuth, async (req, res) => {
 // PUT /api/images/:id/label — where the label is on a photo, for the label
 // view of bottle cards. Body: { box: { x, y, w, h } } (fractions of the
 // photo), { box: null } for the whole photo, or { auto: true } to let the
-// finder look again. The uploader, or a curator fixing a reported crop. Same
-// body as the MCP set_photo_label tool (services/labelCropOps).
+// finder look again. Any member on a published photo (it shows for everyone,
+// and a curator looks at it afterwards), the uploader on their own. Same body
+// as the MCP set_photo_label tool (services/labelCropOps).
 router.put('/:id/label', requireAuth, requireNonDemo, labelCropLimiter, asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
   const result = await setPhotoLabel({ req, via: 'web' }, req.params.id, req.body || {});
@@ -717,8 +720,11 @@ router.post('/:id/report', requireAuth, requireNonDemo, async (req, res) => {
       return res.json({ message: 'Thanks — this photo is already flagged for review.' });
     }
 
-    image.reports.push({ user: req.user.id, reason, detail: cleanDetail || null });
-    if (!image.reportedAt) image.reportedAt = new Date();
+    // One moment for both, so "the reports since reportedAt" are the ones still
+    // waiting for an answer (services/labelCheckOps reads them that way).
+    const at = new Date();
+    image.reports.push({ user: req.user.id, reason, detail: cleanDetail || null, createdAt: at });
+    if (!image.reportedAt) image.reportedAt = at;
     await image.save();
 
     logAudit(req, 'image.report', { type: 'image', id: image._id },

@@ -42,8 +42,9 @@ const mcpActionLogSchema = new mongoose.Schema({
     // fix_pending_wine, merge_pending_wine, review_image): notifications or a
     // registry write are already out, so never undo-eligible. Nor is
     // defer_pending_wine or defer_maturity_row: deferring again is the only
-    // follow-up either needs.
-    'somm_owner_inquiry_resolve', 'somm_wine_report_close', 'somm_pending_fix', 'somm_pending_merge', 'somm_pending_defer', 'somm_maturity_defer', 'somm_image_review',
+    // follow-up either needs; nor check_photo_label, which set_photo_label
+    // corrects.
+    'somm_owner_inquiry_resolve', 'somm_wine_report_close', 'somm_pending_fix', 'somm_pending_merge', 'somm_pending_defer', 'somm_maturity_defer', 'somm_image_review', 'somm_label_check',
     // Bottle corrections: delete_bottle (reversible from the
     // snapshot in prev), change_bottle_wine and set_bottle_default_image
     // (reversible); delete_bottle_image (the file is gone) and a wine change

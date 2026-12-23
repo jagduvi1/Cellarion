@@ -195,8 +195,6 @@
       "image_not_found": "Det här fotot finns inte längre.",
       "photo_not_ready": "Det här fotot behandlas fortfarande. Försök igen om en minut.",
       "photo_changed": "Detta foto ändrades under tiden. Ladda om sidan och försök igen.",
-      "label_crop_not_yours": "Bara personen som tog bilden kan ändra närbilden av etiketten. Anmäl bilden om närbilden är fel.",
-      "label_crop_registry_photo": "Bilden är vinets gemensamma bild, så närbilden kan inte ändras här. Anmäl bilden så rättar en granskare den.",
       "label_crop_failed": "Det gick inte att beskära fram etiketten ur bilden. Försök igen eller anmäl bilden."
     }
   },

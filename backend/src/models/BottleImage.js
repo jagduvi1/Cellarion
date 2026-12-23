@@ -197,6 +197,31 @@ const bottleImageSchema = new mongoose.Schema({
     }, { _id: false }),
     default: null,
   },
+  // A member moved the label close-up (services/labelCropOps) and no curator
+  // has looked at it since. `before` is the close-up as it was before the first
+  // unchecked change, so "put it back" returns to what was last in order,
+  // however many changes came after. It names nobody: who changed it is in the
+  // activity log. Recorded on a private photo too, but only published ones are
+  // listed for the curator (services/labelCheckOps), so a photo published later
+  // joins the list by itself. null = nothing to check.
+  labelChange: {
+    type: new mongoose.Schema({
+      at: { type: Date, required: true },
+      before: {
+        type: new mongoose.Schema({
+          box: {
+            type: new mongoose.Schema({ x: Number, y: Number, w: Number, h: Number }, { _id: false }),
+            default: null,
+          },
+          source: { type: String, enum: ['auto', 'manual'], required: true },
+          finder: { type: String, default: null },
+          confidence: { type: Number, default: null },
+        }, { _id: false }),
+        required: true,
+      },
+    }, { _id: false }),
+    default: null,
+  },
   // Reports raised by users who can SEE this image. Two populations need this
   // and only one of them is abuse:
   //   - someone else's photo on a shared wine page: the only lever a viewer has
@@ -258,6 +283,13 @@ bottleImageSchema.index({ kind: 1, wineDefinition: 1, createdAt: 1 });
 bottleImageSchema.index(
   { kind: 1, retainUntil: 1 },
   { partialFilterExpression: { retainUntil: { $type: 'date' } } }
+);
+
+// The curator's list of close-ups members changed, oldest first. Partial: only
+// the few rows waiting for a look.
+bottleImageSchema.index(
+  { 'labelChange.at': 1 },
+  { partialFilterExpression: { 'labelChange.at': { $type: 'date' } } }
 );
 
 bottleImageSchema.pre('save', function(next) {
