@@ -3,18 +3,18 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
 import WineFacts from './WineFacts';
-import { LIMITS, askedOf } from '../../config/tastings';
+import { LIMITS, lineupOf } from '../../config/tastings';
 
 /**
- * What a taster on paper wrote beside their scores, for the host to type in:
- * for each glass still hidden the guess, in the form every taster fills in,
- * and the note. It is kept and sent like the scores (hooks/usePaperEntries).
+ * What a taster on paper wrote beside their scores or places, for the host to
+ * type in: for each glass still hidden the guess, in the form every taster
+ * fills in, and the note. It is kept and sent like the scores
+ * (hooks/usePaperEntries).
  */
 export default function PaperSheet({ tasting, taster, entries, vocabulary, onClose }) {
   const { t } = useTranslation();
   const sheet = useRef(null);
-  // "Which wine" is picked from a line-up, which the host who types it in is not always shown.
-  const asked = askedOf(tasting);
+  const asked = tasting.guessFields.map((f) => f.field);
   const close = () => {
     // A field still being typed in is finished first: a tap on a button does not always take the focus from it.
     const typingIn = document.activeElement;
@@ -36,7 +36,7 @@ export default function PaperSheet({ tasting, taster, entries, vocabulary, onClo
                   value={entry.guess}
                   onChange={(guess) => entries.edit(taster.id, letter, { guess })}
                   vocabulary={vocabulary}
-                  lineup={tasting.flight || []}
+                  lineup={lineupOf(tasting)}
                   currency={tasting.currency}
                 />
               )}

@@ -8,8 +8,9 @@
  *
  * Two lists carry the wines, and they never share an id:
  *   flight   wines by what they ARE — for the host, who put them there; for
- *            everyone in an open tasting before it starts; as a line-up in
- *            a semi-blind one, from the first day to the closed record
+ *            everyone in an open tasting before it starts; as a line-up for
+ *            the tasters of a semi-blind one, from the first day to the
+ *            closed record
  *   glasses  wines by their LETTER, once the tasting has started: the asker's
  *            own score (or rank) and note, and after the host revealed a
  *            wine its name, the group's figures (on the tasting's scale, or
@@ -27,7 +28,12 @@
  * myWines, holds the asker's own with their ids and letters, and the host is
  * one of the tasters: a flight row of somebody else's wine says who brought
  * it and nothing of what it is until it is revealed. Once the letters are
- * dealt it also holds nothing that would tie its bringer to a glass.
+ * dealt it also holds nothing that would tie its bringer to a glass. In a
+ * semi-blind one the host then gets the tasters' line-up as well, as a list of
+ * its own (lineup), and matches the glasses like everyone. Not before: a name
+ * that appears as somebody's bottle does would say who brought what. For the
+ * same reason the row of a bottle that comes later says of nobody that it is
+ * theirs.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -39,7 +45,7 @@ const { GUEST_RETENTION_DAYS, LIMITS, isRanked, asksForPrice, showsPrices } = re
 const { tallyFor, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
 const { tastingStats } = require('./tastingStats');
-const { isBringerOf, isHostsOwn, guessFieldsFor } = require('./tastingBringers');
+const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { REFUSE, asMember, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
@@ -161,10 +167,7 @@ function buildView(tasting, me, ctx) {
   const matching = guessFields.some((f) => f.field === 'wine');
   const told = guessFields.map((f) => f.field);
   if (showsPrices(tasting) && !asksForPrice(guessFields)) told.push('price');
-  // Each taster's guess is judged on what that taster is asked.
-  const askedOf = new Map((tasting.tasters || []).map((t) => [String(t._id), guessFieldsFor(tasting, t)]));
-  const asks = (taster) => (askedOf.get(String(taster)) || guessFields).length > 0;
-  const pointsFor = (wine, guess, taster) => scoreGuess(askedOf.get(String(taster)) || guessFields, wine, guess, tasting.currency);
+  const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency);
   const ranking = isRanked(tasting);
   const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
 
@@ -184,17 +187,42 @@ function buildView(tasting, me, ctx) {
     return t.state === 'joined';
   });
 
+  // The line-up of a semi-blind tasting: which wines are in it, in an order
+  // that says nothing about the glasses. It stays to the end, so the results
+  // can name the wine each taster picked.
+  // A row carries its pick key only where a glass can be matched to it. The
+  // key is random and no glass carries one, so it says nothing about the
+  // letters; the row of a revealed wine may say its letter. By name, and two
+  // that read the same by that key: their order in the flight is the one they
+  // were put in.
+  const lineupRows = () => {
+    const called = (row) => `${row.wine.producer} ${row.wine.name} ${row.wine.vintage}`;
+    return wines
+      .map((wine) => ({
+        key: wine.pick || '',
+        row: {
+          ...(matching && wine.pick ? { id: wine.pick } : {}),
+          wine: identityOf(wine, me, ctx),
+          ...(joined && wine.revealedAt && wine.letter ? { letter: wine.letter } : {}),
+        },
+      }))
+      .sort((a, b) => called(a.row).localeCompare(called(b.row)) || a.key.localeCompare(b.key))
+      .map(({ row }) => row);
+  };
+
   // ── flight ──
   let flight = null;
+  let lineup = null;
   if (isHost) {
     // Somebody else's bottle once the letters are dealt: that it is there, and
     // whose. A late bottle's bag number is the number of its letter, a flight
     // may hold one bottle, and an id tells when a wine was put in.
     const hiddenRows = [];
+    if (tasting.mode === 'semi_blind' && tasting.keyHolder === 'bringers' && started) lineup = lineupRows();
     flight = wines.flatMap((wine, i) => {
       const own = isHostsOwn(tasting, wine, me);
       if (!own && started && !mayKnow(wine)) {
-        hiddenRows.push({ revealed: false, letter: null, wine: null, broughtBy: bringerName(wine) });
+        hiddenRows.push({ revealed: false, letter: null, wine: null, broughtBy: lineup && wine.late ? null : bringerName(wine) });
         return [];
       }
       const row = { id: wine._id, bag: bagOf(wine, i), flight: wine.flight, revealed: Boolean(wine.revealedAt), letter: null, wine: null };
@@ -224,19 +252,7 @@ function buildView(tasting, me, ctx) {
   } else if (tasting.mode === 'open' && !started) {
     flight = wines.map((wine) => ({ flight: wine.flight, wine: identityOf(wine, me, ctx) }));
   } else if (tasting.mode === 'semi_blind') {
-    // The line-up: which wines are in the tasting, in an order that says
-    // nothing about the glasses. It stays to the end, so the results can
-    // name the wine each taster picked.
-    // A row carries its pick key only where a glass can be matched to it. The
-    // key is random and no glass carries one, so it says nothing about the
-    // letters; the row of a revealed wine may say its letter.
-    flight = wines
-      .map((wine) => ({
-        ...(matching && wine.pick ? { id: wine.pick } : {}),
-        wine: identityOf(wine, me, ctx),
-        ...(joined && wine.revealedAt && wine.letter ? { letter: wine.letter } : {}),
-      }))
-      .sort((a, b) => `${a.wine.producer} ${a.wine.name} ${a.wine.vintage}`.localeCompare(`${b.wine.producer} ${b.wine.name} ${b.wine.vintage}`));
+    flight = lineupRows();
   }
 
   // ── glasses ──
@@ -262,7 +278,7 @@ function buildView(tasting, me, ctx) {
         glass.result = resultOut(tally.get(String(wine._id)), ranking ? mine?.rank ?? null : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
-          ...(guessing && asks(e.taster) ? { guess: guessOut(e.guess, tasting), points: pointsFor(wine, e.guess, e.taster) } : {}),
+          ...(guessing ? { guess: guessOut(e.guess, tasting), points: pointsFor(wine, e.guess) } : {}),
         }));
         if (told.length) glass.answer = toldAnswerOut(wine.answer, told);
         if (tasting.bring) glass.broughtBy = bringerName(wine);
@@ -299,23 +315,20 @@ function buildView(tasting, me, ctx) {
   }
 
   // The guessing game's table: each taster's points over the revealed wines,
-  // out of all they are asked (a glass nobody guessed at still counts), for
-  // everyone who entered anything in the tasting. The total is the same for
-  // all, but for a host "which wine" is not asked of (guessFieldsFor).
+  // out of the same total for all of them (a glass nobody guessed at still
+  // counts), for everyone who entered anything in the tasting.
   let leaderboard = null;
   if (guessing && started && joined) {
     const revealedWines = wines.filter((w) => w.revealedAt);
-    const totalOf = (taster) => Math.round(revealedWines.reduce((sum, wine) => sum + pointsFor(wine, null, taster).of, 0) * 100) / 100;
+    const total = Math.round(revealedWines.reduce((sum, wine) => sum + pointsFor(wine, null).of, 0) * 100) / 100;
     const rows = new Map();
     if (revealedWines.length) {
-      for (const e of entries) {
-        if (asks(e.taster) && !rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: totalOf(e.taster) });
-      }
+      for (const e of entries) if (!rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: total });
     }
     for (const wine of revealedWines) {
       for (const e of entries.filter((entry) => sameId(entry.wine, wine._id))) {
         const row = rows.get(String(e.taster));
-        if (row) row.points = Math.round((row.points + pointsFor(wine, e.guess, e.taster).points) * 100) / 100;
+        row.points = Math.round((row.points + pointsFor(wine, e.guess).points) * 100) / 100;
       }
     }
     leaderboard = [...rows.values()].sort((a, b) => b.points - a.points);
@@ -386,6 +399,8 @@ function buildView(tasting, me, ctx) {
       ...(isHost && onPaper.has(String(t._id)) ? { paper: true } : {}),
     })),
     flight,
+    // The host's line-up, where the flight's rows do not name the wines for them; else null.
+    lineup,
     glasses,
     myWines,
     leaderboard,

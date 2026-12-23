@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CloudOff } from 'lucide-react';
+import { ChevronLeft, CloudOff } from 'lucide-react';
 import Icon from '../Icon';
 import ActionNotice from '../ActionNotice';
 import ConfirmModal from '../ConfirmModal';
@@ -21,8 +21,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDateTime } from '../../utils/appLocale';
-import { withRanking } from '../../utils/tastingRanking';
-import { isRanked, methodText, modeText, statusText } from '../../config/tastings';
+import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
+import { isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
 
 /**
@@ -95,7 +95,10 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
         : g)),
     }));
   }, [show]);
-  const paper = usePaperEntries({ session, tasting, onSaved: onPaperSaved });
+  const onPaperRanked = useCallback((tasterId, flight, order) => {
+    show((current) => ({ glasses: withPaperRanking(current.glasses || [], tasterId, flight, order) }));
+  }, [show]);
+  const paper = usePaperEntries({ session, tasting, onSaved: onPaperSaved, onRanked: onPaperRanked });
   const refused = [...entries.refused, ...paper.refused];
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
 
@@ -113,7 +116,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
     if (seatGoneRef.current) seatGoneRef.current();
   }, [seatGone, discardPaper]);
 
-  const back = <Link to={backTo} className="tasting-back">← {backLabel}</Link>;
+  const back = <Link to={backTo} className="back-link"><Icon icon={ChevronLeft} /> {backLabel}</Link>;
   if (gone) {
     return (
       <div className="tasting-page">
@@ -247,7 +250,15 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} onShowResults={() => setTab('results')} />
               </>
             )}
-            {shown === 'results' && <TastingResults tasting={tasting} answers={answers} />}
+            {shown === 'results' && (
+              <>
+                <TastingResults tasting={tasting} answers={answers} />
+                {/* The host may show the prices when the results are in: then too, whoever brought a wine says what it cost. */}
+                {tasting.bring && !isHost && tasting.status === 'revealed' && onlyShowsPrices(tasting) && (
+                  <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />
+                )}
+              </>
+            )}
             {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} />}
           </div>
         </>

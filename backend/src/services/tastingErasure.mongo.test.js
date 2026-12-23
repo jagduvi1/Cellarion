@@ -127,6 +127,32 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect((await api('POST', `/${id}/reveal`, ANNA, { all: true })).body.tasting.status).toBe('revealed');
   });
 
+  test.each(['helper', 'split'])('the key is never left to a role nobody has (%s): a helper who becomes the host goes on holding it, and any other new host is told nothing', async (keyHolder) => {
+    const leaving = await leavingHost();
+    const evening = async (helper) => {
+      const { id } = await hostedBy(leaving, { mode: 'double_blind', keyHolder, guessFields: [] });
+      const { tasters } = (await api('GET', `/${id}`, leaving.user)).body.tasting;
+      await api('PUT', `/${id}/helper`, leaving.user, { tasterId: tasters.find((t) => t.name === helper).id });
+      await api('POST', `/${id}/start`, leaving.user);
+      return id;
+    };
+    const [annaHelps, benHelps] = [await evening('Anna'), await evening('Ben')];
+    expect(await eraseMemberFromTastings(leaving.user)).toMatchObject({ handedOver: 2 });
+    const viewOf = async (id, as) => (await api('GET', `/${id}`, as)).body.tasting;
+    const named = (view) => view.glasses.filter((g) => g.wine).length;
+
+    const hers = await viewOf(annaHelps, ANNA);
+    expect(hers).toMatchObject({ mode: 'blind', keyHolder: 'host', card: null, me: { role: 'host', holdsKey: true } });
+    expect(named(hers)).toBe(2);
+    expect(named(await viewOf(annaHelps, BEN))).toBe(0);
+    // Ben still holds it, or his card, and Anna tastes as blind as she did.
+    const other = await viewOf(benHelps, ANNA);
+    expect(other).toMatchObject({ mode: 'double_blind', keyHolder, me: { role: 'host', holdsKey: false } });
+    expect(named(other)).toBe(0);
+    const ben = await viewOf(benHelps, BEN);
+    expect(keyHolder === 'split' ? ben.card.length : named(ben)).toBe(2);
+  });
+
   test('a wine the member put in a flight that is somebody else\'s stays, without their name on it or what it cost them', async () => {
     const leaving = await leavingHost();
     const id = await newTasting({ mode: 'open' });

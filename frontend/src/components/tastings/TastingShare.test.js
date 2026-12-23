@@ -100,18 +100,36 @@ describe('the picture', () => {
     tasting.glasses = tasting.glasses.map((g) => ({ ...g, result: { ...g.result, average: g.result.rank + 0.25 } }));
     renderResults(tasting);
     const card = await pressed();
-    expect(card.querySelector('li').textContent).toContain('average rank 1.25');
+    expect(card.querySelector('li').textContent).toContain('Average rank 1.25');
     expect(card.textContent).not.toContain('pts');
   });
 
-  test('is not offered where flights were ranked one by one: a first of one flight is not ahead of a second of another', async () => {
-    const tasting = finished({ method: 'rank', counts: { wines: 4, flights: 2, tasters: 3, revealed: 4 } });
-    tasting.glasses = tasting.glasses.map((g, i) => ({ ...g, flight: i < 2 ? 1 : 2, result: { ...g.result, rank: (i % 2) + 1 } }));
-    renderResults(tasting);
-    expect(await screen.findAllByText(/^Average rank/)).toHaveLength(4);
-    // The picture's code is long there by now, had there been one to offer.
-    await act(async () => { await import('./TastingShare'); });
-    expect(screen.queryByRole('button', { name: 'Share the result' })).toBeNull();
+  // Flights that were ranked one by one: [letter, flight, place, average].
+  const byFlight = (flights, rows) => finished({
+    method: 'rank', counts: { wines: rows.length, flights, tasters: 3, revealed: rows.length },
+    glasses: rows.map(([letter, flight, rank, average]) => {
+      const made = glass([letter, rank, average, { name: `Wine called ${letter}`, producer: '', vintage: '2020' }]);
+      return { ...made, flight };
+    }),
+  });
+
+  test('of flights that were ranked one by one is the first of each, named by its flight, and gives no wine a place among them', async () => {
+    // The first of the second flight has the best average of the evening: that says nothing beside another flight.
+    renderResults(byFlight(2, [['A', 1, 2, 2.5], ['B', 1, 1, 1.75], ['C', 2, 1, 1], ['D', 2, 2, 2]]));
+    const card = await pressed();
+    const rows = [...card.querySelectorAll('li')];
+    expect(rows.map((li) => li.textContent)).toEqual(['Flight 1Wine called B 2020 · Average rank 1.75', 'Flight 2Wine called C 2020 · Average rank 1']);
+    expect(card.querySelector('ol')).toBeNull();
+    expect(card.querySelector('.tasting-share-rank')).toBeNull();
+    expect(card.textContent).toContain('4 wines');
+  });
+
+  test('of many flights holds three, in the order they were poured; a flight nobody ranked has no first, and two that share one say so', async () => {
+    renderResults(byFlight(5, [
+      ['A', 1, 1, 1], ['B', 2, null, null], ['C', 3, 1, 1.5], ['D', 3, 1, 1.5], ['E', 4, 1, 1], ['F', 5, 1, 1],
+    ]));
+    const rows = [...(await pressed()).querySelectorAll('li')].map((li) => li.textContent);
+    expect(rows).toEqual(['Flight 1Wine called A 2020 · Average rank 1', 'Flight 3Wine called C 2020 · Average rank 1.5 · +1 more', 'Flight 4Wine called E 2020 · Average rank 1']);
   });
 
   test('of a vertical says which year came where: a vintage never stands in the text that can be cut', async () => {

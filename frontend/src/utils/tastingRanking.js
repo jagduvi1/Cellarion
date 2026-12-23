@@ -5,9 +5,16 @@
 
 // A ranking lies on the phone among the entries that are not sent yet
 // (utils/tastingStore), under a name no glass can have: a glass is letters only.
-export const rankingKey = (flight) => `flight-${flight}`;
+// A flight goes by its number, and among what a host types in for the tasters
+// on paper by a name of its own for each of them (hooks/usePaperEntries).
+const BEFORE_A_FLIGHT = 'flight-';
+export const rankingKey = (flight) => `${BEFORE_A_FLIGHT}${flight}`;
 /** The flight a stored draft ranks, or null for a draft of one glass. */
-export const flightOfKey = (key) => (/^flight-\d+$/.test(key) ? Number(key.slice('flight-'.length)) : null);
+export function flightOfKey(key) {
+  if (!key.startsWith(BEFORE_A_FLIGHT)) return null;
+  const flight = key.slice(BEFORE_A_FLIGHT.length);
+  return /^\d+$/.test(flight) ? Number(flight) : flight;
+}
 
 const inFlight = (glasses, flight) => (glasses || []).filter((g) => g.flight === flight);
 /** The letters that can still be ranked in a flight, in the tasting's own order. */
@@ -69,4 +76,14 @@ export const withRanking = (glasses, flight, order) => glasses.map((g) => {
   if (g.flight !== flight || g.revealed) return g;
   const rank = order.indexOf(g.letter) + 1 || null;
   return g.my || rank ? { ...g, my: { score: null, note: '', ...g.my, rank } } : g;
+});
+
+/** The same for the order a taster on paper wrote down, among the entries the host typed in for them. */
+export const withPaperRanking = (glasses, tasterId, flight, order) => glasses.map((g) => {
+  if (g.flight !== flight || g.revealed) return g;
+  const mine = (entry) => String(entry.taster) === String(tasterId);
+  const typed = g.paper || [];
+  const rank = order.indexOf(g.letter) + 1 || null;
+  if (!rank && !typed.some(mine)) return g;
+  return { ...g, paper: [...typed.filter((entry) => !mine(entry)), { score: null, note: '', ...typed.find(mine), taster: tasterId, rank }] };
 });

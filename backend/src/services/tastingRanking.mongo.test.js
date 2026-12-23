@@ -314,7 +314,7 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
     test('a flight that is revealed takes no late bottle: there is nothing left to rank it against', async () => {
       const { id } = await table({ wines: TWO_FLIGHTS });
       await api('POST', `/${id}/reveal`, HOST, { flight: 1 });
-      expect((await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Late', flight: 1 }] })).status).toBe(400);
+      expect(await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Late', flight: 1 }] })).toMatchObject({ status: 409, body: { code: 'tasting_flight_revealed' } });
       expect((await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Late', flight: 2 }] })).body).toMatchObject({ added: 1 });
       expect((await api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Later', flight: 3 }] })).body).toMatchObject({ added: 1 });
       // And not either when the reveal gets in between.

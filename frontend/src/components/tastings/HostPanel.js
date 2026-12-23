@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import { ArrowRight } from 'lucide-react';
+import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
+import PriceSetting from './PriceSetting';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
@@ -26,7 +29,7 @@ export function KeyCard({ tasting }) {
         <p className="help-text">{t('tastings.key.cardHelp', 'The host has numbered the bags. Write each bag\'s letter on it, and keep this card to yourself.')}</p>
         <ul className="tasting-key-rows">
           {tasting.card.map((row) => (
-            <li key={row.bag}><span>{t('tastings.key.bag', { n: row.bag, defaultValue: 'Bag {{n}}' })}</span><span className="tasting-key-arrow" aria-hidden="true">→</span><strong>{row.letter}</strong></li>
+            <li key={row.bag}><span>{t('tastings.key.bag', { n: row.bag, defaultValue: 'Bag {{n}}' })}</span><Icon icon={ArrowRight} size="sm" className="tasting-key-arrow" /><strong>{row.letter}</strong></li>
           ))}
         </ul>
       </div>
@@ -39,7 +42,7 @@ export function KeyCard({ tasting }) {
         <p className="help-text">{t('tastings.key.bagsHelp', 'Bag the bottles and number them in this order. Your helper then turns each number into a letter, so you taste blind too.')}</p>
         <ul className="tasting-key-rows">
           {(tasting.flight || []).filter((row) => !row.revealed).map((row) => (
-            <li key={row.id}><strong>{row.bag}</strong><span className="tasting-key-arrow" aria-hidden="true">→</span><span>{wineLine(row.wine)}</span></li>
+            <li key={row.id}><strong>{row.bag}</strong><Icon icon={ArrowRight} size="sm" className="tasting-key-arrow" /><span>{wineLine(row.wine)}</span></li>
           ))}
         </ul>
       </div>
@@ -54,7 +57,7 @@ export function KeyCard({ tasting }) {
       <p className="help-text">{t('tastings.key.keyHelp', 'Write each letter on its bottle or bag. Only you can see this.')}</p>
       <ul className="tasting-key-rows">
         {rows.map((g) => (
-          <li key={g.letter}><strong>{g.letter}</strong><span className="tasting-key-arrow" aria-hidden="true">→</span><span>{wineLine(g.wine)}</span></li>
+          <li key={g.letter}><strong>{g.letter}</strong><Icon icon={ArrowRight} size="sm" className="tasting-key-arrow" /><span>{wineLine(g.wine)}</span></li>
         ))}
       </ul>
     </div>
@@ -149,6 +152,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper }) {
         <h2>{t('tastings.flight.title', 'The flight')}</h2>
         {tasting.can.addWines && <p className="help-text">{t('tastings.flight.lateHelp', 'A bottle that turns up late gets the next letter.')}</p>}
         <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
+        <PriceSetting tasting={tasting} act={act} />
       </div>
 
       {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />}

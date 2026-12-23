@@ -5,7 +5,7 @@ import Icon from '../Icon';
 import useOneChange from '../../hooks/useOneChange';
 import AddWine from './AddWine';
 import { WineAnswer } from './FlightEditor';
-import { LIMITS, wineLine } from '../../config/tastings';
+import { LIMITS, onlyShowsPrices, wineLine } from '../../config/tastings';
 
 /**
  * "Your bottle", in a tasting where each taster brings one: say which wine it
@@ -18,6 +18,11 @@ import { LIMITS, wineLine } from '../../config/tastings';
  * who has not brought one yet can still open it and add a late bottle, which
  * asks first (AddWine `stays`). The host puts wines in with the flight, before
  * the start and after; here they only read the letters of their own.
+ *
+ * What the bottle cost is theirs to say or not, and is asked for where the
+ * table would be told it: where the price is guessed, until the reveal, and
+ * where the host shows the prices, until the tasting is closed, which puts
+ * this below the results as well. The field says who may read it.
  */
 export default function YourBottle({ tasting, session, act, vocabulary }) {
   const { t } = useTranslation();
@@ -33,14 +38,18 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
   // "Which wine of the line-up" has no answer to set: the wine is the answer.
   // A price is asked for once there is a currency to say it in, which is the
   // host's to choose.
-  const asked = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine' && (field !== 'price' || tasting.currency));
+  const guessed = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine' && (field !== 'price' || tasting.currency));
+  const toSay = (row) => [
+    ...(revealed.has(row.letter) ? [] : guessed),
+    ...(onlyShowsPrices(tasting) && tasting.currency && tasting.status !== 'closed' ? ['price'] : []),
+  ];
   const add = (wine, { waits } = {}) => change(() => session.bringWines(tasting.id, [wine]), { waits });
 
   const title = t('tastings.bring.title', 'Your bottle');
   const adding = (
     <>
       {blind && !rows.length && (
-        <p className="help-text">{t('tastings.bring.help', 'Say which wine you bring. Until the reveal nobody is told which one is yours, and the host sees only that you brought a bottle.')}</p>
+        <p className="help-text">{t('tastings.bring.help', 'Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.')}</p>
       )}
       <AddWine onAdd={add} busy={busy} guest={session.guest} stays={!planned} />
     </>
@@ -61,7 +70,7 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
         <ul className="tasting-flight-rows">
           {rows.map((row) => (
             <li key={row.id} className="tasting-flight-row">
-              {row.letter && <span className="tasting-flight-bag">{row.letter}</span>}
+              {row.letter && <span className="count count--neutral">{row.letter}</span>}
               <span className="tasting-flight-wine">
                 {wineLine(row.wine) || t('common.unknownWine', 'Unknown wine')}
                 {blind && row.letter && !revealed.has(row.letter) && (
@@ -73,11 +82,13 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
                   <Icon icon={X} />
                 </button>
               )}
-              {asked.length > 0 && !revealed.has(row.letter) && (
+              {toSay(row).length > 0 && (
                 <WineAnswer
+                  key={revealed.has(row.letter) ? 'revealed' : 'hidden'}
                   tasting={tasting}
                   row={row}
-                  asked={asked}
+                  asked={toSay(row)}
+                  priceHint={t('tastings.bring.priceShown', 'Everyone in the tasting may be shown this price with the results.')}
                   act={act}
                   store={(changed) => session.answerForWine(tasting.id, row.id, changed)}
                   vocabulary={vocabulary}

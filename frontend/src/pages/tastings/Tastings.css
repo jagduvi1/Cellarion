@@ -115,14 +115,6 @@
 
 /* ── One tasting: head ────────────────────────────────────────────────── */
 
-.tasting-back {
-  display: inline-block;
-  font: var(--text-ui);
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  margin-bottom: 0.75rem;
-}
-
 .tasting-head h1,
 .tasting-join-page h1 {
   font: var(--text-h1);
@@ -621,23 +613,7 @@
 }
 
 .tasting-order-place {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2rem;
-  height: 2rem;
   margin-right: 0.35rem;
-  flex: none;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  font: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-.tasting-order-row--open .tasting-order-place {
-  background: var(--color-surface-hover);
-  color: var(--color-text-muted);
 }
 
 .tasting-order-wine {
@@ -761,29 +737,6 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-}
-
-.tasting-ranked-rank {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-hover);
-  font: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-.tasting-ranked--first .tasting-ranked-rank {
-  background: var(--color-accent);
-  color: var(--color-text);
-}
-
-/* The dark theme's text is light, which the accent does not carry. */
-[data-theme="dark"] .tasting-ranked--first .tasting-ranked-rank {
-  color: var(--color-text-inverse);
 }
 
 .tasting-ranked-name {
@@ -1035,9 +988,20 @@
   font-weight: 600;
 }
 
-.tasting-share-figure {
+.tasting-share-figure,
+.tasting-share-flight {
   font: var(--text-meta);
   opacity: 0.85;
+}
+
+/* A wine named by its flight has a line for that, and one less for its name. */
+.tasting-share-flight {
+  display: block;
+}
+
+.tasting-share-podium--flights .tasting-share-wine-name {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .tasting-share-card .tasting-share-counts {
@@ -1139,19 +1103,6 @@
   margin-left: auto;
 }
 
-.tasting-flight-bag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-hover);
-  font: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-}
-
 .tasting-flight-wine {
   flex: 1 1 12rem;
   min-width: 0;
@@ -1170,9 +1121,10 @@
   border-bottom: 0;
 }
 
-/* What opens to add a bottle, not the wine's answer inside a row. */
+/* What opens to add a bottle (not the wine's answer inside a row), and the list of the wines. */
 .tasting-mine > summary,
-.tasting-mine > details > summary {
+.tasting-mine > details > summary,
+.tasting-wines > summary {
   padding: 0.35rem 0;
   cursor: pointer;
   font: var(--text-ui);
@@ -1309,6 +1261,10 @@
   min-width: 0;
 }
 
+.tasting-switch + .tasting-modes {
+  margin-top: 1rem;
+}
+
 .tasting-modes legend,
 .tasting-choice legend {
   padding: 0;
@@ -1379,6 +1335,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* Under the glasses. */
+.tasting-wines {
+  margin: 1rem 0 0;
 }
 
 .tasting-lineup li {
@@ -1547,9 +1508,21 @@
   margin-top: 0.6rem;
 }
 
-/* Whether the results show the prices, under the flight they belong to. */
+/* Whether the results show the prices: in the setup, and under the flight they belong to. */
 .tasting-prices {
   margin: 0.75rem 0 0;
+}
+
+/* In the setup what follows the guessing is no part of it. */
+.tasting-guess-setup ~ .tasting-prices,
+.tasting-guess-setup ~ .tasting-choice {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.tasting-guess-setup ~ .tasting-choice legend {
+  padding: 0 0.5rem 0 0;
 }
 
 .tasting-leaderboard {
@@ -1652,10 +1625,16 @@
   background: var(--color-danger-bg);
 }
 
-/* A score, only not sent yet: marked in the colour of the line that says so. */
-.tasting-paper-score.tasting-paper-score--waiting {
+/* A score, only not sent yet, or the places of a flight that is not whole
+   yet: marked in the colour of the line that says so. */
+.tasting-paper-score.tasting-paper-score--waiting,
+.tasting-paper-score.tasting-paper-score--open {
   border-color: var(--status-waiting-text);
   background: var(--status-waiting-bg);
+}
+
+.tasting-paper-score.tasting-paper-score--open {
+  border-style: dashed;
 }
 
 .tasting-paper-unit {
@@ -1733,6 +1712,17 @@
     overflow-wrap: anywhere;
   }
 
+  /* A flight of a tasting that is ranked: its name stays with its table. */
+  .tasting-print h2 {
+    font: var(--text-title);
+    margin: 1rem 0 0;
+    break-after: avoid;
+  }
+
+  .tasting-print h2 + table {
+    margin-top: 0.35rem;
+  }
+
   .tasting-print-name {
     display: flex;
     gap: 0.5rem;
@@ -1782,6 +1772,23 @@
 
   .tasting-print-notes {
     width: 40%;
+  }
+
+  /* A place is a digit or two: what is written goes in the notes. */
+  .tasting-print-sheet--ranked .tasting-print-letter {
+    width: 1%;
+  }
+
+  .tasting-print-sheet--ranked .tasting-print-letter--named {
+    width: 24%;
+  }
+
+  .tasting-print-sheet--ranked .tasting-print-score {
+    width: 12%;
+  }
+
+  .tasting-print-sheet--ranked .tasting-print-notes {
+    width: 60%;
   }
 
   /* A heading is read whole: its column is never narrower than its words. */

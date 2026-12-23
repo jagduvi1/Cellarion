@@ -55,6 +55,12 @@ test('a table of 40 on paper with 12 wines is typed in within one window, and th
   expect(await send('host', 'PUT', '/member/t1/entries/B?for=olga')).toBe(200);
 });
 
+test('the order of a flight typed in for a taster on paper comes out of the sheets\' budget, and the host\'s own out of the host\'s', async () => {
+  expect(await through(RATE.writesPerPerson + 5, 'ranker', 'PUT', '/member/t1/ranking?for=olga')).toBe(RATE.writesPerPerson + 5);
+  expect(await through(RATE.writesPerPerson + 5, 'ranker', 'PUT', '/member/t1/ranking')).toBe(RATE.writesPerPerson);
+  expect(await send('ranker', 'PUT', '/member/t1/ranking?for=olga')).toBe(200);
+});
+
 test('what is typed in for others has an end too', async () => {
   expect(await through(RATE.paperWritesPerHost + 5, 'flood', 'PUT', '/member/t1/entries/A?for=olga')).toBe(RATE.paperWritesPerHost);
 });
@@ -64,6 +70,7 @@ test('only such an entry comes out of that budget: no other request does, and no
     ['sneaky', 'POST', '/member/t1/reveal?for=olga'],
     ['sneakier', 'PUT', '/member/t1/wines?for=olga'],
     ['guest', 'PUT', '/guest/t1/entries/A?for=olga'],
+    ['ranking guest', 'PUT', '/guest/t1/ranking?for=olga'],
   ]) {
     expect([path, await through(RATE.writesPerPerson + 5, person, method, path)]).toEqual([path, RATE.writesPerPerson]);
   }

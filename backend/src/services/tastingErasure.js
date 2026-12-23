@@ -11,7 +11,9 @@
  * the others said they would bring goes with it; the bottles are in their
  * cellars as they were. One that started goes to the member who has been in it
  * longest, without what the erased host's bottles cost, or is deleted when no
- * other member is in it (its guests' entries with it). The figures frozen on a
+ * other member is in it (its guests' entries with it). Where that member was
+ * the helper, who holds the key of a double-blind tasting, it goes on as a
+ * blind one, whose host holds it. The figures frozen on a
  * closed tasting are the group's, not a person's, and stay as they are.
  *
  * Export: the tastings the member was in, as their own screen shows them
@@ -44,7 +46,7 @@ const forgetWhatTheyBrought = (uid) => ({
 async function passOnOrDelete(tastingId, uid) {
   // As many rounds as a tasting has seats: each miss means somebody moved.
   for (let round = 0; round <= LIMITS.tasters; round++) {
-    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt tasters').lean();
+    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt keyHolder tasters').lean();
     if (!tasting) return null;
     const heir = (tasting.tasters || [])
       .filter((t) => t.user && !sameId(t.user, uid) && t.state === 'joined')
@@ -59,9 +61,15 @@ async function passOnOrDelete(tastingId, uid) {
       continue;
     }
     const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
+    // The helper knows which letter is which wine, or with the host's bag
+    // numbers now does. Nobody would be left in the role the key hangs on.
+    const heldTheKey = heir.role === 'helper' && ['helper', 'split'].includes(tasting.keyHolder);
     const handed = await Tasting.updateOne(
-      { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, state: 'joined' } } },
-      { $set: { ...$set, host: heir.user, 'tasters.$[heir].role': 'host' }, $inc: { version: 1 } },
+      { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
+      {
+        $set: { ...$set, host: heir.user, 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $inc: { version: 1 },
+      },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
     );
     if (handed.matchedCount) return 'handedOver';
@@ -141,7 +149,7 @@ function tastingExportRow(tasting, userId) {
   }
   const view = buildView(tasting, me, exportContext());
   // The rows a "which wine" guess can name, by the key the guess carries.
-  const lineup = new Map((view.flight || []).filter((row) => row.pick || row.id).map((row) => [String(row.pick || row.id), row.wine]));
+  const lineup = new Map((view.lineup || view.flight || []).filter((row) => row.pick || row.id).map((row) => [String(row.pick || row.id), row.wine]));
   const glasses = view.glasses || [];
   return {
     name: view.name,
@@ -150,6 +158,7 @@ function tastingExportRow(tasting, userId) {
     theme: view.theme,
     mode: view.mode,
     keyHolder: view.keyHolder,
+    bring: view.bring,
     method: view.method,
     scale: view.scale,
     ownScale: view.ownScale,
@@ -177,6 +186,8 @@ function tastingExportRow(tasting, userId) {
       wine: wineOut(row.wine),
       ...(row.answer ? { answer: factsOut(row.answer, lineup) } : {}),
     })),
+    // Where the host is shown the line-up beside their flight, that too.
+    ...(view.lineup ? { lineup: view.lineup.map((row) => ({ ...(row.letter ? { letter: row.letter } : {}), wine: wineOut(row.wine) })) } : {}),
     // The glasses in letter order, each named only where the view names it.
     glasses: view.glasses && glasses.map((glass) => ({
       letter: glass.letter,
@@ -196,10 +207,7 @@ function tastingExportRow(tasting, userId) {
       updatedAt: my.updatedAt,
     })),
     // Where each taster brings a bottle: the member's own, with its letter.
-    ...(view.bring ? {
-      bring: true,
-      myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })),
-    } : {}),
+    ...(view.bring ? { myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })) } : {}),
     startedAt: view.startedAt,
     revealedAt: view.revealedAt,
     closedAt: view.closedAt,

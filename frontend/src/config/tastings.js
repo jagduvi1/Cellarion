@@ -1,3 +1,5 @@
+import { formatNumber } from '../utils/appLocale';
+
 // Tastings: the fixed words and limits the screens need. The server's copy
 // is backend/src/config/tastings.js, which decides; config/tastings.test.js
 // reads both and fails when they drift.
@@ -35,14 +37,12 @@ export const asksForPrice = (guessFields) => guessFields.some((f) => f.field ===
 export const onlyShowsPrices = (tasting) => Boolean(tasting.showPrices) && !asksForPrice(tasting.guessFields);
 
 /**
- * What this person is asked to guess about a glass: the tasting's guess
- * fields, but for the host of a semi-blind tasting each taster brings a bottle
- * to. They are not shown the line-up the others pick from, so "which wine" is
- * not asked of them. The server's twin, which also counts the points, is
- * services/tastingBringers.guessFieldsFor.
+ * The wines a glass can be matched to in a semi-blind tasting: a taster's
+ * flight, and the host's too, but where each taster brings a bottle. There the
+ * host's flight says whose bottles are there, and the server sends them the
+ * tasters' line-up beside it once the tasting has started.
  */
-export const askedOf = (tasting) => tasting.guessFields.map((f) => f.field)
-  .filter((field) => !(field === 'wine' && tasting.keyHolder === 'bringers' && tasting.me.role === 'host'));
+export const lineupOf = (tasting) => tasting.lineup || tasting.flight || [];
 
 // The steps a score moves in when it is dragged or nudged. Finer values can
 // still be typed where the scale has them (utils/ratingUtils SCALE_META).
@@ -97,6 +97,12 @@ export function keyHolderText(t, keyHolder) {
 
 export function methodText(t, method) {
   return method === 'rank' ? t('tastings.method.rank', 'Ranking') : t('tastings.method.score', 'Scores');
+}
+
+/** "Average rank 1.8": what the group made of a wine that was ranked, to the two decimals the places go by. */
+export function averageRankText(t, average) {
+  const rank = formatNumber(average, { maximumFractionDigits: 2 });
+  return t('tastings.results.averageRank', { rank, defaultValue: 'Average rank {{rank}}' });
 }
 
 /** "2 of 6": where a wine stands in its flight. */

@@ -25,8 +25,8 @@ const limiter = (name, max, keyGenerator, skip) => rateLimit({
 });
 
 const isRead = (req) => req.method === 'GET' || req.method === 'HEAD';
-// An entry a host types in for a taster on paper (routes/tastings.js).
-const isForPaper = (req) => req.method === 'PUT' && req.query.for !== undefined && /^\/[^/]+\/entries\//.test(req.path);
+// What a host types in for a taster on paper: an entry, or the order of a flight (routes/tastings.js).
+const isForPaper = (req) => req.method === 'PUT' && req.query.for !== undefined && /^\/[^/]+\/(entries\/|ranking\/?$)/.test(req.path);
 
 /** Every request of a tasting router, by address: the flood ceiling. */
 const addressLimiter = limiter('tastingAddress', RATE.perAddress, (req) => rateLimitKey(req));

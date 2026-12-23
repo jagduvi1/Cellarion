@@ -7,7 +7,8 @@
  * are a guest like any other (they take a seat, count towards the guests'
  * cap, can be removed, and are deleted with the guests after the tasting
  * closed), only without a key: nobody reads or scores the tasting as them.
- * Their entries go through services/tastingEntryOps.saveEntry.
+ * Their entries go through services/tastingEntryOps.saveEntry, and where the
+ * wines are ranked their orders through services/tastingRanking.saveRanking.
  *
  * Audit rows name the taster rows, never the names typed in.
  */

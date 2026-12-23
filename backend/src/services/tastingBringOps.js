@@ -17,6 +17,7 @@ const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { resolveWineInputs, putInFlight, storeWineAnswer } = require('./tastingOps');
 const { isBringerOf, knownBottles, countsFor, roomForTheirs } = require('./tastingBringers');
+const { lateFlight } = require('./tastingRanking');
 const { REFUSE, invalid, loadFor, rowById, auditDetail, auditRequestOf } = require('./tastingShared');
 
 // How often a bottle is tried again when the tasting moved in the meantime.
@@ -43,10 +44,11 @@ function bringingRefusal(tasting, me) {
  * Put the asker's own wines in the flight, while the tasting is planned or
  * running; in a running one each gets the next letter. At most
  * LIMITS.winesPerTaster for each taster (tastingBringers.countsFor). They go in
- * the last flight there is; the host arranges the flight without being told
- * what is in it. What a bottle cost its owner is not taken along: where the
- * price is guessed, or the host shows the prices, the table is told it at the
- * reveal, so it is theirs to say (setMyWineAnswer).
+ * the last flight, and where the wines are ranked in the last that is still
+ * hidden (tastingRanking.lateFlight); the host arranges the flight without
+ * being told what is in it. What a bottle cost its owner is not taken along:
+ * where the price is guessed, or the host shows the prices, the table is told
+ * it at the reveal, so it is theirs to say (setMyWineAnswer).
  * REST POST /api/tastings/:id/my-wines, POST /api/tasting-guest/:id/my-wines
  * and MCP bring_wine. → { tasting, added, skipped } | { error }
  */
@@ -75,7 +77,8 @@ async function bringWines({ req, via }, who, id, inputs) {
     if (mine + resolved.wines.length > LIMITS.winesPerTaster) return REFUSE.myWinesFull();
     if (tasting.wines.length + resolved.wines.length > LIMITS.wines) return REFUSE.winesFull();
 
-    const flight = Math.max(1, ...tasting.wines.map((wine) => wine.flight));
+    const flight = lateFlight(tasting);
+    if (flight === null) return REFUSE.flightRevealed();
     const wines = resolved.wines.map((wine) => ({
       ...wine, flight, broughtBy: me._id, answer: { ...wine.answer, price: null, currency: null },
     }));

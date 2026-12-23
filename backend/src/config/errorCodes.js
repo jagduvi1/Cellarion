@@ -123,6 +123,7 @@ const ERROR_CODES = {
   tasting_wines_full: 'A tasting holds at most {{max}} wines.',
   tasting_my_wines_full: 'You can bring at most {{max}} wines.',
   tasting_bottles_brought: 'Others have put their bottles in already. Take those out before you change this.',
+  tasting_flight_revealed: 'That flight has been revealed, so no wine can join it any more.',
   tasting_too_many_open: 'You have {{max}} tastings that are not closed yet. Close or delete one first.',
   tasting_too_many_hosted: 'You host {{max}} tastings, the most there can be. Delete one you no longer need first.',
   tasting_join_closed: 'This link no longer lets people join.',

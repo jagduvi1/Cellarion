@@ -72,8 +72,8 @@ export default function RankingPanel({ tasting, entries, flight }) {
           const wine = wineOf.get(letter);
           const name = nameOf(letter);
           return (
-            <li key={letter} className={`tasting-order-row${ranked ? '' : ' tasting-order-row--open'}`}>
-              <span className="tasting-order-place">{ranked ? i + 1 : '–'}</span>
+            <li key={letter} className="tasting-order-row">
+              <span className={`count ${ranked ? 'count--brand' : 'count--neutral'} tasting-order-place`}>{ranked ? i + 1 : '–'}</span>
               <span className="tasting-order-wine">
                 <strong>{letter}</strong>
                 {wine && <span>{wineLine(wine)}</span>}

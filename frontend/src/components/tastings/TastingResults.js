@@ -9,7 +9,7 @@ import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
 import TastingStats from './TastingStats';
 import { factsLine } from './WineFacts';
-import { isRanked, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
+import { averageRankText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
 
 // The picture to share needs html-to-image, which nobody at the table should
 // have to fetch: its code comes with the finished results. Nobody has asked for
@@ -87,17 +87,19 @@ export default function TastingResults({ tasting, answers }) {
   const valueOf = (s) => (ranking ? s.rank ?? null : s.score === null ? null : convertRating(s.score, s.scale, tasting.scale));
   // The first three of the final order; none while a wine is hidden, or where
   // nobody judged any. Flights that were ranked one by one have no first three
-  // between them, since a place is a place in its own flight.
-  const podium = hidden.length || (ranking && tasting.counts.flights > 1) ? []
-    : revealed.filter((g) => Number.isFinite(g.result?.rank)).slice(0, 3);
+  // between them, since a place is a place in its own flight: there it is the
+  // first of each.
+  const placed = hidden.length ? [] : revealed.filter((g) => Number.isFinite(g.result?.rank));
+  const flightBySelf = ranking && tasting.counts.flights > 1;
+  const podium = (flightBySelf ? placed.filter((g, i) => !i || placed[i - 1].flight !== g.flight) : placed).slice(0, 3);
   const nameOf = new Map(tasting.tasters.map((taster) => [String(taster.id), taster.name]));
   const someone = t('tastings.results.someone', 'A taster');
   const number = (value) => formatNumber(value, { maximumFractionDigits: 1 });
-  // An average rank, and how far a rank is from it, to the two decimals the places go by.
+  // How far the reader is from the group: a rank to the two decimals the places go by.
   const figure = (value) => (ranking ? formatNumber(value, { maximumFractionDigits: 2 }) : number(value));
   const askDrunk = revealed.filter((g) => g.askDrunk);
   const asked = tasting.guessFields.map((f) => f.field);
-  const said = (facts) => factsLine(facts, asked, { lineup: tasting.flight || [], currency: tasting.currency });
+  const said = (facts) => factsLine(facts, asked, { lineup: lineupOf(tasting), currency: tasting.currency });
   // What a wine is, for what was guessed, and what it cost where the host shows that. An answer brings its own currency.
   const answerText = (g) => (g.answer ? factsLine(g.answer, onlyShowsPrices(tasting) ? [...asked, 'price'] : asked) : '');
   const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
@@ -184,7 +186,7 @@ export default function TastingResults({ tasting, answers }) {
             return (
               <li key={g.letter} className={`tasting-ranked${g.result.rank === 1 ? ' tasting-ranked--first' : ''}`}>
                 <div className="tasting-ranked-head">
-                  <span className="tasting-ranked-rank">{g.result.rank ?? '–'}</span>
+                  <span className={`count ${g.result.rank === 1 ? 'count--brand' : 'count--neutral'}`}>{g.result.rank ?? '–'}</span>
                   <div className="tasting-ranked-name">
                     <span className="tasting-ranked-letter">{g.letter}</span>
                     <span className="tasting-ranked-wine">
@@ -192,13 +194,11 @@ export default function TastingResults({ tasting, answers }) {
                         ? <Link to={`/wines/${g.wine.wineId}`}>{wineLine(g.wine)}</Link>
                         : wineLine(g.wine)}
                     </span>
-                    {ranking && tasting.counts.flights > 1 && <span className="tasting-tag tasting-tag--quiet">{t('tastings.flight.flightN', { n: g.flight, defaultValue: 'Flight {{n}}' })}</span>}
+                    {flightBySelf && <span className="tasting-tag tasting-tag--quiet">{t('tastings.flight.flightN', { n: g.flight, defaultValue: 'Flight {{n}}' })}</span>}
                     {g.result.mostDivisive && <span className="tasting-tag">{t('tastings.results.divisive', 'Most divisive')}</span>}
                   </div>
                   <span className={`tasting-ranked-average${ranking ? ' tasting-ranked-average--rank' : ''}`}>
-                    {g.result.average === null ? '–' : ranking
-                      ? t('tastings.results.averageRank', { rank: figure(g.result.average), defaultValue: 'Average rank {{rank}}' })
-                      : scoreText(g.result.average, tasting.scale)}
+                    {g.result.average === null ? '–' : ranking ? averageRankText(t, g.result.average) : scoreText(g.result.average, tasting.scale)}
                   </span>
                 </div>
                 {drawn && <Spread glass={g} valueOf={valueOf} span={spanOf(g)} myTasterId={String(tasting.me.tasterId)} />}

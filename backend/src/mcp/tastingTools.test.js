@@ -306,7 +306,7 @@ describe('what a refusal of the services is called here', () => {
   const MCP_CODE = {
     notFound: 'not_found', hostOnly: 'invalid_input', closed: 'conflict', notPlanned: 'conflict', notRunning: 'conflict',
     wineRevealed: 'conflict', wineScored: 'conflict', wineLocked: 'conflict', noWines: 'invalid_input', helperNeeded: 'invalid_input',
-    currencyNeeded: 'invalid_input', full: 'conflict', winesFull: 'invalid_input', myWinesFull: 'invalid_input', bottlesBrought: 'conflict', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
+    currencyNeeded: 'invalid_input', full: 'conflict', winesFull: 'invalid_input', myWinesFull: 'invalid_input', bottlesBrought: 'conflict', flightRevealed: 'conflict', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
     guestNameNeeded: 'invalid_input', alreadyIn: 'conflict', notJoined: 'conflict', invitesSpent: 'rate_limited', declinedStays: 'conflict',
     noSuchGlass: 'not_found', scoreInvalid: 'invalid_input', notYourBottle: 'conflict', bottleGone: 'conflict', changed: 'conflict',
   };
@@ -617,7 +617,7 @@ describe('a tasting whose wines are ranked', () => {
     expect(tool('rank_wines').description).toMatch(/never fill in a wine they did not place/);
     expect(tool('update_tasting').description).toMatch(/the method \(scored or ranked\)[^.]*only before the start/);
     const paragraph = INSTRUCTIONS.split('\n').find((line) => line.startsWith('- Tastings'));
-    expect(paragraph).toMatch(/whether the wines are scored or ranked[^.;]* fixed once it starts/);
+    expect(paragraph).toMatch(/whether the wines are scored or ranked[^.;]* fixed once it starts/i);
     expect(paragraph).toMatch(/lower is better/);
   });
 });
@@ -885,6 +885,22 @@ describe('each taster brings a bottle', () => {
     expect(JSON.stringify(parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data)).not.toMatch(/my_wines|brought_by/);
   });
 
+  test('the host of a semi-blind one gets the line-up beside the flight, with the keys to guess by; the two are never joined', async () => {
+    views.getView.mockResolvedValue({ view: atTable({
+      mode: 'semi_blind', myWines: [], flight: [{ revealed: false, letter: null, wine: null, broughtBy: theirs('Anna') }],
+      lineup: [{ id: PICK, wine: { ...RIOJA, name: theirs('Rioja') } }, { id: 'd'.repeat(32), wine: RIOJA, letter: 'A' }],
+    }) });
+    const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
+    expect(res.data.lineup).toEqual([
+      { lineup_id: PICK, wine: `Tondonia — ${theirs('Rioja')}`, vintage: '2011' }, { lineup_id: 'd'.repeat(32), letter: 'A', wine: 'Tondonia — Rioja', vintage: '2011' },
+    ]);
+    expect(res.data.flight).toEqual([{ revealed: false, brought_by: theirs('Anna'), wine: null, vintage: null }]);
+    expect(unmarked(res)).toEqual([]);
+    // Anywhere else there is no such list.
+    views.getView.mockResolvedValue({ view: atTable({ lineup: null }) });
+    expect(parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data).not.toHaveProperty('lineup');
+  });
+
   test('tasting_results names who brought a revealed wine, or nobody when they have left', async () => {
     const [revealed] = view().glasses;
     views.getView.mockResolvedValue({ view: view({ bring: true, myWines: [], glasses: [{ ...revealed, broughtBy: 'Anna' }, { ...revealed, letter: 'B', broughtBy: null }] }) });
@@ -976,12 +992,19 @@ describe('each taster brings a bottle', () => {
     expect(tool('bring_wine').description).toMatch(/semi_blind one tell them too that the others see one wine and one glass more at the same moment/);
   });
 
-  test('the descriptions say that what a bottle cost is the user\'s to tell, and what the host is not asked', () => {
+  test('the descriptions say that what a bottle cost is the user\'s to tell, and that the host guesses like everyone', () => {
     const add = tool('bring_wine').inputSchema.add.element ?? tool('bring_wine').inputSchema.add.unwrap().element;
     expect(add.shape.bottle_id.description).toMatch(/What it cost is not taken along/);
     expect(tool('update_tasting').inputSchema.add_wines.unwrap().element.shape.bottle_id.description).toMatch(/from the user's own cellar cost becomes the wine's price/);
-    expect(tool('create_tasting').inputSchema.guess_fields.description).toMatch(/never asked of a host who is not shown the line-up/);
-    expect(tool('tasting_results').description).toMatch(/except a host who is not shown the line-up/);
+    // The host plays like everyone, "which wine" included: no text says otherwise.
+    expect(tool('create_tasting').inputSchema.guess_fields.description).toMatch(/What the tasters guess about each glass, the host among them/);
+    expect(tool('tasting_results').description).toMatch(/guess_leaderboard, everyone's points over the revealed wines, the host's too, all out of the same total/);
+    expect(tool('get_tasting').description).toMatch(/the host gets the tasters' line-up as lineup once it has started: which wines there are, and not who brought which/);
+    for (const text of [INSTRUCTIONS, ...allTools().filter((t) => TOOLS.includes(t.name)).flatMap((t) => [t.description, ...Object.values(t.inputSchema).map((field) => field.description || '')])]) {
+      expect(text).not.toMatch(/not (?:shown the line-up|asked of a host)/);
+    }
+    expect(tool('update_tasting').inputSchema.show_prices.description).toMatch(/of a wine another taster brought only the price that taster said .*never what their bottle cost/);
+    expect(tool('bring_wine').inputSchema.answers.description).toMatch(/a price sent.*may be told to the whole table with the results/);
     expect(tool('create_tasting').inputSchema.bring.description).toMatch(/nor to semi_blind from blind or double_blind/);
     expect(tool('update_tasting').inputSchema.order.description).toMatch(/the start deals which/);
     expect(INSTRUCTIONS).toMatch(/taking out a bottle somebody else brought and adding a wine to a running tasting whose key the host does not hold/);

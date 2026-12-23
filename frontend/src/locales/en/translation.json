@@ -217,6 +217,7 @@
       "tasting_wines_full": "A tasting holds at most {{max}} wines.",
       "tasting_my_wines_full": "You can bring at most {{max}} wines.",
       "tasting_bottles_brought": "Others have put their bottles in already. Take those out before you change this.",
+      "tasting_flight_revealed": "That flight has been revealed, so no wine can join it any more.",
       "tasting_too_many_open": "You have {{max}} tastings that are not closed yet. Close or delete one first.",
       "tasting_too_many_hosted": "You host {{max}} tastings, the most there can be. Delete one you no longer need first.",
       "tasting_join_closed": "This link no longer lets people join.",
@@ -7429,9 +7430,10 @@
       "openJournal": "Open the journal"
     },
     "bring": {
-      "help": "Say which wine you bring. Until the reveal nobody is told which one is yours, and the host sees only that you brought a bottle.",
+      "help": "Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.",
       "late": "{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.",
       "letter": "Bag your bottle and write {{letter}} on it.",
+      "priceShown": "Everyone in the tasting may be shown this price with the results.",
       "title": "Your bottle"
     },
     "close": {
@@ -7567,7 +7569,8 @@
     "paper": {
       "add": "Add",
       "cell": "{{name}}, wine {{letter}}",
-      "help": "Add them by name, print a scoring sheet for each, and type in their scores before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and scores are deleted 30 days after the tasting closes.",
+      "help": "Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.",
+      "open": "Not complete yet: {{names}}. A flight is saved once each wine in it has its own place, 1 for the best.",
       "title": "People without a phone"
     },
     "people": {
@@ -7600,7 +7603,7 @@
       "title": "People"
     },
     "print": {
-      "kept": "The host types in what you write here. Your name, scores and notes are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.",
+      "kept": "The host types in what you write here. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.",
       "results": "Print the results",
       "sheets": "Print scoring sheets"
     },
@@ -7674,7 +7677,7 @@
       "place": "Where",
       "reveal": "When you reveal",
       "scale": "Scale",
-      "semiBring": "The others know which wines are poured, not which glass is which. You do not see the list, so you are not asked which wine is which.",
+      "semiBring": "Until the start you see only whose bottles are there. Then you get the list of wines like everyone, and nobody is told who brought which. Each person gets the letter of their own bottle, and which of the others' bottles goes in which flight is dealt at the start.",
       "showPrices": "Show the wines' prices with the results",
       "start": "Start the tasting",
       "startBlind": "Each wine gets a letter, and you get the key: which letter to write on which bottle.",
@@ -7691,7 +7694,6 @@
       "when": "When"
     },
     "share": {
-      "averageRank": "average rank {{n}}",
       "button": "Share the result"
     },
     "shownAtReveal": "What you enter for a wine is shown to everyone in the tasting when the host reveals it.",

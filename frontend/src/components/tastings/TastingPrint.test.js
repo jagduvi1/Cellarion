@@ -56,10 +56,10 @@ describe('the scoring sheet', () => {
     expect(paper().textContent).toContain('shown to everyone in the tasting when the host reveals it');
   });
 
-  test('who writes on it reads that their name, scores and notes are kept, for how long, and whom to ask to delete them', () => {
+  test('who writes on it reads that their name and what they write are kept, for how long, and whom to ask to delete them', () => {
     render(<TastingPrint tasting={tastingView()} />);
     sheets();
-    expect(paper().textContent).toMatch(/Your name, scores and notes are kept with the tasting/);
+    expect(paper().textContent).toMatch(/Your name and what you write are kept with the tasting/);
     expect(paper().textContent).toMatch(/deleted 30 days after it closes, or sooner if you ask the host/);
     // Before the glasses: a long flight takes what stands below it to a second page.
     const told = [...paper().querySelectorAll('p')].find((p) => /are kept with the tasting/.test(p.textContent));
@@ -118,6 +118,74 @@ describe('the scoring sheet', () => {
   test('without a wine there is nothing to print', () => {
     render(<TastingPrint tasting={plannedHostView({ flight: [], counts: { wines: 0, flights: 0, tasters: 1, revealed: 0 } })} />);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('where the wines are ranked', () => {
+  const [first] = tastingView().glasses;
+  const hidden = (letter, flight) => ({ letter, flight, revealed: false, wine: null, my: null });
+  const ranked = (over = {}) => tastingView({ method: 'rank', counts: { wines: 3, flights: 1, tasters: 3, revealed: 0 }, glasses: ['A', 'B', 'C'].map((letter) => hidden(letter, 1)), ...over });
+  const flights = () => [...paper().querySelectorAll('h2')].map((h) => h.textContent);
+  const twoFlights = (over = {}) => ranked({ counts: { wines: 5, flights: 2, tasters: 3, revealed: 0 }, glasses: [hidden('A', 1), hidden('B', 1), hidden('C', 2), hidden('D', 2), hidden('E', 1)], ...over });
+
+  test('the sheet has a column for the place in the score\'s stead, and says what a place is', () => {
+    render(<TastingPrint tasting={ranked({ guessFields: [{ field: 'vintage', points: 10 }] })} />);
+    sheets();
+    expect(rowsOf(tables()[0])).toEqual([['', 'Ranking (1–3)', 'Vintage', 'Notes'], ['A', '', '', ''], ['B', '', '', ''], ['C', '', '', '']]);
+    expect(paper().textContent).not.toMatch(/Score|50–100/);
+    expect(paper().textContent).toContain('You put the wines of each flight in order, best first.');
+    expect(flights()).toEqual([]);
+  });
+
+  test('it goes flight by flight, a late bottle with its own flight, and each flight has its own places', () => {
+    render(<TastingPrint tasting={twoFlights()} />);
+    sheets();
+    expect(flights()).toEqual(['Flight 1', 'Flight 2']);
+    expect(tables().map((table) => rowsOf(table).map((row) => row[0] || row[1]))).toEqual([['Ranking (1–3)', 'A', 'B', 'E'], ['Ranking (1–2)', 'C', 'D']]);
+  });
+
+  test('before the start the host prints the flights as arranged; who is not told how many wines are in each gets the sheet with the start', () => {
+    const planned = plannedHostView({ method: 'rank', mode: 'blind', counts: { wines: 3, flights: 2, tasters: 3, revealed: 0 } });
+    const { rerender } = render(<TastingPrint tasting={{ ...planned, flight: planned.flight.map((row, i) => ({ ...row, flight: i === 0 ? 2 : 1 })) }} />);
+    sheets();
+    expect(tables().map((table) => rowsOf(table).slice(1).map((row) => row[0]))).toEqual([['A', 'B'], ['C']]);
+    expect(paper().textContent).not.toMatch(ANY_WINE);
+
+    const taster = ranked({ status: 'planned', glasses: null, counts: { wines: 3, flights: 2, tasters: 3, revealed: 0 } });
+    rerender(<TastingPrint tasting={taster} />);
+    expect(screen.queryByRole('button', { name: 'Print scoring sheets' })).toBeNull();
+    // With one flight there is nothing to be told.
+    rerender(<TastingPrint tasting={{ ...taster, counts: { ...taster.counts, flights: 1 } }} />);
+    expect(screen.getByRole('button', { name: 'Print scoring sheets' })).toBeTruthy();
+  });
+
+  const done = (letter, flight, i, rank, average, ranks) => ({
+    ...first, letter, flight, wine: WINES[i], my: null, result: { ...first.result, rank, average, count: ranks.length },
+    scores: ranks.map(([taster, place]) => ({ taster, score: null, scale: '100', rank: place, note: '' })),
+  });
+
+  test('the results are a flight at a time, the lowest average rank first, with each taster\'s rank, and no unit after either', () => {
+    render(<TastingPrint tasting={twoFlights({ glasses: [
+      done('A', 1, 0, 2, 1.67, [['t-host', 2], ['t-me', 1], ['t-ben', 2]]),
+      done('B', 1, 1, 1, 1.33, [['t-host', 1], ['t-me', 2], ['t-ben', 1]]),
+      done('C', 2, 2, 1, 1, [['t-me', 1]]),
+    ] })} />);
+    results();
+    expect(flights()).toEqual(['Flight 1', 'Flight 2']);
+    const [one, ranksOfOne, two, ranksOfTwo] = tables();
+    expect(rowsOf(one)).toEqual([['1', 'BDauvissat — Chablis Les Clos 2020', 'Average rank 1.33', ''], ['2', 'ABrovia — Barolo Cannubi 2016', 'Average rank 1.67', '']]);
+    expect(rowsOf(ranksOfOne)).toEqual([['', 'A', 'B'], ['Hanna', '2', '1'], ['Me', '1', '2'], ['Ben', '2', '1']]);
+    expect(rowsOf(two)).toEqual([['1', 'CTondonia — Rioja 2011', 'Average rank 1', '']]);
+    expect(rowsOf(ranksOfTwo)).toEqual([['', 'C'], ['Me', '1']]);
+    expect(paper().textContent).not.toMatch(/pts|scores/);
+  });
+
+  test('a wine that fewer ranked than the others of its flight says by how many', () => {
+    render(<TastingPrint tasting={ranked({ glasses: [
+      done('A', 1, 0, 1, 1, [['t-me', 1], ['t-ben', 1]]), done('B', 1, 1, 2, 2, [['t-me', 2]]),
+    ] })} />);
+    results();
+    expect(rowsOf(tables()[0]).map((row) => row[3])).toEqual(['', 'Ranked by 1 of 2']);
   });
 });
 

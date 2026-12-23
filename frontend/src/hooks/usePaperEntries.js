@@ -1,16 +1,25 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import useTastingEntries from './useTastingEntries';
+import usePaperPlaces from './usePaperPlaces';
 import { SCALE_META, isValidRating } from '../utils/ratingUtils';
+import { isRanked } from '../config/tastings';
 
 // What the host types in off the sheets of the tasters on paper is kept and
 // sent the way a taster's own entries are, by the same hook: on the phone
 // first, sent when it can be, tried again, and named when it did not count.
-// One entry there is a glass; here it is a cell, one glass of one taster.
+// One entry there is a glass; here it is a cell, one glass of one taster, and
+// where the wines are ranked a flight there is here one flight of one taster.
 
 const cellOf = (tasterId, letter) => `${tasterId}/${letter}`;
 const partsOf = (cell) => {
   const at = cell.indexOf('/');
   return { tasterId: cell.slice(0, at), letter: cell.slice(at + 1) };
+};
+// The name of a taster's flight, made and read the same way.
+const flightOf = cellOf;
+const partsOfFlight = (name) => {
+  const { tasterId, letter: flight } = partsOf(name);
+  return { tasterId, flight: Number(flight) };
 };
 
 /** What the server has for this taster in this glass, or null. */
@@ -48,9 +57,9 @@ function asCells(tasting) {
     me: { tasterId: 'paper', scale: tasting.scale },
     scale: tasting.scale,
     ownScale: false,
-    glasses: tasting.glasses && onPaper.flatMap((taster) => tasting.glasses.map((glass) => (
-      { letter: cellOf(taster.id, glass.letter), revealed: glass.revealed, my: paperEntryIn(glass, taster.id) }
-    ))),
+    glasses: tasting.glasses && onPaper.flatMap((taster) => tasting.glasses.map((glass) => ({
+      letter: cellOf(taster.id, glass.letter), flight: flightOf(taster.id, glass.flight), revealed: glass.revealed, my: paperEntryIn(glass, taster.id),
+    }))),
   };
 }
 
@@ -59,22 +68,28 @@ function asCells(tasting) {
  * of the tasting, not with the tab they are typed in on, so changing tab
  * loses nothing. For anybody else it holds nothing.
  *
- * `onSaved(tasterId, letter, entry)` hears what the server stored.
+ * `onSaved(tasterId, letter, entry)` and `onRanked(tasterId, flight, order)`
+ * hear what the server stored.
  *
  * → { entryOf(tasterId, letter), edit(tasterId, letter, patch), stateOf(tasterId, letter),
  *     scoreField(tasterId, letter), typeScore(tasterId, letter, text), leaveScore(tasterId, letter),
- *     misfit, waiting, flush, discard, refused, clearRefused }
+ *     placeField(tasterId, letter), typePlace(tasterId, letter, text), leavePlace(tasterId, letter),
+ *     misfit, unplaced, waiting, flush, discard, refused, clearRefused }
  *   entryOf, edit, stateOf, discard   as in useTastingEntries, for one cell
  *   scoreField   { text, misfit }: what is typed in a score field and is no score yet
  *                (null when nothing is), and whether it was left as one that fits no scale
  *   typeScore    the field changed; nothing is sent before it is left
  *   leaveScore   the field was left: a score is sent, anything else stays in the field, marked
+ *   placeField, typePlace, leavePlace   the same where the wines are ranked (hooks/usePaperPlaces): { text, state } is
+ *                what the field shows, and 'open' while its flight does not hold every place once, 'waiting' or null.
+ *                A flight is sent when it does
  *   misfit       the scale a score that was left does not fit, or null
+ *   unplaced     the names of the tasters with such an open flight
  *   waiting      is anything kept here that a send did not get through?
  *   flush        leave every field, and send what is kept; resolves when all of it has an answer
  *   refused      [{ letter: 'C (Olga)', why }]: what was typed in and did not count
  */
-export default function usePaperEntries({ session, tasting, onSaved }) {
+export default function usePaperEntries({ session, tasting, onSaved, onRanked }) {
   const cells = useMemo(() => asCells(tasting), [tasting]);
   const latest = useRef(tasting);
   latest.current = tasting;
@@ -85,12 +100,22 @@ export default function usePaperEntries({ session, tasting, onSaved }) {
       const scaled = latest.current.ownScale && fields.score !== undefined ? { ...fields, scale: scaleIn(latest.current, tasterId, letter) } : fields;
       return session.saveEntry(id, letter, scaled, { ...options, forTaster: tasterId });
     },
+    saveRanking: (id, name, order, options) => {
+      const { tasterId, flight } = partsOfFlight(name);
+      return session.saveRanking(id, flight, order.map((cell) => partsOf(cell).letter), { ...options, forTaster: tasterId });
+    },
   }), [session]);
   const saved = useCallback((cell, entry) => {
     const { tasterId, letter } = partsOf(cell);
     onSaved(tasterId, letter, entry);
   }, [onSaved]);
-  const kept = useTastingEntries({ session: sending, tasting: cells, onSaved: saved });
+  const ranked = useCallback((name, order) => {
+    const { tasterId, flight } = partsOfFlight(name);
+    onRanked(tasterId, flight, order.map((cell) => partsOf(cell).letter));
+  }, [onRanked]);
+  const kept = useTastingEntries({ session: sending, tasting: cells, onSaved: saved, onRanked: ranked });
+  const ranking = Boolean(tasting && isRanked(tasting));
+  const places = usePaperPlaces(ranking ? cells : null, kept);
   // The score fields being typed in, by cell: { text, misfit }.
   const [typed, setTyped] = useState({});
 
@@ -110,8 +135,18 @@ export default function usePaperEntries({ session, tasting, onSaved }) {
   };
   const flush = () => {
     Object.keys(typed).forEach(leave);
+    places.flush();
     return kept.flush();
   };
+
+  const { discard: discardKept } = kept;
+  const { discard: discardPlaces } = places;
+  const discard = useCallback(() => { discardKept(); discardPlaces(); }, [discardKept, discardPlaces]);
+
+  // The flight a glass is poured in, as the taster's own.
+  const flightAt = (tasterId, letter) => flightOf(tasterId, (tasting.glasses || []).find((glass) => glass.letter === letter)?.flight);
+  const flights = ranking ? [...new Set((cells?.glasses || []).filter((glass) => !glass.revealed).map((glass) => glass.flight))] : [];
+  const unplaced = new Set(flights.filter((flight) => places.stateOf(flight) === 'open').map((flight) => partsOfFlight(flight).tasterId));
 
   return {
     entryOf: (tasterId, letter) => kept.entryOf(cellOf(tasterId, letter)),
@@ -121,16 +156,23 @@ export default function usePaperEntries({ session, tasting, onSaved }) {
     typeScore: (tasterId, letter, text) => setTyped((all) => ({ ...all, [cellOf(tasterId, letter)]: { text, misfit: false } })),
     // Also where nothing changed: a score that could not be sent is tried again.
     leaveScore: (tasterId, letter) => { leave(cellOf(tasterId, letter)); kept.flush(); },
+    placeField: (tasterId, letter) => {
+      const flight = flightAt(tasterId, letter);
+      return { text: places.textOf(cellOf(tasterId, letter), flight), state: places.stateOf(flight) };
+    },
+    typePlace: (tasterId, letter, text) => places.type(cellOf(tasterId, letter), text),
+    leavePlace: (tasterId, letter) => { places.leave(flightAt(tasterId, letter)); kept.flush(); },
     misfit: misfits.length ? kept.entryOf(misfits[misfits.length - 1]).scale : null,
-    waiting: [...open].some((cell) => kept.stateOf(cell) === 'waiting'),
+    unplaced: (tasting?.tasters || []).filter((taster) => unplaced.has(String(taster.id))).map((taster) => taster.name),
+    waiting: [...open].some((cell) => kept.stateOf(cell) === 'waiting') || flights.some((flight) => places.stateOf(flight) === 'waiting'),
     flush,
-    discard: kept.discard,
+    discard,
     // Somebody the host took out went with what they wrote: nothing to name.
-    refused: kept.refused.flatMap(({ letter: cell, why }) => {
+    refused: [...kept.refused, ...places.refused].flatMap(({ letter: cell, why }) => {
       const { tasterId, letter } = partsOf(cell);
       const taster = (tasting?.tasters || []).find((one) => String(one.id) === tasterId);
       return taster ? [{ letter: `${letter} (${taster.name})`, why }] : [];
     }),
-    clearRefused: kept.clearRefused,
+    clearRefused: () => { kept.clearRefused(); places.clearRefused(); },
   };
 }

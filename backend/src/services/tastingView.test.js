@@ -329,20 +329,52 @@ describe('each taster brings a bottle', () => {
     }
   });
 
-  test('semi-blind: the tasters get the whole line-up and are not told who brought which; the host is told that the bottles are there', () => {
-    const t = bringing({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }] });
-    for (const who of [T_ANNA, T_BEN, T_GUEST]) {
+  const WHICH_WINE = [{ field: 'wine', points: 10 }];
+  const beforeTheStart = (t) => ({ ...t, status: 'planned', wines: t.wines.map((w) => ({ ...w, letter: null, bag: null })) });
+
+  test('semi-blind: everyone, the host too, gets the same line-up once the letters are dealt, and nobody a word about who brought which', () => {
+    const t = bringing({ mode: 'semi_blind', guessFields: WHICH_WINE });
+    const listOf = (view) => (view.lineup || view.flight).map((row) => [row.id, row.wine.name]);
+    for (const who of [T_HOST, T_ANNA, T_BEN, T_GUEST]) {
       const view = viewFor(t, who);
-      expect(view.flight.map((row) => [row.id, row.wine.name])).toEqual(NAMES.map((name, i) => [PICKS[i], name]));
-      expect(JSON.stringify(view)).not.toMatch(/broughtBy/);
+      expect([who, listOf(view)]).toEqual([who, NAMES.map((name, i) => [PICKS[i], name])]);
       // Nothing beside a letter but the taster's own.
-      expect(view.glasses.filter((g) => g.wine).map((g) => g.letter)).toEqual({ [T_ANNA]: ['A'], [T_BEN]: [], [T_GUEST]: ['B'] }[who]);
+      expect(view.glasses.filter((g) => g.wine).map((g) => g.letter)).toEqual({ [T_HOST]: ['C'], [T_ANNA]: ['A'], [T_BEN]: [], [T_GUEST]: ['B'] }[who]);
+      if (who !== T_HOST) expect(JSON.stringify(view)).not.toMatch(/broughtBy/);
     }
-    const host = viewFor(t, T_HOST);
-    expect(told(host, ANNAS)).toEqual([]);
-    expect(told(host, CARLAS)).toEqual([]);
-    // Their own row still carries the key they guess it by.
-    expect(host.flight.map((row) => row.pick)).toEqual([PICKS[HOSTS], undefined, undefined]);
+    // The host's flight still says whose the others' bottles are and no more, and the list nothing of whose: no row holds both.
+    const { flight, lineup } = viewFor(t, T_HOST);
+    expect(flight.slice(1)).toEqual([{ revealed: false, letter: null, wine: null, broughtBy: 'Anna' }, { revealed: false, letter: null, wine: null, broughtBy: 'Carla' }]);
+    for (const row of lineup) expect(Object.keys(row).sort()).toEqual(['id', 'wine']);
+    expect(lineup.filter((row) => row.wine.mine).map((row) => row.wine.name)).toEqual([NAMES[HOSTS]]);
+    // Nor does a wine's own id stand in it, which tells when the wine was put in.
+    expect(JSON.stringify(lineup)).not.toMatch(new RegExp(WINE_IDS.join('|')));
+  });
+
+  test('semi-blind, before the start: the host reads whose bottles are there and no list, since a name would appear as somebody\'s bottle does', () => {
+    const host = viewFor(beforeTheStart(bringing({ mode: 'semi_blind', guessFields: WHICH_WINE })), T_HOST);
+    expect(host.lineup).toBeNull();
+    for (const i of [ANNAS, CARLAS]) expect(told(host, i)).toEqual([]);
+    expect(host.flight.map((row) => row.broughtBy)).toEqual([undefined, 'Anna', 'Carla']);
+  });
+
+  test('the line-up stands in one order, whatever order the wines were added in, also where two of them read the same', () => {
+    const t = bringing({ mode: 'semi_blind', guessFields: WHICH_WINE });
+    // Anna and Carla each brought the same wine, not knowing it.
+    t.wines[CARLAS] = { ...t.wines[CARLAS], wineDefinition: t.wines[ANNAS].wineDefinition, label: t.wines[ANNAS].label };
+    const orders = [[0, 1, 2], [2, 1, 0], [1, 2, 0], [2, 0, 1]].map((order) => {
+      const view = viewFor({ ...t, wines: order.map((i) => t.wines[i]) }, T_HOST);
+      return view.lineup.map((row) => row.id);
+    });
+    expect(orders).toEqual(Array(4).fill([PICKS[HOSTS], PICKS[ANNAS], PICKS[CARLAS]]));
+  });
+
+  test('only the host of a semi-blind tasting nobody holds the key of needs the list beside their flight: any other has it there, or must not have it', () => {
+    for (const mode of ['open', ...MODES_WITH_LETTERS]) {
+      expect([mode, viewFor(bringing({ mode, keyHolder: mode === 'open' ? 'host' : 'bringers' }), T_HOST).lineup]).toEqual([mode, null]);
+    }
+    expect(viewFor(tasting({ mode: 'semi_blind' }), T_HOST).lineup).toBeNull();
+    for (const who of [T_ANNA, T_GUEST]) expect(viewFor(bringing({ mode: 'semi_blind' }), who).lineup).toBeNull();
   });
 
   test('the host\'s flight says whose bottle a row is, and of a bottle that is not theirs nothing else', () => {
@@ -373,7 +405,7 @@ describe('each taster brings a bottle', () => {
     expect(glasses.map((g) => [g.letter, g.flight])).toEqual([['A', 1], ['B', 2], ['C', 1], ['D', 2], ['E', 2], ['F', 2]]);
   });
 
-  test('"which wine" is asked of everyone who is shown the line-up: the host is not, and their total leaves its points out', () => {
+  test('"which wine" is asked of everyone and counts in one total, the host\'s too', () => {
     const guess = (taster, i, wine) => ({
       taster, wine: WINE_IDS[i], score: 80, scale: '100', normalized: null, note: '', updatedAt: new Date(),
       guess: { wine: wine === null ? null : WINE_IDS[wine], grapes: [], country: { id: null, name: `Country ${i}` }, region: null, appellation: '', vintage: '', producer: '', price: null },
@@ -383,24 +415,18 @@ describe('each taster brings a bottle', () => {
       t.wines[ANNAS].revealedAt = new Date();
       return t;
     };
+    // The host left "which wine" open: a guess not made, out of the same total.
     const both = viewFor(semi(['wine', 'country']), T_ANNA);
-    expect(both.leaderboard).toEqual([{ taster: T_BEN, points: 20, of: 20 }, { taster: T_HOST, points: 10, of: 10 }]);
+    expect(both.leaderboard).toEqual([{ taster: T_BEN, points: 20, of: 20 }, { taster: T_HOST, points: 10, of: 20 }]);
     const pointsOf = (view, taster) => view.glasses[0].scores.find((s) => s.taster === taster).points;
-    expect(pointsOf(both, T_HOST)).toMatchObject({ points: 10, of: 10 });
-    // Nothing else is guessed: the host scores, and does not stand among the guessers.
-    const only = viewFor(semi(['wine']), T_ANNA);
-    expect(only.leaderboard).toEqual([{ taster: T_BEN, points: 10, of: 10 }]);
-    expect(pointsOf(only, T_HOST)).toBeUndefined();
-    expect(only.glasses[0].scores.find((s) => s.taster === T_HOST).score).toBe(80);
-
-    // A host who fills the flight guesses like everyone, and so did one the tasting became later.
-    const ordinary = semi(['wine']);
-    Object.assign(ordinary, { bring: false, keyHolder: 'host' });
-    expect(viewFor(ordinary, T_ANNA).leaderboard.map((row) => row.of)).toEqual([10, 10]);
-    const heir = semi(['wine']);
-    heir.tasters[0].role = 'taster';
-    heir.tasters[2].role = 'host';
-    expect(viewFor(heir, T_ANNA).leaderboard).toContainEqual({ taster: T_BEN, points: 10, of: 10 });
+    expect(pointsOf(both, T_HOST)).toMatchObject({ points: 10, of: 20 });
+    const only = semi(['wine']);
+    expect(viewFor(only, T_ANNA).leaderboard).toEqual([{ taster: T_BEN, points: 10, of: 10 }, { taster: T_HOST, points: 0, of: 10 }]);
+    // They pick from the line-up, by its key, and are right like anyone.
+    only.entries[0].guess.wine = WINE_IDS[ANNAS];
+    const host = viewFor(only, T_HOST);
+    expect(host.glasses[0].my.guess.wine).toBe(host.lineup.find((row) => row.wine.name === NAMES[ANNAS]).id);
+    expect(host.leaderboard.map((row) => row.points)).toEqual([10, 10]);
   });
 
   test('the one who brought a wine is told what it is and which letter to write on it, and nobody else\'s', () => {

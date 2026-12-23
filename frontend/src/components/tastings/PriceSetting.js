@@ -25,10 +25,11 @@ CurrencyField.propTypes = { tasting: PropTypes.object.isRequired, save: PropType
 
 /**
  * Whether the results tell the tasters what the wines cost, for the host to
- * say until the tasting is closed: before the evening, or when the results
- * are in and the question comes up. The flight is where it is asked, beside
- * the prices it is about. Where the price is guessed the reveal tells it and
- * there is nothing to choose.
+ * say until the tasting is closed: in the setup, after what is guessed
+ * (TastingSetup), and once it has started under the flight, beside the prices
+ * it is about, for when the results are in and the question comes up
+ * (HostPanel). Where the price is guessed the reveal tells it and there is
+ * nothing to choose.
  *
  * Prices need a currency to be compared in: the host's own, which the server
  * gives a tasting that has none (services/tastingOps), until they choose

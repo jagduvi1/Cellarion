@@ -13,7 +13,7 @@
  *
  * Everyone writes their own entry and nobody else's, with one exception: the
  * host types in what a taster on paper wrote on their sheet, through the same
- * saveEntry and under the same rules.
+ * saveEntry (and services/tastingRanking.saveRanking) and under the same rules.
  *
  * Nothing in anyone's cellar changes here without that member's own yes.
  */
@@ -30,7 +30,6 @@ const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS, isRanked } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
-const { guessFieldsFor } = require('./tastingBringers');
 const {
   REFUSE, invalid, asMember, loadFor, rowById, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine, pickKeyOf,
 } = require('./tastingShared');
@@ -48,17 +47,36 @@ function scoringRefusal(tasting, wine) {
 }
 
 /**
- * Whose entry a request writes: the asker's own, or, where the host names a
- * taster on paper, that taster's. A taster with a screen of their own is
- * never written for. → { me: the taster row } | { error }
+ * Whose entries a request writes: the asker's own, or, where the host names a
+ * taster on paper (`forTaster`, their id), that taster's. A taster with a
+ * screen of their own is never written for. saveEntry asks it, and
+ * services/tastingRanking.saveRanking.
+ * → { me, seated, auditReq, whose } | { error }
+ *   me        the taster row the entries are of
+ *   seated    what the write itself has to ask: that this taster is still in
+ *             it, and for one on paper that the asker still hosts it
+ *   auditReq, whose   the activity log's: a guest's own actions are logged
+ *             without the address they came from, and what the host types in
+ *             for a taster on paper is the host's action, by that taster's row
  */
-function writtenFor(tasting, asker, forTaster) {
-  if (forTaster === undefined) return { me: asker };
-  if (asker.role !== 'host') return REFUSE.hostOnly();
-  const taster = rowById(tasting.tasters, forTaster);
-  if (!taster) return REFUSE.changed();
-  if (!taster.paper) return invalid('Only a taster on paper has their scores typed in by the host.');
-  return { me: taster };
+function writtenFor({ tasting, me: asker }, who, req, forTaster) {
+  const onPaper = forTaster !== undefined;
+  let me = asker;
+  if (onPaper) {
+    if (asker.role !== 'host') return REFUSE.hostOnly();
+    me = rowById(tasting.tasters, forTaster);
+    if (!me) return REFUSE.changed();
+    if (!me.paper) return invalid('Only what a taster on paper wrote is typed in by the host.');
+  }
+  return {
+    me,
+    seated: {
+      tasters: { $elemMatch: { _id: me._id, state: 'joined', ...(onPaper ? { user: null, paper: true } : {}) } },
+      ...(onPaper ? { host: who.userId } : {}),
+    },
+    auditReq: auditRequestOf(req, asker),
+    whose: { taster: String(me._id), guest: !me.user, ...(onPaper ? { paper: true, by: 'host' } : {}) },
+  };
 }
 
 /**
@@ -80,11 +98,10 @@ function writtenFor(tasting, asker, forTaster) {
 async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster } = {}) {
   const loaded = await loadFor(who, id);
   if (loaded.error) return loaded;
-  const { tasting, me: asker } = loaded;
-  const written = writtenFor(tasting, asker, forTaster);
+  const { tasting } = loaded;
+  const written = writtenFor(loaded, who, req, forTaster);
   if (written.error) return written;
-  const { me } = written;
-  const onPaper = forTaster !== undefined;
+  const { me, seated, auditReq, whose } = written;
   if (me.state !== 'joined') return REFUSE.notJoined();
   const wine = wineByLetter(tasting, letter);
   if (!wine && tasting.status !== 'planned') return REFUSE.noSuchGlass(letter);
@@ -107,16 +124,6 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   // A scale with nothing else is something to save only where it is the taster's to choose.
   const nothingElse = fields.score === undefined && fields.note === undefined && fields.guess === undefined;
   if (nothingElse && !(ownScale && fields.scale !== undefined)) return invalid('Send a score, a note or a guess');
-  // A guest's own actions are logged without the address they came from; what
-  // the host types in for a taster on paper is the host's action.
-  const auditReq = auditRequestOf(req, asker);
-  const whose = { taster: String(me._id), guest: !me.user, ...(onPaper ? { paper: true, by: 'host' } : {}) };
-  // This taster is still in it, and for one on paper the asker still hosts
-  // it: checked by the writes themselves.
-  const seated = {
-    tasters: { $elemMatch: { _id: me._id, state: 'joined', ...(onPaper ? { user: null, paper: true } : {}) } },
-    ...(onPaper ? { host: who.userId } : {}),
-  };
 
   const before = entryOf(tasting, me, wine);
   const next = {
@@ -124,12 +131,8 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     note: before?.note ?? '', guess: before?.guess ?? null,
   };
   if (fields.guess !== undefined) {
-    const asked = guessFieldsFor(tasting, me).map((f) => f.field);
-    if (!asked.length) {
-      return invalid(tasting.guessFields?.length
-        ? 'Which wine is in a glass is for the others to guess: the host is not shown the line-up.'
-        : 'This tasting has no guessing.');
-    }
+    const asked = (tasting.guessFields || []).map((f) => f.field);
+    if (!asked.length) return invalid('This tasting has no guessing.');
     const parsed = parseGuess(fields.guess, await vocabulary(), tasting.wines);
     if (parsed.error) return invalid(parsed.error);
     next.guess = parsed.guess && onlyAsked(parsed.guess, asked);
@@ -184,7 +187,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   // change for them. The taster's own screens read the scale they score on
   // from the tasting, so a new one moves the version too; and an entry typed
   // in for a taster on paper is on every screen of the host's.
-  const bump = isDone(before) !== isDone({ ...next, rank }) || rememberScale || onPaper;
+  const bump = isDone(before) !== isDone({ ...next, rank }) || rememberScale || Boolean(whose.paper);
   const extra = {
     ...(bump ? { $inc: { version: 1 } } : {}),
   };
@@ -426,4 +429,4 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   return { drunk: marked, bottleId: wine.bottle };
 }
 
-module.exports = { saveEntry, saveNotes, answerDrunk, scoringRefusal };
+module.exports = { saveEntry, saveNotes, answerDrunk, scoringRefusal, writtenFor };

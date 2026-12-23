@@ -538,7 +538,7 @@ async function putInFlight(tasting, me, rows, clauses = []) {
   if (tasting.status === 'running') {
     const dealt = lettersDealtIn(tasting);
     const letters = dealLetters(wines, tasting.mode, dealt);
-    wines.forEach((w, i) => Object.assign(w, { letter: letters.get(String(w._id)), bag: dealt + i + 1 }));
+    wines.forEach((w, i) => Object.assign(w, { letter: letters.get(String(w._id)), bag: dealt + i + 1, late: true }));
     // The counter as it was read: another add that got there first has raised
     // it, and this one is told to look again.
     filter.lettersDealt = tasting.lettersDealt ?? null;

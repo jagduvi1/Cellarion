@@ -6,7 +6,8 @@
  * Which wines those are is read from that member's own view of the tasting
  * (services/tastingView.buildView) and from nowhere else. What the view keeps
  * from them the search does not know either, so searching tells a blind taster
- * nothing about the flight, nor a host what the others brought.
+ * nothing about the flight, nor a host what they have not been told of the
+ * others' bottles.
  *
  * Pure: services/tastingView.listTastings reads the rows and builds the views.
  */
@@ -50,7 +51,7 @@ function textMatcher(query) {
 }
 
 /** Every wine this view of a tasting names to its reader, wherever it does. → [{ name, producer, … }] */
-const winesNamedIn = (view) => [...(view.flight || []), ...(view.glasses || []), ...(view.myWines || [])]
+const winesNamedIn = (view) => [...(view.flight || []), ...(view.lineup || []), ...(view.glasses || []), ...(view.myWines || [])]
   .map((row) => row.wine).filter(Boolean);
 
 module.exports = { textMatcher, winesNamedIn };

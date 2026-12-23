@@ -571,18 +571,43 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect((await api('PATCH', `/${id}/my-wines/${mine}`, ANNA, { answer: { vintage: '2015' } })).status).toBe(200);
     });
 
-    test('"which wine" is not asked of the host, who is not shown the line-up: their guess of one is not kept, and their total leaves it out', async () => {
-      const { id } = await bottlesIn({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }, { field: 'country', points: 5 }] });
-      await api('POST', `/${id}/start`, HOST);
-      const doc = await stored(id);
-      const annas = doc.wines[1];
-      const guess = { wine: annas.pick, country: { name: 'Italy' } };
-      expect((await api('PUT', `/${id}/entries/${annas.letter}`, HOST, { guess })).body.entry.guess).toMatchObject({ wine: null, country: { name: 'Italy' } });
-      expect((await api('PUT', `/${id}/entries/${annas.letter}`, BEN, { guess })).body.entry.guess.wine).toBe(annas.pick);
+    test('the host of a semi-blind one plays too: the line-up comes with the start, and "which wine" is asked of them like of everyone, out of the same total', async () => {
+      const { id, bottle } = await bottlesIn({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }, { field: 'country', points: 5 }] });
+      const listOf = (view) => (view.lineup || view.flight).map((row) => row.wine.name);
+      const planned = await viewOf(id, HOST);
+      expect(planned.lineup).toBeNull();
+      expect(JSON.stringify(planned)).not.toMatch(/Barolo|Reserva/);
+      // Not in the answer to a change either, while bottles are still coming in.
+      expect(JSON.stringify((await api('PATCH', `/${id}`, HOST, { place: 'At home' })).body)).not.toMatch(/Barolo|Reserva/);
+
+      const started = (await api('POST', `/${id}/start`, HOST)).body.tasting;
+      expect(listOf(started)).toEqual(['Barolo Cannubi', 'Chablis Les Clos', 'Gran Reserva']);
+      expect(started.lineup.map((row) => row.id)).toEqual((await viewOf(id, BEN)).flight.map((row) => row.id));
+      // The list says nothing of whose, and the flight nothing of which.
+      expect(JSON.stringify(started.lineup)).not.toMatch(/Anna|Carla/);
+      expect(started.flight.slice(1)).toEqual([hiddenRow('Anna'), hiddenRow('Carla')]);
+      expect(JSON.stringify(started)).not.toContain(String(bottle));
+
+      const annas = (await stored(id)).wines[1];
+      const guess = { wine: started.lineup[0].id, country: { name: 'Italy' } };
+      for (const as of [HOST, BEN]) expect((await api('PUT', `/${id}/entries/${annas.letter}`, as, { guess })).body.entry.guess.wine).toBe(annas.pick);
+      await api('PUT', `/${id}/entries/${annas.letter}`, ANNA, { guess: { country: { name: 'Italy' } } });
       await api('POST', `/${id}/reveal`, HOST, { letters: [annas.letter] });
       const { leaderboard, tasters } = await viewOf(id, BEN);
       const nameOf = (taster) => tasters.find((t) => t.id === taster).name;
-      expect(leaderboard.map((row) => [nameOf(row.taster), row.points, row.of])).toEqual([['Ben', 15, 15], ['Hanna Host', 5, 5]]);
+      expect(leaderboard.map((row) => [nameOf(row.taster), row.points, row.of]).sort()).toEqual([['Anna', 5, 15], ['Ben', 15, 15], ['Hanna Host', 15, 15]]);
+    });
+
+    test('a tasting handed to another member after the start shows the new host the line-up they had, and no bottle\'s bringer beside a wine', async () => {
+      const { eraseMemberFromTastings } = require('./tastingErasure');
+      const { id } = await bottlesIn({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }] });
+      await api('POST', `/${id}/start`, HOST);
+      const before = await viewOf(id, ANNA);
+      await eraseMemberFromTastings(HOST);
+      const after = await viewOf(id, ANNA);
+      expect(after).toMatchObject({ me: { role: 'host' }, keyHolder: 'bringers' });
+      expect(after.lineup).toEqual(before.flight);
+      expect(after.flight.map((row) => [row.broughtBy, row.wine && row.wine.name])).toEqual([[undefined, 'Barolo Cannubi'], [null, null], ['Carla', null]]);
     });
 
     test('a reveal that lands before the answer does is said as that', async () => {

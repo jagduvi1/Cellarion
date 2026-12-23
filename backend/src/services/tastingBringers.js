@@ -3,12 +3,12 @@
  * (models/Tasting `bring`). There a wine belongs to the taster row that
  * brought it (`broughtBy`), a member's or a guest's: that person knows what it
  * is and, once the letters are dealt, its letter. Unless the wines are open
- * nobody else does before the reveal, the host included.
+ * nobody else is told that before the reveal, the host included; what everyone
+ * reads in a semi-blind tasting is the list of the wines, with no name by any.
  *
  * Pure: read by the view (services/tastingView), by the services that change
- * a flight (tastingOps, tastingBringOps) or keep a guess (tastingEntryOps), and
- * by the ones that take a person out of a tasting (tastingPeopleOps,
- * tastingErasure, tastingRetentionJob).
+ * a flight (tastingOps, tastingBringOps), and by the ones that take a person
+ * out of a tasting (tastingPeopleOps, tastingErasure, tastingRetentionJob).
  */
 const { LIMITS } = require('../config/tastings');
 
@@ -71,19 +71,6 @@ const roomForTheirs = (me, n) => {
 };
 
 /**
- * What this taster is asked to guess: the tasting's guess fields, but for the
- * host of a semi-blind tasting each taster brings a bottle to. The others pick
- * from a line-up the host is not shown, so "which wine" is not asked of them.
- * A host who took the tasting over guessed as a taster before: that counts.
- */
-function guessFieldsFor(tasting, taster) {
-  const fields = tasting.guessFields || [];
-  if (tasting.keyHolder !== 'bringers' || taster.role !== 'host') return fields;
-  const pickedOne = (tasting.entries || []).some((e) => String(e.taster) === String(taster._id) && e.guess && e.guess.wine);
-  return pickedOne ? fields : fields.filter(({ field }) => field !== 'wine');
-}
-
-/**
  * The update that takes people out of a tasting: their rows, what they
  * entered, and their hold on the wines they brought. In a started tasting a
  * wine stays, since it was poured, and is nobody's from then on; in one still
@@ -112,4 +99,4 @@ function withoutTasters(them) {
   }];
 }
 
-module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, guessFieldsFor, withoutTasters };
+module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, withoutTasters };

@@ -47,6 +47,7 @@ const REFUSE = {
   winesFull: () => refuse(400, errorBody('tasting_wines_full', { max: LIMITS.wines })),
   myWinesFull: () => refuse(400, errorBody('tasting_my_wines_full', { max: LIMITS.winesPerTaster })),
   bottlesBrought: () => refuse(409, errorBody('tasting_bottles_brought')),
+  flightRevealed: () => refuse(409, errorBody('tasting_flight_revealed')),
   tooManyOpen: () => refuse(400, errorBody('tasting_too_many_open', { max: LIMITS.openPerHost })),
   tooMany: () => refuse(400, errorBody('tasting_too_many_hosted', { max: LIMITS.perHost })),
   joinClosed: () => refuse(404, errorBody('tasting_join_closed')),

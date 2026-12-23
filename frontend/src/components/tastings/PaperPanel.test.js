@@ -526,13 +526,19 @@ describe('the rest of a sheet', () => {
     expect(saved()[0]).toEqual(['/api/tastings/tasting1/entries/C?for=t-olga', { guess: expect.objectContaining({ grapes: [{ id: null, name: 'Nebbiolo' }], vintage: '2016', producer: 'Brovia' }), note: 'tar' }]);
   });
 
-  test('which wine is in a glass is not asked of a host who is not shown the line-up to pick it from', async () => {
+  test('which wine somebody took a glass for is picked from the line-up, also where each taster brings a bottle and the host\'s flight names none', async () => {
     const semiBlind = { ...guessing(), mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }, { field: 'vintage', points: 10 }] };
-    await openPage({ ...semiBlind, bring: true, keyHolder: 'bringers' });
+    await openPage({
+      ...semiBlind, bring: true, keyHolder: 'bringers', flight: [{ revealed: false, letter: null, wine: null, broughtBy: 'Ben' }],
+      lineup: [{ id: 'pick-a', wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' } }],
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Olga' }));
     const sheet = within(screen.getByRole('dialog', { name: 'Olga' }));
-    expect(sheet.getAllByLabelText('Vintage')).toHaveLength(2);
-    expect(sheet.queryByLabelText('Which wine')).toBeNull();
+    const [, c] = sheet.getAllByLabelText('Which wine');
+    expect([...c.options].map((option) => option.textContent)).toEqual(['–', 'Brovia — Barolo Cannubi 2016']);
+    fireEvent.change(c, { target: { value: 'pick-a' } });
+    await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Done' })); });
+    await waitFor(() => expect(saved()).toEqual([['/api/tastings/tasting1/entries/C?for=t-olga', { guess: expect.objectContaining({ wine: 'pick-a' }) }]]));
   });
 
   test('where nothing is guessed it has the notes alone', async () => {

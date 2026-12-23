@@ -7,7 +7,6 @@ import ConfirmModal from '../ConfirmModal';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
 import AddWine from './AddWine';
-import PriceSetting from './PriceSetting';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
 import { formatPrice } from '../../utils/appLocale';
@@ -46,8 +45,9 @@ const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '')
  * A price nobody guesses is among the `asked` where the results show the
  * prices. No wine has to have one, so it is never named as missing; where it
  * is all there is to set, the closed form says the price that will be shown.
+ * `priceHint` is a line under the price, for whoever has to know who reads it.
  */
-export function WineAnswer({ tasting, row, asked, act, store, vocabulary }) {
+export function WineAnswer({ tasting, row, asked, act, store, vocabulary, priceHint = '' }) {
   const { t } = useTranslation();
   // The answer as it is being edited here, or null when nothing is.
   const [draft, setDraft] = useState(null);
@@ -125,14 +125,14 @@ export function WineAnswer({ tasting, row, asked, act, store, vocabulary }) {
         )}
       </summary>
       <div ref={box} onBlur={(e) => { sendNow.current(e.currentTarget.contains(e.relatedTarget)); }}>
-        <WineFacts fields={asked} value={shown} onChange={edit} vocabulary={vocabulary} currency={tasting.currency} priceNote={priceNote} maxGrapes={12} />
+        <WineFacts fields={asked} value={shown} onChange={edit} vocabulary={vocabulary} currency={tasting.currency} priceNote={[priceNote, priceHint].filter(Boolean).join(' ')} maxGrapes={12} />
       </div>
     </details>
   );
 }
 WineAnswer.propTypes = {
   tasting: PropTypes.object.isRequired, row: PropTypes.object.isRequired, asked: PropTypes.array.isRequired,
-  act: PropTypes.func.isRequired, store: PropTypes.func.isRequired, vocabulary: PropTypes.object,
+  act: PropTypes.func.isRequired, store: PropTypes.func.isRequired, vocabulary: PropTypes.object, priceHint: PropTypes.string,
 };
 
 /**
@@ -205,7 +205,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
       <ol className="tasting-flight-rows">
         {rows.map((row, i) => (
           <li key={row.id || `hidden-${i}`} className="tasting-flight-row">
-            <span className="tasting-flight-bag">{markOf(row)}</span>
+            <span className="count count--neutral">{markOf(row)}</span>
             <span className="tasting-flight-wine">
               {nameOf(row)}
               {row.wine && row.broughtBy && <span className="tasting-flight-by">{t('tastings.results.broughtBy', { name: row.broughtBy, defaultValue: 'Brought by {{name}}' })}</span>}
@@ -256,7 +256,6 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
           onCancel={() => setRemoving(null)}
         />
       )}
-      <PriceSetting tasting={tasting} act={act} />
     </div>
   );
 }

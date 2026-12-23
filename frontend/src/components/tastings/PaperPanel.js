@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { addPaperTasters } from '../../api/tastings';
 import { paperEntryIn } from '../../hooks/usePaperEntries';
 import { SCALE_META } from '../../utils/ratingUtils';
-import { LIMITS } from '../../config/tastings';
+import { LIMITS, isRanked } from '../../config/tastings';
 
 /**
  * One score off a sheet, saved when the host leaves the field. What was typed
@@ -44,10 +44,37 @@ PaperScore.propTypes = {
 };
 
 /**
+ * The same where the wines are ranked: the place this taster gave the wine in
+ * its flight. A flight is saved whole, so until it holds every place once its
+ * fields are marked as not complete, not as wrong, and what is still missing
+ * is said below the grid (`noteId`).
+ */
+function PaperPlace({ taster, letter, entries, label, noteId }) {
+  const { text, state } = entries.placeField(taster.id, letter);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      className={`input tasting-paper-score${state ? ` tasting-paper-score--${state}` : ''}`}
+      value={text}
+      onChange={(e) => entries.typePlace(taster.id, letter, e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={() => entries.leavePlace(taster.id, letter)}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+      autoComplete="off"
+      aria-label={label}
+      aria-describedby={state === 'open' ? noteId : undefined}
+    />
+  );
+}
+PaperPlace.propTypes = { ...PaperScore.propTypes, noteId: PropTypes.string.isRequired };
+
+/**
  * People without a phone, for the host of a running tasting: add them by
- * name, then type in the scores off their sheets, a row for each and a column
- * for each glass, until the wine is revealed. A name opens the rest of that
- * sheet, the guesses and the notes (PaperSheet).
+ * name, then type in the scores off their sheets, or the places where the
+ * wines are ranked, a row for each and a column for each glass, until the wine
+ * is revealed. A name opens the rest of that sheet, the guesses and the notes
+ * (PaperSheet).
  *
  * `entries` is theirs, from hooks/usePaperEntries.
  */
@@ -60,7 +87,10 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
   const [reading, setReading] = useState(null);
   const onPaper = tasting.tasters.filter((taster) => taster.paper);
   const sheetOf = onPaper.find((taster) => taster.id === reading);
-  const glasses = tasting.glasses || [];
+  const ranking = isRanked(tasting);
+  // A place is one in its flight, so the flights stand side by side, a late bottle beside its own.
+  const glasses = ranking ? [...(tasting.glasses || [])].sort((a, b) => a.flight - b.flight) : tasting.glasses || [];
+  const flights = [...new Set(glasses.map((g) => g.flight))];
 
   const add = async (e) => {
     e.preventDefault();
@@ -73,6 +103,12 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
   };
 
   const cell = (taster, glass) => {
+    const label = t('tastings.paper.cell', { name: taster.name, letter: glass.letter, defaultValue: '{{name}}, wine {{letter}}' });
+    if (ranking) {
+      return glass.revealed
+        ? paperEntryIn(glass, taster.id)?.rank ?? '–'
+        : <PaperPlace taster={taster} letter={glass.letter} entries={entries} label={label} noteId="tasting-paper-open" />;
+    }
     // A revealed glass is the server's to tell; a hidden one is what is typed in here.
     const { score, scale } = glass.revealed ? paperEntryIn(glass, taster.id) || { score: null, scale: tasting.scale } : entries.entryOf(taster.id, glass.letter);
     // A score entered on another scale (an assistant can, where each taster chooses) is shown and corrected on its own.
@@ -80,12 +116,7 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
     if (glass.revealed) return <>{scoreText(score, scale) || '–'}{unit}</>;
     return (
       <>
-        <PaperScore
-          taster={taster}
-          letter={glass.letter}
-          entries={entries}
-          label={t('tastings.paper.cell', { name: taster.name, letter: glass.letter, defaultValue: '{{name}}, wine {{letter}}' })}
-        />
+        <PaperScore taster={taster} letter={glass.letter} entries={entries} label={label} />
         {unit}
       </>
     );
@@ -94,12 +125,20 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
   return (
     <div className="tasting-card">
       <h2>{t('tastings.paper.title', 'People without a phone')}</h2>
-      <p className="help-text">{t('tastings.paper.help', 'Add them by name, print a scoring sheet for each, and type in their scores before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and scores are deleted 30 days after the tasting closes.')}</p>
+      <p className="help-text">{t('tastings.paper.help', 'Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.')}</p>
 
       {onPaper.length > 0 && glasses.length > 0 && (
         <div className="tasting-paper-scroll">
           <table className="tasting-paper">
             <thead>
+              {ranking && flights.length > 1 && (
+                <tr>
+                  <td />
+                  {flights.map((flight) => (
+                    <th key={flight} scope="colgroup" colSpan={glasses.filter((g) => g.flight === flight).length}>{t('tastings.flight.flightN', { n: flight, defaultValue: 'Flight {{n}}' })}</th>
+                  ))}
+                </tr>
+              )}
               <tr>
                 <td />
                 {glasses.map((g) => <th key={g.letter} scope="col">{g.letter}</th>)}
@@ -117,6 +156,11 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
             </tbody>
           </table>
         </div>
+      )}
+      {onPaper.length > 0 && ranking && entries.unplaced.length > 0 && (
+        <p className="tasting-save-state tasting-save-state--held" role="status" id="tasting-paper-open">
+          {t('tastings.paper.open', { names: entries.unplaced.join(', '), defaultValue: 'Not complete yet: {{names}}. A flight is saved once each wine in it has its own place, 1 for the best.' })}
+        </p>
       )}
       {onPaper.length > 0 && entries.misfit && (
         <p className="alert alert-warning" role="alert">

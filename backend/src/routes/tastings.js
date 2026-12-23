@@ -159,8 +159,9 @@ router.put('/:id/entries/:letter', handle((req) => saveEntry(
   ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },
 )));
 
-// PUT /api/tastings/:id/ranking { flight, order: [letters, best first] } → { ranking, version }
-router.put('/:id/ranking', handle((req) => saveRanking(ctx(req), who(req), req.params.id, req.body || {})));
+// PUT /api/tastings/:id/ranking[?for=<tasterId>] { flight, order: [letters, best first] } → { ranking, version }
+// The member's own order; ?for= as above.
+router.put('/:id/ranking', handle((req) => saveRanking(ctx(req), who(req), req.params.id, req.body || {}, { forTaster: req.query.for })));
 
 // POST /api/tastings/:id/notes { save } — the answer to "Save your notes to your cellar?"
 router.post('/:id/notes', handle((req) => saveNotes(ctx(req), req.params.id, req.body?.save)));

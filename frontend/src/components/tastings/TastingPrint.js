@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { Fragment, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { formatDateTime } from '../../utils/appLocale';
-import { guessFieldText, letterAt, shownAtRevealText, wineLine } from '../../config/tastings';
+import { averageRankText, guessFieldText, isRanked, letterAt, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // As many wines side by side as a sheet of paper has room for.
 const WINES_ACROSS = 12;
@@ -18,16 +18,35 @@ const GUESSES_UPRIGHT = 4;
  * where the tasting is open. Whoever holds the key of a blind tasting has the
  * names on screen; a sheet that lies on the table has only the letters.
  *
- * Before the start no letter is dealt yet. The start deals them from A on, in
- * an open tasting to the wines as they are poured, flight by flight; so that
- * is what the sheet says.
+ * Before the start no letter is dealt yet. The start deals them from A on,
+ * flight by flight, and in an open tasting to the wines as they are poured; so
+ * that is what the sheet says. How many wines are in each flight only the host
+ * knows then, and in an open tasting everyone: elsewhere `flight` is null.
  */
 function sheetRows(tasting) {
   const open = tasting.mode === 'open';
-  if (tasting.glasses) return tasting.glasses.map((g) => ({ letter: g.letter, wine: open ? g.wine : null }));
-  const poured = open ? [...(tasting.flight || [])].sort((a, b) => a.flight - b.flight) : [];
-  return Array.from({ length: tasting.counts.wines }, (_, i) => ({ letter: letterAt(i), wine: poured[i] ? poured[i].wine : null }));
+  if (tasting.glasses) return tasting.glasses.map((g) => ({ letter: g.letter, flight: g.flight, wine: open ? g.wine : null }));
+  const poured = (tasting.flight || []).filter((row) => row.flight).sort((a, b) => a.flight - b.flight);
+  return Array.from({ length: tasting.counts.wines }, (_, i) => ({
+    letter: letterAt(i), flight: poured[i] ? poured[i].flight : null, wine: open && poured[i] ? poured[i].wine : null,
+  }));
 }
+
+/**
+ * Rows, or glasses, in the tables they are printed in. Where the wines are
+ * ranked that is a table for each flight, since a place is one in its own
+ * flight; otherwise all of them in one. → [{ flight, rows }]
+ */
+const byFlight = (tasting, rows) => (isRanked(tasting)
+  ? [...new Set(rows.map((row) => row.flight))].sort((a, b) => a - b).map((flight) => ({ flight, rows: rows.filter((row) => row.flight === flight) }))
+  : [{ flight: null, rows }]);
+
+/** Whose table this is, where there is more than one. */
+function FlightTitle({ tasting, flight }) {
+  const { t } = useTranslation();
+  return isRanked(tasting) && tasting.counts.flights > 1 ? <h2>{t('tastings.flight.flightN', { n: flight, defaultValue: 'Flight {{n}}' })}</h2> : null;
+}
+FlightTitle.propTypes = { tasting: PropTypes.object.isRequired, flight: PropTypes.number };
 
 /**
  * For somebody without a phone it is the only thing they read, so it says what
@@ -35,51 +54,77 @@ function sheetRows(tasting) {
  * and how it goes away. Above the glasses, so it is on the first page however
  * many there are.
  */
-function Sheet({ tasting, rows }) {
+function Sheet({ tasting, rows: all }) {
   const { t } = useTranslation();
+  const ranking = isRanked(tasting);
   const { min, max } = SCALE_META[tasting.scale];
+  const kind = `tasting-print-sheet${ranking ? ' tasting-print-sheet--ranked' : ''}${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`;
   return (
     <>
       <p className="tasting-print-name">{t('common.name', 'Name')}: <span /></p>
-      <p>{shownAtRevealText(t)} {t('tastings.print.kept', 'The host types in what you write here. Your name, scores and notes are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.')}</p>
-      <table className={`tasting-print-sheet${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`}>
-        <thead>
-          <tr>
-            <td className={`tasting-print-letter${rows.some((row) => row.wine) ? ' tasting-print-letter--named' : ''}`} />
-            <th scope="col" className="tasting-print-score">{t('tastings.tab.score', 'Score')} <span>({min}–{max})</span></th>
-            {tasting.guessFields.map(({ field }) => (
-              <th key={field} scope="col" className="tasting-print-guess">{guessFieldText(t, field)}{field === 'price' && tasting.currency ? ` (${tasting.currency})` : ''}</th>
-            ))}
-            <th scope="col" className="tasting-print-notes">{t('common.notes', 'Notes')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.letter}>
-              <th scope="row"><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>
-              <td />
-              {tasting.guessFields.map(({ field }) => <td key={field} />)}
-              <td />
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p>{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)} {t('tastings.print.kept', 'The host types in what you write here. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host.')}</p>
+      {byFlight(tasting, all).map(({ flight, rows }) => (
+        <Fragment key={flight}>
+          <FlightTitle tasting={tasting} flight={flight} />
+          <table className={kind}>
+            <thead>
+              <tr>
+                <td className={`tasting-print-letter${rows.some((row) => row.wine) ? ' tasting-print-letter--named' : ''}`} />
+                <th scope="col" className="tasting-print-score">
+                  {ranking ? methodText(t, 'rank') : t('tastings.tab.score', 'Score')} <span>({ranking ? [...new Set([1, rows.length])].join('–') : `${min}–${max}`})</span>
+                </th>
+                {tasting.guessFields.map(({ field }) => (
+                  <th key={field} scope="col" className="tasting-print-guess">{guessFieldText(t, field)}{field === 'price' && tasting.currency ? ` (${tasting.currency})` : ''}</th>
+                ))}
+                <th scope="col" className="tasting-print-notes">{t('common.notes', 'Notes')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.letter}>
+                  <th scope="row"><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>
+                  <td />
+                  {tasting.guessFields.map(({ field }) => <td key={field} />)}
+                  <td />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Fragment>
+      ))}
     </>
   );
 }
 Sheet.propTypes = { tasting: PropTypes.object.isRequired, rows: PropTypes.array.isRequired };
 
+/**
+ * Revealed wines, best first, and then what each taster gave them: their
+ * scores, or in a flight that was ranked their ranks, where the lowest average
+ * is the first.
+ */
 function Results({ tasting, revealed }) {
   const { t } = useTranslation();
+  const ranking = isRanked(tasting);
   const wines = [...revealed].sort(byRank);
-  const suffix = SCALE_META[tasting.scale].suffix;
-  // Everyone with a score on a revealed wine, in the order of the tasting's own list.
+  const figureOf = ({ average }) => {
+    if (average === null) return '–';
+    return ranking ? averageRankText(t, average) : `${scoreText(average, tasting.scale)}${SCALE_META[tasting.scale].suffix}`;
+  };
+  // A bottle that joined its flight late may have been ranked by fewer than the others.
+  const rankers = Math.max(...revealed.map((g) => g.result.count));
+  const countOf = ({ count }) => {
+    if (!ranking) return t('tastings.results.scores', { count, defaultValue: '{{count}} scores' });
+    return count < rankers ? t('tastings.results.rankedBy', { n: count, total: rankers, defaultValue: 'Ranked by {{n}} of {{total}}' }) : '';
+  };
+  const judged = (s) => (ranking ? s.rank ?? null : s.score);
+  const judgement = (s) => (ranking ? String(s.rank) : `${scoreText(s.score, s.scale)}${s.scale === tasting.scale ? '' : SCALE_META[s.scale].suffix}`);
+  // Everyone who judged a revealed wine, in the order of the tasting's own list.
   const scoreBy = new Map();
   for (const g of revealed) {
     for (const s of g.scores || []) {
-      if (s.score === null) continue;
+      if (judged(s) === null) continue;
       if (!scoreBy.has(String(s.taster))) scoreBy.set(String(s.taster), new Map());
-      scoreBy.get(String(s.taster)).set(g.letter, `${scoreText(s.score, s.scale)}${s.scale === tasting.scale ? '' : SCALE_META[s.scale].suffix}`);
+      scoreBy.get(String(s.taster)).set(g.letter, judgement(s));
     }
   }
   const known = tasting.tasters.filter((taster) => scoreBy.has(String(taster.id)));
@@ -99,8 +144,8 @@ function Results({ tasting, revealed }) {
             <tr key={g.letter}>
               <td>{g.result.rank ?? '–'}</td>
               <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span></th>
-              <td>{g.result.average !== null ? `${scoreText(g.result.average, tasting.scale)}${suffix}` : '–'}</td>
-              <td>{t('tastings.results.scores', { count: g.result.count, defaultValue: '{{count}} scores' })}</td>
+              <td>{figureOf(g.result)}</td>
+              <td>{countOf(g.result)}</td>
             </tr>
           ))}
         </tbody>
@@ -142,13 +187,16 @@ export default function TastingPrint({ tasting }) {
   const [what, setWhat] = useState(null);
   const rows = sheetRows(tasting);
   const revealed = (tasting.glasses || []).filter((g) => g.revealed);
+  // A sheet to rank on has to say which wines are ranked together. A taster of
+  // a tasting that hides its wines is not told that before the start.
+  const sheets = !isRanked(tasting) || tasting.counts.flights < 2 || rows.every((row) => row.flight);
   const printing = Boolean(what && rows.length);
   useLayoutEffect(() => {
     if (!printing) return undefined;
     document.body.classList.add('tasting-printing');
     return () => document.body.classList.remove('tasting-printing');
   }, [printing]);
-  if (!rows.length) return null;
+  if (!rows.length || !(sheets || revealed.length)) return null;
 
   const print = (which) => {
     // On the page before the browser takes its picture of it.
@@ -158,7 +206,7 @@ export default function TastingPrint({ tasting }) {
   return (
     <>
       <p className="tasting-print-actions">
-        <button type="button" className="btn btn-secondary btn-small" onClick={() => print('sheets')}>{t('tastings.print.sheets', 'Print scoring sheets')}</button>
+        {sheets && <button type="button" className="btn btn-secondary btn-small" onClick={() => print('sheets')}>{t('tastings.print.sheets', 'Print scoring sheets')}</button>}
         {revealed.length > 0 && (
           <button type="button" className="btn btn-secondary btn-small" onClick={() => print('results')}>{t('tastings.print.results', 'Print the results')}</button>
         )}
@@ -167,7 +215,12 @@ export default function TastingPrint({ tasting }) {
         <div className={`tasting-print${what === 'sheets' && tasting.guessFields.length > GUESSES_UPRIGHT ? ' tasting-print--wide' : ''}`}>
           <h1>{tasting.name}</h1>
           {(tasting.date || tasting.place) && <p>{[tasting.date && formatDateTime(tasting.date), tasting.place].filter(Boolean).join(' · ')}</p>}
-          {what === 'sheets' ? <Sheet tasting={tasting} rows={rows} /> : <Results tasting={tasting} revealed={revealed} />}
+          {what === 'sheets' ? <Sheet tasting={tasting} rows={rows} /> : byFlight(tasting, revealed).map(({ flight, rows: glasses }) => (
+            <Fragment key={flight}>
+              <FlightTitle tasting={tasting} flight={flight} />
+              <Results tasting={tasting} revealed={glasses} />
+            </Fragment>
+          ))}
         </div>
       )}
     </>

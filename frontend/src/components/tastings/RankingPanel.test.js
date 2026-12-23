@@ -251,11 +251,13 @@ describe('the results', () => {
     ...over,
   });
   const row = (name) => screen.getByText(name, { selector: '.tasting-ranked-wine' }).closest('li.tasting-ranked');
+  // In the list: the picture of the result, which says the same, comes with code of its own, sooner or later.
+  const averages = (text) => screen.findByText(text, { selector: '.tasting-ranked-average' });
 
   test('the lowest average rank comes first, in words, and closer to first than the group reads as above it', async () => {
     view = revealed();
     renderRoom();
-    expect(await screen.findByText('Average rank 1.8')).toBeTruthy();
+    expect(await averages('Average rank 1.8')).toBeTruthy();
     expect([...document.querySelectorAll('li.tasting-ranked .tasting-ranked-wine')].map((el) => el.textContent)).toEqual(['Bravo', 'Alfa', 'Charlie']);
     expect(row('Bravo').querySelector('.tasting-ranked-mine').textContent).toBe('you 1 · 0.8 above the group');
     expect(row('Alfa').querySelector('.tasting-ranked-mine').textContent).toBe('you 3 · 0.6 below the group');
@@ -267,7 +269,7 @@ describe('the results', () => {
   test('the line runs from first place to last: a dot for each rank, first on the left', async () => {
     view = revealed();
     renderRoom();
-    await screen.findByText('Average rank 1.8');
+    await averages('Average rank 1.8');
     const line = row('Alfa').querySelector('.tasting-spread');
     expect([...line.querySelectorAll('.tasting-spread-dot')].map((dot) => dot.style.left)).toEqual(['0%', '100%']);
     expect(parseFloat(line.querySelector('.tasting-spread-mean').style.left)).toBeCloseTo(70);
@@ -288,7 +290,7 @@ describe('the results', () => {
       ],
     });
     renderRoom();
-    await screen.findByText('Average rank 3.67');
+    await averages('Average rank 3.67');
     const places = (name) => [...row(name).querySelectorAll('.tasting-ranked-score')].map((el) => el.textContent);
     expect(places('Charlie')).toEqual(['4 of 4', '3 of 3', '4 of 4']);
     expect(places('Late')).toEqual(['1 of 4', '1 of 4']);
@@ -315,10 +317,10 @@ describe('the results', () => {
     const { glasses } = revealed();
     view = revealed({ counts: { wines: 4, flights: 2, tasters: 3, revealed: 4 }, glasses: [...glasses, hiddenGlass('D', 2, 1, { revealed: true, wine: wine('Delta'), result: result({ average: 1, low: 1, high: 1, rank: 1, myDelta: 0 }), scores: [] })] });
     renderRoom();
-    await screen.findByText('Average rank 1.8');
+    await averages('Average rank 1.8');
     expect([...document.querySelectorAll('li.tasting-ranked .tasting-ranked-wine')].map((el) => el.textContent)).toEqual(['Bravo', 'Alfa', 'Charlie', 'Delta']);
     expect(within(row('Delta')).getByText('Flight 2')).toBeTruthy();
-    expect(row('Delta').querySelector('.tasting-ranked-rank').textContent).toBe('1');
+    expect(row('Delta').querySelector('.count').textContent).toBe('1');
   });
 });
 

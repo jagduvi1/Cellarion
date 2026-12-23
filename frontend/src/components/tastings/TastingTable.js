@@ -9,7 +9,7 @@ import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
-import { LIMITS, SCALES, askedOf, isRanked, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, isRanked, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -22,7 +22,9 @@ const SWIPE_PX = 60;
  * taster who joined a running tasting has seen no lobby that told them.
  *
  * Where the wines are ranked instead of scored, the glass shows the place the
- * taster gave it, and below it is the order of its flight (RankingPanel).
+ * taster gave it, and below it is the order of its flight (RankingPanel). In a
+ * semi-blind tasting the list of the wines is below that, for everyone who
+ * matches the glasses to it: not for a host who holds the key.
  *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
@@ -75,7 +77,8 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const flights = tasting.counts.flights > 1;
   const canScore = tasting.can.score && !glass.revealed;
   const scale = entry.scale || tasting.scale;
-  const asked = askedOf(tasting);
+  const asked = tasting.guessFields.map((f) => f.field);
+  const lineup = tasting.mode === 'semi_blind' && !tasting.me.holdsKey ? lineupOf(tasting) : [];
   // Where the wines are ranked: the place the taster gave a wine that is still
   // hidden, among the ones of its flight they have placed ("2 of 6"), or nothing.
   const placeOf = (g) => {
@@ -169,7 +172,7 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
                 value={entry.guess}
                 onChange={(guess) => entries.edit(glass.letter, { guess })}
                 vocabulary={vocabulary}
-                lineup={tasting.flight || []}
+                lineup={lineupOf(tasting)}
                 currency={tasting.currency}
               />
             </fieldset>
@@ -209,6 +212,15 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
           );
         })}
       </ol>
+
+      {lineup.length > 0 && (
+        <details className="tasting-card tasting-wines">
+          <summary>{t('tastings.lobby.lineup', 'The wines, in no particular order')}</summary>
+          <ul className="tasting-lineup">
+            {lineup.map((row, i) => <li key={row.id || i}>{row.letter && <strong>{row.letter} </strong>}{wineLine(row.wine)}</li>)}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }

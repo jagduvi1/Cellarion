@@ -23,7 +23,7 @@ const download = (file) => {
 /**
  * "Share the result", under the final results (components/tastings/
  * TastingResults), for everyone in the tasting, guests included: the first
- * three wines as a picture. It goes to the phone's share sheet where the
+ * three wines, or the first of each ranked flight, as a picture. It goes to the phone's share sheet where the
  * browser can hand it a file, and is downloaded otherwise. The picture is
  * made in the browser (html-to-image) from a card that waits outside the
  * page; nothing is sent anywhere unless the person shares it.

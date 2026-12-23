@@ -1,11 +1,12 @@
 /**
  * The tasters on paper in the MCP tasting tools: the wiring of update_tasting
- * add_paper_tasters, score_wine for_taster_id and get_tasting paper_entries
- * onto the services, whose rules are covered in
+ * add_paper_tasters, score_wine and rank_wines for_taster_id and get_tasting
+ * paper_entries onto the services, whose rules are covered in
  * services/tastingPaperOps.mongo.test.js and services/tastingPaperView.test.js.
  */
 jest.mock('../services/tastingPaperOps', () => ({ addPaperTasters: jest.fn() }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
+jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 jest.mock('../services/tastingPeopleOps', () => ({ removeTaster: jest.fn(), setHelper: jest.fn() }));
 jest.mock('../services/tastingOps', () => ({ updateTasting: jest.fn(), startTasting: jest.fn() }));
@@ -13,6 +14,7 @@ jest.mock('../services/tastingOps', () => ({ updateTasting: jest.fn(), startTast
 const { z } = require('zod');
 const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry } = require('../services/tastingEntryOps');
+const { saveRanking } = require('../services/tastingRanking');
 const { removeTaster } = require('../services/tastingPeopleOps');
 const { updateTasting, startTasting } = require('../services/tastingOps');
 const views = require('../services/tastingView');
@@ -108,6 +110,23 @@ test('score_wine for_taster_id saves the entry of that taster, as the host; with
   expect(own).not.toHaveProperty('written_by_others');
 });
 
+test('rank_wines for_taster_id saves the order of that taster, as the host; without it the user\'s own', async () => {
+  saveRanking.mockResolvedValue({ ranking: { flight: 1, order: ['B', 'A'] }, version: 5 });
+  const res = parse(await tool('rank_wines').handler({ tasting_id: T, flight: 1, order: ['b', 'a'], for_taster_id: OLGA }, CTX));
+  expect(saveRanking).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { userId: USER }, T, { flight: 1, order: ['b', 'a'] }, { forTaster: OLGA });
+  expect(res.data).toEqual({ tasting_id: T, for_taster_id: OLGA, flight: 1, order: ['B', 'A'] });
+
+  const own = parse(await tool('rank_wines').handler({ tasting_id: T, flight: 1, order: ['b', 'a'] }, CTX));
+  expect(saveRanking).toHaveBeenLastCalledWith(expect.anything(), { userId: USER }, T, { flight: 1, order: ['b', 'a'] });
+  expect(own.data).not.toHaveProperty('for_taster_id');
+
+  // Where the taster has been taken out meanwhile, a missing glass is not the only thing it can be.
+  saveRanking.mockResolvedValue(REFUSE.changed());
+  expect(parse(await tool('rank_wines').handler({ tasting_id: T, flight: 1, order: ['b'], for_taster_id: OLGA }, CTX)).error.message).toMatch(/that taster has left the tasting.*Nothing was saved/);
+  saveRanking.mockResolvedValue(REFUSE.hostOnly());
+  expect(parse(await tool('rank_wines').handler({ tasting_id: T, flight: 1, order: ['b', 'a'], for_taster_id: OLGA }, CTX)).error.message).toBe(REFUSE.hostOnly().error.message);
+});
+
 test('somebody who is not the host, and a taster who scores for themselves, come back as refusals', async () => {
   saveEntry.mockResolvedValue(REFUSE.hostOnly());
   const res = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'A', score: 91, for_taster_id: OLGA }, CTX));
@@ -135,6 +154,10 @@ test('the descriptions and the instructions say who may do it and for whom', () 
   expect(score.description).toMatch(/for_taster_id.*only the host may, and only for a person added without a phone/s);
   expect(score.description).toMatch(/never for the host themselves or for anyone who scores on a screen/);
   expect(score.inputSchema.for_taster_id.description).toMatch(/Host only, for a taster on paper only/);
+  const rank = tool('rank_wines');
+  expect(rank.description).toMatch(/for_taster_id.*only the host may, and only for a person added without a phone/s);
+  expect(rank.description).toMatch(/where it leaves a wine out, ask the user/);
+  expect(rank.inputSchema.for_taster_id.description).toMatch(/Host only, for a taster on paper only/);
   expect(tool('update_tasting').description).toMatch(/add_paper_tasters/);
   expect(instructionsNow()).toMatch(/add_paper_tasters/);
   expect(instructionsNow()).toMatch(/for_taster_id the host enters what a taster on paper .* and for nobody else/);

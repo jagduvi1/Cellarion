@@ -30,6 +30,7 @@ const lobby = (over = {}) => tastingView({
   bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, myWines: [], counts: { wines: 1, flights: 1, tasters: 3, revealed: 0 },
   can: { ...tastingView().can, bring: true, score: false }, ...over,
 });
+const SHOWN = 'Everyone in the tasting may be shown this price with the results.';
 // Glass A is revealed; B is the taster's own.
 const atTable = (over = {}) => tastingView({
   bring: true, keyHolder: 'bringers', myWines: [{ ...BAROLO, letter: 'B' }], can: { ...tastingView().can, bring: true }, ...over,
@@ -64,7 +65,8 @@ describe('before the start', () => {
   test('a member picks a bottle of theirs, sees it, and can take it out again', async () => {
     asMember(lobby());
     expect(screen.getByRole('heading', { name: 'Your bottle' })).toBeTruthy();
-    expect(screen.getByText(/the host sees only that you brought a bottle/)).toBeTruthy();
+    // True of a semi-blind tasting too, where everyone reads the wine in the list.
+    expect(screen.getByText('Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.')).toBeTruthy();
     // The search never offers the AI lookup here.
     expect(screen.getByLabelText('wine search').dataset.smart).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
@@ -146,6 +148,25 @@ describe('before the start', () => {
     asMember(lobby({ myWines: [BAROLO], guessFields, currency: 'EUR' }));
     expect(screen.getByLabelText('Price (EUR)')).toBeTruthy();
     expect(screen.getByText('Missing: Price')).toBeTruthy();
+    // Where they say it, they read who may.
+    expect(screen.getByText(SHOWN)).toBeTruthy();
+  });
+
+  test('where the host shows the prices it is asked for too, never as missing, with a word on who may read it', async () => {
+    asMember(lobby({ myWines: [BAROLO], showPrices: true, currency: 'SEK' }));
+    const field = screen.getByLabelText('Price (SEK)');
+    expect(screen.queryByText(/^Missing/)).toBeNull();
+    expect(document.getElementById(field.getAttribute('aria-describedby')).textContent).toBe(SHOWN);
+    act(() => { field.focus(); });
+    fireEvent.change(field, { target: { value: '450' } });
+    await act(async () => { field.blur(); });
+    expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1/my-wines/my-1', { answer: { price: 450 } }]]);
+  });
+
+  test('where nobody is told the prices nobody is asked for one', () => {
+    asMember(lobby({ myWines: [BAROLO], currency: 'SEK', guessFields: [{ field: 'vintage', points: 10 }] }));
+    expect(screen.queryByLabelText(/^Price/)).toBeNull();
+    expect(screen.queryByText(SHOWN)).toBeNull();
   });
 });
 
@@ -154,6 +175,12 @@ describe('once the tasting runs', () => {
     asMember(atTable());
     expect(screen.getByText('Bag your bottle and write B on it.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+  });
+
+  test('a price that is shown can be put right after the reveal, and nothing else of the wine', () => {
+    asMember(atTable({ myWines: [{ ...BAROLO, letter: 'A' }], showPrices: true, currency: 'SEK', guessFields: [{ field: 'vintage', points: 10 }] }));
+    expect(screen.getByLabelText('Price (SEK)')).toBeTruthy();
+    expect(screen.queryByLabelText('Vintage')).toBeNull();
   });
 
   test('a bottle already revealed, and one of an open tasting, needs no bag', () => {

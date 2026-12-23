@@ -113,6 +113,8 @@ const wineSchema = new mongoose.Schema({
   // The number on the bag the bottle goes in: its place in the flight when
   // the letters were dealt, and the next free number for a late bottle.
   bag: { type: Number, min: 1, default: null },
+  // Put in the flight once the tasting was running: everyone saw it come.
+  late: { type: Boolean, default: false },
   // What a taster calls this wine when they pick it from a semi-blind
   // line-up: random, so that unlike the _id it says nothing about the order
   // the wines were added in.

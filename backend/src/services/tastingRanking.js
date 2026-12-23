@@ -11,14 +11,15 @@
  * revealed takes no late bottle, which would be ranked against nothing.
  *
  * services/tastingOps reads the rules for the host's side from here
- * (fitRevealStep, nextFlight, wholeFlights, openFlights); saveRanking is what
- * a taster does.
+ * (fitRevealStep, nextFlight, wholeFlights, openFlights), and
+ * services/tastingBringOps where a taster's bottle goes (lateFlight);
+ * saveRanking is what a taster does, or the host for a taster on paper.
  */
 const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS, isRanked } = require('../config/tastings');
-const { scoringRefusal } = require('./tastingEntryOps');
-const { REFUSE, invalid, loadFor, auditDetail, auditRequestOf, wineByLetter } = require('./tastingShared');
+const { scoringRefusal, writtenFor } = require('./tastingEntryOps');
+const { REFUSE, invalid, loadFor, auditDetail, wineByLetter } = require('./tastingShared');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -65,9 +66,19 @@ function wholeFlights(tasting, wines) {
  * and by it. → { filter } | { error }
  */
 function openFlights(tasting, flights) {
-  const shut = tasting.wines.find((w) => w.revealedAt && flights.includes(w.flight));
-  if (shut) return invalid(`Flight ${shut.flight} is revealed and its ranking is final: put the wine in a flight that is still hidden, or in a new one.`);
+  if (tasting.wines.some((w) => w.revealedAt && flights.includes(w.flight))) return REFUSE.flightRevealed();
   return { filter: { $not: { $elemMatch: { flight: { $in: flights }, revealedAt: { $ne: null } } } } };
+}
+
+/**
+ * The flight a bottle joins when nobody says which: the last there is, and
+ * where the wines are ranked the last that is still hidden, since a flight
+ * that is revealed takes none. → the flight, or null when every one is revealed
+ */
+function lateFlight(tasting) {
+  const joinable = isRanked(tasting) ? tasting.wines.filter((w) => !w.revealedAt) : tasting.wines;
+  if (tasting.wines.length && !joinable.length) return null;
+  return Math.max(1, ...joinable.map((w) => w.flight));
 }
 
 // ── The taster's side ───────────────────────────────────────────────────────
@@ -156,15 +167,19 @@ function rankingUpdate(tasting, me, { wines, hidden }) {
  * wine of it that is not revealed, best first; an empty one clears it. The
  * whole order lands in one update or not at all, on exactly the wines it
  * names: still hidden, and still all there are in that flight. Notes and
- * guesses are left as they are.
- * REST PUT /api/tastings/:id/ranking, PUT /api/tasting-guest/:id/ranking and
- * MCP rank_wines.
+ * guesses are left as they are. `forTaster` is the id of a taster on paper:
+ * the host saves that taster's ranking instead of their own.
+ * REST PUT /api/tastings/:id/ranking[?for=], PUT /api/tasting-guest/:id/ranking
+ * (one's own only) and MCP rank_wines.
  * → { ranking: { flight, order: [letters] }, version } | { error }
  */
-async function saveRanking({ req, via }, who, id, { flight, order } = {}) {
+async function saveRanking({ req, via }, who, id, { flight, order } = {}, { forTaster } = {}) {
   const loaded = await loadFor(who, id);
   if (loaded.error) return loaded;
-  const { tasting, me } = loaded;
+  const { tasting } = loaded;
+  const written = writtenFor(loaded, who, req, forTaster);
+  if (written.error) return written;
+  const { me, seated, auditReq, whose } = written;
   if (me.state !== 'joined') return REFUSE.notJoined();
   if (!isRanked(tasting)) return invalid('This tasting is scored, not ranked: score each wine instead.');
   const refusal = scoringRefusal(tasting);
@@ -183,7 +198,7 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}) {
     {
       _id: tasting._id,
       status: 'running',
-      tasters: { $elemMatch: { _id: me._id, state: 'joined' } },
+      ...seated,
       // The flight as it was read: each of these wines still hidden, and no other hidden wine beside them.
       $and: [
         ...ids.map((wineId) => ({ wines: { $elemMatch: { _id: wineId, revealedAt: null } } })),
@@ -200,9 +215,8 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}) {
     const why = scoringRefusal(again.tasting) || readOrder(again.tasting, flight, order);
     return why.error ? why : REFUSE.changed();
   }
-  logAudit(auditRequestOf(req, me), 'tasting.rank', { type: 'tasting', id: updated._id },
-    auditDetail(via, { taster: String(me._id), flight, wines: wines.length, guest: !me.user }));
+  logAudit(auditReq, 'tasting.rank', { type: 'tasting', id: updated._id }, auditDetail(via, { ...whose, flight, wines: wines.length }));
   return { ranking: saved, version: updated.version };
 }
 
-module.exports = { fitRevealStep, nextFlight, wholeFlights, openFlights, saveRanking };
+module.exports = { fitRevealStep, nextFlight, wholeFlights, openFlights, lateFlight, saveRanking };

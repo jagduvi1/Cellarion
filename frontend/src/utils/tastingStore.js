@@ -65,7 +65,8 @@ export function forgetGuestSeat(tastingId) {
  * scale?, note?, guess?, at } }, and beside them each flight's unsent ranking:
  * { [rankingKey(flight)]: { order, at } } (utils/tastingRanking). What a host
  * typed in for the tasters on paper is kept the same way, all of it under
- * 'paper' (hooks/usePaperEntries).
+ * 'paper' (hooks/usePaperEntries), and where the wines are ranked the places
+ * that are no whole order yet under 'paper-places' (hooks/usePaperPlaces).
  */
 export function readDrafts(tastingId, tasterId) {
   try {

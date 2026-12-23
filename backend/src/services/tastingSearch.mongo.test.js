@@ -140,7 +140,7 @@ describeWithMongo('finding a tasting again (real MongoDB)', () => {
     expect(await found(BEN, 'barolo')).toEqual([]);
   });
 
-  test('where each taster brings a bottle the host does not find it by what somebody else brought, blind or semi-blind, before the reveal', async () => {
+  test('where each taster brings a bottle the host does not find it by what somebody else brought before they are told that it is there: by the reveal, or by the list a semi-blind one gives everyone with the start', async () => {
     for (const mode of ['blind', 'semi_blind']) {
       const id = await newTasting({ mode, bring: true, wines: [{ name: 'Rioja Alta' }] });
       await joinAs(id, ANNA, BEN);
@@ -151,7 +151,7 @@ describeWithMongo('finding a tasting again (real MongoDB)', () => {
       const hidden = { host: [], anna: [id], ben: mode === 'semi_blind' ? [id] : [] };
       expect([mode, await askAll()]).toEqual([mode, hidden]);
       await start(id);
-      expect([mode, await askAll()]).toEqual([mode, hidden]);
+      expect([mode, await askAll()]).toEqual([mode, mode === 'semi_blind' ? { ...hidden, host: [id] } : hidden]);
       // Their own bottle the host does find.
       expect(await found(HOST, 'rioja')).toEqual([id]);
 

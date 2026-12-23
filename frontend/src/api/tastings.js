@@ -79,18 +79,18 @@ export const revealTasting = (apiFetch, id, what) => apiFetch(`/api/tastings/${i
 
 export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/close`, { method: 'POST' });
 
-/**
- * Only the fields sent change: { score?, scale?, note?, guess? }. With
- * `forTaster` (a taster's id) it is the host who types in what that taster on
- * paper wrote. The other `options` are the request's own: `signal`, and
- * `keepalive` for a send on the way out of the page.
- */
+// With `forTaster` (a taster's id) it is the host who types in what that
+// taster on paper wrote. The other `options` of the two below are the
+// request's own: `signal`, and `keepalive` for a send on the way out of the page.
+const forWhom = (forTaster) => (forTaster ? `?for=${encodeURIComponent(forTaster)}` : '');
+
+/** Only the fields sent change: { score?, scale?, note?, guess? }. */
 export const saveTastingEntry = (apiFetch, id, letter, fields, { forTaster, ...options } = {}) =>
-  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}${forTaster ? `?for=${encodeURIComponent(forTaster)}` : ''}`, { ...json('PUT', fields), ...options });
+  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}${forWhom(forTaster)}`, { ...json('PUT', fields), ...options });
 
 /** order: the letters of every wine of the flight that is not revealed, best first; [] clears the ranking. */
-export const saveTastingRanking = (apiFetch, id, flight, order, options = {}) =>
-  apiFetch(`/api/tastings/${id}/ranking`, { ...json('PUT', { flight, order }), ...options });
+export const saveTastingRanking = (apiFetch, id, flight, order, { forTaster, ...options } = {}) =>
+  apiFetch(`/api/tastings/${id}/ranking${forWhom(forTaster)}`, { ...json('PUT', { flight, order }), ...options });
 
 export const answerTastingNotes = (apiFetch, id, save) => apiFetch(`/api/tastings/${id}/notes`, json('POST', { save }));
 

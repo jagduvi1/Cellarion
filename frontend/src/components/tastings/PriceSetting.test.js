@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { plannedHostView, answer } from './__fixtures__/tasting';
 
 // The host shows the wines' prices with the results, or does not: the setting
-// is in the flight, with a price to enter for each wine only once it is on.
+// stands by the flight, with a price to enter for each wine only once it is on.
 
 vi.mock('react-i18next', async () => {
   const { englishT: t } = await import('./__fixtures__/tasting');
@@ -15,6 +15,7 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../WinePicker', () => ({ default: () => <input aria-label="wine search" /> }));
 
 const { default: FlightEditor } = await import('./FlightEditor');
+const { default: PriceSetting } = await import('./PriceSetting');
 
 // The page around the flight: runs a request and shows the tasting its answer carried (TastingRoom's act).
 // A tasting that is to show its prices and has no currency gets the host's own from the server (services/tastingOps).
@@ -27,7 +28,12 @@ function Room() {
     setTasting(body.tasting);
     return body;
   }, []);
-  return <FlightEditor tasting={tasting} act={run} vocabulary={null} />;
+  return (
+    <>
+      <FlightEditor tasting={tasting} act={run} vocabulary={null} />
+      <PriceSetting tasting={tasting} act={run} />
+    </>
+  );
 }
 const rowOf = (text) => screen.getByText(text).closest('li');
 const setting = () => screen.queryByRole('checkbox', { name: 'Show the wines\' prices with the results' });

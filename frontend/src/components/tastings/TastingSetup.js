@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
-import { CurrencyField } from './PriceSetting';
+import PriceSetting, { CurrencyField } from './PriceSetting';
 import { useAuth } from '../../contexts/AuthContext';
 import { deleteTasting, startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
@@ -174,8 +174,13 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, save: PropTypes.f
 
 /**
  * Setting a tasting up, for its host, before it starts: what and when, how
- * it runs (mode, scale, reveal), the flight, the people, and the start.
- * Every change is saved as it is made.
+ * it runs, the flight, the people, and the start. Every change is saved as it
+ * is made.
+ *
+ * How it runs is one form, in the order a host decides it: how the wines are
+ * judged, what the tasters know, who brings (and bags) the bottles, what is
+ * guessed, whether the prices are told, and how the reveal goes. A choice that
+ * another one rules out is not shown.
  */
 export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   const { t } = useTranslation();
@@ -186,13 +191,13 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   const save = (settings) => act(updateTasting(apiFetch, tasting.id, settings), settings);
   const helper = tasting.tasters.find((taster) => taster.role === 'helper' && taster.state === 'joined');
   const needsHelper = asksForHelper(tasting);
-  // Where each taster brings a bottle nobody holds the key of a blind tasting,
-  // whatever its hint says of the host or a helper.
-  const nobodyHolds = (mode) => tasting.bring && (mode === 'blind' || mode === 'double_blind');
-  // And in a semi-blind one the line-up is for the others: the host is not shown it.
-  const hintOf = (mode, hint) => (tasting.bring && mode === 'semi_blind'
-    ? t('tastings.setup.semiBring', 'The others know which wines are poured, not which glass is which. You do not see the list, so you are not asked which wine is which.')
-    : hint);
+  // Where each taster brings a bottle nobody holds the key, so a blind tasting
+  // and a double-blind one come to the same: the one that is on is offered,
+  // without the hint that says who holds it.
+  const blindKinds = ['blind', 'double_blind'];
+  const nobodyHolds = (mode) => tasting.bring && blindKinds.includes(mode);
+  const spare = tasting.mode === 'double_blind' ? 'blind' : 'double_blind';
+  const modes = MODES.filter((mode) => !(tasting.bring && mode === spare));
   // The server starts no tasting that asks for the price before it has the currency a price is judged in.
   const needsCurrency = tasting.guessFields.some((f) => f.field === 'price') && !tasting.currency;
   const blocked = tasting.counts.wines === 0
@@ -230,41 +235,6 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
 
       <div className="tasting-card">
         <h2>{t('tastings.setup.how', 'How it runs')}</h2>
-        <fieldset className="tasting-modes">
-          <legend>{t('tastings.setup.mode', 'What the tasters know')}</legend>
-          {MODES.map((mode) => {
-            const text = modeText(t, mode);
-            return (
-              <label key={mode} className={`tasting-mode${tasting.mode === mode ? ' tasting-mode--on' : ''}`}>
-                <input type="radio" name="tasting-mode" checked={tasting.mode === mode} onChange={() => save({ mode })} />
-                <span className="tasting-mode-name">{text.name}</span>
-                {!nobodyHolds(mode) && <span className="tasting-mode-hint">{hintOf(mode, text.hint)}</span>}
-              </label>
-            );
-          })}
-        </fieldset>
-        <label className="tasting-switch">
-          <input type="checkbox" checked={Boolean(tasting.bring)} onChange={(e) => save({ bring: e.target.checked })} />
-          <span>{t('tastings.setup.bring', 'Each taster brings a bottle')}</span>
-        </label>
-        {tasting.bring && tasting.mode !== 'open' && (
-          <p className="help-text">{t('tastings.setup.bringHint', 'You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others\' bottles goes in which flight is dealt at the start.')}</p>
-        )}
-        {keyHoldersFor(tasting.mode, tasting.bring).length > 1 && (
-          <fieldset className="tasting-modes">
-            <legend>{t('tastings.setup.keyHolder', 'Who bags the bottles')}</legend>
-            {keyHoldersFor(tasting.mode, tasting.bring).map((holder) => {
-              const text = keyHolderText(t, holder);
-              return (
-                <label key={holder} className={`tasting-mode${tasting.keyHolder === holder ? ' tasting-mode--on' : ''}`}>
-                  <input type="radio" name="tasting-key" checked={tasting.keyHolder === holder} onChange={() => save({ keyHolder: holder })} />
-                  <span className="tasting-mode-name">{text.name}</span>
-                  <span className="tasting-mode-hint">{text.hint}</span>
-                </label>
-              );
-            })}
-          </fieldset>
-        )}
         <Choice
           legend={t('tastings.setup.method', 'How it is judged')}
           value={isRanked(tasting) ? 'rank' : 'score'}
@@ -285,6 +255,47 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
             </label>
           </>
         )}
+        <fieldset className="tasting-modes">
+          <legend>{t('tastings.setup.mode', 'What the tasters know')}</legend>
+          {modes.map((mode) => {
+            const text = modeText(t, mode);
+            return (
+              <label key={mode} className={`tasting-mode${tasting.mode === mode ? ' tasting-mode--on' : ''}`}>
+                <input type="radio" name="tasting-mode" checked={tasting.mode === mode} onChange={() => save({ mode })} />
+                <span className="tasting-mode-name">{text.name}</span>
+                {!nobodyHolds(mode) && <span className="tasting-mode-hint">{text.hint}</span>}
+              </label>
+            );
+          })}
+        </fieldset>
+        <label className="tasting-switch">
+          <input type="checkbox" checked={Boolean(tasting.bring)} onChange={(e) => save({ bring: e.target.checked })} />
+          <span>{t('tastings.setup.bring', 'Each taster brings a bottle')}</span>
+        </label>
+        {tasting.bring && tasting.mode !== 'open' && (
+          <p className="help-text">
+            {tasting.mode === 'semi_blind'
+              ? t('tastings.setup.semiBring', 'Until the start you see only whose bottles are there. Then you get the list of wines like everyone, and nobody is told who brought which. Each person gets the letter of their own bottle, and which of the others\' bottles goes in which flight is dealt at the start.')
+              : t('tastings.setup.bringHint', 'You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others\' bottles goes in which flight is dealt at the start.')}
+          </p>
+        )}
+        {keyHoldersFor(tasting.mode, tasting.bring).length > 1 && (
+          <fieldset className="tasting-modes">
+            <legend>{t('tastings.setup.keyHolder', 'Who bags the bottles')}</legend>
+            {keyHoldersFor(tasting.mode, tasting.bring).map((holder) => {
+              const text = keyHolderText(t, holder);
+              return (
+                <label key={holder} className={`tasting-mode${tasting.keyHolder === holder ? ' tasting-mode--on' : ''}`}>
+                  <input type="radio" name="tasting-key" checked={tasting.keyHolder === holder} onChange={() => save({ keyHolder: holder })} />
+                  <span className="tasting-mode-name">{text.name}</span>
+                  <span className="tasting-mode-hint">{text.hint}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        <GuessSetup tasting={tasting} save={save} currency={user?.preferences?.currency} />
+        <PriceSetting tasting={tasting} act={act} />
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}
           value={tasting.revealStep}
@@ -292,7 +303,6 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
           options={REVEAL_STEPS.filter((step) => step !== 'wine' || !isRanked(tasting)).map((step) => ({ value: step, label: revealStepText(t, step) }))}
           onChange={(revealStep) => save({ revealStep })}
         />
-        <GuessSetup tasting={tasting} save={save} currency={user?.preferences?.currency} />
       </div>
 
       <div className="tasting-card">

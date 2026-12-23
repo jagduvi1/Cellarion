@@ -1,9 +1,9 @@
 import { forwardRef } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
-import { formatDate, formatNumber } from '../../utils/appLocale';
+import { formatDate } from '../../utils/appLocale';
 import { SCALE_META } from '../../utils/ratingUtils';
-import { wineLine } from '../../config/tastings';
+import { averageRankText, isRanked, wineLine } from '../../config/tastings';
 import { scoreText } from './ScoreInput';
 
 /**
@@ -13,7 +13,10 @@ import { scoreText } from './ScoreInput';
  *
  * It is made to leave the group, so it says what the group thought and never
  * who was there: no taster, no host, nobody's own score, note or guess, not
- * who brought a wine. `podium` is the results' first three glasses, best first.
+ * who brought a wine. `podium` is the results' first three glasses, best
+ * first; where several flights were ranked it is the first of each, of the
+ * first three, and each is named by its flight instead of a place: which of
+ * them was best nobody has said.
  *
  * Nobody can look up what was meant either, so nothing goes missing in
  * silence: a name too long for its lines ends in an ellipsis (cutToFit, on
@@ -26,22 +29,22 @@ const TastingShareCard = forwardRef(function TastingShareCard({ tasting, podium 
   // it had at least as many tasters as scored a wine.
   const tasters = Math.max(tasting.counts.tasters, ...podium.map((g) => g.result.count));
   // Where the wines were ranked, not scored, a low figure is the good one: it
-  // says what it is, to the two decimals the places go by, as the results do.
-  const averageRank = (average) => {
-    const n = formatNumber(average, { maximumFractionDigits: 2 });
-    return t('tastings.share.averageRank', { n, defaultValue: 'average rank {{n}}' });
+  // says what it is, as the results do.
+  const ranking = isRanked(tasting);
+  const byFlight = ranking && tasting.counts.flights > 1;
+  const figure = ({ average }) => (ranking ? averageRankText(t, average) : `${scoreText(average, tasting.scale)}${SCALE_META[tasting.scale]?.suffix || ''}`);
+  // How many wines share this one's place and are not in the picture.
+  const unshownBeside = (g) => {
+    if (!byFlight && g !== podium[podium.length - 1]) return 0;
+    const sharing = (glasses) => glasses.filter((one) => one.revealed && one.result?.rank === g.result.rank && (!byFlight || one.flight === g.flight)).length;
+    return sharing(tasting.glasses) - sharing(podium);
   };
-  const figure = ({ average }) => (tasting.method === 'rank'
-    ? averageRank(average)
-    : `${scoreText(average, tasting.scale)}${SCALE_META[tasting.scale]?.suffix || ''}`);
-  const last = podium[podium.length - 1];
-  const sharing = (glasses) => glasses.filter((g) => g.revealed && g.result?.rank === last.result.rank).length;
-  const unshown = sharing(tasting.glasses) - sharing(podium);
   const factsOf = (g) => [
     g.wine.vintage,
     figure(g.result),
-    g === last && unshown > 0 && t('cellarDetail.showMore', { count: unshown, defaultValue: '+{{count}} more' }),
+    unshownBeside(g) > 0 && t('cellarDetail.showMore', { count: unshownBeside(g), defaultValue: '+{{count}} more' }),
   ].filter(Boolean).join(' · ');
+  const List = byFlight ? 'ul' : 'ol';
   // The day it was held, where the host never gave it a date.
   const day = tasting.date || tasting.startedAt;
   return (
@@ -51,18 +54,19 @@ const TastingShareCard = forwardRef(function TastingShareCard({ tasting, podium 
         <p className="tasting-share-name tasting-share-cut">{tasting.name}</p>
         {day && <p className="tasting-share-date">{formatDate(day, { year: 'numeric', month: 'long', day: 'numeric' })}</p>}
       </div>
-      <ol className="tasting-share-podium">
+      <List className={`tasting-share-podium${byFlight ? ' tasting-share-podium--flights' : ''}`}>
         {podium.map((g) => (
           <li key={g.letter}>
-            <span className="tasting-share-rank">{g.result.rank}</span>
+            {!byFlight && <span className="tasting-share-rank">{g.result.rank}</span>}
             <span className="tasting-share-wine">
+              {byFlight && <span className="tasting-share-flight">{t('tastings.flight.flightN', { n: g.flight, defaultValue: 'Flight {{n}}' })}</span>}
               <span className="tasting-share-wine-name tasting-share-cut">{wineLine({ ...g.wine, vintage: '' })}</span>
               {' '}
               <span className="tasting-share-figure">{factsOf(g)}</span>
             </span>
           </li>
         ))}
-      </ol>
+      </List>
       <p className="tasting-share-counts">
         {t('tastings.wineCount', { count: tasting.counts.wines, defaultValue: '{{count}} wines' })}
         {' · '}
