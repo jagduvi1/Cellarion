@@ -129,7 +129,7 @@ router.post('/', requireAuth, requireModeratorOrAdmin, async (req, res) => {
         $set: { name, nativeName: nativeName || null, status: 'active', decidedBy: req.user.id, decidedAt: new Date() },
         $setOnInsert: { code },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
     );
     logAudit(req, 'forum.language.open', { type: 'forumLanguage', id: doc._id }, { code: doc.code, name: doc.name });
     res.status(201).json({ language: toPublic(doc) });

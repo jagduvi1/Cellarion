@@ -1680,7 +1680,7 @@ describe('reject_price_request', () => {
     expect(PriceTrackingRequest.findOneAndUpdate).toHaveBeenCalledWith(
       { wineDefinition: WINE_ID, vintage: '2019' },
       { $setOnInsert: expect.objectContaining({ requesters: prev.requesters }) },
-      { upsert: true, new: false, includeResultMetadata: true }
+      { upsert: true, returnDocument: 'before', includeResultMetadata: true }
     );
     // The lift is scoped to the caller's own skip, like the somm_price delete.
     expect(PriceTrackingSkip.deleteOne).toHaveBeenCalledWith({ wineDefinition: WINE_ID, vintage: '2019', skippedBy: ME });

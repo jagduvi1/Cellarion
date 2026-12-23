@@ -911,7 +911,7 @@ async function deferPendingCheck(wine, reason, { req = null, via = null } = {}) 
     // A private draft is never a waiting wine: excluded like at every queue read.
     { _id: wine._id, pendingIdentity: true, uncheckedIdentity: true, ...DRAFT_EXCLUDED },
     { $set: { 'checkDeferral.at': at, 'checkDeferral.reason': text }, $inc: { 'checkDeferral.count': 1 } },
-    { new: true, projection: { checkDeferral: 1 } }
+    { returnDocument: 'after', projection: { checkDeferral: 1 } }
   ).lean();
   if (!updated) {
     return { ok: false, code: 'conflict', message: 'That wine is no longer waiting for a check — someone checked or merged it meanwhile.' };

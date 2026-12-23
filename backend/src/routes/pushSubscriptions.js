@@ -105,7 +105,7 @@ router.post('/', async (req, res) => {
       await PushSubscription.findOneAndUpdate(
         { user: req.user.id, endpoint: safeEndpoint },
         { $set: { user: req.user.id, endpoint: safeEndpoint, keys: safeKeys } },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (err) {
       if (err.code === 11000) {

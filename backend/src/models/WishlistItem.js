@@ -59,9 +59,8 @@ wishlistItemSchema.index({ user: 1, status: 1, createdAt: -1 });
 wishlistItemSchema.index({ user: 1, wineDefinition: 1 });
 
 // Update timestamp on save
-wishlistItemSchema.pre('save', function (next) {
+wishlistItemSchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('WishlistItem', wishlistItemSchema);

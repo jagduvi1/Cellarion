@@ -124,7 +124,7 @@ async function renamePickList(userId, id, name, req) {
   const list = await PickList.findOneAndUpdate(
     { _id: isValidId(id) ? id : null, user: userId },
     { $set: { name: n.name } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!list) return err(404, 'Pick list not found');
   logAudit(req, 'picklist.rename', { type: 'picklist', id: list._id }, { name: list.name });
@@ -159,7 +159,7 @@ async function addToPickList(userId, id, bottleIds, req) {
         [`items.${MAX_ITEMS_PER_LIST - fresh.length}`]: { $exists: false },
       },
       { $push: { items: { $each: fresh.map((bottle) => ({ bottle, addedAt: now, pickedAt: null })) } } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     if (updated) {
       logAudit(req, 'picklist.add', { type: 'picklist', id: updated._id }, { name: updated.name, bottles: fresh.length });
@@ -178,7 +178,7 @@ async function removeFromPickList(userId, id, bottleIds, req) {
   const list = await PickList.findOneAndUpdate(
     { _id: before._id, user: userId },
     { $pull: { items: { bottle: { $in: ids } } } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!list) return err(404, 'Pick list not found');
   // What the $pull took: the rows of these ids that were on the list when we
@@ -198,7 +198,7 @@ async function setPicked(userId, id, bottleIds, picked) {
   const list = await PickList.findOneAndUpdate(
     { _id: isValidId(id) ? id : null, user: userId },
     { $set: { 'items.$[it].pickedAt': picked ? new Date() : null } },
-    { new: true, arrayFilters: [{ 'it.bottle': { $in: ids } }] },
+    { returnDocument: 'after', arrayFilters: [{ 'it.bottle': { $in: ids } }] },
   ).lean();
   if (!list) return err(404, 'Pick list not found');
   // How many of the named bottles are on the list (the rest were not touched).

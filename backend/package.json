@@ -33,7 +33,7 @@
     "mailgun.js": "^12.7.0",
     "marked": "^18.1.0",
     "meilisearch": "^0.58.0",
-    "mongoose": "^8.24.10",
+    "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "node-cron": "^4.2.1",
     "nodemailer": "^10.6.0",
@@ -50,6 +50,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@babel/plugin-transform-dynamic-import": "^7.29.17",
     "@babel/plugin-transform-export-namespace-from": "^7.29.7",
     "@babel/plugin-transform-modules-commonjs": "^7.29.7",
     "ajv": "^8.20.0",
@@ -66,6 +67,15 @@
   },
   "jest": {
     "transform": {
+      "node_modules[\\\\/]mongodb[\\\\/]lib[\\\\/]runtime_adapters\\.js$": [
+        "babel-jest",
+        {
+          "plugins": [
+            "@babel/plugin-transform-dynamic-import",
+            "@babel/plugin-transform-modules-commonjs"
+          ]
+        }
+      ],
       "node_modules[\\\\/](?:.*[\\\\/])?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked|meilisearch)[\\\\/].+\\.js$": [
         "babel-jest",
         {
@@ -78,7 +88,7 @@
       "\\.[jt]sx?$": "babel-jest"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!(?:.*/)?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked|meilisearch)/)",
+      "/node_modules/(?!mongodb/lib/runtime_adapters\\.js$|(?:.*/)?(htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype|marked|meilisearch)/)",
       "\\.pnp\\.[^\\/]+$"
     ]
   }

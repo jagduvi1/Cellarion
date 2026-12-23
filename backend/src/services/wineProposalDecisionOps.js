@@ -166,7 +166,7 @@ async function approveProposal(proposalId, req, { deferFollowThrough = false, pr
   const proposal = await WineCorrectionProposal.findOneAndUpdate(
     claim,
     { $set: { status: 'approved', decidedBy: req.user.id, decidedAt: now } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!proposal) {
     if (onlyFields && await WineCorrectionProposal.exists({ _id: proposalId, status: 'pending' })) {
@@ -637,7 +637,7 @@ async function rejectProposal(proposalId, reason, req, { moveToWineId } = {}) {
   const proposal = await WineCorrectionProposal.findOneAndUpdate(
     { _id: proposalId, status: 'pending' },
     { $set: { status: 'rejected', decidedBy: req.user.id, decidedAt: new Date(), rejectReason: reason, moveBottleTo: moveTo ? moveTo._id : null } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!proposal) return decideOutcome(proposalId);
 

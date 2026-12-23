@@ -124,12 +124,11 @@ discussionSchema.index({ wineDefinition: 1, isPinned: -1, lastActivityAt: -1 });
 
 // Generate slug from title + last 6 of ObjectId on insert. The ObjectId suffix
 // gives collision-resistance without needing a uniqueness retry loop.
-discussionSchema.pre('save', function(next) {
-  if (this.slug || !this.isNew) return next();
+discussionSchema.pre('save', function() {
+  if (this.slug || !this.isNew) return;
   const base = slugify(this.title);
   const suffix = this._id.toString().slice(-6);
   this.slug = base ? `${base}-${suffix}` : suffix;
-  next();
 });
 
 module.exports = mongoose.model('Discussion', discussionSchema);

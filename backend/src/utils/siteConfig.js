@@ -13,7 +13,7 @@ async function updateSiteConfig(key, value, updatedBy) {
   return SiteConfig.findOneAndUpdate(
     { key },
     { $set: { value, updatedAt: new Date(), updatedBy } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 }
 

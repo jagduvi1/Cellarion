@@ -55,7 +55,7 @@ router.put('/', requireCellarAccess('editor'), async (req, res) => {
     const layout = await CellarLayout.findOneAndUpdate(
       { cellar: req.cellar._id },
       { $set: update, $setOnInsert: { cellar: req.cellar._id } },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, returnDocument: 'after', runValidators: true }
     );
 
     logAudit(req, 'cellarLayout.update', { type: 'cellarLayout', id: layout._id });

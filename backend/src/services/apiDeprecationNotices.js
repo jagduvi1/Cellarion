@@ -133,7 +133,7 @@ async function notifyFirstUse(tokenId, now = new Date()) {
   const token = await ApiToken.findOneAndUpdate(
     { _id: tokenId, revokedAt: null, origin: { $ne: 'oauth' }, 'deprecatedUse.sunset': SUNSET, 'deprecatedUse.notifiedAt': null },
     { $set: { 'deprecatedUse.notifiedAt': now } },
-    { new: true },
+    { returnDocument: 'after' },
   ).select('user name deprecatedUse').lean();
   if (!token) return null;
   return sendNotice(token, { now, owner });
@@ -253,7 +253,7 @@ async function runDeprecationReminders(now = new Date()) {
       const token = await ApiToken.findOneAndUpdate(
         { _id: candidate._id, revokedAt: null, origin: { $ne: 'oauth' }, 'deprecatedUse.sunset': SUNSET, 'deprecatedUse.reminders.daysBefore': { $ne: due.days } },
         { $push: { 'deprecatedUse.reminders': { daysBefore: due.days, at: now } } },
-        { new: true },
+        { returnDocument: 'after' },
       ).select('user name deprecatedUse').lean();
       if (!token) continue; // another run sent it, or the token was revoked
       const sent = await sendNotice(token, { reminderDays: due.days, now, owner });

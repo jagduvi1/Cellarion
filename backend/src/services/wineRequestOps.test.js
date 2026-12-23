@@ -132,7 +132,7 @@ describe('claimRequest', () => {
     expect(before - staleBefore).toBeGreaterThanOrEqual(5 * 60 * 1000 - 50);
     expect(before - staleBefore).toBeLessThanOrEqual(5 * 60 * 1000 + 5000);
     expect(update.$set.claimedAt).toBeInstanceOf(Date);
-    expect(options).toEqual({ new: true });
+    expect(options).toEqual({ returnDocument: 'after' });
   });
 
   test('another decision holds it: refused as busy', async () => {

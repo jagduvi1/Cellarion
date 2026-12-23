@@ -116,7 +116,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     const kept = await Tasting.findOneAndUpdate(
       { _id: tasting._id, status: 'running', tasters: { $elemMatch: { _id: me._id, state: 'joined' } } },
       { $set: { 'tasters.$.scale': scale }, $inc: { version: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     if (!kept) return REFUSE.changed();
     audit(auditReq, 'tasting.scale', kept, auditDetail(via, { taster: String(me._id), scale, guest: !me.user }));
@@ -152,7 +152,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
       updated = await Tasting.findOneAndUpdate(
         guard,
         { $pull: { entries: mine }, ...(rememberScale ? { $set: scaleSet } : {}), ...extra },
-        { new: true, arrayFilters: scaleFilter },
+        { returnDocument: 'after', arrayFilters: scaleFilter },
       ).lean();
       break;
     }
@@ -165,13 +165,13 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
         },
         ...extra,
       },
-      { new: true, arrayFilters: [{ 'e.taster': me._id, 'e.wine': wine._id }, ...scaleFilter] },
+      { returnDocument: 'after', arrayFilters: [{ 'e.taster': me._id, 'e.wine': wine._id }, ...scaleFilter] },
     ).lean();
     if (updated) break;
     updated = await Tasting.findOneAndUpdate(
       { ...guard, entries: { $not: { $elemMatch: mine } } },
       { $push: { entries: { ...mine, ...next, updatedAt: now } }, ...(rememberScale ? { $set: scaleSet } : {}), ...extra },
-      { new: true, arrayFilters: scaleFilter },
+      { returnDocument: 'after', arrayFilters: scaleFilter },
     ).lean();
   }
   if (!updated) {
@@ -242,7 +242,7 @@ async function saveNotes({ req, via }, id, save) {
   const claimed = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, notesAnsweredAt: null } } },
     { $set: { 'tasters.$.notesAnsweredAt': new Date(), 'tasters.$.notesSaved': save } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!claimed) return { saved: me.notesSaved, journalEntries: [], bottlesRated: 0, already: true };
   if (!save) {
@@ -359,7 +359,7 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, 'wines._id': wine._id },
     { $set: { 'wines.$.drunkAnsweredAt': new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (updated) audit(req, 'tasting.bottle_answer', updated, auditDetail(via, { letter: wine.letter, drunk: marked }));
   return { drunk: marked, bottleId: wine.bottle };

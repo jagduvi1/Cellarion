@@ -108,7 +108,7 @@ async function inviteMembers({ req, via }, id, userIds) {
       updated = await Tasting.findOneAndUpdate(
         { _id: tasting._id, status: { $ne: 'closed' }, 'tasters.user': { $nin: fresh.map(oid) }, ...roomFor(fresh.length) },
         { $push: { tasters: { $each: fresh.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })) } }, $inc: { version: 1 } },
-        { new: true },
+        { returnDocument: 'after' },
       ).lean();
     }
   } finally {
@@ -159,7 +159,7 @@ async function respondToInvitation({ req, via }, id, accept) {
       $set: { 'tasters.$.state': accept ? 'joined' : 'declined', 'tasters.$.joinedAt': accept ? new Date() : null },
       $inc: { version: 1 },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, accept ? 'tasting.accept' : 'tasting.decline', updated, auditDetail(via));
@@ -194,7 +194,7 @@ async function setHelper({ req, via }, id, tasterId) {
     // The one chosen is still in it when the role is written, not only when the list was read.
     { _id: tasting._id, status: 'planned', ...(target ? { tasters: stillIn(target._id) } : {}) },
     { $set, $inc: { version: 1 } },
-    { new: true, arrayFilters },
+    { returnDocument: 'after', arrayFilters },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.helper', updated, auditDetail(via, { taster: target ? String(target._id) : null }));
@@ -206,7 +206,7 @@ async function setHelper({ req, via }, id, tasterId) {
 const pullTaster = (tastingId, tasterId) => Tasting.findOneAndUpdate(
   { _id: tastingId, tasters: stillIn(tasterId) },
   { $pull: { tasters: { _id: tasterId }, entries: { taster: tasterId } }, $inc: { version: 1 } },
-  { new: true },
+  { returnDocument: 'after' },
 ).lean();
 
 /**
@@ -267,7 +267,7 @@ async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
     // The stage that was read: a reveal landing in between must not leave a link open behind it.
     { _id: tasting._id, status: tasting.status },
     { $set, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.join_link', updated, auditDetail(via, { open, reset: Boolean($set.joinCode) }));
@@ -319,12 +319,12 @@ async function joinAsMember({ req, via }, code) {
     ? await Tasting.findOneAndUpdate(
       { ...admitted, tasters: { $elemMatch: { _id: row._id, state: row.state } }, ...(row.state === 'declined' ? roomFor(1) : {}) },
       { $set: { 'tasters.$.state': 'joined', 'tasters.$.joinedAt': now }, $inc: { version: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean()
     : await Tasting.findOneAndUpdate(
       { ...admitted, 'tasters.user': { $ne: oid(userId) }, ...roomFor(1) },
       { $push: { tasters: { user: userId, role: 'taster', state: 'joined', joinedAt: now } }, $inc: { version: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it. A second
@@ -388,7 +388,7 @@ async function joinAsGuest({ req }, code, rawName) {
         },
         $inc: { version: 1 },
       },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     if (updated) {
       audit(auditRequestOf(req, { user: null }), 'tasting.guest.join', updated, { via: 'guest', taster: String(tasterId) });
@@ -449,7 +449,7 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
         },
       },
     }],
-    { new: true },
+    { returnDocument: 'after', updatePipeline: true },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.guest.claim', updated, auditDetail(via, { taster: String(guest._id) }));

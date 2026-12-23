@@ -108,7 +108,7 @@ const sweetnessTermSchema = new mongoose.Schema({
 
 sweetnessTermSchema.index({ normalizedName: 1, scale: 1 }, { unique: true });
 
-sweetnessTermSchema.pre('validate', function(next) {
+sweetnessTermSchema.pre('validate', function() {
   if (this.name && (this.isModified('name') || !this.normalizedName)) {
     this.normalizedName = normalizeSweetnessTerm(this.name);
   }
@@ -116,16 +116,14 @@ sweetnessTermSchema.pre('validate', function(next) {
   if (this.scale && this.band && !(BANDS[this.scale] || []).includes(this.band)) {
     this.invalidate('band', `"${this.band}" is not a band of the ${this.scale} scale (${(BANDS[this.scale] || []).join(', ')})`);
   }
-  next();
 });
 
-sweetnessTermSchema.pre('save', function(next) {
+sweetnessTermSchema.pre('save', function() {
   if (this.isModified('synonyms') || this.isNew) {
     this.normalizedSynonyms = (this.synonyms || [])
       .map((s) => normalizeSweetnessTerm(s))
       .filter(Boolean);
   }
-  next();
 });
 
 const SweetnessTerm = mongoose.model('SweetnessTerm', sweetnessTermSchema);

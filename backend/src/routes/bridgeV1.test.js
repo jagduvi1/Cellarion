@@ -32,7 +32,7 @@ jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../utils/clientIp', () => ({ rateLimitKey: (req) => req.ip || '127.0.0.1' }));
 jest.mock('../config/legal', () => ({ CURRENT_REGISTRY_TERMS_VERSION: '2026-09' }));
 // The canary notification is throttled to one per key per day through this
-// conditional update; `new: false` returns the pre-update doc, so a truthy
+// conditional update; `returnDocument: 'before'` returns the pre-update doc, so a truthy
 // answer means "not told yet today".
 jest.mock('../models/BridgeKey', () => ({
   findOneAndUpdate: jest.fn(() => ({ select: () => ({ lean: () => Promise.resolve({ _id: 'k1' }) }) })),

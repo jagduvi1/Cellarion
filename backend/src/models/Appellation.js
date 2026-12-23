@@ -59,12 +59,11 @@ appellationSchema.index({ normalizedName: 1 });
 
 // Keep normalizedSynonyms in lockstep with synonyms — same hook as Grape, so
 // every save-based admin edit maintains what the write-time lookup matches.
-appellationSchema.pre('save', function(next) {
+appellationSchema.pre('save', function() {
   if (this.isModified('synonyms') || this.isNew) {
     const normalized = (this.synonyms || []).map(s => normalizeAppellationKey(s)).filter(Boolean);
     this.normalizedSynonyms = normalized.length ? normalized : undefined;
   }
-  next();
 });
 
 module.exports = mongoose.model('Appellation', appellationSchema);

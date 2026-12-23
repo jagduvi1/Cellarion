@@ -260,9 +260,8 @@ bottleImageSchema.index(
   { partialFilterExpression: { retainUntil: { $type: 'date' } } }
 );
 
-bottleImageSchema.pre('save', function(next) {
+bottleImageSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('BottleImage', bottleImageSchema);

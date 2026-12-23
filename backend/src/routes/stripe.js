@@ -209,7 +209,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
       const claimed = await User.findOneAndUpdate(
         { _id: req.user.id, stripeCustomerId: null },
         { stripeCustomerId: customer.id },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (claimed) {
         customerId = customer.id;

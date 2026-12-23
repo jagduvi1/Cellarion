@@ -56,11 +56,11 @@ async function incUsage(userId, date, n) {
     return await AiUsage.findOneAndUpdate(
       { userId, date },
       { $inc: { count: n }, $setOnInsert: { expiresAt: expiresAt() } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   } catch (err) {
     if (err.code !== 11000) throw err;
-    return AiUsage.findOneAndUpdate({ userId, date }, { $inc: { count: n } }, { new: true });
+    return AiUsage.findOneAndUpdate({ userId, date }, { $inc: { count: n } }, { returnDocument: 'after' });
   }
 }
 

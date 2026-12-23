@@ -82,11 +82,10 @@ reviewSchema.index({ wineDefinition: 1, vintage: 1, createdAt: -1 });
 reviewSchema.index({ createdAt: -1 });
 
 // Compute normalizedRating before validation
-reviewSchema.pre('validate', function(next) {
+reviewSchema.pre('validate', function() {
   if (this.isModified('rating') || this.isModified('ratingScale')) {
     this.normalizedRating = toNormalized(this.rating, this.ratingScale);
   }
-  next();
 });
 
 module.exports = mongoose.model('Review', reviewSchema);

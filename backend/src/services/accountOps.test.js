@@ -175,7 +175,7 @@ describe('updatePreferences', () => {
     expect(res.changed).toEqual(['preferences.currency']);
     // A chosen currency also ends the first-sign-in guess (User.localeDefaultsPending).
     expect(User.findByIdAndUpdate).toHaveBeenCalledWith(
-      UID, { $set: { 'preferences.currency': 'EUR' }, $unset: { localeDefaultsPending: 1 } }, { new: true },
+      UID, { $set: { 'preferences.currency': 'EUR' }, $unset: { localeDefaultsPending: 1 } }, { returnDocument: 'after' },
     );
   });
 
@@ -222,7 +222,7 @@ describe('updateProfile', () => {
     User.findByIdAndUpdate.mockResolvedValue({ _id: UID, username: 'jo' });
     const res = await updateProfile(UID, { bio: 'Loves Barolo' });
     expect(res.changed).toEqual(['bio']);
-    expect(User.findByIdAndUpdate).toHaveBeenCalledWith(UID, { $set: { bio: 'Loves Barolo' } }, { new: true });
+    expect(User.findByIdAndUpdate).toHaveBeenCalledWith(UID, { $set: { bio: 'Loves Barolo' } }, { returnDocument: 'after' });
   });
 });
 

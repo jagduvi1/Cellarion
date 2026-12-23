@@ -245,7 +245,7 @@ async function declinePriceRequest({ request, reason, actorId, req, via }) {
       skippedBy: actorId,
       skippedAt: new Date(),
     } },
-    { upsert: true, new: false, includeResultMetadata: true }
+    { upsert: true, returnDocument: 'before', includeResultMetadata: true }
   );
   const skipCreated = !skipRes?.lastErrorObject?.updatedExisting;
 
@@ -314,7 +314,7 @@ async function restoreDeclinedRequest(prev, actorId) {
       firstRequestedAt: prev.firstRequestedAt || new Date(),
       lastRequestedAt: prev.lastRequestedAt || new Date(),
     } },
-    { upsert: true, new: false, includeResultMetadata: true }
+    { upsert: true, returnDocument: 'before', includeResultMetadata: true }
   );
   let requestersRestored = declined.length;
   const existing = res?.lastErrorObject?.updatedExisting ? res.value : null;

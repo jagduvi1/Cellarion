@@ -78,7 +78,8 @@ const scrubAuditRowsAbout = (userId) => AuditLog.updateMany(
       userAgent: { $cond: [actorless, '$$REMOVE', '$userAgent'] },
     } },
     { $unset: ['detail.email', 'detail.username'] },
-  ]
+  ],
+  { updatePipeline: true }
 );
 
 const REGISTRY = [

@@ -99,14 +99,12 @@ registryDataKeySchema.index(
 // The review queue: status-filtered, oldest-first, bounded.
 registryDataKeySchema.index({ status: 1, createdAt: 1 });
 
-registryDataKeySchema.pre('validate', function (next) {
+registryDataKeySchema.pre('validate', function () {
   if (this.name && !this.nameKey) this.nameKey = this.name.toLowerCase();
-  next();
 });
 
-registryDataKeySchema.pre('save', function (next) {
+registryDataKeySchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('RegistryDataKey', registryDataKeySchema);

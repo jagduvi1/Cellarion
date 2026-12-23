@@ -65,7 +65,7 @@ async function logAction(ctx, entry) {
             createdAt: new Date(), // completion time, not claim time (undo window)
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     }
     return await McpActionLog.create({
@@ -106,7 +106,7 @@ async function replay(ctx, idempotencyKey, toolName) {
     const res = await McpActionLog.findOneAndUpdate(
       { user: ctx.user.id, idempotencyKey },
       { $setOnInsert: stub },
-      { upsert: true, new: false, includeResultMetadata: true }
+      { upsert: true, returnDocument: 'before', includeResultMetadata: true }
     );
     // Upsert inserted (or the model is a unit-test mock with no metadata) →
     // we own the claim.
