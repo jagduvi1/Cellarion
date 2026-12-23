@@ -1,6 +1,7 @@
 /**
- * Add-ons a member builds — the ONE implementation behind REST /api/add-ons
- * (routes/addOns.js); there is no MCP twin. An add-on is two rows: AddOn says
+ * Add-ons a member builds — the ONE implementation behind the builder's routes
+ * of REST /api/add-ons (routes/addOns.js); there is no MCP twin. The add-ons a
+ * member connects are services/addOnConnections. An add-on is two rows: AddOn says
  * whose it is and what it tells members, and its OAuthClient row holds what the
  * consent flow and every request are judged by (rights, return addresses, the
  * hash of the secret).
@@ -26,7 +27,7 @@ const { isValidEmail, isValidId } = require('../utils/validation');
 const { noPasswordError } = require('../utils/staffAccount');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
-const { connectionFilter, isAllowedRedirectUri } = require('./mcpOAuth');
+const { connectionFilter, isAllowedRedirectUri, issuer } = require('./mcpOAuth');
 
 const { MAX_PER_OWNER, LIMITS, URL_MAX } = AddOn;
 const MAX_REDIRECT_URIS = 5;
@@ -76,13 +77,18 @@ function readText(field, raw) {
   return fits(text, LIMITS[field]) && !hasHiddenCharacters(text) ? { value: text } : fieldInvalid(field);
 }
 
+// An address on this server's own host would let an add-on show Cellarion's name
+// as its own website, or as the place a member is sent back to. With the port:
+// on one computer at home the add-on may be the next service.
+const isOwnHost = ({ host }) => host.replace(/\.(?=:|$)/, '') === new URL(issuer()).host;
+
 // Stored as the parser writes it: a look-alike host becomes punycode, and a
 // character that turns the text around is escaped.
 function readHttpsAddress(field, raw) {
   const refused = () => coded(400, errorBody('addon_https_required'));
   let url;
   try { url = new URL(trimmed(raw)); } catch { return refused(); }
-  if (url.protocol !== 'https:' || url.username || url.password) return refused();
+  if (url.protocol !== 'https:' || url.username || url.password || isOwnHost(url)) return refused();
   return url.href.length <= URL_MAX ? { value: url.href } : fieldInvalid(field);
 }
 
@@ -108,8 +114,8 @@ function readRights(raw) {
 function isReturnAddress(uri) {
   if (typeof uri !== 'string' || uri.length > REDIRECT_URI_MAX) return false;
   if (!/^[\x21-\x7e]+$/.test(uri) || uri.includes('#') || !isAllowedRedirectUri(uri)) return false;
-  const { username, password } = new URL(uri);
-  return !username && !password;
+  const url = new URL(uri);
+  return !url.username && !url.password && !isOwnHost(url);
 }
 
 function readRedirectUris(raw) {

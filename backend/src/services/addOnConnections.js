@@ -1,0 +1,215 @@
+/**
+ * The add-ons a member connects to their account: what the approve screen tells
+ * them, what is kept of what they allowed, the list in Settings, and removing
+ * one. The builder's side, registering an add-on and changing it, is
+ * services/addOnOps. There is no MCP twin.
+ *
+ * REST: GET /api/add-ons/consent and /api/add-ons/connected (routes/addOns.js)
+ * answer with consentView, listConnected and disconnect. /approve and /token
+ * (routes/mcpOAuth.js) call whyBlocked, consentRecord, takeBack and makeRoom.
+ *
+ * A member is connected to an add-on while they hold a live key for it, and may
+ * hold several: a phone and a tablet are two keys of one connection. Refusals
+ * are { error: { status, message, code, …fields } }, as in services/addOnOps.
+ */
+const AddOn = require('../models/AddOn');
+const ApiToken = require('../models/ApiToken');
+const OAuthAuthCode = require('../models/OAuthAuthCode');
+const OAuthClient = require('../models/OAuthClient');
+const { ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, API_AUDIENCE } = require('../config/addOnRights');
+const { errorBody } = require('../config/errorCodes');
+const { logAudit } = require('./audit');
+const eventBus = require('./eventBus');
+const { clientTerms, connectionFilter, redirectUriRegistered } = require('./mcpOAuth');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const refusal = (status, { error, ...rest }) => ({ error: { status, message: error, ...rest } });
+
+// Live add-on keys. connectionFilter names the audience, which the partial index
+// on ApiToken needs before it can be used.
+const liveKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE), revokedAt: null });
+const keysOf = (userId, clientId) => liveKeys({ user: userId, oauthClientId: clientId });
+const unspentCodes = (userId, clientId) => ({ user: userId, clientId, consumedAt: null });
+
+// Every right an add-on's client row still has, and those of them that are on
+// any of these keys.
+const rightsOf = (client) => clientTerms(client).offered(ADDON_SCOPES.join(' '));
+const rightsOn = (keys, client) => rightsOf(client).filter((right) => keys.some((key) => key.scopes.includes(right)));
+
+/** Whether a return address is on the member's own device: an app there and not a website receives the answer. */
+const isThisDevice = ({ hostname }) => /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
+
+// ── The approve screen ──────────────────────────────────────────────────────
+
+/**
+ * What the approve screen shows a member about the add-on that sent them there.
+ * REST: GET /api/add-ons/consent. Returns { addOn, version, rights, held,
+ * returnTo, blocked } or a refusal. The page sends `version` to /approve, which
+ * holds it against the add-on's row (consentRecord). Never in the answer: the
+ * contact address, the owner, the other return addresses, how many members the
+ * add-on has.
+ */
+async function consentView(userId, { clientId, redirectUri, scope }) {
+  if (!clientId || !redirectUri) return refusal(400, errorBody('addon_link_invalid'));
+  const [client, addOn] = await Promise.all([
+    OAuthClient.findOne({ clientId, audience: API_AUDIENCE }).lean(),
+    AddOn.findOne({ clientId }).lean(),
+  ]);
+  if (!client || !addOn) return refusal(404, errorBody('addon_not_found'));
+  if (!redirectUriRegistered(client, redirectUri)) return refusal(400, errorBody('addon_link_invalid'));
+
+  const keys = await ApiToken.find(keysOf(userId, clientId)).select('scopes').lean();
+  const { name, purpose, operator, website, privacyUrl, cost } = addOn;
+  const address = new URL(redirectUri);
+  return {
+    addOn: { name, purpose, operator, website, privacyUrl, cost, checked: false },
+    version: addOn.updatedAt.toISOString(),
+    rights: clientTerms(client).offered(scope),
+    held: rightsOn(keys, client),
+    returnTo: { host: address.host, thisDevice: isThisDevice(address) },
+    blocked: await whyBlocked(userId, client),
+  };
+}
+
+/**
+ * Why this member cannot connect this add-on now: null, or the body of the
+ * refusal (addon_full, addon_connections_full; both with { max }). Whoever is
+ * connected already is never blocked.
+ *
+ * A member takes one of an unchecked add-on's places while a key of theirs was
+ * issued or refreshed lately: both write `expiresAt`. So a place frees itself
+ * when the app is no longer used, and the key goes on working all the same.
+ */
+async function whyBlocked(userId, client) {
+  const { membersUnchecked, memberIdleDays, connectionsPerMember } = ADDON_LIMITS;
+  const { clientId } = client;
+  if (await ApiToken.exists(keysOf(userId, clientId))) return null;
+
+  const idleSince = new Date(Date.now() - memberIdleDays * DAY_MS);
+  const members = await ApiToken.distinct('user', liveKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince } }));
+  if (members.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
+  // Add-ons and not keys: one that connects again and again must not use up
+  // the places of the others.
+  const mine = await ApiToken.distinct('oauthClientId', liveKeys({ user: userId }));
+  return mine.length >= connectionsPerMember ? errorBody('addon_connections_full', { max: connectionsPerMember }) : null;
+}
+
+/**
+ * The record of what a member allowed, and whom: kept on the code and then on
+ * the key (`consent`), because the builder can rewrite the add-on's own row.
+ * `version` is the one consentView answered with. Any other means that the row
+ * is not what the member read: { error: 'changed' }. Without a row, 'unknown'.
+ */
+async function consentRecord(client, rights, version) {
+  const addOn = await AddOn.findOne({ clientId: client.clientId }).lean();
+  if (!addOn) return { error: 'unknown' };
+  if (version !== addOn.updatedAt.toISOString()) return { error: 'changed' };
+  const { name, operator, website, privacyUrl, cost } = addOn;
+  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked: false } };
+}
+
+/**
+ * Take rights off everything this member allowed this add-on before: the codes
+ * it has not used yet, which would become keys that carry them, and the live
+ * keys. Never `identity`: a key without a scope could not be saved again, not
+ * even to end it. The record of the consent stays as it is.
+ */
+async function takeBack(userId, client, rights) {
+  const taken = rights.filter((right) => right !== ADDON_BASE_SCOPE);
+  if (!taken.length) return;
+  const pull = { $pull: { scopes: { $in: taken } } };
+  await OAuthAuthCode.updateMany(unspentCodes(userId, client.clientId), pull);
+  await ApiToken.updateMany(keysOf(userId, client.clientId), pull);
+}
+
+/**
+ * Before a member gets one more key for an add-on: end the oldest of those they
+ * have, so that the new one keeps them within keysPerConnection.
+ */
+async function makeRoom(userId, client) {
+  const past = await ApiToken.find(keysOf(userId, client.clientId))
+    .sort({ createdAt: -1, _id: -1 }).skip(ADDON_LIMITS.keysPerConnection - 1).select('_id').lean();
+  if (past.length) await endKeys({ _id: { $in: past.map((key) => key._id) }, revokedAt: null }, past);
+}
+
+/** End the live keys a filter names, with whatever `keys` among them hold open. Returns how many it ended. */
+async function endKeys(filter, keys) {
+  const { modifiedCount } = await ApiToken.updateMany(filter, { $set: { revokedAt: new Date() } });
+  for (const key of keys) eventBus.dropToken(key._id);
+  return modifiedCount;
+}
+
+// ── In Settings ─────────────────────────────────────────────────────────────
+
+/** One connected add-on, from the member's live keys for it (oldest first) and its two rows. */
+function connectedView(clientId, keys, addOn, client) {
+  const newest = keys.at(-1);
+  const gone = !addOn || !client;
+  // What the member was told when they connected is all that is left of an
+  // add-on that is gone.
+  const facts = addOn || newest.consent || {};
+  const used = keys.map((key) => key.lastUsedAt).filter(Boolean);
+  return {
+    clientId,
+    name: facts.name || newest.name,
+    operator: facts.operator || null,
+    website: facts.website || null,
+    privacyUrl: facts.privacyUrl || null,
+    rights: gone ? [ADDON_BASE_SCOPE] : rightsOn(keys, client),
+    connectedAt: keys[0].createdAt,
+    lastUsedAt: used.length ? new Date(Math.max(...used)) : null,
+    gone,
+  };
+}
+
+/**
+ * The add-ons a member has connected, the latest connected first, one entry
+ * for each whatever the number of keys.
+ * REST: GET /api/add-ons/connected. Returns { connected }.
+ */
+async function listConnected(userId) {
+  const keys = await ApiToken.find(liveKeys({ user: userId })).sort({ createdAt: 1 })
+    .select('name scopes oauthClientId createdAt lastUsedAt consent').lean();
+  const byClient = new Map();
+  for (const key of keys) {
+    if (!byClient.has(key.oauthClientId)) byClient.set(key.oauthClientId, []);
+    byClient.get(key.oauthClientId).push(key);
+  }
+
+  const clientIds = [...byClient.keys()];
+  const [addOns, clients] = await Promise.all([
+    AddOn.find({ clientId: { $in: clientIds } }).lean(),
+    OAuthClient.find({ clientId: { $in: clientIds }, audience: API_AUDIENCE }).select('clientId audience scopes').lean(),
+  ]);
+  const rowFor = (rows, clientId) => rows.find((row) => row.clientId === clientId);
+  return {
+    // The entries stand in the order of their first keys; the page wants the latest on top.
+    connected: [...byClient].reverse()
+      .map(([clientId, held]) => connectedView(clientId, held, rowFor(addOns, clientId), rowFor(clients, clientId))),
+  };
+}
+
+/**
+ * Remove a connected add-on: every key the member holds for it ends at once.
+ * It asks no password, and works for an add-on that is gone or switched off.
+ * REST: DELETE /api/add-ons/connected/:clientId. Returns { message } or a refusal.
+ *
+ * The codes go first, or one that is not used yet would become a new key after
+ * the others had ended. A used one goes too: its key may be about to be stored,
+ * and /token looks for the code once more when it is (routes/mcpOAuth.js).
+ */
+async function disconnect({ req }, userId, clientId) {
+  await OAuthAuthCode.deleteMany({ user: userId, clientId });
+  const keys = await ApiToken.find(keysOf(userId, clientId)).sort({ createdAt: -1 }).select('name').lean();
+  // Of two requests sent at once only the one that ended the keys says so.
+  const keysEnded = keys.length ? await endKeys(keysOf(userId, clientId), keys) : 0;
+  if (!keysEnded) return refusal(404, errorBody('addon_not_connected'));
+  // The member is the resource: a client id is no ObjectId, and the row would be lost.
+  logAudit(req, 'addon.disconnected', { type: 'user', id: userId }, { clientId, name: keys[0].name, keysEnded });
+  return { message: 'Add-on removed from your account' };
+}
+
+module.exports = {
+  consentView, whyBlocked, consentRecord, takeBack, makeRoom, listConnected, disconnect,
+};

@@ -194,8 +194,9 @@ describe('GET /api/tokens', () => {
     expect(body).toHaveLength(1);
     expect(body[0]).toEqual(expect.objectContaining({ id: 't1', name: 'HA', scopes: ['read'] }));
     expect(JSON.stringify(body)).not.toContain('tokenHash');
-    // Owner-scoped and active-only
-    expect(ApiToken.find).toHaveBeenCalledWith({ user: 'u1', revokedAt: null });
+    // Owner-scoped, active-only, and without the add-ons' keys, which have a
+    // list of their own. $ne: no other key carries an audience to ask for.
+    expect(ApiToken.find).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, audience: { $ne: 'api' } });
   });
 
   // Settings warns on a token still calling routes on their way out

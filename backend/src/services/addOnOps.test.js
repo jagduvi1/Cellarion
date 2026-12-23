@@ -22,6 +22,7 @@
 
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./eventBus', () => ({ dropToken: jest.fn() }));
+process.env.FRONTEND_URL = 'https://cellar.example';
 
 const crypto = require('crypto');
 const mongoose = require('mongoose');
@@ -202,12 +203,14 @@ const REFUSED = [
   ['name', 'CeIIarion', NAME_RESERVED],
   ['name', 'Cel\u200blar', NAME_CHARACTERS],
   ['name', '\u0421ellar Planner', NAME_CHARACTERS],
+  ['name', 'Cellar Planner \u2713', NAME_CHARACTERS],
   ...NOT_TEXT.map((value) => ['operator', value, fieldInvalid('operator')]),
   ['operator', 'A', fieldInvalid('operator')],
   ['operator', '...', fieldInvalid('operator')],
   ['operator', 'x'.repeat(81), fieldInvalid('operator')],
   ['operator', 'Cellarion AB', NAME_RESERVED],
   ['operator', 'Example\nAB', NAME_CHARACTERS],
+  ['operator', '\u2705 Example AB', NAME_CHARACTERS],
   ...NOT_TEXT.map((value) => ['purpose', value, fieldInvalid('purpose')]),
   ['purpose', 'Too short', fieldInvalid('purpose')],
   ['purpose', 'x'.repeat(201), fieldInvalid('purpose')],
@@ -224,6 +227,9 @@ const REFUSED = [
     [field, 'javascript:alert(1)', HTTPS_REQUIRED],
     [field, 'https://anna@planner.example', HTTPS_REQUIRED],
     [field, 'https://:pw@planner.example', HTTPS_REQUIRED],
+    // This server's own pages are not the add-on's.
+    [field, 'https://cellar.example/privacy', HTTPS_REQUIRED],
+    [field, 'https://CELLAR.example.:443', HTTPS_REQUIRED],
     [field, `https://planner.example/${'x'.repeat(300)}`, fieldInvalid(field)],
     // Short as typed, too long as it would be stored.
     [field, `https://planner.example/${'å'.repeat(60)}`, fieldInvalid(field)],
@@ -247,6 +253,7 @@ const REFUSED = [
     'https://planner.example/callback#', 'https://planner.example/callback#token', 'https://anna@planner.example/callback',
     'https://anna:pw@planner.example/callback', ' https://planner.example/callback', 'https://planner.example/call back',
     'https://pl\u0430nner.example/callback', `https://planner.example/${'x'.repeat(477)}`,
+    'https://cellar.example/api/mcp/oauth/authorize?client_id=addon_other', 'https://cellar.example./callback',
   ].map((uri) => ['redirectUris', ['https://planner.example/ok', uri], ADDRESSES_INVALID]),
 ];
 
@@ -289,6 +296,13 @@ test('what a field may hold is kept: at the limits, trimmed, and the return addr
     name: 'x'.repeat(60), purpose: 'Works with Cellarion', operator: 'x'.repeat(80), cost: 'x',
     website: 'https://xn--plnner-jua.example/', contactEmail: 'Hello@planner.example', redirectUris,
   });
+});
+
+// On one computer at home the add-on can be the service next to this one.
+test('an address on another port, or whose host only ends like this server\'s, is not this server', async () => {
+  const redirectUris = ['https://cellar.example:8443/callback', 'https://my-cellar.example/callback'];
+  const { addOn } = await register({ website: 'https://cellar.example:8443/', privacyUrl: 'https://my-cellar.example/', redirectUris });
+  expect(addOn).toMatchObject({ website: 'https://cellar.example:8443/', privacyUrl: 'https://my-cellar.example/', redirectUris });
 });
 
 test.each([

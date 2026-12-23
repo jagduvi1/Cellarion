@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import { useFeature } from '../utils/featureFlags';
-import { addOnRightText } from '../config/addOnRights';
+import { addOnFieldLabel, addOnRightText } from '../config/addOnRights';
 import { listAddOns, registerAddOn, updateAddOn, replaceAddOnSecret, removeAddOn } from '../api/addOns';
 import LoadError from './LoadError';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
-import AddOnForm, { EMPTY_ADD_ON, addOnFieldLabel, formOfAddOn, toAddOnBody } from './AddOnForm';
+import AddOnForm, { EMPTY_ADD_ON, formOfAddOn, toAddOnBody } from './AddOnForm';
 
 // Build an add-on (Settings card): a member registers an app or a service of
 // their own, and gets the client id other members connect it with; one that

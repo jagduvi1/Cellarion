@@ -311,7 +311,7 @@
 }
 
 /* Text without a space (an add-on's id is 54 characters) breaks instead of
-   running out of the row. Only on the add-on card: in the narrow rows of the
+   running out of the row. Only on the two add-on cards: in the narrow rows of the
    other cards a short key or name would break into one letter a line. */
 .add-on-list .api-token-info {
   overflow-wrap: anywhere;

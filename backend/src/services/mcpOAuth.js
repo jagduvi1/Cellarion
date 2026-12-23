@@ -46,6 +46,11 @@ function apiResourceUrl() {
 
 const OAUTH_BASE = () => `${issuer()}/api/mcp/oauth`;
 
+// The page of the app where a member allows an add-on. /authorize in
+// routes/mcpOAuth.js also sends the browser here when it cannot tell which
+// add-on is asking.
+const ADDON_CONSENT_PATH = '/add-ons/connect';
+
 // The client authentication methods /token and /revoke implement
 // (authenticateClient in routes/mcpOAuth.js): 'none' for a public client, and
 // a client secret in the request body or in an HTTP Basic header for a
@@ -129,15 +134,18 @@ function grantedScopes(scopeStr) {
 /**
  * What a client's keys are for and what it may ask for, read from its own row:
  * the request and the browser never decide either. Called by /authorize,
- * /approve and /token in routes/mcpOAuth.js. Returns { audience, resource,
- * resourceName, floor, offered(scopeStr), connectionName, connectionsLabel };
- * `audience` is absent unless the row is marked 'api'.
+ * /approve and /token in routes/mcpOAuth.js. Returns { audience, consentPath,
+ * resource, resourceName, floor, offered(scopeStr), connectionName,
+ * connectionsLabel }. `audience` is there only when the row is marked 'api',
+ * `connectionsLabel` (what /token calls a member's connections when there are
+ * too many) only when it is not.
  */
 function clientTerms(client) {
   if (client.audience === API_AUDIENCE) {
     const ceiling = client.scopes || [];
     return {
       audience: API_AUDIENCE,
+      consentPath: ADDON_CONSENT_PATH,
       resource: apiResourceUrl(),
       resourceName: 'the API URL',
       floor: ADDON_BASE_SCOPE,
@@ -149,10 +157,10 @@ function clientTerms(client) {
         return ADDON_SCOPES.filter((s) => s === ADDON_BASE_SCOPE || (requested.includes(s) && ceiling.includes(s)));
       },
       connectionName: (client.clientName || 'Add-on').slice(0, 100),
-      connectionsLabel: 'connected add-ons',
     };
   }
   return {
+    consentPath: '/connect-ai/authorize',
     resource: resourceUrl(),
     resourceName: 'the MCP endpoint URL',
     floor: 'read',
@@ -187,11 +195,11 @@ function scopesLeft(client, approved) {
 
 /**
  * ApiToken filter for one kind of consent-screen key: an add-on's for
- * API_AUDIENCE, AI connections for anything else. Called by the connection cap
- * in routes/mcpOAuth.js (/token), by GET /api/chat/usage, and by
- * services/addOnOps for the live keys of one add-on. `$ne` and not a
- * value: an AI connection carries no `audience` at all, so a value would match
- * none of them.
+ * API_AUDIENCE, AI connections for anything else. Called by the cap on AI
+ * connections in routes/mcpOAuth.js (/token), by GET /api/chat/usage, and for
+ * an add-on's live keys by services/addOnOps and services/addOnConnections.
+ * `$ne` and not a value: an AI connection carries no `audience` at all, so a
+ * value would match none of them.
  */
 function connectionFilter(audience) {
   return { origin: 'oauth', audience: audience === API_AUDIENCE ? API_AUDIENCE : { $ne: API_AUDIENCE } };
@@ -316,9 +324,9 @@ function tokenResponse(rawAccess, rawRefresh, scopes) {
  * account" reflex must end it — the same trust boundary already applied to
  * login sessions and SSE streams right beside it in the auth handlers. Soft
  * revoke (`revokedAt`): the row stays for the data export, but Settings no
- * longer lists it (routes/tokens.js finds only live tokens), and
- * middleware/apiTokenAuth reads only `revokedAt: null`, so access dies on the
- * next request.
+ * longer lists it (routes/tokens.js and services/addOnConnections find only
+ * live keys), and middleware/apiTokenAuth reads only `revokedAt: null`, so
+ * access dies on the next request.
  *
  * Returns the number of connections revoked (0 when the user had none).
  */
@@ -337,6 +345,7 @@ module.exports = {
   issuer,
   resourceUrl,
   apiResourceUrl,
+  ADDON_CONSENT_PATH,
   authServerMetadata,
   protectedResourceMetadata,
   s256,

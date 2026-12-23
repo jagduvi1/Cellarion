@@ -39,8 +39,8 @@ describe('isSafeInternalPath', () => {
   });
 
   it('rejects a path long enough to be storage rather than a destination', () => {
-    expect(isSafeInternalPath(`/${'a'.repeat(511)}`)).toBe(true);
-    expect(isSafeInternalPath(`/${'a'.repeat(512)}`)).toBe(false);
+    expect(isSafeInternalPath(`/${'a'.repeat(4095)}`)).toBe(true);
+    expect(isSafeInternalPath(`/${'a'.repeat(4096)}`)).toBe(false);
   });
 });
 

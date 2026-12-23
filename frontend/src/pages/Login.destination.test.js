@@ -52,6 +52,14 @@ test('router state still wins — #1165 is untouched', async () => {
   await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/cellars/abc/room?focusRack=def'));
 });
 
+test('an add-on\'s approve screen is returned to with its whole address, a state of 1,000 characters included', async () => {
+  const from = `/add-ons/connect?${new URLSearchParams({ client_id: 'addon_1', redirect_uri: 'https://labels.example/callback', state: 'a+/='.repeat(250) })}`;
+  routerLocation.state = { from };
+  render(<Login />);
+  await signIn();
+  await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(from));
+});
+
 test('falls back to a stashed destination when the router state is gone', async () => {
   // The shape after cancelling at the provider: "Back to login" navigates
   // without state, so only the stash remembers where they were heading.

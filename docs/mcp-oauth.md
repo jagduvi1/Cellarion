@@ -13,10 +13,11 @@ resource indicators (RFC 8707). MCP Authorization spec (2025-06-18).
 
 An OAuth access token **is a scoped, expiring `cel_` `ApiToken`** (`origin:
 'oauth'`). So it flows through the same auth path as a user-minted PAT: the
-per-tool registry filter decides which tools an AI connection sees, instant
-revoke works, and it appears in the user's connected-tokens list. The additions are `expiresAt`
-(1h access token) + `refreshTokenHash` (rotated every refresh) +
-`oauthClientId` + `resource`, and `audience` on an add-on's key.
+per-tool registry filter decides which tools an AI connection sees, and instant
+revoke works. Settings lists an AI connection among the user's API tokens and
+an add-on in a list of its own (see Connecting an add-on). The additions are
+`expiresAt` (1h access token) + `refreshTokenHash` (rotated every refresh) +
+`oauthClientId` + `resource`, and `audience` and `consent` on an add-on's key.
 
 What confines an AI connection to `/api/mcp` is the audience rule in
 `middleware/apiTokenAuth.js` (`audienceRefusal`), not the `SCOPE_ALLOWLIST`:
@@ -60,9 +61,10 @@ in this paragraph applies to an AI connection.
 **The switch.** Add-ons sit behind the feature flag `addOns`
 (SuperAdmin → Feature flags). While it is off:
 
-- `/api/add-ons` answers `404`;
-- `/authorize`, `/approve` and `/token` answer an add-on as they answer a client
-  id they do not know;
+- `/api/add-ons` answers `404`, except `/api/add-ons/connected`: a member can
+  always see what they connected, and remove it;
+- `/authorize`, `/approve` and `/token` answer an add-on as they answer an add-on
+  they do not know;
 - an add-on's key counts as one without rights, so it can only end itself;
 - `/revoke` works as always.
 
@@ -72,6 +74,70 @@ the flag.
 `resource` on a key is a record of what the consent named. It is not compared
 when the key is used, because the address follows `FRONTEND_URL`.
 
+## Connecting an add-on
+
+**The page.** `/authorize` sends the browser to `/add-ons/connect` with the same
+parameters the AI page gets, except `client_name`: the page asks the server who
+is asking (`GET /api/add-ons/consent`), so an address somebody else wrote cannot
+put a name on it. It shows what the builder says about the add-on, that Cellarion
+has not checked it, and a tick box for each right. `/approve` takes the ticked
+rights and the `version` of what the page showed. If the add-on was edited
+meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
+Cancel always works.
+
+**The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
+does not know it, or its return address is not one of the registered ones, the
+browser goes to `/add-ons/connect?error=invalid_client` or `?error=redirect_uri`:
+Cellarion's own page, never the address in the request. So does a request that
+would make the address of the page longer than 3000 characters
+(`?error=request_too_long`): keep `state` short. Every other mistake goes back to
+the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
+
+**The limits** (`ADDON_LIMITS` in `config/addOnRights.js`):
+
+| Limit | Number | At the limit |
+|---|---|---|
+| Members of an add-on that Cellarion has not checked | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
+| Add-ons one member can have connected | 20 | `/approve` answers `409 addon_connections_full`, `/token` `invalid_grant` |
+| Keys one member can hold for one add-on (phone, tablet, reinstall) | 5 | the oldest ends |
+
+A member counts among the 25 while a key of theirs was issued or refreshed in the
+last 30 days, so the place of someone who stopped using the add-on becomes free,
+and their key still works. Whoever is connected already is never refused.
+
+**Taking a right back.** A right that is asked for and not ticked is taken off
+every key the member has for the add-on, on all their devices. A right that is
+not asked for this time stays as it is.
+
+**The receipt.** The code, and then the key, keeps what the member agreed to
+(`consent`): when, the rights, the add-on's name, who runs it, its website and
+privacy policy, what it said it costs, and whether Cellarion had checked it. The
+server fills it from its own rows, never from the request. It does not change when
+the builder edits the add-on or a right is taken away, it stays on an ended key,
+and it is in the member's data export.
+
+**The list.** `GET /api/add-ons/connected` lists the add-ons a member has
+connected, one entry for each, whatever the number of keys. `DELETE
+/api/add-ons/connected/:clientId` ends all its keys and the codes it has not used.
+
+**For builders:**
+
+- An approval gives the rights named in that request. When you need one more
+  right, ask for the full list again: the new key has only what was asked for and
+  ticked.
+- Refresh one request at a time. Of two sent at once, one can be answered
+  `invalid_grant` while the key lives on.
+- Otherwise `invalid_grant` on a refresh means that this key has ended: the
+  member removed the add-on or changed their password, or it was the oldest of
+  more than five. If it was the only key you have for the member, the connection
+  is over: stop, and delete what you hold about them.
+- `invalid_client` is about the add-on and not about one member.
+- A phone app uses an `https` return address it has claimed (an Android App Link,
+  an iOS Universal Link). A `localhost` address is for a program on a computer:
+  any program on the same device can listen there.
+- A member who creates an account and has to confirm their e-mail address does
+  not come back to your request: they press Connect again.
+
 ## Endpoints
 
 | Path | What |
@@ -79,13 +145,16 @@ when the key is used, because the address follows `FRONTEND_URL`.
 | `GET /.well-known/oauth-authorization-server` | RFC 8414 AS metadata (**at origin root**) |
 | `GET /.well-known/oauth-protected-resource/api/mcp` | RFC 9728 PRM (**at origin root**) |
 | `POST /api/mcp/oauth/register` | Dynamic Client Registration |
-| `GET  /api/mcp/oauth/authorize` | validates request → 302 to the consent page |
+| `GET  /api/mcp/oauth/authorize` | validates request → 302 to the consent page of that kind of client |
 | `POST /api/mcp/oauth/approve` | the logged-in user's consent → mints a code (JWT-only) |
 | `POST /api/mcp/oauth/token` | code exchange + refresh rotation |
 | `POST /api/mcp/oauth/revoke` | RFC 7009 revocation |
-| `/connect-ai/authorize` (frontend) | the consent screen |
+| `/connect-ai/authorize` (frontend) | the consent screen for an AI client |
+| `/add-ons/connect` (frontend) | the consent screen for an add-on |
+| `GET /api/add-ons/consent` | what that screen shows (JWT-only) |
+| `GET /api/add-ons/connected`, `DELETE …/connected/:clientId` | the member's add-ons, and removing one (JWT-only) |
 
-The flow: client hits `/api/mcp` with no token → **401 + `WWW-Authenticate:
+The flow of an AI client: it hits `/api/mcp` with no token → **401 + `WWW-Authenticate:
 Bearer resource_metadata="…"`** → client fetches PRM → AS metadata → registers
 (DCR) → opens `/authorize` in the user's browser → backend 302s to
 `/connect-ai/authorize` → user logs in (inline) + approves → `/approve` mints a
@@ -125,7 +194,8 @@ location /.well-known/oauth-protected-resource {
 
 (The `/authorize`, `/token`, `/register`, `/revoke` endpoints are under
 `/api/mcp/oauth/*` and are already covered by the existing `/api` proxy — no
-extra rule needed. `/connect-ai/authorize` is a normal SPA route.)
+extra rule needed. `/connect-ai/authorize` and `/add-ons/connect` are normal SPA
+routes.)
 
 Everything else is already in place: prod `FRONTEND_URL=https://cellarion.app`
 (the issuer + all endpoint URLs derive from it), TLS via Traefik (all endpoints
@@ -167,9 +237,9 @@ rule block it.
 5. **Consent is a logged-in user's decision** — `/approve` is JWT-only,
    re-validates the whole request server-side, and demo accounts are blocked.
 6. **Everything is revocable + bounded** — instant revoke (per token, or the
-   user deletes it in Settings), a per-account cap of 20 live connections of
-   each kind (AI connections and add-ons are counted apart), and the tokens are
-   covered by GDPR export + account-deletion erasure.
+   user deletes it in Settings), a per-account cap of 20 AI connections and, apart
+   from them, 20 add-ons, and the tokens are covered by GDPR export +
+   account-deletion erasure.
 
 ## Rollback
 

@@ -235,13 +235,17 @@
       "addon_rules_required": "Accept the add-on rules first.",
       "addon_name_invalid": "Give the add-on a name of {{min}} to {{max}} characters.",
       "addon_name_reserved": "The name of the add-on, and of who runs it, cannot contain \"Cellarion\".",
-      "addon_name_characters": "The name of the add-on, or of who runs it, has a hidden character (some emoji have one), or mixes two alphabets. Use only one alphabet.",
+      "addon_name_characters": "The name of the add-on, or of who runs it, has an emoji or a hidden character, or mixes two alphabets. Use the letters of one alphabet.",
       "addon_name_taken": "Another add-on already has this name, or one that looks the same.",
       "addon_field_invalid": "A field is empty, too short, too long, or has a hidden character (some emoji have one): {{field}}",
       "addon_https_required": "The website and the privacy policy must be addresses that start with https://",
       "addon_email_invalid": "Enter a valid contact email address.",
       "addon_return_addresses_invalid": "Give 1 to {{max}} return addresses that start with https:// (http:// only for localhost), without # or a user name.",
-      "addon_incomplete": "This add-on was not removed completely. Remove it again."
+      "addon_incomplete": "This add-on was not removed completely. Remove it again.",
+      "addon_link_invalid": "This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.",
+      "addon_full": "You cannot connect this add-on now. It can have {{max}} members until Cellarion has checked it, and it has that many.",
+      "addon_connections_full": "You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.",
+      "addon_changed": "This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again."
     }
   },
   "auth": {
@@ -7820,6 +7824,26 @@
         "label": "Ask about one wine at a time: whether you own it or have rated it, and how well it fits your taste",
         "hint": "This does not give it a list of your wines."
       }
+    },
+    "consent": {
+      "title": "Connect an add-on",
+      "notChecked": "Cellarion has not checked this add-on. Connect it only if you know who runs it and trust them.",
+      "builderSays": "What its builder says",
+      "tick": "Tick what you want to allow.",
+      "selectAll": "Select all",
+      "before": "You have connected this add-on before. What it may do already is ticked. Untick it to take it back.",
+      "responsible": "Whoever runs this add-on is responsible for what it receives. You can remove it at any time in Settings, but what it already has stays with them: ask them to delete it.",
+      "payment": "Any payment is between you and them. Cellarion takes no part in it.",
+      "sentTo": "Afterwards you are sent to {{host}}.",
+      "sentToDevice": "Afterwards you are sent to a program on this device. Allow it only if you just started this there.",
+      "allow": "Allow",
+      "demo": "You cannot connect an add-on in the demo. Create a free account to use one."
+    },
+    "connected": {
+      "title": "Connected add-ons",
+      "since": "Connected {{date}}",
+      "removeConfirm": "Remove \"{{name}}\"? It loses access to your account at once. What it has added stays.",
+      "keeps": "What it has received stays with whoever runs it: ask them to delete it."
     }
   }
 }

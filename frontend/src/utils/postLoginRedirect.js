@@ -27,9 +27,13 @@
 
 const STORAGE_KEY = 'cellarion.postLoginRedirect';
 
-// Generous for a deep link with a query string; small enough that the key
-// cannot be used as general-purpose storage.
-const MAX_LENGTH = 512;
+// The longest address a sign-in returns to is an add-on's approve screen, whose
+// query holds a return address and a `state` of the add-on's own. The server
+// sends nobody to one of more than 3000 characters (backend routes/mcpOAuth.js,
+// MAX_ADDON_PAGE_ADDRESS), so a request that gets here always fits.
+// The checks below keep a path inside the app; the length only keeps the key
+// from being general-purpose storage.
+const MAX_LENGTH = 4096;
 
 // C0 controls plus DEL. A newline or tab inside a path is never legitimate
 // here, and is the classic way to smuggle something past a naive check.

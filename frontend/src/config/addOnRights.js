@@ -1,8 +1,11 @@
 /**
- * The rights an add-on can ask for, and the words for each. `label` says what
- * the add-on may do, `hint` what that right does not give it. They are written
- * for the member who connects one: "you" is the member, also where a builder
- * reads them (components/AddOnForm).
+ * What an add-on is described with: the rights it can ask for with the words
+ * for each, and the labels of its fields. Read by the approve screen
+ * (pages/ConnectAddOn), the list of connected add-ons and the builder's form.
+ *
+ * Of a right, `label` says what the add-on may do, `hint` what that right does
+ * not give it. They are written for the member who connects one: "you" is the
+ * member, also where a builder reads them (components/AddOnForm).
  *
  * The list is the twin of backend config/addOnRights (REGISTRABLE_SCOPES after
  * the one every add-on has). Literal keys with English fallbacks, as in
@@ -36,5 +39,38 @@ export function addOnRightText(t, right) {
       };
     default:
       return { label: right, hint: '' };
+  }
+}
+
+/**
+ * The label of a field, by its name in the API. A refusal names the field that
+ * way too (`addon_field_invalid`), so BuildAddOnSection words it from here.
+ */
+export function addOnFieldLabel(t, field) {
+  switch (field) {
+    case 'name': return t('common.name', 'Name');
+    case 'purpose': return t('settings.addOns.purposeLabel', 'What it adds');
+    case 'operator': return t('settings.addOns.operatorLabel', 'Who runs it');
+    case 'website': return t('settings.addOns.websiteLabel', 'Website');
+    case 'privacyUrl': return t('settings.addOns.privacyLabel', 'Privacy policy');
+    case 'contactEmail': return t('settings.addOns.emailLabel', 'Contact email');
+    case 'cost': return t('settings.addOns.costLabel', 'What it costs');
+    case 'runsOn': return t('settings.addOns.runsOnLabel', 'Where it runs');
+    case 'rights': return t('settings.addOns.rightsLabel', 'What it may do');
+    case 'redirectUris': return t('settings.addOns.redirectLabel', 'Return addresses');
+    default: return field;
+  }
+}
+
+/**
+ * The host of an address a builder gave: what a member reads in place of the
+ * link, so that no text of the builder's can say it leads somewhere else. The
+ * address as it is when it cannot be read.
+ */
+export function hostOf(address) {
+  try {
+    return new URL(address).host;
+  } catch {
+    return address;
   }
 }

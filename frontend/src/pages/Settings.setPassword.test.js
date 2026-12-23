@@ -24,6 +24,7 @@ vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', 
 vi.mock('../components/ApiTokensSection', () => ({ default: () => null }));
 vi.mock('../components/LanguagePicker', () => ({ default: () => null }));
 vi.mock('../components/AiConnectSection', () => ({ default: () => null }));
+vi.mock('../components/ConnectedAddOnsSection', () => ({ default: () => null }));
 vi.mock('../components/SelfHostedBridgeSection', () => ({ default: () => null }));
 vi.mock('../components/RegistryAppKeysSection', () => ({ default: () => null }));
 vi.mock('../components/RegistryConnectionSection', () => ({ default: () => null }));

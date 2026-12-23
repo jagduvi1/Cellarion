@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ADD_ON_RIGHTS, BASE_RIGHT, addOnRightText } from '../config/addOnRights';
+import { ADD_ON_RIGHTS, BASE_RIGHT, addOnFieldLabel, addOnRightText } from '../config/addOnRights';
 import AddOnRules from './AddOnRules';
 
 // The fields of an add-on, for registering one and for editing it. The values
@@ -37,26 +37,6 @@ export const toAddOnBody = (values) => ({
   cost: values.cost.trim(),
   redirectUris: values.redirectUris.split('\n').map((line) => line.trim()).filter(Boolean),
 });
-
-/**
- * The label of a field, by its name in the API. A refusal names the field that
- * way too (`addon_field_invalid`), so BuildAddOnSection words it from here.
- */
-export function addOnFieldLabel(t, field) {
-  switch (field) {
-    case 'name': return t('common.name', 'Name');
-    case 'purpose': return t('settings.addOns.purposeLabel', 'What it adds');
-    case 'operator': return t('settings.addOns.operatorLabel', 'Who runs it');
-    case 'website': return t('settings.addOns.websiteLabel', 'Website');
-    case 'privacyUrl': return t('settings.addOns.privacyLabel', 'Privacy policy');
-    case 'contactEmail': return t('settings.addOns.emailLabel', 'Contact email');
-    case 'cost': return t('settings.addOns.costLabel', 'What it costs');
-    case 'runsOn': return t('settings.addOns.runsOnLabel', 'Where it runs');
-    case 'rights': return t('settings.addOns.rightsLabel', 'What it may do');
-    case 'redirectUris': return t('settings.addOns.redirectLabel', 'Return addresses');
-    default: return field;
-  }
-}
 
 export default function AddOnForm({ values, onChange, registering = false, rulesVersion }) {
   const { t } = useTranslation();

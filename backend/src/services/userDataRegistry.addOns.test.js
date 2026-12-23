@@ -1,13 +1,16 @@
 /**
  * The add-ons a member registered, in the data export and at the erasure of the
- * account (the AddOn entry in services/userData/credentialsAndUsage.js).
+ * account, and what the export says of the add-ons they connected (the AddOn and
+ * the ApiToken entry in services/userData/credentialsAndUsage.js).
  *
  * WHY THIS TEST EXISTS:
  * What the member wrote sits on two rows, and only one of them names the
  * member: the export has to bring the rights and the return addresses from the
  * other one, and never the hash of the secret that sits beside them. At the
  * erasure, an add-on whose owner is gone may not go on holding other members'
- * keys: nobody could end it any more.
+ * keys: nobody could end it any more. And a member has a right to know who got
+ * their data: once a builder has removed an add-on, only the member's own key
+ * still says who ran it.
  */
 
 // services/search.js eagerly requires the ESM-only `meilisearch` package,
@@ -77,6 +80,26 @@ describe('the export', () => {
     await entry.exportFragment(ctx);
     expect(query.limit).toHaveBeenCalledWith(EXPORT_MAX);
     expect(ctx.truncated).toEqual({ addOns: EXPORT_MAX });
+  });
+});
+
+describe('the add-ons a member connected, in the export', () => {
+  const keys = REGISTRY.find((e) => e.model === ApiToken);
+
+  test('each with what the member allowed and who runs it; no other key carries such a record', async () => {
+    const consent = {
+      at: new Date(0), rights: ['identity', 'wine_match'], name: 'Cellar Planner', operator: 'Example AB', website: 'https://planner.example/',
+      privacyUrl: 'https://planner.example/privacy', cost: 'Free', checked: false,
+    };
+    jest.spyOn(ApiToken, 'find').mockReturnValue(chain([
+      { name: 'Cellar Planner', scopes: ['identity'], origin: 'oauth', audience: 'api', consent, tokenHash: 'the hash', revokedAt: new Date(1) },
+      { name: 'Home Assistant', scopes: ['read'], tokenHash: 'the hash', revokedAt: null },
+    ]));
+    const { apiTokens } = await keys.exportFragment({ userId: OWNER, truncated: {} });
+    expect(apiTokens[0]).toMatchObject({ name: 'Cellar Planner', audience: 'api', scopes: ['identity'], consent, revokedAt: new Date(1) });
+    expect(apiTokens[1]).toMatchObject({ name: 'Home Assistant', origin: 'personal' });
+    expect(apiTokens[1]).not.toHaveProperty('consent');
+    expect(JSON.stringify(apiTokens)).not.toContain('the hash');
   });
 });
 

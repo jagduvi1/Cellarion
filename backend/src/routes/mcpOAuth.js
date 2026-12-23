@@ -8,6 +8,8 @@ const OAuthAuthCode = require('../models/OAuthAuthCode');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
+const { whyBlocked, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
+const { errorBody } = require('../config/errorCodes');
 const rateLimitsConfig = require('../config/rateLimits');
 
 // Dedicated strict limiter for unauthenticated Dynamic Client Registration:
@@ -71,7 +73,7 @@ const oauthLimiter = rateLimit({
 });
 const eventBus = require('../services/eventBus');
 const {
-  CLIENT_AUTH_METHODS, issuer, clientTerms, isSwitchedOffAddOn, scopesLeft, connectionFilter, verifyPkce,
+  CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, clientTerms, isSwitchedOffAddOn, scopesLeft, connectionFilter, verifyPkce,
   isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, tokenResponse,
 } = require('../services/mcpOAuth');
 
@@ -80,16 +82,19 @@ const {
 // Mounted at /api/mcp/oauth. Endpoints:
 //   POST /register   RFC 7591 Dynamic Client Registration (public, rate-limited)
 //   GET  /authorize  validate the request, then bounce the browser to the
-//                    frontend consent page (the interactive step)
+//                    frontend consent page (the interactive step): one for AI
+//                    connections, another for add-ons
 //   POST /approve    the logged-in user's consent → mints a single-use code
 //   POST /token      code→token exchange + refresh-token rotation
 //   POST /revoke     RFC 7009 token revocation
 //
 // The issued access token is a scoped, EXPIRING cel_ ApiToken (origin:'oauth'),
-// so bearer auth, instant revoke and the connected-tokens UI treat it as any
-// other token. What it is for, the MCP endpoint or the REST API, is decided by
-// the client's own row (clientTerms in services/mcpOAuth), never by the request
-// or the browser, and enforced by middleware/apiTokenAuth.js on every call.
+// so bearer auth and instant revoke treat it as any other token. What it is
+// for, the MCP endpoint or the REST API, is decided by the client's own row
+// (clientTerms in services/mcpOAuth), never by the request or the browser, and
+// enforced by middleware/apiTokenAuth.js on every call. A member's add-ons are
+// listed and removed at /api/add-ons/connected (services/addOnConnections), AI
+// connections among the other tokens at /api/tokens.
 
 // /token and /revoke are application/x-www-form-urlencoded (RFC 6749 §4.1.3 /
 // RFC 7009). The global express.json() skips those content-types, so add a
@@ -105,10 +110,15 @@ router.use(express.urlencoded({ extended: false }));
 const MAX_REDIRECT_URIS = 10;
 const MAX_REDIRECT_URI_LEN = 2048;
 const MAX_REDIRECT_URIS_TOTAL_LEN = 5 * MAX_REDIRECT_URI_LEN;
-// Per kind of connection: AI connections (Claude + ChatGPT + Desktop + …) and
-// add-ons are counted apart, so neither can lock the other out. Generous, but
-// bounded.
+// AI connections (Claude + ChatGPT + Desktop + …), one key each. Generous, but
+// bounded. Add-ons have limits of their own (services/addOnConnections), so
+// neither kind can lock the other out.
 const MAX_OAUTH_CONNECTIONS_PER_USER = 20;
+// The longest address of the add-on page. It is answered in a header, and nginx
+// gives all headers of an answer 4 KB together: a longer one is a 502. The login
+// brings a signed-out member back to any address of this length (MAX_LENGTH in
+// frontend/src/utils/postLoginRedirect.js).
+const MAX_ADDON_PAGE_ADDRESS = 3000;
 // A refresh token that was just rotated away is honoured once more for this
 // long after the rotation (OAUTH_REFRESH_GRACE_S seconds; 0 = never). A
 // client whose rotation response was lost in transit, or a second process of
@@ -150,6 +160,17 @@ function redirectError(res, redirectUri, error, description, state) {
   if (description) u.searchParams.set('error_description', description);
   if (state) u.searchParams.set('state', state);
   return res.redirect(302, u.toString());
+}
+// A member who pressed Connect in an add-on is looking at the answer of
+// /authorize, so it refuses an add-on on a page of the app and not with JSON.
+// An id that no row has tells by its prefix alone that it was meant as an
+// add-on's (generateAddOnClientId in models/OAuthClient).
+const isAddOnId = (clientId) => clientId.startsWith('addon_');
+// `reason` is one of our own words. Nothing from the request goes into the
+// address, and the browser is never sent to the address in the request: it is
+// not trusted here.
+function addOnErrorPage(res, reason) {
+  return res.redirect(302, `${issuer()}${ADDON_CONSENT_PATH}?error=${reason}`);
 }
 
 // ── POST /register — Dynamic Client Registration (RFC 7591) ──────────────────
@@ -231,11 +252,16 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
 
     // Client + redirect_uri are validated FIRST and pre-redirect: an unknown
     // client or unregistered redirect_uri must never be redirected to (open-
-    // redirect / code-leak guard) — these fail with a plain 400.
+    // redirect / code-leak guard) — these fail with a plain 400, or on our own
+    // page for an add-on.
     if (!client_id || typeof client_id !== 'string') return oauthError(res, 400, 'invalid_request', 'client_id is required');
     const client = await OAuthClient.findOne({ clientId: client_id });
-    if (!client || isSwitchedOffAddOn(client)) return oauthError(res, 400, 'invalid_client', 'unknown client_id');
+    if (!client || isSwitchedOffAddOn(client)) {
+      if (isAddOnId(client_id)) return addOnErrorPage(res, 'invalid_client');
+      return oauthError(res, 400, 'invalid_client', 'unknown client_id');
+    }
     if (!redirect_uri || !redirectUriRegistered(client, redirect_uri)) {
+      if (isAddOnId(client_id)) return addOnErrorPage(res, 'redirect_uri');
       return oauthError(res, 400, 'invalid_request', 'redirect_uri does not match a registered URI');
     }
 
@@ -252,7 +278,7 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     // Hand off to the frontend consent screen, carrying the (validated) request.
     // The user authenticates there (they have their session) and approves; the
     // frontend POSTs back to /approve, which re-validates everything server-side.
-    const consent = new URL(`${issuer()}/connect-ai/authorize`);
+    const consent = new URL(`${issuer()}${terms.consentPath}`);
     consent.searchParams.set('client_id', client_id);
     consent.searchParams.set('redirect_uri', redirect_uri);
     consent.searchParams.set('code_challenge', code_challenge);
@@ -260,13 +286,68 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     consent.searchParams.set('scope', typeof scope === 'string' ? scope : '');
     if (state) consent.searchParams.set('state', state);
     if (resource) consent.searchParams.set('resource', resource);
-    if (client.clientName) consent.searchParams.set('client_name', client.clientName);
-    return res.redirect(302, consent.toString());
+    // The add-on page asks the server who is asking (GET /api/add-ons/consent),
+    // so an address somebody else wrote cannot put a name on it.
+    if (client.clientName && !terms.audience) consent.searchParams.set('client_name', client.clientName);
+    const page = consent.toString();
+    // Not back to the add-on: that address would carry the same long `state`.
+    if (terms.audience && page.length > MAX_ADDON_PAGE_ADDRESS) return addOnErrorPage(res, 'request_too_long');
+    return res.redirect(302, page);
   } catch (err) {
     console.error('OAuth authorize error:', err);
     return oauthError(res, 500, 'server_error', 'authorization failed');
   }
 });
+
+/**
+ * The user's scope CHOICE, for /approve: { scopes } or { error }. The consent
+ * page may NARROW the client's requested scopes ("connect read-only" is a
+ * promise the launch post makes, and the consent moment is where it belongs).
+ * Rules: the choice must be a subset of what the client requested (offered =
+ * requested ∩ grantable), and the floor must be in it: 'read' for an assistant —
+ * every flow starts with lookups, so a read-less grant would just be a broken
+ * connector — and 'identity' for an add-on. No choice (older consent pages,
+ * direct API callers) → the full intersection, for an assistant only. An
+ * add-on's consent is always an explicit list: a page that does not show its
+ * rights must not be able to grant them.
+ */
+function chosenScopes(terms, offered, chosen) {
+  if (chosen === undefined && !terms.audience) return { scopes: offered };
+  if (!Array.isArray(chosen) || chosen.length === 0 || chosen.some((s) => typeof s !== 'string')) {
+    return { error: 'scopes must be a non-empty array of scope strings' };
+  }
+  const invalid = chosen.filter((s) => !offered.includes(s));
+  if (invalid.length) return { error: `scopes not requested by the client: ${invalid.join(', ')}` };
+  if (!chosen.includes(terms.floor)) return { error: `the ${terms.floor} scope is required` };
+  return { scopes: offered.filter((s) => chosen.includes(s)) }; // canonical order, deduped
+}
+
+/**
+ * What an Allow takes for an add-on, before its code is made: { consent,
+ * declined }, the receipt for the code row and the rights the member left out,
+ * or { refusal: { status, body } }. `version` is the one the page got with the
+ * add-on's description (GET /api/add-ons/consent), so the receipt is what the
+ * member read.
+ */
+async function allowAddOn(userId, client, { offered, choice, version }) {
+  const refused = (status, body) => ({ refusal: { status, body } });
+  // Before the choice is judged: a right the builder took off while the page was
+  // open makes the choice invalid, and only `addon_changed` tells the page to
+  // show the add-on again.
+  const record = await consentRecord(client, choice.scopes || [], version);
+  if (record.error === 'unknown') return refused(400, { error: 'unknown client' });
+  if (record.error) return refused(409, errorBody('addon_changed'));
+  if (choice.error) return refused(400, { error: choice.error });
+
+  const blocked = await whyBlocked(userId, client);
+  if (blocked) return refused(409, blocked);
+
+  // A right that was offered and left out is a right taken back, also from what
+  // the member allowed on their other devices.
+  const declined = offered.filter((right) => !choice.scopes.includes(right));
+  if (declined.length) await takeBack(userId, client, declined);
+  return { consent: record.consent, declined };
+}
 
 // ── POST /approve — the logged-in user's consent decision ────────────────────
 // JWT-only (requireAuth + requireNonDemo): the consenting party is a real
@@ -304,32 +385,13 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       return res.status(400).json({ error: 'invalid resource' });
     }
 
-    // The user's scope CHOICE: the consent page may NARROW the client's
-    // requested scopes ("connect read-only" is a promise the launch post
-    // makes, and the consent moment is where it belongs). Rules: the choice
-    // must be a subset of what the client requested (offered = requested ∩
-    // grantable), and the floor must be in it: 'read' for an assistant —
-    // every flow starts with lookups, so a read-less grant would just be a
-    // broken connector — and 'identity' for an add-on. `scopes` absent (older
-    // consent pages, direct API callers) → the full intersection, for an
-    // assistant only. An add-on's consent is always an explicit list: a page
-    // that does not show its rights must not be able to grant them.
     const offered = terms.offered(scope);
-    let scopes = offered;
-    if (req.body.scopes !== undefined || terms.audience) {
-      const chosen = req.body.scopes;
-      if (!Array.isArray(chosen) || chosen.length === 0 || chosen.some((s) => typeof s !== 'string')) {
-        return res.status(400).json({ error: 'scopes must be a non-empty array of scope strings' });
-      }
-      const invalid = chosen.filter((s) => !offered.includes(s));
-      if (invalid.length) {
-        return res.status(400).json({ error: `scopes not requested by the client: ${invalid.join(', ')}` });
-      }
-      if (!chosen.includes(terms.floor)) {
-        return res.status(400).json({ error: `the ${terms.floor} scope is required` });
-      }
-      scopes = offered.filter((s) => chosen.includes(s)); // canonical order, deduped
-    }
+    const choice = chosenScopes(terms, offered, req.body.scopes);
+    const addOn = terms.audience ? await allowAddOn(req.user.id, client, { offered, choice, version: req.body.version }) : null;
+    if (addOn?.refusal) return res.status(addOn.refusal.status).json(addOn.refusal.body);
+    if (choice.error) return res.status(400).json({ error: choice.error });
+    const { scopes } = choice;
+
     const rawCode = OAuthAuthCode.generateCode();
     await OAuthAuthCode.create({
       codeHash: OAuthAuthCode.hashCode(rawCode),
@@ -340,10 +402,13 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       codeChallengeMethod: 'S256',
       scopes,
       resource: resource || terms.resource,
+      ...(addOn ? { consent: addOn.consent } : {}),
       expiresAt: new Date(Date.now() + OAuthAuthCode.AUTH_CODE_TTL_MS),
     });
 
-    logAudit(req, 'oauth.consent_granted', { type: 'user', id: req.user.id }, { clientId: client_id, scopes });
+    logAudit(req, 'oauth.consent_granted', { type: 'user', id: req.user.id }, {
+      clientId: client_id, scopes, ...(addOn ? { name: addOn.consent.name, declined: addOn.declined } : {}),
+    });
 
     const u = new URL(redirect_uri);
     u.searchParams.set('code', rawCode);
@@ -354,6 +419,17 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     return res.status(500).json({ error: 'consent failed' });
   }
 });
+
+/**
+ * Whether an add-on may keep the key /token has just stored for it. It can be
+ * removed while that request runs, after its keys were looked up to be ended:
+ * by its builder, and the client's row is gone (services/addOnOps), or by the
+ * member, and their codes are (services/addOnConnections).
+ */
+async function stillConnecting(client, codeDoc) {
+  const rows = await Promise.all([OAuthClient.exists({ _id: client._id }), OAuthAuthCode.exists({ _id: codeDoc._id })]);
+  return rows.every(Boolean);
+}
 
 /**
  * Authenticate the client at the token/revoke endpoints (RFC 6749 §2.3.1).
@@ -470,9 +546,17 @@ router.post('/token', oauthLimiter, async (req, res) => {
       const scopes = scopesLeft(client, codeDoc.scopes);
 
       // Bound how many live connections of this kind one account can accrue.
-      const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, ...connectionFilter(terms.audience), revokedAt: null });
-      if (activeConnections >= MAX_OAUTH_CONNECTIONS_PER_USER) {
-        return refuse(client, 400, 'invalid_grant', `too many ${terms.connectionsLabel} (max ${MAX_OAUTH_CONNECTIONS_PER_USER}); revoke one in Settings`);
+      if (terms.audience) {
+        // /approve told the member already, but a code waits for up to five
+        // minutes and others may have connected meanwhile.
+        const blocked = await whyBlocked(codeDoc.user, client);
+        if (blocked) return refuse(client, 400, 'invalid_grant', blocked.error);
+        await makeRoom(codeDoc.user, client);
+      } else {
+        const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, ...connectionFilter(terms.audience), revokedAt: null });
+        if (activeConnections >= MAX_OAUTH_CONNECTIONS_PER_USER) {
+          return refuse(client, 400, 'invalid_grant', `too many ${terms.connectionsLabel} (max ${MAX_OAUTH_CONNECTIONS_PER_USER}); revoke one in Settings`);
+        }
       }
 
       const cred = rotateCredentials();
@@ -483,15 +567,12 @@ router.post('/token', oauthLimiter, async (req, res) => {
         origin: 'oauth',
         oauthClientId: client.clientId,
         resource: codeDoc.resource || terms.resource,
-        ...(terms.audience ? { audience: terms.audience } : {}),
+        ...(terms.audience ? { audience: terms.audience, consent: codeDoc.consent } : {}),
         ...cred.fields,
       });
-      // An add-on can be removed while this request runs, after its keys were
-      // looked up to be ended. This key would open nothing (middleware/
-      // apiTokenAuth) but stay in the member's list as a live connection.
-      if (terms.audience && !(await OAuthClient.exists({ _id: client._id }))) {
+      if (terms.audience && !(await stillConnecting(client, codeDoc))) {
         await ApiToken.updateOne({ _id: token._id }, { $set: { revokedAt: new Date() } });
-        return refuse(client, 400, 'invalid_grant', 'the client is no longer registered');
+        return refuse(client, 400, 'invalid_grant', 'the add-on was removed');
       }
       // Mark used → make the client permanent (drop the never-used TTL).
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});

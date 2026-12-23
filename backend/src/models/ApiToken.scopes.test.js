@@ -1,6 +1,7 @@
 /**
  * Which scopes a stored key may hold (models/ApiToken): an add-on right only
- * on a key marked for the REST API, and nothing else on such a key.
+ * on a key marked for the REST API, and nothing else on such a key. And the
+ * record of what a member allowed an add-on, which the key keeps as it is.
  *
  * WHY THIS TEST EXISTS:
  * The routes choose the scopes, but the model is what keeps the two sets apart
@@ -80,13 +81,44 @@ describe('the audience of a key', () => {
   });
 });
 
+const CONSENT = {
+  at: new Date('2026-05-01T10:00:00Z'), rights: ['identity', 'wine_match'], name: 'Cellar Planner', operator: 'Vine Ltd',
+  website: 'https://planner.example/', privacyUrl: 'https://planner.example/privacy', cost: 'Free', checked: false,
+};
+
+describe('the record of a consent', () => {
+  test('a new add-on key keeps every field of it, and nothing else', () => {
+    const key = build({ ...ADD_ON, scopes: ['identity'], consent: { ...CONSENT, contactEmail: 'builder@planner.example' } });
+    expect(key.toObject().consent).toEqual(CONSENT);
+  });
+
+  test.each([
+    ['personal token', {}],
+    ['AI connection', AI_CONNECTION],
+  ])('a new %s has none, not even an empty one', (_name, kind) => {
+    expect(Object.keys(build({ ...kind, scopes: ['read'] }).toObject())).not.toContain('consent');
+  });
+
+  test('it cannot be replaced on a loaded row, nor put on one without it', () => {
+    const key = load({ ...ADD_ON, scopes: ['identity'], consent: CONSENT });
+    key.consent = { ...CONSENT, operator: 'Somebody else' };
+    expect(key.toObject().consent).toEqual(CONSENT);
+
+    const earlier = load({ ...ADD_ON, scopes: ['identity'] });
+    earlier.consent = CONSENT;
+    expect(earlier.consent).toBeUndefined();
+  });
+});
+
 describe('ending a key', () => {
   // The names are written out: stored keys hold them, so a right that is
   // renamed in config/addOnRights without a migration must fail here.
   test.each([
     ['a personal token', { scopes: ['read', 'consume', 'write'] }],
     ['an AI connection', { ...AI_CONNECTION, scopes: ['read', 'consume', 'write'] }],
-    ['an add-on key', { ...ADD_ON, scopes: ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read'] }],
+    ['an add-on key', { ...ADD_ON, scopes: ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read'], consent: CONSENT }],
+    // The record says what was allowed then, whatever rights there are today.
+    ['an add-on key whose record names a right there is no more', { ...ADD_ON, scopes: ['identity'], consent: { rights: ['identity', 'old_right'] } }],
   ])('a loaded row of either kind can still be revoked: %s', (_name, row) => {
     const key = load(row);
     key.revokedAt = new Date();
