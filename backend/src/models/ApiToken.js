@@ -178,6 +178,10 @@ const apiTokenSchema = new mongoose.Schema({
 // Look up an OAuth connection by its (hashed) refresh token during a refresh
 // grant. Sparse: only OAuth tokens carry a refreshTokenHash.
 apiTokenSchema.index({ refreshTokenHash: 1 }, { sparse: true });
+// The live keys of one add-on, whoever holds them (services/addOnOps ends them
+// or takes a right off them). Partial: it holds add-on keys only, so a query
+// has to name `audience: 'api'` to use it (connectionFilter in services/mcpOAuth).
+apiTokenSchema.index({ oauthClientId: 1, revokedAt: 1 }, { partialFilterExpression: { audience: API_AUDIENCE } });
 
 /** SHA-256 hex of a raw token — the only form ever stored or queried. */
 apiTokenSchema.statics.hashToken = function (rawToken) {

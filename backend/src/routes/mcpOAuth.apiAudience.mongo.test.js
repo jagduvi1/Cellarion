@@ -13,7 +13,10 @@
  * personal token carry no `audience` at all, so their rows are read, and
  * altered, through the driver.
  *
- * No route makes an add-on's client, so the suite writes that row itself.
+ * An add-on's rights are judged by its client row as it is now, so the suite
+ * also edits and removes that row under a live key. It writes the row itself and
+ * does not register an add-on (/api/add-ons): these are the tests of the keys.
+ * Add-ons are switched on, except where a case switches them off.
  *
  * Every request stays on the test stack: FRONTEND_URL is a dead local address
  * (a route that redirects points there) and fetch follows no redirect. An
@@ -71,7 +74,8 @@ const ONLY_FOR_MCP = { error: 'This token is only valid for the MCP endpoint' };
 const NO_RIGHT_TO_THIS = { error: 'API token scope insufficient for this request' };
 
 describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)', () => {
-  let server; let base; let User; let OAuthClient; let OAuthAuthCode; let ApiToken;
+  let server; let base; let User; let OAuthClient; let OAuthAuthCode; let ApiToken; let SCOPE_ALLOWLIST;
+  const setAddOns = (state) => require('../config/featureFlags').set({ addOns: { state } });
 
   beforeAll(async () => {
     await mongoose.connect(URI);
@@ -81,7 +85,9 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     OAuthClient = require('../models/OAuthClient');
     OAuthAuthCode = require('../models/OAuthAuthCode');
     ApiToken = require('../models/ApiToken');
+    ({ SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth'));
     await Promise.all([User, OAuthClient, OAuthAuthCode, ApiToken].map((model) => model.syncIndexes()));
+    setAddOns('beta');
     server = http.createServer(require('../app')).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
   }, 180000);
@@ -189,6 +195,18 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
   // A dead key is refused before anything else is asked (401). A live add-on
   // key is known, and has no right to the cellars (403).
   const useKey = (accessToken) => call('GET', '/api/cellars', { key: accessToken });
+
+  /** Run `work` while `right` opens GET /api/cellars, so that useKey answers 200 for a key that has it. */
+  const openCellarsTo = async (right, work) => {
+    const ownRules = SCOPE_ALLOWLIST[right];
+    SCOPE_ALLOWLIST[right] = [{ method: 'GET', pattern: /^\/api\/cellars$/ }];
+    try {
+      await work();
+    } finally {
+      if (ownRules) SCOPE_ALLOWLIST[right] = ownRules;
+      else delete SCOPE_ALLOWLIST[right];
+    }
+  };
 
   // ── The cases ─────────────────────────────────────────────────────────────
 
@@ -406,5 +424,96 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     expect(changed.status).toBe(200);
     await isOver(second);
     expect((await useKey(script)).status).toBe(200);
+  });
+
+  test('a right taken off the add-on is gone at the next request, though the key still holds it', async () => {
+    const member = await newMember('narrowed');
+    const { clientId, body } = await connectAddOn(member);
+    expect(body.scope).toBe('identity wishlist_add');
+
+    await openCellarsTo('wishlist_add', async () => {
+      expect((await useKey(body.access_token)).status).toBe(200);
+      await OAuthClient.collection.updateOne({ clientId }, { $set: { scopes: [] } });
+      const closed = await useKey(body.access_token);
+      expect([closed.status, closed.body]).toEqual([403, NO_RIGHT_TO_THIS]);
+      expect((await storedKey(body.access_token)).scopes).toEqual(['identity', 'wishlist_add']);
+
+      const refreshed = await refresh(clientId, body.refresh_token);
+      expect([refreshed.status, refreshed.body.scope]).toEqual([200, 'identity']);
+      expect((await useKey(refreshed.body.access_token)).status).toBe(403);
+    });
+  });
+
+  test('a code approved before the add-on was edited gives only what the add-on still has', async () => {
+    const member = await newMember('early');
+    const clientId = await addOnClient('Cellar Planner', ['wishlist_add', 'cellar_read']);
+    const consent = () => approve(member, clientId, ADDON_REDIRECT, {
+      scope: 'identity wishlist_add cellar_read', scopes: ['identity', 'wishlist_add', 'cellar_read'],
+    });
+    const [first, second] = [await consent(), await consent()];
+    expect([first.status, second.status]).toEqual([200, 200]);
+
+    await OAuthClient.collection.updateOne({ clientId }, { $set: { scopes: ['cellar_read'] } });
+    const issued = await exchange(clientId, first);
+    expect([issued.status, issued.body.scope]).toEqual([200, 'identity cellar_read']);
+    expect((await storedKey(issued.body.access_token)).scopes).toEqual(['identity', 'cellar_read']);
+
+    // The builder gives up the address the second code was sent to.
+    await OAuthClient.collection.updateOne({ clientId }, { $set: { redirectUris: ['https://planner.example/new'] } });
+    const refused = await exchange(clientId, second);
+    expect([refused.status, refused.body.error]).toEqual([400, 'invalid_grant']);
+    expect(await ApiToken.countDocuments({ user: member._id })).toBe(1);
+  });
+
+  test('a key whose add-on is removed is dead at the next request, without being revoked', async () => {
+    const member = await newMember('left');
+    const { clientId, body } = await connectAddOn(member);
+    expect((await useKey(body.access_token)).status).toBe(403);
+
+    await OAuthClient.collection.deleteOne({ clientId });
+    for (const [method, path] of [['GET', '/api/cellars'], ['DELETE', '/api/tokens/self']]) {
+      const dead = await call(method, path, { key: body.access_token });
+      expect({ path, status: dead.status, body: dead.body }).toEqual({ path, status: 401, body: { error: 'Invalid token' } });
+    }
+    const refused = await refresh(clientId, body.refresh_token);
+    expect([refused.status, refused.body.error]).toEqual([401, 'invalid_client']);
+    expect((await storedKey(body.access_token)).revokedAt).toBeNull();
+  });
+
+  test('switched off: add-ons are unknown and their keys can only end, everything else goes on', async () => {
+    const member = await newMember('switched');
+    const [selfEnding, revoked, waiting] = [await connectAddOn(member, 'One'), await connectAddOn(member, 'Two'), await connectAddOn(member, 'Three')];
+    const ai = await connectAi(member);
+    const script = ApiToken.generateToken();
+    await ApiToken.create({ user: member._id, name: 'My script', tokenHash: sha256(script), scopes: ['read'] });
+
+    await openCellarsTo('identity', async () => {
+      const cellars = async () => (await Promise.all([waiting.body.access_token, script].map(useKey))).map((r) => r.status);
+      expect(await cellars()).toEqual([200, 200]);
+      setAddOns('off');
+      try {
+        expect(await cellars()).toEqual([403, 200]);
+
+        const refused = await refresh(waiting.clientId, waiting.body.refresh_token);
+        expect([refused.status, refused.body]).toEqual([401, (await refresh('mcpc_nobody', 'x')).body]);
+        const asked = await approve(member, waiting.clientId, ADDON_REDIRECT, { scope: 'identity', scopes: ['identity'] });
+        expect([asked.status, asked.body]).toEqual([400, { error: 'unknown client' }]);
+
+        // Both ways to end a key.
+        expect((await call('DELETE', '/api/tokens/self', { key: selfEnding.body.access_token })).status).toBe(200);
+        expect((await call('POST', '/api/mcp/oauth/revoke', { form: { client_id: revoked.clientId, token: revoked.body.access_token } })).status).toBe(200);
+        for (const { body } of [selfEnding, revoked]) expect((await storedKey(body.access_token)).revokedAt).toBeInstanceOf(Date);
+
+        // The assistant: in use, refreshed, and a new one connected.
+        expect((await call('GET', '/api/mcp', { key: ai.body.access_token })).status).toBe(405);
+        const next = await refresh(ai.clientId, ai.body.refresh_token);
+        expect([next.status, next.body.scope]).toEqual([200, 'read write']);
+        expect((await connectAi(member, 'Another Assistant')).status).toBe(200);
+      } finally {
+        setAddOns('beta');
+      }
+      // Nothing was spent meanwhile: the refused refresh token still works.
+      expect((await refresh(waiting.clientId, waiting.body.refresh_token)).status).toBe(200);
+    });
   });
 });

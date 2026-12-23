@@ -1,4 +1,4 @@
-const featureFlags = require('../config/featureFlags');
+const { isOpen } = require('../config/featureFlags');
 
 /**
  * Close a router while its feature flag is off: every route under it answers
@@ -11,8 +11,7 @@ const featureFlags = require('../config/featureFlags');
  * When the flag is deleted from config/featureFlags, this goes with it.
  */
 const requireFeatureOpen = (key) => (req, res, next) => {
-  const feature = featureFlags.get(key);
-  if (feature && feature.state !== 'off') return next();
+  if (isOpen(key)) return next();
   return res.status(404).json({ error: 'Route not found' });
 };
 

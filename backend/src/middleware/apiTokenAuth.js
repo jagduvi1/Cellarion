@@ -1,8 +1,10 @@
 const ApiToken = require('../models/ApiToken');
+const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 const { DEPRECATED_RULES, SUNSET } = require('../config/apiDeprecations');
-const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
+const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
+const { isOpen } = require('../config/featureFlags');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
 const { touchLastActive } = require('../services/lastActive');
@@ -59,8 +61,9 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             (routes/lightsDevice.js), nothing else. The controller itself
  *             is managed from a signed-in session under /api/lights.
  *
- * The rights of an add-on's key are listed in config/addOnRights. None has a
- * rule here, so such a key reaches only SELF_REVOKE below.
+ * The rights of an add-on's key are listed in config/addOnRights, and
+ * addOnScopes below decides which of them still count. None has a rule here, so
+ * such a key reaches only SELF_REVOKE.
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -267,6 +270,29 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
 }
 
 /**
+ * What an add-on's key may do at this moment, or null when its add-on is gone.
+ * The key lists the rights its member approved; which of them still count is
+ * read from the add-on's client row on every request. So a right the builder
+ * took away, and an add-on that was removed, end at the next request, also on a
+ * key created while the edit or the removal was running.
+ *
+ * While add-ons are switched off the list is empty and nothing is read: the key
+ * can still end itself (SELF_REVOKE).
+ *
+ * Only names in ADDON_SCOPES count. The model refuses a row that mixes them
+ * with `read` or `write`, but update queries skip its validator, and one such
+ * scope would open every route it has a rule for.
+ */
+async function addOnScopes(token) {
+  if (!isOpen('addOns')) return [];
+  const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
+    .select('scopes').lean();
+  if (!client) return null;
+  const onTheRow = [ADDON_BASE_SCOPE, ...(client.scopes || [])];
+  return token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s));
+}
+
+/**
  * Authenticate a `cel_...` bearer credential. Called by requireAuth when the
  * credential carries the API-token prefix; sends the error response itself on
  * failure, calls next() with req.user + req.apiToken attached on success.
@@ -301,11 +327,10 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const refusal = audienceRefusal(token, req.method, path);
     if (refusal) return res.status(403).json({ error: refusal });
 
-    // An add-on's key is judged by its add-on rights alone. The model refuses a
-    // row that mixes them with `read` or `write`, but update queries skip its
-    // validator, and one such scope would open every route it has a rule for.
     const isAddOn = token.audience === API_AUDIENCE;
-    const scopes = isAddOn ? token.scopes.filter((s) => ADDON_SCOPES.includes(s)) : token.scopes;
+    const scopes = isAddOn ? await addOnScopes(token) : token.scopes;
+    // The key of an add-on that is gone is answered like a revoked one.
+    if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
       return res.status(403).json({ error: 'API token scope insufficient for this request' });

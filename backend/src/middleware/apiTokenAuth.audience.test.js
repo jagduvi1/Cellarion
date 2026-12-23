@@ -13,7 +13,8 @@
  * middleware needs a route here, in the group of the scope that opens it, and
  * that group in `reaches` of a kind that holds the scope. The key of an add-on
  * is a kind like the others, with other words for the MCP endpoint; what is
- * special about it has its own cases below the table.
+ * special about it has its own cases below the table. The switch for add-ons is
+ * on, and off where a case says so.
  */
 
 jest.mock('../models/ApiToken', () => {
@@ -25,13 +26,16 @@ jest.mock('../models/ApiToken', () => {
     TOKEN_PREFIX: 'cel_',
   };
 });
+jest.mock('../models/OAuthClient', () => ({ findOne: jest.fn() }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../services/apiDeprecationNotices', () => ({ markTokenDeprecatedUse: jest.fn(() => Promise.resolve()) }));
 jest.mock('../services/lastActive', () => ({ touchLastActive: jest.fn(() => Promise.resolve()) }));
 
 const ApiToken = require('../models/ApiToken');
+const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
+const featureFlags = require('../config/featureFlags');
 const { authenticateApiToken, classifyRequest, SCOPE_ALLOWLIST } = require('./apiTokenAuth');
 const { ADDON_SCOPES } = require('../config/addOnRights');
 const { DEPRECATED_RULES, SUNSET } = require('../config/apiDeprecations');
@@ -45,6 +49,8 @@ const BEFORE_SUNSET = new Date(SUNSET.getTime() - 24 * 60 * 60 * 1000);
 beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers({ now: BEFORE_SUNSET });
+  setAddOns('everyone');
+  theClientRow(ADD_ON_ROW);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -195,6 +201,34 @@ const KINDS = [
   ['an AI connection that names the REST API', aiConnection({ resource: 'https://cellarion.app/api' })],
   ['an add-on key with every add-on right', ADD_ON],
 ];
+
+// ---------------------------------------------------------------------------
+// The switch for add-ons, and the add-on's client row
+// ---------------------------------------------------------------------------
+const setAddOns = (state) => featureFlags.set({ addOns: { state } });
+
+const ADD_ON_ROW = { clientId: 'client-1', audience: 'api', scopes: ADDON_SCOPES.filter((right) => right !== 'identity') };
+
+/** The one row in the collection, or null. Found by the whole filter, as a database would. */
+function theClientRow(row) {
+  OAuthClient.findOne.mockImplementation((filter) => {
+    const matches = row !== null && Object.entries(filter).every(([field, value]) => row[field] === value);
+    return { select: () => ({ lean: async () => (matches ? { _id: 'c1', scopes: row.scopes } : null) }) };
+  });
+}
+
+/** Run `work` while `right` opens `route`, as a rule in SCOPE_ALLOWLIST would. */
+async function withRule(right, route, work) {
+  const [method, path] = route.split(' ');
+  const ownRules = SCOPE_ALLOWLIST[right];
+  SCOPE_ALLOWLIST[right] = [{ method, pattern: new RegExp(`^${path}$`) }];
+  try {
+    await work();
+  } finally {
+    if (ownRules) SCOPE_ALLOWLIST[right] = ownRules;
+    else delete SCOPE_ALLOWLIST[right];
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Asking
@@ -354,5 +388,86 @@ describe('what the key of an add-on reaches', () => {
       .map((route) => `${right}: ${route}`));
     expect(opened).toEqual([]);
     expect(ADDON_SCOPES.filter((right) => DEPRECATED_RULES[right])).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The client row of an add-on has the last word, at every request
+// ---------------------------------------------------------------------------
+describe("an add-on's key is judged by the row of its add-on", () => {
+  const ROUTE = 'POST /api/wishlist';
+  const scopesOf = async (key) => (await ask(key, 'DELETE /api/tokens/self')).req.apiToken.scopes;
+
+  test('a right that is no longer on the row closes its route, though the key still holds it', async () => {
+    await withRule('wishlist_add', ROUTE, async () => {
+      theClientRow({ ...ADD_ON_ROW, scopes: ['wishlist_add', 'cellar_read'] });
+      const open = await ask(addOnKey(), ROUTE);
+      expect(open.verdict).toBe('allowed');
+      expect(open.req.apiToken.scopes).toEqual(['identity', 'wishlist_add', 'cellar_read']);
+
+      theClientRow({ ...ADD_ON_ROW, scopes: ['cellar_read'] });
+      expect((await ask(addOnKey(), ROUTE)).verdict).toBe(`403 ${SCOPE_REFUSAL}`);
+      expect(await scopesOf(addOnKey())).toEqual(['identity', 'cellar_read']);
+    });
+  });
+
+  test('a right on the row opens nothing for a key whose member did not approve it', async () => {
+    await withRule('wishlist_add', ROUTE, async () => {
+      const key = oauthKey({ audience: 'api', scopes: ['identity', 'cellar_read'] });
+      expect((await ask(key, ROUTE)).verdict).toBe(`403 ${SCOPE_REFUSAL}`);
+      expect(await scopesOf(key)).toEqual(['identity', 'cellar_read']);
+    });
+  });
+
+  test.each([['an empty list', []], ['no list at all', undefined]])('identity stays when the row has %s', async (_label, scopes) => {
+    theClientRow({ ...ADD_ON_ROW, scopes });
+    expect(await scopesOf(addOnKey())).toEqual(['identity']);
+  });
+
+  // The same id is not enough: a row without the mark is an AI connection's.
+  test.each([
+    ['no row', null],
+    ['a row that is not marked as an add-on', { clientId: 'client-1', scopes: ADDON_SCOPES }],
+    ['another add-on\'s row', { ...ADD_ON_ROW, clientId: 'client-2' }],
+  ])('%s: the key is dead everywhere, also for ending itself', async (_label, row) => {
+    theClientRow(row);
+    const dead = Object.fromEntries(TABLE.map((route) => [route, UNDER_MCP.includes(route) ? `403 ${NOT_FOR_MCP_REFUSAL}` : '401 Invalid token']));
+    expect(await verdictsOf(addOnKey())).toEqual(dead);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The switch for add-ons
+// ---------------------------------------------------------------------------
+describe('the switch for add-ons', () => {
+  test('off: an add-on key can only end itself, and no client row is read', async () => {
+    setAddOns('off');
+    await withRule('identity', 'POST /api/wishlist', async () => {
+      expect(await verdictsOf(addOnKey())).toEqual(expectedVerdicts(ADD_ON));
+    });
+    const { req } = await ask(addOnKey(), 'DELETE /api/tokens/self');
+    expect(req.apiToken).toEqual({ id: 't1', scopes: [] });
+    expect(OAuthClient.findOne).not.toHaveBeenCalled();
+  });
+
+  test('beta and everyone: the same key reaches what its rights open', async () => {
+    await withRule('identity', 'POST /api/wishlist', async () => {
+      for (const state of ['beta', 'everyone']) {
+        setAddOns(state);
+        expect([state, (await ask(addOnKey(), 'POST /api/wishlist')).verdict]).toEqual([state, 'allowed']);
+      }
+    });
+  });
+
+  // The table above holds with the switch on. No other kind of key may notice
+  // it, or pay for a second look in the database.
+  test.each(KINDS.filter(([, kind]) => kind !== ADD_ON))('%s is the same on and off, and reads no client row', async (_name, kind) => {
+    for (const state of ['everyone', 'off']) {
+      setAddOns(state);
+      expect(await verdictsOf(kind.key)).toEqual(expectedVerdicts(kind));
+      const { req } = await ask(kind.key, kind.reaches[0]);
+      expect(req.apiToken).toEqual({ id: 't1', scopes: kind.key.scopes });
+    }
+    expect(OAuthClient.findOne).not.toHaveBeenCalled();
   });
 });

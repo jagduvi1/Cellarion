@@ -76,6 +76,19 @@ const FEATURES = Object.freeze([
     defaultState: 'off',
     since: '2026-12-22',
   }),
+  // Add-ons: a member registers an app or a service of their own that other
+  // members can connect to their account (services/addOnOps, /api/add-ons,
+  // models/AddOn). While this is off, /api/add-ons is closed
+  // (middleware/featureOpen), no add-on gets or refreshes a key
+  // (routes/mcpOAuth), and a key that exists can only end itself
+  // (middleware/apiTokenAuth). From beta on the server answers every caller
+  // alike and the flag only decides who sees the screens.
+  Object.freeze({
+    key: 'addOns',
+    title: 'Add-ons',
+    defaultState: 'off',
+    since: '2026-12-23',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));
@@ -144,6 +157,16 @@ function list() {
   return FEATURES.map((f) => get(f.key));
 }
 
+/**
+ * Whether the server answers for a feature at all: the flag exists and its
+ * state is not 'off'. Read by middleware/featureOpen, middleware/apiTokenAuth
+ * and services/mcpOAuth. Who SEES the feature is enabledKeys.
+ */
+function isOpen(key) {
+  const feature = get(key);
+  return feature !== null && feature.state !== 'off';
+}
+
 // The keys a user sees: every feature out for everyone, plus the ones in
 // beta when the user turned early access on.
 function enabledKeys(earlyAccess) {
@@ -194,4 +217,4 @@ function parseForumPath(input) {
   return { ok: true, value: path };
 }
 
-module.exports = { STATES, FEATURES, FEATURE_KEYS, load, get, list, enabledKeys, set, storedValue, parseForumPath };
+module.exports = { STATES, FEATURES, FEATURE_KEYS, load, get, list, isOpen, enabledKeys, set, storedValue, parseForumPath };

@@ -74,6 +74,25 @@ describe('Modal', () => {
     expect(outer).toHaveBeenCalledTimes(1);
   });
 
+  // A click on text gives the focus to the box itself, which is no tab stop.
+  test('with trapFocus, Tab goes round inside, also backwards from the box or from a message in it', () => {
+    // jsdom has no layout: without this nothing counts as shown.
+    const layout = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    render(<Modal title="T" trapFocus><p tabIndex={-1}>Message</p><button>First</button><button>Last</button></Modal>);
+    const tab = (from, shiftKey) => { from.focus(); fireEvent.keyDown(from, { key: 'Tab', shiftKey }); };
+
+    for (const from of [screen.getByRole('dialog'), screen.getByText('Message'), screen.getByText('First')]) {
+      tab(from, true);
+      expect(screen.getByText('Last')).toHaveFocus();
+    }
+    tab(screen.getByText('Last'), false);
+    expect(screen.getByText('First')).toHaveFocus();
+    // Between two stops the browser moves the focus.
+    tab(screen.getByText('Last'), true);
+    expect(screen.getByText('Last')).toHaveFocus();
+    layout.mockRestore();
+  });
+
   test('exposes dialog semantics', () => {
     render(<Modal title="Edit Wine" onClose={() => {}}>body</Modal>);
     const dialog = screen.getByRole('dialog');

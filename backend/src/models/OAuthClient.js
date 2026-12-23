@@ -3,28 +3,34 @@ const crypto = require('crypto');
 const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
 
 /**
- * OAuthClient — an OAuth 2.1 client registered via Dynamic Client Registration
- * (RFC 7591) at POST /api/mcp/oauth/register. This is how claude.ai / ChatGPT /
- * Claude Desktop obtain a `client_id` for the one-click MCP connector, with no
- * manual setup (MCP Authorization spec).
+ * OAuthClient — an OAuth 2.1 client: an app a member can connect on the consent
+ * screen. Two kinds of row, made in two places.
  *
- * DCR is UNAUTHENTICATED and pre-account: the client registers before any user
- * has logged in, so there is no user ref here (the user binding happens later,
- * on the authorization code and the issued token). That also means these rows
- * are NOT personal data — they hold a connector's redirect URIs and name, not a
- * person's — so they are EXCLUDED from the GDPR export/erasure registry.
+ * An assistant registers itself via Dynamic Client Registration (RFC 7591) at
+ * POST /api/mcp/oauth/register. This is how claude.ai / ChatGPT / Claude
+ * Desktop obtain a `client_id` for the one-click MCP connector, with no manual
+ * setup (MCP Authorization spec). DCR is UNAUTHENTICATED and pre-account: the
+ * client registers before any user has logged in, so there is no user ref here
+ * (the user binding happens later, on the authorization code and the issued
+ * token), and the row is NOT personal data: it holds a connector's redirect
+ * URIs and name, not a person's.
  *
- * Registration is open (spec-required for one-click connect) but bounded: rate-
- * limited at the route, redirect URIs are validated to https/loopback, and a
- * client grants NOTHING on its own — every token still requires a logged-in
+ * An add-on's row is written by services/addOnOps when a member registers it.
+ * It holds no user reference either: models/AddOn, which names the row by its
+ * `clientId`, says whose it is. The AddOn entry of the GDPR registry exports
+ * and erases it with its owner's account, so this model stays in EXCLUDED.
+ *
+ * Open registration is bounded (it is spec-required for one-click connect):
+ * rate-limited at the route, redirect URIs are validated to https/loopback, and
+ * a client grants NOTHING on its own — every token still requires a logged-in
  * user to approve consent at /authorize. A spammed client row is inert.
  *
  * The row decides what the client's keys are for: `audience: 'api'` marks an
  * add-on, whose keys are for the REST API, and `scopes` is the most it may ask
  * for beside `identity`, which every add-on has whether listed or not
  * (clientTerms in services/mcpOAuth). Without the mark the keys are for the
- * MCP endpoint. POST /register sets neither field, so nobody can register
- * an add-on. A marked row holds no user reference either.
+ * MCP endpoint. POST /register sets neither field, so an add-on can only be
+ * registered by a signed-in member.
  */
 const oauthClientSchema = new mongoose.Schema({
   // Public identifier handed back to the client. Random, unguessable.
@@ -56,7 +62,8 @@ const oauthClientSchema = new mongoose.Schema({
   // first time the client completes a token exchange, so an actively-connected
   // client persists forever and is never orphaned while a live token references
   // it. TTL-at-date (expireAfterSeconds 0); a document with expiresAt
-  // null/absent is never expired.
+  // null/absent is never expired. An add-on's row never gets a date: it lives
+  // until its owner removes the add-on, connected to or not.
   expiresAt: { type: Date, default: null },
 });
 
@@ -65,6 +72,10 @@ oauthClientSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 /** Random public client id. Prefixed for readability in logs/DB. */
 oauthClientSchema.statics.generateClientId = function () {
   return 'mcpc_' + crypto.randomBytes(24).toString('hex');
+};
+/** Random public client id of an add-on. What makes a row an add-on's is `audience`, never this prefix. */
+oauthClientSchema.statics.generateAddOnClientId = function () {
+  return 'addon_' + crypto.randomBytes(24).toString('hex');
 };
 /** Random client secret (confidential clients). Returned once, hashed at rest. */
 oauthClientSchema.statics.generateClientSecret = function () {

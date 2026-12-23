@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const oauth = require('./mcpOAuth');
 const ApiToken = require('../models/ApiToken');
 const { ADDON_SCOPES } = require('../config/addOnRights');
+const featureFlags = require('../config/featureFlags');
 
 beforeAll(() => { process.env.FRONTEND_URL = 'https://cellarion.app'; });
 
@@ -127,6 +128,43 @@ describe('clientTerms — the client\'s own row decides what its keys are for', 
     for (const name of [ai, addOnName]) {
       expect(new ApiToken({ name }).validateSync('name')).toBeUndefined();
     }
+  });
+});
+
+describe('scopesLeft — what a client still has of what a member approved', () => {
+  test('an add-on: only what its row still lists, and identity', () => {
+    const row = { audience: 'api', scopes: ['cellar_read', 'bottles_add'] };
+    expect(oauth.scopesLeft(row, ['identity', 'wishlist_add', 'cellar_read'])).toEqual(['identity', 'cellar_read']);
+    expect(oauth.scopesLeft({ audience: 'api' }, ['identity', 'cellar_read'])).toEqual(['identity']);
+  });
+
+  test('an AI connection: the approved list itself, untouched', () => {
+    const approved = ['write', 'consume'];
+    expect(oauth.scopesLeft({ clientName: 'Claude' }, approved)).toBe(approved);
+  });
+});
+
+describe('isSwitchedOffAddOn — the switch reaches add-ons only', () => {
+  afterAll(() => featureFlags.set({}));
+
+  test.each([['off', true], ['beta', false], ['everyone', false]])('add-ons %s', (state, switchedOff) => {
+    featureFlags.set({ addOns: { state } });
+    expect(oauth.isSwitchedOffAddOn({ audience: 'api' })).toBe(switchedOff);
+    for (const client of [{}, { audience: null }, { audience: 'mcp' }]) expect(oauth.isSwitchedOffAddOn(client)).toBe(false);
+  });
+});
+
+describe('isAllowedRedirectUri — https, or http on this machine', () => {
+  test.each([
+    'https://claude.ai/api/mcp/auth_callback', 'http://localhost/cb', 'http://localhost:3000/cb', 'http://127.0.0.1:1410/cb', 'http://[::1]:8080/cb',
+  ])('%s may be registered', (uri) => {
+    expect(oauth.isAllowedRedirectUri(uri)).toBe(true);
+  });
+
+  test.each([
+    'http://evil.example/cb', 'http://localhost.evil.example/cb', 'http://127.0.0.2/cb', 'javascript:alert(1)', 'com.example.app:/cb', '/cb', '', undefined,
+  ])('%s may not', (uri) => {
+    expect(oauth.isAllowedRedirectUri(uri)).toBe(false);
   });
 });
 

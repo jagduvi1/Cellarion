@@ -55,6 +55,21 @@ describe('who sees what', () => {
     expect(featureFlags.enabledKeys(true)).not.toContain('tableEdit');
   });
 
+  test('isOpen: from beta on the server answers, off and an unknown key it does not', () => {
+    const openIn = (state) => { featureFlags.set({ addOns: { state } }); return featureFlags.isOpen('addOns'); };
+    expect({ off: openIn('off'), beta: openIn('beta'), everyone: openIn('everyone') })
+      .toEqual({ off: false, beta: true, everyone: true });
+    expect(featureFlags.isOpen('noSuchFeature')).toBe(false);
+  });
+
+  // Nothing about it is ready to be used: only a super admin may open it.
+  test('add-ons are closed until somebody opens them, also when the stored state is corrupt', () => {
+    expect(featureFlags.isOpen('addOns')).toBe(false);
+    featureFlags.set({ addOns: { state: 'on' } });
+    expect(featureFlags.isOpen('addOns')).toBe(false);
+    expect(featureFlags.enabledKeys(true)).not.toContain('addOns');
+  });
+
   test('only a real true opts in', () => {
     expect(featureFlags.enabledKeys('true')).not.toContain('tableEdit');
     expect(featureFlags.enabledKeys(undefined)).not.toContain('tableEdit');

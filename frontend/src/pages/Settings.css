@@ -310,6 +310,19 @@
   color: var(--color-text-secondary, #777);
 }
 
+/* Text without a space (an add-on's id is 54 characters) breaks instead of
+   running out of the row. Only on the add-on card: in the narrow rows of the
+   other cards a short key or name would break into one letter a line. */
+.add-on-list .api-token-info {
+  overflow-wrap: anywhere;
+}
+
+/* The id and the secret get the focus when they take the form's place: a
+   target, not something to press, so no ring around all of it. */
+.add-on-answer:focus-visible {
+  outline: none;
+}
+
 /* The routes-going-away warning on a token: the shared .alert-warning
    colours (both themes), sized to sit inside the row. */
 .api-token-deprecated {
