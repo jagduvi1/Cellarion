@@ -166,6 +166,9 @@ export default function TastingResults({ tasting, answers }) {
                         : t('tastings.results.same', 'right on the group')}</>
                   )}
                 </p>
+                {g.broughtBy && (
+                  <p className="tasting-ranked-answer">{t('tastings.results.broughtBy', { name: g.broughtBy, defaultValue: 'Brought by {{name}}' })}</p>
+                )}
                 {g.answer && asked.some((field) => field !== 'wine') && (
                   <p className="tasting-ranked-answer">{said(g.answer) || t('tastings.guess.noAnswer', 'No answer on record')}</p>
                 )}

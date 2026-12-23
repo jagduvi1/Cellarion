@@ -143,6 +143,49 @@ describe('the results', () => {
   });
 });
 
+describe('each taster brings a bottle', () => {
+  const mine = { id: 'my-1', letter: null, wine: { name: 'Gran Reserva', producer: 'Tondonia', vintage: '2011' }, answer: {} };
+  const canBring = { ...tastingView().can, bring: true };
+
+  test('the lobby asks a taster for theirs, and an invited member only once they have joined', async () => {
+    view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, can: { ...canBring, score: false } });
+    const first = renderRoom();
+    expect(await screen.findByRole('heading', { name: 'Your bottle' })).toBeTruthy();
+    expect(screen.getByLabelText('wine search')).toBeTruthy();
+    first.unmount();
+    view = { ...view, me: { ...view.me, state: 'invited' }, can: { ...view.can, bring: false } };
+    renderRoom();
+    expect(await screen.findByText('Hanna invites you to this tasting.')).toBeTruthy();
+    expect(screen.queryByText('Your bottle')).toBeNull();
+  });
+
+  test('at the table their letter stands above the glass, and their own glass is named', async () => {
+    view = tastingView({ bring: true, keyHolder: 'bringers', can: canBring, myWines: [{ ...mine, letter: 'C' }] });
+    view.glasses[2] = { ...view.glasses[2], wine: mine.wine };
+    renderRoom();
+    expect(await screen.findByText('Bag your bottle and write C on it.')).toBeTruthy();
+    expect(screen.getByText('Wine C').closest('.tasting-table').textContent).toContain('Tondonia — Gran Reserva 2011');
+  });
+
+  test('the results say who brought a revealed wine, where one is named', async () => {
+    view = tastingView({ bring: true, keyHolder: 'bringers', can: canBring });
+    view.glasses[0] = { ...view.glasses[0], broughtBy: 'Ben' };
+    view.glasses[1] = { ...view.glasses[0], letter: 'B', broughtBy: null };
+    renderRoom();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }));
+    expect(screen.getAllByText(/^Brought by/).map((line) => line.textContent)).toEqual(['Brought by Ben']);
+  });
+
+  test('a host who does not know the others\' wines is not offered an empty line to guess with', async () => {
+    view = hostView({ mode: 'semi_blind', bring: true, keyHolder: 'bringers', guessFields: [{ field: 'wine', points: 10 }] });
+    view.flight = [{ ...view.flight[0], pick: 'pick-a' }, { id: 'w-b', bag: 2, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Ben' }];
+    session.vocabulary = vi.fn(async () => answer({ countries: [], regions: [], grapes: [] }));
+    renderRoom();
+    const choice = await screen.findByLabelText('Which wine');
+    expect([...choice.options].map((option) => [option.value, option.textContent])).toEqual([['', '–'], ['pick-a', 'Brovia — Barolo Cannubi 2016']]);
+  });
+});
+
 describe('the host', () => {
   test('before the start: the setup, and the start waits for a wine', async () => {
     view = hostView({ status: 'planned', flight: [], glasses: null, counts: { wines: 0, flights: 0, tasters: 3, revealed: 0 }, can: { ...hostView().can, arrange: true, start: true, reveal: false, score: false } });

@@ -8,8 +8,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { deleteTasting, startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
-  GUESS_FIELDS, GUESS_POINTS, KEY_HOLDERS_BY_MODE, LIMITS, MODES, REVEAL_STEPS, SCALES,
-  guessFieldText, keyHolderText, modeText, revealStepText,
+  GUESS_FIELDS, GUESS_POINTS, LIMITS, MODES, REVEAL_STEPS, SCALES,
+  guessFieldText, keyHoldersFor, keyHolderText, modeText, needsHelper as asksForHelper, revealStepText,
 } from '../../config/tastings';
 
 const pad = (n, width = 2) => String(n).padStart(width, '0');
@@ -196,7 +196,10 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
   // A choice shows as chosen at once; the server's answer follows.
   const save = (settings) => act(updateTasting(apiFetch, tasting.id, settings), settings);
   const helper = tasting.tasters.find((taster) => taster.role === 'helper' && taster.state === 'joined');
-  const needsHelper = tasting.keyHolder !== 'host';
+  const needsHelper = asksForHelper(tasting);
+  // Where each taster brings a bottle nobody holds the key of a blind tasting,
+  // whatever its hint says of the host or a helper.
+  const nobodyHolds = (mode) => tasting.bring && (mode === 'blind' || mode === 'double_blind');
   // The server starts no tasting that asks for the price before it has the currency a price is judged in.
   const needsCurrency = tasting.guessFields.some((f) => f.field === 'price') && !tasting.currency;
   const blocked = tasting.counts.wines === 0
@@ -209,6 +212,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
 
   const startExplained = () => {
     if (tasting.mode === 'open') return t('tastings.setup.startOpen', 'Everyone in the tasting can start scoring.');
+    if (tasting.bring) return t('tastings.setup.startBring', 'Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others\'.');
     if (tasting.keyHolder === 'helper') return t('tastings.setup.startHelper', { name: helper?.name, defaultValue: 'Each wine gets a letter. {{name}} sees which letter goes on which bottle; you see only letters.' });
     if (tasting.keyHolder === 'split') return t('tastings.setup.startSplit', { name: helper?.name, defaultValue: 'You get the order to number the bags in, and {{name}} a card that turns each number into a letter.' });
     return t('tastings.setup.startBlind', 'Each wine gets a letter, and you get the key: which letter to write on which bottle.');
@@ -241,15 +245,22 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary }) {
               <label key={mode} className={`tasting-mode${tasting.mode === mode ? ' tasting-mode--on' : ''}`}>
                 <input type="radio" name="tasting-mode" checked={tasting.mode === mode} onChange={() => save({ mode })} />
                 <span className="tasting-mode-name">{text.name}</span>
-                <span className="tasting-mode-hint">{text.hint}</span>
+                {!nobodyHolds(mode) && <span className="tasting-mode-hint">{text.hint}</span>}
               </label>
             );
           })}
         </fieldset>
-        {KEY_HOLDERS_BY_MODE[tasting.mode].length > 1 && (
+        <label className="tasting-switch">
+          <input type="checkbox" checked={Boolean(tasting.bring)} onChange={(e) => save({ bring: e.target.checked })} />
+          <span>{t('tastings.setup.bring', 'Each taster brings a bottle')}</span>
+        </label>
+        {tasting.bring && tasting.mode !== 'open' && (
+          <p className="help-text">{t('tastings.setup.bringHint', 'You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle.')}</p>
+        )}
+        {keyHoldersFor(tasting.mode, tasting.bring).length > 1 && (
           <fieldset className="tasting-modes">
             <legend>{t('tastings.setup.keyHolder', 'Who bags the bottles')}</legend>
-            {KEY_HOLDERS_BY_MODE[tasting.mode].map((holder) => {
+            {keyHoldersFor(tasting.mode, tasting.bring).map((holder) => {
               const text = keyHolderText(t, holder);
               return (
                 <label key={holder} className={`tasting-mode${tasting.keyHolder === holder ? ' tasting-mode--on' : ''}`}>

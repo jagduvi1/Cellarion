@@ -15,10 +15,15 @@
  *            name, the group's figures (on the tasting's scale) and
  *            everybody's scores
  * A glass names its wine only when the asker may know it: the tasting is
- * open, the wine is revealed, or they hold the key. A glass never carries a
- * wine's id or its pick key: the id belongs to the host's flight rows, the
- * pick key to the rows of a line-up, and a "which wine" guess names its wine
- * by that key.
+ * open, the wine is revealed, they hold the key, or they brought it. A glass
+ * never carries a wine's id or its pick key: the id belongs to the host's
+ * flight rows, the pick key to the rows of a line-up, and a "which wine" guess
+ * names its wine by that key.
+ *
+ * Where each taster brings a bottle (services/tastingBringers) a third list,
+ * myWines, holds the asker's own with their ids and letters, and the host is
+ * one of the tasters: a flight row of somebody else's wine says who brought
+ * it and nothing of what it is until it is revealed.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -29,6 +34,7 @@ const { CONSUMED_STATUSES } = require('../config/constants');
 const { GUEST_RETENTION_DAYS, LIMITS } = require('../config/tastings');
 const { tallyWines, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
+const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { REFUSE, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,7 +49,9 @@ const bagOf = (wine, index) => wine.bag || index + 1;
 function holdsKey(tasting, me) {
   if (tasting.keyHolder === 'host') return me.role === 'host';
   if (tasting.keyHolder === 'helper') return me.role === 'helper';
-  return false; // split: the host knows the bags, the helper the card, nobody both
+  // split: the host knows the bags, the helper the card, nobody both.
+  // bringers: each knows the wine they brought, and nobody the others'.
+  return false;
 }
 
 /** What a wine is, as the asker may read it. */
@@ -139,7 +147,8 @@ function buildView(tasting, me, ctx) {
   const key = holdsKey(tasting, me);
   const wines = tasting.wines || [];
   const entries = tasting.entries || [];
-  const mayKnow = (wine) => tasting.mode === 'open' || Boolean(wine.revealedAt) || closed || (started && key);
+  const brought = (wine) => joined && isBringerOf(tasting, wine, me);
+  const mayKnow = (wine) => tasting.mode === 'open' || Boolean(wine.revealedAt) || closed || (started && key) || brought(wine);
 
   const guessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
   const guessing = guessFields.length > 0;
@@ -147,6 +156,11 @@ function buildView(tasting, me, ctx) {
   const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency);
 
   const nameOf = (taster) => (taster.user ? ctx.names.get(String(taster.user)) || '' : taster.guestName || '');
+  // The name of the one who brought this wine; null when they are no longer in the tasting.
+  const bringerName = (wine) => {
+    const bringer = wine.broughtBy ? (tasting.tasters || []).find((t) => sameId(t._id, wine.broughtBy)) : null;
+    return (bringer && nameOf(bringer)) || null;
+  };
   const visibleTasters = (tasting.tasters || []).filter((t) => {
     if (isHost) return true;
     if (!joined) return t.role === 'host' || sameId(t._id, me._id);
@@ -156,20 +170,29 @@ function buildView(tasting, me, ctx) {
   // ── flight ──
   let flight = null;
   if (isHost) {
-    flight = wines.map((wine, i) => ({
-      id: wine._id,
-      // The key the tasters pick this wine by, for the host's own guess.
-      ...(matching && wine.pick ? { pick: wine.pick } : {}),
-      bag: bagOf(wine, i),
-      flight: wine.flight,
-      wine: identityOf(wine, me, ctx),
-      hasBottle: Boolean(wine.bottle),
-      letter: wine.letter && (mayKnow(wine)) ? wine.letter : null,
-      revealed: Boolean(wine.revealedAt),
-      // What the guesses are judged against: the host's to check and correct,
-      // so all of it, with the currency a price is on record in.
-      answer: answerOut(wine.answer),
-    }));
+    flight = wines.map((wine, i) => {
+      const own = isHostsOwn(tasting, wine, me);
+      const row = { id: wine._id, bag: bagOf(wine, i), flight: wine.flight, revealed: Boolean(wine.revealedAt), letter: null, wine: null };
+      if (!own) {
+        row.broughtBy = bringerName(wine);
+        // Somebody else's bottle: that it is there, and no more. Not its pick
+        // key either, which would tie who brought it to a row of the line-up.
+        if (!mayKnow(wine)) return row;
+      }
+      return {
+        ...row,
+        // The key the tasters pick this wine by, for the host's own guess.
+        ...(matching && wine.pick ? { pick: wine.pick } : {}),
+        wine: identityOf(wine, me, ctx),
+        hasBottle: Boolean(wine.bottle),
+        letter: wine.letter && (mayKnow(wine)) ? wine.letter : null,
+        // What the guesses are judged against: the host's to check and correct,
+        // so all of it, with the currency a price is on record in. Of a wine
+        // somebody else brought the host reads what the tasters read, when they do.
+        ...(own ? { answer: answerOut(wine.answer) } : {}),
+        ...(!own && wine.revealedAt ? { answer: askedAnswerOut(wine.answer, guessFields) } : {}),
+      };
+    });
   } else if (tasting.mode === 'open' && !started) {
     flight = wines.map((wine) => ({ flight: wine.flight, wine: identityOf(wine, me, ctx) }));
   } else if (tasting.mode === 'semi_blind') {
@@ -214,8 +237,12 @@ function buildView(tasting, me, ctx) {
           ...(guessing ? { guess: guessOut(e.guess, tasting), points: pointsFor(wine, e.guess) } : {}),
         }));
         if (guessing) glass.answer = askedAnswerOut(wine.answer, guessFields);
-        // Only a bottle that was poured: a tasting closed before it started opened none.
-        glass.askDrunk = Boolean(tasting.startedAt && wine.bottle && !wine.drunkAnsweredAt && ctx.askDrunk.has(String(wine.bottle)));
+        if (tasting.bring) glass.broughtBy = bringerName(wine);
+        // Only a bottle that was poured: a tasting closed before it started
+        // opened none. And only of the one who put it in: where nobody knows
+        // what the others brought, two can have brought the same bottle.
+        glass.askDrunk = Boolean(tasting.startedAt && wine.bottle && !wine.drunkAnsweredAt
+          && me.user && wine.addedBy && sameId(wine.addedBy, me.user) && ctx.askDrunk.has(String(wine.bottle)));
       } else if (isHost) {
         // Who is done with it (a score or a guess), never what they entered.
         glass.scoredBy = forWine.filter(isDone).map((e) => e.taster);
@@ -223,6 +250,12 @@ function buildView(tasting, me, ctx) {
       return glass;
     }).sort(byLetter);
   }
+
+  // The asker's own bottles, where each taster brings one: what it is and the
+  // letter to write on it, for them alone.
+  const myWines = wines.filter(brought).map((wine) => ({
+    id: wine._id, wine: identityOf(wine, me, ctx), letter: wine.letter || null, answer: answerOut(wine.answer),
+  }));
 
   // The helper's card in a split tasting: what to write on each numbered bag.
   let card = null;
@@ -265,6 +298,7 @@ function buildView(tasting, me, ctx) {
     theme: tasting.theme,
     mode: tasting.mode,
     keyHolder: tasting.keyHolder,
+    bring: Boolean(tasting.bring),
     scale: tasting.scale,
     ownScale: tasting.ownScale,
     revealStep: tasting.revealStep,
@@ -289,6 +323,7 @@ function buildView(tasting, me, ctx) {
       edit: isHost && !closed,
       arrange: isHost && tasting.status === 'planned',
       addWines: isHost && (tasting.status === 'planned' || tasting.status === 'running'),
+      bring: joined && Boolean(tasting.bring) && (tasting.status === 'planned' || tasting.status === 'running'),
       invite: isHost && !closed,
       start: isHost && tasting.status === 'planned',
       reveal: isHost && tasting.status === 'running',
@@ -311,6 +346,7 @@ function buildView(tasting, me, ctx) {
     })),
     flight,
     glasses,
+    myWines,
     leaderboard,
     card,
     // Open as long as it lets people in: not once every wine is revealed.

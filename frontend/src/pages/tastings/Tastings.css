@@ -906,6 +906,31 @@
   overflow-wrap: anywhere;
 }
 
+/* A second line under a wine: who brought it, or what to write on the bottle. */
+.tasting-flight-by {
+  display: block;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+/* "Your bottle": the last row has the card's edge under it, not a line of its own. */
+.tasting-mine .tasting-flight-row:last-child {
+  border-bottom: 0;
+}
+
+/* What opens to add a bottle, not the wine's answer inside a row. */
+.tasting-mine > summary,
+.tasting-mine > details > summary {
+  padding: 0.35rem 0;
+  cursor: pointer;
+  font: var(--text-ui);
+  color: var(--color-primary);
+}
+
+.tasting-mine summary ~ .tasting-flight-add {
+  margin-top: 0.6rem;
+}
+
 .tasting-flight-flight select {
   width: auto;
   padding-block: 0.3rem;

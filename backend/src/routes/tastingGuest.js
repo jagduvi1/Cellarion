@@ -6,13 +6,14 @@ const { asGuest, isGuestOf, REFUSE } = require('../services/tastingShared');
 const { getView, viewOf } = require('../services/tastingView');
 const { peekJoinLink, joinAsGuest, leaveTasting } = require('../services/tastingPeopleOps');
 const { saveEntry } = require('../services/tastingEntryOps');
+const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
 const { vocabulary } = require('../services/tastingVocabulary');
 
 // Tastings, for guests: /api/tasting-guest. A guest is a person without an
 // account who joined a tasting by its link. They can read that one tasting,
-// score its wines and leave it, which deletes their name, scores and notes
-// at once — the same services as the member router (routes/tastings.js),
-// nothing more. What a guest did is in the activity log without the address
+// score its wines, bring a bottle where each taster does, and leave it, which
+// deletes their name, scores and notes at once — the same services as the
+// member router (routes/tastings.js), nothing more. What a guest did is in the activity log without the address
 // and the browser it came from (services/tastingShared.auditRequestOf).
 //
 // A guest proves who they are with the key their browser got when they
@@ -90,6 +91,24 @@ router.put('/:id/entries/:letter', asThisGuest, asyncHandler(async (req, res) =>
   if (result.error) return sendError(res, result.error);
   return res.json(result);
 }));
+
+// Where each taster brings a bottle, the guest's own; a guest types it in. The
+// answer is the tasting as this guest may see it.
+const asGuestOp = (fn) => asyncHandler(async (req, res) => {
+  const result = await fn({ req, via: 'guest' }, req);
+  if (result.error) return sendError(res, result.error);
+  const { tasting, ...rest } = result;
+  return res.json({ tasting: await viewOf(tasting, req.guest), ...rest });
+});
+
+// POST /api/tasting-guest/:id/my-wines { wines: [{ name, producer?, vintage? }] } → { tasting, added, skipped }
+router.post('/:id/my-wines', asThisGuest, asGuestOp((ctx, req) => bringWines(ctx, req.guest, req.params.id, req.body?.wines)));
+
+// PATCH /api/tasting-guest/:id/my-wines/:wineId { answer }
+router.patch('/:id/my-wines/:wineId', asThisGuest, asGuestOp((ctx, req) => setMyWineAnswer(ctx, req.guest, req.params.id, req.params.wineId, req.body?.answer)));
+
+// DELETE /api/tasting-guest/:id/my-wines/:wineId
+router.delete('/:id/my-wines/:wineId', asThisGuest, asGuestOp((ctx, req) => takeWineBack(ctx, req.guest, req.params.id, req.params.wineId)));
 
 // DELETE /api/tasting-guest/:id/me — leave: the guest's name, scores and notes are deleted.
 router.delete('/:id/me', asThisGuest, asyncHandler(async (req, res) => {

@@ -1,0 +1,121 @@
+/**
+ * Each taster brings a bottle — the ONE implementation behind REST
+ * /api/tastings, the guest router /api/tasting-guest and the MCP bring_wine
+ * tool: a taster puts their own wine in the flight, says what it is for the
+ * guessing, and takes it out again before the start.
+ *
+ * "Who" is a member or a guest, as in services/tastingEntryOps. What a member
+ * may bring is what a host may add (a bottle in a cellar they can see, a
+ * registry wine, a wine typed in); a guest has no account to see any with and
+ * types it.
+ *
+ * A wine that is not the asker's gets the same answer as one that is not
+ * there: who brought which is told by the reveal and by nothing before it.
+ */
+const Tasting = require('../models/Tasting');
+const { logAudit } = require('./audit');
+const { LIMITS } = require('../config/tastings');
+const { resolveWineInputs, putInFlight, storeWineAnswer } = require('./tastingOps');
+const { isBringerOf, knownBottles } = require('./tastingBringers');
+const { REFUSE, invalid, loadFor, rowById, auditDetail, auditRequestOf } = require('./tastingShared');
+
+// How often a bottle is tried again when somebody else's landed first: the
+// evening before, a whole table may be adding theirs at the same time.
+const ATTEMPTS = 6;
+
+const audit = (req, me, action, tasting, detail) => logAudit(auditRequestOf(req, me), action, { type: 'tasting', id: tasting._id }, detail);
+
+/** Why this person cannot bring a wine now, or null when they can. */
+function bringingRefusal(tasting, me) {
+  if (me.state !== 'joined') return REFUSE.notJoined();
+  if (tasting.status === 'closed') return REFUSE.closed();
+  if (tasting.status !== 'planned' && tasting.status !== 'running') return REFUSE.notRunning();
+  // A screen that still offers it is behind the host, who has turned it off.
+  if (!tasting.bring) return REFUSE.changed();
+  return null;
+}
+
+/**
+ * Put the asker's own wines in the flight, while the tasting is planned or
+ * running; in a running one each gets the next letter. At most
+ * LIMITS.winesPerTaster for each taster. They go in the last flight there is;
+ * the host puts the flight in order without being told what is in it.
+ * REST POST /api/tastings/:id/my-wines, POST /api/tasting-guest/:id/my-wines
+ * and MCP bring_wine. → { tasting, added, skipped } | { error }
+ */
+async function bringWines({ req, via }, who, id, inputs) {
+  const guest = !who.userId;
+  if (guest && Array.isArray(inputs) && inputs.some((wine) => wine && (wine.bottleId !== undefined || wine.wineId !== undefined))) {
+    return invalid('A guest types the wine in: its name, and its producer and vintage if they like');
+  }
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const loaded = await loadFor(who, id);
+    if (loaded.error) return loaded;
+    const { tasting, me } = loaded;
+    const refusal = bringingRefusal(tasting, me);
+    if (refusal) return refusal;
+    const resolved = await resolveWineInputs(guest ? { user: null } : req, inputs, knownBottles(tasting, me));
+    if (resolved.error) return resolved;
+    const { skipped } = resolved;
+    if (!resolved.wines.length) return { tasting, added: 0, skipped };
+    const mine = tasting.wines.filter((wine) => isBringerOf(tasting, wine, me)).length;
+    if (mine + resolved.wines.length > LIMITS.winesPerTaster) return REFUSE.myWinesFull();
+    if (tasting.wines.length + resolved.wines.length > LIMITS.wines) return REFUSE.winesFull();
+
+    const flight = Math.max(1, ...tasting.wines.map((wine) => wine.flight));
+    const wines = resolved.wines.map((wine) => ({ ...wine, flight, broughtBy: me._id }));
+    // The flight as it was read, so both caps hold; and this taster still in it.
+    const updated = await putInFlight(tasting, wines, { tasters: { $elemMatch: { _id: me._id, state: 'joined' } } });
+    if (updated) {
+      audit(req, me, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length, taster: String(me._id), guest }));
+      return { tasting: updated, added: wines.length, skipped };
+    }
+  }
+  return REFUSE.changed();
+}
+
+/**
+ * Take one of the asker's own wines out of the flight again, before the
+ * start: once the letters are dealt it stays.
+ * REST DELETE /api/tastings/:id/my-wines/:wineId, DELETE
+ * /api/tasting-guest/:id/my-wines/:wineId and MCP bring_wine.
+ * → { tasting } | { error }
+ */
+async function takeWineBack({ req, via }, who, id, wineId) {
+  const loaded = await loadFor(who, id);
+  if (loaded.error) return loaded;
+  const { tasting, me } = loaded;
+  const wine = rowById(tasting.wines, wineId);
+  if (!wine || !isBringerOf(tasting, wine, me)) return REFUSE.changed();
+  if (tasting.status !== 'planned') return REFUSE.notPlanned();
+  const updated = await Tasting.findOneAndUpdate(
+    { _id: tasting._id, status: 'planned', wines: { $elemMatch: { _id: wine._id, broughtBy: me._id } } },
+    { $pull: { wines: { _id: wine._id } }, $inc: { version: 1 } },
+    { new: true },
+  ).lean();
+  if (!updated) return REFUSE.changed();
+  audit(req, me, 'tasting.wines.remove', updated, auditDetail(via, { taster: String(me._id), guest: !me.user }));
+  return { tasting: updated };
+}
+
+/**
+ * Say what the asker's own wine is, for the guessing: the host cannot, not
+ * knowing it. The same shape and rules as services/tastingOps.setWineAnswer,
+ * until that wine is revealed.
+ * REST PATCH /api/tastings/:id/my-wines/:wineId, PATCH
+ * /api/tasting-guest/:id/my-wines/:wineId and MCP bring_wine.
+ * → { tasting } | { error }
+ */
+async function setMyWineAnswer({ req, via }, who, id, wineId, rawAnswer) {
+  const loaded = await loadFor(who, id);
+  if (loaded.error) return loaded;
+  const { tasting, me } = loaded;
+  const wine = rowById(tasting.wines, wineId);
+  if (!wine || !isBringerOf(tasting, wine, me)) return REFUSE.changed();
+  const result = await storeWineAnswer(tasting, wine, rawAnswer);
+  if (result.error) return result;
+  audit(req, me, 'tasting.wines.answer', result.tasting, auditDetail(via, { fields: result.fields, taster: String(me._id), guest: !me.user }));
+  return { tasting: result.tasting };
+}
+
+module.exports = { bringWines, takeWineBack, setMyWineAnswer };

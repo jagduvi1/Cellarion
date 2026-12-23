@@ -15,6 +15,7 @@ const {
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
+const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
 // tasting services, which the MCP tools share; guests without an account use
@@ -50,7 +51,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // GET /api/tastings — the member's tastings and invitations → { tastings, truncated }.
 router.get('/', handle((req) => listTastings(req.user.id)));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, scale?, ownScale?, revealStep?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, scale?, ownScale?, revealStep?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.
@@ -88,6 +89,17 @@ router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.p
 
 // DELETE /api/tastings/:id/wines/:wineId
 router.delete('/:id/wines/:wineId', handle((req) => removeWine(ctx(req), req.params.id, req.params.wineId)));
+
+// Where each taster brings a bottle, their own (the host's too): put in the
+// flight, answered for, and before the start taken out again.
+// POST /api/tastings/:id/my-wines { wines } → { tasting, added, skipped }
+router.post('/:id/my-wines', handle((req) => bringWines(ctx(req), who(req), req.params.id, req.body?.wines)));
+
+// PATCH /api/tastings/:id/my-wines/:wineId { answer }
+router.patch('/:id/my-wines/:wineId', handle((req) => setMyWineAnswer(ctx(req), who(req), req.params.id, req.params.wineId, req.body?.answer)));
+
+// DELETE /api/tastings/:id/my-wines/:wineId
+router.delete('/:id/my-wines/:wineId', handle((req) => takeWineBack(ctx(req), who(req), req.params.id, req.params.wineId)));
 
 // POST /api/tastings/:id/invitations { userIds }
 router.post('/:id/invitations', handle((req) => inviteMembers(ctx(req), req.params.id, req.body?.userIds)));

@@ -147,7 +147,8 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
                 value={entry.guess}
                 onChange={(guess) => entries.edit(glass.letter, { guess })}
                 vocabulary={vocabulary}
-                lineup={tasting.flight || []}
+                // A row without its wine is somebody else's bottle, on the host's screen: no line-up to pick from.
+                lineup={(tasting.flight || []).filter((row) => row.wine)}
                 currency={tasting.currency}
               />
             </fieldset>

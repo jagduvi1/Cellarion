@@ -21,6 +21,7 @@
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
+const { withoutTasters } = require('./tastingBringers');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -76,7 +77,7 @@ async function deleteOldGuests(now) {
       for (const seat of tasting.tasters.filter((t) => !t.user)) {
         const result = await Tasting.updateOne(
           { _id: tasting._id, status: 'closed', tasters: { $elemMatch: { _id: seat._id, user: null } } },
-          { $pull: { tasters: { _id: seat._id, user: null }, entries: { taster: seat._id } }, $inc: { version: 1 } },
+          withoutTasters({ $eq: ['$$row._id', seat._id] }),
         );
         deleted += result.modifiedCount;
       }

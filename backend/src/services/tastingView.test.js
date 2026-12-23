@@ -296,6 +296,161 @@ describe('the answer of a revealed wine', () => {
   });
 });
 
+describe('each taster brings a bottle', () => {
+  const PRICE = 98765;
+  const answerOf = (i) => ({
+    country: { id: null, name: `Country ${i}` }, region: null, appellation: `Appellation ${i}`, grapes: [{ id: null, name: `Grape ${i}` }],
+    producer: PRODUCERS[i], vintage: '2016', price: PRICE + i, currency: 'ISK',
+  });
+  // The host brought the Barolo (glass C), Anna the Chablis (A), the guest Carla the Rioja (B).
+  const [HOSTS, ANNAS, CARLAS] = [0, 1, 2];
+  const bringing = (overrides = {}) => {
+    const t = tasting({ keyHolder: 'bringers', bring: true, ...overrides });
+    t.wines = t.wines.map((w, i) => ({ ...w, broughtBy: [T_HOST, T_ANNA, T_GUEST][i], addedBy: [HOST, ANNA, null][i], bottle: i === ANNAS ? BOTTLE : null, answer: answerOf(i) }));
+    return t;
+  };
+  // Everything that would tell somebody what wine `i` is, or tie a glass to it.
+  const secretsOf = (i) => [NAMES[i], PRODUCERS[i], REGISTRY_IDS[i], PICKS[i], `Country ${i}`, `Appellation ${i}`, `Grape ${i}`, String(PRICE + i)];
+  const told = (view, i) => secretsOf(i).filter((secret) => JSON.stringify(view).includes(secret));
+  const MODES_WITH_LETTERS = ['blind', 'double_blind'];
+  const GUESSING = [{ field: 'country', points: 10 }, { field: 'price', points: 10 }];
+
+  test.each(MODES_WITH_LETTERS)('%s: nobody is sent a word about a wine they did not bring, the host as little as a taster or a guest', (mode) => {
+    for (const status of ['planned', 'running']) {
+      const t = bringing({ mode, status, guessFields: GUESSING });
+      if (status === 'planned') t.wines = t.wines.map((w) => ({ ...w, letter: null, bag: null }));
+      for (const [who, own] of [[T_HOST, HOSTS], [T_ANNA, ANNAS], [T_GUEST, CARLAS], [T_BEN, null]]) {
+        const view = viewFor(t, who);
+        for (const i of [HOSTS, ANNAS, CARLAS]) {
+          if (i !== own) expect([status, who, told(view, i)]).toEqual([status, who, []]);
+        }
+        expect(view.me.holdsKey).toBe(false);
+      }
+    }
+  });
+
+  test('semi-blind: the tasters get the whole line-up and are not told who brought which; the host is told that the bottles are there', () => {
+    const t = bringing({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }] });
+    for (const who of [T_ANNA, T_BEN, T_GUEST]) {
+      const view = viewFor(t, who);
+      expect(view.flight.map((row) => [row.id, row.wine.name])).toEqual(NAMES.map((name, i) => [PICKS[i], name]));
+      expect(JSON.stringify(view)).not.toMatch(/broughtBy/);
+      // Nothing beside a letter but the taster's own.
+      expect(view.glasses.filter((g) => g.wine).map((g) => g.letter)).toEqual({ [T_ANNA]: ['A'], [T_BEN]: [], [T_GUEST]: ['B'] }[who]);
+    }
+    const host = viewFor(t, T_HOST);
+    expect(told(host, ANNAS)).toEqual([]);
+    expect(told(host, CARLAS)).toEqual([]);
+    // Their own row still carries the key they guess it by.
+    expect(host.flight.map((row) => row.pick)).toEqual([PICKS[HOSTS], undefined, undefined]);
+  });
+
+  test('the host\'s flight says whose bottle a row is, and of a bottle that is not theirs nothing else', () => {
+    const { flight } = viewFor(bringing(), T_HOST);
+    expect(flight[ANNAS]).toEqual({ id: WINE_IDS[ANNAS], bag: 2, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Anna' });
+    expect(flight[CARLAS]).toEqual({ id: WINE_IDS[CARLAS], bag: 3, flight: 1, revealed: false, letter: null, wine: null, broughtBy: 'Carla' });
+    // Their own they see and manage as ever.
+    expect(flight[HOSTS]).toMatchObject({ letter: 'C', wine: { name: 'Barolo Cannubi' }, answer: { appellation: 'Appellation 0', price: PRICE } });
+  });
+
+  test('the one who brought a wine is told what it is and which letter to write on it, and nobody else\'s', () => {
+    const t = bringing();
+    expect(viewFor(t, T_ANNA).myWines).toEqual([
+      { id: WINE_IDS[ANNAS], letter: 'A', wine: expect.objectContaining({ name: 'Chablis Les Clos', mine: true }), answer: expect.objectContaining({ price: PRICE + 1, currency: 'ISK' }) },
+    ]);
+    expect(viewFor(t, T_GUEST).myWines.map((w) => [w.letter, w.wine.name])).toEqual([['B', 'Rioja Gran Reserva']]);
+    expect(viewFor(t, T_HOST).myWines.map((w) => [w.letter, w.wine.name])).toEqual([['C', 'Barolo Cannubi']]);
+    expect(viewFor(t, T_BEN).myWines).toEqual([]);
+    // Their own glass is no riddle to them; the others are.
+    expect(viewFor(t, T_ANNA).glasses.map((g) => [g.letter, g.wine && g.wine.name])).toEqual([['A', 'Chablis Les Clos'], ['B', null], ['C', null]]);
+
+    const planned = bringing({ status: 'planned' });
+    planned.wines = planned.wines.map((w) => ({ ...w, letter: null }));
+    expect(viewFor(planned, T_ANNA).myWines.map((w) => [w.letter, w.wine.name])).toEqual([[null, 'Chablis Les Clos']]);
+  });
+
+  test('no glass carries a wine\'s id, and the id of a wine goes to its bringer and to the host who orders the flight', () => {
+    const t = bringing();
+    for (const who of [T_HOST, T_ANNA, T_BEN, T_GUEST]) {
+      expect(JSON.stringify(viewFor(t, who).glasses)).not.toMatch(new RegExp(WINE_IDS.join('|')));
+    }
+    expect(WINE_IDS.filter((id) => JSON.stringify(viewFor(t, T_ANNA)).includes(id))).toEqual([WINE_IDS[ANNAS]]);
+    expect(WINE_IDS.filter((id) => JSON.stringify(viewFor(t, T_BEN)).includes(id))).toEqual([]);
+  });
+
+  test('a revealed wine says who brought it, to everyone; the ones still hidden say nothing', () => {
+    const t = bringing({ guessFields: [{ field: 'country', points: 10 }] });
+    t.wines[ANNAS].revealedAt = new Date();
+    for (const who of [T_HOST, T_ANNA, T_BEN, T_GUEST]) {
+      const view = viewFor(t, who);
+      expect(view.glasses.map((g) => [g.letter, g.broughtBy])).toEqual([['A', 'Anna'], ['B', undefined], ['C', undefined]]);
+      expect(view.glasses[0].wine.name).toBe('Chablis Les Clos');
+      if (who !== T_GUEST) expect(told(view, CARLAS)).toEqual([]);
+    }
+    // What Anna paid for it stays hers where the price is not guessed: the host reads the answer the tasters read.
+    const host = viewFor(t, T_HOST);
+    expect(host.flight[ANNAS]).toMatchObject({ letter: 'A', broughtBy: 'Anna', answer: { country: { id: null, name: 'Country 1' } } });
+    expect(JSON.stringify(host)).not.toContain(String(PRICE + ANNAS));
+  });
+
+  test('a wine whose bringer is no longer in the tasting is nobody\'s: the host is not shown it, and no name stands by it', () => {
+    const t = bringing();
+    t.wines[ANNAS].broughtBy = null;
+    const host = viewFor(t, T_HOST);
+    expect(told(host, ANNAS)).toEqual([]);
+    expect(host.flight[ANNAS]).toMatchObject({ broughtBy: null, wine: null, letter: null });
+    t.wines[ANNAS].revealedAt = new Date();
+    expect(viewFor(t, T_BEN).glasses[0]).toMatchObject({ letter: 'A', broughtBy: null, wine: { name: 'Chablis Les Clos' } });
+  });
+
+  test('a helper chosen before the switch was turned holds no key and gets no card', () => {
+    const t = bringing({ mode: 'double_blind' });
+    t.tasters[2].role = 'helper';
+    const helper = viewFor(t, T_BEN);
+    expect(helper.card).toBeNull();
+    expect(helper.me.holdsKey).toBe(false);
+    expect(leaks(helper)).toEqual([]);
+  });
+
+  test('an invited member who has not answered is told nothing of the bottles, and brings none yet', () => {
+    const t = bringing({ status: 'planned' });
+    t.tasters[2].state = 'invited';
+    const view = viewFor(t, T_BEN);
+    expect(leaks(view)).toEqual([]);
+    expect(view.myWines).toEqual([]);
+    expect(view.can.bring).toBe(false);
+    expect(viewFor(t, T_ANNA).can.bring).toBe(true);
+    expect(viewFor(tasting({ status: 'planned' }), T_ANNA).can.bring).toBe(false);
+  });
+
+  test('open: everyone sees every wine, and what a taster paid for theirs still goes to no one else', () => {
+    const t = bringing({ mode: 'open', keyHolder: 'host', guessFields: [{ field: 'country', points: 10 }] });
+    const host = viewFor(t, T_HOST);
+    expect(host.flight.map((row) => [row.wine.name, row.broughtBy])).toEqual([['Barolo Cannubi', undefined], ['Chablis Les Clos', 'Anna'], ['Rioja Gran Reserva', 'Carla']]);
+    expect(host.flight[ANNAS]).not.toHaveProperty('answer');
+    expect(JSON.stringify(host)).not.toContain(String(PRICE + ANNAS));
+    expect(JSON.stringify(viewFor(t, T_BEN))).not.toMatch(/9876\d/);
+  });
+
+  test('where the switch is off no wine is anybody\'s but the host\'s, whoever a row still names', () => {
+    const t = bringing({ bring: false, keyHolder: 'helper', mode: 'double_blind' });
+    expect(viewFor(t, T_ANNA).myWines).toEqual([]);
+    expect(leaks(viewFor(t, T_ANNA))).toEqual([]);
+    // The host of a double-blind tasting gets no letter of a wine they put in.
+    expect(viewFor(t, T_HOST).flight.every((row) => row.letter === null && !('broughtBy' in row))).toBe(true);
+  });
+
+  test('two who brought the same bottle are each asked about their own glass only', () => {
+    const t = bringing({ status: 'revealed', startedAt: new Date() });
+    t.wines[HOSTS] = { ...t.wines[HOSTS], bottle: BOTTLE };
+    t.wines.forEach((w) => { w.revealedAt = new Date(); });
+    const asks = (who) => buildView(t, t.tasters.find((row) => row._id === who), { ...ctx(), askDrunk: new Set([BOTTLE]) }).glasses.filter((g) => g.askDrunk).map((g) => g.letter);
+    expect(asks(T_ANNA)).toEqual(['A']);
+    expect(asks(T_HOST)).toEqual(['C']);
+    expect(asks(T_GUEST)).toEqual([]);
+  });
+});
+
 describe('an open tasting', () => {
   test('every glass is named for every taster', () => {
     const view = viewFor(tasting({ mode: 'open' }), T_GUEST);

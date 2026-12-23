@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { wineLine } from '../../config/tastings';
+import YourBottle from './YourBottle';
 
 /** What a mode means for someone tasting, in one sentence. */
 function modeForTaster(t, mode) {
@@ -16,9 +17,10 @@ function modeForTaster(t, mode) {
  * Before the tasting starts, for everyone but the host: an invitation to
  * answer, then what to expect and who is coming. The page updates by itself
  * when the host starts. It says before anyone writes that a score and a note
- * are shown to the whole table at the reveal.
+ * are shown to the whole table at the reveal. Where each taster brings a
+ * bottle, this is where they say which.
  */
-export default function TastingLobby({ tasting, act, onDeclined }) {
+export default function TastingLobby({ tasting, session, act, onDeclined, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const invited = tasting.me.state === 'invited';
@@ -62,6 +64,8 @@ export default function TastingLobby({ tasting, act, onDeclined }) {
         )}
       </div>
 
+      {!invited && tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
+
       {!invited && (
         <div className="tasting-card">
           <h2>{t('tastings.people.title', 'People')}</h2>
@@ -77,6 +81,8 @@ export default function TastingLobby({ tasting, act, onDeclined }) {
 
 TastingLobby.propTypes = {
   tasting: PropTypes.object.isRequired,
+  session: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
   onDeclined: PropTypes.func.isRequired,
+  vocabulary: PropTypes.object,
 };

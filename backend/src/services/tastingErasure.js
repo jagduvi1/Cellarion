@@ -4,7 +4,8 @@
  * member's data export.
  *
  * Erasure: a member's own row, scores and notes go from every tasting they
- * were in, and everybody else's stay. A tasting they hosted that never
+ * were in, and everybody else's stay. A wine they brought stays in a tasting
+ * that started, and nobody is named for it. A tasting they hosted that never
  * started is deleted: nothing in it is anybody else's yet. One that started
  * goes to the member who has been in it longest, without what the erased
  * host's bottles cost, or is deleted when no other member is in it (its
@@ -20,6 +21,7 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
+const { withoutTasters } = require('./tastingBringers');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -79,14 +81,11 @@ async function eraseMemberFromTastings(userId) {
     if (outcome) counts[outcome]++;
   }
 
-  // Their row and their entries, wherever they still sit.
-  const seated = await Tasting.find({ 'tasters.user': uid }).select('tasters._id tasters.user').lean();
-  for (const tasting of seated) {
-    const rows = (tasting.tasters || []).filter((t) => t.user && sameId(t.user, uid)).map((t) => t._id);
-    await Tasting.updateOne(
-      { _id: tasting._id },
-      { $pull: { tasters: { user: uid }, entries: { taster: { $in: rows } } }, $inc: { version: 1 } },
-    );
+  // Their row and their entries, wherever they still sit, and their hold on
+  // the wines they brought.
+  const seated = await Tasting.find({ 'tasters.user': uid }).select('_id').lean();
+  for (const { _id } of seated) {
+    await Tasting.updateOne({ _id }, withoutTasters({ $eq: ['$$row.user', uid] }));
     counts.left++;
   }
 
@@ -127,10 +126,11 @@ function factsOut(facts, lineup) {
  * services/userData/community.js, behind GET /api/users/me/export and the
  * MCP account export). Built from the view of that member: the tasting's
  * settings, their own place in it, the flight and the glasses as their
- * screen has them, and their own entries. What the view holds of other
- * people (the tasters, their scores, notes, guesses and points, the group's
- * figures) is left out, and so is every id. A member who declined gets the
- * invitation and nothing of the evening. → a plain object
+ * screen has them, the wines they brought and their own entries. What the view
+ * holds of other people (the tasters, who brought which wine, their scores,
+ * notes, guesses and points, the group's figures) is left out, and so is every
+ * id. A member who declined gets the invitation and nothing of the evening.
+ * → a plain object
  */
 function tastingExportRow(tasting, userId) {
   const me = (tasting.tasters || []).find((t) => t.user && sameId(t.user, userId));
@@ -188,6 +188,11 @@ function tastingExportRow(tasting, userId) {
       ...(my.guess !== undefined ? { guess: factsOut(my.guess, lineup) } : {}),
       updatedAt: my.updatedAt,
     })),
+    // Where each taster brings a bottle: the member's own, with its letter.
+    ...(view.bring ? {
+      bring: true,
+      myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })),
+    } : {}),
     startedAt: view.startedAt,
     revealedAt: view.revealedAt,
     closedAt: view.closedAt,

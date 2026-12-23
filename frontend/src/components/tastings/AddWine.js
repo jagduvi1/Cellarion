@@ -1,0 +1,80 @@
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { useTranslation } from 'react-i18next';
+import WinePicker from '../WinePicker';
+import { guessFieldText } from '../../config/tastings';
+
+const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
+
+/**
+ * Find a wine and put it in a tasting: the host's flight (FlightEditor) and a
+ * taster's own bottle (YourBottle). A bottle or a registry wine is added the
+ * moment it is picked; what was typed waits for the button. A guest has no
+ * cellar and no account to search with, so for them it is a text field.
+ *
+ * `onAdd(wine, { waits, called })` sends { bottleId }, { wineId } or { name }
+ * and resolves to the server's answer, or to null when it was not added and
+ * what was picked stays in the field. A picked wine `waits` for a change that
+ * is on its way: the search stays within reach meanwhile, and what is picked
+ * from it must not be dropped. `called` is the wine's name.
+ */
+export default function AddWine({ onAdd, busy, guest = false }) {
+  const { t } = useTranslation();
+  const [pick, setPick] = useState(EMPTY_PICK);
+  const [pickerKey, setPickerKey] = useState(0);
+  const [notice, setNotice] = useState('');
+  const typed = pick.bottle || pick.wine ? '' : pick.wineName.trim();
+
+  const add = async (wine, options) => {
+    setNotice('');
+    const body = await onAdd(wine, options);
+    if (!body) return;
+    if (body.skipped && body.skipped.length) {
+      setNotice(body.skipped[0].reason === 'already_in_flight'
+        ? t('tastings.flight.alreadyIn', 'That bottle is already in the flight.')
+        : t('tastings.flight.notFound', 'That wine could not be added.'));
+    }
+    setPick(EMPTY_PICK);
+    // WinePicker copies its value into its own state when it mounts: a new key empties it.
+    setPickerKey((k) => k + 1);
+  };
+  const onPick = (next) => {
+    setPick(next);
+    if (next.bottle) add({ bottleId: next.bottle }, { waits: true, called: next.wineName });
+    else if (next.wine) add({ wineId: next.wine }, { waits: true, called: next.wineName });
+  };
+  const addTyped = () => { if (typed && !busy) add({ name: typed }, { called: typed }); };
+
+  return (
+    <>
+      <div className="tasting-flight-add">
+        {guest ? (
+          <input
+            className="input"
+            type="text"
+            maxLength={200}
+            value={pick.wineName}
+            aria-label={guessFieldText(t, 'wine')}
+            autoComplete="off"
+            onChange={(e) => setPick({ ...EMPTY_PICK, wineName: e.target.value })}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }}
+          />
+        ) : (
+          <WinePicker key={pickerKey} value={pick} onChange={onPick} smartSearch={false} placeholder={t('tastings.flight.search', 'Search your cellar or the registry, or type a wine')} />
+        )}
+        {typed && (
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={addTyped}>
+            {t('tastings.flight.addTyped', { name: typed, defaultValue: 'Add “{{name}}” as typed' })}
+          </button>
+        )}
+      </div>
+      {notice && <p className="help-text" role="status">{notice}</p>}
+    </>
+  );
+}
+
+AddWine.propTypes = {
+  onAdd: PropTypes.func.isRequired,
+  busy: PropTypes.bool,
+  guest: PropTypes.bool,
+};

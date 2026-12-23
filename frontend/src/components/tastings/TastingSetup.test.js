@@ -79,6 +79,37 @@ test('where the price is guessed, the start waits for the currency the prices ar
   expect(start().disabled).toBe(false);
 });
 
+describe('each taster brings a bottle', () => {
+  const bringing = (over = {}) => plannedHostView({ mode: 'double_blind', keyHolder: 'bringers', bring: true, ...over });
+
+  test('one switch turns it on, and it is saved as chosen', () => {
+    renderSetup(plannedHostView({ mode: 'blind' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Each taster brings a bottle' }));
+    expect(saved).toEqual([{ bring: true }]);
+    expect(JSON.parse(auth.apiFetch.mock.calls[0][1].body)).toEqual({ bring: true });
+  });
+
+  test('nobody holds the key then: there is no helper to choose, and the start does not wait for one', () => {
+    renderSetup(bringing());
+    expect(screen.queryByText('Who bags the bottles')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Make helper' })).toBeNull();
+    expect(screen.queryByText(/Choose a helper/)).toBeNull();
+    // No hint that says the host or a helper holds it.
+    expect(screen.queryByText(/You hold the key|a helper holds the key/)).toBeNull();
+    expect(screen.getByText(/You do not see what the others bring before you reveal it/)).toBeTruthy();
+    const start = screen.getByRole('button', { name: 'Start the tasting' });
+    expect(start.disabled).toBe(false);
+    fireEvent.click(start);
+    expect(screen.getByText(/Everyone sees the letter of the bottle they brought/)).toBeTruthy();
+  });
+
+  test('in an open tasting everyone sees every wine, so nothing is said to be hidden', () => {
+    renderSetup(bringing({ mode: 'open', keyHolder: 'host' }));
+    expect(screen.getByRole('checkbox', { name: 'Each taster brings a bottle' }).checked).toBe(true);
+    expect(screen.queryByText(/You do not see what the others bring/)).toBeNull();
+  });
+});
+
 test('a year is written with four digits, so an early year does not blank the field', () => {
   const early = new Date(2026, 0, 15, 19, 0);
   early.setFullYear(2);

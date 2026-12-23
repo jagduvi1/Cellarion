@@ -104,6 +104,10 @@ const wineSchema = new mongoose.Schema({
   // The member who put the wine in the flight. They are the one asked, once,
   // whether their bottle should be marked as drunk.
   addedBy: { type: ObjectId, ref: 'User', default: null },
+  // Where each taster brings a bottle: the _id of the taster row that brought
+  // this one, a member's or a guest's. Null where nobody brings any (every
+  // wine is the host's), and once its bringer is no longer in the tasting.
+  broughtBy: { type: ObjectId, default: null },
   label: { type: labelSchema, default: () => ({}) },
   answer: { type: answerSchema, default: () => ({}) },
   revealedAt: { type: Date, default: null },
@@ -114,9 +118,9 @@ const wineSchema = new mongoose.Schema({
 const tasterSchema = new mongoose.Schema({
   // A member, or null for a guest: a person without an account who joined by
   // link. What is kept about a guest is this row (a display name and the
-  // hash of the key their browser holds) and their entries; the activity log
-  // names the row and holds neither their address nor their browser
-  // (services/tastingShared.auditRequestOf).
+  // hash of the key their browser holds) and their entries, and, on a wine
+  // they brought, whose it is; the activity log names the row and holds
+  // neither their address nor their browser (services/tastingShared.auditRequestOf).
   user: { type: ObjectId, ref: 'User', default: null },
   guestName: { type: String, trim: true, maxlength: LIMITS.guestName, default: null },
   guestKeyHash: { type: String, default: null },
@@ -157,6 +161,10 @@ const tastingSchema = new mongoose.Schema({
   theme: { type: String, trim: true, maxlength: LIMITS.theme, default: '' },
   mode: { type: String, enum: MODES, default: 'open' },
   keyHolder: { type: String, enum: KEY_HOLDERS, default: 'host' },
+  // Each taster brings a bottle and puts it in the flight themselves. Unless
+  // the wines are open, nobody else is told what it is before its reveal, the
+  // host included (services/tastingBringers).
+  bring: { type: Boolean, default: false },
   scale: { type: String, enum: SCALES, default: '100' },
   // Each taster may score on the scale they are used to; the tally converts.
   ownScale: { type: Boolean, default: false },

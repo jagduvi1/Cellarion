@@ -12,12 +12,14 @@
  * backend cannot load this ES module.
  */
 import backend from '../../../backend/src/config/tastings.js';
-import { MODES, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS } from './tastings';
+import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS } from './tastings';
 import { SCALE_META } from '../utils/ratingUtils';
 
 test('the same modes, each with the same choice of key holder', () => {
   expect(MODES).toEqual([...backend.MODES]);
   expect(KEY_HOLDERS_BY_MODE).toEqual(JSON.parse(JSON.stringify(backend.KEY_HOLDERS_BY_MODE)));
+  // And where each taster brings a bottle, the same lack of one.
+  for (const mode of MODES) for (const bring of [false, true]) expect(keyHoldersFor(mode, bring)).toEqual([...backend.keyHoldersFor(mode, bring)]);
 });
 
 test('the same scales and reveal steps', () => {

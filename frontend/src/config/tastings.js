@@ -9,9 +9,16 @@ export const KEY_HOLDERS_BY_MODE = {
   blind: ['host'],
   double_blind: ['helper', 'split'],
 };
+/**
+ * Who may hold the key, for the host to choose from. Where each taster brings
+ * a bottle nobody does, unless the wines are open.
+ */
+export const keyHoldersFor = (mode, bring = false) => (bring && mode !== 'open' ? ['bringers'] : KEY_HOLDERS_BY_MODE[mode]);
+/** Does somebody have to bag the bottles for the host? Not where the host holds the key, or everyone bags their own. */
+export const needsHelper = (tasting) => tasting.keyHolder === 'helper' || tasting.keyHolder === 'split';
 export const SCALES = ['100', '20', '5'];
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, flights: 10, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
+export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
 
 // What a taster may be asked to guess about a glass, in the order the forms
 // show them. 'wine' (which wine of the line-up is this) is for a semi-blind

@@ -38,6 +38,15 @@ export const getTastingVocabulary = (apiFetch, { signal } = {}) => apiFetch('/ap
 
 export const removeTastingWine = (apiFetch, id, wineId) => apiFetch(`/api/tastings/${id}/wines/${wineId}`, { method: 'DELETE' });
 
+// Where each taster brings a bottle, the member's own (not the host's flight).
+/** wines: [{ bottleId } | { wineId, vintage? } | { name, producer?, vintage? }]. → { tasting, added, skipped } */
+export const bringTastingWines = (apiFetch, id, wines, { signal } = {}) => apiFetch(`/api/tastings/${id}/my-wines`, { ...json('POST', { wines }), signal });
+
+export const setMyTastingWineAnswer = (apiFetch, id, wineId, answer, { signal } = {}) =>
+  apiFetch(`/api/tastings/${id}/my-wines/${wineId}`, { ...json('PATCH', { answer }), signal });
+
+export const takeBackTastingWine = (apiFetch, id, wineId, { signal } = {}) => apiFetch(`/api/tastings/${id}/my-wines/${wineId}`, { method: 'DELETE', signal });
+
 export const inviteToTasting = (apiFetch, id, userIds) => apiFetch(`/api/tastings/${id}/invitations`, json('POST', { userIds }));
 
 export const respondToTasting = (apiFetch, id, accept) => apiFetch(`/api/tastings/${id}/respond`, json('POST', { accept }));
@@ -95,6 +104,14 @@ export const getGuestTasting = (guestKey, id, { version, signal } = {}) => guest
 
 export const saveGuestEntry = (guestKey, id, letter, fields, options = {}) =>
   guestFetch(`/${id}/entries/${encodeURIComponent(letter)}`, { guestKey, ...json('PUT', fields), ...options });
+
+/** A guest types the wine they bring: [{ name, producer?, vintage? }]. */
+export const bringGuestWines = (guestKey, id, wines, { signal } = {}) => guestFetch(`/${id}/my-wines`, { guestKey, ...json('POST', { wines }), signal });
+
+export const setMyGuestWineAnswer = (guestKey, id, wineId, answer, { signal } = {}) =>
+  guestFetch(`/${id}/my-wines/${wineId}`, { guestKey, ...json('PATCH', { answer }), signal });
+
+export const takeBackGuestWine = (guestKey, id, wineId, { signal } = {}) => guestFetch(`/${id}/my-wines/${wineId}`, { guestKey, method: 'DELETE', signal });
 
 export const getGuestVocabulary = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/vocabulary`, { guestKey, signal });
 

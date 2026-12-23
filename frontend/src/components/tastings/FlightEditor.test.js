@@ -277,6 +277,45 @@ describe('the buttons of the flight cannot be tapped into two requests', () => {
   });
 });
 
+describe('where each taster brings a bottle', () => {
+  // What the server sends the host of somebody else's bottle: whose it is, and no wine.
+  const hidden = (id, bag, broughtBy) => ({ id, bag, flight: 1, revealed: false, letter: null, wine: null, broughtBy });
+  const bringing = (over = {}) => {
+    const view = plannedHostView({ mode: 'blind', keyHolder: 'bringers', bring: true, guessFields: GUESSING, currency: 'SEK', ...over });
+    return { ...view, flight: [view.flight[0], hidden('w-b', 2, 'Anna'), hidden('w-c', 3, null)] };
+  };
+
+  test('the host sees whose bottle a row is, can move it and take it out, and has no answer to fill in for it', async () => {
+    server = bringing();
+    render(<Room start={server} />);
+    const annas = rowOf('Anna\'s bottle');
+    expect(within(annas).queryByText('The answer')).toBeNull();
+    expect(within(rowOf('Brovia — Barolo Cannubi 2016')).getByText('The answer')).toBeTruthy();
+    // Its bringer has left the tasting: the row is still there to order and take out.
+    expect(screen.getByText('A taster\'s bottle')).toBeTruthy();
+    expect(within(annas).getByLabelText('Flight of Anna\'s bottle')).toBeTruthy();
+    fireEvent.click(within(annas).getByRole('button', { name: 'Move up' }));
+    await waitFor(() => expect(JSON.parse(auth.apiFetch.mock.calls[0][1].body).order.map((row) => row.id)).toEqual(['w-b', 'w-a', 'w-c']));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Anna\'s bottle' }).disabled).toBe(false));
+  });
+
+  test('once the letters are dealt the row of somebody else\'s bottle has no number to put on a bag, and none can be taken out', () => {
+    const view = bringing({ status: 'running', can: { ...plannedHostView().can, arrange: false } });
+    view.flight[0] = { ...view.flight[0], letter: 'B' };
+    render(<Room start={view} />);
+    expect(rowOf('Anna\'s bottle').textContent).toBe('?Anna\'s bottle');
+    expect(rowOf('Brovia — Barolo Cannubi 2016').textContent).toMatch(/^BBrovia/);
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+  });
+
+  test('a revealed bottle is named, with who brought it', () => {
+    const view = bringing({ status: 'running' });
+    view.flight[1] = { ...view.flight[1], letter: 'A', revealed: true, wine: { name: 'Chablis', producer: 'Dauvissat', vintage: '2020' }, answer: {} };
+    render(<Room start={view} />);
+    expect(screen.getByText('Brought by Anna').closest('li').textContent).toContain('Dauvissat — Chablis 2020');
+  });
+});
+
 describe('taking a wine out', () => {
   const running = (over) => plannedHostView({
     status: 'running',

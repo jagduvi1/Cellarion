@@ -23,6 +23,7 @@ const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { notifyInvited } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
+const { withoutTasters } = require('./tastingBringers');
 const {
   REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
   tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, JOIN_CODE, displayNames,
@@ -201,16 +202,18 @@ async function setHelper({ req, via }, id, tasterId) {
   return { tasting: updated };
 }
 
-// Take one taster row out with the entries that are theirs. Never the row of
-// a member who declined: that row is the record of their answer.
+// Take one taster row out with the entries that are theirs, and their hold on
+// a wine they brought. Never the row of a member who declined: that row is the
+// record of their answer.
 const pullTaster = (tastingId, tasterId) => Tasting.findOneAndUpdate(
   { _id: tastingId, tasters: stillIn(tasterId) },
-  { $pull: { tasters: { _id: tasterId }, entries: { taster: tasterId } }, $inc: { version: 1 } },
+  withoutTasters({ $eq: ['$$row._id', tasterId] }),
   { new: true },
 ).lean();
 
 /**
- * The host takes someone out of the tasting, with their scores and notes.
+ * The host takes someone out of the tasting, with their scores and notes, and
+ * before the start with a bottle they were going to bring.
  * Not a member who declined: their row is what keeps them from being invited
  * a second time, and they can still come in by the link.
  * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
@@ -230,8 +233,9 @@ async function removeTaster({ req, via }, id, tasterId) {
 }
 
 /**
- * Leave a tasting, taking one's own scores and notes along. For a guest this
- * is also how they erase what we hold about them. The host cannot leave.
+ * Leave a tasting, taking one's own scores and notes along, and before the
+ * start one's own bottle. For a guest this is also how they erase what we hold
+ * about them. The host cannot leave.
  * REST DELETE /api/tastings/:id/me, DELETE /api/tasting-guest/:id/me and MCP
  * respond_to_tasting. → { left: true } | { error }
  */

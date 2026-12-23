@@ -16,13 +16,21 @@ const MODES = Object.freeze(['open', 'semi_blind', 'blind', 'double_blind']);
 //   helper  one taster the host chose, who bags the bottles
 //   split   nobody: the host numbers the bags in flight order, the helper gets
 //           a card that turns each bag number into a letter
-const KEY_HOLDERS = Object.freeze(['host', 'helper', 'split']);
+//   bringers nobody: each taster brings a bottle and knows only their own
+const KEY_HOLDERS = Object.freeze(['host', 'helper', 'split', 'bringers']);
 const KEY_HOLDERS_BY_MODE = Object.freeze({
   open: Object.freeze(['host']),
   semi_blind: Object.freeze(['host']),
   blind: Object.freeze(['host']),
   double_blind: Object.freeze(['helper', 'split']),
 });
+const BRINGERS_ONLY = Object.freeze(['bringers']);
+/**
+ * Who may hold the key of a tasting, the one it gets by itself first. Where
+ * each taster brings a bottle there is no choice: nobody holds it, unless the
+ * wines are open and there is no key to hold.
+ */
+const keyHoldersFor = (mode, bring = false) => (bring && mode !== 'open' ? BRINGERS_ONLY : KEY_HOLDERS_BY_MODE[mode]);
 
 // The rating scales of utils/ratingUtils.
 const SCALES = Object.freeze(['5', '20', '100']);
@@ -44,6 +52,8 @@ const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
 
 const LIMITS = Object.freeze({
   wines: 40,
+  // Wines one taster may bring, where each taster brings a bottle.
+  winesPerTaster: 4,
   flights: 10,
   // Seats at the table: everyone who joined or is invited and still to
   // answer, guests included. A member who declined holds none.
@@ -121,6 +131,6 @@ function letterAt(index) {
 }
 
 module.exports = {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, SCALES, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
   GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

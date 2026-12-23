@@ -10,6 +10,7 @@ import { searchUsers } from '../../api/profiles';
 import {
   inviteToTasting, removeTaster, setTastingHelper, setTastingJoinLink, getTastingJoinQr,
 } from '../../api/tastings';
+import { needsHelper as asksForHelper } from '../../config/tastings';
 
 const SEARCH_AFTER_MS = 250;
 
@@ -154,7 +155,7 @@ export default function PeoplePanel({ tasting, act }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [removing, setRemoving] = useState(null);
-  const needsHelper = tasting.keyHolder !== 'host';
+  const needsHelper = asksForHelper(tasting);
   const canChooseHelper = needsHelper && tasting.status === 'planned';
 
   return (

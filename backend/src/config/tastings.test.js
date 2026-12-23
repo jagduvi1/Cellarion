@@ -1,4 +1,4 @@
-const { letterAt, MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, LIMITS, RATE } = require('./tastings');
+const { letterAt, MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, LIMITS, RATE } = require('./tastings');
 const { MAX_PAIRINGS } = require('../services/journalOps');
 
 describe('letterAt', () => {
@@ -22,9 +22,17 @@ describe('modes and key holders', () => {
     }
   });
 
-  test('only a double-blind tasting takes the key from the host', () => {
+  test('where the host fills the flight, only a double-blind tasting takes the key from them', () => {
     expect(KEY_HOLDERS_BY_MODE.double_blind).not.toContain('host');
     for (const mode of ['open', 'semi_blind', 'blind']) expect(KEY_HOLDERS_BY_MODE[mode]).toEqual(['host']);
+    for (const mode of MODES) expect(keyHoldersFor(mode)).toEqual(KEY_HOLDERS_BY_MODE[mode]);
+  });
+
+  test('where each taster brings a bottle nobody holds the key, whatever the mode, unless the wines are open', () => {
+    for (const mode of ['semi_blind', 'blind', 'double_blind']) expect(keyHoldersFor(mode, true)).toEqual(['bringers']);
+    expect(keyHoldersFor('open', true)).toEqual(['host']);
+    expect(KEY_HOLDERS).toContain('bringers');
+    for (const mode of MODES) expect(keyHoldersFor(mode, false)).not.toContain('bringers');
   });
 });
 

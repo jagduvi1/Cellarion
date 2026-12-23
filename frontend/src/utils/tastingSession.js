@@ -1,6 +1,6 @@
 import {
-  getTasting, saveTastingEntry, leaveTasting, getTastingVocabulary,
-  getGuestTasting, saveGuestEntry, leaveTastingAsGuest, getGuestVocabulary,
+  getTasting, saveTastingEntry, leaveTasting, getTastingVocabulary, bringTastingWines, takeBackTastingWine, setMyTastingWineAnswer,
+  getGuestTasting, saveGuestEntry, leaveTastingAsGuest, getGuestVocabulary, bringGuestWines, takeBackGuestWine, setMyGuestWineAnswer,
 } from '../api/tastings';
 
 // How one person reaches one tasting. A member goes through their session
@@ -75,6 +75,10 @@ export const memberSession = (apiFetch) => ({
   saveEntry: (id, letter, fields, options = {}) => answered((s) => saveTastingEntry(apiFetch, id, letter, fields, { ...options, signal: s })),
   leave: (id) => answered((s) => leaveTasting(apiFetch, id, { signal: s })),
   vocabulary: () => answered((s) => getTastingVocabulary(apiFetch, { signal: s })),
+  // The person's own bottle, where each taster brings one (components/tastings/YourBottle).
+  bringWines: (id, wines) => answered((s) => bringTastingWines(apiFetch, id, wines, { signal: s })),
+  takeWineBack: (id, wineId) => answered((s) => takeBackTastingWine(apiFetch, id, wineId, { signal: s })),
+  answerForWine: (id, wineId, answer) => answered((s) => setMyTastingWineAnswer(apiFetch, id, wineId, answer, { signal: s })),
 });
 
 export const guestSession = (guestKey) => ({
@@ -83,4 +87,7 @@ export const guestSession = (guestKey) => ({
   saveEntry: (id, letter, fields, options = {}) => answered((s) => saveGuestEntry(guestKey, id, letter, fields, { ...options, signal: s })),
   leave: (id) => answered((s) => leaveTastingAsGuest(guestKey, id, { signal: s })),
   vocabulary: (id) => answered((s) => getGuestVocabulary(guestKey, id, { signal: s })),
+  bringWines: (id, wines) => answered((s) => bringGuestWines(guestKey, id, wines, { signal: s })),
+  takeWineBack: (id, wineId) => answered((s) => takeBackGuestWine(guestKey, id, wineId, { signal: s })),
+  answerForWine: (id, wineId, answer) => answered((s) => setMyGuestWineAnswer(guestKey, id, wineId, answer, { signal: s })),
 });

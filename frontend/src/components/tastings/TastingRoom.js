@@ -11,6 +11,7 @@ import TastingResults from './TastingResults';
 import TastingSetup from './TastingSetup';
 import TastingLobby from './TastingLobby';
 import HostPanel, { KeyCard } from './HostPanel';
+import YourBottle from './YourBottle';
 import useTasting from '../../hooks/useTasting';
 import useTastingEntries from '../../hooks/useTastingEntries';
 import useTastingVocabulary from '../../hooks/useTastingVocabulary';
@@ -191,7 +192,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
 
       {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={onGone} vocabulary={vocabulary} />}
-      {!atTable && !isHost && <TastingLobby tasting={tasting} act={act} onDeclined={onGone} />}
+      {!atTable && !isHost && <TastingLobby tasting={tasting} session={session} act={act} onDeclined={onGone} vocabulary={vocabulary} />}
 
       {atTable && (
         <>
@@ -219,6 +220,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
             {shown === 'score' && (
               <>
                 {!isHost && <KeyCard tasting={tasting} />}
+                {tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
                 <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} onShowResults={() => setTab('results')} />
               </>
             )}
