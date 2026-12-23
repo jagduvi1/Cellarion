@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
+import PaperPanel from './PaperPanel';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
@@ -63,9 +64,12 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
 
 /**
  * The host's side of a running tasting: who has scored what (never what they
- * scored), the reveal, the key, a late bottle, the people, and closing.
+ * scored), the reveal, the key, a late bottle, the people, with a phone and
+ * without, and closing. `savePaperEntry(tasterId, letter, fields)` sends what
+ * a taster on paper wrote and resolves to the answer, or null when it was not
+ * saved.
  */
-export default function HostPanel({ tasting, act, vocabulary }) {
+export default function HostPanel({ tasting, act, vocabulary, savePaperEntry }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // Which reveal the host is being asked to confirm, by its key: what it
@@ -140,6 +144,8 @@ export default function HostPanel({ tasting, act, vocabulary }) {
         <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
       </div>
 
+      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} saveEntry={savePaperEntry} />}
+
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
         <PeoplePanel tasting={tasting} act={act} />
@@ -193,4 +199,5 @@ HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
+  savePaperEntry: PropTypes.func,
 };

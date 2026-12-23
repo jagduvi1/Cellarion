@@ -13,6 +13,7 @@ jest.mock('../services/tastingPeopleOps', () => ({
   inviteMembers: jest.fn(), memberIdsByUsername: jest.fn(), respondToInvitation: jest.fn(), setHelper: jest.fn(),
   removeTaster: jest.fn(), leaveTasting: jest.fn(), setJoinLink: jest.fn(), joinAsMember: jest.fn(),
 }));
+jest.mock('../services/tastingPaperOps', () => ({ addPaperTasters: jest.fn() }));
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 jest.mock('../services/tastingShared', () => ({
@@ -22,6 +23,7 @@ jest.mock('../services/tastingShared', () => ({
 
 const ops = require('../services/tastingOps');
 const people = require('../services/tastingPeopleOps');
+const paper = require('../services/tastingPaperOps');
 const entries = require('../services/tastingEntryOps');
 const views = require('../services/tastingView');
 const { z } = require('zod');
@@ -37,7 +39,7 @@ const READS = ['list_tastings', 'get_tasting', 'tasting_results'];
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
 const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } }, scopes: ['read', 'write', 'consume'] };
-const SERVICES = [ops, people, entries, views];
+const SERVICES = [ops, people, paper, entries, views];
 const noServiceRan = () => {
   for (const service of SERVICES) for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
 };
@@ -148,7 +150,10 @@ describe('written_by_others names every field that holds other people\'s text', 
         scores: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('note'), guess: { wine: null, ...theirFacts() }, points: { points: 0, of: 70, fields: {} } }],
         answer: { ...theirFacts(), currency: 'EUR' }, askDrunk: false,
       },
-      { letter: 'B', flight: 1, revealed: false, wine: null, my: null, scoredBy: [TASTER_ANNA] },
+      {
+        letter: 'B', flight: 1, revealed: false, wine: null, my: null, scoredBy: [TASTER_ANNA],
+        paper: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('sheet'), guess: { wine: null, ...theirFacts() } }],
+      },
     ],
     leaderboard: [{ taster: TASTER_ANNA, points: 0, of: 70 }],
   });
@@ -157,7 +162,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     views.getView.mockResolvedValue({ view: othersView() });
     const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
-    for (const path of ['name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'glasses.wine', 'glasses.scored_by']) {
+    for (const path of ['name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'glasses.wine', 'glasses.scored_by', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region']) {
       expect(found).toContain(path);
     }
     expect(unmarked(res)).toEqual([]);

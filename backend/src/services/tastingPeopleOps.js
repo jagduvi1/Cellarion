@@ -6,8 +6,9 @@
  *
  * A guest is a person without an account who joined by link: a display name
  * and the hash of the key their browser holds. Their key is returned once,
- * by joinAsGuest. Audit rows about a guest name the taster row, never the
- * display name, and the rows of a guest's own actions hold neither the
+ * by joinAsGuest. (A guest without a phone has no key: the host adds them,
+ * services/tastingPaperOps.) Audit rows about a guest name the taster row,
+ * never the display name, and the rows of a guest's own actions hold neither the
  * address nor the browser they came from.
  *
  * Functions take { req, via } first and return { tasting } (lean, as stored)
@@ -183,6 +184,7 @@ async function setHelper({ req, via }, id, tasterId) {
     target = rowById(tasting.tasters, tasterId);
     if (!target || target.state === 'declined') return REFUSE.changed();
     if (target.role === 'host') return invalid('The host cannot be the helper: the helper is the one who knows what the host does not.');
+    if (target.paper) return invalid('A taster on paper cannot be the helper: the helper reads the key on their own screen.');
   }
   const $set = { 'tasters.$[old].role': 'taster' };
   const arrayFilters = [{ 'old.role': 'helper', ...(target ? { 'old._id': { $ne: target._id } } : {}) }];
@@ -340,6 +342,12 @@ async function joinAsMember({ req, via }, code) {
   return { tasting: updated };
 }
 
+/** A guest's name as it is kept: plain text, single spaces. '' when there is none, or it is too long. */
+function guestNameOf(raw) {
+  const name = typeof raw === 'string' ? stripHtml(raw).trim().replace(/\s+/g, ' ') : '';
+  return name.length <= LIMITS.guestName ? name : '';
+}
+
 // Two guests called Anna at one table: the second is "Anna 2", so the tally
 // can tell them apart.
 function freeGuestName(tasting, name) {
@@ -358,8 +366,8 @@ function freeGuestName(tasting, name) {
  * POST /api/tasting-guest/join. → { tasting, tasterId, guestKey } | { error }
  */
 async function joinAsGuest({ req }, code, rawName) {
-  const name = typeof rawName === 'string' ? stripHtml(rawName).trim().replace(/\s+/g, ' ') : '';
-  if (!name || name.length > LIMITS.guestName) return REFUSE.guestNameNeeded();
+  const name = guestNameOf(rawName);
+  if (!name) return REFUSE.guestNameNeeded();
   // Twice at most: a join landing between the read and the write makes the
   // guarded push miss, and the second pass counts again.
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -459,4 +467,6 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
 module.exports = {
   inviteMembers, memberIdsByUsername, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, peekJoinLink, joinAsMember, joinAsGuest, claimGuestSeat,
+  // How a seat is counted and a guest is named, for services/tastingPaperOps.
+  seatsIn, roomFor, guestNameOf, freeGuestName,
 };

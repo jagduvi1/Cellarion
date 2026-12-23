@@ -13,7 +13,8 @@
  *   glasses  wines by their LETTER, once the tasting has started: the asker's
  *            own score and note, and after the host revealed a wine its
  *            name, the group's figures (on the tasting's scale) and
- *            everybody's scores
+ *            everybody's scores; before that the host gets, of all the
+ *            others, only what was typed in for the tasters on paper
  * A glass names its wine only when the asker may know it: the tasting is
  * open, the wine is revealed, or they hold the key. A glass never carries a
  * wine's id or its pick key: the id belongs to the host's flight rows, the
@@ -146,6 +147,10 @@ function buildView(tasting, me, ctx) {
   const matching = guessFields.some((f) => f.field === 'wine');
   const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency);
 
+  // The tasters without a phone: the host types in what they wrote, and has
+  // to see it before the reveal to check and correct it.
+  const onPaper = new Set((tasting.tasters || []).filter((t) => t.paper && !t.user).map((t) => String(t._id)));
+
   const nameOf = (taster) => (taster.user ? ctx.names.get(String(taster.user)) || '' : taster.guestName || '');
   const visibleTasters = (tasting.tasters || []).filter((t) => {
     if (isHost) return true;
@@ -219,6 +224,12 @@ function buildView(tasting, me, ctx) {
       } else if (isHost) {
         // Who is done with it (a score or a guess), never what they entered.
         glass.scoredBy = forWine.filter(isDone).map((e) => e.taster);
+        // The one exception: what was typed in for the tasters on paper.
+        if (onPaper.size) {
+          glass.paper = forWine.filter((e) => onPaper.has(String(e.taster))).map((e) => ({
+            taster: e.taster, score: e.score, scale: e.scale, note: e.note, ...(guessing ? { guess: guessOut(e.guess, tasting) } : {}),
+          }));
+        }
       }
       return glass;
     }).sort(byLetter);
@@ -308,6 +319,8 @@ function buildView(tasting, me, ctx) {
       id: t._id, name: nameOf(t), role: t.role, state: t.state, guest: !t.user, me: sameId(t._id, me._id),
       // The host invites by account: they are told which accounts are in already.
       ...(isHost && t.user ? { userId: t.user } : {}),
+      // And whose sheets are theirs to type in.
+      ...(isHost && onPaper.has(String(t._id)) ? { paper: true } : {}),
     })),
     flight,
     glasses,

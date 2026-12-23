@@ -14,6 +14,7 @@ const {
   inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember, claimGuestSeat,
 } = require('../services/tastingPeopleOps');
+const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
@@ -98,6 +99,9 @@ router.post('/:id/respond', handle((req) => respondToInvitation(ctx(req), req.pa
 // PUT /api/tastings/:id/helper { tasterId | null }
 router.put('/:id/helper', handle((req) => setHelper(ctx(req), req.params.id, req.body?.tasterId ?? null)));
 
+// POST /api/tastings/:id/paper-tasters { names } — the host adds people without a phone.
+router.post('/:id/paper-tasters', handle((req) => addPaperTasters(ctx(req), req.params.id, req.body?.names)));
+
 // DELETE /api/tastings/:id/tasters/:tasterId — the host takes someone out.
 router.delete('/:id/tasters/:tasterId', handle((req) => removeTaster(ctx(req), req.params.id, req.params.tasterId)));
 
@@ -134,8 +138,11 @@ router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, 
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
-// PUT /api/tastings/:id/entries/:letter { score?, scale?, note? } → { entry, version }
-router.put('/:id/entries/:letter', handle((req) => saveEntry(ctx(req), who(req), req.params.id, req.params.letter, req.body || {})));
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version }
+// The member's own entry; with ?for= the host types in that of a taster on paper.
+router.put('/:id/entries/:letter', handle((req) => saveEntry(
+  ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },
+)));
 
 // POST /api/tastings/:id/notes { save } — the answer to "Save your notes to your cellar?"
 router.post('/:id/notes', handle((req) => saveNotes(ctx(req), req.params.id, req.body?.save)));

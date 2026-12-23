@@ -8,7 +8,8 @@ import { scoreText } from './ScoreInput';
 import { factsLine } from './WineFacts';
 import { wineLine } from '../../config/tastings';
 
-const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
+/** Best first; the wines without a rank last, by letter. Also the order of the print-out (TastingPrint). */
+export const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
   || (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
 /** The span every wine's scores are drawn on, so the rows can be compared by eye. */

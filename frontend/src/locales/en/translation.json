@@ -7548,6 +7548,12 @@
       "semiBlindHint": "Everyone knows which wines are poured, not which glass is which."
     },
     "offline": "No connection. What you enter is kept on this phone and sent when it is back.",
+    "paper": {
+      "add": "Add",
+      "cell": "{{name}}, wine {{letter}}",
+      "help": "Add them by name, print a scoring sheet for each, and type in their scores before you reveal the wine. They count as guests: their names and scores are deleted 30 days after the tasting closes.",
+      "title": "People without a phone"
+    },
     "people": {
       "copied": "Copied",
       "copy": "Copy link",
@@ -7567,6 +7573,7 @@
       "newLink": "Make a new link",
       "newLinkConfirm": "The old link stops working. People who already joined stay in the tasting.",
       "notHelper": "Not the helper",
+      "paper": "On paper",
       "qrAlt": "QR code of the join link",
       "remove": "Remove {{name}}",
       "removeConfirm": "{{name}} leaves the tasting, and their scores and notes are deleted.",
@@ -7575,6 +7582,10 @@
       "share": "Share",
       "showQr": "Show QR code",
       "title": "People"
+    },
+    "print": {
+      "results": "Print the results",
+      "sheets": "Print scoring sheets"
     },
     "refused": "Wine {{letters}} was revealed before your score for it arrived, so it was not counted.",
     "refusedGone": "Wine {{letters}} was taken out of the tasting, so what you entered for it was not kept.",

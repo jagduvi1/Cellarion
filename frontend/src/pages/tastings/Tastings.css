@@ -1310,6 +1310,180 @@
   overflow-wrap: anywhere;
 }
 
+/* ── People without a phone ───────────────────────────────────────────── */
+
+/* A row for each of them, a column for each glass: more than a phone is wide,
+   so the grid scrolls inside its card while the names stay in view. */
+.tasting-paper-scroll {
+  overflow-x: auto;
+  margin: 0 0 1rem;
+}
+
+.tasting-paper {
+  border-collapse: collapse;
+}
+
+.tasting-paper th,
+.tasting-paper td {
+  padding: 0.25rem;
+  text-align: center;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-paper tbody th,
+.tasting-paper thead td {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+.tasting-paper tbody th {
+  min-width: 5rem;
+  max-width: 7rem;
+  padding-right: 0.5rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tasting-paper-score {
+  width: 4rem;
+  padding-inline: 0.35rem;
+  text-align: center;
+}
+
+.tasting-paper-score[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.tasting-paper-unit {
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.tasting-paper-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.tasting-paper-add label {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font: var(--text-ui);
+}
+
+/* ── On paper ─────────────────────────────────────────────────────────── */
+
+.tasting-print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+}
+
+/* Drawn when a print button is pressed, for the paper alone. */
+.tasting-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+
+  .tasting-page:has(> .tasting-print) {
+    max-width: none;
+    padding: 0;
+  }
+
+  .tasting-page:has(> .tasting-print) > :not(.tasting-print) {
+    display: none !important;
+  }
+
+  /* Ink on paper whatever the theme: the dark theme's text is light and its
+     page dark, which a browser told to print backgrounds would print too. */
+  body:has(.tasting-print) {
+    background: #fff;
+  }
+
+  .tasting-print {
+    --color-text: #000;
+    --color-border: #999;
+    display: block;
+    color: var(--color-text);
+    font: var(--text-meta);
+  }
+
+  .tasting-print h1 {
+    font: var(--text-h2);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tasting-print-name {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1.5rem 0 1rem;
+  }
+
+  .tasting-print-name span {
+    flex: 1;
+    border-bottom: 1px solid var(--color-text);
+  }
+
+  .tasting-print table {
+    width: 100%;
+    margin: 1rem 0;
+    border-collapse: collapse;
+  }
+
+  .tasting-print th,
+  .tasting-print td {
+    padding: 0.3rem 0.4rem;
+    border: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .tasting-print thead th {
+    font: var(--text-label);
+  }
+
+  .tasting-print tbody th {
+    font: var(--text-meta);
+  }
+
+  .tasting-print tbody th span {
+    margin-left: 0.5rem;
+  }
+
+  .tasting-print tr {
+    break-inside: avoid;
+  }
+
+  /* Room to write in by hand. */
+  .tasting-print-sheet tbody tr {
+    height: 14mm;
+  }
+
+  .tasting-print-notes {
+    width: 40%;
+  }
+
+  .tasting-print-scores td,
+  .tasting-print-scores thead th {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* ── Join page ────────────────────────────────────────────────────────── */
 
 .tasting-join-brand {

@@ -42,6 +42,9 @@ export const inviteToTasting = (apiFetch, id, userIds) => apiFetch(`/api/tasting
 
 export const respondToTasting = (apiFetch, id, accept) => apiFetch(`/api/tastings/${id}/respond`, json('POST', { accept }));
 
+/** Seat people without a phone, by name: the host types in what they write on paper. */
+export const addPaperTasters = (apiFetch, id, names) => apiFetch(`/api/tastings/${id}/paper-tasters`, json('POST', { names }));
+
 export const setTastingHelper = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/helper`, json('PUT', { tasterId }));
 
 export const removeTaster = (apiFetch, id, tasterId) => apiFetch(`/api/tastings/${id}/tasters/${tasterId}`, { method: 'DELETE' });
@@ -67,11 +70,13 @@ export const revealTasting = (apiFetch, id, what) => apiFetch(`/api/tastings/${i
 export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/close`, { method: 'POST' });
 
 /**
- * Only the fields sent change: { score?, scale?, note?, guess? }. `options` are
- * the request's own: `signal`, and `keepalive` for a send on the way out of the page.
+ * Only the fields sent change: { score?, scale?, note?, guess? }. With
+ * `forTaster` (a taster's id) it is the host who types in what that taster on
+ * paper wrote. The other `options` are the request's own: `signal`, and
+ * `keepalive` for a send on the way out of the page.
  */
-export const saveTastingEntry = (apiFetch, id, letter, fields, options = {}) =>
-  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}`, { ...json('PUT', fields), ...options });
+export const saveTastingEntry = (apiFetch, id, letter, fields, { forTaster, ...options } = {}) =>
+  apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}${forTaster ? `?for=${encodeURIComponent(forTaster)}` : ''}`, { ...json('PUT', fields), ...options });
 
 export const answerTastingNotes = (apiFetch, id, save) => apiFetch(`/api/tastings/${id}/notes`, json('POST', { save }));
 

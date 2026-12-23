@@ -10,6 +10,10 @@
  * reveals the wine; the check and the write are one atomic update, so a
  * score never lands on a revealed wine.
  *
+ * Everyone writes their own entry and nobody else's, with one exception: the
+ * host types in what a taster on paper wrote on their sheet, through the same
+ * saveEntry and under the same rules.
+ *
  * Nothing in anyone's cellar changes here without that member's own yes.
  */
 const Tasting = require('../models/Tasting');
@@ -26,7 +30,7 @@ const { SCALES, LIMITS } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  REFUSE, invalid, asMember, loadFor, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine, pickKeyOf,
+  REFUSE, invalid, asMember, loadFor, rowById, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine, pickKeyOf,
 } = require('./tastingShared');
 
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
@@ -42,6 +46,20 @@ function scoringRefusal(tasting, wine) {
 }
 
 /**
+ * Whose entry a request writes: the asker's own, or, where the host names a
+ * taster on paper, that taster's. A taster with a screen of their own is
+ * never written for. → { me: the taster row } | { error }
+ */
+function writtenFor(tasting, asker, forTaster) {
+  if (forTaster === undefined) return { me: asker };
+  if (asker.role !== 'host') return REFUSE.hostOnly();
+  const taster = rowById(tasting.tasters, forTaster);
+  if (!taster) return REFUSE.changed();
+  if (!taster.paper) return invalid('Only a taster on paper has their scores typed in by the host.');
+  return { me: taster };
+}
+
+/**
  * Save the asker's score, note and guess for the glass with this letter. Only
  * the fields sent change: `score` null clears the score, `note` '' the note,
  * `guess` null the guess (a guess is sent whole), and an entry left with
@@ -49,14 +67,20 @@ function scoringRefusal(tasting, wine) {
  * key of its line-up row, going in and coming back. Where the host lets each
  * taster score on their own scale, `scale` chooses it and is remembered on
  * the taster's row, also when it is sent with nothing else.
- * REST PUT /api/tastings/:id/entries/:letter, PUT /api/tasting-guest/:id/
- * entries/:letter and MCP score_wine.
+ * `forTaster` is the id of a taster on paper: the host saves that taster's
+ * entry instead of their own.
+ * REST PUT /api/tastings/:id/entries/:letter[?for=], PUT /api/tasting-guest/
+ * :id/entries/:letter (one's own only) and MCP score_wine.
  * → { entry: { letter, score, scale, note, guess, updatedAt } | null, version } | { error }
  */
-async function saveEntry({ req, via }, who, id, letter, fields = {}) {
+async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster } = {}) {
   const loaded = await loadFor(who, id);
   if (loaded.error) return loaded;
-  const { tasting, me } = loaded;
+  const { tasting, me: asker } = loaded;
+  const written = writtenFor(tasting, asker, forTaster);
+  if (written.error) return written;
+  const { me } = written;
+  const onPaper = forTaster !== undefined;
   if (me.state !== 'joined') return REFUSE.notJoined();
   const wine = wineByLetter(tasting, letter);
   if (!wine && tasting.status !== 'planned') return REFUSE.noSuchGlass(letter);
@@ -74,8 +98,16 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
   // A scale with nothing else is something to save only where it is the taster's to choose.
   const nothingElse = fields.score === undefined && fields.note === undefined && fields.guess === undefined;
   if (nothingElse && !(tasting.ownScale && fields.scale !== undefined)) return invalid('Send a score, a note or a guess');
-  // A guest's own actions are logged without the address they came from.
-  const auditReq = auditRequestOf(req, me);
+  // A guest's own actions are logged without the address they came from; what
+  // the host types in for a taster on paper is the host's action.
+  const auditReq = auditRequestOf(req, asker);
+  const whose = { taster: String(me._id), guest: !me.user, ...(onPaper ? { paper: true, by: 'host' } : {}) };
+  // This taster is still in it, and for one on paper the asker still hosts
+  // it: checked by the writes themselves.
+  const seated = {
+    tasters: { $elemMatch: { _id: me._id, state: 'joined', ...(onPaper ? { user: null, paper: true } : {}) } },
+    ...(onPaper ? { host: who.userId } : {}),
+  };
 
   const before = entryOf(tasting, me, wine);
   const next = {
@@ -114,12 +146,12 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     // Nothing of the entry changes. A scale they chose is still theirs to keep.
     if (!rememberScale) return { entry: before ? entryOut(tasting, wine, before) : null, version: tasting.version };
     const kept = await Tasting.findOneAndUpdate(
-      { _id: tasting._id, status: 'running', tasters: { $elemMatch: { _id: me._id, state: 'joined' } } },
+      { _id: tasting._id, status: 'running', ...seated },
       { $set: { 'tasters.$.scale': scale }, $inc: { version: 1 } },
       { new: true },
     ).lean();
     if (!kept) return REFUSE.changed();
-    audit(auditReq, 'tasting.scale', kept, auditDetail(via, { taster: String(me._id), scale, guest: !me.user }));
+    audit(auditReq, 'tasting.scale', kept, auditDetail(via, { ...whose, scale }));
     return { entry: before ? entryOut(kept, wine, before) : null, version: kept.version };
   }
 
@@ -129,15 +161,16 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     _id: tasting._id,
     status: 'running',
     wines: { $elemMatch: { _id: wine._id, revealedAt: null } },
-    tasters: { $elemMatch: { _id: me._id, state: 'joined' } },
+    ...seated,
   };
   const mine = { taster: me._id, wine: wine._id };
   const now = new Date();
   // The others' screens show who is done with a glass, not what they
   // entered: only a first score or guess, or the last one going away, is a
   // change for them. The taster's own screens read the scale they score on
-  // from the tasting, so a new one moves the version too.
-  const bump = isDone(before) !== isDone(next) || rememberScale;
+  // from the tasting, so a new one moves the version too; and an entry typed
+  // in for a taster on paper is on every screen of the host's.
+  const bump = isDone(before) !== isDone(next) || rememberScale || onPaper;
   const extra = {
     ...(bump ? { $inc: { version: 1 } } : {}),
   };
@@ -180,7 +213,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}) {
     if (again.error) return again;
     return scoringRefusal(again.tasting, wineByLetter(again.tasting, letter)) || REFUSE.changed();
   }
-  audit(auditReq, 'tasting.score', updated, auditDetail(via, { taster: String(me._id), letter: wine.letter, guest: !me.user }));
+  audit(auditReq, 'tasting.score', updated, auditDetail(via, { ...whose, letter: wine.letter }));
   const saved = entryOf(updated, me, wine);
   return { entry: saved ? entryOut(updated, wine, saved) : null, version: updated.version };
 }

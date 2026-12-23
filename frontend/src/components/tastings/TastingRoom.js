@@ -11,6 +11,7 @@ import TastingResults from './TastingResults';
 import TastingSetup from './TastingSetup';
 import TastingLobby from './TastingLobby';
 import HostPanel, { KeyCard } from './HostPanel';
+import TastingPrint from './TastingPrint';
 import useTasting from '../../hooks/useTasting';
 import useTastingEntries from '../../hooks/useTastingEntries';
 import useTastingVocabulary from '../../hooks/useTastingVocabulary';
@@ -80,6 +81,18 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
     show((current) => (current.glasses ? { glasses: current.glasses.map((g) => (g.letter === letter ? { ...g, my: entry } : g)) } : {}));
   }, [show]);
   const entries = useTastingEntries({ session, tasting, onSaved });
+  // The same for what the host types in from the sheet of a taster on paper.
+  const savePaperEntry = useCallback(async (tasterId, letter, fields) => {
+    const body = await act(session.saveEntry(id, letter, fields, { forTaster: tasterId }));
+    if (body) {
+      show((current) => ({
+        glasses: (current.glasses || []).map((g) => (g.letter === letter && !g.revealed
+          ? { ...g, paper: [...(g.paper || []).filter((e) => e.taster !== tasterId), ...(body.entry ? [{ ...body.entry, taster: tasterId }] : [])] }
+          : g)),
+      }));
+    }
+    return body;
+  }, [act, session, id, show]);
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
 
   // The results are what everyone came for: when they are in, show them.
@@ -223,10 +236,12 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
               </>
             )}
             {shown === 'results' && <TastingResults tasting={tasting} answers={answers} />}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} savePaperEntry={savePaperEntry} />}
           </div>
         </>
       )}
+
+      {joined && <TastingPrint tasting={tasting} />}
 
       {tasting.can.leave && tasting.me.state === 'joined' && (
         <p className="tasting-leave">

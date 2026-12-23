@@ -120,6 +120,10 @@ const tasterSchema = new mongoose.Schema({
   user: { type: ObjectId, ref: 'User', default: null },
   guestName: { type: String, trim: true, maxlength: LIMITS.guestName, default: null },
   guestKeyHash: { type: String, default: null },
+  // A guest without a phone: added by name by the host, who types in what
+  // they wrote on a printed sheet. Never has a user or a key, so nobody signs
+  // in as one (services/tastingPaperOps).
+  paper: { type: Boolean, default: false },
   role: { type: String, enum: ROLES, default: 'taster' },
   state: { type: String, enum: TASTER_STATES, default: 'joined' },
   // The scale this taster scores on, where the host lets each choose.
