@@ -105,8 +105,13 @@ function Modal({ title, onClose, children, wide, showClose, boxStyle, trapFocus 
       if (items.length === 0) { e.preventDefault(); return; }
       const first = items[0];
       const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      // Backwards from the first item, and from anything before it that holds
+      // the focus without being a stop: the box after a click on its text, or a
+      // message the focus was moved to.
+      const active = document.activeElement;
+      const nothingBefore = !items.some((el) => active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);
+      if (e.shiftKey && nothingBefore) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
     };
     box.addEventListener('keydown', onKeyDown);
     return () => box.removeEventListener('keydown', onKeyDown);

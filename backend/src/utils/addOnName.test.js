@@ -24,6 +24,14 @@ describe('nameKey: two names that look the same share a key', () => {
     ['Cellar Planner', 'Cell\u0251r Planner'],
     ['Smorgas', 'Sm\u00f8rg\u00e5s'],
     ['O\u2019Brien', 'O\u02bcBrien'],
+    ['Cellar Planner', 'Ce\u4e28\u4e28ar P\u4e28anner'],
+    ['Вино', 'Вин0'],
+    ['\u0412\u0456\u043d\u043e', '\u04121\u043d0'],
+    ['Τόκο', 'Τ0κ0'],
+    // One mark typed twice shows as one, and a general mark is no part of a word.
+    ['अंगूर', 'अं\u0902गूर'],
+    ['ワイン', 'ワイン\u20dd'],
+    ['قطر', 'قـــطر'],
     ['\u041c\u043e\u0438 \u0432\u0438\u043d\u0430', '\u041c\u043e\u0439 \u0432\u0438\u043d\u0430'],
     ['Wine Buddy', '\uff37\uff49\uff4e\uff45 \uff22\uff55\uff44\uff44\uff59'],
   ])('%s = %s', (one, other) => {
@@ -55,6 +63,8 @@ describe('nameProblem', () => {
   test.each([
     'Cellarion', 'My Cellarion Sync', 'CELLARION', 'cell-ar.ion', 'C e l l a r i o n', 'Cellari0n',
     'CeIIarion', 'Ce11arion', 'Ce|larion', 'Ce!!arion', 'Cellar\u0131on', 'Ce\u0142larion', 'Ce\u01c0\u01c0arion',
+    'My Cellarion', 'MyCellarion', 'Cel larion', 'The Cellar Ion',
+    'Ce\u3163\u3163arion', 'Cellari\u3147n', 'Cellari\u3007n', 'Cellar\u0268on', '\u023bellarion', 'Ce\u0964\u0964arion', 'Ce\u0965arion', 'Ce\u275a\u275aarion',
     'CELLARI\u00d8N', 'Cell\u0251rion', 'Ce\u2223\u2223arion', 'Ce\u01c1arion', 'Ce\u019a\u026barion', 'Cell\u02bcarion', 'Cella\u0902rion',
     '\u1d04\u1d07\u029f\u029f\u1d00\u0280\u026a\u1d0f\u0274',
     '\u{1f172}\u{1f174}\u{1f17b}\u{1f17b}\u{1f170}\u{1f181}\u{1f178}\u{1f17e}\u{1f17d} AB',
@@ -67,6 +77,8 @@ describe('nameProblem', () => {
 
   test.each([
     'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί', 'Wine & Co. (Oslo)', 'O’Brien',
+    // The letters meet in these too, but across a space from inside a word.
+    'Marcel Larionov', 'Pascel Larion',
     'Smørrebrød', 'Łódź Wines', 'Rượu vang', 'माँ', 'ไวน์ Wine', 'Wine יין', 'نبيذ Wine', 'वाइन Wine', 'ワインApp', '와인 App', 'Hawaiʻi Wines',
   ])('is a fine name: %s', (name) => {
     expect(nameProblem(name)).toBeNull();
@@ -83,6 +95,7 @@ describe('nameProblem', () => {
     ['nothing but Cherokee, for the same reason', '\u13df\u13ac\u13de\u13de'],
     ['a letter of any other alphabet inside a Latin word', 'Cellari\u0b20n'],
     ['an Arabic digit inside a Latin word', 'Cellari\u0665n'],
+    ['boxed letters with a Cyrillic one', '\u{1f172}\u{1f174}\u{1f17b}\u{1f17b}\u{1f170}\u{1f181}\u{1f178}\u041e\u{1f17d}'],
     // Styled letters are Latin as well, once they are read as what they show.
     ['styled Latin with Cyrillic', '\u{1d402}\u0435'],
     ['a zero-width space', 'Cel\u200blar'],
@@ -98,7 +111,7 @@ describe('nameProblem', () => {
   });
 
   // The look-alikes are folded to a letter, so a key alone would let "!!" pass.
-  test.each(['!!', '|||', '...', 'A', '1', '🍷🍷'])('names nobody: %s', (name) => {
+  test.each(['!!', '|||', '...', 'A', '1', '🍷🍷', '🇸🇪', '🇸🇪🇳🇴'])('names nobody: %s', (name) => {
     expect(nameProblem(name)).toBe('short');
   });
 });

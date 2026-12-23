@@ -79,6 +79,13 @@ function fillForm(dialog, where = 'On a server') {
   fill(dialog, PASSWORD, 'pw');
 }
 
+// jsdom has no layout, so the dialog would find nothing on screen to move between.
+const pressTab = (shiftKey) => {
+  const layout = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+  fireEvent.keyDown(document.activeElement, { key: 'Tab', shiftKey });
+  layout.mockRestore();
+};
+
 describe('the gate', () => {
   test.each([
     ['off', []],
@@ -285,10 +292,13 @@ describe('registering', () => {
     expect(screen.getByRole('dialog')).toBe(dialog);
 
     await act(async () => { release(answer(201, { addOn: addOn(), clientSecret: SECRET })); });
-    const secret = within(dialog).getByText(SECRET);
-    expect(document.activeElement).toContainElement(secret);
-    expect(dialog).toContainElement(document.activeElement);
+    expect(within(dialog).getByText(SECRET)).toBeInTheDocument();
     expect(calls(apiFetch, 'POST /api/add-ons')).toHaveLength(1);
+    // On the secret and not on the box around it.
+    expect(document.activeElement).not.toBe(dialog);
+    expect(document.activeElement).toContainElement(within(dialog).getByText(SECRET));
+    pressTab(true);
+    expect(button(dialog, 'Done')).toHaveFocus();
   });
 
   test('when the answer is lost the list is read again, because the add-on may be registered', async () => {
@@ -425,6 +435,7 @@ describe('a refusal is shown inside the dialog, which stays open', () => {
     fireEvent.click(button(dialog, submit));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(WRONG_PASSWORD);
+    expect(within(dialog).getByRole('alert')).toHaveFocus();
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(button(dialog, submit)).toBeEnabled();
     expect(screen.getAllByText(WRONG_PASSWORD)).toHaveLength(1); // not on the card as well

@@ -81,11 +81,13 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
   const [error, setError] = useState(null);
   const [answer, setAnswer] = useState(null);
 
-  // The button that had the focus is gone when the answer takes the form's
-  // place. Outside the box the keyboard would reach the card behind it, and
-  // another dialog opened there would take the secret away.
+  // The button that was pressed loses the focus: it is off while the server
+  // works, and gone when the answer takes the form's place. From outside the box
+  // the keyboard would reach the card behind it, and another dialog opened there
+  // would take the secret away.
   const answerRef = useRef(null);
-  useEffect(() => { if (answer) answerRef.current?.focus(); }, [answer]);
+  const errorRef = useRef(null);
+  useEffect(() => { (answerRef.current || errorRef.current)?.focus(); }, [answer, error]);
 
   // A refusal names a field as the API does; the person knows it by its label.
   const named = (data) => (typeof data?.field === 'string' ? { ...data, field: addOnFieldLabel(t, data.field) } : data);
@@ -117,7 +119,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
   let body;
   if (answer) {
     body = (
-      <div ref={answerRef} tabIndex={-1}>
+      <div ref={answerRef} tabIndex={-1} className="add-on-answer">
         {sentText && <p>{sentText}</p>}
         {answer.clientSecret && (
           <p>{t('settings.addOns.secretOnce', 'Copy the secret now. It is not shown again. Keep it on your server, never in an app or on a web page.')}</p>
@@ -162,7 +164,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
           />
         </div>
 
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {error && <div className="alert alert-error" role="alert" ref={errorRef} tabIndex={-1}>{error}</div>}
 
         <div className="modal-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
@@ -284,7 +286,7 @@ function AddOnsCard() {
         <p className="settings-hint">{t('settings.addOns.empty', 'You have no add-ons yet.')}</p>
       )}
       {list?.addOns.length > 0 && (
-        <ul className="api-token-list">
+        <ul className="api-token-list add-on-list">
           {list.addOns.map((addOn) => (
             <AddOnRow key={addOn.id} addOn={addOn} onAction={(kind) => open(kind, addOn)} />
           ))}
