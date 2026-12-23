@@ -1,6 +1,6 @@
 {
   "name": "frontend",
-  "version": "1.350.1",
+  "version": "1.351.0",
   "license": "AGPL-3.0",
   "private": true,
   "type": "module",
