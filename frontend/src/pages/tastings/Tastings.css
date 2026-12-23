@@ -1420,6 +1420,12 @@
   width: 100%;
 }
 
+/* What stands in it is no flavour, and was not taken. */
+.tasting-pick .input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
 .tasting-pick-found {
   position: absolute;
   z-index: 5;
@@ -1442,6 +1448,7 @@
   padding: 0.4rem 0.75rem;
   color: var(--color-text);
   font: var(--text-body);
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

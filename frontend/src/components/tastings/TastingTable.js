@@ -169,6 +169,8 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
       own={ownFlavours(glasses, entries.entryOf, glass.letter)}
       table={tableFlavours(glasses)}
       words={flavourWords}
+      typed={entries.flavourTextOf(glass.letter)}
+      onTyped={(text) => entries.keepFlavourText(glass.letter, text)}
       onChange={(flavours) => entries.edit(glass.letter, { flavours })}
       onLeave={() => entries.flush()}
       named={drilling}

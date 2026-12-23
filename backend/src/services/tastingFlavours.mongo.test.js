@@ -206,6 +206,34 @@ describeWithMongo('a tasting whose tasters name flavours (real MongoDB)', () => 
       expect((await name(id, 'A', ANNA, 'tar', 'cherry')).body.saved).toEqual(['flavours']);
     });
 
+    test('a word given on a screen that has not seen the newest ones is added to them, and one it takes away goes', async () => {
+      const { id, guestKey } = await table();
+      const from = (shown, ...flavours) => save(id, 'A', ANNA, { flavours, flavoursShown: shown });
+      // Told to the assistant, while the phone still shows none.
+      await name(id, 'A', ANNA, 'cherry', 'tar');
+      expect((await from(['leather'], 'leather')).body).toMatchObject({ saved: ['flavours'], entry: { flavours: words('cherry', 'tar', 'leather') } });
+      // Its answer lost, the phone sends it again: nothing changes.
+      expect((await from(['leather'], 'leather')).body).toMatchObject({ saved: [], entry: { flavours: words('cherry', 'tar', 'leather') } });
+      expect((await from(['cherry', 'tar', 'leather'], 'tar', 'leather')).body.entry.flavours).toEqual(words('tar', 'leather'));
+      // The last one it knew of is taken away: the entry stays for the one it did not.
+      expect((await from(['leather'])).body).toMatchObject({ cleared: [], entry: { flavours: words('tar') } });
+      expect((await from(['tar'])).body).toMatchObject({ cleared: ['flavours'], entry: null });
+      // Without a word of what was shown the list is the whole of it, as an assistant sends it.
+      await name(id, 'A', ANNA, 'cherry', 'tar');
+      expect((await name(id, 'A', ANNA, 'plum')).body.entry.flavours).toEqual(words('plum'));
+
+      const guestSave = (body) => guestApi('PUT', `/${id}/entries/A`, guestKey, body);
+      await guestSave({ flavours: ['oak'] });
+      expect((await guestSave({ flavours: ['hay'], flavoursShown: ['hay'] })).body.entry.flavours).toEqual(words('oak', 'hay'));
+    });
+
+    test('words from the phone and from the assistant in the same moment are both kept', async () => {
+      const { id } = await table();
+      beforeNextWrite('findOneAndUpdate', () => name(id, 'A', ANNA, 'cherry'));
+      expect((await save(id, 'A', ANNA, { flavours: ['tar'], flavoursShown: ['tar'] })).body.entry.flavours).toEqual(words('cherry', 'tar'));
+      expect((await stored(id)).entries.map((e) => e.flavours)).toEqual([words('cherry', 'tar')]);
+    });
+
     test('an entry stored before flavours were is read as one without, and takes them', async () => {
       const { id } = await table();
       await save(id, 'A', ANNA, { score: 90 });

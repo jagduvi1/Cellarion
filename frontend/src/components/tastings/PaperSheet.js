@@ -43,6 +43,8 @@ export default function PaperSheet({ tasting, taster, entries, vocabulary, flavo
                   own={ownFlavours(tasting.glasses, (other) => entries.entryOf(taster.id, other), letter)}
                   table={tableFlavours(tasting.glasses)}
                   words={flavourWords}
+                  typed={entries.flavourTextOf(taster.id, letter)}
+                  onTyped={(text) => entries.keepFlavourText(taster.id, letter, text)}
                   onChange={(flavours) => entries.edit(taster.id, letter, { flavours })}
                 />
               )}

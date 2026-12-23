@@ -166,7 +166,7 @@ router.patch('/:id/glasses/:letter', handle((req) => setFaulty(ctx(req), req.par
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
-// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess?, grid?, flavours? } → { entry, version, saved, cleared }
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess?, grid?, flavours?, flavoursShown? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.
 router.put('/:id/entries/:letter', handle((req) => saveEntry(
   ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },

@@ -30,7 +30,7 @@ const { CONSUMED_STATUSES } = require('../config/constants');
 const { SCALES, LIMITS, isRanked, asksForFlavours } = require('../config/tastings');
 const { parseGuess, isEmptyGuess, isDone } = require('./tastingGuess');
 const { readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut } = require('./tastingGrid');
-const { flavoursOf, parseFlavours, sameFlavours, fitWords } = require('./tastingFlavours');
+const { flavoursOf, parseFlavours, withUnseen, sameFlavours, fitWords } = require('./tastingFlavours');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
 const {
@@ -89,7 +89,9 @@ function writtenFor({ tasting, me: asker }, who, req, forTaster) {
  * none of them is removed. Of `grid` only the fields in it change, null clearing
  * one, and null for the grid clears it all (services/tastingGrid). `flavours` is
  * the whole list of the words they give the wine, and [] or null clears it
- * (services/tastingFlavours).
+ * (services/tastingFlavours). A screen sends `flavoursShown` with it, every word
+ * it has had for the glass: one that is stored and not among them is another
+ * screen's or an assistant's, and is kept.
  * A "which wine" guess names its wine by the pick key of its line-up row, going in and coming back; the key of another glass of
  * the same wine is taken for the row's (services/tastingLineup). Where the host
  * lets each taster score on their own scale, `scale` chooses it and is
@@ -160,7 +162,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     if (!asksForFlavours(tasting)) return invalid('This tasting does not ask for flavours.');
     const read = parseFlavours(fields.flavours);
     if (read.error) return invalid(read.error);
-    next.flavours = read.flavours;
+    next.flavours = fields.flavoursShown === undefined ? read.flavours : withUnseen(before?.flavours, read.flavours, fields.flavoursShown);
   }
   if (fields.score !== undefined) {
     if (fields.score === null || fields.score === '') {

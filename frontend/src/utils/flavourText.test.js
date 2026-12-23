@@ -14,6 +14,7 @@ const TYPED = [
   'cherry', 'Cherries', ' dark   cherry ', 'våt ull', 'Crème brûlée', 'cre\u0300me', "fleur d'oranger", 'hallon’s', 'after-eight', 'red fruits', 'red fruit', 'épices', 'grass', 'gas', 'ros', 'soy', 'soys',
   'Bjørnebær', 'Süßholz', 'æble', 'вишня', 'слива', 'ёжевика', 'さくら', 'พริก', 'İncir',
   '5 spice', '100% cocoa', 'anna@example.org', '070 123 45 67', 'example.org/x', 'a:b', '<b>tar</b>', 'cherry, tar', '-tar', 'tar-', 'one two three four five', 'one two three four', 'x', '', '  ', '\u0301\u0301', 'x'.repeat(40), 'x'.repeat(41),
+  '\u3164\u3164', '\u115f\u1160', 'cherry\u3164', 'cher\u034fry', 'tar\ufe0f',
   7, null, undefined, ['tar'], { name: 'tar' },
 ];
 

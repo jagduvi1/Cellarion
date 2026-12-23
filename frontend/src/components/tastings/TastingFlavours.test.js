@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { answer, memoryStorage, plannedHostView, tastingView } from './__fixtures__/tasting';
@@ -103,7 +103,9 @@ describe('at the table', () => {
   /** The table with entries that are kept as they are made, as hooks/useTastingEntries does. `mine`: { C: { flavours, … } }. */
   function Table({ tasting, mine = {} }) {
     const [held, setHeld] = useState(mine);
+    const typed = useRef({});
     const entries = {
+      flavourTextOf: (letter) => typed.current[letter] || '', keepFlavourText: (letter, text) => { typed.current[letter] = text; },
       entryOf: (letter) => ({ score: null, note: '', guess: null, grid: null, scale: '100', flavours: [], ...tasting.glasses.find((g) => g.letter === letter)?.my, ...held[letter] }),
       edit: (letter, patch) => { edits.push([letter, patch]); setHeld((now) => ({ ...now, [letter]: { ...now[letter], ...patch } })); },
       stateOf: () => 'empty', rankingOf: () => ({ order: [], rest: ['B', 'C'], state: 'empty' }), flush: vi.fn(async () => {}),
@@ -208,9 +210,45 @@ describe('on the page of the tasting', () => {
     const row = await screen.findByRole('option', { name: 'chalk' });
     fireEvent.click(row);
     expect(chosen()).toEqual(['chalk']);
-    await waitFor(() => expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { flavours: ['chalk'] }), { timeout: 3000 });
+    await waitFor(() => expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { flavours: ['chalk'], flavoursShown: ['chalk'] }), { timeout: 3000 });
     // Answered with, they are shown as they are stored.
     expect(chosen()).toEqual(['chalk']);
+  });
+
+  test('a text that can be no flavour is still in the field of its glass, and marked, after another glass and another tab', async () => {
+    renderRoom();
+    await screen.findByText('Wine C');
+    const text = 'lite rök och våt sten';
+    const read = () => [document.querySelector('.tasting-glass-letter').textContent, field().value, field().getAttribute('aria-invalid')];
+    act(() => { field().focus(); });
+    fireEvent.change(field(), { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Previous wine' }));
+    expect(read()).toEqual(['Wine B', '', null]);
+    fireEvent.click(screen.getByRole('button', { name: 'Next wine' }));
+    expect(read()).toEqual(['Wine C', text, 'true']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Score' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wine C' }));
+    expect(read()).toEqual(['Wine C', text, 'true']);
+    // It is no word of the glass, and was sent to nobody.
+    expect([chosen(), session.saveEntry.mock.calls]).toEqual([[], []]);
+  });
+
+  test('a word given while the phone does not show the ones told to an assistant is added to them, and all of them are shown', async () => {
+    let stored = ['cherry', 'tar'];
+    session.saveEntry = vi.fn(async (id, letter, { flavours, flavoursShown }) => {
+      stored = [...stored.filter((name) => !flavoursShown.includes(name)), ...flavours];
+      return answer({ entry: { letter, score: null, note: '', scale: '100', flavours: words(...stored) }, version: 5 });
+    });
+    renderRoom();
+    await screen.findByText('Wine C');
+    expect(chosen()).toEqual([]);
+    fireEvent.change(field(), { target: { value: 'leather' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    await waitFor(() => expect(chosen()).toEqual(['cherry', 'tar', 'leather']), { timeout: 3000 });
+    // Now it has had them all, so one that is taken away here goes.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cherry' }));
+    await waitFor(() => expect(stored).toEqual(['tar', 'leather']), { timeout: 3000 });
   });
 
   test('without the list a word can be typed all the same', async () => {
@@ -254,7 +292,16 @@ describe('on the page of the tasting', () => {
     fireEvent.change(typing, { target: { value: 'wet dog' } });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(session.saveEntry).toHaveBeenCalledTimes(2));
-    expect(session.saveEntry.mock.calls.map(([, letter, fields, options]) => [letter, fields, options.forTaster]).sort()).toEqual([['B', { flavours: ['plum', 'wet dog'] }, 't-olga'], ['C', { flavours: ['plum'] }, 't-olga']]);
+    expect(session.saveEntry.mock.calls.map(([, letter, fields, options]) => [letter, fields, options.forTaster]).sort())
+      .toEqual([['B', { flavours: ['plum', 'wet dog'], flavoursShown: ['plum', 'wet dog'] }, 't-olga'], ['C', { flavours: ['plum'], flavoursShown: ['plum'] }, 't-olga']]);
+
+    // What can be no flavour is not lost with the sheet: it stands in its field, marked, when the sheet is opened again.
+    fireEvent.click(screen.getByRole('button', { name: 'Olga' }));
+    fireEvent.change(within(glass('C')).getByRole('combobox'), { target: { value: 'like wet dog and old books' } });
+    fireEvent.blur(within(glass('C')).getByRole('combobox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Olga' }));
+    expect(['B', 'C'].map((letter) => within(glass(letter)).getByRole('combobox')).map((input) => [input.value, input.getAttribute('aria-invalid')])).toEqual([['', null], ['like wet dog and old books', 'true']]);
   });
 });
 

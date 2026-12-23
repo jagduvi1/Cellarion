@@ -378,14 +378,16 @@ function buildView(tasting, me, ctx) {
   // The guessing game's table: each taster's points over the revealed wines,
   // out of the same total for all of them (a glass nobody guessed at still
   // counts, one from a faulty bottle does not), for everyone who entered
-  // anything in the tasting.
+  // anything for one of them. Whoever did so only for a glass that is still
+  // hidden is not in it: their row would tell the table that they did.
   let leaderboard = null;
   if (guessing && started && joined) {
     const revealedWines = wines.filter((w) => w.revealedAt);
     const total = Math.round(revealedWines.reduce((sum, wine) => sum + pointsFor(wine, null).of, 0) * 100) / 100;
+    const revealedIds = new Set(revealedWines.map((wine) => String(wine._id)));
     const rows = new Map();
-    if (revealedWines.length) {
-      for (const e of entries) if (!rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: total });
+    for (const e of entries) {
+      if (revealedIds.has(String(e.wine)) && !rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: total });
     }
     for (const wine of revealedWines) {
       for (const e of entries.filter((entry) => sameId(entry.wine, wine._id))) {

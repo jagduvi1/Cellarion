@@ -52,8 +52,8 @@ test('own words first, then the table\'s, then the registry\'s, each once, and a
 });
 
 test('what is offered does not change with the glass: it is told of none, and says nothing to anyone while it is typed in', () => {
-  // All it gets is lists of words. The two lists that depend on what was poured are made of what is on the screen already.
-  expect(Object.keys(FlavourPick.propTypes).sort()).toEqual(['named', 'onChange', 'onLeave', 'own', 'table', 'value', 'words']);
+  // All it gets is lists of words, and what was left in its own field. The two lists that depend on what was poured are made of what is on the screen already.
+  expect(Object.keys(FlavourPick.propTypes).sort()).toEqual(['named', 'onChange', 'onLeave', 'onTyped', 'own', 'table', 'typed', 'value', 'words']);
   const asked = vi.fn();
   vi.stubGlobal('fetch', asked);
   const lists = { words: { lang: 'en', words: words('cherry', 'chalk') } };
@@ -90,6 +90,9 @@ test('a digit never enters, nor any sign a flavour cannot have', () => {
   expect(field().value).toBe('spce b');
   type('crème brûlée');
   expect(field().value).toBe('crème brûlée');
+  // Nor a letter that draws nothing: the word would be refused, and nobody could see why.
+  type('tar\u3164\u115f');
+  expect(field().value).toBe('tar');
 });
 
 test('an accent that is typed before its letter is left alone until the letter has come', () => {
@@ -118,6 +121,24 @@ test('what cannot be a flavour stays in the field, marked, and is never taken fo
   expect(field().getAttribute('aria-invalid')).toBeNull();
   type('x,');
   expect([field().value, changes]).toEqual(['x', []]);
+});
+
+test('what was left in the field is there when it comes back, marked when it can be no flavour', () => {
+  const left = [];
+  const first = show({ onTyped: (text) => left.push(text) });
+  type('lite rök och våt sten');
+  press('Enter');
+  expect(left.at(-1)).toBe('lite rök och våt sten');
+  first.unmount();
+  const second = show({ typed: left.at(-1), onTyped: (text) => left.push(text) });
+  expect([field().value, field().getAttribute('aria-invalid'), chosen()]).toEqual(['lite rök och våt sten', 'true', []]);
+  // Put right, it is taken, and nothing is left.
+  type('våt sten');
+  press('Enter');
+  expect([chosen(), field().getAttribute('aria-invalid'), left.at(-1)]).toEqual([['våt sten'], null, '']);
+  second.unmount();
+  show({ typed: 'plum' });
+  expect([field().value, field().getAttribute('aria-invalid')]).toEqual(['plum', null]);
 });
 
 test('no field at 8: neither it nor a quick word is there until one is taken away, and the focus is not lost', () => {
@@ -200,6 +221,30 @@ test('from the keyboard: the arrows go over the rows, Enter and Tab take one, Es
   type('');
   press('Backspace');
   expect(chosen()).toEqual(['chalk']);
+});
+
+test('a Backspace that is held down to clear the field goes no further than the field', () => {
+  vi.useFakeTimers();
+  try {
+    show({ start: words('tar', 'plum', 'rose', 'oak') });
+    const down = (repeat) => fireEvent.keyDown(field(), { key: 'Backspace', repeat });
+    type('che');
+    down(false);
+    type('ch');
+    for (const rest of ['c', '']) { down(true); type(rest); }
+    for (let i = 0; i < 10; i++) down(true);
+    expect([chosen(), changes]).toEqual([['tar', 'plum', 'rose', 'oak'], []]);
+    // Pressed again, on purpose, it takes one word back.
+    vi.advanceTimersByTime(300);
+    down(false);
+    expect(chosen()).toEqual(['tar', 'plum', 'rose']);
+    // A phone's keyboard can send a held key as one press after another: they are one as well.
+    for (let i = 0; i < 10; i++) { vi.advanceTimersByTime(50); down(false); }
+    expect(chosen()).toEqual(['tar', 'plum', 'rose']);
+    vi.advanceTimersByTime(200);
+    down(false);
+    expect(chosen()).toEqual(['tar', 'plum']);
+  } finally { vi.useRealTimers(); }
 });
 
 test('it is one group with its name, said to a screen reader alone where the name stands above it', () => {

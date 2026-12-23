@@ -91,7 +91,10 @@ export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/clos
 // request's own: `signal`, and `keepalive` for a send on the way out of the page.
 const forWhom = (forTaster) => (forTaster ? `?for=${encodeURIComponent(forTaster)}` : '');
 
-/** Only the fields sent change: { score?, scale?, note?, guess?, grid?, flavours? }; of a grid only the steps sent, and the flavours are sent whole. */
+/**
+ * Only the fields sent change: { score?, scale?, note?, guess?, grid?, flavours?, flavoursShown? }; of a grid only the steps sent. The flavours are
+ * sent whole, with every word this screen has had for the glass: one the server holds that is not among those stays.
+ */
 export const saveTastingEntry = (apiFetch, id, letter, fields, { forTaster, ...options } = {}) =>
   apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}${forWhom(forTaster)}`, { ...json('PUT', fields), ...options });
 

@@ -48,6 +48,25 @@ function parseFlavours(raw) {
   return { flavours: [...words.values()] };
 }
 
+// More words than anybody gives one glass and takes back before it is sent.
+const SHOWN_READ = 100;
+
+/**
+ * The words a screen sent, when it says which it has had for the glass (`shown`,
+ * names: what it was showing, and what was given on it since). A list is sent
+ * whole, and a word another screen of the same taster or an assistant saved
+ * meanwhile is not in it because nobody there knew of it, not because it was
+ * taken away: such a word of `stored` stays, in front. Where that makes too many,
+ * the last ones sent find no room: a ninth word takes nobody's place.
+ * → the list to store
+ */
+function withUnseen(stored, sent, shown) {
+  const names = (Array.isArray(shown) ? shown.slice(0, SHOWN_READ) : []).map((name) => cleanFlavour(name)).filter(({ name }) => name);
+  const known = new Set([...names, ...sent].map(flavourId));
+  const unseen = (stored || []).filter((word) => !known.has(flavourId(word)));
+  return unseen.length ? [...unseen, ...sent].slice(0, LIMITS.flavours) : sent;
+}
+
 /** Are these the same words, spelled the same and in the same order? */
 const sameFlavours = (a, b) => (a || []).length === (b || []).length && (a || []).every(({ name }, i) => name === b[i].name);
 
@@ -166,4 +185,4 @@ function fitWords(names, room) {
   return line;
 }
 
-module.exports = { flavoursOf, parseFlavours, sameFlavours, tallyFlavours, groupWords, flavourRecord, profileFlavours, flavoursOut, fitWords };
+module.exports = { flavoursOf, parseFlavours, withUnseen, sameFlavours, tallyFlavours, groupWords, flavourRecord, profileFlavours, flavoursOut, fitWords };

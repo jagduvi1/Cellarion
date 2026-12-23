@@ -88,10 +88,13 @@ describe('before the reveal', () => {
   });
 
   test('another taster tagging a hidden glass changes nothing in my answer', () => {
+    // Ben gave the one glass words and entered nothing else. The guessing has a table with everybody's points once a wine is revealed.
+    const guessing = { guessFields: [{ field: 'vintage', points: 10 }] };
     for (const [mode, keyHolder] of EVERY_KIND) {
-      const t = ofKind(mode, keyHolder);
-      const without = { ...t, entries: t.entries.map((e) => (e.taster === T.ben ? { ...e, flavours: [] } : e)) };
-      for (const who of ['host', 'anna', 'carla']) expect([mode, who, viewFor(t, T[who])]).toEqual([mode, who, viewFor(without, T[who])]);
+      for (const t of [ofKind(mode, keyHolder), ofKind(mode, keyHolder, guessing), revealing(ofKind(mode, keyHolder, guessing), 'A')]) {
+        const without = { ...t, entries: t.entries.filter((e) => e.taster !== T.ben) };
+        for (const who of ['host', 'anna', 'carla']) expect([mode, who, viewFor(t, T[who])]).toEqual([mode, who, viewFor(without, T[who])]);
+      }
     }
   });
 

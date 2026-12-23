@@ -108,7 +108,7 @@ function readSet(name) {
  * What `by` (an account's id, or GUEST) entered in one tasting and the server
  * does not have, one `set` of it:
  *   a taster's id     their own: { [letter]: { score?, scale?, note?, guess?,
- *                     grid?, flavours?, at } }, and beside them each flight's unsent ranking:
+ *                     grid?, flavours?, shown?, at } } (`shown`: utils/tastingFlavours), and beside them each flight's unsent ranking:
  *                     { [rankingKey(flight)]: { order, at } } (utils/tastingRanking)
  *   'paper'           the same, typed in by the host for the tasters on paper (hooks/usePaperEntries)
  *   'paper-places'    where the wines are ranked, their places that are no whole order yet (hooks/usePaperPlaces)

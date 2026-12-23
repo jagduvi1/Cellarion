@@ -22,6 +22,8 @@ test('an address, a number, a link or a sentence is not a flavour word', () => {
     'the best wine I had', 'x', '', '   ', '-cherry', 'cherry-', "'", '\u0301\u0301', 'x'.repeat(41), 7, null, undefined, ['cherry'], { name: 'cherry' },
   ];
   for (const raw of refused) expect([raw, cleanFlavour(raw)]).toEqual([raw, { error: expect.any(String) }]);
+  // Letters and marks that draw nothing: a word of them would be an empty chip, and one with them in it a twin of the word it looks like.
+  for (const raw of ['\u3164\u3164', '\u115f\u1160', '\uffa0\uffa0', 'cherry\u3164', 'cher\u034fry', 'tar\ufe0f']) expect([encodeURIComponent(raw), cleanFlavour(raw)]).toEqual([encodeURIComponent(raw), { error: expect.any(String) }]);
   expect(cleanFlavour('x'.repeat(40)).name).toHaveLength(LIMITS.flavourText);
   expect(FLAVOUR_TEXT.max).toBe(LIMITS.flavourText);
 });
@@ -44,6 +46,18 @@ test('ø, æ, ß and Cyrillic survive the fold, and two Cyrillic words stay two'
 test('a word of three letters is never stemmed', () => {
   expect(['ros', 'gas', 'oak', 'rye', 'dry'].map(flavourParts)).toEqual([['ros'], ['gas'], ['oak'], ['rye'], ['dry']]);
   expect(flavourParts('red roses')).toEqual(['red', 'rose']);
+});
+
+test('a word is worked out once, however often it is asked for, and what is remembered of the words has an end', () => {
+  const folds = jest.spyOn(String.prototype, 'normalize');
+  const foldsFor = (run) => { folds.mockClear(); run(); return folds.mock.calls.length; };
+  const read = () => { id('Quince  pastes'); flavourParts('Quince  pastes'); overlaps('Quince  pastes', 'quince'); };
+  expect([foldsFor(read), foldsFor(read)]).toEqual([2, 0]);
+  expect([id('Quince  pastes'), flavourParts('Quince  pastes')]).toEqual([id('quince paste'), ['quince', 'paste']]);
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  for (let i = 0; i < 26 ** 3; i++) id(`${letters[i % 26]}${letters[Math.floor(i / 26) % 26]}${letters[Math.floor(i / 676)]}`);
+  expect(foldsFor(read)).toBe(2);
+  folds.mockRestore();
 });
 
 test('a key wins over a name', () => {

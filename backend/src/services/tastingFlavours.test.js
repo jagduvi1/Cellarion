@@ -2,7 +2,7 @@
  * The flavours of a glass, worked out over plain objects: the words a taster may
  * send, which of them are the group's, and how they lie to the wine's profile.
  */
-const { parseFlavours, sameFlavours, tallyFlavours, groupWords, flavourRecord, profileFlavours, flavoursOut, fitWords } = require('./tastingFlavours');
+const { parseFlavours, withUnseen, sameFlavours, tallyFlavours, groupWords, flavourRecord, profileFlavours, flavoursOut, fitWords } = require('./tastingFlavours');
 const aiConfig = require('../config/aiConfig');
 const { LIMITS, FLAVOUR_GROUP } = require('../config/tastings');
 
@@ -32,6 +32,27 @@ describe('what a taster sends', () => {
     const words = gave('cherry', 'tar').flavours;
     expect([sameFlavours(words, gave('cherry', 'tar').flavours), sameFlavours(undefined, []), sameFlavours(words, gave('tar', 'cherry').flavours), sameFlavours(words, gave('cherry').flavours), sameFlavours(words, gave('Cherry', 'tar').flavours)])
       .toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('a list from a screen that is behind', () => {
+  const [stored, sent] = [gave('cherry', 'tar').flavours, gave('leather').flavours];
+  const names = (list) => list.map(({ name }) => name);
+
+  test('takes away only words that screen has had: the others stay, in front', () => {
+    expect(names(withUnseen(stored, sent, []))).toEqual(['cherry', 'tar', 'leather']);
+    expect(names(withUnseen(stored, sent, ['cherry', 'leather']))).toEqual(['tar', 'leather']);
+    expect(names(withUnseen(stored, [], ['Cherries']))).toEqual(['tar']);
+    // It has had them all: what it sent is what there is, in its order and its spelling.
+    expect(withUnseen(stored, sent, ['cherry', 'tar'])).toEqual(sent);
+    expect(names(withUnseen(stored, gave('Tar', 'cherry').flavours, []))).toEqual(['Tar', 'cherry']);
+    expect([withUnseen(undefined, sent, []), withUnseen([], [], [])]).toEqual([sent, []]);
+  });
+
+  test('a ninth word takes nobody\'s place, and what is no list of words says that the screen has had none', () => {
+    const six = gave(...many(6)).flavours;
+    expect(names(withUnseen(six, gave('tar', 'rose', 'oak').flavours, ['tar', 'rose', 'oak']))).toEqual([...many(6), 'tar', 'rose']);
+    for (const shown of [null, 'cherry', 7, { 0: 'cherry' }, [7, null, ['cherry'], { name: 'cherry' }, '<b>']]) expect([shown, names(withUnseen(stored, sent, shown))]).toEqual([shown, ['cherry', 'tar', 'leather']]);
   });
 });
 
@@ -99,6 +120,17 @@ describe('the wine\'s profile', () => {
     expect(out.profile.words).toEqual([{ name: 'mörka körsbär', en: 'dark cherry', count: 2, mine: false }]);
     expect(out.mine).toEqual([]);
   });
+});
+
+test('the words of a table are worked out once, not once for each taster, wine and screen that reads them', () => {
+  const folds = jest.spyOn(String.prototype, 'normalize');
+  const names = ['Damson jam', 'warm brioche', 'fern', 'chalk dust', 'burnt orange', 'nettles', 'kelp', 'iris'];
+  const entries = Array.from({ length: 12 }, () => gave(...names));
+  const profile = { source: 'ai', lang: 'en', words: [{ name: 'sea kelp', en: 'sea kelp' }, { name: 'orange', en: 'orange' }] };
+  for (let screen = 0; screen < 12; screen++) expect(flavoursOut({ result: null }, entries, entries[screen], profile).profile.words[0]).toEqual({ name: 'sea kelp', count: 12, mine: true });
+  // Eight words of the tasters' and two of the profile's.
+  expect(folds.mock.calls.length).toBe(10);
+  folds.mockRestore();
 });
 
 test('no block without a word, and after a closing the group\'s words are the frozen ones while my own stay mine', () => {

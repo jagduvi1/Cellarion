@@ -7,10 +7,13 @@ import { cleanFlavour, flavourId, foldFlavour } from '../../utils/flavourText';
 import { LIMITS, flavoursText } from '../../config/tastings';
 
 const OFFERED = 6;
-// Whatever else is typed never enters the field: a flavour is made of these
-// (utils/flavourText), and a comma or a semicolon ends one.
-const NOT_TYPED = /[^\p{L}\p{M} '’,;-]/gu;
+// Whatever else is typed never enters the field: a flavour is made of these, and
+// of ones that can be seen (utils/flavourText), and a comma or a semicolon ends one.
+const NOT_TYPED = /[^\p{L}\p{M} '’,;-]|\p{Default_Ignorable_Code_Point}/gu;
 const ENDS_ONE = /[,;]/;
+// A key that is held down is pressed again sooner than a finger could. A keyboard
+// says that it is held (`repeat`), but some on a phone send press after press.
+const HELD_MS = 120;
 
 /**
  * The words that begin with this text, or have a word in them that does. The
@@ -45,22 +48,27 @@ function suggestions(text, lists, chosen) {
  * the words are for, and no key that is pressed leaves the phone, so what is
  * offered can say nothing about either.
  *
+ * What is typed and is no flavour stays in the field, marked. The field goes with
+ * its glass, so `onTyped` hears what is in it, and `typed` is what was left there.
+ *
  * `onChange` hands on the whole list. Where the field's name stands above it
  * already (`named`) it is said to a screen reader alone. Nothing in it scrolls
  * sideways: at the table that is the way to the next glass.
  */
-export default function FlavourPick({ value, own = [], table = [], words = null, onChange, onLeave, named = false }) {
+export default function FlavourPick({ value, own = [], table = [], words = null, typed = '', onChange, onTyped, onLeave, named = false }) {
   const { t } = useTranslation();
   const nameId = useId();
   const listId = useId();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(typed);
   const [open, setOpen] = useState(false);
   // The suggestion the arrow keys are on, or -1.
   const [at, setAt] = useState(-1);
   // What stands in the field cannot be a flavour, and was left there to be put right.
-  const [misfit, setMisfit] = useState(false);
+  const [misfit, setMisfit] = useState(() => Boolean(typed.trim()) && !cleanFlavour(typed).name);
   // What is in the field now, for the blur that follows a choice in the same breath.
-  const current = useRef('');
+  const current = useRef(typed);
+  // When Backspace was last pressed.
+  const erased = useRef(0);
   const head = useRef(null);
   const max = LIMITS.flavours;
   const full = value.length >= max;
@@ -77,7 +85,13 @@ export default function FlavourPick({ value, own = [], table = [], words = null,
   const on = showing && at >= 0 && at < rows.length ? rows[at] : null;
   const optionId = (i) => `${listId}-${i}`;
 
-  const write = (next) => { current.current = next; setText(next); setAt(-1); setMisfit(false); };
+  const write = (next) => {
+    current.current = next;
+    setText(next);
+    setAt(-1);
+    setMisfit(false);
+    if (onTyped) onTyped(next);
+  };
   const close = () => { setOpen(false); setAt(-1); };
   // What had the focus is gone with the change: without this it would be nowhere.
   const holdFocus = () => head.current.focus({ preventScroll: true });
@@ -97,9 +111,9 @@ export default function FlavourPick({ value, own = [], table = [], words = null,
   const pick = (name) => { write(''); close(); add([name]); };
   // What was typed, as it was typed. What cannot be a flavour stays in the field.
   const take = (options) => {
-    const typed = current.current;
+    const said = current.current;
     write('');
-    const [none] = add([typed], options);
+    const [none] = add([said], options);
     if (none) { write(none); setMisfit(true); }
   };
   // While a phone's keyboard is still working on the word (`composing`) the field
@@ -135,7 +149,11 @@ export default function FlavourPick({ value, own = [], table = [], words = null,
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === 'Backspace' && !text && value.length) {
+    } else if (e.key === 'Backspace') {
+      // Held down to clear the field, it does not go on to the words.
+      const held = e.repeat || Date.now() - erased.current < HELD_MS;
+      erased.current = Date.now();
+      if (held || text || !value.length) return;
       e.preventDefault();
       remove(value[value.length - 1]);
     }
@@ -224,7 +242,9 @@ FlavourPick.propTypes = {
   own: flavours,
   table: flavours,
   words: PropTypes.shape({ lang: PropTypes.string, words: flavours }),
+  typed: PropTypes.string,
   onChange: PropTypes.func.isRequired,
+  onTyped: PropTypes.func,
   onLeave: PropTypes.func,
   named: PropTypes.bool,
 };

@@ -1,9 +1,10 @@
 /**
  * One flavour as a taster types it ("våt ull"): what may be one, and when two
- * of them are the same word. Pure, and without a require: the screens clean what
- * is typed with a copy of it (frontend/src/utils/flavourText.js), and that
- * copy's test runs both files over the same words. So a word a screen accepts is
- * one the server stores, letter for letter.
+ * of them are the same word. What it answers hangs on the text alone, and it has
+ * no require: the screens clean what is typed with a copy of it
+ * (frontend/src/utils/flavourText.js), and that copy's test runs both files over
+ * the same words. So a word a screen accepts is one the server stores, letter for
+ * letter.
  */
 
 // As long as a flavour of a registry profile may be (services/wineProfileOps),
@@ -13,6 +14,9 @@ const FLAVOUR_TEXT = Object.freeze({ min: 2, max: 40, words: 4 });
 // Letters, with a space, a hyphen or an apostrophe between them, and no figure or
 // sign: so a word can hold no address, no number and no link, and no markup either.
 const SHAPE = /^\p{L}[\p{L}\p{M}]*(?:[ '’-]\p{L}[\p{L}\p{M}]*)*$/u;
+// Some of what counts as a letter or a mark draws nothing: a word of it would be
+// an empty chip, and a word with it inside a second one that looks like the first.
+const UNSEEN = /\p{Default_Ignorable_Code_Point}/u;
 
 /** What was typed, as it is stored. → { name } | { error } */
 function cleanFlavour(raw) {
@@ -21,7 +25,7 @@ function cleanFlavour(raw) {
   if (name.length < FLAVOUR_TEXT.min || name.length > FLAVOUR_TEXT.max) {
     return { error: `a flavour is ${FLAVOUR_TEXT.min} to ${FLAVOUR_TEXT.max} characters long` };
   }
-  if (!SHAPE.test(name) || name.split(' ').length > FLAVOUR_TEXT.words) {
+  if (!SHAPE.test(name) || UNSEEN.test(name) || name.split(' ').length > FLAVOUR_TEXT.words) {
     return { error: `a flavour is a word or a few, up to ${FLAVOUR_TEXT.words}, of letters only` };
   }
   return { name };
@@ -44,15 +48,30 @@ function stem(part) {
   return one.length >= STEMMED_FROM && one.endsWith('y') ? `${one.slice(0, -1)}ie` : one;
 }
 
+// A table goes by a few dozen words, and every screen at it asks for all of them
+// again each time the tasting moves: what was made of a word is remembered, by its
+// text alone, and the one remembered longest goes when there are too many.
+const REMEMBERED = 5000;
+const remembered = new Map();
+function madeOf(text) {
+  const known = remembered.get(text);
+  if (known) return known;
+  const parts = Object.freeze(foldFlavour(text).split(' ').filter(Boolean).map(stem));
+  const made = { parts, id: `n:${parts.join(' ')}` };
+  if (remembered.size >= REMEMBERED) remembered.delete(remembered.keys().next().value);
+  remembered.set(text, made);
+  return made;
+}
+
 /** The words of a flavour, folded and without their plurals. */
-const flavourParts = (text) => foldFlavour(text).split(' ').filter(Boolean).map(stem);
+const flavourParts = (text) => madeOf(text).parts;
 
 /**
  * Two flavours with the same id are one word. Worked out when it is asked for
  * and never stored, so the rule can change without touching what is. `key` is
  * the word's name in a fixed list, and decides where there is one.
  */
-const flavourId = ({ key, name }) => (key ? `k:${key}` : `n:${flavourParts(name).join(' ')}`);
+const flavourId = ({ key, name }) => (key ? `k:${key}` : madeOf(name).id);
 
 /** Does one say the other, more or less closely: "cherry" and "dark cherry"? For a comparison with a registry profile, never for counting. */
 function overlaps(a, b) {

@@ -458,15 +458,15 @@ registerTool({
     + 'it cost, for every taster to read: of a wine another taster than the host brought, only what that taster said it cost. currency is what the tasting counts in; a '
     + 'price on record in another one is given with its own and earned nobody points either. With guessing on there are also guess_fields, each '
     + 'taster\'s guess with its points (guess_points of guess_points_of; a lineup_id is a row of get_tasting → flight, or lineup) and '
-    + 'guess_leaderboard, everyone\'s points over the revealed wines, the host\'s too, all out of the same total. '
+    + 'guess_leaderboard, everyone\'s points over the revealed wines, the host\'s too, all out of the same total (nobody is in it who entered nothing for one of these wines). '
     + 'With a tasting grid on (get_tasting → grid_fields), each taster\'s grid stands with their score, and each wine has structure: for every level that is asked how many '
     + 'placed it on each step (counts, step 1 first), how many did (answers), the average, and the user\'s own step (mine). The steps: ' + STEPS + '. tasting_profile is what '
     + 'they are compared with, from and to being the range where the exact step is not known; ' + STEP_SOURCES + '. Call it the tasting profile, never the right answer. my_calibration is where the user tends to lie, for each level: vs_group against the others at the table '
     + 'and vs_profile against the tasting profiles, bias being the average number of steps (minus = the user placed the wines lower) and off how far off either way; both are null '
     + `under ${CALIBRATION_MIN_WINES} wines (wines says how many there were), which is too few to speak of a habit. A faulty wine is not in it. `
     + 'Where the tasters name flavours (get_tasting → flavour_mode) scores.flavours is each one\'s words for the wine, and each wine has flavours, null where nobody gave it any. '
-    + `tasters is how many did; group the words at least ${FLAVOUR_GROUP.minTasters} of them chose, with how many chose each (tasters) and whether the user did (mine); mine the user\'s own words, `
-    + 'where 1 is the user alone. Two words are one where they differ in case, accents or a plural and nothing else: the same flavour in two languages is two words, which is no '
+    + `tasters is how many did; group the words at least ${FLAVOUR_GROUP.minTasters} of them chose, the ${FLAVOUR_GROUP.shown} most chosen, with how many chose each (tasters) and whether the user did (mine); mine the user\'s own words, `
+    + 'where 1 is the user alone. Two words are one where they differ in case, accents, a hyphen or a plain plural (cherry and cherries, not peach and peaches) and nothing else: the same flavour in two languages is two words, which is no '
     + 'disagreement. registry_profile, null where the wine has none to show, is the flavours of its tasting profile in English, its source ai (AI-generated and not verified) or curator (checked by '
     + 'a curator), and tasters there is how many chose the group\'s word nearest to it: something to compare with, never the right answer. '
     + 'A member who has not accepted the invitation gets no wines. The names, notes, guesses, answers, flavours and the words of a grid are other '

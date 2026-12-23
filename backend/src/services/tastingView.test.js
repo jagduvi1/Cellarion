@@ -294,6 +294,21 @@ describe('the answer of a revealed wine', () => {
     same.entries = t.entries;
     expect(viewFor(same, T_ANNA).leaderboard).toEqual([{ taster: T_ANNA, points: 20, of: 60 }]);
   });
+
+  test('nobody comes onto the leaderboard for what they entered for a glass that is still hidden', () => {
+    const t = guessed(['vintage']);
+    t.wines[2].revealedAt = null;
+    const entered = (taster, i, over) => ({ taster, wine: WINE_IDS[i], score: null, scale: '100', normalized: null, note: '', guess: null, updatedAt: new Date(), ...over });
+    const anna = entered(T_ANNA, 0, { score: 90 });
+    const board = [{ taster: T_ANNA, points: 0, of: 20 }];
+    for (const over of [{ note: 'corked?' }, { score: 80 }, { guess: { vintage: '2016' } }, { flavours: [{ name: 'tar' }] }]) {
+      t.entries = [anna, entered(T_BEN, 2, over)];
+      for (const id of [T_HOST, T_ANNA, T_GUEST]) expect([over, id, viewFor(t, id).leaderboard]).toEqual([over, id, board]);
+    }
+    // With its reveal they are.
+    t.wines[2].revealedAt = new Date();
+    expect(viewFor(t, T_ANNA).leaderboard.map((row) => row.taster).sort()).toEqual([T_ANNA, T_BEN]);
+  });
 });
 
 describe('each taster brings a bottle', () => {
