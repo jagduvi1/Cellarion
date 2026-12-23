@@ -260,7 +260,7 @@ describe('list_tastings', () => {
   test('each tasting with the user\'s place in it, in the tools\' own names', async () => {
     views.listTastings.mockResolvedValue({ tastings: [row], truncated: false });
     const res = parse(await tool('list_tastings').handler({}, CTX));
-    expect(views.listTastings).toHaveBeenCalledWith('u1');
+    expect(views.listTastings).toHaveBeenCalledWith('u1', { query: undefined });
     expect(res.summary).toBe('1 tasting(s)');
     expect(res.data).toEqual([{ tasting_id: T, name: 'Friday flight', date: null, place: null, status: 'planned', mode: 'blind', host: 'Hanna', role: 'taster', state: 'invited', wines: 3, tasters: 2 }]);
   });
@@ -268,6 +268,19 @@ describe('list_tastings', () => {
   test('a list that was cut off says so', async () => {
     views.listTastings.mockResolvedValue({ tastings: [row], truncated: true });
     expect(parse(await tool('list_tastings').handler({}, CTX)).summary).toMatch(/^1 tasting\(s\) — the most recently changed/);
+  });
+
+  test('query is handed to the search the app uses, and the answer says what was searched', async () => {
+    views.listTastings.mockResolvedValue({ tastings: [row], truncated: true });
+    const res = parse(await tool('list_tastings').handler({ query: 'barolo' }, CTX));
+    expect(views.listTastings).toHaveBeenCalledWith('u1', { query: 'barolo' });
+    expect(res.summary).toBe('1 tasting(s) found — only the most recently changed were searched');
+    const { query } = tool('list_tastings').inputSchema;
+    expect(query.safeParse('x'.repeat(101)).success).toBe(false);
+    expect(query.safeParse(undefined).success).toBe(true);
+    // A model must not read "nothing found" as "not in the flight".
+    expect(tool('list_tastings').description).toMatch(/no result for a wine does not mean/);
+    expect(instructionsNow()).toMatch(/list_tastings \(query finds one by/);
   });
 });
 

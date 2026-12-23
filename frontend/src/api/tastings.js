@@ -11,7 +11,8 @@ const since = (version) => (Number.isInteger(version) ? `?v=${version}` : '');
 
 // ── Members ─────────────────────────────────────────────────────────────────
 
-export const getTastings = (apiFetch, options) => apiFetch('/api/tastings', options);
+/** → { tastings, truncated }. With `q`, the ones whose name or place holds that text, or a wine the member may know to be in them. */
+export const getTastings = (apiFetch, { q, ...options } = {}) => apiFetch(`/api/tastings${q ? `?q=${encodeURIComponent(q)}` : ''}`, options);
 
 /** The tasting; with `version`, only when it moved since ({ unchanged, version } otherwise). */
 export const getTasting = (apiFetch, id, { version, signal } = {}) =>

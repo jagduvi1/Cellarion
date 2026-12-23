@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,14 @@ import { formatDay, formatNumber } from '../../utils/appLocale';
 import { scoreText } from './ScoreInput';
 import { factsLine } from './WineFacts';
 import { wineLine } from '../../config/tastings';
+
+// The picture to share needs html-to-image, which nobody at the table should
+// have to fetch: its code comes with the finished results. It is an extra, so
+// where it cannot be fetched the results stand without it. A failed fetch
+// answers with an error or, when index.js cancels it to reload the app once,
+// with nothing.
+const NO_SHARE = { default: () => null };
+const TastingShare = lazy(() => import('./TastingShare').then((mod) => mod || NO_SHARE, () => NO_SHARE));
 
 const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
   || (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
@@ -63,6 +71,8 @@ export default function TastingResults({ tasting, answers }) {
   const revealed = glasses.filter((g) => g.revealed).sort(byRank);
   const hidden = glasses.filter((g) => !g.revealed);
   const span = sharedSpan(revealed, tasting.scale);
+  // The first three of the final order; none while a wine is hidden, or where nobody scored any.
+  const podium = hidden.length ? [] : revealed.filter((g) => Number.isFinite(g.result?.rank)).slice(0, 3);
   const nameOf = new Map(tasting.tasters.map((taster) => [String(taster.id), taster.name]));
   const someone = t('tastings.results.someone', 'A taster');
   const number = (value) => formatNumber(value, { maximumFractionDigits: 1 });
@@ -194,6 +204,8 @@ export default function TastingResults({ tasting, answers }) {
           })}
         </ol>
       )}
+
+      {podium.length > 0 && <Suspense fallback={null}><TastingShare tasting={tasting} podium={podium} /></Suspense>}
 
       {answers && askDrunk.length > 0 && (
         <div className="tasting-ask">

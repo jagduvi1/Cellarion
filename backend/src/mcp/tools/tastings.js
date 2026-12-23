@@ -247,14 +247,20 @@ registerTool({
   description:
     'The user\'s tastings: the ones they host and the ones they are in or invited to (not the ones they declined), running first, then planned, '
     + 'then revealed, then closed. Each with its status (planned, running, revealed, closed), mode, the user\'s role and whether an invitation '
-    + `still waits for an answer (state invited). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out.`,
+    + `still waits for an answer (state invited). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out. `
+    + 'query keeps the ones whose name or place holds that text, or that hold a wine whose name or producer does. Only wines the user may know to '
+    + 'be in a tasting are searched (as get_tasting names them to the user): no result for a wine does not mean that a blind tasting of theirs is without it.',
   scope: 'read',
   feature: FEATURE,
   annotations: { readOnlyHint: true, openWorldHint: false },
-  inputSchema: {},
+  inputSchema: {
+    query: z.string().max(LIMITS.search).optional().describe('Part of a tasting\'s name or place, or of the name or the producer of a wine in it; case and accents do not matter. One piece of text, not several words to match apart'),
+  },
   handler: async (args, ctx) => {
-    const { tastings, truncated } = await listTastings(ctx.user.id);
-    return ok(`${tastings.length} tasting(s)${truncated ? ' — the most recently changed; older ones are not listed' : ''}`, tastings.map((t) => ({
+    const { tastings, truncated } = await listTastings(ctx.user.id, { query: args.query });
+    const searched = Boolean(args.query && args.query.trim());
+    const older = searched ? 'only the most recently changed were searched' : 'the most recently changed; older ones are not listed';
+    return ok(`${tastings.length} tasting(s)${searched ? ' found' : ''}${truncated ? ` — ${older}` : ''}`, tastings.map((t) => ({
       tasting_id: t.id, name: t.name, date: t.date, place: t.place || null, status: t.status, mode: t.mode,
       host: t.host.name, role: t.role, state: t.state, wines: t.wines, tasters: t.tasters,
     })), writtenByOthers('name', 'place', 'host'));

@@ -65,6 +65,8 @@ const LIMITS = Object.freeze({
   // The most tastings one answer lists: all a member can host, and a hundred
   // they are a taster in. A list cut off there says so.
   listed: 600,
+  // What is read of the text a member searches their tastings for.
+  search: 100,
   // Members one host may invite in any 24 hours, over all their tastings:
   // enough to fill the largest table once. Each invitation is a notification
   // carrying the host's own words, so it has a budget, taken before the

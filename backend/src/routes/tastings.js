@@ -3,6 +3,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, personLimiters } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
+const { coerceStringQuery } = require('../utils/validation');
 const { asMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../services/tastingView');
 const {
@@ -48,8 +49,9 @@ const handle = (fn, okStatus) => asyncHandler(async (req, res) => send(req, res,
 // The version a poll holds, from ?v=; anything else means "send it all".
 const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(req.query.v) ? Number(req.query.v) : undefined);
 
-// GET /api/tastings — the member's tastings and invitations → { tastings, truncated }.
-router.get('/', handle((req) => listTastings(req.user.id)));
+// GET /api/tastings[?q=<text>] — the member's tastings and invitations, or
+// those of them the text is found in → { tastings, truncated }.
+router.get('/', handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
 // POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, scale?, ownScale?, revealStep?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));

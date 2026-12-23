@@ -36,7 +36,8 @@ const { GUEST_RETENTION_DAYS, LIMITS } = require('../config/tastings');
 const { tallyWines, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
 const { isBringerOf, isHostsOwn, guessFieldsFor } = require('./tastingBringers');
-const { REFUSE, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf } = require('./tastingShared');
+const { textMatcher, winesNamedIn } = require('./tastingSearch');
+const { REFUSE, asMember, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
@@ -380,10 +381,21 @@ function buildView(tasting, me, ctx) {
   };
 }
 
+/**
+ * The registry wines behind these wines of a flight, by id. Not one still
+ * waiting for its identity (a private draft is one too): such a wine reads
+ * from the label kept with the tasting and gets no link.
+ */
+async function openWines(wines) {
+  const ids = [...new Set(wines.map((w) => w.wineDefinition).filter(Boolean).map(String))];
+  if (!ids.length) return new Map();
+  const found = await WineDefinition.find({ _id: { $in: ids }, pendingIdentity: { $ne: true } }).select('name producer type').lean();
+  return new Map(found.map((w) => [String(w._id), w]));
+}
+
 /** Look up what buildView needs for this tasting and this asker. */
 async function contextFor(tasting, me) {
   const memberIds = [tasting.host, ...(tasting.tasters || []).map((t) => t.user)].filter(Boolean);
-  const wineIds = (tasting.wines || []).map((w) => w.wineDefinition).filter(Boolean);
   // The asker's own bottles that wait for "mark as drunk?": poured (the
   // tasting did start), revealed, not answered, still in a cellar they may
   // change, not drunk already.
@@ -392,11 +404,7 @@ async function contextFor(tasting, me) {
     : [];
   const [names, wines, bottles] = await Promise.all([
     displayNames(memberIds),
-    wineIds.length
-      // Not a wine still waiting for its identity (a private draft is one too):
-      // such a wine reads from the label kept with the tasting and gets no link.
-      ? WineDefinition.find({ _id: { $in: wineIds }, pendingIdentity: { $ne: true } }).select('name producer type').lean()
-      : [],
+    openWines(tasting.wines || []),
     waiting.length ? Bottle.find({ _id: { $in: waiting.map((w) => w.bottle) } }).select('cellar status').lean() : [],
   ]);
   const askDrunk = new Set();
@@ -407,7 +415,7 @@ async function contextFor(tasting, me) {
       if (editable.has(String(b.cellar)) && !CONSUMED_STATUSES.includes(b.status)) askDrunk.add(String(b._id));
     }
   }
-  return { names, wines: new Map(wines.map((w) => [String(w._id), w])), askDrunk };
+  return { names, wines, askDrunk };
 }
 
 /** The view of a tasting already in hand, for the one asking; null when they are not in it. */
@@ -445,20 +453,37 @@ async function loadForProbe(who, id) {
 const STATUS_ORDER = { running: 0, planned: 1, revealed: 2, closed: 3 };
 
 /**
+ * The rows a member's search text is found in: by their name or place, else
+ * by a wine the member's own view of that tasting names to them.
+ */
+async function rowsWith(matches, rows, userId) {
+  const others = rows.filter((row) => !matches(row.name) && !matches(row.place));
+  const ctx = { names: new Map(), wines: await openWines(others.flatMap((row) => row.wines || [])), askDrunk: new Set() };
+  const viewOfRow = (row) => buildView({ ...row, entries: [] }, meIn(row, asMember(userId)), ctx);
+  const without = new Set(others.filter((row) => !winesNamedIn(viewOfRow(row)).some((wine) => matches(wineLine(wine)))));
+  return rows.filter((row) => !without.has(row));
+}
+
+/**
  * The member's tastings: the ones they host and the ones they are in or
  * invited to, running first, then planned by date, then the past, newest
  * first. At most LIMITS.listed of them, the most recently changed; `truncated`
- * says when there are more. REST GET /api/tastings and MCP list_tastings.
+ * says when there are more. With `query`, only the ones of these it is found
+ * in (services/tastingSearch): their name, their place, or a wine the member
+ * may know to be in them. REST GET /api/tastings[?q=] and MCP list_tastings.
  * → { tastings: [...], truncated }
  */
-async function listTastings(userId) {
+async function listTastings(userId, { query } = {}) {
+  const matches = textMatcher(query);
   // One more than is listed, to know whether any was left out.
   const found = await Tasting.find({ tasters: { $elemMatch: { user: userId, state: { $ne: 'declined' } } } })
-    .select('name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
+    // A search builds the member's view of each: all of it, but for what the tasters entered.
+    .select(matches ? '-entries' : 'name date place status mode host updatedAt startedAt closedAt wines._id tasters._id tasters.user tasters.role tasters.state')
     .sort({ updatedAt: -1 })
     .limit(LIMITS.listed + 1)
     .lean();
-  const rows = found.slice(0, LIMITS.listed);
+  const read = found.slice(0, LIMITS.listed);
+  const rows = matches ? await rowsWith(matches, read, userId) : read;
   const names = await displayNames(rows.map((r) => r.host));
   const tastings = rows.map((r) => {
     const me = (r.tasters || []).find((t) => t.user && sameId(t.user, userId));
@@ -482,7 +507,7 @@ async function listTastings(userId) {
     if (STATUS_ORDER[a.status] !== STATUS_ORDER[b.status]) return STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
     return a.status === 'planned' ? when(a) - when(b) : when(b) - when(a);
   });
-  return { tastings, truncated: found.length > rows.length };
+  return { tastings, truncated: found.length > read.length };
 }
 
 module.exports = { buildView, viewOf, getView, listTastings, holdsKey };

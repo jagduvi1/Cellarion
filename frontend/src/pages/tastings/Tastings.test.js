@@ -1,0 +1,111 @@
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { answer, deferred } from '../../components/tastings/__fixtures__/tasting';
+
+// The list of a member's tastings, and finding one of many again: the text is
+// sent to the server, which alone decides what this member may know is in a
+// tasting, and an answer that arrives late never replaces a newer one.
+
+vi.mock('react-i18next', async () => {
+  const { englishT: t } = await import('../../components/tastings/__fixtures__/tasting');
+  return { useTranslation: () => ({ t, i18n: { language: 'en' } }) };
+});
+let auth;
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../../utils/featureFlags', () => ({ useFeature: () => true }));
+
+const { default: Tastings } = await import('./Tastings');
+
+const row = (n, over = {}) => ({
+  id: `t${n}`, name: `Evening ${n}`, date: null, place: '', status: 'closed', mode: 'blind', host: { name: 'Hanna' },
+  role: 'taster', state: 'joined', wines: 3, tasters: 4, ...over,
+});
+const rows = (count) => Array.from({ length: count }, (_, i) => row(i + 1));
+const list = (tastings) => answer({ tastings, truncated: false });
+const renderPage = () => render(<MemoryRouter><Tastings /></MemoryRouter>);
+const field = () => screen.queryByRole('searchbox', { name: 'Search by name, place or wine' });
+const asked = () => auth.apiFetch.mock.calls.map(([url]) => url);
+const pause = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(400); }); };
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  auth = { apiFetch: vi.fn(async (url) => list(url.includes('?q=') ? [row(3)] : rows(7))) };
+});
+afterEach(() => vi.useRealTimers());
+
+test('a member with six tastings is given no search field, one with seven is', async () => {
+  auth.apiFetch = vi.fn(async () => list(rows(6)));
+  const { unmount } = renderPage();
+  expect(await screen.findByText('Evening 6')).toBeTruthy();
+  expect(field()).toBeNull();
+  unmount();
+
+  auth.apiFetch = vi.fn(async () => list(rows(7)));
+  renderPage();
+  expect(await screen.findByText('Evening 7')).toBeTruthy();
+  expect(field()).toBeTruthy();
+});
+
+test('what is typed is sent once, after a pause, and the field stays while fewer are listed', async () => {
+  renderPage();
+  await screen.findByText('Evening 7');
+  for (const text of ['c', 'câ', 'câte rô']) fireEvent.change(field(), { target: { value: text } });
+  expect(asked()).toEqual(['/api/tastings']);
+  await pause();
+  expect(asked()).toEqual(['/api/tastings', `/api/tastings?q=${encodeURIComponent('câte rô')}`]);
+  await waitFor(() => expect(screen.queryByText('Evening 7')).toBeNull());
+  expect(screen.getByText('Evening 3')).toBeTruthy();
+  expect(field().value).toBe('câte rô');
+
+  // Cleared, the whole list is back.
+  fireEvent.change(field(), { target: { value: '' } });
+  await pause();
+  expect(await screen.findByText('Evening 7')).toBeTruthy();
+});
+
+test('an answer that arrives after a newer one changes nothing', async () => {
+  const slow = deferred();
+  auth.apiFetch = vi.fn((url) => {
+    if (url.endsWith('q=bar')) return slow.promise;
+    return Promise.resolve(list(url.includes('?q=') ? [row(5, { name: 'Barolo night' })] : rows(7)));
+  });
+  renderPage();
+  await screen.findByText('Evening 7');
+  fireEvent.change(field(), { target: { value: 'bar' } });
+  await pause();
+  fireEvent.change(field(), { target: { value: 'barolo' } });
+  await pause();
+  expect(await screen.findByText('Barolo night')).toBeTruthy();
+  await act(async () => { slow.resolve(list([row(1), row(2)])); });
+  expect(screen.getByText('Barolo night')).toBeTruthy();
+  expect(screen.queryByText('Evening 1')).toBeNull();
+});
+
+test('nothing found is said as that, not as having no tastings', async () => {
+  auth.apiFetch = vi.fn(async (url) => list(url.includes('?q=') ? [] : rows(7)));
+  renderPage();
+  await screen.findByText('Evening 7');
+  fireEvent.change(field(), { target: { value: 'sauternes' } });
+  await pause();
+  expect(await screen.findByText('No tasting found.')).toBeTruthy();
+  expect(screen.queryByText('No tastings yet.')).toBeNull();
+  expect(field()).toBeTruthy();
+});
+
+test('a search that fails says why, and not that nothing was found', async () => {
+  auth.apiFetch = vi.fn(async (url) => (url.includes('?q=') ? answer({ error: 'Too many requests' }, 429) : list(rows(7))));
+  renderPage();
+  await screen.findByText('Evening 7');
+  fireEvent.change(field(), { target: { value: 'barolo' } });
+  await pause();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByText('No tasting found.')).toBeNull();
+  expect(field().value).toBe('barolo');
+});
+
+test('a member without a tasting is told so', async () => {
+  auth.apiFetch = vi.fn(async () => list([]));
+  renderPage();
+  expect(await screen.findByText('No tastings yet.')).toBeTruthy();
+  expect(field()).toBeNull();
+});

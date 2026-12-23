@@ -7529,10 +7529,12 @@
       "invitations": "Invitations",
       "namePlaceholder": "e.g. Barolo night",
       "newName": "Name of a new tasting",
+      "noMatch": "No tasting found.",
       "none": "No tastings yet.",
       "now": "Under way",
       "past": "Past",
-      "planned": "Coming up"
+      "planned": "Coming up",
+      "search": "Search by name, place or wine"
     },
     "lobby": {
       "accept": "Join",
@@ -7659,6 +7661,10 @@
       "themePlaceholder": "e.g. Nebbiolo under 400 kr, one bottle each",
       "when": "When"
     },
+    "share": {
+      "averageRank": "average rank {{n}}",
+      "button": "Share the result"
+    },
     "shownAtReveal": "Your score and note for a wine are shown to everyone in the tasting when the host reveals it.",
     "status": {
       "closed": "Closed",
@@ -7692,6 +7698,8 @@
       "wineScored": "Wine {{letter}}, scored",
       "yourScale": "Your scale"
     },
+    "tasterCount_one": "{{count}} taster",
+    "tasterCount_other": "{{count}} tasters",
     "title": "Tastings",
     "wineCount_one": "{{count}} wine",
     "wineCount_other": "{{count}} wines"

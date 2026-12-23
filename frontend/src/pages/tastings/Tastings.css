@@ -42,6 +42,10 @@
   font: var(--text-ui);
 }
 
+.tastings-search .input {
+  width: 100%;
+}
+
 .tastings-group h2 {
   font: var(--text-label);
   text-transform: uppercase;
@@ -791,6 +795,117 @@
   font: var(--text-meta);
   color: var(--color-text-muted);
   text-align: center;
+}
+
+/* ── The result as a picture ──────────────────────────────────────────── */
+
+.tasting-share {
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.tasting-share .alert {
+  margin: 0.75rem 0 0;
+}
+
+/* The card is drawn, so that it can be made a picture of, and never seen. The
+   place is this box's: on the card itself it would go into the picture. */
+.tasting-share-outside {
+  position: fixed;
+  top: 0;
+  left: -1000px;
+  pointer-events: none;
+}
+
+/* A fixed size: this is a picture, not a part of the page. */
+.tasting-share-card {
+  box-sizing: border-box;
+  width: 360px;
+  height: 450px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  text-align: left;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+
+.tasting-share-card p,
+.tasting-share-podium {
+  margin: 0;
+}
+
+.tasting-share-card .tasting-share-mark {
+  font: var(--text-title);
+  font-family: var(--font-heading);
+}
+
+/* Two lines are what there is room for, of the name and of each wine. */
+.tasting-share-name,
+.tasting-share-wine-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.tasting-share-name {
+  font: var(--text-h1);
+}
+
+.tasting-share-date {
+  font: var(--text-meta);
+  opacity: 0.85;
+}
+
+.tasting-share-podium {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tasting-share-podium li {
+  display: flex;
+  gap: 12px;
+}
+
+.tasting-share-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-full);
+  font: var(--text-ui);
+}
+
+.tasting-share-wine {
+  flex: 1;
+  min-width: 0;
+}
+
+.tasting-share-wine-name {
+  font: var(--text-body);
+  font-weight: 600;
+}
+
+.tasting-share-figure {
+  font: var(--text-meta);
+  opacity: 0.85;
+}
+
+.tasting-share-card .tasting-share-counts {
+  font: var(--text-meta);
+  margin-top: auto;
 }
 
 /* ── Host: reveal, key, flight, people ────────────────────────────────── */
