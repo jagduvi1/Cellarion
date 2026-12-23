@@ -303,7 +303,8 @@ describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
       expect(more).toEqual([]);
       expect(row).toMatchObject({ idempotencyKey: 'k1', pending: false, detail: { tastingId: data.tasting_id, did: ['created'] } });
       expect(row.result).toEqual({ summary: 'Tasting "Two at once": created', data: { tasting_id: data.tasting_id } });
-      expect(JSON.stringify(row)).not.toMatch(/Storgatan|Hanna|600|Barolo/);
+      // The price as a word of its own: three digits like it stand in an id now and then.
+      expect(JSON.stringify(row)).not.toMatch(/Storgatan|Hanna|\b600\b|Barolo/);
     });
 
     test('the retry answers with the tasting as it is now', async () => {
