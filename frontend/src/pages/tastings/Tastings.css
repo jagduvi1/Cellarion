@@ -717,6 +717,19 @@
   overflow-wrap: anywhere;
 }
 
+/* What the evening adds up to: a sentence a line. */
+.tasting-numbers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tasting-numbers li {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--color-border-light);
+  overflow-wrap: anywhere;
+}
+
 .tasting-ranking {
   list-style: none;
   margin: 0;
@@ -1367,8 +1380,18 @@
   color: var(--status-waiting-text);
 }
 
+.tasting-answer-price {
+  margin-left: 0.6rem;
+  color: var(--color-text-secondary);
+}
+
 .tasting-answer .tasting-facts {
   margin-top: 0.6rem;
+}
+
+/* Whether the results show the prices, under the flight they belong to. */
+.tasting-prices {
+  margin: 0.75rem 0 0;
 }
 
 .tasting-leaderboard {

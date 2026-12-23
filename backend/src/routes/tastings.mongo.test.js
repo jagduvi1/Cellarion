@@ -1033,7 +1033,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
         'closedAt', 'createdAt', 'currency', 'date', 'flight', 'glasses', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
-        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'startedAt', 'state', 'status', 'theme',
+        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'showPrices', 'startedAt', 'state', 'status', 'theme',
       ]);
       // An open tasting names its wines for everyone, and so does the export.
       expect(row.glasses).toEqual([{ letter: 'A', flight: 1, revealed: false, revealedAt: null, wine: { name: 'One', producer: '', vintage: '', type: null, addedByMe: false } }]);

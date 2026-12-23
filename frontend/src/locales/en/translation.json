@@ -7648,6 +7648,7 @@
       "place": "Where",
       "reveal": "When you reveal",
       "scale": "Scale",
+      "showPrices": "Show the wines' prices with the results",
       "start": "Start the tasting",
       "startBlind": "Each wine gets a letter, and you get the key: which letter to write on which bottle.",
       "startHelp": "You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.",
@@ -7662,6 +7663,14 @@
       "when": "When"
     },
     "shownAtReveal": "What you enter for a wine is shown to everyone in the tasting when the host reveals it.",
+    "stats": {
+      "alike": "Most alike: {{a}} and {{b}}",
+      "clear": "A clear winner: {{first}} over {{second}}, {{forFirst}} to {{forSecond}}",
+      "close": "Too close to call between {{first}} and {{second}} ({{forFirst}} to {{forSecond}})",
+      "closest": "Your palate was closest to {{name}}'s",
+      "title": "The evening in numbers",
+      "value": "Best value: {{letter}}, {{score}} at {{price}}"
+    },
     "status": {
       "closed": "Closed",
       "planned": "Planned",

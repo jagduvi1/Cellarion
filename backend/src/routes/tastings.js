@@ -84,7 +84,7 @@ router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.
 // PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
 router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
 
-// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing.
+// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing, and what it cost.
 router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.params.id, req.params.wineId, req.body?.answer)));
 
 // DELETE /api/tastings/:id/wines/:wineId

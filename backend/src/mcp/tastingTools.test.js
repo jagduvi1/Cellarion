@@ -54,7 +54,7 @@ const NOT_FOUND = { error: { status: 404, message: 'Tasting not found' } };
 /** A tasting as services/tastingView hands it out; a blind taster's by default. */
 const view = (extra = {}) => ({
   id: T, name: 'Friday flight', date: null, place: '', theme: '', mode: 'blind', keyHolder: 'host', scale: '100', ownScale: false,
-  revealStep: 'end', guessFields: [], currency: null, leaderboard: null, status: 'running', version: 4, host: { name: 'Hanna' },
+  revealStep: 'end', guessFields: [], currency: null, showPrices: false, leaderboard: null, stats: null, status: 'running', version: 4, host: { name: 'Hanna' },
   me: { tasterId: TASTER_ME, role: 'taster', state: 'joined', guest: false, name: 'Me', scale: '100', holdsKey: false },
   can: { edit: false, score: true, leave: true, reveal: false },
   counts: { wines: 2, flights: 1, tasters: 2, revealed: 1 },
@@ -153,6 +153,13 @@ describe('written_by_others names every field that holds other people\'s text', 
       { letter: 'B', flight: 1, revealed: false, wine: null, my: null, scoredBy: [TASTER_ANNA] },
     ],
     leaderboard: [{ taster: TASTER_ANNA, points: 0, of: 70 }],
+    stats: {
+      winner: { first: 'A', second: 'B', forFirst: 1, forSecond: 0, undecided: 0, clear: false }, value: null,
+      palates: {
+        mine: { closest: { taster: TASTER_ANNA, difference: 1, wines: 4 }, furthest: { taster: TASTER_ANNA, difference: 1, wines: 4 } },
+        closestPair: { a: TASTER_ANNA, b: TASTER_ME, difference: 1, wines: 4 },
+      },
+    },
   });
 
   test('get_tasting: also the wines\' answers and the names of who has scored', async () => {
@@ -169,7 +176,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     views.getView.mockResolvedValue({ view: othersView() });
     const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
-    for (const path of ['name', 'wines.wine', 'wines.answer.producer', 'wines.answer.region', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess.appellation', 'guess_leaderboard.taster']) {
+    for (const path of ['name', 'wines.wine', 'wines.answer.producer', 'wines.answer.region', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess.appellation', 'guess_leaderboard.taster', 'statistics.palates.mine.closest.taster', 'statistics.palates.closest_pair.a']) {
       expect(found).toContain(path);
     }
     expect(unmarked(res)).toEqual([]);
@@ -584,6 +591,81 @@ describe('a tasting whose wines are ranked', () => {
     const paragraph = INSTRUCTIONS.split('\n').find((line) => line.startsWith('- Tastings'));
     expect(paragraph).toMatch(/whether the wines are scored or ranked[^.;]* fixed once it starts/);
     expect(paragraph).toMatch(/lower is better/);
+  });
+});
+
+describe('what an evening adds up to, and what its wines cost', () => {
+  const STATS = {
+    winner: { first: 'A', second: 'C', forFirst: 5, forSecond: 1, undecided: 2, clear: true },
+    value: [{ letter: 'B', price: 25, currency: 'USD', perPoint: 0.4 }, { letter: 'A', price: 60, currency: 'USD', perPoint: 0.96 }],
+    palates: {
+      mine: { closest: { taster: TASTER_ANNA, difference: 1.5, wines: 6 }, furthest: { taster: 'bbbbbbbbbbbbbbbbbbbbbbb9', difference: 7, wines: 4 } },
+      closestPair: { a: TASTER_ANNA, b: TASTER_ME, difference: 1.5, wines: 6 },
+    },
+  };
+
+  test('tasting_results carries the statistics in the tools\' own names, the tasters by theirs and never by an id', async () => {
+    views.getView.mockResolvedValue({ view: view({ status: 'revealed', stats: STATS }) });
+    const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
+    expect(res.data.statistics).toEqual({
+      winner: { first: 'A', second: 'C', for_first: 5, for_second: 1, undecided: 2, clear: true },
+      value: [{ letter: 'B', price: 25, currency: 'USD', per_point: 0.4 }, { letter: 'A', price: 60, currency: 'USD', per_point: 0.96 }],
+      palates: {
+        // One of them is not in the list of tasters any more.
+        mine: { closest: { taster: 'Anna', difference: 1.5, wines: 6 }, furthest: { taster: 'a taster', difference: 7, wines: 4 } },
+        closest_pair: { a: 'Anna', b: 'Me', difference: 1.5, wines: 6 },
+      },
+    });
+    expect(JSON.stringify(res.data.statistics)).not.toMatch(/bbbbb/);
+  });
+
+  test('while a wine is hidden there are none, and what has nothing to say is null', async () => {
+    views.getView.mockResolvedValue({ view: view() });
+    expect(parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data.statistics).toBeNull();
+    views.getView.mockResolvedValue({ view: view({ stats: { winner: null, value: null, palates: { mine: null, closestPair: STATS.palates.closestPair } } }) });
+    expect(parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data.statistics).toEqual({
+      winner: null, value: null, palates: { mine: null, closest_pair: { a: 'Anna', b: 'Me', difference: 1.5, wines: 6 } },
+    });
+    views.getView.mockResolvedValue({ view: view({ stats: { winner: null, value: null, palates: null } }) });
+    expect(parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data.statistics).toEqual({ winner: null, value: null, palates: null });
+  });
+
+  test('show_prices is a setting of both tools, a yes or a no', async () => {
+    ops.createTasting.mockResolvedValue({ tasting: { _id: T }, skipped: [] });
+    ops.updateTasting.mockResolvedValue({ tasting: { _id: T } });
+    views.viewOf.mockResolvedValue(view({ showPrices: true }));
+    await tool('create_tasting').handler({ name: 'x', show_prices: false }, CTX);
+    expect(ops.createTasting).toHaveBeenCalledWith(expect.anything(), { name: 'x', showPrices: false });
+    const res = parse(await tool('update_tasting').handler({ tasting_id: T, show_prices: true }, CTX));
+    expect(ops.updateTasting).toHaveBeenCalledWith(expect.anything(), T, { showPrices: true });
+    expect(res.data.show_prices).toBe(true);
+    const input = z.object(tool('update_tasting').inputSchema);
+    expect(input.safeParse({ tasting_id: T, show_prices: 'yes' }).success).toBe(false);
+  });
+
+  test('with the prices shown and nothing guessed, a revealed wine\'s price goes out with the currency, and the host reads each wine\'s in the flight', async () => {
+    const priced = view({ showPrices: true, currency: 'USD' });
+    priced.glasses[0].answer = { price: 60, currency: 'USD' };
+    priced.flight = [{ id: W1, bag: 1, flight: 1, wine: { name: 'Barolo', producer: 'Brovia', vintage: '2016' }, hasBottle: true, letter: 'A', revealed: true,
+      answer: { country: null, region: null, appellation: '', grapes: [], producer: 'Brovia', vintage: '2016', price: 60, currency: 'USD' } }];
+    views.getView.mockResolvedValue({ view: priced });
+    const results = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX)).data;
+    expect(results.wines[0].answer).toEqual({ price: 60, currency: 'USD' });
+    expect(results.currency).toBe('USD');
+    expect(results).not.toHaveProperty('guess_fields');
+    expect(parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data.flight[0].answer).toMatchObject({ price: 60, currency: 'USD' });
+  });
+
+  test('the descriptions and the instructions say what the numbers mean, and that the prices are the user\'s to show', () => {
+    const { description } = tool('tasting_results');
+    expect(description).toMatch(/statistics \(null before that\)/);
+    expect(description).toMatch(/at least two thirds of those with a preference/);
+    expect(description).toMatch(/only where the prices are shown/);
+    expect(tool('update_tasting').inputSchema.show_prices.description).toMatch(/guests included.*until the USER asks for it.*until the tasting is closed/);
+    expect(tool('update_tasting').inputSchema.answers.description).toMatch(/a price that is not guessed: until the tasting is closed/);
+    const paragraph = INSTRUCTIONS.split('\n').find((line) => line.startsWith('- Tastings'));
+    expect(paragraph).toMatch(/show_prices[^;]*only when the user asks/);
+    expect(paragraph).toMatch(/clear false means the group was split/);
   });
 });
 

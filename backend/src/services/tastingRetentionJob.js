@@ -16,7 +16,9 @@
  * A tasting of members only that was left unfinished stays as its host left it.
  *
  * The group's figures are frozen when a tasting closes, so the record of the
- * evening reads the same after its guests are gone.
+ * evening reads the same after its guests are gone; who preferred which wine
+ * and who judged alike then counts the tasters who are left
+ * (services/tastingStats).
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');

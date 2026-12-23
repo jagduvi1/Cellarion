@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import FlightEditor from './FlightEditor';
 import PeoplePanel from './PeoplePanel';
+import { CurrencyField } from './PriceSetting';
 import { useAuth } from '../../contexts/AuthContext';
 import { deleteTasting, startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
@@ -165,19 +166,7 @@ function GuessSetup({ tasting, save, currency }) {
       {on.size > 0 && (
         <p className="help-text">{t('tastings.guess.partial', 'Close guesses earn half: another region of the right country, a vintage within two years, a price within 30%. A blend earns the share of its grapes that match.')}</p>
       )}
-      {on.has('price') && (
-        <label className="tasting-field">
-          <span>{t('tastings.guess.currency', 'Prices are in')}</span>
-          <input
-            className="input tasting-currency"
-            type="text"
-            maxLength={3}
-            defaultValue={tasting.currency || ''}
-            key={tasting.currency || ''}
-            onBlur={(e) => { const next = e.target.value.trim().toUpperCase(); if (/^[A-Z]{3}$/.test(next) && next !== tasting.currency) save({ currency: next }); }}
-          />
-        </label>
-      )}
+      {on.has('price') && <CurrencyField tasting={tasting} save={save} />}
     </fieldset>
   );
 }

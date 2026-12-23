@@ -154,6 +154,7 @@ function tastingExportRow(tasting, userId) {
     revealStep: view.revealStep,
     guessFields: view.guessFields,
     currency: view.currency,
+    showPrices: view.showPrices,
     status: view.status,
     hostedByMe: me.role === 'host',
     role: me.role,

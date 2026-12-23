@@ -45,7 +45,8 @@ const regionSchema = new mongoose.Schema({
 
 // What a wine IS, for the guessing: taken from the registry and the bottle
 // when the wine joins the flight, and the host's to correct before the
-// reveal (the registry does not know every wine's region or grapes).
+// reveal (the registry does not know every wine's region or grapes); a price
+// nobody guesses, until the tasting is closed.
 const answerSchema = new mongoose.Schema({
   country: { type: namedSchema, default: null },
   region: { type: regionSchema, default: null },
@@ -173,6 +174,9 @@ const tastingSchema = new mongoose.Schema({
   guessFields: { type: [guessFieldSchema], default: [] },
   // The currency the wines' prices are in, for a price guess and for value.
   currency: { type: String, trim: true, maxlength: 3, default: null },
+  // Whether the results tell everyone in the tasting what each wine cost. The
+  // host's to say; where the price is guessed the reveal tells it anyway.
+  showPrices: { type: Boolean, default: false },
   status: { type: String, enum: STATUSES, default: 'planned' },
   // Counts every change another taster's screen has to show; a poll that
   // sends the number it holds gets the tasting back only when it moved.

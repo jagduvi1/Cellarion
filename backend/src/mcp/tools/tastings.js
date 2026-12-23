@@ -110,7 +110,28 @@ const OTHERS_IN_TASTING = writtenByOthers(
 );
 const OTHERS_IN_RESULTS = writtenByOthers(
   'name', 'wines.wine', 'wines.answer', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess', 'guess_leaderboard.taster',
+  'statistics.palates',
 );
+
+// What the evening adds up to (services/tastingStats), with the tasters by
+// name where the view has their ids. Null until every wine is revealed.
+function statisticsOut(stats, nameOf) {
+  if (!stats) return null;
+  const { winner, value, palates } = stats;
+  const named = (id) => nameOf.get(String(id)) || 'a taster';
+  const other = ({ taster, ...rest }) => ({ taster: named(taster), ...rest });
+  return {
+    winner: winner && {
+      first: winner.first, second: winner.second, for_first: winner.forFirst, for_second: winner.forSecond,
+      undecided: winner.undecided, clear: winner.clear,
+    },
+    value: value && value.map(({ perPoint, ...row }) => ({ ...row, per_point: perPoint })),
+    palates: palates && {
+      mine: palates.mine && { closest: other(palates.mine.closest), furthest: other(palates.mine.furthest) },
+      closest_pair: { ...palates.closestPair, a: named(palates.closestPair.a), b: named(palates.closestPair.b) },
+    },
+  };
+}
 
 /** The tasting as the caller may see it (services/tastingView), in the tools' own names. */
 function tastingOut(view) {
@@ -132,6 +153,8 @@ function tastingOut(view) {
     // What the tasters guess about each glass, with the points of each; empty = scores only.
     guess_fields: view.guessFields,
     currency: view.currency,
+    // Whether everyone reads what each wine cost once it is revealed.
+    show_prices: view.showPrices,
     host: view.host.name,
     me: { role: view.me.role, state: view.me.state, scale: view.me.scale, holds_key: view.me.holdsKey },
     // What the caller may do now.
@@ -146,7 +169,7 @@ function tastingOut(view) {
           // the id of a taster's row, and the key beside the entry id on the host's.
           ...(row.id && !row.bag ? { lineup_id: row.id } : {}),
           ...(row.pick ? { lineup_id: row.pick } : {}),
-          ...(row.answer && view.guessFields.length ? { answer: factsOut(row.answer) } : {}),
+          ...(row.answer && (view.guessFields.length || view.showPrices) ? { answer: factsOut(row.answer) } : {}),
           ...(row.flight ? { flight: row.flight } : {}),
           ...(row.letter ? { letter: row.letter } : {}),
           wine: wineText(row.wine),
@@ -195,20 +218,21 @@ const settingsShape = {
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, each with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
   currency: z.string().length(3).nullable().optional().describe('The currency a price is guessed and judged in (EUR, SEK …). Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers)'),
+  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what its bottle was bought for, or the price the user set (update_tasting → answers). It is off, and only the host reads a price, until the USER asks for it. Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect. Not wine where the wines are ranked'),
 };
 const settingsFrom = (args) => {
   const body = {};
   for (const [arg, field] of [['name', 'name'], ['date', 'date'], ['place', 'place'], ['theme', 'theme'], ['mode', 'mode'],
     ['key_holder', 'keyHolder'], ['method', 'method'], ['scale', 'scale'], ['own_scale', 'ownScale'], ['reveal_step', 'revealStep'],
-    ['guess_fields', 'guessFields'], ['currency', 'currency']]) {
+    ['guess_fields', 'guessFields'], ['currency', 'currency'], ['show_prices', 'showPrices']]) {
     if (args[arg] !== undefined) body[field] = args[arg];
   }
   return body;
 };
 
 const WINE_INPUT = z.object({
-  bottle_id: objectId.optional().describe('A bottle in a cellar the user can see (from search_bottles). What it cost becomes the answer to a price guess, in the bottle\'s own currency'),
+  bottle_id: objectId.optional().describe('A bottle in a cellar the user can see (from search_bottles). What it cost becomes the wine\'s price (what a price guess is judged against, and what show_prices shows), in the bottle\'s own currency'),
   wine_id: objectId.optional().describe('A registry wine when no bottle of the user is involved (from search_registry); not a private draft'),
   name: z.string().max(LIMITS.labelText).optional().describe('A wine typed in, for one neither the cellar nor the registry has'),
   producer: z.string().max(LIMITS.labelText).optional(),
@@ -252,8 +276,8 @@ registerTool({
     + 'has started and the user has joined, the glasses by letter with the user\'s own score (or, where method is rank, the place they gave it '
     + 'in its flight: my_rank), note and guess. For a taster of a blind tasting a glass has no wine until the host reveals it — that is the tasting working, not missing data: never try to work a hidden wine out from '
     + 'other tools. In a double_blind tasting the host gets the wines in flight and the letters in glasses, and the two together only for a wine '
-    + 'that is revealed. The host\'s flight rows carry wine_entry_id (for update_tasting), the bag number and, where guessing is on, answer: '
-    + 'what the guesses are judged against. For the tasters of a semi_blind tasting flight is the line-up, in an order that says nothing about '
+    + 'that is revealed. The host\'s flight rows carry wine_entry_id (for update_tasting), the bag number and, where guessing is on or the prices are '
+    + 'shown (show_prices), answer: what the wine is and cost, which the guesses are judged against. For the tasters of a semi_blind tasting flight is the line-up, in an order that says nothing about '
     + 'the glasses (a row says its letter once that wine is revealed); where "which wine" is guessed its rows, and the host\'s, carry '
     + 'lineup_id. The host also gets scored_by on a hidden glass (who is done with '
     + 'it: a score, a rank or a guess, never what they entered) and join_link. relabel_card (the helper of a split double_blind tasting, from the start '
@@ -283,9 +307,17 @@ registerTool({
     + 'flight (flight, wines_in_flight), most_divisive the widest spread of its flight, my_rank the place the user gave it, and each taster\'s '
     + 'rank stands where the score would. A bottle that joined a flight late may be ranked by fewer (scores_counted): who did not place it '
     + 'has no rank for it, and gave the others theirs among fewer wines than wines_in_flight. '
-    + 'Wines not revealed yet are listed by letter only (not_revealed). Where the host '
+    + 'Wines not revealed yet are listed by letter only (not_revealed). Once every wine is revealed, statistics (null before that) says what it '
+    + 'adds up to. winner: of the tasters who judged both the first and the second wine, how many preferred each (for_first, for_second, '
+    + 'undecided); clear is true when the first has the better average, at least two thirds of those with a preference had it ahead and three '
+    + 'judged both — otherwise the group was split, so do not call it the winner (null with fewer than two wines to compare, and where wines '
+    + 'were ranked in several flights: each flight has its own first). value: price for each point of the average on a 0–100 scale (per_point), the best wine for its '
+    + 'money first; only where the prices are shown and two wines have one in the tasting\'s currency, never where they are ranked. palates: '
+    + 'who judged most like the user and least like them (mine) and the two who judged most alike (closest_pair), by the mean difference over '
+    + 'the wines both judged, four at the least. In a closed tasting that has lost tasters (guests are deleted) the counts are of those who are left. Where the host '
+    + 'shows the prices (show_prices) a wine\'s answer has what it cost, to every taster, and currency is what the tasting counts in. Where the host '
     + 'turned guessing on: guess_fields and the currency prices are guessed in; on each wine answer, what it is for the fields that are guessed '
-    + 'and nothing else (a field with nothing on record is left out and earned nobody points; a price on record in another currency than the '
+    + '(a field with nothing on record is left out and earned nobody points; a price on record in another currency than the '
     + 'tasting\'s is given with that currency and earned nobody points either); each taster\'s guess with its points (guess_points of '
     + 'guess_points_of; a lineup_id is a row of get_tasting → flight); and guess_leaderboard, everyone\'s points over the revealed wines, all '
     + 'out of the same total. A member who has not accepted the invitation gets no wines. The names, notes, guesses and answers are other '
@@ -330,8 +362,10 @@ registerTool({
     return ok(`"${view.name}" — ${wines.length} of ${view.counts.wines} wine(s) revealed`, {
       tasting_id: view.id, name: view.name, status: view.status, method: view.method, ...(ranked ? {} : { scale: view.scale }), wines,
       not_revealed: glasses.filter((g) => !g.revealed).map((g) => g.letter),
-      // What is guessed, and the currency a price guess is in.
-      ...(view.guessFields.length ? { guess_fields: view.guessFields, currency: view.currency } : {}),
+      statistics: statisticsOut(view.stats, nameOf),
+      // What is guessed, and the currency a price guess, or a shown price, is counted in.
+      ...(view.guessFields.length ? { guess_fields: view.guessFields } : {}),
+      ...(view.guessFields.length || view.showPrices ? { currency: view.currency } : {}),
       // The guessing game: each taster's points over the revealed wines, all out of the same total.
       ...(view.leaderboard ? { guess_leaderboard: view.leaderboard.map((row) => ({ taster: nameOf.get(String(row.taster)) || 'a taster', points: row.points, of: row.of })) } : {}),
     }, OTHERS_IN_RESULTS);
@@ -367,8 +401,8 @@ registerTool({
   description:
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines; the '
     + 'wines\' answers; a new flight order; invite members by username; remove tasters; choose the helper; the join link; start; close; delete. '
-    + 'A step that fails stops the call, and its message lists what was applied before it. The name, date, place, theme and reveal step can '
-    + 'change until the tasting is closed; the mode, the key holder, the method (scored or ranked), the scales, what is guessed, the flight '
+    + 'A step that fails stops the call, and its message lists what was applied before it. The name, date, place, theme, reveal step and '
+    + 'show_prices can change until the tasting is closed; the mode, the key holder, the method (scored or ranked), the scales, what is guessed, the flight '
     + 'order, the helper and, where the price is guessed, the currency only before the start (where no price is guessed the currency can change until the tasting is closed). A '
     + 'wine can be taken out before the start; while the tasting runs only one that is not revealed and that nobody has scored, and none at '
     + 'all in a double_blind tasting; taking out the last hidden wine reveals the tasting. A wine added while it runs gets the next letter; '
@@ -391,7 +425,7 @@ registerTool({
     remove_wine_entry_ids: z.array(objectId).max(LIMITS.wines).optional().describe('wine_entry_id values from get_tasting → flight'),
     add_wines: z.array(WINE_INPUT).max(LIMITS.wines).optional(),
     answers: z.array(z.object({ wine_entry_id: objectId, ...FACTS_INPUT })).max(LIMITS.wines).optional()
-      .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change (null, or [] for grapes, clears one); a price sent is stored in the tasting\'s currency; until that wine is revealed'),
+      .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change (null, or [] for grapes, clears one); a price sent is stored in the tasting\'s currency; until that wine is revealed (a price that is not guessed: until the tasting is closed)'),
     order: z.array(z.object({ wine_entry_id: objectId, flight: z.number().int().min(1).max(LIMITS.flights).optional() })).max(LIMITS.wines).optional()
       .describe('Before the start: every wine of the flight once, in pouring order (the order the bags are numbered in), each with its flight'),
     invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),

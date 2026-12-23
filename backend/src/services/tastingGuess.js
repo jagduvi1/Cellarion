@@ -288,4 +288,4 @@ function scoreGuess(guessFields, wine, guess, currency) {
   return { points: round2(points), of: round2(of), fields };
 }
 
-module.exports = { parseGuess, parseAnswer, parseGuessFields, isEmptyGuess, isDone, scoreGuess, shareOf };
+module.exports = { parseGuess, parseAnswer, parseGuessFields, isEmptyGuess, isDone, scoreGuess, shareOf, sameCurrency };

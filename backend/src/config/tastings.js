@@ -46,6 +46,14 @@ const REVEAL_STEPS = Object.freeze(['wine', 'flight', 'end']);
 // exists where the tasters know the line-up: a semi-blind tasting.
 const GUESS_FIELDS = Object.freeze(['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price']);
 const GUESS_POINTS = Object.freeze({ standard: 10, max: 100 });
+/** Is the price among the things guessed? */
+const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field === 'price');
+/**
+ * Is what a revealed wine cost told to everyone in the tasting? Where the
+ * price is guessed, and where the host chose to show the prices: a price is
+ * somebody's purchase data, so otherwise only the host reads it.
+ */
+const showsPrices = (tasting) => Boolean(tasting.showPrices) || asksForPrice(tasting.guessFields);
 
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
@@ -131,5 +139,5 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

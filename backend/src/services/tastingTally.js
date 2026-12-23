@@ -142,4 +142,4 @@ const tallyFor = (tasting, wines) => (isRanked(tasting)
   ? tallyRanks(wines, tasting.entries)
   : tallyWines(wines, tasting.entries, tasting.scale));
 
-module.exports = { scoreOn, statsFor, rank, tallyWines, tallyRanks, tallyFor };
+module.exports = { round2, scoreOn, statsFor, rank, tallyWines, tallyRanks, tallyFor };

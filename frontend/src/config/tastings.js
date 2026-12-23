@@ -22,6 +22,10 @@ export const LIMITS = { wines: 40, flights: 10, name: 120, place: 120, theme: 50
 // tasting only.
 export const GUESS_FIELDS = ['wine', 'grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price'];
 export const GUESS_POINTS = { standard: 10, max: 100 };
+/** Is the price among the things guessed? */
+export const asksForPrice = (guessFields) => guessFields.some((f) => f.field === 'price');
+/** Does the host show what the wines cost, in a tasting where nobody guesses it? */
+export const onlyShowsPrices = (tasting) => Boolean(tasting.showPrices) && !asksForPrice(tasting.guessFields);
 
 // The steps a score moves in when it is dragged or nudged. Finer values can
 // still be typed where the scale has them (utils/ratingUtils SCALE_META).

@@ -29,7 +29,7 @@ const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, letterAt,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, wineByLetter, mintPickKey } = require('./tastingShared');
 
@@ -71,9 +71,10 @@ function parseSettings(body = {}, { creating = false } = {}) {
     if (!allowed.includes(body[key])) return invalid(`${key} must be one of: ${allowed.join(', ')}`);
     settings[key] = body[key];
   }
-  if (body.ownScale !== undefined) {
-    if (typeof body.ownScale !== 'boolean') return invalid('ownScale must be true or false');
-    settings.ownScale = body.ownScale;
+  for (const key of ['ownScale', 'showPrices']) {
+    if (body[key] === undefined) continue;
+    if (typeof body[key] !== 'boolean') return invalid(`${key} must be true or false`);
+    settings[key] = body[key];
   }
   if (body.guessFields !== undefined) {
     const parsed = parseGuessFields(body.guessFields);
@@ -348,8 +349,6 @@ async function createTasting({ req, via }, body = {}) {
   return { tasting: created.toObject(), skipped };
 }
 
-const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field === 'price');
-
 // The Mongo clause that matches a tasting whose guess fields are exactly
 // these: as many, and each with its points (a field is in the list once).
 const withGuessFields = (fields) => (fields.length
@@ -357,9 +356,10 @@ const withGuessFields = (fields) => (fields.length
   : { 'guessFields.0': { $exists: false } });
 
 /**
- * Change a tasting's settings. The name, date, place, theme and reveal step
- * can change until it is closed; the mode, the key holder, whether the wines
- * are scored or ranked, the scales and what is guessed only before it starts,
+ * Change a tasting's settings. The name, date, place, theme and reveal step,
+ * and whether the results show the wines' prices, can change until it is
+ * closed; the mode, the key holder, whether the wines are scored or ranked,
+ * the scales and what is guessed only before it starts,
  * since they decide what the tasters were told and how they judged. Where the
  * price is guessed the currency is one of those: a price is judged in it, so
  * another one would judge the guesses anew. REST PATCH /api/tastings/:id and
@@ -540,7 +540,10 @@ async function removeWine({ req, via }, id, wineId) {
  * may lack a region or name a grape too few, and a wine that was typed in
  * has none. Only the fields sent change, and a price sent is in the
  * tasting's currency, the one the tasters guess in. Until that wine is
- * revealed: from then on its guesses have been judged against it.
+ * revealed: from then on its guesses have been judged against it. A price
+ * nobody guesses at is judged by nothing, and is what the results show where
+ * the host shows the prices, so it alone can be put right until the tasting
+ * is closed.
  * REST PATCH /api/tastings/:id/wines/:wineId and MCP update_tasting.
  */
 async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
@@ -550,21 +553,24 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   const wine = rowById(tasting.wines, wineId);
   if (!wine) return REFUSE.changed();
   if (tasting.status === 'closed') return REFUSE.closed();
-  if (wine.revealedAt) return REFUSE.wineRevealed();
   const parsed = parseAnswer(rawAnswer, await vocabulary());
   if (parsed.error) return invalid(parsed.error);
   const fields = Object.keys(parsed.answer);
   if (!fields.length) return invalid('Nothing to change');
+  const onlyAPriceNobodyGuesses = fields.every((field) => field === 'price') && !asksForPrice(tasting.guessFields);
+  if (wine.revealedAt && !onlyAPriceNobodyGuesses) return REFUSE.wineRevealed();
   const $set = {};
   for (const field of fields) $set[`wines.$[w].answer.${field}`] = parsed.answer[field];
   // A price taken away takes its currency along.
   if (fields.includes('price')) $set['wines.$[w].answer.currency'] = parsed.answer.price === null ? null : tasting.currency || null;
   const updated = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } },
+    onlyAPriceNobodyGuesses
+      ? { _id: tasting._id, status: { $ne: 'closed' }, 'guessFields.field': { $ne: 'price' }, 'wines._id': wine._id }
+      : { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } },
     { $set, $inc: { version: 1 } },
     { new: true, arrayFilters: [{ 'w._id': wine._id }] },
   ).lean();
-  if (!updated) return REFUSE.wineRevealed();
+  if (!updated) return onlyAPriceNobodyGuesses ? REFUSE.changed() : REFUSE.wineRevealed();
   audit(req, 'tasting.wines.answer', updated, auditDetail(via, { fields }));
   return { tasting: updated };
 }

@@ -6,8 +6,9 @@ import { SCALE_META, convertRating } from '../../utils/ratingUtils';
 import { formatDay, formatNumber } from '../../utils/appLocale';
 import { placesGiven } from '../../utils/tastingRanking';
 import { scoreText } from './ScoreInput';
+import TastingStats from './TastingStats';
 import { factsLine } from './WineFacts';
-import { isRanked, placeText, wineLine } from '../../config/tastings';
+import { isRanked, onlyShowsPrices, placeText, wineLine } from '../../config/tastings';
 
 const byRank = (a, b) => ((a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity))
   || (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
@@ -84,6 +85,8 @@ export default function TastingResults({ tasting, answers }) {
   const askDrunk = revealed.filter((g) => g.askDrunk);
   const asked = tasting.guessFields.map((f) => f.field);
   const said = (facts) => factsLine(facts, asked, { lineup: tasting.flight || [], currency: tasting.currency });
+  // What a wine is, for what was guessed, and what it cost where the host shows that. An answer brings its own currency.
+  const answerText = (g) => (g.answer ? factsLine(g.answer, onlyShowsPrices(tasting) ? [...asked, 'price'] : asked) : '');
   const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
 
   const answer = async (key, call) => {
@@ -151,6 +154,8 @@ export default function TastingResults({ tasting, answers }) {
         </div>
       )}
 
+      <TastingStats tasting={tasting} />
+
       {revealed.length === 0 ? (
         <p className="empty-state">{t('tastings.results.none', 'No wine has been revealed yet. Results show here when the host reveals them.')}</p>
       ) : (
@@ -197,8 +202,8 @@ export default function TastingResults({ tasting, answers }) {
                         : t('tastings.results.same', 'right on the group')}</>
                   )}
                 </p>
-                {g.answer && asked.some((field) => field !== 'wine') && (
-                  <p className="tasting-ranked-answer">{said(g.answer) || t('tastings.guess.noAnswer', 'No answer on record')}</p>
+                {(answerText(g) || (g.answer && asked.some((field) => field !== 'wine'))) && (
+                  <p className="tasting-ranked-answer">{answerText(g) || t('tastings.guess.noAnswer', 'No answer on record')}</p>
                 )}
                 <details className="tasting-ranked-all">
                   <summary>{ranking ? t('tastings.results.everyoneRanked', 'Everyone\'s ranks and notes') : t('tastings.results.everyone', 'Everyone\'s scores and notes')}</summary>

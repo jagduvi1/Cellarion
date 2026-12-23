@@ -14,6 +14,8 @@
  *            own score (or rank) and note, and after the host revealed a
  *            wine its name, the group's figures (on the tasting's scale, or
  *            as ranks) and everybody's scores
+ * `stats` says what the figures add up to (services/tastingStats), once no
+ * wine is hidden any more.
  * A glass names its wine only when the asker may know it: the tasting is
  * open, the wine is revealed, or they hold the key. A glass never carries a
  * wine's id or its pick key: the id belongs to the host's flight rows, the
@@ -26,9 +28,10 @@ const Cellar = require('../models/Cellar');
 const Tasting = require('../models/Tasting');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { GUEST_RETENTION_DAYS, LIMITS, isRanked } = require('../config/tastings');
+const { GUEST_RETENTION_DAYS, LIMITS, isRanked, asksForPrice, showsPrices } = require('../config/tastings');
 const { tallyFor, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
+const { tastingStats } = require('./tastingStats');
 const { REFUSE, meIn, loadFor, displayNames, pickKeyOf, linkAdmits, mayEditBottlesOf } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,14 +87,14 @@ const ANSWER_KEYS = {
 };
 
 /**
- * The answer as the tasters read it at the reveal: only what the tasting
- * asks them to guess. What a bottle cost, above all, is told only where the
- * price is guessed.
+ * The answer as the tasters read it at the reveal: only the fields of it that
+ * are told, which are the ones the tasting asks them to guess. What a bottle
+ * cost, above all, is among them only where config/tastings showsPrices says so.
  */
-function askedAnswerOut(answer, guessFields) {
+function toldAnswerOut(answer, fields) {
   const whole = answerOut(answer);
   const asked = {};
-  for (const { field } of guessFields) {
+  for (const field of fields) {
     for (const key of ANSWER_KEYS[field] || []) asked[key] = whole[key];
   }
   return asked;
@@ -144,6 +147,8 @@ function buildView(tasting, me, ctx) {
   const guessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
   const guessing = guessFields.length > 0;
   const matching = guessFields.some((f) => f.field === 'wine');
+  const told = guessFields.map((f) => f.field);
+  if (showsPrices(tasting) && !asksForPrice(guessFields)) told.push('price');
   const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency);
   const ranking = isRanked(tasting);
   const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
@@ -215,7 +220,7 @@ function buildView(tasting, me, ctx) {
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
           ...(guessing ? { guess: guessOut(e.guess, tasting), points: pointsFor(wine, e.guess) } : {}),
         }));
-        if (guessing) glass.answer = askedAnswerOut(wine.answer, guessFields);
+        if (told.length) glass.answer = toldAnswerOut(wine.answer, told);
         // Only a bottle that was poured: a tasting closed before it started opened none.
         glass.askDrunk = Boolean(tasting.startedAt && wine.bottle && !wine.drunkAnsweredAt && ctx.askDrunk.has(String(wine.bottle)));
       } else if (isHost) {
@@ -258,6 +263,8 @@ function buildView(tasting, me, ctx) {
   const myEntries = entries.filter((e) => sameId(e.taster, me._id));
   const resultsOut = tasting.status === 'revealed' || closed;
   const hasGuests = (tasting.tasters || []).some((t) => !t.user);
+  // What it all adds up to would say something of a wine that is still hidden.
+  const nothingHidden = resultsOut && wines.every((w) => w.revealedAt);
 
   return {
     id: tasting._id,
@@ -273,6 +280,7 @@ function buildView(tasting, me, ctx) {
     revealStep: tasting.revealStep,
     guessFields,
     currency: tasting.currency || null,
+    showPrices: Boolean(tasting.showPrices),
     status: tasting.status,
     version: tasting.version,
     startedAt: tasting.startedAt,
@@ -315,6 +323,7 @@ function buildView(tasting, me, ctx) {
     flight,
     glasses,
     leaderboard,
+    stats: glasses && nothingHidden ? tastingStats(tasting, me._id) : null,
     card,
     // Open as long as it lets people in: not once every wine is revealed.
     join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,

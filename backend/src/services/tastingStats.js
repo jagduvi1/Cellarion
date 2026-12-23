@@ -1,0 +1,166 @@
+/**
+ * What the figures of an evening add up to, once every wine is revealed: was
+ * there a clear winner, which wine gave the most for its money, and who
+ * judged most alike. services/tastingView sends it as `stats`, and with it
+ * every results screen and MCP tasting_results.
+ *
+ * It is worked out from the entries that still exist: where a closed tasting
+ * has lost some (its guests are deleted, a member left), which wines came
+ * first and what each scored are read from the frozen figures all the same,
+ * while who preferred which wine, and who judged alike, counts the tasters
+ * who are left.
+ *
+ * Pure functions over plain objects. The caller answers for nothing being
+ * hidden any more: what is said here compares wines by their letters.
+ */
+const { toNormalized } = require('../utils/ratingUtils');
+const { isRanked, showsPrices } = require('../config/tastings');
+const { round2, scoreOn, tallyFor } = require('./tastingTally');
+const { sameCurrency } = require('./tastingGuess');
+
+// Fewer who judged both wines cannot make a winner a clear one.
+const JUDGES_FOR_A_CLEAR_WINNER = 3;
+// Two people who agree about two or three wines may do so by chance.
+const WINES_TO_COMPARE_PALATES = 4;
+
+const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
+
+/** Who judged what: Map(taster id → Map(wine id → their entry)), of the entries with a score, or a rank where the wines are ranked. */
+function judgementsOf(tasting) {
+  const judged = (e) => (isRanked(tasting) ? e.rank : e.score);
+  const byTaster = new Map();
+  for (const e of tasting.entries || []) {
+    if ((judged(e) ?? null) === null) continue;
+    const taster = String(e.taster);
+    if (!byTaster.has(taster)) byTaster.set(taster, new Map());
+    byTaster.get(taster).set(String(e.wine), e);
+  }
+  return byTaster;
+}
+
+/**
+ * How much better this taster liked wine a than wine b; 0 is as much. Two
+ * scores given on one scale are compared as they were given: converted to the
+ * tasting's scale, a small step on a finer one could be rounded away.
+ */
+function leadOf(tasting, a, b) {
+  if (isRanked(tasting)) return b.rank - a.rank;
+  return a.scale === b.scale ? a.score - b.score : scoreOn(a, tasting.scale) - scoreOn(b, tasting.scale);
+}
+
+/**
+ * Was the top wine really ahead of the second? The tasters who judged both,
+ * by which of the two they preferred. It is a clear winner when at least two
+ * thirds of those with a preference had the first one and three judged both;
+ * two wines that share first place have no winner between them, whatever the
+ * count. → { first, second (letters), forFirst, forSecond, undecided, clear }
+ * or null with fewer than two wines to compare. Where the wines are ranked a
+ * place is one in the wine's own flight, so with several flights there is no
+ * first and second of the evening.
+ */
+function winnerOf(tasting, wines, tally, judgements) {
+  const placeOf = (wine) => tally.get(String(wine._id)).rank;
+  const placed = wines.filter((wine) => placeOf(wine) !== null)
+    .sort((a, b) => (placeOf(a) - placeOf(b)) || byLetter(a, b));
+  if (placed.length < 2) return null;
+  if (isRanked(tasting) && new Set(placed.map((wine) => wine.flight)).size > 1) return null;
+
+  const [first, second] = placed;
+  let forFirst = 0;
+  let forSecond = 0;
+  let undecided = 0;
+  for (const entries of judgements.values()) {
+    const [a, b] = [entries.get(String(first._id)), entries.get(String(second._id))];
+    if (!a || !b) continue;
+    const lead = leadOf(tasting, a, b);
+    if (lead > 0) forFirst++;
+    else if (lead < 0) forSecond++;
+    else undecided++;
+  }
+  const preferred = forFirst + forSecond;
+  const clear = placeOf(first) < placeOf(second)
+    && preferred > 0 && forFirst * 3 >= preferred * 2
+    && preferred + undecided >= JUDGES_FOR_A_CLEAR_WINNER;
+  return { first: first.letter, second: second.letter, forFirst, forSecond, undecided, clear };
+}
+
+/**
+ * What each wine cost for what the group gave it: the price for each point of
+ * its average on the 0–100 scale of utils/ratingUtils, the lowest first. Only
+ * where the prices are shown (config/tastings showsPrices), at least two
+ * wines have one in the tasting's currency, and the wines are scored: a rank
+ * is no amount of anything. A wine without an average, or at the bottom of
+ * that scale, has no points to pay for and is left out.
+ * → [{ letter, price, currency, perPoint }] | null
+ */
+function valueOf(tasting, wines, tally) {
+  if (isRanked(tasting) || !showsPrices(tasting) || !tasting.currency) return null;
+  const priced = wines.filter(({ answer }) => answer && answer.price > 0 && sameCurrency(answer.currency, tasting.currency));
+  if (priced.length < 2) return null;
+  const rows = priced
+    .map((wine) => ({ wine, points: toNormalized(tally.get(String(wine._id)).average, tasting.scale) }))
+    .filter(({ points }) => points > 0)
+    .map((row) => ({ ...row, perPoint: row.wine.answer.price / row.points }))
+    // Where two cost the same for a point, the better wine first.
+    .sort((a, b) => (a.perPoint - b.perPoint) || (b.points - a.points) || byLetter(a.wine, b.wine));
+  if (!rows.length) return null;
+  return rows.map(({ wine, perPoint }) => ({
+    letter: wine.letter, price: wine.answer.price, currency: tasting.currency, perPoint: round2(perPoint),
+  }));
+}
+
+/** How far apart two tasters judged the wines they both judged: the mean of the differences, on the tasting's scale or in ranks. */
+function between(tasting, mine, theirs) {
+  const valueIn = (e) => (isRanked(tasting) ? e.rank : scoreOn(e, tasting.scale));
+  const apart = [];
+  for (const [wine, entry] of mine) {
+    if (theirs.has(wine)) apart.push(Math.abs(valueIn(entry) - valueIn(theirs.get(wine))));
+  }
+  return { difference: round2(apart.reduce((sum, d) => sum + d, 0) / (apart.length || 1)), wines: apart.length };
+}
+
+/**
+ * Who judged alike, over the pairs with enough wines in common. Of two pairs
+ * equally close (or equally far apart) the one with more wines in common
+ * counts, then the one that sat down first. Tasters go by their ids.
+ * → { mine: { closest, furthest: { taster, difference, wines } } | null,
+ *     closestPair: { a, b, difference, wines } | null } | null
+ */
+function palatesOf(tasting, judgements, meId) {
+  const tasters = (tasting.tasters || []).map((t) => String(t._id)).filter((id) => judgements.has(id));
+  const pairs = tasters.flatMap((a, i) => tasters.slice(i + 1)
+    .map((b) => ({ a, b, ...between(tasting, judgements.get(a), judgements.get(b)) })))
+    .filter((pair) => pair.wines >= WINES_TO_COMPARE_PALATES);
+  if (!pairs.length) return null;
+
+  const closestOf = (list) => list.reduce((best, one) => (
+    one.difference < best.difference || (one.difference === best.difference && one.wines > best.wines) ? one : best));
+  const furthestOf = (list) => list.reduce((worst, one) => (
+    one.difference > worst.difference || (one.difference === worst.difference && one.wines > worst.wines) ? one : worst));
+  const me = String(meId);
+  const mine = pairs.filter((pair) => pair.a === me || pair.b === me)
+    .map(({ a, b, difference, wines }) => ({ taster: a === me ? b : a, difference, wines }));
+  return {
+    mine: mine.length ? { closest: closestOf(mine), furthest: furthestOf(mine) } : null,
+    closestPair: closestOf(pairs),
+  };
+}
+
+/**
+ * The three of them for a tasting whose wines are all revealed, as the taster
+ * `meId` reads them. Read by services/tastingView (REST GET /api/tastings/:id
+ * and /api/tasting-guest/:id, MCP tasting_results).
+ * → { winner, value, palates }, each null where there is nothing to say
+ */
+function tastingStats(tasting, meId) {
+  const wines = (tasting.wines || []).filter((wine) => wine.letter);
+  const tally = tallyFor(tasting, wines);
+  const judgements = judgementsOf(tasting);
+  return {
+    winner: winnerOf(tasting, wines, tally, judgements),
+    value: valueOf(tasting, wines, tally),
+    palates: palatesOf(tasting, judgements, meId),
+  };
+}
+
+module.exports = { tastingStats };

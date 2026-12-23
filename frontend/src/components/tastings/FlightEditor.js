@@ -5,9 +5,11 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import Icon from '../Icon';
 import WinePicker from '../WinePicker';
 import { useAuth } from '../../contexts/AuthContext';
+import PriceSetting from './PriceSetting';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
-import { LIMITS, guessFieldText, isRanked, wineLine } from '../../config/tastings';
+import { formatPrice } from '../../utils/appLocale';
+import { LIMITS, guessFieldText, isRanked, onlyShowsPrices, wineLine } from '../../config/tastings';
 
 const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
 
@@ -39,6 +41,10 @@ const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '')
  * form: it says what is on record with its own currency, names the price as
  * missing, and whatever the host then types is sent, the same number too,
  * which puts it in the tasting's currency.
+ *
+ * A price nobody guesses is among the `asked` where the results show the
+ * prices. No wine has to have one, so it is never named as missing; where it
+ * is all there is to set, the closed form says the price that will be shown.
  */
 function WineAnswer({ tasting, row, asked, act, vocabulary }) {
   const { t } = useTranslation();
@@ -99,8 +105,10 @@ function WineAnswer({ tasting, row, asked, act, vocabulary }) {
     timer.current = setTimeout(() => { sendNow.current(); }, SEND_AFTER_MS);
   };
   const shown = draft || counted;
-  const missing = asked.filter((field) => !hasAnswer(shown, field));
-  const amount = [row.answer.price, row.answer.currency].filter((part) => part !== null && part !== '').join(' ');
+  const priceIsShown = onlyShowsPrices(tasting);
+  const missing = asked.filter((field) => !hasAnswer(shown, field) && !(field === 'price' && priceIsShown));
+  const amount = [formatPrice(row.answer.price), row.answer.currency].filter(Boolean).join(' ');
+  const justThePrice = priceIsShown && asked.every((field) => field === 'price');
   const priceNote = !elsewhere ? ''
     : tasting.currency
       ? t('tastings.guess.priceElsewhere', { amount, currency: tasting.currency, defaultValue: 'On record as {{amount}}, which is not counted: prices here are in {{currency}}. Enter the price in {{currency}}.' })
@@ -108,7 +116,8 @@ function WineAnswer({ tasting, row, asked, act, vocabulary }) {
   return (
     <details className="tasting-answer">
       <summary>
-        {t('tastings.guess.answer', 'The answer')}
+        {justThePrice ? guessFieldText(t, 'price') : t('tastings.guess.answer', 'The answer')}
+        {justThePrice && amount && <span className="tasting-answer-price">{amount}</span>}
         {missing.length > 0 && (
           <span className="tasting-answer-missing">
             {t('tastings.guess.missing', { fields: missing.map((field) => guessFieldText(t, field)).join(', '), defaultValue: 'Missing: {{fields}}' })}
@@ -162,6 +171,9 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
   const full = rows.length >= LIMITS.wines;
   // "Which wine of the line-up" has no answer to set: the wine is the answer.
   const asked = tasting.guessFields.map((f) => f.field).filter((field) => field !== 'wine');
+  // What the host can set of a wine: what is guessed, until its reveal has
+  // judged the guesses, and a price that is only shown until the tasting is closed.
+  const toSet = (row) => [...(row.revealed ? [] : asked), ...(onlyShowsPrices(tasting) && tasting.can.edit ? ['price'] : [])];
 
   // Run one change to the flight; a second one asked for meanwhile is not sent.
   // `request()` → the call's promise, started only when it may go.
@@ -241,7 +253,8 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
               </button>
             )}
             </span>
-            {asked.length > 0 && !row.revealed && <WineAnswer tasting={tasting} row={row} asked={asked} act={act} vocabulary={vocabulary} />}
+            {/* The reveal ends the one form, which sends what was typed last, and begins another. */}
+            {toSet(row).length > 0 && <WineAnswer key={row.revealed ? 'revealed' : 'hidden'} tasting={tasting} row={row} asked={toSet(row)} act={act} vocabulary={vocabulary} />}
           </li>
         ))}
       </ol>
@@ -257,6 +270,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
         </div>
       )}
       {notice && <p className="help-text" role="status">{notice}</p>}
+      <PriceSetting tasting={tasting} act={act} />
     </div>
   );
 }
