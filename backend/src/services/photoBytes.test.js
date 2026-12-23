@@ -4,7 +4,9 @@
  * read through the traversal-safe resolver and downscaled; an inline data:
  * image is decoded and downscaled without touching the disk; an external URL
  * is "not ours" (null), never fetched; a failing read propagates so the tool
- * can answer `unavailable` instead of pretending.
+ * can answer `unavailable` instead of pretending. sharp is mocked, so the
+ * stand-in bytes only need the first bytes of a photo: renderImage reads the
+ * format from them before it calls sharp (imageFormatBeforeDecode.test.js).
  */
 jest.mock('./imageProcessor', () => ({ safeUploadPath: jest.fn((p) => `/app/uploads/${p}`) }));
 jest.mock('fs', () => ({ promises: { readFile: jest.fn() } }));
@@ -26,9 +28,12 @@ const sharp = require('sharp');
 const { safeUploadPath } = require('./imageProcessor');
 const { renderImage, imageSource, IMAGE_MAX_EDGE, IMAGE_QUALITY } = require('./photoBytes');
 
+const PNG_START = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const ORIGINAL = Buffer.concat([PNG_START, Buffer.from('original-bytes')]);
+
 beforeEach(() => {
   jest.clearAllMocks();
-  fs.promises.readFile.mockResolvedValue(Buffer.from('original-bytes'));
+  fs.promises.readFile.mockResolvedValue(ORIGINAL);
 });
 
 describe('imageSource', () => {
@@ -47,7 +52,7 @@ describe('renderImage', () => {
     const out = await renderImage('/api/uploads/originals/label.jpg');
     expect(safeUploadPath).toHaveBeenCalledWith('originals/label.jpg');
     expect(fs.promises.readFile).toHaveBeenCalledWith('/app/uploads/originals/label.jpg');
-    expect(sharp).toHaveBeenCalledWith(Buffer.from('original-bytes'));
+    expect(sharp).toHaveBeenCalledWith(ORIGINAL);
     expect(sharp.__api.rotate).toHaveBeenCalled();
     expect(sharp.__api.resize).toHaveBeenCalledWith({ width: IMAGE_MAX_EDGE, height: IMAGE_MAX_EDGE, fit: 'inside', withoutEnlargement: true });
     expect(sharp.__api.flatten).toHaveBeenCalledWith({ background: '#ffffff' });
@@ -65,7 +70,7 @@ describe('renderImage', () => {
   });
 
   test('an inline data: image is decoded and downscaled without touching the disk', async () => {
-    const png = Buffer.from('fake-png-bytes');
+    const png = Buffer.concat([PNG_START, Buffer.from('fake-png-bytes')]);
     const out = await renderImage(`data:image/png;base64,${png.toString('base64')}`);
     expect(fs.promises.readFile).not.toHaveBeenCalled();
     expect(sharp).toHaveBeenCalledWith(png);

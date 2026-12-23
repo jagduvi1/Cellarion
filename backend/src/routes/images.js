@@ -84,10 +84,11 @@ const imageUploadLimiter = liveWindowLimiter({
   }
 });
 
-// No header-level magic-byte or dimension pre-check here: the /upload route
-// hands the bytes to services/imageOps, whose sanitizeImageBuffer (imageSanitizer)
-// decodes-validates-and-strips in one fail-CLOSED step. The per-request
-// MAX_IMAGES_PER_BOTTLE cap lives here for the link-to-bottle route.
+// No format or dimension pre-check here: the /upload route hands the bytes
+// to services/imageOps, whose sanitizeImageBuffer (imageSanitizer) reads the
+// format from the first bytes, then decodes, validates and strips in one
+// fail-CLOSED step. The per-request MAX_IMAGES_PER_BOTTLE cap lives here for
+// the link-to-bottle route.
 
 const router = express.Router();
 

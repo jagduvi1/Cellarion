@@ -22,6 +22,7 @@ const sharp = require('sharp');
 const aiConfig = require('../config/aiConfig');
 const aiProvider = require('./aiProvider');
 const { MAX_PIXELS } = require('./imageSanitizer');
+const { imageFormatOf } = require('../utils/imageFormat');
 const { extractFirstJsonObject } = require('../utils/jsonExtract');
 const { textFromResponse, thinkingOff } = require('../utils/aiResponse');
 const { normalizeBottleSize } = require('../config/bottleSizes');
@@ -111,21 +112,26 @@ function fitScale(width, height) {
 }
 
 /**
- * One uploaded photo → one or more JPEG frames for the model. Fails closed on
- * anything that does not decode as an image within MAX_PIXELS (a decompression
- * bomb never reaches the slicer). EXIF — including GPS — is dropped by the
- * re-encode; .rotate() bakes the orientation in first.
+ * One uploaded photo → one or more JPEG frames for the model. The format is
+ * read from the first bytes, and anything but IMAGE_FORMATS is refused before
+ * sharp is given the bytes. Fails closed on anything that does not decode as
+ * an image within MAX_PIXELS (a decompression bomb never reaches the slicer).
+ * EXIF — including GPS — is dropped by the re-encode; .rotate() bakes the
+ * orientation in first.
  */
 async function prepareImage(buffer) {
+  const unreadable = () => httpError(400, 'The photo could not be read. Upload a JPEG, PNG, WebP or HEIC image.', 'unreadable_image');
+  const unsupported = () => httpError(400, 'Upload a JPEG, PNG, WebP or HEIC image, or a PDF.', 'unsupported_type');
+  const format = imageFormatOf(buffer);
+  if (!format) throw unreadable();
+  if (!IMAGE_FORMATS.has(format)) throw unsupported();
   let meta;
   try {
     meta = await sharp(buffer, { limitInputPixels: MAX_PIXELS }).metadata();
   } catch {
-    throw httpError(400, 'The photo could not be read. Upload a JPEG, PNG, WebP or HEIC image.', 'unreadable_image');
+    throw unreadable();
   }
-  if (!IMAGE_FORMATS.has(meta.format)) {
-    throw httpError(400, 'Upload a JPEG, PNG, WebP or HEIC image, or a PDF.', 'unsupported_type');
-  }
+  if (!IMAGE_FORMATS.has(meta.format)) throw unsupported();
 
   // `data` is the photo upright and metadata-free at full size — the frames
   // are cut from it, and it is what the beta archive keeps (receiptArchive).

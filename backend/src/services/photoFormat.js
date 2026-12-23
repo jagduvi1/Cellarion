@@ -19,6 +19,7 @@
  */
 const sharp = require('sharp');
 const { MAX_PIXELS } = require('./imageSanitizer');
+const { acceptedImageFormat } = require('../utils/imageFormat');
 
 const KEPT_MAX_EDGE = 2048;
 const KEPT_QUALITY = 82;
@@ -28,12 +29,19 @@ const REMBG_MAX_EDGE = 2048;
 const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp' };
 
+// Both functions take a JPEG, PNG or WebP (an accepted upload, or what rembg
+// answered) and read that from the first bytes before sharp is given them.
+function requirePhotoFormat(input) {
+  if (!acceptedImageFormat(input)) throw new Error('Not a JPEG, PNG or WebP image');
+}
+
 /**
  * Encode the image Cellarion keeps: auto-rotated, fit inside KEPT_MAX_EDGE
  * (never enlarged), WebP with lossless alpha. Colour-managed to sRGB and
  * stripped of metadata by sharp's defaults. Throws on an undecodable input.
  */
 async function encodeKeptPhoto(input) {
+  requirePhotoFormat(input);
   return sharp(input, { limitInputPixels: MAX_PIXELS })
     .rotate()
     .resize({ width: KEPT_MAX_EDGE, height: KEPT_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
@@ -50,6 +58,7 @@ async function encodeKeptPhoto(input) {
  * keeps these bytes. Throws on an undecodable input.
  */
 async function prepareRembgInput(input) {
+  requirePhotoFormat(input);
   const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata();
   const longEdge = Math.max(meta.width || 0, meta.height || 0);
   const upright = !meta.orientation || meta.orientation === 1;

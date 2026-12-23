@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const BottleImage = require('../models/BottleImage');
 const { findLabelInImage, LABEL_FINDER_VERSION } = require('./labelFinder');
 const { writeFileAtomic } = require('../utils/atomicWrite');
+const { acceptedFileFormat } = require('../utils/imageFormat');
 const thumbnails = require('./thumbnails');
 const { logger } = require('./audit');
 
@@ -88,7 +89,9 @@ function createLabelCrop({ uploadsRoot = '/app/uploads', sharp: sharpImpl = null
   /** Cut `box` out of a kept photo into a new crop file; returns its URL. */
   async function renderLabelFile(sourceUrl, box) {
     const src = sourcePathOf(sourceUrl);
-    if (!src) throw new Error('not a kept photo');
+    // A kept photo is a JPEG, PNG or WebP by its first bytes, whatever its
+    // name says: read before sharp is given the path.
+    if (!src || !(await acceptedFileFormat(src))) throw new Error('not a kept photo');
     const sharp = getSharp();
     const meta = await sharp(src, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
     // An EXIF rotation by 90° swaps the sides the box was measured on.
