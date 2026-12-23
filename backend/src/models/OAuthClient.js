@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
 
 /**
  * OAuthClient — an OAuth 2.1 client registered via Dynamic Client Registration
@@ -17,6 +18,12 @@ const crypto = require('crypto');
  * limited at the route, redirect URIs are validated to https/loopback, and a
  * client grants NOTHING on its own — every token still requires a logged-in
  * user to approve consent at /authorize. A spammed client row is inert.
+ *
+ * The row decides what the client's keys are for: `audience: 'api'` marks an
+ * add-on, whose keys are for the REST API, and `scopes` is the most it may ask
+ * for (clientTerms in services/mcpOAuth). Without the mark the keys are for
+ * the MCP endpoint. POST /register sets neither field, so nobody can register
+ * an add-on. A marked row holds no user reference either.
  */
 const oauthClientSchema = new mongoose.Schema({
   // Public identifier handed back to the client. Random, unguessable.
@@ -39,6 +46,9 @@ const oauthClientSchema = new mongoose.Schema({
   responseTypes: { type: [String], default: ['code'] },
   softwareId: { type: String, default: null },
   softwareVersion: { type: String, default: null },
+  // Both absent except on an add-on's row (see above).
+  audience: { type: String, enum: [API_AUDIENCE], immutable: true },
+  scopes: { type: [String], enum: ADDON_SCOPES, default: undefined },
   createdAt: { type: Date, default: Date.now },
   lastUsedAt: { type: Date, default: null },
   // Reap NEVER-USED clients only: set to now+30d at registration and UNSET the

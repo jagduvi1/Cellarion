@@ -1,0 +1,51 @@
+/**
+ * What the key of an add-on is for, and the rights it may carry.
+ *
+ * An add-on is another app a member connects on the consent screen. Its OAuth
+ * client row carries API_AUDIENCE (models/OAuthClient), and so does every key
+ * issued to it (models/ApiToken). Nothing here applies to a client or a key
+ * without that mark.
+ *
+ * The rights:
+ *   identity     — who the add-on acts for: user name, language, currency and
+ *                  rating scale. Every add-on has it. No email address, nothing
+ *                  from a cellar.
+ *   wishlist_add — put a wine on the member's wishlist. Not read, change or
+ *                  remove what is on it.
+ *   bottles_add  — add a bottle to a cellar the member picks, and see the names
+ *                  of their cellars to offer that choice. Not read, move, edit
+ *                  or drink a bottle.
+ *   wine_match   — ask about ONE wine: does the member own it, have they rated
+ *                  it, how well does it match their taste. Not list their wines.
+ *   cellar_read  — read the member's cellars, bottles, racks, notes and
+ *                  statistics. The wide right, and a consent screen has to say
+ *                  so. Not the scope `read`: that one also opens /api/mcp, the
+ *                  notifications, the event stream and the drink-window years,
+ *                  and an add-on gets none of them.
+ *
+ * Rules for all of them, and for any right added here:
+ *  - each reads or adds; none edits or deletes, because an add-on adds to
+ *    Cellarion and is not a second app for the same cellar;
+ *  - a call opened by one never runs a paid AI model (a label scan, a chat); an
+ *    embedding call is allowed;
+ *  - its answer never holds drink-window years;
+ *  - a key that carries them never reaches /api/mcp (audienceRefusal in
+ *    middleware/apiTokenAuth) and never carries read, consume or write (the
+ *    validator on `scopes` in models/ApiToken).
+ *
+ * None has a rule in middleware/apiTokenAuth until a call exists for it, so a
+ * key that holds them all can only end itself (DELETE /api/tokens/self).
+ *
+ * The names: no ':' and no '.', because the labels in Settings are i18next
+ * keys built from them and i18next splits a key on both. A name stored on a
+ * key cannot be renamed without migrating the keys: revoking saves the row,
+ * which validates its scopes again.
+ *
+ * The list is kept apart from MCP_PERSONAL_SCOPES (config/constants) on
+ * purpose: that one is advertised to and granted to AI clients.
+ */
+const API_AUDIENCE = 'api';
+const ADDON_BASE_SCOPE = 'identity';
+const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read']);
+
+module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES };

@@ -12,12 +12,35 @@ resource indicators (RFC 8707). MCP Authorization spec (2025-06-18).
 ## How it fits the existing token model
 
 An OAuth access token **is a scoped, expiring `cel_` `ApiToken`** (`origin:
-'oauth'`). So it flows through the exact same auth path as a user-minted PAT —
-the `SCOPE_ALLOWLIST` confines it to `/api/mcp`, the per-tool registry filter
-decides which tools it sees, instant revoke works, and it appears in the user's
-connected-tokens list. The only additions are `expiresAt` (1h access token) +
-`refreshTokenHash` (rotated every refresh) + `oauthClientId` + `resource`.
-Nothing about the REST surface changes.
+'oauth'`). So it flows through the same auth path as a user-minted PAT: the
+per-tool registry filter decides which tools it sees, instant revoke works, and
+it appears in the user's connected-tokens list. The additions are `expiresAt`
+(1h access token) + `refreshTokenHash` (rotated every refresh) +
+`oauthClientId` + `resource`, and `audience` on an add-on's key.
+
+What confines an AI connection to `/api/mcp` is the audience rule in
+`middleware/apiTokenAuth.js` (`audienceRefusal`), not the `SCOPE_ALLOWLIST`:
+its scopes `read`, `consume` and `write` also have rules for REST routes, and
+the audience rule refuses those before the scopes are looked at. Nothing about
+the REST surface changes.
+
+## Two audiences
+
+A key is issued for one of two surfaces, and the client's own `OAuthClient` row
+decides which. The request and the browser never do.
+
+| `audience` on the client row and its keys | The key reaches | Rights |
+|---|---|---|
+| absent (an AI connection) | the MCP endpoint only | `read`, `consume`, `write` |
+| `api` (an add-on) | the REST API only, never `/api/mcp` | the list in `config/addOnRights.js`, inside the `scopes` on the client's row |
+
+Dynamic Client Registration can never set `audience` or `scopes`: `/register`
+stores a fixed list of fields. No other code writes the mark on a client either,
+so no add-on can ask for a key yet, and none of the add-on rights opens a route:
+such a key could only end itself (`DELETE /api/tokens/self`).
+
+`resource` on a key is a record of what the consent named. It is not compared
+when the key is used, because the address follows `FRONTEND_URL`.
 
 ## Endpoints
 
@@ -113,12 +136,15 @@ rule block it.
 5. **Consent is a logged-in user's decision** — `/approve` is JWT-only,
    re-validates the whole request server-side, and demo accounts are blocked.
 6. **Everything is revocable + bounded** — instant revoke (per token, or the
-   user deletes it in Settings), a per-account cap of 20 live AI connections,
-   and the tokens are covered by GDPR export + account-deletion erasure.
+   user deletes it in Settings), a per-account cap of 20 live connections of
+   each kind (AI connections and add-ons are counted apart), and the tokens are
+   covered by GDPR export + account-deletion erasure.
 
 ## Rollback
 
 Remove the two nginx `location` blocks and reload nginx — discovery stops
 resolving, so no new connections can be established. Existing connections keep
 working until their tokens are revoked (or revoke them in bulk by deleting the
-`OAuthClient` rows / the `origin:'oauth'` `ApiToken`s).
+`OAuthClient` rows / the `origin:'oauth'` `ApiToken`s). When only the AI
+connections are to end, leave out the rows with `audience: 'api'` in both
+collections: those are add-ons.

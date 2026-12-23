@@ -21,7 +21,9 @@ granted a stateful session (`Mcp-Session-Id`) with a GET/SSE stream for
 
 ## Scopes
 
-Minted per token in Settings (OAuth consent grants map to the same scopes):
+Minted per token in Settings (an assistant's OAuth consent grants the same
+scopes; the rights of an add-on are a list of their own and never reach this
+endpoint, see [mcp-oauth.md](mcp-oauth.md#two-audiences)):
 
 - `read` — everything read-only: search/list/get, stats, exports discovery,
   sommelier intelligence.

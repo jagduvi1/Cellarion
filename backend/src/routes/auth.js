@@ -708,9 +708,9 @@ router.post('/change-password', requireAuth, requireNonDemo, authLimiter, async 
       rememberMe: current ? current.persistent !== false : true,
       client: clientHint(req),
     });
-    // Revoke connected AI assistants (OAuth consent grants) — a third-party
-    // grant must not outlive the "secure my account" action. Personal API
-    // tokens (HA, climate) keep PAT semantics.
+    // Revoke connected AI assistants and add-ons (OAuth consent grants) — a
+    // third-party grant must not outlive the "secure my account" action.
+    // Personal API tokens (HA, climate) keep PAT semantics.
     const revokedConnections = await revokeOAuthConnectionsForUser(user._id);
 
     logAudit(req, 'auth.change_password',
@@ -915,10 +915,10 @@ router.post('/reset-password', authLimiter, async (req, res) => {
     resetLoginAttempts(user);
 
     await user.save();
-    // Revoke connected AI assistants (OAuth consent grants): a password reset
-    // is the user's explicit account-recovery signal, so a phished third-party
-    // grant must not survive it. Personal API tokens (HA, climate) carry a
-    // null oauthClientId and keep PAT semantics.
+    // Revoke connected AI assistants and add-ons (OAuth consent grants): a
+    // password reset is the user's explicit account-recovery signal, so a
+    // phished third-party grant must not survive it. Personal API tokens (HA,
+    // climate) carry a null oauthClientId and keep PAT semantics.
     const revokedConnections = await revokeOAuthConnectionsForUser(user._id);
 
     logAudit(req, 'auth.password_reset',

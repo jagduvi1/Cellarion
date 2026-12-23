@@ -17,6 +17,7 @@ const liveWindowLimiter = require('../middleware/liveWindowLimiter');
 const asyncHandler = require('../utils/asyncHandler');
 const aiChat = require('../services/aiChat');
 const { tryDebitGlobalAi } = require('../services/aiBudget');
+const { connectionFilter } = require('../services/mcpOAuth');
 const aiConfig = require('../config/aiConfig');
 const ChatUsage = require('../models/ChatUsage');
 const User = require('../models/User');
@@ -199,10 +200,11 @@ router.get('/usage', requireAuth, async (req, res) => {
   try {
     const [{ limit, used, period }, connection] = await Promise.all([
       getChatUsage(req.user.id),
-      // A Claude connection is an OAuth token that is not revoked, the same
-      // test the token endpoint uses to count active connections. The page
-      // reads it to stop suggesting a connection the member already has.
-      ApiToken.exists({ user: req.user.id, origin: 'oauth', revokedAt: null }),
+      // A live AI connection, by the same filter the token endpoint counts
+      // them with. The page reads it to stop suggesting a connection the
+      // member already has. An add-on is not one, so its key must not hide
+      // the suggestion.
+      ApiToken.exists({ user: req.user.id, ...connectionFilter(), revokedAt: null }),
     ]);
     res.json({ used, limit, plan: req.user.plan || 'free', period, aiConnected: Boolean(connection) });
   } catch (err) {
