@@ -175,10 +175,13 @@ describe('what was entered in a tasting and never got through', () => {
   it('a tab that is still open when another one signs out is signed out with it, so it keeps nothing new for that account', async () => {
     const fetched = await signedIn();
     sessionStorage.setItem('chat', 'about my cellar');
+    const session = ctx.getSessionGeneration();
     fetched.mockClear();
     await act(async () => { announceSignOut(); });
     expect(await screen.findByText('no user')).toBeInTheDocument();
     expect(ctx.token).toBeNull();
+    // Another session: what still runs for that one, as the sending of changes made offline, stops.
+    expect(ctx.getSessionGeneration()).not.toBe(session);
     expect(sessionStorage.getItem('chat')).toBeNull();
     // The other tab has told the server: said again, it would end the session of whoever signed in since.
     expect(fetched).not.toHaveBeenCalled();

@@ -29,7 +29,9 @@ import './Tastings.css';
  *
  * A seat that is gone (left, removed by the host, moved to an account) is
  * forgotten whole: the key and the note of the link that led here, so the
- * same link offers to join again.
+ * same link offers to join again. Unless that was done, and this browser has
+ * joined anew since: a page that lay open on the seat before says nothing about
+ * the one there is now.
  */
 export default function TastingGuest() {
   const { t } = useTranslation();
@@ -44,13 +46,16 @@ export default function TastingGuest() {
   // The tasting whose seat is dealt with: the poll and the answer to the move may both say that it is gone.
   const gone = useRef(null);
 
-  // The key reaches nothing any more.
+  // The key reaches nothing any more. → false where this browser has another one for this tasting by now
   const seatGone = () => {
-    if (gone.current === id) return;
+    const now = readGuestKey(id);
+    if (now && now !== guestKey) return false;
+    if (gone.current === id) return true;
     gone.current = id;
     const to = handOverUnsent(id);
     forgetGuestSeat(id);
     if (to && to === account) navigate(`/tastings/${id}`, { replace: true });
+    return true;
   };
 
   const claim = async (flushEntries) => {
@@ -63,9 +68,11 @@ export default function TastingGuest() {
       writeMove(id, account);
       const res = await claimGuestSeat(apiFetch, id, guestKey);
       if (res.ok) { seatGone(); return; }
-      // A no: the seat is still here, unless an earlier try moved it and its answer was lost. A server in trouble has not said.
-      if (res.status < 500) writeMove(id, askedBefore);
-      setClaimError(messageForResponse(res, await res.json().catch(() => null), null, t));
+      const body = await res.json().catch(() => null);
+      // A no: the seat is still here, unless an earlier try moved it and its answer was lost. That it has not is certain
+      // where the account has a seat of its own, which is said only to a key that still works. A server in trouble has not said.
+      if (res.status < 500) writeMove(id, body && body.code === 'tasting_already_in' ? null : askedBefore);
+      setClaimError(messageForResponse(res, body, null, t));
     } catch (err) {
       setClaimError(friendlyError(err, t));
     }

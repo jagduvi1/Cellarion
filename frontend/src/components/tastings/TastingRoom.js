@@ -39,12 +39,13 @@ import '../../pages/tastings/Tastings.css';
  * they have no seat in it any more (removed by the host, the tasting
  * deleted, a guest's seat moved to an account). What this person entered and
  * did not send then goes from this device with the seat, but `onSeatGone`
- * comes first: a page that knows where the seat went hands it on there. It
- * goes as well when they sign out, in this tab or in another one; a guest has
- * no account to sign out of. `children` is shown above the stage, for what
- * only the page around it knows (a guest's "move these scores to your
- * account"): a node, or a function of { flushEntries }, which sends what is
- * still kept on the phone and resolves when it has an answer.
+ * comes first: a page that knows where the seat went hands it on there. Where it
+ * answers false this device has another seat in the tasting by now, and only
+ * what this page holds itself goes. It goes as well when they sign out, in this
+ * tab or in another one; a guest has no account to sign out of. `children` is
+ * shown above the stage, for what only the page around it knows (a guest's "move
+ * these scores to your account"): a node, or a function of { flushEntries },
+ * which sends what is still kept on the phone and resolves when it has an answer.
  */
 export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, children }) {
   const { t } = useTranslation();
@@ -132,18 +133,17 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const { by, guest } = session;
   // Nothing this person entered here stays on this device, in memory or in
   // storage, where an earlier visit may have left more than this page has seen.
-  const letGo = useCallback(() => {
+  const letGo = useCallback(({ onlyHere = false } = {}) => {
     discardEntries();
     discardPaper();
     discardForms();
-    forgetUnsent(by, id);
+    if (!onlyHere) forgetUnsent(by, id);
   }, [by, id, discardEntries, discardPaper, discardForms]);
   useEffect(() => {
     if (!seatGone) return;
-    if (seatGoneRef.current) seatGoneRef.current();
-    letGo();
+    letGo({ onlyHere: Boolean(seatGoneRef.current) && seatGoneRef.current() === false });
   }, [seatGone, letGo]);
-  useEffect(() => (guest ? undefined : onSignOut(letGo)), [guest, letGo]);
+  useEffect(() => (guest ? undefined : onSignOut(() => letGo())), [guest, letGo]);
 
   const back = <Link to={backTo} className="back-link"><Icon icon={ChevronLeft} /> {backLabel}</Link>;
   if (gone) {

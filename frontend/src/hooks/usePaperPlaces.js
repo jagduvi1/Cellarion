@@ -71,7 +71,8 @@ export default function usePaperPlaces(cells, kept, by) {
   };
 
   const type = (cell, flight, text) => {
-    const before = typed.current[flight]
+    // As the phone has it: a second tab may have added places to this very flight.
+    const before = readUnsent(by, id, KEPT_AS)[flight] || typed.current[flight]
       || { from: [storedOrder(glasses, flight).join(), kept.rankingOf(flight).order.join()], places: {} };
     // Digits alone: a place is a number, and there are at most two in one.
     keep({ ...typed.current, [flight]: { ...before, places: { ...before.places, [cell]: text.replace(/\D/g, '').slice(0, 2) } } });

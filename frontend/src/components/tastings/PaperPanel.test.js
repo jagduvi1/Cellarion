@@ -21,6 +21,7 @@ const { default: PeoplePanel } = await import('./PeoplePanel');
 const { default: TastingRoom } = await import('./TastingRoom');
 const { default: usePaperEntries } = await import('../../hooks/usePaperEntries');
 const { memberSession } = await import('../../utils/tastingSession');
+const { readUnsent } = await import('../../utils/tastingStore');
 
 const OLGA = { id: 't-olga', name: 'Olga', role: 'taster', state: 'joined', guest: true, me: false, paper: true };
 const PER = { ...OLGA, id: 't-per', name: 'Per' };
@@ -312,10 +313,10 @@ describe('typed in where the signal comes and goes', () => {
   const onPhone = () => localStorage.keys().map((key) => localStorage.getItem(key)).join();
 
   let page;
-  const openPage = async () => {
+  const openPage = async (by = 'u1') => {
     page = render(
       <MemoryRouter>
-        <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+        <TastingRoom session={memberSession(auth.apiFetch, by)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
       </MemoryRouter>,
     );
     await tick(0);
@@ -380,6 +381,25 @@ describe('typed in where the signal comes and goes', () => {
     expect(sent).toEqual([['C', 't-per', { score: 90 }]]);
     expect(paperOf('C', 't-per').score).toBe(90);
     expect(onPhone()).toBe('');
+  });
+
+  test('they are the host\'s: another account that opens the tasting on this device neither sees nor sends them', async () => {
+    await openPage();
+    await openTab('Host');
+    online = false;
+    type(field('Per, wine C'), '90');
+    await leave(field('Per, wine C'));
+    page.unmount();
+    await tick(0);
+    expect(readUnsent('u1', 'tasting1', 'paper')).toEqual({ 't-per/C': { score: 90, at: expect.any(Number) } });
+    online = true;
+    // Theirs to host now, so that they see the same fields.
+    await openPage('u2');
+    await openTab('Host');
+    await tick(1000);
+    expect(field('Per, wine C').value).toBe('');
+    expect(sent).toEqual([]);
+    expect(readUnsent('u1', 'tasting1', 'paper')).toMatchObject({ 't-per/C': { score: 90 } });
   });
 
   test('a score still being typed when the host opens another tab is sent, and one that fits no scale is still there, marked, on the way back', async () => {

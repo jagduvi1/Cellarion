@@ -52,6 +52,10 @@ test('a name somebody typed without a space breaks at the edge, in a dialog and 
   for (const selector of ['.tasting-breaks', '.tasting-confirm-line']) expect(rule(selector)['overflow-wrap']).toBe('anywhere');
 });
 
+test('the room a list in a question keeps has the space above its first line in it', () => {
+  expect(rule('.tasting-confirm-list')).toEqual({ display: 'flow-root' });
+});
+
 test('a score moved to backwards is not left behind the names, which stay in view over the scrolling grid', () => {
   const name = rule('.tasting-paper tbody th');
   const cell = rule('.tasting-paper td');

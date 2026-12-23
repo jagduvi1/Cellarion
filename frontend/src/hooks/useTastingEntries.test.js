@@ -433,6 +433,57 @@ describe('two pages open on the same seat', () => {
     expect(saveEntry).toHaveBeenCalledTimes(1);
     expect(stored()).toEqual({});
   });
+
+  const sent = () => saveEntry.mock.calls.map(([, letter, fields]) => [letter, fields]);
+  const online = () => {
+    saveEntry.mockClear();
+    saveEntry.mockImplementation(async (id, letter, fields) => answer({ entry: { letter, note: '', ...fields, scale: '100' }, version: 6 }));
+  };
+
+  test('a score in one and a note in the other for the same glass are one entry, and both arrive', async () => {
+    saveEntry.mockImplementation(offline);
+    const one = setup();
+    const two = setup();
+    act(() => { one.result.current.edit('C', { score: 90 }); });
+    act(() => { two.result.current.edit('C', { note: 'tar' }); });
+    expect(stored().C).toMatchObject({ score: 90, note: 'tar' });
+    // What is written there now stands beside the score here too.
+    expect(two.result.current.entryOf('C')).toMatchObject({ score: 90, note: 'tar' });
+    act(() => { one.result.current.edit('C', { score: 91 }); });
+    expect(stored().C).toMatchObject({ score: 91, note: 'tar' });
+    await tick(1000);
+    online();
+    await act(async () => { await one.result.current.flush(); await two.result.current.flush(); });
+    expect(sent()).toEqual([['C', { score: 91, note: 'tar' }]]);
+    expect(stored()).toEqual({});
+  });
+
+  test('a note does not take along a score that the other page has put right and sent since', async () => {
+    saveEntry.mockImplementation(offline);
+    const one = setup();
+    act(() => { one.result.current.edit('C', { score: 85 }); });
+    await tick(1000);
+    const two = setup();
+    await tick(1000);
+    online();
+    act(() => { one.result.current.edit('C', { score: 90 }); });
+    await act(async () => { await one.result.current.flush(); });
+    act(() => { two.result.current.edit('C', { note: 'tar' }); });
+    await act(async () => { await two.result.current.flush(); });
+    expect(sent()).toEqual([['C', { score: 90 }], ['C', { note: 'tar' }]]);
+  });
+
+  test('where each taster chooses a scale, a score is on the one its own page showed', async () => {
+    saveEntry.mockImplementation(offline);
+    const own = tastingView({ ownScale: true });
+    const one = setup(own);
+    const two = setup(own);
+    act(() => { one.result.current.edit('C', { scale: '20', score: null }); });
+    act(() => { one.result.current.edit('C', { score: 17 }); });
+    expect(two.result.current.entryOf('C').scale).toBe('100');
+    act(() => { two.result.current.edit('C', { score: 90 }); });
+    expect(stored().C).toMatchObject({ score: 90, scale: '100' });
+  });
 });
 
 test('another account on the same phone neither reads nor replaces what the first one left', async () => {

@@ -328,9 +328,10 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   }, []);
 
-  // Signed out in another tab: the session was this tab's too, and the device
-  // is cleared already. A tab that went on would keep new entries on it, for
-  // an account that has signed out.
+  // Signed out in another tab: the session was this tab's too. What was entered
+  // in a tasting is off the device already, and the tab that signs out clears
+  // the rest of it. A tab that went on would keep new entries on it, for an
+  // account that has signed out.
   useEffect(() => onSignOut(() => {
     if (announcing.current) return; // this tab's own: logout ends it, in its order
     sessionGenRef.current += 1;

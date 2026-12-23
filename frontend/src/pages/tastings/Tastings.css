@@ -1065,6 +1065,11 @@
   margin: 0.75rem 0 0;
 }
 
+/* The margins of its lines are part of the height it keeps (components/tastings/HostPanel). */
+.tasting-confirm-list {
+  display: flow-root;
+}
+
 .tasting-confirm-line {
   display: block;
   margin-top: 0.4rem;

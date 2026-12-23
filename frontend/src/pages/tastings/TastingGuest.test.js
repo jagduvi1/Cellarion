@@ -251,6 +251,48 @@ describe('a move whose answer the page never got', () => {
     expect(stored).toEqual([{ score: 85 }]);
   });
 
+  test('asked for again and refused because the account has a seat of its own, it has not moved: the account\'s page opens as ever', async () => {
+    let tries = 0;
+    const claims = memberApi(() => { tries += 1; return tries > 1 ? answer({ error: 'You are already in this tasting.', code: 'tasting_already_in' }, 409) : lost(); });
+    auth.apiFetch = vi.fn(async (path, options) => (/claim$|vocabulary$/.test(path) ? claims(path, options) : answer({ tasting: tastingView() })));
+    const page = openAt('/tastings/guest/tasting1');
+    await tick(0);
+    await move();
+    expect(readMove('tasting1')).toBe('u1');
+    await move();
+    expect(screen.getByRole('alert').textContent).toContain('already in this tasting');
+    expect([readMove('tasting1'), readGuestKey('tasting1')]).toEqual([null, KEY]);
+    page.unmount();
+    openAt('/tastings/tasting1');
+    await tick(1000);
+    expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1');
+    expect(screen.queryByText('Move your entries to your account?')).toBeNull();
+  });
+
+  test('a page left open on a seat that ended takes nothing of the seat this browser has got since', async () => {
+    auth = { user: null, apiFetch: vi.fn() };
+    openAt('/tastings/guest/tasting1');
+    await tick(0);
+    score();
+    await tick(1000);
+    expect(readUnsent(GUEST, 'tasting1', 't-me').C).toMatchObject({ score: 85 });
+    // Taken out by mistake; in a new tab they scanned the code again, scored, and asked to move that seat to an account.
+    const NEW_KEY = `ctg_${'b'.repeat(64)}`;
+    const waits = { C: { score: 77, at: 1 } };
+    writeGuestKey('tasting1', NEW_KEY);
+    writeJoinedTasting(CODE, 'tasting1');
+    keepUnsent(GUEST, 'tasting1', 't-new', 'C', waits.C);
+    writeMove('tasting1', 'u1');
+    moved = true; // the old key reaches nothing
+    await tick(5000);
+    expect(screen.getByText(/not here any more/)).toBeTruthy();
+    expect([readGuestKey('tasting1'), readJoinedTasting(CODE), readMove('tasting1')]).toEqual([NEW_KEY, 'tasting1', 'u1']);
+    expect(readUnsent(GUEST, 'tasting1', 't-new')).toEqual(waits);
+    expect(readUnsent('u1', 'tasting1', 't-new')).toEqual({});
+    // What this page held itself is gone with its seat.
+    expect(readUnsent(GUEST, 'tasting1', 't-me')).toEqual({});
+  });
+
   test('a second tab on the seat hands over what was entered there, also when nobody was signed in when it was opened', async () => {
     auth = { user: null, apiFetch: vi.fn() };
     openAt('/tastings/guest/tasting1');

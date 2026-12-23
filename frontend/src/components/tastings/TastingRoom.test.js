@@ -390,6 +390,30 @@ describe('the host', () => {
       expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/tasting1/reveal', expect.objectContaining({ method: 'POST' }));
     });
 
+    test('a reveal that got through with its answer lost, asked for again, does not turn into one of the next wine', async () => {
+      view = hostView({ revealStep: 'wine' });
+      auth.apiFetch = vi.fn(async (path, options) => {
+        const { letters } = JSON.parse(options.body);
+        view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (letters.includes(g.letter) ? { ...tastingView().glasses[0], letter: g.letter } : g)) };
+        throw new TypeError('Failed to fetch');
+      });
+      renderRoom();
+      await tick(0);
+      await press('Host', 'tab');
+      await tick(0);
+      await press('Reveal wine B');
+      await tick(0);
+      await press('Reveal');
+      await tick(0);
+      // The page has not heard, and offers it again.
+      await press('Reveal wine B');
+      expect(screen.getByRole('dialog', { name: 'Reveal wine B' })).toBeTruthy();
+      await tick(0);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Reveal wine C' })).toBeTruthy();
+      expect(auth.apiFetch).toHaveBeenCalledTimes(1);
+    });
+
     test('a closed tasting is not asked about any more', async () => {
       view = hostView({ status: 'closed', can: { ...hostView().can, reveal: false, close: false } });
       renderRoom();

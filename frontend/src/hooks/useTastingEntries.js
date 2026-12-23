@@ -157,10 +157,11 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
 
   // The phone's draft of it is the one that counts. Where it is not the one
   // held here, another page on this seat has sent it since, or changed it: an
-  // older score sent now would undo that.
+  // older score sent now would undo that, and a change made here has to go on
+  // top of it, or what was entered there would be gone.
   const catchUp = useCallback((key) => {
     const kept = readUnsent(by, tastingId, tasterId)[key];
-    if (!drafts.current[key] || kept?.at === drafts.current[key].at) return;
+    if (kept?.at === drafts.current[key]?.at) return;
     if (kept) drafts.current[key] = kept;
     else delete drafts.current[key];
   }, [by, tastingId, tasterId]);
@@ -435,12 +436,15 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
   }, [put, draw]);
 
   const edit = useCallback((letter, patch) => {
+    if (over.current) return;
+    const { scale } = entryOf(letter);
+    catchUp(letter);
     const next = { ...drafts.current[letter], ...patch };
     if (patch.scale !== undefined) picked.current = patch.scale;
-    // A score is a number on a scale: where each taster chooses theirs, the scale on screen travels with it.
-    else if (ownScale && patch.score !== undefined && patch.score !== null && next.scale === undefined) next.scale = entryOf(letter).scale;
+    // A score is a number on a scale: where each taster chooses theirs, the scale on this screen travels with it.
+    else if (ownScale && patch.score !== undefined && patch.score !== null) next.scale = scale;
     hold(letter, next);
-  }, [entryOf, ownScale, hold]);
+  }, [entryOf, ownScale, catchUp, hold]);
 
   const rank = useCallback((flight, order) => { hold(rankingKey(flight), { order }); }, [hold]);
 

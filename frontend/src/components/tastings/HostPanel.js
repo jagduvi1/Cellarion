@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
@@ -67,6 +67,18 @@ export function KeyCard({ tasting }) {
 KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
 
 /**
+ * A list in a question that gets shorter while the question stands there. It
+ * keeps the room it opened with, so the buttons below stay where they are: a
+ * tap where "Reveal" was a moment ago would land beside the box, which is a no.
+ */
+function SteadyList({ children }) {
+  const list = useRef(null);
+  useLayoutEffect(() => { list.current.style.minHeight = `${list.current.offsetHeight}px`; }, []);
+  return <span ref={list} className="tasting-confirm-list">{children}</span>;
+}
+SteadyList.propTypes = { children: PropTypes.node };
+
+/**
  * The host's side of a running tasting: who has scored what (never what they
  * scored), the reveal, the key, a late bottle, the people, with a phone and
  * without, closing, and deleting it. `paper` is what is typed in for the
@@ -77,16 +89,19 @@ KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
  * sheet is typed in only so far here that it is not saved. That count is as old
  * as the last poll, so a question about a reveal or the closing, which cannot be
  * undone, asks for a new one as it opens (`lookAgain`). It is there at once and
- * waits for nothing: its list follows when the answer is in.
+ * waits for nothing: its list follows when the answer is in. What it asks about
+ * does not: a wine that turns out to be revealed already (the answer to the
+ * first try was lost, or it was revealed on another screen) closes its question,
+ * which never becomes one about the next wine.
  */
 export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
-  // Which reveal the host is being asked to confirm, by its key: what it
-  // would reveal and who has not scored are read from the tasting as it is now.
+  // The reveal the host is being asked to confirm, as it was offered when they
+  // pressed its button: { what, label }.
   const [asking, setAsking] = useState(null);
   const [closing, setClosing] = useState(false);
-  const askReveal = (key) => { setAsking(key); lookAgain(); };
+  const askReveal = (option) => { setAsking(option); lookAgain(); };
   const askClosing = () => { setClosing(true); lookAgain(); };
   const glasses = tasting.glasses || [];
   // Wines that are ranked are revealed a flight at a time, never one of a flight alone.
@@ -104,15 +119,20 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
   const nextFlight = hidden.length ? Math.min(...hidden.map((g) => g.flight)) : null;
   const inNextFlight = hidden.filter((g) => g.flight === nextFlight);
   const options = [];
-  if (next && !ranking) options.push({ key: 'wine', what: { letters: [next.letter] }, glasses: [next], label: t('tastings.reveal.wine', { letter: next.letter, defaultValue: 'Reveal wine {{letter}}' }) });
+  if (next && !ranking) options.push({ key: 'wine', what: { letters: [next.letter] }, label: t('tastings.reveal.wine', { letter: next.letter, defaultValue: 'Reveal wine {{letter}}' }) });
   if (tasting.counts.flights > 1 && inNextFlight.length && inNextFlight.length < hidden.length) {
-    options.push({ key: 'flight', what: { flight: nextFlight }, glasses: inNextFlight, label: t('tastings.reveal.flight', { n: nextFlight, defaultValue: 'Reveal flight {{n}}' }) });
+    options.push({ key: 'flight', what: { flight: nextFlight }, label: t('tastings.reveal.flight', { n: nextFlight, defaultValue: 'Reveal flight {{n}}' }) });
   }
-  if (hidden.length > (ranking ? 0 : 1)) options.push({ key: 'end', what: { all: true }, glasses: hidden, label: t('tastings.reveal.all', 'Reveal all wines') });
+  if (hidden.length > (ranking ? 0 : 1)) options.push({ key: 'end', what: { all: true }, label: t('tastings.reveal.all', 'Reveal all wines') });
   // The step the host chose when setting up leads; the others stay within reach.
   const main = options.find((o) => o.key === tasting.revealStep) || options[options.length - 1];
   const others = options.filter((o) => o !== main);
-  const reveal = (tasting.can.reveal && options.find((o) => o.key === asking)) || null;
+  // Of what the question is about, the glasses that are hidden as the tasting is now.
+  const { letters, flight } = asking ? asking.what : {};
+  const asked = asking && tasting.can.reveal ? hidden.filter((g) => (!letters || letters.includes(g.letter)) && (!flight || g.flight === flight)) : [];
+  // With none left it is over for good: a bottle that joins that flight late does not bring the question back.
+  const settled = Boolean(asking) && !asked.length;
+  useEffect(() => { if (settled) setAsking(null); }, [settled]);
 
   // What locks a score waits for the ones typed in off a sheet and not sent yet.
   const locking = async (request) => {
@@ -121,16 +141,20 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
   };
 
   // Glass by glass, who is not done with it.
-  const stillToCome = (list) => list
-    .map((g) => ({ letter: g.letter, names: waitingFor(g).join(', ') }))
-    .filter((row) => row.names)
-    .map(({ letter, names }) => (
-      <span key={letter} className="tasting-confirm-line">
-        {ranking
-          ? `${letter}: ${t('tastings.reveal.waiting', { names, defaultValue: 'Waiting for {{names}}' })}`
-          : t('tastings.reveal.notScored', { letter, names, defaultValue: '{{letter}}: not scored yet by {{names}}' })}
-      </span>
-    ));
+  const stillToCome = (list) => (
+    <SteadyList>
+      {list
+        .map((g) => ({ letter: g.letter, names: waitingFor(g).join(', ') }))
+        .filter((row) => row.names)
+        .map(({ letter, names }) => (
+          <span key={letter} className="tasting-confirm-line">
+            {ranking
+              ? `${letter}: ${t('tastings.reveal.waiting', { names, defaultValue: 'Waiting for {{names}}' })}`
+              : t('tastings.reveal.notScored', { letter, names, defaultValue: '{{letter}}: not scored yet by {{names}}' })}
+          </span>
+        ))}
+    </SteadyList>
+  );
 
   return (
     <section className="tasting-host">
@@ -155,10 +179,10 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
               })}
             </ul>
           )}
-          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => askReveal(main.key)}>{main.label}</button>}
+          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => askReveal(main)}>{main.label}</button>}
           {others.length > 0 && (
             <div className="tasting-reveal-others">
-              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => askReveal(o.key)}>{o.label}</button>)}
+              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => askReveal(o)}>{o.label}</button>)}
             </div>
           )}
           <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and what everyone thought of it, and locks that.')}</p>
@@ -194,18 +218,18 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 
       <div className="tasting-leave"><DeleteTasting tasting={tasting} act={act} onDeleted={onDeleted} /></div>
 
-      {reveal && (
+      {asked.length > 0 && (
         <ConfirmModal
-          title={reveal.label}
+          title={asking.label}
           message={(
             <>
               {t('tastings.reveal.confirm', 'What everyone entered for them is locked from then on. This cannot be undone.')}
-              {stillToCome(reveal.glasses)}
+              {stillToCome(asked)}
             </>
           )}
           confirmLabel={t('tastings.reveal.yes', 'Reveal')}
           confirmClass="btn btn-primary btn-small"
-          onConfirm={async () => { await locking(() => revealTasting(apiFetch, tasting.id, reveal.what)); setAsking(null); }}
+          onConfirm={async () => { await locking(() => revealTasting(apiFetch, tasting.id, asking.what)); setAsking(null); }}
           onCancel={() => setAsking(null)}
         />
       )}

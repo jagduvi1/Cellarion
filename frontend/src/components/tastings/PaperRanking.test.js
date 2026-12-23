@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { plannedHostView, tastingView, answer, memoryStorage } from './__fixtures__/tasting';
 
@@ -16,7 +16,10 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../WinePicker', () => ({ default: () => <input aria-label="wine search" /> }));
 
 const { default: TastingRoom } = await import('./TastingRoom');
+const { default: usePaperEntries } = await import('../../hooks/usePaperEntries');
 const { memberSession } = await import('../../utils/tastingSession');
+const { announceSignOut } = await import('../../utils/signedOut');
+const { countUnsent, forgetAccountsUnsent, readUnsent } = await import('../../utils/tastingStore');
 
 const OLGA = { id: 't-olga', name: 'Olga', role: 'taster', state: 'joined', guest: true, me: false, paper: true };
 const PER = { ...OLGA, id: 't-per', name: 'Per' };
@@ -52,10 +55,10 @@ const store = (taster, flight, order) => {
 };
 const tick = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 const openTab = async (name) => { fireEvent.click(screen.getByRole('tab', { name })); await tick(0); };
-const openPage = async () => {
+const openPage = async (by = 'u1') => {
   page = render(
     <MemoryRouter>
-      <TastingRoom session={memberSession(auth.apiFetch, 'u1')} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
+      <TastingRoom session={memberSession(auth.apiFetch, by)} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={vi.fn()} />
     </MemoryRouter>,
   );
   await tick(0);
@@ -208,6 +211,32 @@ describe('kept on the phone first', () => {
     expect(placesOf('Per')).toEqual(['1', '', '']);
   });
 
+  test('half a flight is the host\'s: another account that opens the tasting on this device does not see it', async () => {
+    await openPage();
+    await type('Olga, wine B', '1');
+    page.unmount();
+    expect(readUnsent('u1', 'tasting1', 'paper-places')).toMatchObject({ 't-olga/1': { places: { 't-olga/B': '1' } } });
+    await openPage('u2');
+    expect(placesOf('Olga')).toEqual(['', '', '']);
+    page.unmount();
+    await openPage();
+    expect(placesOf('Olga')).toEqual(['', '1', '']);
+  });
+
+  test('once the host has signed out in another tab nothing of it is put back, nor sent, when the page is hidden', async () => {
+    const locked = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    await openPage();
+    await type('Per, wine A', '1');
+    // Olga's flight is whole, in a field nobody has left.
+    await type('Olga, wine A', '2');
+    await type('Olga, wine B', '1');
+    fireEvent.change(field('Olga, wine C'), { target: { value: '3' } });
+    await act(async () => { forgetAccountsUnsent(); announceSignOut(); await vi.advanceTimersByTimeAsync(0); });
+    locked.mockReturnValue(true);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(1000); });
+    expect([countUnsent(), sent]).toEqual([0, []]);
+  });
+
   test('a whole flight that finds no connection waits, marked as that, and is sent when it is back', async () => {
     await openPage();
     online = false;
@@ -220,6 +249,37 @@ describe('kept on the phone first', () => {
     await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0); });
     expect(sent).toEqual([['t-olga', 1, 'CBA']]);
     expect(placesOf('Olga')).toEqual(['3', '2', '1']);
+  });
+});
+
+describe('typed in on two pages on the host\'s one phone', () => {
+  const session = memberSession((...args) => auth.apiFetch(...args), 'u1');
+  const nothing = () => {};
+  const open = () => renderHook(({ tasting }) => usePaperEntries({ session, tasting, onSaved: nothing, onRanked: nothing }), { initialProps: { tasting: view } });
+  const put = (one, taster, letter, place) => act(() => { one.result.current.typePlace(taster, letter, place); });
+  const onThePhone = () => Object.fromEntries(Object.entries(readUnsent('u1', 'tasting1', 'paper-places')).map(([flight, { places }]) => [flight, places]));
+
+  test('the places of a flight add up, and neither page puts back what it held of another flight', async () => {
+    page = open();
+    const other = open();
+    put(page, 't-olga', 'A', '1');
+    put(page, 't-per', 'D', '1');
+    put(other, 't-olga', 'B', '2');
+    const both = { 't-olga/A': '1', 't-olga/B': '2' };
+    expect(onThePhone()).toEqual({ 't-olga/1': both, 't-per/2': { 't-per/D': '1' } });
+
+    // This page still holds one place of Olga's flight. It writes about Per's only, whether a place is typed or one is lost.
+    put(page, 't-per', 'A', '3');
+    expect(onThePhone()).toEqual({ 't-olga/1': both, 't-per/1': { 't-per/A': '3' }, 't-per/2': { 't-per/D': '1' } });
+    view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.letter === 'D' ? { ...g, revealed: true, scores: [] } : g)) };
+    page.rerender({ tasting: view });
+    expect(onThePhone()).toEqual({ 't-olga/1': both, 't-per/1': { 't-per/A': '3' } });
+
+    // The last place makes the flight whole, and the page it is typed on sends all of it.
+    put(page, 't-olga', 'C', '3');
+    await act(async () => { page.result.current.leavePlace('t-olga', 'C'); await vi.advanceTimersByTimeAsync(0); });
+    expect(sent).toEqual([['t-olga', 1, 'ABC']]);
+    other.unmount();
   });
 });
 
