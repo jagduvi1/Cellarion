@@ -200,7 +200,7 @@ async function getOrCreateCountry(name, userId, cache) {
   const doc = await Country.findOneAndUpdate(
     { normalizedName: normalized },
     { $setOnInsert: { name: canonicalName.trim(), normalizedName: normalized, createdBy: userId } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
   cache.set(key, doc._id);
   return doc._id;
@@ -266,7 +266,7 @@ async function getOrCreateAppellation(name, countryId, regionId, userId, cache) 
         createdBy: userId,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
   cache.set(key, doc._id);
   return doc._id;

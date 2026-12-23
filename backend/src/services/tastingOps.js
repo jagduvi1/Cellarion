@@ -404,7 +404,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   const updated = await Tasting.findOneAndUpdate(
     guard,
     { $set: settings, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.update', updated, auditDetail(via, { fields: Object.keys(settings) }));
@@ -444,7 +444,7 @@ async function addWines({ req, via }, id, inputs) {
     filter.lettersDealt = tasting.lettersDealt ?? null;
     update.$set = { lettersDealt: dealt + wines.length };
   }
-  const updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
+  const updated = await Tasting.findOneAndUpdate(filter, update, { returnDocument: 'after' }).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.add', updated, auditDetail(via, { wines: wines.length }));
   return { tasting: updated, added: wines.length, skipped };
@@ -461,7 +461,7 @@ async function revealWhenNothingIsHidden(tastingId, now) {
   const done = await Tasting.findOneAndUpdate(
     { _id: tastingId, status: 'running', 'wines.0': { $exists: true }, wines: { $not: { $elemMatch: { revealedAt: null } } } },
     { $set: { status: 'revealed', revealedAt: now }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (done) notifyResults(done);
   return done;
@@ -503,7 +503,7 @@ async function removeWine({ req, via }, id, wineId) {
   let updated = await Tasting.findOneAndUpdate(
     filter,
     { $pull: { wines: { _id: wine._id }, entries: { wine: wine._id } }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it.
@@ -545,7 +545,7 @@ async function setWineAnswer({ req, via }, id, wineId, rawAnswer) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, revealedAt: null } } },
     { $set, $inc: { version: 1 } },
-    { new: true, arrayFilters: [{ 'w._id': wine._id }] },
+    { returnDocument: 'after', arrayFilters: [{ 'w._id': wine._id }] },
   ).lean();
   if (!updated) return REFUSE.wineRevealed();
   audit(req, 'tasting.wines.answer', updated, auditDetail(via, { fields }));
@@ -584,7 +584,7 @@ async function arrangeWines({ req, via }, id, order) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'planned', version: tasting.version },
     { $set: { wines }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.arrange', updated, auditDetail(via));
@@ -616,7 +616,7 @@ async function startTasting({ req, via }, id) {
     // this helper and these settings.
     { _id: tasting._id, status: 'planned', version: tasting.version },
     { $set: { wines, lettersDealt: wines.length, status: 'running', startedAt: new Date() }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.start', updated, auditDetail(via, { wines: wines.length, mode: updated.mode }));
@@ -671,7 +671,7 @@ async function revealWines({ req, via }, id, what) {
   let updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'running' },
     { $set: { 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
-    { new: true, arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
+    { returnDocument: 'after', arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
   ).lean();
   if (!updated) return REFUSE.changed();
   const done = await revealWhenNothingIsHidden(tasting._id, now);
@@ -702,7 +702,7 @@ function resultWrites(tasting) {
 async function freezeResults(tasting) {
   if (tasting.status !== 'closed' || !tasting.wines.length || tasting.wines.every((w) => w.result)) return tasting;
   const { $set, arrayFilters } = resultWrites(tasting);
-  return Tasting.findOneAndUpdate({ _id: tasting._id, status: 'closed' }, { $set }, { new: true, arrayFilters }).lean();
+  return Tasting.findOneAndUpdate({ _id: tasting._id, status: 'closed' }, { $set }, { returnDocument: 'after', arrayFilters }).lean();
 }
 
 /**
@@ -733,7 +733,7 @@ async function closeNow(tastingId) {
   const closed = await Tasting.findOneAndUpdate(
     { _id: tastingId, status: { $ne: 'closed' } },
     { $set: { status: 'closed', closedAt: now, joinOpen: false, 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
-    { new: true, arrayFilters: [{ 'w.revealedAt': null }] },
+    { returnDocument: 'after', arrayFilters: [{ 'w.revealedAt': null }] },
   ).lean();
   if (!closed) return null;
   const withLetters = (await ensureLetters(closed)) || closed;
@@ -759,7 +759,7 @@ async function ensureLetters(tasting) {
   return Tasting.findOneAndUpdate(
     { _id: tasting._id, lettersDealt: tasting.lettersDealt ?? null },
     { $set, $inc: { version: 1 } },
-    { new: true, arrayFilters },
+    { returnDocument: 'after', arrayFilters },
   ).lean();
 }
 

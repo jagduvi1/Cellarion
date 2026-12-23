@@ -57,7 +57,7 @@ async function reserveInvitations(userId, wanted, now = new Date()) {
   // try to make the document, and the one that loses finds it there.
   for (let attempt = 0; ; attempt++) {
     try {
-      const budget = await TastingInviteBudget.findOneAndUpdate({ user }, update, { upsert: true, new: true }).lean();
+      const budget = await TastingInviteBudget.findOneAndUpdate({ user }, update, { upsert: true, returnDocument: 'after', updatePipeline: true }).lean();
       const mine = ((budget && budget.batches) || []).find((batch) => String(batch._id) === String(id));
       return mine ? { id, members: mine.members } : null;
     } catch (err) {

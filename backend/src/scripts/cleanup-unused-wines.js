@@ -85,7 +85,7 @@ const WINE_CASCADE_MODELS = {
 function refPaths(schema, target, prefix = '') {
   const out = [];
   schema.eachPath((p, type) => {
-    const ref = type.options?.ref || type.caster?.options?.ref;
+    const ref = type.options?.ref || type.embeddedSchemaType?.options?.ref;
     if (ref === target) out.push(prefix + p);
     if (type.schema) out.push(...refPaths(type.schema, target, `${prefix}${p}.`));
   });

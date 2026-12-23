@@ -69,7 +69,7 @@ async function recordRead(reader, wineId) {
         $inc: { count: ids.length },
         $setOnInsert: { kind: reader.kind, expiresAt },
       },
-      { upsert: true, new: true, projection: { wines: 1, count: 1, blockedAt: 1 } }
+      { upsert: true, returnDocument: 'after', projection: { wines: 1, count: 1, blockedAt: 1 } }
     ).lean();
     return { distinct: Array.isArray(row?.wines) ? row.wines.length : 0, count: row?.count || 0, blockedAt: row?.blockedAt || null };
   } catch (err) {

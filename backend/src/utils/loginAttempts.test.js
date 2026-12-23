@@ -187,7 +187,7 @@ describe('recordLoginFailure', () => {
     const { filter, update, options } = mockState.updates[0];
     expect(filter).toEqual({ _id: id });
     expect(update).toEqual(failureUpdate(1_000_000, lockout()));
-    expect(options).toMatchObject({ new: false });
+    expect(options).toMatchObject({ returnDocument: 'before' });
     expect(stored(id).count).toBe(1);
   });
 

@@ -447,7 +447,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
       const codeDoc = await OAuthAuthCode.findOneAndUpdate(
         { codeHash: OAuthAuthCode.hashCode(code), consumedAt: null, expiresAt: { $gt: new Date() } },
         { $set: { consumedAt: new Date() } },
-        { new: false }
+        { returnDocument: 'before' }
       );
       if (!codeDoc) return refuse(client, 400, 'invalid_grant', 'authorization code is invalid, expired, or already used');
       if (codeDoc.clientId !== client.clientId) return refuse(client, 400, 'invalid_grant', 'code was issued to a different client');
@@ -544,7 +544,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
         graced
           ? { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash } }
           : { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash, refreshRotatedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!rotated) return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
       logAudit(req, 'oauth.token_refreshed', { type: 'apiToken', id: token._id }, { clientId: client.clientId, ...(graced ? { graced: true } : {}) });

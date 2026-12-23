@@ -126,7 +126,7 @@ async function redeemExportLink(link, res, req = null) {
     const claimed = await User.findOneAndUpdate(
       { _id: link.user, $or: [{ lastAccountExportAt: null }, { lastAccountExportAt: { $lte: cutoff } }] },
       { $set: { lastAccountExportAt: now } },
-      { new: false }
+      { returnDocument: 'before' }
     );
     if (!claimed) {
       const next = new Date(new Date(user.lastAccountExportAt).getTime() + ACCOUNT_EXPORT_COOLDOWN_MS);

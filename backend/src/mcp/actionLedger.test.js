@@ -39,7 +39,7 @@ describe('replay — atomic claim', () => {
     const [query, update, opts] = McpActionLog.findOneAndUpdate.mock.calls[0];
     expect(query).toEqual({ user: 'u1', idempotencyKey: KEY });
     expect(update.$setOnInsert).toMatchObject({ tool: TOOL, action: 'pending', pending: true, idempotencyKey: KEY });
-    expect(opts).toMatchObject({ upsert: true, new: false });
+    expect(opts).toMatchObject({ upsert: true, returnDocument: 'before' });
   });
 
   test('completed same-tool key → the stored result is replayed verbatim', async () => {

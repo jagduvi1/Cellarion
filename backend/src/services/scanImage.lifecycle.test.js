@@ -112,7 +112,7 @@ describe('attachScanImage — the commit stamps the label onto the wine', () => 
     expect(BottleImage.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: IMG, uploadedBy: USER, kind: 'label-scan', wineDefinition: null },
       { $set: { wineDefinition: 'wine-1', updatedAt: expect.any(Date), retainUntil: expect.any(Date) } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     expect(String(w.scanImage)).toBe(IMG);
     expect(w.save).toHaveBeenCalled();

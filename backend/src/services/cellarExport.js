@@ -563,7 +563,7 @@ async function claimImageExportAllowance(userId) {
   const claimed = await User.findOneAndUpdate(
     { _id: userId, $or: [{ lastImageExportAt: null }, { lastImageExportAt: { $lte: cutoff } }] },
     { $set: { lastImageExportAt: now } },
-    { new: false } // pre-update doc, so we can read (and refund) the prior timestamp
+    { returnDocument: 'before' } // pre-update doc, so we can read (and refund) the prior timestamp
   );
   if (claimed) return { claimed: true, claimStamp: now, priorStamp: claimed.lastImageExportAt };
   const u = await User.findById(userId).select('lastImageExportAt');

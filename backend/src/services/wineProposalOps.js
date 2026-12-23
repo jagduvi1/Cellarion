@@ -385,7 +385,7 @@ async function amendOwn(existing, userId, proposedFields, currentSnapshot, adden
         },
       },
     },
-    { new: true, runValidators: true, context: 'query' }
+    { returnDocument: 'after', runValidators: true, context: 'query' }
   );
   return { proposal: updated || null };
 }

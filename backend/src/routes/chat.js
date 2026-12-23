@@ -138,14 +138,14 @@ async function validateAndCheckLimit(req, res) {
     usage = await ChatUsage.findOneAndUpdate(
       { userId: req.user.id, date },
       { $inc: { count: 1 }, $setOnInsert: { expiresAt: expiresAt() } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   } catch (err) {
     if (err.code !== 11000) throw err;
     usage = await ChatUsage.findOneAndUpdate(
       { userId: req.user.id, date },
       { $inc: { count: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
   }
   const usedBefore = usage.count - 1;

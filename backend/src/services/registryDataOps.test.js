@@ -355,7 +355,7 @@ describe('admin decisions', () => {
     expect(RegistryDataKey.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: { $eq: KEY }, status: 'proposed' },
       expect.objectContaining({ $set: expect.objectContaining({ status: 'accepted', decidedBy: ADMIN }) }),
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     RegistryDataKey.findOneAndUpdate.mockResolvedValue(null);
@@ -560,7 +560,7 @@ describe('a server that does not review contributions', () => {
     expect(RegistryDataKey.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: { $eq: KEY }, status: 'proposed' },
       expect.objectContaining({ $set: expect.objectContaining({ status: 'accepted', decidedBy: ME }) }),
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(createNotification).not.toHaveBeenCalled();
   });

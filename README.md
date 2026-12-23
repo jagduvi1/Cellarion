@@ -55,7 +55,7 @@ This is the primary way to use Cellarion. Create an account and start using the 
 
 ## Stack
 
-- **MongoDB 7** — Database (Mongoose 8)
+- **MongoDB 7** — Database (Mongoose 9)
 - **Express 4** — Backend API
 - **React 19** — Frontend (React Router 6, built with **Vite 7**)
 - **Node.js 24** — Runtime

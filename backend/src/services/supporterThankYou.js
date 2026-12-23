@@ -39,7 +39,7 @@ async function maybeSendSupporterThankYou(userId) {
     const claimed = await User.findOneAndUpdate(
       { _id: userId, plan: { $in: PAID_PLANS }, supporterThankYouSentAt: null },
       { $set: { supporterThankYouSentAt: new Date() } },
-      { new: false }
+      { returnDocument: 'before' }
     ).select('email username plan');
 
     if (!claimed) return false;          // already thanked, not paid, or gone

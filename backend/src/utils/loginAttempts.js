@@ -137,7 +137,7 @@ async function recordLoginFailure(userId, nowMs = Date.now()) {
   const before = await User.findOneAndUpdate(
     { _id: userId },
     failureUpdate(nowMs, cfg),
-    { new: false, projection: { failedLoginAttempts: 1 } },
+    { returnDocument: 'before', projection: { failedLoginAttempts: 1 }, updatePipeline: true },
   ).lean();
   if (!before) return none;
   const { alreadyLocked, lockedNow } = nextFailureState(before.failedLoginAttempts, nowMs, cfg);

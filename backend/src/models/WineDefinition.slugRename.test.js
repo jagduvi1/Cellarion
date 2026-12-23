@@ -131,8 +131,7 @@ describe('the outgoing slug stays alive', () => {
     doc.name = 'Nuits-Saint-Georges Premier Cru Cœur de Roches';
 
     // Run the save hooks without a live connection.
-    await new Promise((resolve, reject) =>
-      doc.constructor.hooks.execPre('save', doc, (err) => (err ? reject(err) : resolve())));
+    await doc.constructor.hooks.execPre('save', doc, [{}]);
 
     expect(doc.slug).toBe('frederic-magnien-nuitssaintgeorges-premier-cru-cur-de-roches');
     expect(doc.previousSlugs).toEqual(['frederic-magnien-coeur-de-roi']);
@@ -148,8 +147,7 @@ describe('the outgoing slug stays alive', () => {
     });
     doc.producer = 'Bodegas Trenza';
 
-    await new Promise((resolve, reject) =>
-      doc.constructor.hooks.execPre('save', doc, (err) => (err ? reject(err) : resolve())));
+    await doc.constructor.hooks.execPre('save', doc, [{}]);
 
     expect(doc.slug).toBe('bodegas-trenza-la-orphica-monastrell');
     expect(doc.previousSlugs).toEqual(['bodegas-juan-gil-la-orphica-monastrell']);
@@ -160,8 +158,7 @@ describe('the outgoing slug stays alive', () => {
     const doc = loaded({ previousSlugs: Array.from({ length: 12 }, (_, i) => `old-${i}`) });
     doc.name = 'Nuits-Saint-Georges Premier Cru Cœur de Roches';
 
-    await new Promise((resolve, reject) =>
-      doc.constructor.hooks.execPre('save', doc, (err) => (err ? reject(err) : resolve())));
+    await doc.constructor.hooks.execPre('save', doc, [{}]);
 
     expect(doc.previousSlugs).toHaveLength(10);
     expect(doc.previousSlugs).not.toContain(doc.slug);
@@ -213,8 +210,7 @@ describe('#939 pending-row slug behaviour is intact', () => {
     expect(doc.pendingIdentity).toBe(false);
     expect(WineDefinition.shouldAssignSlug(doc)).toBe(true);
 
-    await new Promise((resolve, reject) =>
-      doc.constructor.hooks.execPre('save', doc, (err) => (err ? reject(err) : resolve())));
+    await doc.constructor.hooks.execPre('save', doc, [{}]);
 
     // The corrected name, not the misread one it was minted with.
     expect(doc.slug).toBe('frederic-magnien-nuitssaintgeorges-premier-cru-cur-de-roches');

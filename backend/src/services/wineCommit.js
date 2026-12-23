@@ -186,7 +186,7 @@ async function attachScanImage(wine, { scanImageId, scanImageBackId } = {}, req)
       const image = await BottleImage.findOneAndUpdate(
         { _id: String(id), uploadedBy: req.user.id, kind: 'label-scan', wineDefinition: null },
         { $set: { wineDefinition: wine._id, updatedAt: new Date(), ...bornPromotedClock } },
-        { new: true }
+        { returnDocument: 'after' }
       ).select('_id');
       return image ? image._id : null;
     };

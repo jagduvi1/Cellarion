@@ -56,7 +56,7 @@ async function ensurePendingVintageProfile(wineDefinitionId, vintage) {
     await WineVintageProfile.findOneAndUpdate(
       { wineDefinition: wineDefinitionId, vintage },
       { $setOnInsert: { wineDefinition: wineDefinitionId, vintage, status: 'pending', relative: vintage === 'NV' } },
-      { upsert: true, new: false }
+      { upsert: true, returnDocument: 'before' }
     );
   } catch (err) {
     // Non-fatal: the bottle/wine already saved — the queue entry is best-effort.

@@ -130,7 +130,7 @@ async function adjustCred(userId, eventType, count) {
         },
       },
     }],
-    { new: true, select: 'contribution' }
+    { returnDocument: 'after', select: 'contribution', updatePipeline: true }
   );
   if (!user) return;
 
