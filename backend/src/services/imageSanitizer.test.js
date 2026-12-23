@@ -27,7 +27,7 @@ describe('stripImageMetadata', () => {
       ...(orientation ? { orientation } : {}),
       exif: {
         IFD0: { Make: 'TestCam', Software: 'jest' },
-        GPS: { GPSLatitudeRef: 'N', GPSLongitudeRef: 'E' },
+        IFD3: { GPSLatitudeRef: 'N', GPSLongitudeRef: 'E' },
       },
     });
     await pipeline.toFile(file);
