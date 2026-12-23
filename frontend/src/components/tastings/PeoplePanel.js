@@ -4,15 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
+import InviteMember from './InviteMember';
+import MakeGroup from './MakeGroup';
 import { useAuth } from '../../contexts/AuthContext';
-import { searchFriends } from '../../api/recommendations';
-import { searchUsers } from '../../api/profiles';
 import {
   inviteToTasting, removeTaster, setTastingHelper, setTastingJoinLink, getTastingJoinQr,
 } from '../../api/tastings';
 import { needsHelper as asksForHelper } from '../../config/tastings';
-
-const SEARCH_AFTER_MS = 250;
 
 /** The host's link for people to join by, with its QR code for the table. */
 function JoinLink({ tasting, act }) {
@@ -88,68 +86,13 @@ function JoinLink({ tasting, act }) {
 }
 JoinLink.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
 
-/** Find a member to invite: the people the host follows first, then anyone with a public profile. */
-function InviteMember({ tasting, act }) {
-  const { t } = useTranslation();
-  const { apiFetch } = useAuth();
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState([]);
-  const seq = useRef(0);
-  const inTasting = new Set(tasting.tasters.map((taster) => taster.userId).filter(Boolean));
-
-  useEffect(() => {
-    const mine = ++seq.current;
-    const q = query.trim();
-    if (q.length < 2) { setFound([]); return undefined; }
-    const timer = setTimeout(async () => {
-      try {
-        const [friends, others] = await Promise.all([searchFriends(apiFetch, q), searchUsers(apiFetch, q)]);
-        const lists = await Promise.all([friends, others].map((res) => (res.ok ? res.json() : { users: [] })));
-        if (mine !== seq.current) return;
-        const seen = new Set();
-        setFound(lists.flatMap((list) => list.users || []).filter((u) => !seen.has(u._id) && seen.add(u._id)).slice(0, 8));
-      } catch {
-        if (mine === seq.current) setFound([]);
-      }
-    }, SEARCH_AFTER_MS);
-    // An answer still on its way when the query changes or the panel goes is dropped.
-    return () => { clearTimeout(timer); seq.current += 1; };
-  }, [query, apiFetch]);
-
-  const invite = async (user) => {
-    const body = await act(inviteToTasting(apiFetch, tasting.id, [user._id]));
-    if (body) { setQuery(''); setFound([]); }
-  };
-
-  return (
-    <div className="tasting-invite">
-      <label>
-        <span>{t('tastings.people.invite', 'Invite a member')}</span>
-        <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('tastings.people.invitePlaceholder', 'Name or username')} autoComplete="off" />
-      </label>
-      {found.length > 0 && (
-        <ul className="tasting-invite-found">
-          {found.filter((u) => !inTasting.has(u._id)).map((u) => (
-            <li key={u._id}>
-              <button type="button" onClick={() => invite(u)}>
-                <span>{u.displayName || u.username}</span>
-                {u.displayName && <span className="tasting-invite-username">@{u.username}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-InviteMember.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
-
 /**
  * Who is in the tasting, for the host: the join link, inviting a member, and
  * the list with each person's state. In a double-blind tasting the list is
  * also where the helper is chosen, before the start. The join link is
  * offered while the tasting is planned or running: once every wine is
- * revealed the server lets nobody in by it.
+ * revealed the server lets nobody in by it. At the foot of the list, also after
+ * the evening, a group can be made of the people in it.
  */
 export default function PeoplePanel({ tasting, act }) {
   const { t } = useTranslation();
@@ -161,7 +104,12 @@ export default function PeoplePanel({ tasting, act }) {
   return (
     <div className="tasting-people">
       {tasting.can.invite && (tasting.status === 'planned' || tasting.status === 'running') && <JoinLink tasting={tasting} act={act} />}
-      {tasting.can.invite && <InviteMember tasting={tasting} act={act} />}
+      {tasting.can.invite && (
+        <InviteMember
+          taken={new Set(tasting.tasters.map((taster) => taster.userId).filter(Boolean))}
+          onInvite={(member) => act(inviteToTasting(apiFetch, tasting.id, [member._id]))}
+        />
+      )}
 
       <ul className="tasting-people-list">
         {tasting.tasters.map((taster) => (
@@ -192,6 +140,7 @@ export default function PeoplePanel({ tasting, act }) {
           </li>
         ))}
       </ul>
+      {tasting.can.makeGroup && <MakeGroup tasting={tasting} act={act} />}
       {needsHelper && tasting.status === 'planned' && !tasting.tasters.some((taster) => taster.role === 'helper') && (
         <p className="alert alert-info">{t('tastings.people.helperNeeded', 'Choose a helper: in a double-blind tasting someone other than you holds the key.')}</p>
       )}

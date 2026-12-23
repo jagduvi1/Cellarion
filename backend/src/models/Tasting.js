@@ -187,6 +187,13 @@ const entrySchema = new mongoose.Schema({
 
 const tastingSchema = new mongoose.Schema({
   host: { type: ObjectId, ref: 'User', required: true },
+  // The tasting passed to its host when the account of the one who held it was
+  // erased (services/tastingErasure): they are never named as who hosted it.
+  hostInherited: { type: Boolean, default: false },
+  // The group whose evening this is (models/TastingGroup), or null. One that
+  // points at a group that is gone reads as none everywhere, and is cleared by
+  // the daily job (services/tastingGroupRetention).
+  group: { type: ObjectId, ref: 'TastingGroup', default: null },
   name: {
     type: String,
     required: [true, 'A tasting needs a name'],
@@ -260,6 +267,10 @@ const tastingSchema = new mongoose.Schema({
 
 tastingSchema.index({ host: 1, updatedAt: -1 });
 tastingSchema.index({ 'tasters.user': 1, updatedAt: -1 });
+// A group's evenings, newest first. Most tastings have no group and are not in
+// it. "After the first id there can be" is every id: a filter by $type says the
+// same, but MongoDB does not use such an index to look one id up.
+tastingSchema.index({ group: 1, createdAt: -1 }, { partialFilterExpression: { group: { $gt: new mongoose.Types.ObjectId('0'.repeat(24)) } } });
 tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $type: 'string' } } });
 tastingSchema.index({ 'tasters.guestKeyHash': 1 }, { partialFilterExpression: { 'tasters.guestKeyHash': { $type: 'string' } } });
 tastingSchema.index({ 'wines.wineDefinition': 1 });

@@ -83,6 +83,7 @@ const pickListsRoute = require('./routes/pickLists');
 const wineListPublicRoute = require('./routes/wineListPublic');
 const tastingsRoute = require('./routes/tastings');
 const tastingGuestRoute = require('./routes/tastingGuest');
+const tastingGroupsRoute = require('./routes/tastingGroups');
 const sitemapRoute = require('./routes/sitemap');
 const ogRoute = require('./routes/og');
 const taxonomyRoute = require('./routes/taxonomy');
@@ -490,6 +491,8 @@ app.use('/api/exchange-rates', exchangeRatesRoute);
 app.use('/api/wishlist', wishlistRoute);
 app.use('/api/recommendations', recommendationsRoute);
 app.use('/api/journal', journalRoute);
+// The groups people taste in. A tasting itself is mounted above the limiters.
+app.use('/api/tasting-groups', tastingGroupsRoute);
 app.use('/api/restock-alerts', restockAlertsRoute);
 app.use('/api/help', helpRoute);
 app.use('/api/wine-lists', wineListsRoute);

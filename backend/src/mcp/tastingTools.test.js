@@ -18,6 +18,8 @@ jest.mock('../services/tastingPaperOps', () => ({ addPaperTasters: jest.fn() }))
 jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNotes: jest.fn(), answerDrunk: jest.fn() }));
 jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingBringOps', () => ({ bringWines: jest.fn(), takeWineBack: jest.fn(), setMyWineAnswer: jest.fn() }));
+jest.mock('../services/tastingGroupOps', () => ({ setTastingGroup: jest.fn() }));
+jest.mock('../services/tastingGroupSeat', () => ({ takeGroupSeat: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 jest.mock('../services/tastingShared', () => ({
   ...jest.requireActual('../services/tastingShared'),
@@ -30,6 +32,8 @@ const paper = require('../services/tastingPaperOps');
 const entries = require('../services/tastingEntryOps');
 const ranking = require('../services/tastingRanking');
 const bringing = require('../services/tastingBringOps');
+const { setTastingGroup } = require('../services/tastingGroupOps');
+const { takeGroupSeat } = require('../services/tastingGroupSeat');
 const views = require('../services/tastingView');
 const { z } = require('zod');
 const featureFlags = require('../config/featureFlags');
@@ -44,7 +48,7 @@ const READS = ['list_tastings', 'get_tasting', 'tasting_results'];
 const tool = (name) => allTools().find((t) => t.name === name);
 const parse = (res) => JSON.parse(res.content[0].text);
 const CTX = { user: { id: 'u1' }, req: { user: { id: 'u1' } }, scopes: ['read', 'write', 'consume'] };
-const SERVICES = [ops, people, paper, entries, ranking, bringing, views];
+const SERVICES = [ops, people, paper, entries, ranking, bringing, { setTastingGroup, takeGroupSeat }, views];
 const noServiceRan = () => {
   for (const service of SERVICES) for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
 };
@@ -148,7 +152,7 @@ describe('written_by_others names every field that holds other people\'s text', 
   });
   // A host's view of a tasting in which every text another person can write is theirs.
   const othersView = () => view({
-    name: theirs('name'), place: theirs('place'), theme: theirs('theme'), host: { name: theirs('host') }, currency: 'EUR',
+    name: theirs('name'), place: theirs('place'), theme: theirs('theme'), host: { name: theirs('host') }, group: { id: W1, name: theirs('group') }, currency: 'EUR',
     guessFields: ['grape', 'country', 'region', 'appellation', 'vintage', 'producer', 'price'].map((field) => ({ field, points: 10 })),
     tasters: [
       { id: TASTER_ANNA, name: theirs('guest'), role: 'taster', state: 'joined', guest: true, me: false },
@@ -184,7 +188,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     views.getView.mockResolvedValue({ view: othersView() });
     const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
-    for (const path of ['name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
+    for (const path of ['name', 'place', 'theme', 'host', 'group.name', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
       'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region']) {
       expect(found).toContain(path);
     }
@@ -316,6 +320,8 @@ describe('what a refusal of the services is called here', () => {
     currencyNeeded: 'invalid_input', full: 'conflict', winesFull: 'invalid_input', myWinesFull: 'invalid_input', bottlesBrought: 'conflict', flightRevealed: 'conflict', tooManyOpen: 'invalid_input', tooMany: 'invalid_input', joinClosed: 'not_found',
     guestNameNeeded: 'invalid_input', alreadyIn: 'conflict', notJoined: 'conflict', invitesSpent: 'rate_limited', declinedStays: 'conflict',
     noSuchGlass: 'not_found', scoreInvalid: 'invalid_input', notYourBottle: 'conflict', bottleGone: 'conflict', changed: 'conflict',
+    groupNotFound: 'not_found', groupOwnerOnly: 'invalid_input', groupFull: 'conflict', tooManyGroups: 'invalid_input', groupSends: 'rate_limited',
+    groupInvitesSpent: 'rate_limited', groupChanged: 'conflict',
   };
 
   test('every refusal has one of the MCP codes, and keeps its sentence', async () => {

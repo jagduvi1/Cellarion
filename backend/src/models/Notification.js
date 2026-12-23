@@ -92,9 +92,11 @@ const notificationSchema = new mongoose.Schema({
       // such call, then reminders before the date while it still calls them.
       'api_deprecation',
       // Tastings (services/tastingNotify): a host invited the member to a
-      // tasting, and the results of a tasting the member took part in are out.
+      // tasting, and the results of a tasting the member took part in are out;
+      // the organiser of a tasting group invited them to it.
       'tasting_invitation',
-      'tasting_results'
+      'tasting_results',
+      'tasting_group_invitation'
     ],
     required: true
   },

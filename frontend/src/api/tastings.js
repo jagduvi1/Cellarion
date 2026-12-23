@@ -18,6 +18,7 @@ export const getTastings = (apiFetch, { q, ...options } = {}) => apiFetch(`/api/
 export const getTasting = (apiFetch, id, { version, signal } = {}) =>
   apiFetch(`/api/tastings/${id}${since(version)}`, { signal });
 
+/** data: its settings; with `group` it is that group's next evening, whose members are invited. */
 export const createTasting = (apiFetch, data) => apiFetch('/api/tastings', json('POST', data));
 
 export const updateTasting = (apiFetch, id, settings) => apiFetch(`/api/tastings/${id}`, json('PATCH', settings));
@@ -68,6 +69,9 @@ export const setTastingJoinLink = (apiFetch, id, { open, reset = false }) =>
 export const getTastingJoinQr = (apiFetch, id) => apiFetch(`/api/tastings/${id}/join-qr`);
 
 export const joinTasting = (apiFetch, code) => apiFetch('/api/tastings/join', json('POST', { code }));
+
+/** A member of the tasting's group takes a seat in it. */
+export const takeTastingSeat = (apiFetch, id) => apiFetch(`/api/tastings/${id}/seat`, { method: 'POST' });
 
 /** A guest who signed in takes their seat, and what they scored, along. */
 export const claimGuestSeat = (apiFetch, id, guestKey) => apiFetch(`/api/tastings/${id}/claim`, json('POST', { guestKey }));

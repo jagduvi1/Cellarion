@@ -7471,6 +7471,26 @@
       "up": "Move up"
     },
     "gone": "This tasting is not here any more, or you are no longer in it.",
+    "groups": {
+      "best": "Best wines",
+      "delete": "Delete this group",
+      "deleteConfirm": "The group is deleted for every member. Its tastings stay, each with its own people and results.",
+      "fromTasting": "Make a group of these people",
+      "fromTastingHelp": "Everyone here with an account gets an invitation. Guests are not included.",
+      "invited": "{{name}} invites you to this group. Its members are invited to its tastings and see its history: who took part, the winning wines and each member's points in the guessing game.",
+      "leave": "Leave this group",
+      "leaveConfirm": "You are no longer invited to its tastings and no longer see its history. The tastings you were in stay in your list.",
+      "makeOrganiser": "Make organiser",
+      "makeOrganiserConfirm": "{{name}} takes over the group and decides who is in it. You stay as a member.",
+      "memberCount_one": "{{count}} member",
+      "memberCount_other": "{{count}} members",
+      "newHelp": "Every member is invited, and the tasting starts with the settings of the group's last one.",
+      "organiser": "Organiser",
+      "removeConfirm": "{{name}} is taken out of the group. The tastings they were in are not changed.",
+      "tastingCount_one": "{{count}} tasting",
+      "tastingCount_other": "{{count}} tastings",
+      "title": "Groups"
+    },
     "guess": {
       "answer": "The answer",
       "appellation": "Appellation",

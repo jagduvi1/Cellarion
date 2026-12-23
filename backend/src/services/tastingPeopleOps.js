@@ -27,18 +27,12 @@ const { notifyInvited } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const { withoutTasters } = require('./tastingBringers');
 const {
-  REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
+  REFUSE, DEMO_REFUSAL, invalid, asMember, asGuest, hashGuestKey, mintGuestKey,
   tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, linkAdmits, JOIN_CODE, displayNames,
 } = require('./tastingShared');
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
-
-// A demo account is thrown away within hours, and what it holds with it. It
-// may host a tasting of its own, join one by its link and score there; it
-// invites nobody, opens no link of its own, and takes over no guest's seat:
-// that seat's scores would be thrown away with the account.
-const DEMO_REFUSAL = () => refuse(403, { error: 'This action is not available in the demo. Create a free account to use it.' });
 
 // 22 characters, the shape services/tastingShared JOIN_CODE reads.
 const mintJoinCode = () => crypto.randomBytes(16).toString('base64url');
@@ -531,6 +525,6 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
 module.exports = {
   inviteMembers, memberIdsByUsername, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, peekJoinLink, joinAsMember, joinAsGuest, claimGuestSeat,
-  // How a seat is counted and a guest is named, for services/tastingPaperOps.
-  seatsIn, roomForGuests, guestNameOf, freeGuestName,
+  // How a seat is counted and a guest is named, for services/tastingPaperOps and tastingGroupSeat.
+  seatsIn, roomFor, roomForGuests, guestNameOf, freeGuestName,
 };

@@ -20,8 +20,10 @@ const RestockAlert = require('../../models/RestockAlert');
 const Review = require('../../models/Review');
 const ReviewVote = require('../../models/ReviewVote');
 const Tasting = require('../../models/Tasting');
+const TastingGroup = require('../../models/TastingGroup');
 const TastingInviteBudget = require('../../models/TastingInviteBudget');
 const { eraseMemberFromTastings, tastingExportRow } = require('../tastingErasure');
+const { eraseMemberFromGroups, groupExportRow } = require('../tastingGroupErasure');
 const searchService = require('../search');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
@@ -267,6 +269,18 @@ module.exports = [
     exportFragment: async (ctx) => ({
       tastings: markTrunc(ctx, 'tastings', await Tasting.find({ 'tasters.user': ctx.userId }).limit(EXPORT_MAX).lean())
         .map((tasting) => tastingExportRow(tasting, ctx.userId)),
+    }),
+  },
+  {
+    // Tasting groups: the member's own row goes, and a group they organise
+    // passes to another member or is deleted (services/tastingGroupErasure).
+    // The export holds what each group is called and their own row in it,
+    // never another member's name.
+    model: TastingGroup, category: 'shared-content', userFields: ['owner', 'members.user'],
+    purge: (ctx) => eraseMemberFromGroups(ctx.userId),
+    exportFragment: async (ctx) => ({
+      tastingGroups: markTrunc(ctx, 'tastingGroups', await TastingGroup.find({ 'members.user': ctx.userId }).limit(EXPORT_MAX).lean())
+        .map((group) => groupExportRow(group, ctx.userId)),
     }),
   },
   {

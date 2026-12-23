@@ -1,14 +1,18 @@
-// The activity trail of the tasting tools (mcp/tools/tastings): one row in the
-// member's ledger (mcp/actionLedger) for each call that changed something, in
-// the words they read under "Recent AI activity".
+// The activity trail of the tasting tools (mcp/tools/tastings, tastingGroups):
+// one row in the member's ledger (mcp/actionLedger) for each call that changed
+// something, in the words they read under "Recent AI activity".
 //
-// A row says what changed, and in which tasting. A call that found everything
-// as it was asked for (an invitation accepted before, a score sent a second
-// time) leaves none: the services say so in what they return. A row names
+// A row says what changed, and in which tasting or group. A call that found
+// everything as it was asked for (an invitation accepted before, a score sent a
+// second time) leaves none: the services say so in what they return. A row names
 // nobody and holds no score, rank, note or guess: those are deleted with a
 // taster's seat, and the trail is not. The one free text in it is what the host
-// called the tasting. None of it is undo-eligible.
+// called the tasting, or the organiser the group. None of it is undo-eligible.
 const { logAction } = require('./actionLedger');
+
+// What a row is about: how its line begins, and under which name the id is kept in the row and sent by the caller.
+const TASTING = { noun: 'Tasting', kept: 'tastingId', sent: 'tasting_id' };
+const TASTING_GROUP = { noun: 'Tasting group', kept: 'groupId', sent: 'group_id' };
 
 /** What the caller was told the tasting is called: null in a refusal, and in an answer that does not say. */
 const nameIn = (sent) => (sent.isError ? null : JSON.parse(sent.content[0].text).data?.name || null);
@@ -19,14 +23,15 @@ const nameIn = (sent) => (sent.isError ? null : JSON.parse(sent.content[0].text)
  * step was refused, or failed, is written down too; a tool that can find its
  * tasting by something else than a tasting_id notes its id there, and that one
  * is the row's whatever tasting_id was sent along. `words(done, args)` says it in
- * short parts; with none of them nothing changed, and there is no row.
+ * short parts; with none of them nothing changed, and there is no row. `about`
+ * is what the tool works on: a tasting, or a group, named by its group_id.
  *
  * The row holds the tasting's id and those words, whatever the caller was
  * answered: an answer has names, places and prices in it. It also completes the
  * claim on an idempotency_key (create_tasting), and the retry's answer is made
  * from the tasting the id names.
  */
-function trailed(tool, words, run) {
+function trailed(tool, words, run, about = TASTING) {
   return async (args, ctx) => {
     const done = {};
     let name = null;
@@ -37,25 +42,26 @@ function trailed(tool, words, run) {
     } finally {
       const parts = words(done, args);
       if (parts.length) {
-        const tastingId = String(done.tasting_id || args.tasting_id);
+        const id = String(done[about.sent] || args[about.sent]);
         await logAction(ctx, {
-          tool, action: 'tasting', detail: { tastingId, did: parts },
+          tool, action: 'tasting', detail: { [about.kept]: id, did: parts },
           idempotencyKey: args.idempotency_key || null,
-          result: { summary: `Tasting${name ? ` "${name}"` : ''}: ${parts.join(', ')}`, data: { tasting_id: tastingId } },
+          result: { summary: `${about.noun}${name ? ` "${name}"` : ''}: ${parts.join(', ')}`, data: { [about.sent]: id } },
         });
       }
     }
   };
 }
 
-/** create_tasting. */
-const createdInWords = (done) => (done.tasting_id ? ['created'] : []);
+/** create_tasting. One started from a group invites its members in the same step. */
+const createdInWords = (done) => (done.tasting_id ? ['created', done.invited && `${done.invited} member(s) of its group invited`].filter(Boolean) : []);
 
 /** What a step that found everything as it was asked for notes in `done`: an answer says it, the trail does not. */
 const UNCHANGED = 'unchanged';
 
 const LINK = { open: 'join link opened', closed: 'join link closed', reset: 'join link replaced' };
 const HELPER = { set: 'helper set', cleared: 'helper cleared' };
+const IN_GROUP = { set: 'put in a group', cleared: 'taken out of its group' };
 
 /** update_tasting, from the steps it applied. */
 const changedInWords = (done) => [
@@ -70,6 +76,7 @@ const changedInWords = (done) => [
   done.tasters_removed && `${done.tasters_removed} taster(s) removed`,
   HELPER[done.helper],
   LINK[done.join_link],
+  IN_GROUP[done.group],
   done.started && 'started',
   done.closed && 'closed',
   done.deleted && 'deleted',
@@ -114,7 +121,18 @@ const answeredInWords = (done) => [
   done.kept && `${done.kept} of your bottles not marked as drunk, as you answered`,
 ].filter(Boolean);
 
+/** save_tasting_group, from the steps it applied. */
+const groupChangedInWords = (done) => [
+  done.created && 'created',
+  done.name === 'set' && 'renamed',
+  done.invited && done.invited.invited && `${done.invited.invited} member(s) invited`,
+  done.members_removed && `${done.members_removed} member(s) removed`,
+  done.tastings_removed && `${done.tastings_removed} tasting(s) taken out`,
+  done.organiser === 'set' && 'handed to another member',
+  done.deleted && 'deleted',
+].filter(Boolean);
+
 module.exports = {
-  trailed, UNCHANGED, answerCount,
-  createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords,
+  trailed, TASTING_GROUP, UNCHANGED, answerCount,
+  createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords, groupChangedInWords,
 };

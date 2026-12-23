@@ -851,3 +851,16 @@ describe('what the page offers to print', () => {
     expect(sheets()).toBeNull();
   });
 });
+
+describe('a tasting of a group', () => {
+  test('says whose evening it is, with a way to the group for who is in it, and only the name for a guest', async () => {
+    view = tastingView({ group: { id: 'g1', name: 'Tuesday Club' } });
+    const { unmount } = renderRoom();
+    expect((await screen.findByRole('link', { name: 'Tuesday Club' })).getAttribute('href')).toBe('/tastings/groups/g1');
+    unmount();
+    view = tastingView({ group: { name: 'Tuesday Club' } });
+    renderRoom();
+    expect(await screen.findByText('Tuesday Club')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Tuesday Club' })).toBeNull();
+  });
+});

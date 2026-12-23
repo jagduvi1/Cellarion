@@ -76,4 +76,6 @@ test('the app\'s limit still holds for the routes beside them', async () => {
   for (let i = 0; i < 31; i++) statuses.push(await send('GET', '/api/cellars'));
   expect(statuses.at(0)).toBe(401);
   expect(statuses.at(-1)).toBe(429);
+  // A group's page is read at home, not by a table on one address: it is among them.
+  expect(await send('GET', '/api/tasting-groups')).toBe(429);
 });

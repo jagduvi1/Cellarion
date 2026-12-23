@@ -14,9 +14,11 @@
  * without what their bottles cost, or is deleted when no
  * other member is in it (its guests' entries with it). Where that member was
  * the helper, who holds the key of a double-blind tasting, it goes on as a
- * blind one, whose host holds it. The figures frozen on a
- * closed tasting are the group's, not a person's, and stay as they are; one
- * whose close was cut short before that gets them first.
+ * blind one, whose host holds it. Its new host is marked as having inherited it
+ * (hostInherited), so that no page credits them with an evening they did not
+ * host (services/tastingGroupView). The figures frozen on a closed tasting are
+ * the group's, not a person's, and stay as they are; one whose close was cut
+ * short before that gets them first.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -70,7 +72,7 @@ async function passOnOrDelete(tastingId, uid) {
     const handed = await Tasting.updateOne(
       { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
       {
-        $set: { ...$set, host: heir.user, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $set: { ...$set, host: heir.user, hostInherited: true, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
         $inc: { version: 1 },
       },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
@@ -181,6 +183,8 @@ function tastingExportRow(tasting, userId) {
     showPrices: view.showPrices,
     status: view.status,
     hostedByMe: me.role === 'host',
+    // It came to this member when the account of the one who hosted it was erased.
+    ...(me.role === 'host' ? { hostInherited: Boolean(tasting.hostInherited) } : {}),
     role: me.role,
     state: me.state,
     myScale: view.me.scale,

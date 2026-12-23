@@ -136,6 +136,14 @@ const ERROR_CODES = {
   tasting_not_your_bottle: 'That is not a bottle of yours to mark, or its wine is not revealed yet.',
   tasting_bottle_gone: 'That bottle is no longer in a cellar you can change.',
   tasting_changed: 'The tasting changed while you were working. Look again, then try once more.',
+  // Tasting groups (/api/tasting-groups; services/tastingShared.js)
+  tasting_group_not_found: 'This group is not here any more, or you are no longer in it.',
+  tasting_group_owner_only: 'Only the organiser of the group can do that.',
+  tasting_group_full: 'A group holds at most {{max}} members.',
+  tasting_too_many_groups: 'You organise {{max}} groups. Delete one first.',
+  tasting_group_sends: 'This group has been invited to {{max}} tastings today. Try again tomorrow.',
+  tasting_group_invites_spent: 'You have sent {{max}} invitations in the last day. Try again tomorrow.',
+  tasting_group_changed: 'The group changed while you were working. Look again, then try once more.',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

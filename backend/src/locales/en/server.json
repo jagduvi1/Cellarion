@@ -135,6 +135,10 @@
       "results": {
         "title": "Tasting results",
         "message": "The results of \"{{tasting}}\" are in."
+      },
+      "groupInvitation": {
+        "title": "Tasting group invitation",
+        "message": "{{who}} invites you to the tasting group \"{{group}}\"."
       }
     }
   }

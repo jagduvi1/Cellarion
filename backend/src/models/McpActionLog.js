@@ -46,7 +46,7 @@ const mcpActionLogSchema = new mongoose.Schema({
     // follow-up either needs; nor check_photo_label, which set_photo_label
     // corrects.
     'somm_owner_inquiry_resolve', 'somm_wine_report_close', 'somm_pending_fix', 'somm_pending_merge', 'somm_pending_defer', 'somm_maturity_defer', 'somm_image_review', 'somm_label_check',
-    // Whatever a tasting tool changed (mcp/tools/tastings): final by design, or
+    // Whatever a tasting tool changed (mcp/tools/tastings, tastingGroups): final by design, or
     // changed back with another call of the same tool, so never undo-eligible.
     'tasting',
     // Bottle corrections: delete_bottle (reversible from the

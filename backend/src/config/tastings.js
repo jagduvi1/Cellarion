@@ -86,10 +86,13 @@ const LIMITS = Object.freeze({
   listed: 600,
   // What is read of the text a member searches their tastings for.
   search: 100,
-  // Members one host may invite in any 24 hours, over all their tastings:
-  // enough to fill the largest table once. Each invitation is a notification
-  // carrying the host's own words, so it has a budget, taken before the
-  // invitation is written (services/tastingInviteBudget); the join link has none.
+  // Members one host may invite in any 24 hours, over all their tastings and
+  // the groups they organise: enough to fill the largest table once. Each
+  // invitation is a notification carrying the host's own words, so it has a
+  // budget, taken before the invitation is written
+  // (services/tastingInviteBudget); the join link has none, and neither has a
+  // tasting started from a group, whose members said yes to being invited:
+  // that is counted by the group (groupSendsPerDay).
   invitesPerDay: 60,
   name: 120,
   place: 120,
@@ -101,7 +104,50 @@ const LIMITS = Object.freeze({
   labelText: 200,
   // Grape varieties one guess may name: enough for a blend, too few to list them all.
   guessGrapes: 3,
+  // A group of members who taste together again and again (models/TastingGroup).
+  // Its rows are everyone in it, invited to it, or who said no: with the
+  // largest group at the table a third of the seats is left for guests.
+  groupName: 80,
+  groupMembers: 40,
+  // Groups one member may organise.
+  groupsPerOwner: 20,
+  // Tastings started from one group in a day (UTC). Each one invites every
+  // member, and a tasting deleted again makes room for the next one under
+  // openPerHost, so without this one member could notify the others without end.
+  groupSendsPerDay: 6,
 });
+
+// An invitation to a group that nobody answered, or that was declined, is kept
+// this many days: long enough that somebody who said no is not asked again at
+// once (services/tastingGroupRetention).
+const GROUP_INVITE_RETENTION_DAYS = 90;
+
+// What the page of a group reads and shows (services/tastingGroupView).
+const GROUP = Object.freeze({
+  // Groups one answer lists, the most recently changed.
+  listed: 100,
+  // Tastings on one page of its history.
+  historyPage: 30,
+  historyPageMax: 60,
+  // The newest tastings of a group its page knows of, and of these the closed
+  // ones whose figures the tables are made of.
+  maxTastings: 600,
+  statTastings: 120,
+  // Winners named beside one evening, where a place is shared or each flight has its own.
+  winners: 3,
+  // The best wines, and how many must have scored one: two people who agree make no best wine of a group.
+  bestWines: 10,
+  bestMinScores: 3,
+  // People from the group's tastings the organiser is offered to invite.
+  candidates: 20,
+});
+
+// How a tasting runs: what one that is started from a group, or held again,
+// takes over from the one before it (services/tastingGroupOps.seedFrom). Never
+// what it was about, when, where, which wines, or who.
+const COPIED_SETTINGS = Object.freeze([
+  'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'currency', 'showPrices',
+]);
 
 // A guest is a person without an account: only a display name and their
 // entries, deleted this many days after the tasting closed.
@@ -164,5 +210,5 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

@@ -5,7 +5,8 @@
  *
  * Who is in a tasting is services/tastingPeopleOps, scores and notes are
  * services/tastingEntryOps, the wines the tasters bring themselves are
- * services/tastingBringOps, and what each person may see of it is
+ * services/tastingBringOps, what one takes over from another and which group it
+ * belongs to services/tastingGroupOps, and what each person may see of it is
  * services/tastingView.
  *
  * Every function takes { req, via } first (req.user is the member acting,
@@ -32,11 +33,12 @@ const { findVisibleWine } = require('./wineVisibility');
 const { logAudit, logger } = require('./audit');
 const { tallyFor } = require('./tastingTally');
 const { headToHead, bestValue } = require('./tastingStats');
-const { notifyResults } = require('./tastingNotify');
+const { notifyInvited, notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
 const { vocabulary } = require('./tastingVocabulary');
+const { seedFrom, reserveSend } = require('./tastingGroupOps');
 const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
@@ -367,20 +369,43 @@ function dealFlights(tasting, host) {
 // ── Lifecycle ───────────────────────────────────────────────────────────────
 
 /**
+ * The settings a new tasting gets: the ones copied from another tasting
+ * (tastingGroupOps.seedFrom), over them the ones `body` names, and what has to
+ * fit those. A copied setting that does not fit gives way without a word, one
+ * that was asked for is refused. → { settings } | { error }
+ */
+async function settingsFor(body, seed, userId) {
+  const copied = parseSettings(seed.copied || {});
+  if (copied.error) return copied;
+  const named = seed.name && !String(body.name ?? '').trim() ? { ...body, name: seed.name } : body;
+  const parsed = parseSettings(named, { creating: true });
+  if (parsed.error) return parsed;
+  const settings = { ...copied.settings, ...parsed.settings };
+  for (const fit of [fitKeyHolder, fitGuessFields, fitRevealStep]) {
+    const fitted = fit(parsed.settings, copied.settings);
+    if (fitted.error) return fitted;
+    Object.assign(settings, fitted);
+  }
+  return { settings: { ...settings, ...await fitCurrency(settings, userId) } };
+}
+
+/**
  * Create a tasting hosted by the member, optionally with its first wines.
+ *
+ * With `group`, a group they are in, it is that group's next evening: every
+ * other member who has joined is invited, it runs like the group's newest
+ * tasting where `body` says nothing else, and without a name it is called after
+ * the group. `copyFrom` names another tasting to take the settings from; alone
+ * it invites nobody. How often a group can be invited in a day is counted last
+ * (tastingGroupOps.reserveSend), so a tasting that is refused uses none up.
  * REST POST /api/tastings and MCP create_tasting.
- * → { tasting, skipped } | { error }
+ * → { tasting, skipped, invited (with a group) } | { error }
  */
 async function createTasting({ req, via }, body = {}) {
-  const parsed = parseSettings(body, { creating: true });
-  if (parsed.error) return parsed;
-  const key = fitKeyHolder(parsed.settings);
-  if (key.error) return key;
-  const guessing = fitGuessFields(parsed.settings);
-  if (guessing.error) return guessing;
-  const step = fitRevealStep(parsed.settings);
-  if (step.error) return step;
-  Object.assign(parsed.settings, await fitCurrency(parsed.settings, req.user.id));
+  const seed = await seedFrom(req.user.id, body);
+  if (seed.error) return seed;
+  const { settings, error } = await settingsFor(body, seed, req.user.id);
+  if (error) return { error };
 
   // Two caps with two ways out: closing one helps against the first, only
   // deleting one against the second.
@@ -397,16 +422,31 @@ async function createTasting({ req, via }, body = {}) {
   }
 
   const now = new Date();
+  const send = seed.group ? await reserveSend(req.user.id, seed.group._id, now) : null;
+  if (send && send.error) return send;
+  const invited = send ? send.members : [];
   const hostSeat = new mongoose.Types.ObjectId();
-  const created = await Tasting.create({
-    ...parsed.settings,
-    keyHolder: key.keyHolder,
-    host: req.user.id,
-    wines: parsed.settings.bring ? wines.map((w) => ({ ...w, broughtBy: hostSeat })) : wines,
-    tasters: [{ _id: hostSeat, user: req.user.id, role: 'host', state: 'joined', joinedAt: now }],
-  });
-  audit(req, 'tasting.create', created, auditDetail(via, { mode: created.mode, wines: wines.length }));
-  return { tasting: created.toObject(), skipped };
+  let created = null;
+  try {
+    created = await Tasting.create({
+      ...settings,
+      host: req.user.id,
+      group: seed.group ? seed.group._id : null,
+      wines: settings.bring ? wines.map((w) => ({ ...w, broughtBy: hostSeat })) : wines,
+      tasters: [
+        { _id: hostSeat, user: req.user.id, role: 'host', state: 'joined', joinedAt: now },
+        ...invited.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })),
+      ],
+    });
+  } finally {
+    if (!created && send) await send.giveBack();
+  }
+  const tasting = created.toObject();
+  audit(req, 'tasting.create', tasting, auditDetail(via, {
+    mode: tasting.mode, wines: wines.length, ...(send ? { group: true, invited: invited.length } : {}), ...(seed.copied ? { copied: true } : {}),
+  }));
+  notifyInvited(tasting, invited);
+  return { tasting, skipped, ...(send ? { invited: invited.length } : {}) };
 }
 
 // The Mongo clause that matches a tasting whose guess fields are exactly

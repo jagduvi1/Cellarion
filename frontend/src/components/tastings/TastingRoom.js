@@ -228,6 +228,10 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
           {tasting.date && <span>{formatDateTime(tasting.date)}</span>}
           {tasting.place && <span>{tasting.place}</span>}
           {!isHost && tasting.host.name && <span>{t('tastings.hostedBy', { name: tasting.host.name, defaultValue: 'Hosted by {{name}}' })}</span>}
+          {/* Whose evening it is; its page opens for who is in the group, or invited to it. */}
+          {tasting.group && (tasting.group.id
+            ? <Link to={`/tastings/groups/${tasting.group.id}`} className="tasting-breaks">{tasting.group.name}</Link>
+            : <span className="tasting-breaks">{tasting.group.name}</span>)}
         </p>
       </header>
 

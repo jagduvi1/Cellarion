@@ -1,6 +1,6 @@
 /**
  * The invitations a host may send in a day (config/tastings
- * LIMITS.invitesPerDay), over all their tastings.
+ * LIMITS.invitesPerDay), over all their tastings and the groups they organise.
  *
  * An invitation takes its part of the budget BEFORE it is written, in one
  * guarded update of the host's own document (models/TastingInviteBudget), so
@@ -18,7 +18,8 @@ const DUPLICATE_KEY = 11000;
 /**
  * Take up to `wanted` invitations out of what is left of this host's day.
  * services/tastingPeopleOps.inviteMembers calls it (REST POST
- * /api/tastings/:id/invitations and MCP update_tasting).
+ * /api/tastings/:id/invitations and MCP update_tasting), and for the members of
+ * a group services/tastingGroupOps (createGroup, inviteToGroup).
  * → { id, members } (how many were granted, and the id to give them back
  *   by), or null when none is left
  */
@@ -68,8 +69,8 @@ async function reserveInvitations(userId, wanted, now = new Date()) {
 
 /**
  * Give back what reserveInvitations granted, for an invitation that did not
- * land (the table was full, or the tasting changed under it). Called by
- * services/tastingPeopleOps.inviteMembers. → nothing
+ * land (the table was full, or the tasting changed under it). Called where it
+ * was taken. → nothing
  */
 async function releaseInvitations(userId, id) {
   await TastingInviteBudget.updateOne({ user: new mongoose.Types.ObjectId(String(userId)) }, { $pull: { batches: { _id: id } } });

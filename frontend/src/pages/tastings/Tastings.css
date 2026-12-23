@@ -124,6 +124,71 @@
   padding: 0 0.25rem 0.75rem;
 }
 
+/* A tasting of a group its reader was not at: a line, and no link. */
+.tastings-index-link--plain:hover {
+  background: none;
+}
+
+/* ── A group ──────────────────────────────────────────────────────────── */
+
+/* The wine that won an evening, under its row. */
+.tasting-won {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0 0.25rem 0.75rem;
+}
+
+.tastings-index .tasting-won li {
+  flex-wrap: nowrap;
+  border-bottom: 0;
+}
+
+.tasting-won-wine {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A score, or "Average rank 1.8": beside the wine, never pushing it off the line. */
+.tasting-won-figure {
+  flex: none;
+  max-width: 7rem;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Under a wine the evening it was poured on, under a name how many they took part in. */
+.tasting-best-from {
+  display: block;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-person-count {
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.tasting-pages {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* A thumb's size for what is decided about a member. */
+.tasting-group .tasting-icon-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.tasting-group .tasting-link-btn {
+  min-height: 2.75rem;
+}
+
 /* ── One tasting: head ────────────────────────────────────────────────── */
 
 .tasting-head h1,

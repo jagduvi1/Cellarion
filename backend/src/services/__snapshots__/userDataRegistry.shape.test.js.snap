@@ -32,6 +32,7 @@ exports[`the user-data registry lists its entries in this order, with these fiel
   "Recommendation [personal-data] sender, recipient, recipientEmail | purge, export",
   "JournalEntry [personal-data] user, people.user | purge, export",
   "Tasting [shared-content] host, tasters.user, wines.addedBy | purge, export",
+  "TastingGroup [shared-content] owner, members.user | purge, export",
   "TastingInviteBudget [personal-data] user | purge, export",
   "RestockAlert [personal-data] user | purge, export",
   "Notification [personal-data] user, actor | purge, export",

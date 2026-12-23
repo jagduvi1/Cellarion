@@ -24,7 +24,7 @@ export const SCALES = ['100', '20', '5'];
 export const METHODS = ['score', 'rank'];
 export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3 };
+export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3, groupName: 80 };
 
 // What a taster may be asked to guess about a glass, in the order the forms
 // show them. 'wine' (which wine of the line-up is this) is for a semi-blind

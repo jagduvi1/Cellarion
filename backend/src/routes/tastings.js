@@ -19,6 +19,8 @@ const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
+const { setTastingGroup } = require('../services/tastingGroupOps');
+const { takeGroupSeat } = require('../services/tastingGroupSeat');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
 // tasting services, which the MCP tools share; guests without an account use
@@ -56,6 +58,8 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
 // POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, wines? }
+// With group (one the member is in) it is that group's next evening: its members are invited, and it runs like the
+// group's last one; copyFrom names another tasting to take the settings from. → { tasting, skipped, invited? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.
@@ -141,6 +145,12 @@ router.get('/:id/join-qr', asyncHandler(async (req, res) => {
   const dataUrl = await QRCode.toDataURL(url, { margin: 1, width: 480 });
   return res.json({ url, dataUrl });
 }));
+
+// PUT /api/tastings/:id/group { group: id | null } — the host puts the tasting in a group they are in, or takes it out.
+router.put('/:id/group', handle((req) => setTastingGroup(ctx(req), req.params.id, req.body?.group)));
+
+// POST /api/tastings/:id/seat — a member of the tasting's group takes a seat in it.
+router.post('/:id/seat', handle((req) => takeGroupSeat(ctx(req), req.params.id)));
 
 // POST /api/tastings/:id/claim { guestKey } — a guest who signed in takes their seat along.
 router.post('/:id/claim', handle((req) => claimGuestSeat(ctx(req), req.params.id, req.body?.guestKey)));

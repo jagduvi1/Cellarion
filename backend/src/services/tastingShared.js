@@ -1,7 +1,8 @@
 /**
  * What every tasting service shares (tastingOps, tastingPeopleOps,
- * tastingEntryOps, tastingView): who is asking, loading a tasting for them,
- * and the refusals with their error codes.
+ * tastingEntryOps, tastingView, and the tastingGroup services): who is asking,
+ * loading a tasting or a group for them, and the refusals with their error
+ * codes.
  *
  * "Who" is a member ({ userId }) or a guest ({ guestKeyHash }): a guest has
  * no account, only the key their browser got when they joined by link, and
@@ -12,6 +13,7 @@ const crypto = require('crypto');
 const { isDeepStrictEqual } = require('util');
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
+const TastingGroup = require('../models/TastingGroup');
 const { errorBody } = require('../config/errorCodes');
 const { isValidId } = require('../utils/validation');
 const { siteBaseUrl } = require('../utils/siteUrl');
@@ -65,7 +67,22 @@ const REFUSE = {
   // The tasting is there, but not as the screen that asked still shows it: a
   // write that lost a race, a wine or a taster that has left it since.
   changed: () => refuse(409, errorBody('tasting_changed')),
+  groupNotFound: () => refuse(404, errorBody('tasting_group_not_found')),
+  groupOwnerOnly: () => refuse(403, errorBody('tasting_group_owner_only')),
+  groupFull: () => refuse(409, errorBody('tasting_group_full', { max: LIMITS.groupMembers })),
+  tooManyGroups: () => refuse(400, errorBody('tasting_too_many_groups', { max: LIMITS.groupsPerOwner })),
+  groupSends: () => refuse(429, errorBody('tasting_group_sends', { max: LIMITS.groupSendsPerDay })),
+  // The budget of invitesSpent, asked for a group: it has no link to pass on instead.
+  groupInvitesSpent: () => refuse(429, errorBody('tasting_group_invites_spent', { max: LIMITS.invitesPerDay })),
+  // As `changed`, for a group.
+  groupChanged: () => refuse(409, errorBody('tasting_group_changed')),
 };
+
+// A demo account is thrown away within hours, and what it holds with it. It
+// may host a tasting of its own, join one by its link and score there; it
+// invites nobody, opens no link of its own, is in no group, and takes over no
+// guest's seat: that seat's scores would be thrown away with the account.
+const DEMO_REFUSAL = () => refuse(403, { error: 'This action is not available in the demo. Create a free account to use it.' });
 
 // A guest's key: shown to their browser once, stored only as its hash.
 const GUEST_KEY_PREFIX = 'ctg_';
@@ -121,6 +138,41 @@ async function loadForHost(userId, id) {
   if (loaded.me.role !== 'host') return REFUSE.hostOnly();
   return loaded;
 }
+
+/** A member's row in a group, whatever its state, or null. */
+const memberIn = (group, userId) => (group?.members || []).find((row) => String(row.user) === String(userId)) || null;
+
+/**
+ * Load a group for a member with a row in it: joined, invited, or declined and
+ * free to change their mind. → { group (lean), me: their row } | { error }.
+ * Missing, or not theirs: the same not-found.
+ */
+async function loadGroupFor(userId, id) {
+  if (!isValidId(String(id))) return REFUSE.groupNotFound();
+  const group = await TastingGroup.findById(String(id)).lean();
+  const me = memberIn(group, userId);
+  return me ? { group, me } : REFUSE.groupNotFound();
+}
+
+/** The same for what takes a member who has joined; one who has not answered yet is told to. */
+async function loadJoinedGroup(userId, id) {
+  const loaded = await loadGroupFor(userId, id);
+  return !loaded.error && loaded.me.state !== 'joined' ? REFUSE.notJoined() : loaded;
+}
+
+/** The same for an action only the organiser may take. */
+async function loadGroupForOwner(userId, id) {
+  const loaded = await loadGroupFor(userId, id);
+  return !loaded.error && String(loaded.group.owner) !== String(userId) ? REFUSE.groupOwnerOnly() : loaded;
+}
+
+/** A text cut to the length a field holds, never through the middle of a character. */
+const cutTo = (text, max) => String(text).slice(0, max).replace(/[\uD800-\uDBFF]$/, '').trim();
+/** What the next evening of a group is called until its host says otherwise: "Tuesday Club 13". */
+const nextTastingName = (group, held) => {
+  const number = ` ${held + 1}`;
+  return `${cutTo(group.name, LIMITS.name - number.length)}${number}`;
+};
 
 /**
  * Is this the key of a guest of that tasting? One read by the tasting's id
@@ -237,8 +289,9 @@ const wineByLetter = (tasting, letter) => {
 };
 
 module.exports = {
-  REFUSE, invalid, refuse,
+  REFUSE, DEMO_REFUSAL, invalid, refuse,
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asGuest,
+  memberIn, loadGroupFor, loadJoinedGroup, loadGroupForOwner, cutTo, nextTastingName,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,
   LINK_STAGES, linkAdmits, JOIN_CODE, joinUrlOf, joinCodeIn, mayEditBottlesOf, wineByLetter, wineLine, displayNames,
 };

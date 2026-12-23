@@ -41,21 +41,26 @@
  * started, and matches the glasses like everyone. Not before: a name that
  * appears as somebody's bottle does would say who brought what, and a key that
  * changes on the row of their own wine that somebody else brought it too.
+ *
+ * A group's page (services/tastingGroupView) tells members who were not there
+ * what its evenings came to. All it reads of what a wine is, or of what anybody
+ * entered, comes from closedRecords below, and from closed tastings only.
  */
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const Tasting = require('../models/Tasting');
+const TastingGroup = require('../models/TastingGroup');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { GUEST_RETENTION_DAYS, LIMITS, isRanked, asksForPrice, showsPrices } = require('../config/tastings');
+const { GUEST_RETENTION_DAYS, LIMITS, GROUP, isRanked, asksForPrice, showsPrices } = require('../config/tastings');
 const { tallyFor, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
 const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
-const { REFUSE, asMember, meIn, loadFor, displayNames, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
+const { REFUSE, asMember, meIn, memberIn, loadFor, displayNames, linkAdmits, mayEditBottlesOf, wineLine } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
@@ -159,10 +164,49 @@ function resultOut(figures, mine) {
 }
 
 /**
+ * How a guess at a wine of this tasting is judged: (wine, guess) → what it
+ * earns (services/tastingGuess). `rowOf` as for guessOut.
+ */
+const judgeOf = (tasting, rowOf) => (wine, guess) => scoreGuess(tasting.guessFields, wine, guess, tasting.currency, rowOf.get(String(wine._id)));
+
+/**
+ * The guessing game's table: each taster's points over the revealed wines, out
+ * of the same total for all of them (a glass nobody guessed at still counts),
+ * for everyone who entered anything in the tasting.
+ * → [{ taster, points, of }], the most points first
+ */
+function guessTable(tasting, pointsFor) {
+  const entries = tasting.entries || [];
+  const revealedWines = (tasting.wines || []).filter((w) => w.revealedAt);
+  const total = Math.round(revealedWines.reduce((sum, wine) => sum + pointsFor(wine, null).of, 0) * 100) / 100;
+  const rows = new Map();
+  if (revealedWines.length) {
+    for (const e of entries) if (!rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: total });
+  }
+  for (const wine of revealedWines) {
+    for (const e of entries.filter((entry) => sameId(entry.wine, wine._id))) {
+      const row = rows.get(String(e.taster));
+      row.points = Math.round((row.points + pointsFor(wine, e.guess).points) * 100) / 100;
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.points - a.points);
+}
+
+/**
+ * The group whose evening this is, as `me` reads it. Its name for everyone in
+ * the tasting; its id, which opens its page, for who has a row in the group.
+ */
+function groupOut(group, me) {
+  if (!group) return null;
+  return { ...(memberIn(group, me.user) ? { id: group._id } : {}), name: group.name };
+}
+
+/**
  * The tasting as `me` (their own taster row) may see it. Pure: `ctx` holds
  * what had to be looked up — names: Map(user id → name), wines: Map(registry
- * wine id → { _id, name, producer, type }) for wines anyone may open, and
- * askDrunk: Set(bottle id) of the asker's own bottles still to be answered.
+ * wine id → { _id, name, producer, type }) for wines anyone may open,
+ * askDrunk: Set(bottle id) of the asker's own bottles still to be answered, and
+ * group: the group it belongs to, where there is one.
  */
 function buildView(tasting, me, ctx) {
   const isHost = me.role === 'host';
@@ -182,7 +226,7 @@ function buildView(tasting, me, ctx) {
   if (showsPrices(tasting) && !asksForPrice(guessFields)) told.push('price');
   // Which wines are one row of the line-up: only a semi-blind tasting has one.
   const rowOf = rowsByWine(tasting.mode === 'semi_blind' ? wines : []);
-  const pointsFor = (wine, guess) => scoreGuess(guessFields, wine, guess, tasting.currency, rowOf.get(String(wine._id)));
+  const pointsFor = judgeOf(tasting, rowOf);
   const ranking = isRanked(tasting);
   const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
 
@@ -335,25 +379,7 @@ function buildView(tasting, me, ctx) {
       .sort((a, b) => a.bag - b.bag);
   }
 
-  // The guessing game's table: each taster's points over the revealed wines,
-  // out of the same total for all of them (a glass nobody guessed at still
-  // counts), for everyone who entered anything in the tasting.
-  let leaderboard = null;
-  if (guessing && started && joined) {
-    const revealedWines = wines.filter((w) => w.revealedAt);
-    const total = Math.round(revealedWines.reduce((sum, wine) => sum + pointsFor(wine, null).of, 0) * 100) / 100;
-    const rows = new Map();
-    if (revealedWines.length) {
-      for (const e of entries) if (!rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: total });
-    }
-    for (const wine of revealedWines) {
-      for (const e of entries.filter((entry) => sameId(entry.wine, wine._id))) {
-        const row = rows.get(String(e.taster));
-        row.points = Math.round((row.points + pointsFor(wine, e.guess).points) * 100) / 100;
-      }
-    }
-    leaderboard = [...rows.values()].sort((a, b) => b.points - a.points);
-  }
+  const leaderboard = guessing && started && joined ? guessTable(tasting, pointsFor) : null;
 
   const myEntries = entries.filter((e) => sameId(e.taster, me._id));
   const resultsOut = tasting.status === 'revealed' || closed;
@@ -383,6 +409,7 @@ function buildView(tasting, me, ctx) {
     revealedAt: tasting.revealedAt,
     closedAt: tasting.closedAt,
     host: { name: ctx.names.get(String(tasting.host)) || '' },
+    group: groupOut(ctx.group, me),
     me: {
       tasterId: me._id,
       role: me.role,
@@ -405,6 +432,9 @@ function buildView(tasting, me, ctx) {
       score: joined && tasting.status === 'running',
       respond: me.state === 'invited',
       leave: !isHost,
+      // Make a group of its people, where it has none yet; put it in one, or take it out.
+      makeGroup: isHost && !ctx.group,
+      setGroup: isHost,
     },
     counts: {
       wines: wines.length,
@@ -463,10 +493,12 @@ async function contextFor(tasting, me) {
   const waiting = me.user && tasting.startedAt
     ? (tasting.wines || []).filter((w) => w.bottle && w.revealedAt && !w.drunkAnsweredAt && w.addedBy && sameId(w.addedBy, me.user))
     : [];
-  const [names, wines, bottles] = await Promise.all([
+  const [names, wines, bottles, group] = await Promise.all([
     displayNames(memberIds),
     openWines(tasting.wines || []),
     waiting.length ? Bottle.find({ _id: { $in: waiting.map((w) => w.bottle) } }).select('cellar status').lean() : [],
+    // Null where it points at a group that is gone: that reads as no group.
+    tasting.group ? TastingGroup.findById(tasting.group).select('name members.user').lean() : null,
   ]);
   const askDrunk = new Set();
   if (bottles.length) {
@@ -476,7 +508,7 @@ async function contextFor(tasting, me) {
       if (editable.has(String(b.cellar)) && !CONSUMED_STATUSES.includes(b.status)) askDrunk.add(String(b._id));
     }
   }
-  return { names, wines, askDrunk };
+  return { names, wines, askDrunk, group };
 }
 
 /** The view of a tasting already in hand, for the one asking; null when they are not in it. */
@@ -587,4 +619,80 @@ async function listTastings(userId, { query } = {}) {
   return { tastings, truncated: found.length > read.length };
 }
 
-module.exports = { buildView, viewOf, getView, listTastings, holdsKey };
+// ── What a group's page may know of an evening ──────────────────────────────
+
+/** The day of an evening: the one its host gave it, else the day it was started. Null for one that has neither. */
+const heldOn = (tasting) => tasting.date || tasting.startedAt || null;
+
+/**
+ * What a closed tasting came to, for the page of its group: the group's figures
+ * and one sum for each member who guessed. Never what anybody entered. Null for
+ * a tasting that is not closed: only then is no wine hidden any more, whatever
+ * a caller asks for. The figures are the frozen ones, and where a close was cut
+ * short before they were, the ones its entries give.
+ *
+ * `winners` are the wines in first place, at most GROUP.winners: more than one
+ * where a place is shared, and where the wines were ranked in several flights
+ * the first of each. `scored` are the wines enough of the table gave a score.
+ * An average rank is no score, so an evening that was ranked has winners and
+ * nothing to compare with another evening's. The average of one taster is that
+ * taster's own score, so a wine only one of them judged comes without it.
+ * → { id, name, date, winners, scored, guessers: [{ user, points, of }] } | null
+ */
+function closedRecordOf(tasting) {
+  if (!tasting || tasting.status !== 'closed') return null;
+  const wines = (tasting.wines || []).filter((wine) => wine.letter);
+  const tally = tallyFor(tasting, wines);
+  const ranked = isRanked(tasting);
+  const several = new Set(wines.map((wine) => wine.flight)).size > 1;
+  const rows = wines.sort((a, b) => (ranked ? a.flight - b.flight : 0) || byLetter(a, b)).map((wine) => {
+    const { average, count, rank } = tally.get(String(wine._id));
+    return {
+      is: { wineDefinition: wine.wineDefinition, label: wine.label },
+      average: count > 1 ? average : null, count, rank, scale: ranked ? null : tasting.scale, ...(ranked && several ? { flight: wine.flight } : {}),
+    };
+  });
+  const memberOf = new Map((tasting.tasters || []).filter((t) => t.user && t.state === 'joined').map((t) => [String(t._id), t.user]));
+  const judged = (tasting.guessFields || []).length
+    ? guessTable(tasting, judgeOf(tasting, rowsByWine(tasting.mode === 'semi_blind' ? tasting.wines : [])))
+    : [];
+  return {
+    id: tasting._id,
+    name: tasting.name,
+    date: heldOn(tasting),
+    winners: rows.filter((row) => row.rank === 1).slice(0, GROUP.winners),
+    scored: ranked ? [] : rows.filter((row) => row.count >= GROUP.bestMinScores),
+    guessers: judged.filter((row) => row.of > 0 && memberOf.has(String(row.taster)))
+      .map(({ taster, points, of }) => ({ user: memberOf.get(String(taster)), points, of })),
+  };
+}
+
+/**
+ * The records of these tastings of a group, by id. The filter asks for closed
+ * ones itself. Read one after the other, since a tasting is large and only the
+ * little that is made of it is kept. For services/tastingGroupView.
+ * → Map(tasting id → closedRecordOf)
+ */
+async function closedRecords(groupId, ids) {
+  const records = new Map();
+  if (!ids.length) return records;
+  const found = Tasting.find({ _id: { $in: ids }, group: groupId, status: 'closed' })
+    .select('name date startedAt status mode method scale currency guessFields wines tasters._id tasters.user tasters.state entries')
+    .lean().cursor({ batchSize: 5 });
+  for await (const tasting of found) records.set(String(tasting._id), closedRecordOf(tasting));
+  return records;
+}
+
+/** The registry wines behind these rows of closed records, in one read, for calledIn. */
+const registryOf = (rows) => openWines(rows.map((row) => row.is));
+
+/** What the wine of such a row is called, by the rule of a results screen (identityOf), with a link where anyone may open it. */
+function calledIn(row, registry) {
+  const { name, producer, vintage, wineId } = identityOf(row.is, {}, { wines: registry });
+  return { name, producer, vintage, wineId };
+}
+
+module.exports = {
+  buildView, viewOf, getView, listTastings, holdsKey,
+  closedRecordOf, closedRecords, registryOf, calledIn, heldOn,
+};

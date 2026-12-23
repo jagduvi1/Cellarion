@@ -19,11 +19,15 @@
  * first two wines with them, so the record of the evening reads the same after
  * its guests are gone; only who judged alike then compares the tasters who are
  * left (services/tastingStats).
+ *
+ * The same pass deletes the old invitations to tasting groups
+ * (services/tastingGroupRetention).
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
 const { withoutTasters } = require('./tastingBringers');
+const { runGroupRetention } = require('./tastingGroupRetention');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -102,14 +106,16 @@ async function deleteOldGuests(now) {
   return { tastings, guests };
 }
 
-/** The whole daily pass. → { closed, tastings, guests } */
+/** The whole daily pass. → { closed, tastings, guests, groupInvitations, groupPointers } */
 async function runTastingRetention({ now = Date.now() } = {}) {
   const closed = await closeLeftOpen(now);
   const { tastings, guests } = await deleteOldGuests(now);
-  if (closed || guests) {
-    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s)`);
+  const groups = await runGroupRetention(now);
+  if (closed || guests || groups.groupInvitations || groups.groupPointers) {
+    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s); `
+      + `deleted ${groups.groupInvitations} old group invitation(s); took ${groups.groupPointers} tasting(s) out of groups that are gone`);
   }
-  return { closed, tastings, guests };
+  return { closed, tastings, guests, ...groups };
 }
 
 module.exports = { runTastingRetention };
