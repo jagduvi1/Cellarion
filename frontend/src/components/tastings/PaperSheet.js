@@ -2,17 +2,19 @@ import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
+import FlavourPick from './FlavourPick';
 import GridInput from './GridInput';
 import WineFacts from './WineFacts';
-import { LIMITS, gridFieldsOf, lineupOf } from '../../config/tastings';
+import { ownFlavours, tableFlavours } from '../../utils/tastingFlavours';
+import { LIMITS, asksForFlavours, gridFieldsOf, lineupOf } from '../../config/tastings';
 
 /**
  * What a taster on paper wrote beside their scores or places, for the host to
- * type in: for each glass still hidden the tasting grid and the guess, in the
- * forms every taster fills in, and the note. It is kept and sent like the scores
+ * type in: for each glass still hidden the tasting grid, the flavours and the
+ * guess, in the forms every taster fills in, and the note. It is kept and sent like the scores
  * (hooks/usePaperEntries).
  */
-export default function PaperSheet({ tasting, taster, entries, vocabulary, onClose }) {
+export default function PaperSheet({ tasting, taster, entries, vocabulary, flavourWords, onClose }) {
   const { t } = useTranslation();
   const sheet = useRef(null);
   const asked = tasting.guessFields.map((f) => f.field);
@@ -34,6 +36,15 @@ export default function PaperSheet({ tasting, taster, entries, vocabulary, onClo
               <legend>{t('tastings.table.wine', { letter, defaultValue: 'Wine {{letter}}' })}</legend>
               {gridFields.length > 0 && (
                 <GridInput fields={gridFields} value={entry.grid} onChange={(grid) => entries.edit(taster.id, letter, { grid })} />
+              )}
+              {asksForFlavours(tasting) && (
+                <FlavourPick
+                  value={entry.flavours}
+                  own={ownFlavours(tasting.glasses, (other) => entries.entryOf(taster.id, other), letter)}
+                  table={tableFlavours(tasting.glasses)}
+                  words={flavourWords}
+                  onChange={(flavours) => entries.edit(taster.id, letter, { flavours })}
+                />
               )}
               {asked.length > 0 && (
                 <WineFacts
@@ -71,5 +82,6 @@ PaperSheet.propTypes = {
   taster: PropTypes.object.isRequired,
   entries: PropTypes.object.isRequired,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
   onClose: PropTypes.func.isRequired,
 };

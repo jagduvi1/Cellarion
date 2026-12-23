@@ -103,7 +103,7 @@ test('score_wine for_taster_id saves the entry of that taster, as the host; with
   expect(saveEntry).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { userId: USER }, T, 'a', { score: 91 }, { forTaster: OLGA });
   expect(res.data).toEqual({ tasting_id: T, for_taster_id: OLGA, letter: 'A', score: 91, scale: '100', note: 'cherries' });
   // The note came off somebody's sheet.
-  expect(res.written_by_others).toEqual(['note', 'guess', 'grid']);
+  expect(res.written_by_others).toEqual(['note', 'guess', 'grid', 'flavours']);
 
   const own = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'a', score: 91 }, CTX));
   expect(saveEntry).toHaveBeenLastCalledWith(expect.anything(), { userId: USER }, T, 'a', { score: 91 });

@@ -1034,7 +1034,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       // (Their scores are not looked for as bare digits: a timestamp can hold any two.)
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
-        'bring', 'closedAt', 'createdAt', 'currency', 'date', 'drill', 'flight', 'glasses', 'gridFields', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
+        'bring', 'closedAt', 'createdAt', 'currency', 'date', 'drill', 'flavourMode', 'flight', 'glasses', 'gridFields', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
         'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'showPrices', 'startedAt', 'state', 'status', 'theme',
       ]);
       // An open tasting names its wines for everyone, and so does the export.

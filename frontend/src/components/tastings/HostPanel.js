@@ -98,7 +98,7 @@ SteadyList.propTypes = { children: PropTypes.node };
  * first try was lost, or it was revealed on another screen) closes its question,
  * which never becomes one about the next wine.
  */
-export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, onDeleted }) {
+export default function HostPanel({ tasting, act, vocabulary, flavourWords, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // The reveal the host is being asked to confirm, as it was offered when they
@@ -207,7 +207,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
         <PriceSetting tasting={tasting} act={act} />
       </div>
 
-      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />}
+      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} flavourWords={flavourWords} />}
 
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
@@ -260,6 +260,7 @@ HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
   paper: PropTypes.object,
   lookAgain: PropTypes.func.isRequired,
   onDeleted: PropTypes.func.isRequired,

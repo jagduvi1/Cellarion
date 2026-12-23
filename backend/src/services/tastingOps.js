@@ -36,11 +36,12 @@ const { headToHead, bestValue } = require('./tastingStats');
 const { notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
 const { levelsAsked, parseGridFields, referenceFrom, parseReference, countLevels } = require('./tastingGrid');
+const { flavourRecord } = require('./tastingFlavours');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
 const { rowsByWine, takenOutOfRow } = require('./tastingLineup');
 const { vocabulary } = require('./tastingVocabulary');
 const {
-  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, LIMITS, asksForPrice, letterAt,
+  MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, FLAVOUR_MODES, asksForFlavours, LIMITS, asksForPrice, letterAt,
 } = require('../config/tastings');
 const { LEVEL_AXES, LEVEL_FIELDS } = require('../config/profileLevels');
 const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
@@ -54,7 +55,7 @@ const sameId = (a, b) => String(a) === String(b);
 // ── Settings ────────────────────────────────────────────────────────────────
 
 const TEXT_FIELDS = [['place', LIMITS.place], ['theme', LIMITS.theme]];
-const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['method', METHODS], ['scale', SCALES], ['revealStep', REVEAL_STEPS]];
+const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['method', METHODS], ['scale', SCALES], ['revealStep', REVEAL_STEPS], ['flavourMode', FLAVOUR_MODES]];
 
 /** The settings a body names, checked. → { settings } | { error }. */
 function parseSettings(body = {}, { creating = false } = {}) {
@@ -452,10 +453,10 @@ const bringAsRead = (tasting) => (tasting.bring ? true : { $ne: true });
  * whether the results show the wines' prices, and whether the screens go through
  * the grid one field at a time, can change until it is closed; the mode, the key
  * holder, who brings the bottles, whether the wines are scored or ranked, the
- * scales, what is guessed and the fields of the grid only before it starts,
- * since they decide what the tasters were told and how they judged. Where the
- * price is guessed the currency is one of those: a price is judged in it, so
- * another one would judge the guesses anew.
+ * scales, what is guessed, the fields of the grid and whether flavours are named
+ * only before it starts, since they decide what the tasters were told and how
+ * they judged. Where the price is guessed the currency is one of those: a price
+ * is judged in it, so another one would judge the guesses anew.
  *
  * Where each taster brings a bottle, what the others brought is not the
  * host's to tell by changing a setting: while a bottle of somebody else's is in
@@ -485,6 +486,7 @@ async function updateTasting({ req, via }, id, body = {}) {
   const storedGuessFields = (tasting.guessFields || []).map(({ field, points }) => ({ field, points }));
   const structural = ['mode', 'keyHolder', 'scale', 'ownScale'].filter((k) => settings[k] !== undefined && settings[k] !== tasting[k]);
   if (settings.method !== undefined && isRanked(settings) !== isRanked(tasting)) structural.push('method');
+  if (settings.flavourMode !== undefined && settings.flavourMode !== (tasting.flavourMode || 'off')) structural.push('flavourMode');
   // What is guessed, and for how many points, is part of the rules too.
   if (settings.guessFields !== undefined && JSON.stringify(settings.guessFields) !== JSON.stringify(storedGuessFields)) {
     structural.push('guessFields');
@@ -983,17 +985,21 @@ async function revealWines({ req, via }, id, what) {
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
-/** The $set and arrayFilters that write what a closed tasting keeps: each wine's figures and how many placed it on each step, the votes between the first two, the best buy. */
+/** The $set and arrayFilters that write what a closed tasting keeps: each wine's figures, how many placed it on each step and the flavours the group gave it, the votes between the first two, the best buy. */
 function resultWrites(tasting) {
   const unfrozen = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
   const tally = tallyFor(unfrozen, unfrozen.wines);
   const $set = { headToHead: headToHead(unfrozen), bestValue: bestValue(unfrozen) };
   const arrayFilters = [];
   const levels = levelsAsked(tasting.gridFields);
-  const placed = (wine) => countLevels((tasting.entries || []).filter((e) => sameId(e.wine, wine._id)), levels);
+  const entriesOf = (wine) => (tasting.entries || []).filter((e) => sameId(e.wine, wine._id));
   tasting.wines.forEach((wine, i) => {
     const { average, count, spread, low, high, rank } = tally.get(String(wine._id));
-    $set[`wines.$[w${i}].result`] = { average, count, spread, low, high, rank, ...(levels.length ? { levels: placed(wine) } : {}) };
+    $set[`wines.$[w${i}].result`] = {
+      average, count, spread, low, high, rank,
+      ...(levels.length ? { levels: countLevels(entriesOf(wine), levels) } : {}),
+      ...(asksForFlavours(tasting) ? flavourRecord(entriesOf(wine)) : {}),
+    };
     arrayFilters.push({ [`w${i}._id`]: wine._id });
   });
   return { $set, arrayFilters };

@@ -310,7 +310,7 @@ describe('the results', () => {
   test('"save your notes" promises no rating, since a rank is none', async () => {
     view = revealed();
     renderRoom();
-    expect(await screen.findByText('Your ranks and notes, and the tasting grid if you filled one in, go into your journal as one entry. Nothing is saved unless you say so.')).toBeTruthy();
+    expect(await screen.findByText('Your ranks and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry. Nothing is saved unless you say so.')).toBeTruthy();
     expect(screen.queryByText(/your score onto your own bottles/)).toBeNull();
   });
 

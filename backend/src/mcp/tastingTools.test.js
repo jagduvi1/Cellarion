@@ -154,7 +154,7 @@ describe('written_by_others names every field that holds other people\'s text', 
       { id: TASTER_ANNA, name: theirs('guest'), role: 'taster', state: 'joined', guest: true, me: false },
       { id: TASTER_ME, name: 'Me', role: 'host', state: 'joined', guest: false, me: true },
     ],
-    bring: true,
+    bring: true, flavourMode: 'free',
     // A wine from a shared cellar or the registry: also what the user brings has a name somebody else wrote.
     myWines: [{ id: W1, wine: theirWine, letter: 'A', answer: { ...theirFacts(), currency: 'EUR' } }],
     flight: [{ id: W1, bag: 1, flight: 1, wine: theirWine, hasBottle: false, letter: 'A', revealed: true, broughtBy: theirs('guest'), answer: { ...theirFacts(), currency: 'EUR' } }],
@@ -162,12 +162,13 @@ describe('written_by_others names every field that holds other people\'s text', 
       {
         letter: 'A', flight: 1, revealed: true, wine: theirWine, my: null, broughtBy: theirs('guest'),
         result: { average: 86, low: 86, high: 86, spread: null, count: 1, rank: 1, mostDivisive: false, myDelta: null },
-        scores: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('note'), guess: { wine: null, ...theirFacts() }, points: { points: 0, of: 70, fields: {} } }],
+        scores: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('note'), guess: { wine: null, ...theirFacts() }, points: { points: 0, of: 70, fields: {} }, flavours: [{ name: theirs('flavour') }] }],
+        flavours: { tasters: 2, group: [{ name: theirs('flavour'), count: 2, mine: false }], mine: [], profile: { source: 'ai', lang: 'en', words: [{ name: theirs('profile'), count: 0, mine: false }] } },
         answer: { ...theirFacts(), currency: 'EUR' }, askDrunk: false,
       },
       {
         letter: 'B', flight: 1, revealed: false, wine: null, my: null, scoredBy: [TASTER_ANNA],
-        paper: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('sheet'), guess: { wine: null, ...theirFacts() } }],
+        paper: [{ taster: TASTER_ANNA, score: 86, scale: '100', note: theirs('sheet'), guess: { wine: null, ...theirFacts() }, flavours: [{ name: theirs('flavour') }] }],
       },
     ],
     leaderboard: [{ taster: TASTER_ANNA, points: 0, of: 70 }],
@@ -185,7 +186,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     const res = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
     for (const path of ['name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer.producer', 'flight.answer.grapes', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-      'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region']) {
+      'glasses.brought_by', 'my_wines.wine', 'my_wines.answer.region', 'glasses.paper_entries.note', 'glasses.paper_entries.guess.region', 'glasses.paper_entries.flavours']) {
       expect(found).toContain(path);
     }
     expect(unmarked(res)).toEqual([]);
@@ -195,7 +196,7 @@ describe('written_by_others names every field that holds other people\'s text', 
     views.getView.mockResolvedValue({ view: othersView() });
     const res = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
     const found = theirsIn(res.data);
-    for (const path of ['name', 'wines.wine', 'wines.answer.producer', 'wines.answer.region', 'wines.brought_by', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess.appellation', 'guess_leaderboard.taster', 'statistics.palates.mine.closest.taster', 'statistics.palates.closest_pair.a']) {
+    for (const path of ['name', 'wines.wine', 'wines.answer.producer', 'wines.answer.region', 'wines.brought_by', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess.appellation', 'wines.scores.flavours', 'wines.flavours.group.word', 'wines.flavours.registry_profile.words.word', 'guess_leaderboard.taster', 'statistics.palates.mine.closest.taster', 'statistics.palates.closest_pair.a']) {
       expect(found).toContain(path);
     }
     expect(unmarked(res)).toEqual([]);

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import WineFacts from './WineFacts';
 import { GridLine } from './GridInput';
 import { moveBetweenSteps, stepProps } from './LevelInput';
-import { GRID_TEXTS, LEVEL_STEPS, gridFieldText, gridFieldsOf, gridStepText, guessFieldText, isPlaced, lineupOf } from '../../config/tastings';
+import { GRID_TEXTS, LEVEL_STEPS, gridFieldText, gridFieldsOf, gridStepText, flavoursText, guessFieldText, isPlaced, lineupOf } from '../../config/tastings';
 import '../../pages/tastings/TastingGrid.css';
 
 // Long enough to see which step was tapped, and to tap another one.
@@ -17,8 +17,9 @@ const isGuessed = (guess, field) => {
 };
 
 /**
- * One glass, one field at a time, in the fixed order: the grid, then each thing
- * that is guessed, then a last card with what the table shows for a score and a
+ * One glass, one field at a time, in the fixed order: the grid, then the flavours
+ * where they are named (`flavours`, the control for them), then each thing that is
+ * guessed, then a last card with what the table shows for a score and a
  * note (`children`, called `lastName`). A level that is tapped moves on by
  * itself; anything else waits for "Next", which also passes over a field that is
  * left empty. A glass opens at the first field still empty; which card is shown
@@ -30,11 +31,12 @@ const isGuessed = (guess, field) => {
  * goes to its first card, and `glassName`, the id of what names the glass, says
  * with the card's name which one it is.
  */
-export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess, onLeave, onNextWine = null, led = false, glassName, lastName, lastDone, children }) {
+export default function DrillSteps({ tasting, entry, vocabulary, flavours = null, onGrid, onGuess, onLeave, onNextWine = null, led = false, glassName, lastName, lastDone, children }) {
   const { t } = useTranslation();
   const nameId = useId();
   const steps = [
     ...gridFieldsOf(tasting).map((field) => ({ key: `grid.${field}`, field, grid: true, name: gridFieldText(t, field), done: isPlaced(entry.grid, field) })),
+    ...(flavours ? [{ key: 'flavours', flavours: true, name: flavoursText(t), done: entry.flavours.length > 0 }] : []),
     ...tasting.guessFields.map(({ field }) => ({ key: `guess.${field}`, field, name: guessFieldText(t, field), done: isGuessed(entry.guess, field) })),
     { key: 'last', name: lastName, done: lastDone },
   ];
@@ -88,7 +90,7 @@ export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess
           </li>
         ))}
       </ol>
-      <div className="tasting-grid-card" key={now.key} ref={card} onFocus={stay} onChange={stay}>
+      <div className="tasting-grid-card" key={now.key} ref={card} onFocus={stay} onChange={stay} onClick={stay}>
         <h3 id={nameId} ref={name} tabIndex={-1} aria-describedby={glassName}>{now.name}</h3>
         {now.grid && GRID_TEXTS.includes(now.field) && (
           <GridLine field={now.field} value={value} onChange={(text) => onGrid({ [now.field]: text })} onLeave={onLeave} named />
@@ -106,7 +108,8 @@ export default function DrillSteps({ tasting, entry, vocabulary, onGrid, onGuess
             ))}
           </div>
         )}
-        {!now.grid && !last && (
+        {now.flavours && flavours}
+        {!now.grid && !now.flavours && !last && (
           <WineFacts fields={[now.field]} value={entry.guess} onChange={onGuess} vocabulary={vocabulary} lineup={lineupOf(tasting)} currency={tasting.currency} />
         )}
         {last && children}
@@ -124,6 +127,7 @@ DrillSteps.propTypes = {
   tasting: PropTypes.object.isRequired,
   entry: PropTypes.object.isRequired,
   vocabulary: PropTypes.object,
+  flavours: PropTypes.node,
   onGrid: PropTypes.func.isRequired,
   onGuess: PropTypes.func.isRequired,
   onLeave: PropTypes.func.isRequired,

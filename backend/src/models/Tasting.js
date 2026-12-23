@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const {
   MODES, KEY_HOLDERS, SCALES, METHODS, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
-  GRID_FIELDS, GRID_LEVELS, gridFieldDefs,
+  GRID_FIELDS, GRID_LEVELS, gridFieldDefs, FLAVOUR_MODES,
 } = require('../config/tastings');
 
 // A tasting: an evening with a host, a flight of wines and a group of
@@ -104,6 +104,17 @@ const guessFieldSchema = new mongoose.Schema({
 // fields it asks for hold anything. With nothing in it there is none.
 const gridSchema = new mongoose.Schema(gridFieldDefs(), { _id: false });
 
+// One flavour, as it was typed (utils/flavourText cleanFlavour). `key` is the
+// word's name in a fixed list of flavours. There is no such list, and nothing
+// writes one: the comparison (flavourId) goes by it where it is there.
+const flavourDefs = () => ({
+  name: { type: String, required: true, trim: true, maxlength: LIMITS.flavourText },
+  key: { type: String, trim: true, maxlength: 40, match: /^[a-z0-9_.-]+$/, default: undefined },
+});
+const flavourSchema = new mongoose.Schema(flavourDefs(), { _id: false });
+// The same with how many tasters chose it, and nothing of who they were.
+const flavourCountSchema = new mongoose.Schema({ ...flavourDefs(), count: { type: Number, required: true } }, { _id: false });
+
 // How many tasters placed a wine on each of the five steps of a level.
 const levelCountsSchema = new mongoose.Schema(
   Object.fromEntries(GRID_LEVELS.map((field) => [field, { type: [Number], default: undefined }])),
@@ -125,6 +136,10 @@ const resultSchema = new mongoose.Schema({
   rank: { type: Number, default: null },
   // Where the tasting has a grid, for the levels it asks for.
   levels: { type: levelCountsSchema, default: undefined },
+  // Where the tasters name flavours: the words at least two of them gave this
+  // wine, most first, and how many gave it any (services/tastingFlavours).
+  flavours: { type: [flavourCountSchema], default: undefined },
+  flavourTasters: { type: Number, default: undefined },
 }, { _id: false });
 
 // How many of the group preferred the first wine of the evening to the second,
@@ -219,6 +234,12 @@ const entrySchema = new mongoose.Schema({
   note: { type: String, maxlength: LIMITS.note, default: '' },
   guess: { type: guessSchema, default: null },
   grid: { type: gridSchema, default: null },
+  // Where the tasters name flavours: this one's words, in the order they gave them.
+  flavours: {
+    type: [flavourSchema],
+    default: [],
+    validate: { validator: (v) => !v || v.length <= LIMITS.flavours, message: `At most ${LIMITS.flavours} flavours for a glass` },
+  },
   updatedAt: { type: Date, default: Date.now },
 }, { _id: false });
 
@@ -254,6 +275,8 @@ const tastingSchema = new mongoose.Schema({
   // The screens take a taster through a glass one field at a time. How it is
   // shown and nothing more; never true without a grid.
   drill: { type: Boolean, default: false },
+  // Whether each taster names the flavours of a glass.
+  flavourMode: { type: String, enum: FLAVOUR_MODES, default: 'off' },
   // The currency the wines' prices are in, for a price guess and for value.
   currency: { type: String, trim: true, maxlength: 3, default: null },
   // Whether the results tell everyone in the tasting what each wine cost. The

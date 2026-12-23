@@ -19,7 +19,7 @@
  * whose close was cut short before that gets them first.
  *
  * Export: the tastings the member was in, as their own screen shows them
- * (services/tastingView), with their OWN scores, notes and guesses only. It
+ * (services/tastingView), with their OWN scores, notes, guesses and flavours only. It
  * never says more than that screen: no other taster's name or entry, no wine
  * they were not shown, and no letter beside a wine they may not match yet.
  */
@@ -179,6 +179,7 @@ function tastingExportRow(tasting, userId) {
     guessFields: view.guessFields,
     gridFields: view.gridFields,
     drill: view.drill,
+    flavourMode: view.flavourMode,
     currency: view.currency,
     showPrices: view.showPrices,
     status: view.status,
@@ -224,6 +225,7 @@ function tastingExportRow(tasting, userId) {
       note: my.note,
       ...(my.guess !== undefined ? { guess: factsOut(my.guess, lineup) } : {}),
       ...(my.grid !== undefined ? { grid: my.grid } : {}),
+      ...(my.flavours !== undefined ? { flavours: my.flavours.map(({ name }) => name) } : {}),
       updatedAt: my.updatedAt,
     })),
     // Where each taster brings a bottle: the member's own, with its letter.

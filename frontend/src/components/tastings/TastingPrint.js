@@ -8,7 +8,7 @@ import { byRank } from './TastingResults';
 import SITE_URL from '../../config/siteUrl';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { appLocale, formatDateTime } from '../../utils/appLocale';
-import { averageRankText, faultyText, gridFieldsOf, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { asksForFlavours, averageRankText, faultyText, gridFieldsOf, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // Where a sheet of paper, which has no link to tap, says there is more to read.
 const POLICY = `${SITE_URL.replace(/^https?:\/\//, '')}/privacy`;
@@ -69,8 +69,8 @@ function sheetLineup(tasting) {
  * For somebody without a phone it is the only thing they read, so it says what
  * a guest reads before joining: who is shown what they write, that it is kept,
  * and how it goes away. Above the glasses, so it is on the first page however
- * many there are. Where the tasting has a grid each glass has a second row for it
- * (PrintGrid). Under them are the wines there are to choose from, where the
+ * many there are. Where the tasting has a grid, or its tasters name flavours, each
+ * glass has a second row for them (PrintGrid). Under them are the wines there are to choose from, where the
  * tasting names them (sheetLineup).
  */
 function Sheet({ tasting, rows: all }) {
@@ -79,12 +79,14 @@ function Sheet({ tasting, rows: all }) {
   const { min, max } = SCALE_META[tasting.scale];
   const lineup = sheetLineup(tasting);
   const gridFields = gridFieldsOf(tasting);
+  const flavoured = asksForFlavours(tasting);
+  const second = gridFields.length > 0 || flavoured;
   const kind = `tasting-print-sheet${ranking ? ' tasting-print-sheet--ranked' : ''}${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`;
   return (
     <>
       <p className="tasting-print-name">{t('common.name', 'Name')}: <span /></p>
-      {/* What is said of a ranking names no grid, and the lines and boxes of one are shown to everyone too. */}
-      <p>{[ranking && rankedAtRevealText(t), (!ranking || gridFields.length > 0) && shownAtRevealText(t)].filter(Boolean).join(' ')} {t('tastings.print.kept', {
+      {/* What is said of a ranking names no grid and no flavours, and those are shown to everyone too. */}
+      <p>{[ranking && rankedAtRevealText(t), (!ranking || second) && shownAtRevealText(t)].filter(Boolean).join(' ')} {t('tastings.print.kept', {
         address: POLICY,
         defaultValue: 'The host types in what you write here, in Cellarion. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host. More: {{address}}',
       })}</p>
@@ -107,13 +109,13 @@ function Sheet({ tasting, rows: all }) {
             <tbody>
               {rows.map((row) => (
                 <Fragment key={row.letter}>
-                  <tr className={gridFields.length > 0 ? 'tasting-print-row--grid' : undefined}>
+                  <tr className={second ? 'tasting-print-row--grid' : undefined}>
                     <th scope="row"><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>
                     <td />
                     {tasting.guessFields.map(({ field }) => <td key={field} />)}
                     <td />
                   </tr>
-                  {gridFields.length > 0 && <tr><td colSpan={tasting.guessFields.length + 3}><PrintGrid fields={gridFields} /></td></tr>}
+                  {second && <tr><td colSpan={tasting.guessFields.length + 3}><PrintGrid fields={gridFields} flavours={flavoured} /></td></tr>}
                 </Fragment>
               ))}
             </tbody>

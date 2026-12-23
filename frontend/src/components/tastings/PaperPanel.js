@@ -74,11 +74,11 @@ PaperPlace.propTypes = { ...PaperScore.propTypes, noteId: PropTypes.string.isReq
  * while the tasting runs. Once there are glasses, type in the scores off their
  * sheets, or the places where the wines are ranked, a row for each and a
  * column for each glass, until the wine is revealed. A name opens the rest of
- * that sheet, the guesses and the notes (PaperSheet).
+ * that sheet, what stands beside the scores (PaperSheet).
  *
  * `entries` is theirs, from hooks/usePaperEntries.
  */
-export default function PaperPanel({ tasting, act, entries, vocabulary }) {
+export default function PaperPanel({ tasting, act, entries, vocabulary, flavourWords }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [name, setName] = useState('');
@@ -180,7 +180,7 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
         </label>
         <button type="submit" className="btn btn-secondary" disabled={adding || !name.trim()}>{t('tastings.paper.add', 'Add')}</button>
       </form>
-      {sheetOf && <PaperSheet tasting={tasting} taster={sheetOf} entries={entries} vocabulary={vocabulary} onClose={() => setReading(null)} />}
+      {sheetOf && <PaperSheet tasting={tasting} taster={sheetOf} entries={entries} vocabulary={vocabulary} flavourWords={flavourWords} onClose={() => setReading(null)} />}
     </div>
   );
 }
@@ -190,4 +190,5 @@ PaperPanel.propTypes = {
   act: PropTypes.func.isRequired,
   entries: PropTypes.object,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
 };

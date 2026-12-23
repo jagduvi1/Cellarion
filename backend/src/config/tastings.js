@@ -82,6 +82,20 @@ const GRID_STEPS = Object.freeze({
 // a difference, not a habit.
 const CALIBRATION_MIN_WINES = 3;
 
+// Whether the tasters name the flavours of each wine (services/tastingFlavours).
+//   off   they do not
+//   free  each gives a glass up to LIMITS.flavours words of their own
+const FLAVOUR_MODES = Object.freeze(['off', 'free']);
+/** Do the tasters of this tasting name flavours? One without the setting does not ask. */
+const asksForFlavours = (tasting) => (tasting.flavourMode || 'off') !== 'off';
+// The words offered while a taster types: the flavours of the registry's tasting
+// profiles that at least `minWines` wines share, the `max` most used, read once in
+// `keepMs` and again after `retryMs` where that failed (services/tastingVocabulary).
+const FLAVOUR_WORDS = Object.freeze({ max: 400, minWines: 3, keepMs: 24 * 60 * 60 * 1000, retryMs: 10 * 60 * 1000 });
+// What is the group's word: one that at least `minTasters` chose. `shown` of them
+// go out with a wine, and `kept` stay with a closed tasting.
+const FLAVOUR_GROUP = Object.freeze({ minTasters: 2, shown: 12, kept: 40 });
+
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
 const TASTER_STATES = Object.freeze(['invited', 'joined', 'declined']);
@@ -121,6 +135,9 @@ const LIMITS = Object.freeze({
   // The two lines of a tasting grid.
   gridAppearance: 80,
   gridNose: 160,
+  // Flavour words one taster gives one glass, and how long one may be (utils/flavourText).
+  flavours: 8,
+  flavourText: 40,
 });
 
 /** How long each line of a grid may be. */
@@ -196,5 +213,6 @@ function letterAt(index) {
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs,
+  FLAVOUR_MODES, asksForFlavours, FLAVOUR_WORDS, FLAVOUR_GROUP, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS, RATE, letterAt,
 };

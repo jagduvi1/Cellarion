@@ -31,6 +31,7 @@ export function tastingView(over = {}) {
     guessFields: [],
     gridFields: [],
     drill: false,
+    flavourMode: 'off',
     calibration: null,
     currency: null,
     showPrices: false,

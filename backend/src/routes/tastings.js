@@ -10,7 +10,7 @@ const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
   startTasting, revealWines, closeTasting, deleteTasting,
 } = require('../services/tastingOps');
-const { vocabulary } = require('../services/tastingVocabulary');
+const { vocabulary, flavourWords } = require('../services/tastingVocabulary');
 const {
   inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember, claimGuestSeat,
@@ -56,7 +56,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // those of them the text is found in → { tastings, truncated }.
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, gridFields?, drill?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, gridFields?, drill?, flavourMode?, wines? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link.
@@ -67,6 +67,13 @@ router.post('/join', handle((req) => joinAsMember(ctx(req), req.body?.code)));
 router.get('/vocabulary', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.json((await vocabulary()).body);
+}));
+
+// GET /api/tastings/flavour-words — the flavours offered to a taster who types one.
+router.get('/flavour-words', asyncHandler(async (req, res) => {
+  const body = await flavourWords();
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.json(body);
 }));
 
 // GET /api/tastings/:id[?v=<version>] — the tasting as this member may see
@@ -159,7 +166,7 @@ router.patch('/:id/glasses/:letter', handle((req) => setFaulty(ctx(req), req.par
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
-// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess?, grid? } → { entry, version, saved, cleared }
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess?, grid?, flavours? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.
 router.put('/:id/entries/:letter', handle((req) => saveEntry(
   ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },

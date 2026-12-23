@@ -15,7 +15,7 @@ import { startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
   GUESS_FIELDS, GUESS_POINTS, LIMITS, METHODS, MODES, REVEAL_STEPS, SCALES,
-  guessFieldText, isRanked, keyHoldersFor, keyHolderText, methodText, modeText, needsHelper as asksForHelper, revealStepText,
+  asksForFlavours, flavoursAskedText, guessFieldText, isRanked, keyHoldersFor, keyHolderText, methodText, modeText, needsHelper as asksForHelper, revealStepText,
 } from '../../config/tastings';
 
 const pad = (n, width = 2) => String(n).padStart(width, '0');
@@ -185,8 +185,8 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.fu
  *
  * How it runs is one form, in the order a host decides it: how the wines are
  * judged, what the tasters know, who brings (and bags) the bottles, what is
- * guessed, what the tasters assess (GridSetup), whether the prices are told, and
- * how the reveal goes. A choice that another one rules out is not shown.
+ * guessed, what the tasters assess (GridSetup) and whether they name the flavours,
+ * whether the prices are told, and how the reveal goes. A choice that another one rules out is not shown.
  *
  * Who has no phone is added here too, by name, so their sheets are printed and
  * on the table before the start. `paper` is what is typed in off those sheets
@@ -308,6 +308,10 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
         )}
         <GuessSetup tasting={tasting} act={act} save={save} currency={user?.preferences?.currency} />
         <GridSetup tasting={tasting} save={save} />
+        <label className="tasting-switch">
+          <input type="checkbox" checked={asksForFlavours(tasting)} onChange={(e) => save({ flavourMode: e.target.checked ? 'free' : 'off' })} />
+          <span>{flavoursAskedText(t)}</span>
+        </label>
         <PriceSetting tasting={tasting} act={act} />
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}

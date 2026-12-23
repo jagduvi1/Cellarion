@@ -18,6 +18,8 @@ const { isValidId } = require('../utils/validation');
 const { getCellarRole } = require('../utils/cellarAccess');
 
 const MAX_PAIRINGS = 20;
+// What a pairing's notes hold (models/JournalEntry); the notes saved from a tasting are fitted to it.
+const PAIRING_NOTES_MAX = 500;
 const MAX_PEOPLE = 20;
 const MAX_PHOTOS = 10;
 const OCCASIONS = ['dinner', 'tasting', 'celebration', 'casual', 'gift', 'travel', 'other'];
@@ -76,7 +78,7 @@ function sanitizeEntry(body) {
       wine: p.wine && isValidId(String(p.wine)) ? p.wine : null,
       wineName: stripHtml(String(p.wineName || '')).slice(0, 200),
       vintage: stripHtml(String(p.vintage || '')).slice(0, 12),
-      notes: stripHtml(String(p.notes || '')).slice(0, 500),
+      notes: stripHtml(String(p.notes || '')).slice(0, PAIRING_NOTES_MAX),
       grid: gridOf(p.grid)
     }));
   }
@@ -227,5 +229,5 @@ async function deleteEntry(userId, entryId, req, opts = {}) {
 
 module.exports = {
   sanitizeEntry, validatePairingRefs, createEntry, updateEntry, deleteEntry,
-  OCCASIONS, MAX_PAIRINGS, MAX_PEOPLE,
+  OCCASIONS, MAX_PAIRINGS, PAIRING_NOTES_MAX, MAX_PEOPLE,
 };

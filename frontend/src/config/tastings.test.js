@@ -12,7 +12,7 @@
  * backend cannot load this ES module.
  */
 import backend from '../../../backend/src/config/tastings.js';
-import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, entryDone, letterAt } from './tastings';
+import { MODES, KEY_HOLDERS_BY_MODE, keyHoldersFor, METHODS, SCALES, REVEAL_STEPS, LIMITS, SCORE_STEP, GUESS_FIELDS, GUESS_POINTS, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, FLAVOUR_MODES, asksForFlavours, entryDone, letterAt } from './tastings';
 import { SCALE_META } from '../utils/ratingUtils';
 
 test('the same modes, each with the same choice of key holder', () => {
@@ -42,6 +42,11 @@ test('the same grid fields, step names and limits', () => {
   expect([LIMITS.gridAppearance, LIMITS.gridNose]).toEqual([backend.GRID_TEXT_MAX.appearance, backend.GRID_TEXT_MAX.nose]);
 });
 
+test('the same ways to name flavours, and a tasting without the setting asks for none on either side', () => {
+  expect(FLAVOUR_MODES).toEqual([...backend.FLAVOUR_MODES]);
+  for (const flavourMode of [undefined, ...FLAVOUR_MODES]) expect([flavourMode, asksForFlavours({ flavourMode })]).toEqual([flavourMode, backend.asksForFlavours({ flavourMode })]);
+});
+
 test('a glass is done with its score, or its place where the wines are ranked: not with a full grid or a guess, which come before it', () => {
   const scored = { method: 'score', gridFields: ['nose', 'acidity', 'body'], guessFields: [{ field: 'vintage', points: 10 }] };
   const ranked = { ...scored, method: 'rank' };
@@ -55,6 +60,7 @@ test('a glass is done with its score, or its place where the wines are ranked: n
 });
 
 test('no field on a screen is longer than the server stores', () => {
+  expect(Object.keys(LIMITS)).toEqual(expect.arrayContaining(['flavours', 'flavourText']));
   for (const [field, max] of Object.entries(LIMITS)) expect(max).toBe(backend.LIMITS[field]);
 });
 

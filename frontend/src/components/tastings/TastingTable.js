@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import Icon from '../Icon';
 import DrillSteps from './DrillSteps';
+import FlavourPick from './FlavourPick';
 import GridInput from './GridInput';
 import ScoreInput, { scoreText } from './ScoreInput';
 import RankingPanel from './RankingPanel';
@@ -11,7 +12,8 @@ import SaveState from './SaveState';
 import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
-import { LIMITS, SCALES, entryDone, faultyText, gridFieldsOf, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { ownFlavours, tableFlavours } from '../../utils/tastingFlavours';
+import { LIMITS, SCALES, asksForFlavours, entryDone, faultyText, flavoursText, gridFieldsOf, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -34,11 +36,14 @@ const SWIPE_PX = 60;
  * everyone is shown what is entered is then said before the first field: by the
  * note it would come after most of it is written.
  *
+ * Where the tasters name flavours they stand between the score and the note;
+ * beside a grid they are, like it, what is found in the glass, and follow it.
+ *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
  * being typed in is finished for its own glass before the next is shown.
  */
-export default function TastingTable({ tasting, entries, vocabulary, onShowResults }) {
+export default function TastingTable({ tasting, entries, vocabulary, flavourWords, onShowResults }) {
   const { t } = useTranslation();
   const glasses = tasting.glasses || [];
   const ranking = isRanked(tasting);
@@ -109,6 +114,9 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
   const drilling = Boolean(tasting.drill) && gridded;
   const onGrid = (grid) => entries.edit(glass.letter, { grid });
   const onGuess = (guess) => entries.edit(glass.letter, { guess });
+  const flavoured = asksForFlavours(tasting);
+  // What is said by the note of a ranking names no flavours either.
+  const saidFirst = gridded || (ranking && flavoured);
 
   const scoring = (
     <>
@@ -147,13 +155,24 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
           placeholder={t('tastings.table.notePlaceholder', 'A line about this wine (optional)')}
           onChange={(e) => entries.edit(glass.letter, { note: e.target.value })}
           onBlur={() => entries.flush()}
-          aria-describedby={[gridded && 'tasting-grid-shown', (ranking || !gridded) && 'tasting-note-shown'].filter(Boolean).join(' ')}
+          aria-describedby={[saidFirst && 'tasting-grid-shown', (ranking || !gridded) && 'tasting-note-shown'].filter(Boolean).join(' ')}
         />
       </label>
       {(ranking || !gridded) && (
         <p className="help-text tasting-note-shown" id="tasting-note-shown">{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)}</p>
       )}
     </>
+  );
+  const tagging = flavoured && canScore && (
+    <FlavourPick
+      value={entry.flavours}
+      own={ownFlavours(glasses, entries.entryOf, glass.letter)}
+      table={tableFlavours(glasses)}
+      words={flavourWords}
+      onChange={(flavours) => entries.edit(glass.letter, { flavours })}
+      onLeave={() => entries.flush()}
+      named={drilling}
+    />
   );
   const guessing = asked.length > 0 && (
     <fieldset className="tasting-guess">
@@ -200,16 +219,23 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
             </div>
           </dl>
           {glass.my && glass.my.note && <p className="tasting-glass-mynote">{glass.my.note}</p>}
+          {flavoured && glass.my?.flavours?.length > 0 && (
+            <p className="tasting-flavours-mine">
+              <span className="tasting-sr">{flavoursText(t)}: </span>
+              {glass.my.flavours.map((word) => <span key={word.name} className="tasting-tag tasting-tag--quiet tasting-flavour">{word.name}</span>)}
+            </p>
+          )}
           <button type="button" className="btn btn-secondary" onClick={onShowResults}>{t('tastings.table.seeResults', 'See the results')}</button>
         </div>
       ) : canScore ? (
         <div className="tasting-glass-entry" key={glass.letter}>
-          {gridded && <p className="help-text tasting-grid-shown" id="tasting-grid-shown">{shownAtRevealText(t)}</p>}
+          {saidFirst && <p className="help-text tasting-grid-shown" id="tasting-grid-shown">{shownAtRevealText(t)}</p>}
           {drilling ? (
             <DrillSteps
               tasting={tasting}
               entry={entry}
               vocabulary={vocabulary}
+              flavours={tagging || null}
               onGrid={onGrid}
               onGuess={onGuess}
               onLeave={() => entries.flush()}
@@ -226,11 +252,12 @@ export default function TastingTable({ tasting, entries, vocabulary, onShowResul
           ) : gridded ? (
             <>
               <GridInput fields={gridFields} value={entry.grid} onChange={onGrid} onLeave={() => entries.flush()} />
+              {tagging}
               {guessing}
               <div className="tasting-grid-verdict">{scoring}{noting}</div>
             </>
           ) : (
-            <>{scoring}{noting}{guessing}</>
+            <>{scoring}{tagging}{noting}{guessing}</>
           )}
           <SaveState state={state} empty={ranking || drilling ? null : t('tastings.table.hint', 'Drag, tap − and +, or type a score.')} />
         </div>
@@ -284,5 +311,6 @@ TastingTable.propTypes = {
   tasting: PropTypes.object.isRequired,
   entries: PropTypes.object.isRequired,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
   onShowResults: PropTypes.func.isRequired,
 };

@@ -138,7 +138,7 @@ test('an assistant is told that a level is the user\'s to say, what the steps ar
   const { grid } = tool('score_wine').inputSchema;
   expect(grid.description).toMatch(/sweetness 1 dry, 2 off-dry, 3 medium-dry, 4 medium-sweet, 5 sweet; body 1 light to 5 full; finish 1 short to 5 long/);
   expect(grid.description).toMatch(/what the USER said, never a level of your own and never one read from the registry or their cellar/);
-  expect(tool('score_wine').description).toMatch(/grid is the user's own assessment, where the tasting has a grid .*only the fields sent change, null clears one and grid null all of them, and only what the tasting asks for is kept\. An entry left with nothing in it is removed\. The scale is/);
+  expect(tool('score_wine').description).toMatch(/grid is the user's own assessment, where the tasting has a grid .*only the fields sent change, null clears one and grid null all of them, and only what the tasting asks for is kept\..* An entry left with nothing in it is removed\. The scale is/);
   expect(tool('update_tasting').description).toMatch(/grid_fields[^.]* only before the start/);
   expect(tool('update_tasting').description).toMatch(/reveal step, drill and show_prices can change until the tasting is closed/);
   expect(tool('tasting_results').description).toMatch(/Call it the tasting profile, never the right answer/);
@@ -147,7 +147,7 @@ test('an assistant is told that a level is the user\'s to say, what the steps ar
   for (const name of ['get_tasting', 'tasting_results']) expect(tool(name).description).toMatch(/source on each level says where it is from: ai \(the wine's registry profile, AI-generated and not verified\), curator \(the same, checked by a curator\) or host \(set by the host for this tasting\)/);
   // And who is done, where the score comes last.
   expect(tool('get_tasting').description).toMatch(/scored_by \(who is done with it: who scored it or, where there is no grid, guessed at it, [^)]*nor a grid: with one on the score is entered last, so whoever has only filled it in or guessed is still at it/);
-  expect(tool('save_tasting_notes').description).toMatch(/their score, note and grid/);
+  expect(tool('save_tasting_notes').description).toMatch(/their score, note, flavours and grid/);
   expect(instructionsNow()).toMatch(/score_wine takes the user's own assessment of the glass as grid/);
   expect(instructionsNow()).toMatch(/with drill on the fields are asked one at a time/);
 });

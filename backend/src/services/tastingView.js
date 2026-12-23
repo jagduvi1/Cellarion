@@ -37,6 +37,13 @@
  * that are theirs to answer for, which name the wine already. Never on a hidden
  * glass, not even one the asker may name, and on no row a taster reads.
  *
+ * Where the tasters name flavours (services/tastingFlavours) a glass holds the
+ * asker's own words, and from its reveal on everybody's, the group's and, for a
+ * member, those of the wine's registry profile. Before that a word of somebody
+ * else is not in here in any shape, nor that there is one. The profile says what
+ * the wine is: it is looked up for revealed wines alone (contextFor), so there is
+ * none here to let out for a hidden one.
+ *
  * The same wine poured twice is one row of the line-up (services/tastingLineup)
  * with how many glasses there are of it. That one of them is still hidden
  * follows from that; which one it is nothing says. The host of a semi-blind
@@ -61,10 +68,11 @@ const Cellar = require('../models/Cellar');
 const Tasting = require('../models/Tasting');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { GUEST_RETENTION_DAYS, LIMITS, isRanked, asksForPrice, showsPrices } = require('../config/tastings');
+const { GUEST_RETENTION_DAYS, LIMITS, isRanked, asksForPrice, showsPrices, asksForFlavours } = require('../config/tastings');
 const { tallyFor, scoreOn } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
 const { levelsAsked, gridOut, levelsOut, referenceOut, calibrationOf } = require('./tastingGrid');
+const { flavoursOf, profileFlavours, flavoursOut } = require('./tastingFlavours');
 const { tastingStats } = require('./tastingStats');
 const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
@@ -176,9 +184,11 @@ function resultOut(figures, mine) {
  * The tasting as `me` (their own taster row) may see it. Pure: `ctx` holds
  * what had to be looked up — names: Map(user id → name), wines: Map(registry
  * wine id → { _id, name, producer, type }) for wines anyone may open,
- * askDrunk: Set(bottle id) of the asker's own bottles still to be answered, and
+ * askDrunk: Set(bottle id) of the asker's own bottles still to be answered,
  * member: whether they are a member who is not on a public demo session, who
- * reads a wine's profile to the step (tastingGrid.referenceOut).
+ * reads a wine's profile to the step (tastingGrid.referenceOut) and its flavours,
+ * and profiles: Map(registry wine id → tastingFlavours.profileFlavours) of the
+ * revealed wines, for such a member where flavours are named.
  */
 function buildView(tasting, me, ctx) {
   const isHost = me.role === 'host';
@@ -207,6 +217,9 @@ function buildView(tasting, me, ctx) {
   const levels = levelsAsked(gridFields);
   const gridFor = (entry) => (gridFields.length ? { grid: gridOut(entry.grid, gridFields) } : {});
   const referenceFor = (wine) => (levels.length ? { reference: referenceOut(wine.answer?.structure, levels, ctx.member) } : {});
+  const flavoured = asksForFlavours(tasting);
+  const flavoursFor = (entry) => (flavoured ? { flavours: flavoursOf(entry) } : {});
+  const profileFor = (wine) => (ctx.member && wine.wineDefinition && ctx.profiles?.get(String(wine.wineDefinition))) || null;
 
   // The tasters without a phone: the host types in what they wrote, and has
   // to see it before the reveal to check and correct it.
@@ -317,16 +330,17 @@ function buildView(tasting, me, ctx) {
         ...faultyOut(wine),
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
-          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}), ...gridFor(mine) }
+          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}), ...gridFor(mine), ...flavoursFor(mine) }
           : null,
       };
       if (revealed) {
         glass.result = resultOut(tally.get(String(wine._id)), ranking ? mine?.rank ?? null : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
-          ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}), ...gridFor(e),
+          ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}), ...gridFor(e), ...flavoursFor(e),
         }));
         if (levels.length) Object.assign(glass, { levels: levelsOut(wine, forWine, mine, levels), ...referenceFor(wine) });
+        if (flavoured) glass.flavours = flavoursOut(wine, forWine, mine, profileFor(wine));
         if (told.length) glass.answer = toldAnswerOut(wine.answer, told);
         if (tasting.bring) glass.broughtBy = bringerName(wine);
         // Only a bottle that was poured: a tasting closed before it started
@@ -340,7 +354,7 @@ function buildView(tasting, me, ctx) {
         // The one exception: what was typed in for the tasters on paper.
         if (onPaper.size) {
           glass.paper = forWine.filter((e) => onPaper.has(String(e.taster))).map((e) => ({
-            taster: e.taster, score: e.score, scale: e.scale, ...rankOut(e), note: e.note, ...(guessing ? { guess: guessOut(e.guess, rowOf) } : {}), ...gridFor(e),
+            taster: e.taster, score: e.score, scale: e.scale, ...rankOut(e), note: e.note, ...(guessing ? { guess: guessOut(e.guess, rowOf) } : {}), ...gridFor(e), ...flavoursFor(e),
           }));
         }
       }
@@ -410,6 +424,7 @@ function buildView(tasting, me, ctx) {
     guessFields,
     gridFields,
     drill: Boolean(tasting.drill),
+    flavourMode: tasting.flavourMode || 'off',
     currency: tasting.currency || null,
     showPrices: Boolean(tasting.showPrices),
     status: tasting.status,
@@ -491,8 +506,22 @@ async function openWines(wines) {
   return new Map(found.map((w) => [String(w._id), w]));
 }
 
+/**
+ * The flavours of the registry profiles of these wines, by the registry wine's
+ * id. Not of one whose page not everyone may open, as in openWines, nor of a
+ * record that is no wine.
+ */
+async function profilesOf(wines) {
+  const ids = [...new Set(wines.map((w) => w.wineDefinition).filter(Boolean).map(String))];
+  if (!ids.length) return new Map();
+  const found = await WineDefinition.find({ _id: { $in: ids }, pendingIdentity: { $ne: true }, nonWine: { $ne: true } })
+    .select(['flavors', 'description', 'heldAt', 'source', 'generatedAt', 'localized'].map((field) => `aiProfile.${field}`).join(' ')).lean();
+  return new Map(found.map((w) => [String(w._id), profileFlavours(w)]));
+}
+
 /** Look up what buildView needs for this tasting and this asker (`who`, services/tastingShared). */
 async function contextFor(tasting, me, who) {
+  const member = Boolean(me.user) && !who.demo;
   const memberIds = [tasting.host, ...(tasting.tasters || []).map((t) => t.user)].filter(Boolean);
   // The asker's own bottles that wait for "mark as drunk?": poured (the
   // tasting did start), revealed, not answered, still in a cellar they may
@@ -500,10 +529,12 @@ async function contextFor(tasting, me, who) {
   const waiting = me.user && tasting.startedAt
     ? (tasting.wines || []).filter((w) => w.bottle && w.revealedAt && !w.drunkAnsweredAt && w.addedBy && sameId(w.addedBy, me.user))
     : [];
-  const [names, wines, bottles] = await Promise.all([
+  const [names, wines, bottles, profiles] = await Promise.all([
     displayNames(memberIds),
     openWines(tasting.wines || []),
     waiting.length ? Bottle.find({ _id: { $in: waiting.map((w) => w.bottle) } }).select('cellar status').lean() : [],
+    // Of no hidden wine, whoever asks: the profile says what is in the glass.
+    member && me.state === 'joined' && asksForFlavours(tasting) ? profilesOf((tasting.wines || []).filter((w) => w.revealedAt)) : new Map(),
   ]);
   const askDrunk = new Set();
   if (bottles.length) {
@@ -513,7 +544,7 @@ async function contextFor(tasting, me, who) {
       if (editable.has(String(b.cellar)) && !CONSUMED_STATUSES.includes(b.status)) askDrunk.add(String(b._id));
     }
   }
-  return { names, wines, askDrunk, member: Boolean(me.user) && !who.demo };
+  return { names, wines, askDrunk, member, profiles };
 }
 
 /** The view of a tasting already in hand, for the one asking; null when they are not in it. */

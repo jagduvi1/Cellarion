@@ -8,7 +8,7 @@ const { peekJoinLink, joinAsGuest, leaveTasting } = require('../services/tasting
 const { saveEntry } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
-const { vocabulary } = require('../services/tastingVocabulary');
+const { vocabulary, flavourWords } = require('../services/tastingVocabulary');
 
 // Tastings, for guests: /api/tasting-guest. A guest is a person without an
 // account who joined a tasting by its link. They can read that one tasting,
@@ -88,7 +88,15 @@ router.get('/:id/vocabulary', asThisGuest, asyncHandler(async (req, res) => {
   return res.json((await vocabulary()).body);
 }));
 
-// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess?, grid? } → { entry, version, saved, cleared }
+// GET /api/tasting-guest/:id/flavour-words — the flavours offered to a guest of
+// this tasting who types one: the list every member gets.
+router.get('/:id/flavour-words', asThisGuest, asyncHandler(async (req, res) => {
+  const body = await flavourWords();
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  return res.json(body);
+}));
+
+// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess?, grid?, flavours? } → { entry, version, saved, cleared }
 router.put('/:id/entries/:letter', asThisGuest, asyncHandler(async (req, res) => {
   const result = await saveEntry({ req, via: 'guest' }, req.guest, req.params.id, req.params.letter, req.body || {});
   if (result.error) return sendError(res, result.error);

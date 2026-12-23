@@ -291,7 +291,7 @@ describe('the results', () => {
     const answers = { notes: vi.fn(), bottle: vi.fn() };
     for (const [asking, words] of [[tastingView, 'scores'], [rankedView, 'ranks']]) {
       const page = render(<MemoryRouter><TastingResults tasting={asking({ gridFields: FIELDS, prompts: { notes: true, notesSaved: false } })} answers={answers} /></MemoryRouter>);
-      expect(screen.getByText('Save your notes to your cellar?').parentElement.textContent).toContain(`Your ${words} and notes, and the tasting grid if you filled one in, go into your journal as one entry`);
+      expect(screen.getByText('Save your notes to your cellar?').parentElement.textContent).toContain(`Your ${words} and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry`);
       page.unmount();
     }
   });

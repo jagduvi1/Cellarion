@@ -5,8 +5,8 @@
 // A row says what changed, and in which tasting. A call that found everything
 // as it was asked for (an invitation accepted before, a score sent a second
 // time) leaves none: the services say so in what they return. A row names
-// nobody and holds no score, rank, note or guess: those are deleted with a
-// taster's seat, and the trail is not. The one free text in it is what the host
+// nobody and holds no score, rank, note, guess or flavour: those are deleted with
+// a taster's seat, and the trail is not. The one free text in it is what the host
 // called the tasting. None of it is undo-eligible.
 const { logAction } = require('./actionLedger');
 

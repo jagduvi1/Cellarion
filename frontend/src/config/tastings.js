@@ -25,7 +25,7 @@ export const SCALES = ['100', '20', '5'];
 export const METHODS = ['score', 'rank'];
 export const isRanked = (tasting) => tasting.method === 'rank';
 export const REVEAL_STEPS = ['wine', 'flight', 'end'];
-export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3, gridAppearance: 80, gridNose: 160 };
+export const LIMITS = { wines: 40, winesPerTaster: 4, flights: 10, search: 100, name: 120, place: 120, theme: 500, note: 480, guestName: 40, guessGrapes: 3, gridAppearance: 80, gridNose: 160, flavours: 8, flavourText: 40 };
 
 // What a taster may be asked to guess about a glass, in the order the forms
 // show them. 'wine' (which wine of the line-up is this) is for a semi-blind
@@ -56,6 +56,10 @@ export const gridFieldsOf = (tasting) => tasting.gridFields || [];
 export const levelsOf = (fields) => fields.filter((field) => GRID_LEVELS.includes(field));
 /** Is anything filled in for this field of a grid? */
 export const isPlaced = (grid, field) => Boolean(grid && grid[field]);
+
+// Whether the tasters name the flavours of each wine: not, or each in words of their own.
+export const FLAVOUR_MODES = ['off', 'free'];
+export const asksForFlavours = (tasting) => (tasting.flavourMode || 'off') !== 'off';
 
 /**
  * Has a taster nothing left to do at this glass, for the dots and for the
@@ -156,9 +160,9 @@ export const faultyText = (t) => t('tastings.faulty.label', 'Faulty bottle, not 
  * without passing the lobby or the guest's form: on a member's join card, and
  * by the note at the table. A join link does not say how the wines are
  * judged, so the words hold for scores and for ranks. They hold for a tasting
- * grid too, which the sentences about scores or a ranking do not name: with one
- * it is also said in the lobby, before the first field at the table and on a
- * sheet to rank on.
+ * grid and for flavours too, which the sentences about scores or a ranking do not
+ * name: with either it is also said in the lobby and on a sheet to rank on, and at
+ * the table before the first field of a grid, or before the flavours of a ranking.
  */
 export const shownAtRevealText = (t) => t('tastings.shownAtReveal', 'What you enter for a wine is shown to everyone in the tasting when the host reveals it.');
 
@@ -201,6 +205,10 @@ export function gridStepText(t, field, level) {
   if (name === 'long') return t('tastings.grid.long', 'Long');
   return t(`somm.profile.value.${stepKey(name)}`, name);
 }
+
+export const flavoursText = (t) => t('bottleDetail.flavours', 'Flavours');
+/** That each taster gives a wine words for its flavours: on the switch the host turns, and in the lobby. */
+export const flavoursAskedText = (t) => t('tastings.flavours.setup', 'The tasters name the flavours of each wine');
 
 /** What a vintage field keeps of what is typed in it: the figures of a year, or NV. */
 export const typedVintage = (text) => text.toUpperCase().replace(/[^0-9NV]/g, '');

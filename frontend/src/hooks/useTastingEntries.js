@@ -8,9 +8,9 @@ import { GRID_TEXTS } from '../config/tastings';
 // kept on the phone first and sent when it can be.
 //
 // A "draft" is what this phone holds of a glass that the server does not have
-// yet: only the fields the taster changed (score, note, scale, guess, and of
-// the grid each step or line for itself), never a copy of the rest, so a screen
-// that is behind cannot write an old score back when only the note was edited,
+// yet: only the fields the taster changed (score, note, scale, guess, the list of
+// flavours, and of the grid each step or line for itself), never a copy of the
+// rest, so a screen that is behind cannot write an old score back when only the note was edited,
 // nor take away a step that was chosen on another one. It is written to
 // storage on every change, sent a moment after the taster stops typing (and when they move to
 // another glass or leave the page), and taken out once the server answered
@@ -74,6 +74,10 @@ const sameGuess = (draft, stored) => JSON.stringify(asStored(draft)) === JSON.st
 const asKept = (value) => (typeof value === 'string' ? value.trim() : value) || null;
 const sameSteps = (draft, stored) => Object.keys(draft).every((field) => asKept(draft[field]) === asKept(stored?.[field]));
 
+// The words are cleaned before they are kept here, as the server cleans them (utils/flavourText).
+const namesOf = (flavours) => (flavours || []).map(({ name }) => name);
+const sameWords = (draft, stored) => JSON.stringify(namesOf(draft)) === JSON.stringify(namesOf(stored));
+
 /** Has the server every field this draft touched? Text is compared as the server stores it. */
 function caughtUp(draft, mine, myScale) {
   if (draft.score !== undefined && (draft.score ?? null) !== (mine?.score ?? null)) return false;
@@ -81,6 +85,7 @@ function caughtUp(draft, mine, myScale) {
   if (draft.scale !== undefined && draft.scale !== ((mine && mine.score !== null && mine.scale) || myScale)) return false;
   if (draft.guess !== undefined && !sameGuess(draft.guess, mine?.guess)) return false;
   if (draft.grid !== undefined && !sameSteps(draft.grid, mine?.grid)) return false;
+  if (draft.flavours !== undefined && !sameWords(draft.flavours, mine?.flavours)) return false;
   return true;
 }
 
@@ -107,7 +112,8 @@ const asTyped = (typed, stored) => (typeof typed === 'string' && typed.trim() ==
  *
  * → { entryOf(letter), edit(letter, patch), stateOf(letter), rankingOf(flight), rank(flight, order), flush, discard, refused, clearRefused }
  *   entryOf   what to show for a glass: what the server has, with what is being changed here over it
- *   edit      some fields of it changed; of `grid` only the steps and lines that did, null for one that was cleared
+ *   edit      some fields of it changed; of `grid` only the steps and lines that did, null for one that was cleared, and
+ *             `flavours` as the whole list, each word cleaned
  *   stateOf   'saved' | 'saving' (on its way, or about to be) | 'waiting' (a send did not get through; kept here) | 'empty'
  *   rankingOf { order, rest, state }: the letters ranked, best first, the ones of the flight still to place, and stateOf for
  *             the order. An order is saved whole, so while a wine is still to place it is 'held' when the taster changed it
@@ -233,6 +239,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
         ...(ownScale && draft.scale ? { scale: draft.scale } : {}),
         ...(draft.guess !== undefined ? { guess: draft.guess } : {}),
         ...(draft.grid !== undefined ? { grid: draft.grid } : {}),
+        ...(draft.flavours !== undefined ? { flavours: namesOf(draft.flavours) } : {}),
       };
       if (!Object.keys(fields).length) {
         drop(letter);
@@ -423,6 +430,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
       grid: mine?.grid
         ? Object.fromEntries(Object.entries(mine.grid).map(([field, value]) => [field, GRID_TEXTS.includes(field) ? asTyped(kept[field], value) : value]))
         : null,
+      flavours: mine?.flavours || [],
       // A score stays on the scale it was given on; a glass without one shows the taster's scale.
       scale: (mine && mine.score !== null && mine.scale) || (ownScale && picked.current) || tasting?.me?.scale || tasting?.scale,
     };
@@ -464,7 +472,7 @@ export default function useTastingEntries({ session, tasting, onSaved, onRanked 
     if (sending.current.has(letter)) return 'saving';
     if (drafts.current[letter]) return failed.current.has(letter) ? 'waiting' : 'saving';
     const mine = glassOf(letter)?.my;
-    return mine && (mine.score !== null || mine.note || mine.guess || mine.grid) ? 'saved' : 'empty';
+    return mine && (mine.score !== null || mine.note || mine.guess || mine.grid || mine.flavours?.length) ? 'saved' : 'empty';
   }, [glassOf]);
 
   const rankingOf = useCallback((flight) => {

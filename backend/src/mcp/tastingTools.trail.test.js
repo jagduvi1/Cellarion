@@ -96,6 +96,12 @@ const DID = [
     'Tasting: wine C, grid saved'],
   ['score_wine', { letter: 'C', note: 'x', grid: null }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: 'x', grid: null }, saved: ['note'], cleared: ['grid'] }),
     'Tasting: wine C, note saved, grid cleared'],
+  ['score_wine', { letter: 'C', flavours: ['tar and roses'] }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: '', flavours: [{ name: 'tar and roses' }] }, saved: ['flavours'], cleared: [] }),
+    'Tasting: wine C, flavours saved'],
+  ['score_wine', { letter: 'C', flavours: [], for_taster_id: OLGA }, () => entries.saveEntry.mockResolvedValue({ entry: null, saved: [], cleared: ['flavours'] }),
+    'Tasting: wine C, flavours cleared for a taster on paper'],
+  ['update_tasting', { flavour_mode: 'free' }, () => ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['flavourMode'] }),
+    'Tasting "Friday flight": settings changed (flavourMode)'],
   ['update_tasting', { grid_fields: ['acidity'], drill: true, answers: [{ wine_entry_id: W1, structure: { acidity: 5 } }] }, () => {
     ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['gridFields', 'drill'] });
     ops.setWineAnswer.mockResolvedValue({ ...tasting, saved: ['structure'], cleared: [] });
