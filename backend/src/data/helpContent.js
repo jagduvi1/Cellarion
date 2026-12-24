@@ -17,6 +17,10 @@
  * null on purpose: the Help page offers their page only to members who see
  * it in the menu, which a route here would override. Their text holds
  * whichever state their flag is in (it changes without a deploy).
+ *
+ * `feature` names the flag of a section about something that is not out yet
+ * (config/featureFlags): both consumers ask sectionsFor, which leaves it out
+ * while the flag is not on for their readers.
  */
 
 const { PLANS } = require('../config/plans');
@@ -292,6 +296,24 @@ const sections = [
     tourId: 'write-journal',
   },
   {
+    id: 'tastings',
+    title: 'Tastings',
+    route: '/tastings',
+    feature: 'tastings',
+    summary: 'Taste wines together, open or blind, and see what everyone thought.',
+    details: [
+      'Start one under Tastings: give it a name, add the wines and choose what the tasters know. Open shows which wine is in each glass, semi-blind only which wines are poured, and blind only letters. In a double-blind tasting you taste blind too, and a helper holds the key.',
+      'Invite members, or let people join by a link or a QR code. Someone without an account joins as a guest with just a name, and you can type in what people without a phone wrote on paper.',
+      'Everyone scores or ranks the wines from their own phone. Without a signal, what you enter waits on your phone and is sent later. The others see it when the host reveals the wine.',
+      'Before you start you can add more: a guessing game, a tasting grid, flavours, a limit of seats with a waiting list, or that each taster brings a bottle.',
+      'If a bottle is corked, mark it as faulty under Host. It is then left out of the results.',
+      'When every wine is revealed you see the results, and your share if the host noted what the evening cost. You pay each other directly; no money moves through Cellarion.',
+      'Nothing is changed in your cellar or journal by itself. After the tasting you are asked whether to save your notes and whether your bottles are drunk.',
+      'People who meet often can be a group. Its next tasting starts with the settings of the last one, and every member is invited. After a tasting has closed, its host can also publish a page about it.',
+    ],
+    tourId: null,
+  },
+  {
     id: 'recommendations',
     title: 'Recommendations',
     route: '/recommendations',
@@ -456,4 +478,7 @@ const sections = [
   },
 ];
 
-module.exports = { sections };
+/** The sections to print now. `isOn(key)` says whether the feature behind a flag may be told about. */
+const sectionsFor = (isOn) => sections.filter((section) => !section.feature || isOn(section.feature));
+
+module.exports = { sections, sectionsFor };

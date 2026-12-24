@@ -4591,6 +4591,18 @@
         "d2": "Each entry records the wine, your impressions, and the occasion.",
         "d3": "Filter and search past entries."
       },
+      "tastings": {
+        "title": "Tastings",
+        "summary": "Taste wines together, open or blind, and see what everyone thought.",
+        "d1": "Start one under Tastings: give it a name, add the wines and choose what the tasters know. Open shows which wine is in each glass, semi-blind only which wines are poured, and blind only letters. In a double-blind tasting you taste blind too, and a helper holds the key.",
+        "d2": "Invite members, or let people join by a link or a QR code. Someone without an account joins as a guest with just a name, and you can type in what people without a phone wrote on paper.",
+        "d3": "Everyone scores or ranks the wines from their own phone. Without a signal, what you enter waits on your phone and is sent later. The others see it when the host reveals the wine.",
+        "d4": "Before you start you can add more: a guessing game, a tasting grid, flavours, a limit of seats with a waiting list, or that each taster brings a bottle.",
+        "d5": "If a bottle is corked, mark it as faulty under Host. It is then left out of the results.",
+        "d6": "When every wine is revealed you see the results, and your share if the host noted what the evening cost. You pay each other directly; no money moves through Cellarion.",
+        "d7": "Nothing is changed in your cellar or journal by itself. After the tasting you are asked whether to save your notes and whether your bottles are drunk.",
+        "d8": "People who meet often can be a group. Its next tasting starts with the settings of the last one, and every member is invited. After a tasting has closed, its host can also publish a page about it."
+      },
       "recommendations": {
         "title": "Recommendations",
         "summary": "Wine recommendations from friends and other users.",
