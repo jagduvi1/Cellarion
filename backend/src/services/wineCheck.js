@@ -1,5 +1,5 @@
 /**
- * One wine asked about by one member: is it theirs, how did they rate it, and
+ * One wine asked about by one member: do they have it, how is it rated, and
  * how well does it fit them. The body behind POST /api/wines/check, which an
  * add-on with the right wine_match calls, and behind the MCP tool wine_fit, so
  * that an add-on and an assistant are told the same facts.
@@ -8,11 +8,16 @@
  * creates a wine, and nothing about the member is stored or audited. What a
  * program was shown counts as registry reads, as on every other surface.
  *
- * Only cellars the member OWNS count: what is in a cellar somebody shared with
- * them is not theirs to tell. Vintages are never merged, neither the bottles
- * nor the ratings (services/drunkRatings has the rule): the rating of a 2015
- * says nothing about the 2020. A rating in a review is not counted, as the
- * statistics and the rating filters do not count it either.
+ * The cellars that count are those the member owns or may edit
+ * (utils/cellarAccess editableCellars): a couple often keeps one cellar under
+ * one account, and "you have none" would be wrong for the other of the two. A
+ * cellar the member may only view does not count. A bottle does not say who
+ * rated it, so in a shared cellar the rating may be the other person's.
+ *
+ * Vintages are never merged, neither the bottles nor the ratings
+ * (services/drunkRatings has the rule): the rating of a 2015 says nothing about
+ * the 2020. A rating in a review is not counted, as the statistics and the
+ * rating filters do not count it either.
  */
 const { NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { errorBody } = require('../config/errorCodes');
@@ -20,6 +25,7 @@ const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const Country = require('../models/Country');
 const User = require('../models/User');
+const { editableCellars } = require('../utils/cellarAccess');
 const {
   normalizeString, resolveCountryName, resolveGrapeName, isRecognizedCountry, isUnknownName,
 } = require('../utils/normalize');
@@ -127,9 +133,9 @@ function ratedOf(bottles, ratingScale) {
   };
 }
 
-/** What the member has of the wine and how they rated it: { owned, rated }. */
-async function ownFacts(userId, wineId) {
-  const cellars = await Cellar.find({ user: userId, deletedAt: null }).distinct('_id');
+/** What the member has of the wine and how it is rated: { owned, rated }. Read anew for every question. */
+async function bottleFacts(userId, wineId) {
+  const cellars = await Cellar.find(editableCellars(userId)).distinct('_id');
   const [bottles, user] = await Promise.all([
     Bottle.find({ cellar: { $in: cellars }, wineDefinition: wineId })
       .select('vintage status rating ratingScale consumedRating consumedRatingScale').lean(),
@@ -163,7 +169,7 @@ async function checkWine({ req, userId }, { wineDefinition, newWine } = {}) {
 
   await recordRead(readerFor(req), registryWineIds(wine ? [wine] : candidates.map((c) => c.wine)));
   if (!wine) return { ok: true, data: { ...nothing, candidates: apiCandidates(candidates) } };
-  const [facts, fit] = await Promise.all([ownFacts(userId, wine._id), fitOf(userId, wine)]);
+  const [facts, fit] = await Promise.all([bottleFacts(userId, wine._id), fitOf(userId, wine)]);
   return { ok: true, data: { ...nothing, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, fit } };
 }
 

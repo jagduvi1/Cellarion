@@ -814,7 +814,7 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
 }));
 
 // POST /api/wines/check { wineDefinition | newWine } — one question about one
-// wine: how many bottles of it the member has, how they rated it, and how well
+// wine: how many bottles of it the member has, how it is rated, and how well
 // it fits their taste (services/wineCheck, which the MCP twin asks too). Only
 // for an add-on's key with the right `wine_match`. A read that uses POST for
 // its body: nothing is created, and app.js does not count it as a write.

@@ -1,9 +1,12 @@
 /**
  * How well a wine fits a member: how close it lies to the wines they choose.
  *
- * The wines a member has, has on order or has drunk, in cellars they own, are
- * their set, less the wines they rated below 3 of 5 stars. The closeness of a
- * wine is the mean cosine of the three nearest of that set
+ * The wines a member has, has on order or has drunk, in cellars they own or may
+ * edit, are their set, less the wines rated below 3 of 5 stars. A cellar two
+ * people keep together holds the wines both of them choose, under whichever
+ * account it is; one the member may only view is somebody else's choice
+ * (utils/cellarAccess editableCellars). The closeness of a wine is the mean
+ * cosine of the three nearest of the set
  * (services/vectorStore closeness). It says little on its own, so the answer
  * is a rank: the share of a fixed sample of registry wines that lies further
  * away from the same set.
@@ -26,6 +29,7 @@ const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const WineEmbedding = require('../models/WineEmbedding');
+const { editableCellars } = require('../utils/cellarAccess');
 const { bottleRating } = require('../utils/ratingUtils');
 const { sleep } = require('../utils/fetchRetry');
 const { utcDayKey } = require('../utils/utcDay');
@@ -42,12 +46,19 @@ const LEFT_UNTASTED = CONSUMED_STATUSES.filter((status) => status !== 'drank'); 
 
 // The sample a rank is taken from.
 const SAMPLE_SIZE = 200;
-const MIN_SAMPLE = 50;  // sample wines left once the member's own are taken out
+const MIN_SAMPLE = 50;  // sample wines left once the member's set is taken out
 const STEP = 5;         // 200 wines place a rank to within a few points, so it is told in steps
 
 // What is remembered, all of it in memory.
 const MINUTE = 60 * 1000;
-const MEMBER_TTL_MS = 30 * MINUTE; // registry edits and new vectors do not move the data version
+// The data version (services/dataVersion) moves when the member changes a bottle,
+// when anybody does in a cellar they own, and when a cellar is shared with them,
+// taken back, deleted or gives them another role. It does not move when somebody
+// else changes a bottle in a cellar they edit but do not own, nor when a wine or
+// its vector is corrected: that counts once this age is up. For a rank that is
+// good enough. What must be exact, the bottles and the ratings of the asked wine,
+// is read anew for every question (services/wineCheck).
+const MEMBER_TTL_MS = 30 * MINUTE;
 const MAX_MEMBERS = 200;
 const LABEL_TTL_MS = 60 * MINUTE;
 const MAX_LABELS = 300;
@@ -96,7 +107,7 @@ const labelIndexFor = (index) => ({ ...index, indexVersion: `${index.indexVersio
 // ── The member's side ──────────────────────────────────────────────────────
 
 async function chosenWines(userId) {
-  const cellars = await Cellar.find({ user: userId, deletedAt: null }).distinct('_id');
+  const cellars = await Cellar.find(editableCellars(userId)).distinct('_id');
   const bottles = await Bottle.find({ cellar: { $in: cellars }, wineDefinition: { $ne: null }, status: { $nin: LEFT_UNTASTED } })
     .select('wineDefinition status rating ratingScale consumedRating consumedRatingScale').lean();
   const ratings = new Map();
@@ -121,10 +132,10 @@ function memberOf(userId, { model, indexVersion }) {
 }
 
 async function measureSample(member, kind, index) {
-  const own = await member.wines;
-  const sample = (await vectorStore.rowsOf(labelIndexFor(index))).filter(({ wine }) => !own.includes(wine));
+  const chosen = await member.wines;
+  const sample = (await vectorStore.rowsOf(labelIndexFor(index))).filter(({ wine }) => !chosen.includes(wine));
   const asked = kind === 'profile' ? sample.map(({ wine }) => ({ wine })) : sample;
-  const measured = await vectorStore.closeness(asked, own, index);
+  const measured = await vectorStore.closeness(asked, chosen, index);
   return measured.map(({ score }) => score).filter((score) => score !== null);
 }
 
@@ -187,14 +198,14 @@ async function measure(userId, wine) {
   const id = wine._id ? String(wine._id) : null;
 
   const member = memberOf(userId, index);
-  const own = await member.wines;
-  const others = own.filter((other) => other !== id);
+  const chosen = await member.wines;
+  const others = chosen.filter((other) => other !== id);
   if (others.length < MIN_WINES) return notCompared('too_few_wines');
 
   const [stored] = await vectorStore.closeness([{ wine: id }], others, index);
   if (stored.compared < MIN_WINES) return notCompared('not_available');
   const kind = stored.score !== null && hasProfile(wine) ? 'profile' : 'label';
-  const withVector = stored.compared + (stored.score !== null && own.includes(id) ? 1 : 0);
+  const withVector = stored.compared + (stored.score !== null && chosen.includes(id) ? 1 : 0);
   const sample = await sampleFor(member, kind, withVector, index);
   if (sample.length < MIN_SAMPLE) return notCompared('not_available');
   if (stored.score !== null) return { percentile: percentileOf(stored.score, sample), missing: null };
@@ -257,14 +268,16 @@ async function pickSample(index) {
  * text a request, as the job does for every other: a self-hosted endpoint may
  * take no more. The rows are WineEmbedding rows under an index version of their
  * own, so no search meets them. Caller: services/embeddingJob, at the end of a
- * run. Throws when an embedding fails; what is stored by then stays, and the
- * next run goes on from there.
+ * run. Throws when an embedding fails. After that, and when it is stopped, what
+ * is stored by then stays, no row is deleted, and the next run goes on from there.
  *
- * @param {{ model: string, indexVersion: string, delayMs?: number }} opts
- *   `delayMs`: the wait after each embedding (aiConfig embeddingBatchDelayMs)
- * @returns {Promise<{ wines: number, embedded: number }>}
+ * @param {{ model: string, indexVersion: string, delayMs?: number, stopped?: () => boolean }} opts
+ *   `delayMs`: the wait after each embedding (aiConfig embeddingBatchDelayMs);
+ *   `stopped`: asked before each text and before the deletion
+ * @returns {Promise<{ wines: number, embedded: number }>} the wines picked, and
+ *   the texts embedded now
  */
-async function refreshLabelSample({ model, indexVersion, delayMs = 0 }) {
+async function refreshLabelSample({ model, indexVersion, delayMs = 0, stopped = () => false }) {
   const index = indexFor(model, indexVersion);
   const label = labelIndexFor(index);
   const sample = (await pickSample(index)).map((wine) => {
@@ -274,17 +287,21 @@ async function refreshLabelSample({ model, indexVersion, delayMs = 0 }) {
   const stored = await WineEmbedding.find(label).select('wineDefinition textHash').lean();
   const storedHash = new Map(stored.map((row) => [String(row.wineDefinition), row.textHash]));
   const stale = sample.filter(({ wineDefId, textHash }) => storedHash.get(String(wineDefId)) !== textHash);
+  const result = { wines: sample.length, embedded: 0 };
   for (const { wineDefId, text, textHash } of stale) {
+    if (stopped()) return result;
     const values = await embedSingle(text, { model });
     await vectorStore.storeVector({ wineDefId, vintage: 'NV', model, indexVersion: label.indexVersion, textHash, values });
+    result.embedded += 1;
     await sleep(delayMs);
   }
+  if (stopped()) return result;
   await WineEmbedding.deleteMany({
     indexVersion: label.indexVersion,
     $or: [{ model: { $ne: model } }, { wineDefinition: { $nin: sample.map(({ wineDefId }) => wineDefId) } }],
   });
   members.clear(); // what was measured against the old sample
-  return { wines: sample.length, embedded: stale.length };
+  return result;
 }
 
 /** Forget everything kept in memory (tests). */

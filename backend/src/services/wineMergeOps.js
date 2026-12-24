@@ -3,7 +3,7 @@
 //   - POST /api/admin/wines/:id/merge and the correction-proposal approve
 //     (routes/admin/wineProposals.js) run performWineMerge;
 //   - the golden-record POST /api/admin/wines/merge composes the parts itself
-//     (reassignWineRefs per source, inheritAiProfile, reembedKeeper);
+//     (reassignWineRefs per source, inheritAiProfile);
 //   - attaching a private draft to an existing wine (services/wineDraftOps)
 //     re-points the draft's references with reassignWineRefs;
 //   - the admin wine delete and the not-wine quarantine drop the vectors
@@ -46,7 +46,7 @@ const { releaseDeferred } = require('./maturityOps');
 const { closePendingForWine } = require('./wineCorrectionNotify');
 const { repointInquiriesForWineMerge } = require('./ownerInquiryOps');
 const { moveTargetsFollowMerge } = require('./moveTarget');
-const { embedSinglePair } = require('./embeddingJob');
+const { reembedActiveVintages } = require('./embeddingJob');
 const searchService = require('./search');
 const { logAudit } = require('./audit');
 const { moveBarcodes, learnWineBarcodesSoon } = require('./barcodeRegistry');
@@ -170,9 +170,9 @@ async function performWineMerge(sourceId, targetId, req) {
   // A "move your bottle to this wine" suggestion follows the wine it names.
   await moveTargetsFollowMerge(sourceId, targetId);
 
-  // Re-embed the keeper's vintages (it just absorbed the source's bottles and
-  // possibly its profile) so semantic search reflects the merged wine.
-  reembedKeeper(targetId);
+  // Not waited for: the keeper's vectors follow the bottles, and perhaps the
+  // profile, it took over.
+  reembedActiveVintages(targetId);
 
   return { bottlesMoved, imageAction, source, target };
 }
@@ -242,21 +242,6 @@ async function inheritAiProfile(keeper, sources) {
   if ('profileReviewedAt' in set) keeper.profileReviewedAt = set.profileReviewedAt;
   // updatedAt: the keeper's profile changed, and the Bridge sends it.
   await WineDefinition.updateOne({ _id: keeper._id }, { $set: { ...set, updatedAt: new Date() } });
-}
-
-// Re-embed every active vintage the keeper now owns so the vector store reflects
-// the merged-in bottles (and any inherited profile). Mirrors the bottle-add hook:
-// embedSinglePair is a no-op when the text is unchanged and self-skips while a
-// batch embedding job is running. Fire-and-forget; never throws.
-async function reembedKeeper(keeperId) {
-  try {
-    const vintages = await Bottle.distinct('vintage', { wineDefinition: keeperId, status: 'active' });
-    for (const v of vintages) {
-      await embedSinglePair(keeperId, v).catch(() => {});
-    }
-  } catch (err) {
-    console.warn('[merge] re-embed keeper failed (%s):', keeperId, err.message);
-  }
 }
 
 // Wine list entries reference WineDefinition directly (wine+vintage+size key),
@@ -475,6 +460,5 @@ module.exports = {
   performWineMerge,
   purgeSourceVectors,
   inheritAiProfile,
-  reembedKeeper,
   reassignWineRefs,
 };

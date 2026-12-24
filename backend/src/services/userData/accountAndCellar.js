@@ -123,8 +123,8 @@ module.exports = [
         { $pull: { slots: { bottle: { $in: bottleIds } } }, $inc: { __v: 1 } }
       );
     },
-    // `addOn`: which add-on put a bottle there is the member's to know, and no
-    // ordinary read loads it (models/Bottle).
+    // `addOn`: which add-on put a bottle there is for the cellar's owner to know,
+    // and no ordinary read loads it (models/Bottle).
     exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn').limit(EXPORT_MAX).lean()) }),
   },
   {

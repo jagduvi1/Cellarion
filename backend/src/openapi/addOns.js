@@ -20,8 +20,8 @@ const { SHOP_URL_MAX_LENGTH } = require('../utils/shopUrl');
 const RIGHTS = Object.freeze({
   identity: 'Who the add-on acts for: user name, language, currency and rating scale. Every add-on has it.',
   wishlist_add: 'Put a wine on the member\'s wishlist.',
-  bottles_add: 'Add a bottle to a cellar the member owns, and read the names of those cellars.',
-  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how they rated it, and how well it fits their taste.',
+  bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
+  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, and how well it fits their taste.',
 });
 
 const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
@@ -63,7 +63,15 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
       properties: {
         cellars: {
           type: 'array',
-          items: { type: 'object', required: ['_id', 'name'], properties: { _id: OBJECT_ID, name: { type: 'string' } } },
+          items: {
+            type: 'object',
+            required: ['_id', 'name', 'userRole'],
+            properties: {
+              _id: OBJECT_ID,
+              name: { type: 'string' },
+              userRole: { type: 'string', enum: ['owner', 'editor'], description: '`owner`: it is the member\'s own. `editor`: somebody shared it with them, and they may change what is in it.' },
+            },
+          },
         },
       },
     },
@@ -110,7 +118,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         wine: { oneOf: orNull('CheckedWine'), description: 'The wine in the registry. Null when it is not clear which one you mean, or when the registry does not have it.' },
         candidates: { type: 'array', items: candidate, description: 'Wines of the registry that come close to the one you described. Empty when there are none to choose from.' },
         owned: { oneOf: orNull('OwnedBottles'), description: 'The member\'s bottles of the wine. Null when the answer names no `wine`: they were not looked for, because they may be there under another spelling.' },
-        rated: { oneOf: orNull('OwnRatings'), description: 'The member\'s ratings of the wine. Null when the answer names no `wine`.' },
+        rated: { oneOf: orNull('BottleRatings'), description: 'How the member\'s bottles of the wine are rated. Null when the answer names no `wine`.' },
         fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`.' },
       },
     },
@@ -125,7 +133,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
     OwnedBottles: {
       type: 'object',
       required: ['bottles', 'onOrder', 'vintages'],
-      description: 'Counted in the cellars the member owns, not in those shared with them. `0` and an empty list when they have none.',
+      description: 'Counted in the cellars the member owns or may edit. One they may only look at does not count. `0` and an empty list when they have none.',
       properties: {
         bottles: { ...COUNT, description: 'Bottles in the cellar now, all vintages together.' },
         onOrder: { ...COUNT, description: 'Bottles that are bought and not delivered yet. They are not part of `bottles`.' },
@@ -136,21 +144,21 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         },
       },
     },
-    OwnRatings: {
+    BottleRatings: {
       type: 'object',
       required: ['ratingScale', 'vintages'],
-      description: 'From the bottles in the cellars the member owns, also those that have left the cellar. A rating in a review is not counted.',
+      description: 'From the bottles in the same cellars as `owned`, also those that have left the cellar. In a cellar that several people share, a rating can be somebody else\'s. A rating in a review is not counted.',
       properties: {
         ratingScale: RATING_SCALE,
         vintages: {
           type: 'array',
-          description: 'One line for each vintage they rated; empty when they rated none. There is no average over several vintages, because a rating of the 2015 says little about the 2020.',
+          description: 'One line for each vintage that is rated; empty when none is. There is no average over several vintages, because a rating of the 2015 says little about the 2020.',
           items: {
             type: 'object',
             required: ['vintage', 'average', 'count'],
             properties: {
               vintage: VINTAGE,
-              average: { type: 'number', minimum: 0, description: 'The average of their ratings, in `ratingScale`.' },
+              average: { type: 'number', minimum: 0, description: 'The average of the ratings, in `ratingScale`. In a shared cellar they can be from several people.' },
               count: { type: 'integer', minimum: 1, description: 'How many ratings it is the average of.' },
             },
           },
@@ -170,7 +178,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
             '',
             '**It is not a predicted rating, and it says nothing about quality.** Do not show it as stars, as points or as "you will like this". Say what it is: "closer to your wines than 85 of 100 wines". Read `rated` first: a wine the member did not like can still be close to their other wines.',
             '',
-            'The wines a member chooses are those they have, have on order or have drunk, in cellars they own. Wines they rated below 3 of 5 stars do not count, and neither do bottles they gave away, sold or lost. A wine is never compared with itself. The comparison uses what is known about the wine: its name, producer, place, grapes and type, and its taste profile when the registry has one. So a white from a region whose reds they drink can come high, and so can most wines of a producer they often buy.',
+            'The wines a member chooses are those they have, have on order or have drunk, in cellars they own or may edit. Wines rated below 3 of 5 stars do not count, and neither do bottles they gave away, sold or lost. A wine is never compared with itself. The comparison uses what is known about the wine: its name, producer, place, grapes and type, and its taste profile when the registry has one. So a white from a region whose reds they drink can come high, and so can most wines of a producer they often buy.',
             '',
             'It changes when the cellar changes, and the way it is worked out may change. Do not store it, and do not compare it between members.',
           ].join('\n'),
@@ -245,10 +253,10 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         operationId: 'listAddOnCellars',
         tags: ['Add-ons'],
         summary: 'The cellars a bottle can go to',
-        description: text('The names of the cellars the member owns, newest first, so that they can choose where a bottle goes. A cellar somebody shared with them is not in the list, because an add-on cannot add to it. The list is empty when they have no cellar yet.'),
+        description: text('The names of the cellars the member owns or may edit, newest first, so that they can choose where a bottle goes. Two of them can have the same name, such as their own and one that is shared with them: `userRole` tells them apart. You are not told whose a shared cellar is. A cellar they may only look at is not in the list, because an add-on cannot add to it. The list is empty when they have no cellar yet.'),
         security: right('bottles_add'),
         responses: {
-          200: ok('The cellars.', ref('AddOnCellars'), { cellars: [{ _id: ID.cellar, name: 'Home' }] }, noStore),
+          200: ok('The cellars.', ref('AddOnCellars'), { cellars: [{ _id: ID.cellar, name: 'Home', userRole: 'owner' }, { _id: ID.shared, name: 'Home', userRole: 'editor' }] }, noStore),
           ...errors(401, 403),
         },
       },
@@ -286,7 +294,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         tags: ['Add-ons'],
         summary: 'Ask about one wine for the member',
         description: text(
-          'How many bottles of a wine the member has (`owned`), how they rated it (`rated`), and how close it is to the wines they choose (`fit`). It only reads: nothing is created or changed, it takes no `Idempotency-Key`, and it does not count against the write limit.',
+          'How many bottles of a wine the member has (`owned`), how it is rated (`rated`), and how close it is to the wines they choose (`fit`). It only reads: nothing is created or changed, it takes no `Idempotency-Key`, and it does not count against the write limit.',
           [
             'Name the wine with `wineDefinition`, or describe it with `newWine`, the same object you would add it with. A description leads to one of these:',
             '',
@@ -324,7 +332,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         ...add,
         properties: {
           ...add.properties,
-          cellar: saying(add.properties.cellar, ' With an add-on\'s key: one the member owns.'),
+          cellar: saying(add.properties.cellar, ' With an add-on\'s key: one that the member owns or may edit.'),
           wineDefinition: saying(add.properties.wineDefinition, ' An add-on takes it from an earlier answer of its own, such as a wine check.'),
         },
       },
@@ -380,10 +388,10 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
           ...saying(addBottle, [
             '\n\n**With an add-on\'s key** (the right `bottles_add`',
             early ? '; experimental, like the operations under *Add-ons*' : '',
-            '), the cellar must be one the member owns (`GET /api/add-ons/cellars`): any other answers `404` with `code: cellar_not_found`.',
+            '), the cellar must be one the member owns or may edit (`GET /api/add-ons/cellars`): any other answers `404` with `code: cellar_not_found`.',
             ' `rating`, `ratingScale`, `drinkFrom` and `drinkTo` are for the member to decide, so each of them answers `400` with `code: addon_field_refused`.',
             ' The `bottle` in the answer holds only `_id`, `cellar`, `wineDefinition`, `vintage`, `bottleSize`, `status` and `createdAt`.',
-            ' What an add-on has added belongs to the member: the add-on cannot read, change or remove it, and it stays when the add-on is removed.',
+            ' The add-on cannot read, change or remove what it has added, and it stays when the add-on is removed.',
           ].join('')),
           security: [...addBottle.security, { addOn: ['bottles_add'] }],
         },

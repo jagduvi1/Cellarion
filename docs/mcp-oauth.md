@@ -48,6 +48,12 @@ The calls each right opens are its rules in `middleware/apiTokenAuth.js`. Beside
 those a key can only end itself (`DELETE /api/tokens/self`). On a route that
 another right would open, it is told which one: `403 addon_right_missing`.
 
+The cellars an add-on adds to, and the ones a wine check counts, are those the
+member owns or may edit (`editableCellars` in `utils/cellarAccess.js`): what a
+personal token and a connected assistant reach too. A cellar the member may only
+view is answered like one that does not exist. The add-on is told that a cellar is
+shared (`userRole`), not whose it is.
+
 **Rights are judged live.** An add-on's key lists the rights its member
 approved, but `middleware/apiTokenAuth.js` reads the add-on's client row on
 every request and counts only the ones that row still has (`identity` always

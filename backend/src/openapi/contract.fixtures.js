@@ -188,7 +188,7 @@ async function seedContractData() {
  * what the sign-in leaves behind (routes/addOnCalls.mongo.test.js goes the whole
  * way through it).
  *
- * Dave owns "Dave's" with six wines and edits a cellar of bob's. Of his
+ * Dave owns "Dave's" with six wines and edits an empty cellar of bob's. Of his
  * `ardoise` he has three bottles, one on order and one he drank and rated.
  */
 async function seedAddOn(world) {

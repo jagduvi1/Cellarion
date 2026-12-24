@@ -65,10 +65,10 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  * The rights of an add-on's key (config/addOnRights; addOnScopes below decides
  * which of them still count):
  *   identity     — whom the add-on acts for.
- *   bottles_add  — the names of the member's own cellars, and adding a bottle to
- *                  one of them: POST /api/bottles, which bounds such a key
- *                  further (services/apiBottleAdd addAddOnBottle). Never the
- *                  bulk add.
+ *   bottles_add  — the names of the cellars the member owns or may edit, and
+ *                  adding a bottle to one of them: POST /api/bottles, which
+ *                  bounds such a key further (services/apiBottleAdd
+ *                  addAddOnBottle). Never the bulk add.
  *   wishlist_add — adding to the wishlist, never reading it.
  *   wine_match   — asking about one wine.
  * Every rule of theirs is exact-anchored and opens no AI money but the one

@@ -248,15 +248,28 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
   });
 
   describe('GET /api/add-ons/cellars', () => {
-    test('lists the cellars the member owns, by name, in the order the app does, and no other', async () => {
+    test('lists the cellars the member owns or may edit, by name and role, in the order the app does, and no other', async () => {
       const attic = await models.Cellar.create({ name: 'Attic', user: alice(), description: 'Under the roof', members: [{ user: world.users.bob._id, role: 'viewer' }] });
-      const gone = await models.Cellar.create({ name: 'Sold house', user: alice(), deletedAt: new Date() });
+      const { bob: { _id: bob }, carol: { _id: carol } } = world.users;
+      const others = await models.Cellar.create([
+        { name: 'Sold house', user: alice(), deletedAt: new Date() },
+        { name: 'Home', user: carol, members: [{ user: alice(), role: 'viewer' }] },
+        { name: 'Private', user: bob },
+      ]);
+      // Two more with the name of her own: above one she may only look at, and here one she edits.
+      const together = await models.Cellar.create({ name: 'Home', user: bob, members: [{ user: alice(), role: 'editor' }] });
       const res = await call('GET', '/api/add-ons/cellars', { key: plannerKey });
       expect(res.headers.get('cache-control')).toBe('no-store');
-      expect(answer(res)).toStrictEqual([200, { cellars: [{ _id: String(attic._id), name: 'Attic' }, { _id: home, name: 'Home' }] }]);
+      expect(answer(res)).toStrictEqual([200, { cellars: [
+        { _id: String(together._id), name: 'Home', userRole: 'editor' },
+        { _id: String(attic._id), name: 'Attic', userRole: 'owner' },
+        { _id: String(world.cellars.shared._id), name: 'Shared', userRole: 'editor' },
+        { _id: home, name: 'Home', userRole: 'owner' },
+      ] }]);
+      for (const hidden of [String(bob), 'bob', String(carol)]) expect(res.text).not.toContain(hidden);
       const listed = await call('GET', '/api/cellars', { key: sessions.alice });
-      expect(listed.body.cellars.filter((c) => c.userRole === 'owner').map((c) => c._id)).toEqual(res.body.cellars.map((c) => c._id));
-      await models.Cellar.deleteMany({ _id: { $in: [attic._id, gone._id] } });
+      expect(listed.body.cellars.filter((c) => c.userRole !== 'viewer').map((c) => [c._id, c.userRole])).toEqual(res.body.cellars.map((c) => [c._id, c.userRole]));
+      await models.Cellar.deleteMany({ _id: { $in: [attic, together, ...others].map((c) => c._id) } });
 
       expect((await call('GET', '/api/add-ons/cellars', { key: await connect('carol', planner) })).body).toStrictEqual({ cellars: [] });
     });
@@ -308,12 +321,35 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect([back.body.restoredIds, (await stored()).addOn]).toEqual([[bottle._id], planner.clientId]);
     });
 
-    test('a cellar shared with the member, one that is deleted and one that never was are answered in the same words', async () => {
+    test('to a cellar she edits for somebody else: the bottle is the owner\'s, the answer does not say whose, and it counts for her', async () => {
+      const cellar = String(world.cellars.shared._id);
+      const { _id: bob } = world.users.bob;
+      const ownedNow = async () => (await check(plannerKey, { wineDefinition: red })).body.owned.bottles;
+      const before = await ownedNow();
+      const res = await addBottle(plannerKey, { cellar, wineDefinition: red, vintage: '2017' });
+      expect([res.status, keysOf(res.body.bottle), res.body.bottle.cellar]).toEqual([201, BOTTLE_KEYS, cellar]);
+      for (const hidden of [String(bob), 'bob', String(alice())]) expect(res.text).not.toContain(hidden);
+      expect(await ownedNow()).toBe(before + 1);
+
+      const row = await models.Bottle.collection.findOne({ _id: oid(res.body.bottle._id) });
+      expect(row).toMatchObject({ user: bob, addOn: planner.clientId });
+      const logged = await eventually(() => models.AuditLog.findOne({ action: 'bottle.add', 'resource.id': row._id }).lean());
+      expect([String(logged.actor.userId), logged.detail.addOn.clientId]).toEqual([String(alice()), planner.clientId]);
+
+      // The moment she may only look at it, it is neither hers to add to nor counted.
+      const roleOf = (role) => models.Cellar.updateOne({ _id: cellar }, { $set: { 'members.0.role': role } });
+      await roleOf('viewer');
+      expect((await addBottle(plannerKey, { cellar, wineDefinition: red })).status).toBe(404);
+      expect(await ownedNow()).toBe(before);
+      await roleOf('editor');
+    });
+
+    test('a cellar the member may only view, a stranger\'s, one that is deleted and one that never was are answered in the same words', async () => {
       const deleted = await models.Cellar.create({ name: 'Sold house', user: alice(), deletedAt: new Date() });
       const viewed = await models.Cellar.create({ name: 'Bob\'s', user: world.users.bob._id, members: [{ user: alice(), role: 'viewer' }] });
       const strangers = await models.Cellar.create({ name: 'Private', user: world.users.bob._id });
       const bottles = await models.Bottle.collection.countDocuments();
-      for (const cellar of [world.cellars.shared._id, viewed._id, strangers._id, deleted._id, NO_SUCH_ID]) {
+      for (const cellar of [viewed._id, strangers._id, deleted._id, NO_SUCH_ID]) {
         expect(answer(await addBottle(plannerKey, { cellar: String(cellar), wineDefinition: red }))).toEqual([404, { error: 'Cellar not found', code: 'cellar_not_found' }]);
       }
       // No wine is created on the way to a cellar it cannot use.

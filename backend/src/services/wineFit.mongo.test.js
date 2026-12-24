@@ -6,12 +6,13 @@
  *
  * WHY THIS TEST EXISTS:
  * All of it rests on queries over stored rows. The set decides what a member's taste
- * is: a gift, a bottle in somebody else's cellar or a wine they disliked would
- * bend it without anyone noticing. The sample decides what every rank is
+ * is: a gift, a bottle in a cellar they only look at or a wine they disliked
+ * would bend it without anyone noticing, and so would leaving out the cellar
+ * they keep together with somebody. The sample decides what every rank is
  * measured against, for every member, for months: it may hold no wine that is
  * not published, it must stay the same from run to run, a run must not pay for
- * texts it has, a run that fails must keep what it paid for, and its rows must
- * never reach a search. And a wine is ranked among tasting profiles as soon as
+ * texts it has, a run that fails or is stopped must keep what it paid for, and
+ * its rows must never reach a search. And a wine is ranked among tasting profiles as soon as
  * its record has one, so a vector made before that would put it near the end
  * for every member: a vector must follow the record, also when the last bottle
  * of its vintage is drunk.
@@ -92,11 +93,13 @@ describeWithMongo('the wine fit (real MongoDB)', () => {
 
   describe("the member's set", () => {
     const ANNA = oid();
-    const [HERS, DELETED, SHARED] = [oid(), oid(), oid()];
+    const [HERS, DELETED, EDITED, VIEWED] = [oid(), oid(), oid(), oid()];
+    const BEN = oid();
     beforeEach(() => Cellar.collection.insertMany([
       { _id: HERS, user: ANNA, deletedAt: null, members: [] },
       { _id: DELETED, user: ANNA, deletedAt: new Date(), members: [] },
-      { _id: SHARED, user: oid(), deletedAt: null, members: [{ user: ANNA, role: 'editor' }] },
+      { _id: EDITED, user: BEN, name: 'Edited', deletedAt: null, members: [{ user: ANNA, role: 'editor' }] },
+      { _id: VIEWED, user: BEN, name: 'Viewed', deletedAt: null, members: [{ user: ANNA, role: 'viewer' }] },
     ]));
     /** The wines of the set out of `cases`, by name: { name: [bottles of that wine] }. */
     const setOf = async (cases) => {
@@ -110,12 +113,13 @@ describeWithMongo('the wine fit (real MongoDB)', () => {
       return (await _internal.chosenWines(String(ANNA))).map((id) => nameOf.get(id)).sort();
     };
 
-    test('wines in her cellar, on order or drunk, in cellars she owns; never given away, sold, lost or somebody else\'s', async () => {
+    test('wines in the cellar, on order or drunk, in cellars she owns or may edit; never given away, sold, lost or in a cellar she only views', async () => {
       expect(await setOf({
         here: [{}, {}], ordered: [{ status: 'ordered' }], drunk: [{ status: 'drank' }], legacy: [{ status: undefined }],
         gifted: [{ status: 'gifted' }], sold: [{ status: 'sold' }], lost: [{ status: 'other' }],
-        inDeletedCellar: [{ cellar: DELETED }], inSharedCellar: [{ cellar: SHARED }], withoutWine: [{ wineDefinition: null }],
-      })).toEqual(['drunk', 'here', 'legacy', 'ordered']);
+        shared: [{ user: BEN, cellar: EDITED }], sharedDrunk: [{ user: BEN, cellar: EDITED, status: 'drank' }],
+        inDeletedCellar: [{ cellar: DELETED }], onlyViewed: [{ user: BEN, cellar: VIEWED }], withoutWine: [{ wineDefinition: null }],
+      })).toEqual(['drunk', 'here', 'legacy', 'ordered', 'shared', 'sharedDrunk']);
     });
 
     test('a wine she rated below 3 of 5 stars on average is out, whatever scale she used', async () => {
@@ -210,6 +214,25 @@ describeWithMongo('the wine fit (real MongoDB)', () => {
       expect(await labelRows()).toHaveLength(3);
       expect(await refreshLabelSample(RUN)).toEqual({ wines: 5, embedded: 2 });
       expect(await labelRows()).toHaveLength(5);
+    });
+
+    test('a run that is stopped embeds no more, keeps what it has and lets go of nothing', async () => {
+      const [dropped] = await registry([wineRow({ name: 'Dropped' })]);
+      await refreshLabelSample(RUN);
+      await WineDefinition.collection.updateOne({ _id: dropped._id }, { $set: { nonWine: true } });
+      await registry(Array.from({ length: 5 }, (_, i) => wineRow({ name: `Wine ${i}` })));
+      embedSingle.mockClear();
+      const after = (texts) => () => embedSingle.mock.calls.length >= texts;
+
+      expect(await refreshLabelSample({ ...RUN, stopped: after(2) })).toEqual({ wines: 5, embedded: 2 });
+      expect(embedSingle).toHaveBeenCalledTimes(2);
+      // Stopped after its last text, it does not go on to the deletion either.
+      expect(await refreshLabelSample({ ...RUN, stopped: after(5) })).toEqual({ wines: 5, embedded: 3 });
+      expect(wineIds(await labelRows())).toContain(String(dropped._id));
+      expect(await labelRows()).toHaveLength(6);
+
+      expect(await refreshLabelSample(RUN)).toEqual({ wines: 5, embedded: 0 });
+      expect(wineIds(await labelRows())).not.toContain(String(dropped._id));
     });
 
     test('a new model replaces the sample; the vectors the searches use are not touched', async () => {

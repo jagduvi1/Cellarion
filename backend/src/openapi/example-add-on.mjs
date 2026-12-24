@@ -57,7 +57,7 @@ function resultOf(asked, { wine, candidates, owned, rated, fit }) {
   const lines = [wine ? nameOf(wine) : 'Cellarion does not know this wine yet.'];
   if (wine?.url) lines[0] = `<a href="${esc(wine.url)}">${lines[0]}</a>`;
   if (owned) lines.push(`Bottles you have: ${esc(owned.bottles)}`);
-  for (const { vintage, average } of rated?.vintages ?? []) lines.push(`Your ${esc(vintage)}: ${esc(average)} of ${esc(rated.ratingScale)}`);
+  for (const { vintage, average } of rated?.vintages ?? []) lines.push(`${esc(vintage)}, rated ${esc(average)} of ${esc(rated.ratingScale)}`);
   if (fit?.missing === 'type_needed') lines.push('Choose the type to see how close it is to your wines.');
   else if (fit?.percentile != null) lines.push(`Closer to your wines than ${esc(fit.percentile)} of 100 wines`);
   return `<p>${lines.join('<br>')}</p>`;

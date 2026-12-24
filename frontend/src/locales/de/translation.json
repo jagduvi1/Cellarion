@@ -6909,8 +6909,8 @@
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {
-        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie du ihn bewertet hast und wie gut er zu deinem Geschmack passt",
-        "hint": "Eine Liste deiner Weine bekommt es damit nicht."
+        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie er bewertet ist und wie gut er zu deinem Geschmack passt",
+        "hint": "Eine Liste deiner Weine bekommt es damit nicht. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
       }
     }
   },

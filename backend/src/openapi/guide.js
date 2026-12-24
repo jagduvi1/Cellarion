@@ -45,7 +45,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | Right | Opens |
 |---|---|
 | \`identity\` | \`GET /api/add-ons/me\`: who the member is, and which rights you have now |
-| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how they rated it, and how close it is to their wines |
+| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how it is rated, and how close it is to their wines |
 | \`wishlist_add\` | \`POST /api/wishlist\` |
 | \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
 
@@ -115,11 +115,11 @@ Describe the wine in \`newWine\` as its label does: the name, the producer, the 
 - **\`candidates\`:** several wines come close. Let the member choose, and check again with that \`_id\` as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when it is none of them.
 - **Neither:** the registry does not have the wine. You can add it with the same \`newWine\`.
 
-\`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020.
+\`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
 
 \`POST /api/bottles\` and \`POST /api/wishlist\` work as in *Adding bottles*, with \`candidates\` and an \`Idempotency-Key\`. For an add-on, these things are different:
 
-- A bottle can only go into a cellar the member owns. Get the list from \`GET /api/add-ons/cellars\`, and let the member choose.
+- A bottle can only go into a cellar the member owns or may edit. Get the list from \`GET /api/add-ons/cellars\`, and let the member choose. Show which ones are shared with them (\`userRole: editor\`): such a cellar can have the same name as their own, and a bottle in it belongs to its owner.
 - \`rating\`, \`ratingScale\`, \`drinkFrom\` and \`drinkTo\` are refused with \`code: addon_field_refused\`: they are the member's to decide.
 - There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
 - The wishlist does not tell you whether the wine was on it already. Say "on your wishlist", not "added".
@@ -507,7 +507,7 @@ with urllib.request.urlopen(req, timeout=90) as res:
     ],
     listAddOnCellars: [
       curl(`curl ${A(base)}/api/add-ons/cellars"`),
-      python(`${PY_PLAIN(base, '/api/add-ons/cellars')}\nfor cellar in answer["cellars"]:\n    print(cellar["_id"], cellar["name"])`),
+      python(`${PY_PLAIN(base, '/api/add-ons/cellars')}\nfor cellar in answer["cellars"]:\n    print(cellar["_id"], cellar["name"], cellar["userRole"])`),
     ],
     addToWishlist: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"wineDefinition": "${WINE}", "vintage": "2016", "notes": "Tasted in the shop"}' \\\n  ${A(base)}/api/wishlist"`),

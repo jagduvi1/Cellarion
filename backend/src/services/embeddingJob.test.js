@@ -13,7 +13,8 @@
  * re-embeds in place and only afterwards deletes the rows it did not write
  * (the old drop-everything-first left chat empty until the rebuild ended);
  * and a run ends by refreshing the label sample, whose failure is shown and
- * undoes nothing.
+ * undoes nothing, and which a stop ends like the rest of the run: its texts are
+ * paid calls too.
  */
 jest.mock('../config/aiConfig', () => ({
   get: () => ({ embeddingModel: 'voyage-4-large', vectorIndex: 'v1', embeddingBatchDelayMs: 0, chatEnabled: true }),
@@ -203,7 +204,7 @@ describe('the batch job', () => {
       jest.clearAllMocks();
       WineEmbedding.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'gone', wineDefinition: 'w9', vintage: '2001', model: 'voyage-4-large' }] }) });
       expect(await runToEnd(mode)).toMatchObject({ status: 'done', errors: 0 });
-      expect(refreshLabelSample.mock.calls).toEqual([[{ model: 'voyage-4-large', indexVersion: 'v1', delayMs: 0 }]]);
+      expect(refreshLabelSample.mock.calls).toEqual([[{ model: 'voyage-4-large', indexVersion: 'v1', delayMs: 0, stopped: expect.any(Function) }]]);
       const before = [...WineEmbedding.findOneAndUpdate.mock.invocationCallOrder, ...WineEmbedding.deleteMany.mock.invocationCallOrder];
       expect(refreshLabelSample.mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...before));
     }
@@ -218,5 +219,19 @@ describe('the batch job', () => {
     embedSingle.mockImplementation(async () => { embeddingJob.requestStop(); return VEC; });
     expect(await runToEnd('incremental')).toMatchObject({ status: 'idle' });
     expect(refreshLabelSample).not.toHaveBeenCalled();
+  });
+
+  test('a stop while the label sample is written reaches it, and the run ends as stopped, not as done', async () => {
+    const heard = [];
+    refreshLabelSample.mockImplementationOnce(async ({ stopped }) => {
+      heard.push(stopped());
+      embeddingJob.requestStop();
+      heard.push(stopped());
+      return { wines: 2, embedded: 1 };
+    });
+    expect(await runToEnd('incremental')).toMatchObject({ status: 'idle', done: 2, errors: 0, finishedAt: expect.any(String) });
+    expect(heard).toEqual([false, true]);
+    // The next run is not stopped by it.
+    expect(await runToEnd('incremental')).toMatchObject({ status: 'done' });
   });
 });

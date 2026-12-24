@@ -20,7 +20,8 @@
  *                         until its new one is written.
  *
  * Either run ends by bringing the label sample up to date (services/wineFit
- * refreshLabelSample): one more call for each of its texts that changed.
+ * refreshLabelSample): one more call for each of its texts that changed. A stop
+ * (requestStop) ends that too, before the next call.
  *
  * Throttle
  * ---------
@@ -112,6 +113,12 @@ async function collectPairsWithRows(index) {
   return [...pairs.values()];
 }
 
+function endAsStopped() {
+  job.status = 'idle';
+  job.finishedAt = new Date().toISOString();
+  console.log('[embeddingJob] Stopped by request');
+}
+
 // A failure here is shown with the run's other errors and does not undo the
 // run: the vectors are written, and the next run goes on with the sample.
 async function updateLabelSample(options) {
@@ -190,12 +197,7 @@ async function runJob(cfg) {
     console.log(`[embeddingJob] Starting ${job.mode} job: ${job.total} pairs, model=${model}, index=${vectorIndex}`);
 
     for (const { wineDefinition: wineDefId, vintage } of pairs) {
-      if (stopRequested) {
-        job.status = 'idle';
-        job.finishedAt = new Date().toISOString();
-        console.log('[embeddingJob] Stopped by request');
-        return;
-      }
+      if (stopRequested) return endAsStopped();
 
       try {
         // Fetch the WineDefinition with populated refs
@@ -300,7 +302,10 @@ async function runJob(cfg) {
       if (stale.length) console.log(`[embeddingJob] Full mode — removed ${stale.length} rows this run did not rewrite`);
     }
 
-    await updateLabelSample({ model, indexVersion: vectorIndex, delayMs: embeddingBatchDelayMs });
+    await updateLabelSample({
+      model, indexVersion: vectorIndex, delayMs: embeddingBatchDelayMs, stopped: () => stopRequested,
+    });
+    if (stopRequested) return endAsStopped();
 
     job.status = 'done';
     job.finishedAt = new Date().toISOString();
@@ -381,10 +386,10 @@ async function embedSinglePair(wineDefId, vintage) {
 /**
  * Re-embed every ACTIVE vintage of one wine, and every other vintage that has
  * a row (drunk, or on order) — the follow-through for any write that changes
- * what buildEmbeddingText produces: a curator's correction, services/
- * enrichmentJob, an undo. Without it the stored vector keeps matching on the
- * OLD profile until the next batch run, so a wrong character the curator fixed
- * would live on in semantic search.
+ * what buildEmbeddingText produces, or which bottles the wine has: a curator's
+ * correction, services/enrichmentJob, a merge, an undo. Without it the stored
+ * vector keeps matching on the OLD profile until the next batch run, so a wrong
+ * character the curator fixed would live on in semantic search.
  * Best-effort by design: embedding lag must never fail a curation write.
  * Never throws.
  */

@@ -16,13 +16,16 @@
  *                  of their cellars to offer that choice. Not read, move, edit
  *                  or drink a bottle.
  *   wine_match   — ask about ONE wine at a time: how many bottles of it the
- *                  member has, how they rated it, how well it fits their taste.
+ *                  member has, how it is rated, how well it fits their taste.
  *                  Not list their wines.
  *   cellar_read  — read the member's cellars, bottles, racks, notes and
  *                  statistics. The wide right, and a consent screen has to say
  *                  so. Not the scope `read`: that one also opens /api/mcp, the
  *                  notifications, the event stream and the drink-window years,
  *                  and an add-on gets none of them.
+ *
+ * The cellars behind bottles_add and wine_match are those the member owns or may
+ * edit (utils/cellarAccess editableCellars), never one they may only view.
  *
  * Rules for all of them, and for any right added here:
  *  - each reads or adds; none edits or deletes, because an add-on adds to

@@ -200,9 +200,9 @@ describeWithMongo('the example add-on of the guide (real MongoDB)', () => {
     const none = await browser.follow('None of these');
     expect(none.html).toContain('<p>Cellarion does not know this wine yet.<br>Closer to your wines than 85 of 100 wines</p>');
 
-    // What they rated, by vintage and on their own scale.
+    // How it is rated, by vintage and on their own scale. Not "your": in a shared cellar it can be somebody else's.
     const rated = await browser.visit(`/?wine=${world.wines.red._id}`);
-    expect(rated.html).toMatch(/<br>Bottles you have: 2<br>Your 2015: 4\.\d of 5<br>/);
+    expect(rated.html).toMatch(/<br>Bottles you have: 2<br>2015, rated 4\.\d of 5<br>/);
     // Without a type there is nothing to compare a wine with that the registry does not have.
     const untyped = await ask(browser, { name: 'Clos Inconnu', producer: 'Nobody', country: 'France' });
     expect(untyped.html).toContain('Cellarion does not know this wine yet.<br>Choose the type to see how close it is to your wines.');

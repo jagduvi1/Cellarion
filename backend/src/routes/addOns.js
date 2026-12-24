@@ -7,7 +7,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { coerceStringQuery } = require('../utils/validation');
 const { listAddOns, registerAddOn, updateAddOn, replaceSecret, removeAddOn } = require('../services/addOnOps');
 const { consentView, listConnected, disconnect } = require('../services/addOnConnections');
-const { describeMember, listOwnCellars } = require('../services/addOnMember');
+const { describeMember, listEditableCellars } = require('../services/addOnMember');
 
 // Add-ons, from three sides. The add-ons a member builds: registering one and
 // looking after it (services/addOnOps). The add-ons a member connects to their
@@ -56,9 +56,9 @@ router.get('/me', addOnCall, asyncHandler(async (req, res) => {
   res.json(await describeMember(req.user.id, { clientId, rights }));
 }));
 
-// GET /api/add-ons/cellars → { cellars: [{ _id, name }] }
+// GET /api/add-ons/cellars → { cellars: [{ _id, name, userRole }] }
 router.get('/cellars', addOnCall, asyncHandler(async (req, res) => {
-  res.json(await listOwnCellars(req.user.id));
+  res.json(await listEditableCellars(req.user.id));
 }));
 
 // ── Closed while the feature is off ─────────────────────────────────────────

@@ -7173,8 +7173,8 @@
         "hint": "Cela ne lui permet ni de voir, ni de déplacer, ni de modifier, ni de retirer les bouteilles que vous avez."
       },
       "wine_match": {
-        "label": "Demander, pour un vin à la fois, combien de bouteilles vous en avez, comment vous l'avez noté et à quel point il correspond à vos goûts",
-        "hint": "Cela ne lui donne pas la liste de vos vins."
+        "label": "Demander, pour un vin à la fois, combien de bouteilles vous en avez, comment il est noté et à quel point il correspond à vos goûts",
+        "hint": "Cela ne lui donne pas la liste de vos vins. Les caves partagées que vous pouvez modifier comptent aussi : une note peut donc venir de quelqu'un d'autre."
       }
     }
   },

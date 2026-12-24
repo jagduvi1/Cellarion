@@ -25,7 +25,7 @@ jest.mock('../services/addOnOps', () => ({
   listAddOns: jest.fn(), registerAddOn: jest.fn(), updateAddOn: jest.fn(), replaceSecret: jest.fn(), removeAddOn: jest.fn(),
 }));
 jest.mock('../services/addOnConnections', () => ({ consentView: jest.fn(), listConnected: jest.fn(), disconnect: jest.fn() }));
-jest.mock('../services/addOnMember', () => ({ describeMember: jest.fn(), listOwnCellars: jest.fn() }));
+jest.mock('../services/addOnMember', () => ({ describeMember: jest.fn(), listEditableCellars: jest.fn() }));
 let mockAuthMax = 1000;
 jest.mock('../config/rateLimits', () => ({
   get: () => ({ auth: { max: mockAuthMax }, api: { max: 1000 }, write: { max: 1000 } }),
@@ -195,7 +195,7 @@ describe('what a member connected', () => {
 describe('the calls of an add-on', () => {
   const ASKING = [
     ['/me', 'describeMember', ['u1', { clientId: 'addon_1', rights: ['identity'] }], { id: 'f'.repeat(32), username: 'anna' }],
-    ['/cellars', 'listOwnCellars', ['u1'], { cellars: [{ _id: ID, name: 'Home' }] }],
+    ['/cellars', 'listEditableCellars', ['u1'], { cellars: [{ _id: ID, name: 'Home', userRole: 'owner' }] }],
   ];
 
   test.each(ASKING)('%s answers its key, and no cache keeps it', async (path, op, args, answer) => {

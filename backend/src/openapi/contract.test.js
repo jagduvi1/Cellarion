@@ -802,10 +802,11 @@ describeWithMongo('public API contract', () => {
     const UNSURE = { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' };
     const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.name', 'wine.producer', 'wine.region', 'wine.type'];
     const WINE_KEYS = ['wine._id', 'wine.created', 'wine.name', 'wine.producer', 'wine.url', 'wine.waitsForCheck'];
-    let daves; let red; let ardoise;
+    let daves; let bobs; let red; let ardoise;
 
     beforeAll(async () => {
       daves = String(world.cellars.daves._id);
+      bobs = String(world.cellars.bobAndDaves._id);
       red = String(world.wines.red._id);
       ardoise = String(world.addOn.wines.ardoise._id);
       await require('../models/IdempotencyRecord').createIndexes();
@@ -845,16 +846,16 @@ describeWithMongo('public API contract', () => {
       await ask('whoAmIAddOn', 403, { token: 'read' });
     });
 
-    test('the cellars the member owns, by name', async () => {
+    test('the cellars the member owns or may edit, by name and role', async () => {
       const cellars = await ask('listAddOnCellars', 200);
-      expect(cellars.body).toStrictEqual({ cellars: [{ _id: daves, name: 'Dave\'s' }] });
+      expect(cellars.body).toStrictEqual({ cellars: [{ _id: bobs, name: 'Bob and Dave', userRole: 'editor' }, { _id: daves, name: 'Dave\'s', userRole: 'owner' }] });
       expect(cellars.headers['cache-control']).toBe('no-store');
       expect((await ask('listAddOnCellars', 200, { token: 'addOnNewcomer' })).body).toStrictEqual({ cellars: [] });
       await ask('listAddOnCellars', 401, { token: 'addOnExpired' });
       expect((await ask('listAddOnCellars', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('bottles_add'));
     });
 
-    test('add a bottle: only to a cellar of the member\'s own, without what is theirs to decide, and told what the document lists', async () => {
+    test('add a bottle: only to a cellar the member owns or may edit, without what is theirs to decide, and told what the document lists', async () => {
       const key = { 'Idempotency-Key': 'contract-addon-000001' };
       const added = await ask('addBottle', 201, { headers: key, body: { cellar: daves, wineDefinition: red, vintage: '2016', price: 395, currency: 'SEK', notes: 'A gift' } });
       expect(keysIn(added.body)).toEqual([
@@ -862,6 +863,9 @@ describeWithMongo('public API contract', () => {
       ]);
       const { description } = v.operations().find((o) => o.operationId === 'addBottle').op;
       for (const name of Object.keys(added.body.bottle)) expect(description.split('With an add-on\'s key')[1]).toContain(`\`${name}\``);
+      // One he edits for bob is answered with the same fields: whose it is, is not among them.
+      const shared = await ask('addBottle', 201, { body: { cellar: bobs, wineDefinition: red } });
+      expect([keysIn(shared.body), shared.body.bottle.cellar]).toEqual([keysIn(added.body), bobs]);
       const again = await ask('addBottle', 422, { headers: key, body: { cellar: daves, wineDefinition: red } });
       expect(keysIn(again.body)).toEqual(['error']);
       await inFlight('contract-addon-000002', '/api/bottles');
@@ -876,8 +880,8 @@ describeWithMongo('public API contract', () => {
       expect(refused.body).toEqual({ error: 'An add-on cannot send this field: rating', code: 'addon_field_refused', field: 'rating' });
       await ask('addBottle', 401, { token: 'addOnExpired', body: { cellar: daves, wineDefinition: red } });
       expect((await ask('addBottle', 403, { token: 'addOnIdentityOnly', body: { cellar: daves, wineDefinition: red } })).body).toEqual(notAllowed('bottles_add'));
-      // One he edits for bob, and one that does not exist.
-      for (const cellar of [String(world.cellars.bobAndDaves._id), ID_ZERO]) {
+      // A stranger's, and one that does not exist.
+      for (const cellar of [String(world.cellars.home._id), ID_ZERO]) {
         expect((await ask('addBottle', 404, { body: { cellar, wineDefinition: red } })).body).toEqual({ error: 'Cellar not found', code: 'cellar_not_found' });
       }
       expect((await ask('addBottle', 404, { body: { cellar: daves, wineDefinition: ID_ZERO } })).body.code).toBe('wine_not_found');

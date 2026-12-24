@@ -5,8 +5,9 @@
  * WHY THIS TEST EXISTS:
  * The approve page promises a member that an add-on may ask about one wine at
  * a time and that asking changes nothing. The first half is what the answer
- * says of their cellars (never a shared or a deleted one, never one vintage's
- * bottles or ratings on another), which rests on the stored rows and the
+ * says of their cellars (never a deleted one or one they may only view, always
+ * one they keep together with somebody, never one vintage's bottles or ratings
+ * on another), which rests on the stored rows and the
  * queries over them. The second half can only be shown by the whole database:
  * every collection is hashed before and after each kind of question. The
  * matching under it creates wines, taxonomy and photo links for its other
@@ -46,7 +47,7 @@ jest.setTimeout(90000);
 describeWithMongo('the wine check (real MongoDB)', () => {
   const oid = () => new mongoose.Types.ObjectId();
   const [ANNA, BEN] = [oid(), oid()];
-  const [HERS, HER_OLD, BENS] = [oid(), oid(), oid()]; // BENS is shared with Anna, who may edit it
+  const [HERS, HER_OLD, BENS, BENS_OTHER] = [oid(), oid(), oid(), oid()]; // Anna may edit BENS and only view BENS_OTHER
   const TOKEN = String(oid());
   let WineDefinition; let RegistryReadDay; let WineEmbedding; let checkWine; let vectorStore; let embedSingle;
   const db = () => mongoose.connection.db;
@@ -58,7 +59,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   });
   const check = (asked, user) => checkWine(caller(user), asked);
   const bottle = (cellar, wine, over = {}) => ({
-    _id: oid(), user: cellar === BENS ? BEN : ANNA, cellar, wineDefinition: wine._id, vintage: '2015', status: 'active', ...over,
+    _id: oid(), user: [BENS, BENS_OTHER].includes(cellar) ? BEN : ANNA, cellar, wineDefinition: wine._id, vintage: '2015', status: 'active', ...over,
   });
 
   beforeAll(async () => {
@@ -101,6 +102,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       { _id: HERS, user: ANNA, name: 'Hers', members: [], deletedAt: null },
       { _id: HER_OLD, user: ANNA, name: 'Her old one', members: [], deletedAt: new Date() },
       { _id: BENS, user: BEN, name: 'Bens', members: [{ user: ANNA, role: 'editor' }], deletedAt: null },
+      { _id: BENS_OTHER, user: BEN, name: 'Bens other one', members: [{ user: ANNA, role: 'viewer' }], deletedAt: null },
     ]);
     const { crais } = wines;
     const legacy = bottle(HERS, crais, { vintage: '2018' });
@@ -120,6 +122,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       bottle(HERS, crais, { vintage: 'Unknown', rating: 5, ratingScale: '5' }),
       bottle(HER_OLD, crais, { vintage: '2001', rating: 5, ratingScale: '5' }),
       bottle(BENS, crais, { vintage: '1999', rating: 5, ratingScale: '5' }),
+      bottle(BENS_OTHER, crais, { vintage: '1998', rating: 1, ratingScale: '5' }),
       ...others.map((wine) => bottle(HERS, wine)),
     ]);
     // A photo Anna scanned: the matching ties one to a waiting wine when a caller may name it.
@@ -162,11 +165,12 @@ describeWithMongo('the wine check (real MongoDB)', () => {
         url: `https://cellarion.example/wines/${slug}`,
       },
       candidates: [],
-      // Not the 1999 of the shared cellar, not the 2001 of the deleted one, not the gifted 2016.
+      // The 1999 of the cellar she edits; not the 1998 of the one she views, the 2001 of the deleted one or the gifted 2016.
       owned: {
-        bottles: 6,
+        bottles: 7,
         onOrder: 2,
         vintages: [
+          { vintage: '1999', bottles: 1, onOrder: 0 },
           { vintage: '2015', bottles: 2, onOrder: 1 },
           { vintage: '2018', bottles: 1, onOrder: 0 },
           { vintage: '2020', bottles: 0, onOrder: 1 },
@@ -178,6 +182,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       rated: {
         ratingScale: '20',
         vintages: [
+          { vintage: '1999', average: 20, count: 1 },
           { vintage: '2012', average: 17.5, count: 2 },
           { vintage: '2015', average: 16, count: 2 },
           { vintage: '2016', average: 12, count: 1 },
@@ -189,10 +194,10 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     expect((await check({ newWine: KNOWN })).data).toEqual(data); // described, the same answer
   });
 
-  test('the owner of the shared cellar is told of that cellar only, in stars when no scale was chosen', async () => {
+  test('the owner of the shared cellars is told of his own two only, in stars when no scale was chosen', async () => {
     const { data } = await check({ wineDefinition: String(wines.crais._id) }, BEN);
-    expect(data.owned).toEqual({ bottles: 1, onOrder: 0, vintages: [{ vintage: '1999', bottles: 1, onOrder: 0 }] });
-    expect(data.rated).toEqual({ ratingScale: '5', vintages: [{ vintage: '1999', average: 5, count: 1 }] });
+    expect(data.owned).toEqual({ bottles: 2, onOrder: 0, vintages: [{ vintage: '1998', bottles: 1, onOrder: 0 }, { vintage: '1999', bottles: 1, onOrder: 0 }] });
+    expect(data.rated).toEqual({ ratingScale: '5', vintages: [{ vintage: '1998', average: 1, count: 1 }, { vintage: '1999', average: 5, count: 1 }] });
     expect(data.fit).toEqual({ percentile: null, missing: 'too_few_wines' });
   });
 
@@ -204,7 +209,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     const { data } = await ask({ wine_id: String(wines.crais._id) });
     expect(data).toEqual({
       wine: { wine_id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', type: 'red', country: 'France', region: 'Burgundy', appellation: 'Fixin', public_url: facts.wine.url },
-      owned: { bottles: 6, on_order: 2, vintages: facts.owned.vintages.map(({ onOrder, ...lot }) => ({ ...lot, on_order: onOrder })) },
+      owned: { bottles: 7, on_order: 2, vintages: facts.owned.vintages.map(({ onOrder, ...lot }) => ({ ...lot, on_order: onOrder })) },
       rated: { rating_scale: '20', vintages: facts.rated.vintages },
       fit: { percentile: facts.fit.percentile },
       fit_missing: null,

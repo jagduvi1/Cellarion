@@ -12,7 +12,7 @@ const { addBottle, validateBottleCommitFields } = require('./bottleOps');
 const { recordRead, readerFor } = require('./registryReadTracker');
 const { resolveApiWine } = require('./apiWineResolve');
 const { takeOne, addOnNewWineAllowance } = require('./addOnUsage');
-const { findOwnCellar } = require('./addOnMember');
+const { findEditableCellar } = require('./addOnMember');
 const { errorBody } = require('../config/errorCodes');
 const { isValidId } = require('../utils/validation');
 const { apiNewWine, apiBottleFields, apiBottleSize, apiAddedWine, registryWineIds, pick } = require('./apiNewWines');
@@ -23,7 +23,9 @@ const { apiNewWine, apiBottleFields, apiBottleSize, apiAddedWine, registryWineId
 const ADDON_REFUSED_FIELDS = Object.freeze(['rating', 'ratingScale', 'drinkFrom', 'drinkTo']);
 
 // What an add-on is told of the bottle it added. A list of what goes out, so
-// that a field added to models/Bottle later does not go out with it.
+// that a field added to models/Bottle later does not go out with it. `user` is
+// left out: it is the owner of the cellar, who may be somebody else than the
+// member the add-on acts for.
 const ADDON_BOTTLE_FIELDS = Object.freeze(['_id', 'cellar', 'wineDefinition', 'vintage', 'bottleSize', 'status', 'createdAt']);
 
 /**
@@ -81,8 +83,9 @@ async function addApiBottle(cellarDoc, { wineDefinition, newWine, fields }, req,
 
 /**
  * POST /api/bottles with an add-on's key: the same bottle, within what its
- * member allowed. Only into a cellar the member owns, and every other one is
- * answered as if it did not exist; none of ADDON_REFUSED_FIELDS; within the
+ * member allowed. Only into a cellar the member owns or may edit, and every
+ * other one is answered as if it did not exist, also one they may only view (a
+ * personal token is told 403 there); none of ADDON_REFUSED_FIELDS; within the
  * add-on's daily limits (services/addOnUsage); answered with
  * ADDON_BOTTLE_FIELDS. `body` is the request's own. Returns as addApiBottle.
  */
@@ -95,7 +98,7 @@ async function addAddOnBottle(req, body) {
   if (fieldError) return { status: fieldError.status, body: { error: fieldError.message } };
   if (!body.cellar) return { status: 400, body: { error: 'A cellar is required' } };
   if (!isValidId(body.cellar)) return { status: 400, body: { error: 'Invalid cellar ID' } };
-  const cellarDoc = await findOwnCellar(req.user.id, body.cellar);
+  const cellarDoc = await findEditableCellar(req.user.id, body.cellar);
   if (!cellarDoc) return { status: 404, body: errorBody('cellar_not_found') };
 
   const { refusal, newWines } = await takeOne(req, 'adds');
