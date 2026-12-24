@@ -6,6 +6,7 @@ const BridgeUsageDay = require('../../models/BridgeUsageDay');
 const RegistryReadDay = require('../../models/RegistryReadDay');
 // The read counters' TTL bounds every distinct-wines figure below.
 const READ_RETENTION_DAYS = RegistryReadDay.RETENTION_DAYS || 14;
+const AddOn = require('../../models/AddOn');
 const ApiToken = require('../../models/ApiToken');
 const User = require('../../models/User');
 const { KINDS, capsNow, importWindowActive } = require('../../services/bridgeQuota');
@@ -160,31 +161,33 @@ router.get('/keys', async (req, res) => {
 
 // GET /api/admin/bridge/readers?days=7 — the top readers of the registry over
 // the window, every kind: anonymous addresses, signed-in users, personal
-// tokens and bridge keys. Sorted by the worst day's distinct wines — the
-// figure that separates a person browsing from a copier.
+// tokens, add-ons and bridge keys. Sorted by the worst day's distinct wines —
+// the figure that separates a person browsing from a copier.
 router.get('/readers', async (req, res) => {
   try {
     const days = daysParam(req.query.days);
     const readDays = Math.min(days, READ_RETENTION_DAYS);
     const today = dayKey();
     const rows = (await readsByReader(readDays, today)).slice(0, READERS_MAX);
-    const idsOf = (prefix) => rows
+    const afterPrefix = (prefix) => rows
       .filter((r) => typeof r._id === 'string' && r._id.startsWith(prefix))
-      .map((r) => r._id.slice(prefix.length))
-      .filter(isValidId);
+      .map((r) => r._id.slice(prefix.length));
+    const idsOf = (prefix) => afterPrefix(prefix).filter(isValidId);
     const keyIds = idsOf('key:');
     const userIds = idsOf('user:');
     const tokenIds = idsOf('token:');
-    const [keyDocs, userDocs, tokenDocs] = await Promise.all([
+    const clientIds = afterPrefix('addon:');
+    const [keyDocs, userDocs, tokenDocs, addOnDocs] = await Promise.all([
       keyIds.length ? BridgeKey.find({ _id: { $in: keyIds } }).select('name instanceHost user revokedAt').populate('user', 'username').lean() : [],
       userIds.length ? User.find({ _id: { $in: userIds } }).select('username').lean() : [],
       tokenIds.length ? ApiToken.find({ _id: { $in: tokenIds } }).select('name user').populate('user', 'username').lean() : [],
+      clientIds.length ? AddOn.find({ clientId: { $in: clientIds } }).select('clientId name owner').populate('owner', 'username').lean() : [],
     ]);
     const byId = (docs) => new Map((docs || []).map((d) => [String(d._id), d]));
     const keyMap = byId(keyDocs);
     const userMap = byId(userDocs);
     const tokenMap = byId(tokenDocs);
-    const { anonymousDailyDistinct, memberAlertDistinct } = limits();
+    const addOnMap = new Map(addOnDocs.map((a) => [a.clientId, a]));
 
     const readers = rows.map((r) => {
       const readerKey = String(r._id);
@@ -207,6 +210,9 @@ router.get('/readers', async (req, res) => {
       } else if (r.kind === 'token') {
         const tk = tokenMap.get(id);
         if (tk) { label = tk.name; owner = tk.user?.username || null; }
+      } else if (r.kind === 'addon') {
+        const a = addOnMap.get(id);
+        if (a) { label = a.name; owner = a.owner?.username || null; }
       }
       return {
         readerKey,
@@ -224,7 +230,7 @@ router.get('/readers', async (req, res) => {
         overAlert: (r.distinctMax || 0) > alertLevel(r.kind),
       };
     });
-    res.json({ days, readDays, retentionDays: READ_RETENTION_DAYS, today, thresholds: { anonymousDailyDistinct, memberAlertDistinct }, readers });
+    res.json({ days, readDays, retentionDays: READ_RETENTION_DAYS, today, thresholds: limits(), readers });
   } catch (err) {
     console.error('Admin bridge readers error:', err);
     res.status(500).json({ error: 'Failed to load registry readers' });

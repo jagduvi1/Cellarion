@@ -45,6 +45,7 @@ const KIND_KEY = {
   ip: 'adminBridge.kindIp',
   user: 'adminBridge.kindUser',
   token: 'adminBridge.kindToken',
+  addon: 'adminBridge.kindAddOn',
   key: 'adminBridge.kindKey',
 };
 
@@ -260,6 +261,8 @@ function AdminBridge() {
                 anon: fmt(readers?.thresholds?.anonymousDailyDistinct),
                 member: fmt(readers?.thresholds?.memberAlertDistinct),
               })}
+              {' '}
+              {t('adminBridge.readersIntroAddOns', { addOn: fmt(readers?.thresholds?.addOnAlertDistinct) })}
             </p>
             {readerRows.length === 0 ? (
               <p className="admin-bridge-empty">{t('adminBridge.noReaders')}</p>

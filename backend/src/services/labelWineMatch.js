@@ -10,15 +10,18 @@
  * registry (services/registryBridge) does not ask it here.
  *
  * What was read off a label is used for the search and thrown away: it is not
- * stored, logged or audited, and no error text repeats it.
+ * stored or audited, this server does not log it, and no error text repeats it.
+ * MongoDB's own log can hold it for a while: it quotes a query that was slow,
+ * and MongoDB is given the words of a label while Meilisearch is away.
  *
  * The wines are not chosen, ordered or marked by what the member has, which
  * would tell the program a part of their wine list. A wine of theirs that waits
  * for a check is the one exception: nobody else can see it, and without it they
  * would be told that a wine they have just added is not known. The consent
  * screen promises that the program gets no list of their wines, so of these
- * only one is told, and only when the label names it outright
- * (utils/labelRanking namedOutright): words that are tried out find none.
+ * only one is told, and only when the label names it outright and holds little
+ * else (utils/labelRanking namedOutright). A long list of guesses finds none,
+ * and a front label sent together with the back hardly ever does.
  */
 const WineDefinition = require('../models/WineDefinition');
 const { normalizeBarcode } = require('../utils/barcode');
@@ -106,7 +109,8 @@ async function wineOfBarcode(barcode, viewer) {
  *
  * @param {{ lines?: string[], barcode?: string }} label – the lines in any
  *   order, also those of several photos; read up to LIMITS (utils/labelRanking).
- *   A barcode that is none, or that nobody knows, counts as not sent
+ *   With those of the back label an answer is seldom sure. A barcode that is
+ *   none, or that nobody knows, counts as not sent
  * @param {string} userId – the member, never as a curator
  * @returns {Promise<{ wine: object|null, candidates: { wine: object, score: number }[], read: { by: 'barcode'|'text', vintage: string|null } }>}
  *   `wine`: the one it is, when that is sure; `candidates`: the others it could
@@ -133,10 +137,10 @@ async function wineOfLabel({ lines = [], barcode }, userId) {
   const answer = (wine, candidates, by) => ({ wine, candidates, read: { by, vintage: label.vintage } });
   if (!coded) return named ? answer(named, others(named), 'text') : answer(null, shown, 'text');
 
-  // One mistaken scan is enough to tie a barcode to the wrong wine. A label that
-  // names another one, or not this one, speaks against it, so the member is asked.
+  // One mistaken scan is enough to tie a barcode to the wrong wine. When the text
+  // is sure of another one, or speaks against this one, the member is asked.
   const compared = compare(asHit(coded), label);
-  return (named && String(named._id) !== String(coded._id)) || speaksAgainst(compared, label)
+  return (named && String(named._id) !== String(coded._id)) || speaksAgainst(compared, label, ranked[0])
     ? answer(null, [{ wine: coded, score: compared.score }, ...others(coded)], 'text')
     : answer(coded, others(coded), 'barcode');
 }

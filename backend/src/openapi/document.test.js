@@ -241,6 +241,8 @@ describe('add-ons', () => {
     const { lines, barcode } = WineCheckRequest.properties.label.properties;
     for (const limit of [LABEL_LIMITS.lines, LABEL_LIMITS.lineChars, LABEL_LIMITS.words]) expect(lines.description).toMatch(new RegExp(`\\b${limit}\\b`));
     for (const code of barcode.examples) expect(normalizeBarcode(code)).toBe(code);
+    // A back label sent at once turns nearly every sure answer into a list.
+    expect(lines.description).toMatch(/Send the front alone first\. Only when that answer names no `wine`, send the front and the back together/);
     // MongoDB writes a slow search to a log of its own, so no more is promised than that the text is not kept.
     const { description } = operations('beta').checkWine.op;
     expect(description).toMatch(/Cellarion does not keep it/);

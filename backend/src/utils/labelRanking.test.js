@@ -46,8 +46,17 @@ describe('what is read', () => {
 
   test('the text of the law is dropped also when it is misread, and the line of the volume whatever stands in it', () => {
     expect(readLabel(['MIS EN B0UTEILLE AU CHATEAU', 'APPELIATION CONTROLEE', 'Rubicon 750 ml', '14,5 % ALC']).queries).toEqual([]);
-    // Nor does a word on that line count for a wine: it would not count against the others.
+    // Nor does anything on that line count for a wine: 12,5 % are no five puttonyos.
     expect(printed(readLabel(['Rubicon 750 ml', 'Meerlust']), 'rubicon')).toBe(0);
+    expect(printed(readLabel(['TOKAJI ASZÚ', '12,5 % VOL']), '5')).toBe(0);
+  });
+
+  test('a degree or percent sign makes a line that of the volume only behind the strength', () => {
+    for (const line of ['ALC. 13% BY VOLUME', 'Alkohol 12,5 %', '14°', 'Alcool 13 °']) expect([line, readLabel([line]).naming]).toEqual([line, []]);
+    for (const line of ['SAUVIGNON N°5', 'COMPOSITION N° 12', '100% PINOT NOIR', 'PUR CHENIN 100 %']) expect([line, readLabel([line]).naming.length]).toEqual([line, 1]);
+    // The number is all that tells the two apart.
+    const [three, four] = ['N° 3 Colombard', 'N° 4 Colombard'].map((name) => wine('Domaine Exemple', name));
+    expect(answerOf(['DOMAINE EXEMPLE', 'N°4', 'COLOMBARD'], [three, four]).ids[0]).toBe(four.id);
   });
 
   test('up to 40 lines, 120 characters of a line and 80 words, and of a word 24 letters; the rest is ignored', () => {
@@ -137,7 +146,14 @@ describe('a back label sent with the front', () => {
 
   test('capitals, a name in mixed letters and a script without capitals are no story', () => {
     const lines = ['DA UVE SELEZIONATE NEL VIGNETO OMONIMO', 'Domaine de la Vigne au Roi', 'Mis en bouteille par le propriétaire', 'ფესვების მარანი საფერავი კახეთი'];
-    for (const line of lines) expect([line, readLabel(['BAROLO', line]).read.length]).toEqual([line, 2]);
+    for (const line of lines) expect([line, readLabel(['BAROLO', line, line, line]).read.length]).toEqual([line, 4]);
+  });
+
+  test('two lines in small letters are no story: some labels print the names that way', () => {
+    const small = ['elvio cogno barolo ravera', 'vigna del monte antico'];
+    expect(readLabel(['PIEMONTE', ...small]).naming).toHaveLength(3);
+    expect(answerOf(['PIEMONTE', ...small]).ids[0]).toBe(ravera.id);
+    expect(readLabel(['PIEMONTE', ...small, 'aged slowly in large casks']).naming).toEqual([['piemonte']]);
   });
 });
 
@@ -146,6 +162,7 @@ describe('a word on the label', () => {
     const label = readLabel(['LYNCH BA GES', 'P4UILLAC', 'CHATEAUNEUF']);
     expect(printed(label, 'lynch')).toBe(1);
     expect(printed(label, 'bages')).toBe(1);
+    expect(printed(readLabel(['LYNCH BA', 'GES']), 'bages')).toBe(0); // two lines are no word
     expect(printed(label, 'neuf')).toBe(0); // too short to be looked for inside another
     expect(printed(label, 'chateau')).toBe(0.9);
     const misread = printed(label, 'pauillac');
@@ -192,6 +209,8 @@ describe('which wine it is', () => {
     const mottos = (n) => ['spera', 'gloria', 'fortuna', 'virtus', 'labor'].slice(0, n);
     expect(answerOf(['ELVIO COGNO', 'BAROLO', ...mottos(SURE.stray)], [barolo]).sure).toBe(true);
     expect(answerOf(['ELVIO COGNO', 'BAROLO', ...mottos(SURE.stray + 1)], [barolo]).sure).toBe(false);
+    // Short ones and numbers are too often misread or meaningless to count.
+    expect(answerOf(['ELVIO COGNO', 'BAROLO', 'MGA', 'ABC', 'XYZ', 'QRS', '2583', '4512A', '0457'], [barolo]).sure).toBe(true);
   });
 
   test('two rows of the same wine ask, in the order they were found', () => {
@@ -299,7 +318,7 @@ describe('a label that says otherwise', () => {
 });
 
 describe('the wine of a barcode', () => {
-  const against = (known, ...lines) => { const label = readLabel(lines); return speaksAgainst(compare(known, label), label); };
+  const against = (known, ...lines) => { const label = readLabel(lines); return speaksAgainst(compare(known, label), label, judge(EVERY, label).ranked[0]); };
 
   test('is spoken against by a label that names another wine, or another house beside a name many have', () => {
     expect(against(barolo, 'KISTLER', 'CHARDONNAY')).toBe(true);
@@ -315,6 +334,19 @@ describe('the wine of a barcode', () => {
     expect(against(barolo, 'BAROLO', '2016')).toBe(false);
     expect(against(barolo, '13 % vol', 'Contiene solfiti')).toBe(false);
   });
+
+  // The likeliest mistake: a code that was tied to another wine of the same house.
+  test('is spoken against by the name of a sister wine, also when the text alone is not sure of that', () => {
+    const difese = wine('Tenuta San Guido', 'Le Difese', { appellation: 'Toscana' });
+    const sassicaia = wine('Tenuta San Guido', 'Sassicaia', { appellation: 'Bolgheri' });
+    const label = readLabel(['SASSICAIA', 'TENUTA SAN GUIDO', 'Località Le Capanne Bolgheri Italia', 'Marchesi Incisa della Rocchetta']);
+    const { ranked: [first] } = judge([difese, sassicaia], label);
+    expect([first.wine, isSure(first)]).toEqual([sassicaia, false]);
+    expect(speaksAgainst(compare(difese, label), label, first)).toBe(true);
+    expect(speaksAgainst(first, label, first)).toBe(false);
+    // Nor does it matter what comes first when the name of the barcode's wine is on the label.
+    expect(speaksAgainst(compare(sassicaia, label), label, { ...first, wine: difese, rank: 99 })).toBe(false);
+  });
 });
 
 // A member's own waiting wines and drafts are private, and a program that is
@@ -323,7 +355,8 @@ describe('a wine only its member knows of', () => {
   const garage = wine('Garage Winery Umeå', 'Chardonnay', { type: 'white' });
   const draft = wine('Gift from Dr Lindqvist', 'Wedding Magnum for Anna and Karl');
   const uncle = wine('Uncle Bob', 'Merlot Old Vines');
-  const OWN = [garage, draft, uncle];
+  const shiraz = wine('Penfolds', 'Shiraz');
+  const OWN = [garage, draft, uncle, shiraz];
 
   test('is found by its label, one at most', () => {
     expect(namedOutright(OWN, readLabel(['CHARDONNAY', 'Garage Winery', 'Umeå', '2021', '13 % vol']))).toBe(garage);
@@ -331,14 +364,31 @@ describe('a wine only its member knows of', () => {
     expect(namedOutright(lots, readLabel(['UNCLE BOB', 'MERLOT', 'LOT 3']))).toBe(lots[3]);
   });
 
-  const WORDS = ['chardonnay merlot barolo syrah', 'garage uncle bob winery', 'gift from wedding magnum', 'umea dr lindqvist anna karl for and'];
+  test('is found beside an importer, an address and a number, which leave it unsure', () => {
+    const lines = ['CHARDONNAY', 'Garage Winery', 'Umeå', 'Egen odling', 'Lars & Anna', 'Etikett: Studio Nord', 'Lot 2041'];
+    const label = readLabel(lines);
+    expect(isSure(compare(garage, label))).toBe(false);
+    expect(namedOutright(OWN, label)).toBe(garage);
+  });
+
+  test('is not beside more than 50 letters that are not its own, and the rest of a longer word is among them', () => {
+    const FRONT = ['CHARDONNAY', 'Garage Winery', 'Umeå'];
+    const fifty = ['abcdefghkj', 'bcdefghkjm', 'cdefghkjmn', 'defghkjmnp', 'efghkjmnpq'];
+    expect(compare(garage, readLabel([...FRONT, ...fifty])).left).toBe(50);
+    expect(namedOutright(OWN, readLabel([...FRONT, ...fifty]))).toBe(garage);
+    expect(namedOutright(OWN, readLabel([...FRONT, ...fifty, '12']))).toBeNull();
+    expect(compare(garage, readLabel(['merlotchardonnay', 'Garage Winery', 'Umeå'])).left).toBe('merlot'.length);
+  });
+
+  const WORDS = ['chardonnay merlot barolo syrah malbec', 'garage uncle bob winery', 'gift from wedding magnum', 'umea dr lindqvist anna karl for and'];
   test.each([
     ['in lines', WORDS],
     ['a word to a line', WORDS.join(' ').split(' ')],
-    ['in lines that are not searched', WORDS.map((line) => `% ${line}`)],
+    ['in lines that are not searched', WORDS.map((line) => `5 % ${line}`)],
     ['in the small letters of a story', ['Zwyxig', ...WORDS.map((line) => `${line} beside some other small words`)]],
-    ['with digits for letters', ['chard0nnay mer1ot bar0lo 5yrah', 'garage unc1e b0b w1nery', 'g1ft fr0m wedd1ng magnum', 'umea dr l1ndqv1st']],
-    ['in short words', ['bob', 'uncle', 'merlot', 'old', 'vines', 'abc', 'bcd', 'cde', 'def']],
+    ['with digits for letters', ['chard0nnay mer1ot bar0lo 5yrah ma1bec', 'garage unc1e b0b w1nery', 'g1ft fr0m wedd1ng magnum', 'umea dr l1ndqv1st anna kar1 for and']],
+    ['in short words', ['bob', 'uncle', 'merlot', 'old', 'vines', ...Array.from({ length: 17 }, (_, i) => 'abcdefghjkmnpqtuvxyz'.slice(i, i + 3))]],
+    ['several written as one word', ['merlotshirazbarolomalbec', 'penfoldsantinoriguigal', 'chapoutiertorreszenato', 'mondaviruffino']],
   ])('is not brought out by a list of guesses: %s', (_what, lines) => {
     expect(namedOutright(OWN, readLabel(lines))).toBeNull();
     expect(namedOutright(OWN, readLabel(['qxzvjwkpt', ...lines]))).toBeNull();

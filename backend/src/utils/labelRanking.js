@@ -113,8 +113,8 @@ const isVintage = (word) => /^(19[5-9]\d|20[0-4]\d)$/.test(word) && Number(word)
 const OTHER_YEAR = new RegExp('©|\\bdal \\d|\\b('
   + 'since|established|estd?|founded|depuis|fonde\\w*|seit|gegrundet|desde|fundad\\w*|fondat\\w*|'
   + 'bottled|bouteilles?|imbottigliat\\w*|abgefullt|embotellad\\w*|engarrafad\\w*|disgorge\\w*|degorge\\w*|degorgiert|copyright)\\b');
-/** The line of the volume and the alcohol. */
-const isMeasure = (line) => /[%°]/.test(line) || /\d ?(m[l1i]|c[l1i]|vo[l1i]|l)\b/i.test(line);
+/** The line of the volume and the alcohol. "N°5" and "100% Pinot Noir" are names. */
+const isMeasure = (line) => /(?<!\b10)\d ?[%°]/.test(line) || /\d ?(m[l1i]|c[l1i]|vo[l1i]|l)\b/i.test(line);
 /**
  * A piece of a sentence, as on a back label: three words in small letters. In a
  * name the words that count begin with a capital. (A script without capitals
@@ -122,6 +122,7 @@ const isMeasure = (line) => /[%°]/.test(line) || /\d ?(m[l1i]|c[l1i]|vo[l1i]|l)
  */
 const isRunningText = (line) => (line.match(/(?<![\p{L}\p{M}\p{N}])\p{Changes_When_Titlecased}[\p{L}\p{M}]{2,}/gu) || [])
   .map(foldText).filter((word) => !isCommon(word) && !QUIET.has(word)).length >= 3;
+const STORY_LINES = 3; // this many lines of it are a story
 
 /** The colour, the tier, the sweetness and the ripeness these folded words state. */
 function statedBy(words) {
@@ -134,8 +135,8 @@ function statedBy(words) {
 /**
  * The words of these lines: { read, naming }. The lines with the fewest words
  * come first, because a name is short and what a back label tells would use up
- * the words that are read. The line of the volume is left out whole: a word in
- * it would count for a wine, and is not among those that count against one.
+ * the words that are read. The line of the volume is left out whole, because
+ * its numbers would be taken for those of a name ("5 Puttonyos").
  */
 function wordsByLine(lines) {
   const read = [];
@@ -154,38 +155,36 @@ function wordsByLine(lines) {
 /**
  * What the phone read: { read, naming, stated, vintage, queries } and what the
  * comparing needs. `naming`: the lines that can name a wine, without the words
- * that never do. Running text is only read when no other line names a wine: it
- * speaks of other wines, of food and of the law. `stated`: what is said of
- * colour, tier and sweetness. `queries`: one for each naming line, the shortest
- * first, because Meilisearch reads only ten words of a query. `vintage`: the
- * year, or null when none or several were read.
+ * that never do. The story on a back label speaks of other wines, of food and
+ * of the law, so it is left out when another line names a wine. One or two
+ * lines of running text are no story: they can be a name in small letters.
+ * `stated`: what is said of colour, tier and sweetness. `queries`: one for each
+ * naming line, the shortest first, because Meilisearch reads only ten words of
+ * a query. `vintage`: the year, or null when none or several were read. A year
+ * in running text counts only when no other line names a wine.
  */
 function readLabel(sent) {
   const lines = sent.slice(0, LIMITS.lines).map((line) => line.slice(0, LIMITS.lineChars));
   const titles = lines.filter((line) => !isRunningText(line));
-  const short = wordsByLine(titles);
-  const { read: words, naming } = short.naming.length ? short : wordsByLine(lines);
-  const years = new Set((short.naming.length ? titles : lines).filter((line) => !OTHER_YEAR.test(foldText(line))).flatMap(wordsOf).filter(isVintage));
+  const hasTitle = wordsByLine(titles).naming.length > 0;
+  const hasStory = lines.length - titles.length >= STORY_LINES;
+  const { read: words, naming } = wordsByLine(hasTitle && hasStory ? titles : lines);
+  const years = new Set((hasTitle ? titles : lines).filter((line) => !OTHER_YEAR.test(foldText(line))).flatMap(wordsOf).filter(isVintage));
 
   const read = words.map((line) => line.map(shape));
-  const single = new Set();
-  const joined = new Set();
-  for (const line of read) {
-    line.forEach((word, i) => {
-      single.add(word);
-      if (line[i + 1]) joined.add(word + line[i + 1]);
-      if (line[i + 2]) joined.add(word + line[i + 1] + line[i + 2]);
-    });
-  }
+  const telling = naming.map((line) => line.filter((word) => !isCommon(word)));
   // Brut stands on nearly every Champagne and in few of their names, so it tells nothing apart.
   const stated = new Set(words.flatMap(statedBy).filter((what) => what !== 'brut'));
   return {
     read,
     naming,
-    single: [...single],
-    joined: [...joined],
-    // The words that count against a wine they are not from.
-    foreign: naming.map((line) => line.filter((word) => !isCommon(word)).map((word) => ({ read: shape(word), counts: word.length >= 4 && !/\d/.test(word) }))),
+    // Each word once, and each pair of neighbours as one word.
+    single: [...new Set(read.flat())],
+    joined: [...new Set(read.flatMap((line) => line.slice(1).map((word, i) => line[i] + word)))],
+    // The words that are not common, each once, and line by line those of them
+    // that are long enough to count against a wine they are not from.
+    telling: [...new Set(telling.flat().map(shape))],
+    counting: telling.map((line) => line.filter((word) => word.length >= 4 && !/\d/.test(word)).map(shape)),
     stated,
     printed: new Map(),
     explained: new Map(),
@@ -196,7 +195,7 @@ function readLabel(sent) {
   };
 }
 
-/** How surely the label prints this word: whole, in two or three parts, or inside a longer one. */
+/** How surely the label prints this word: whole, in two parts, or inside a longer one. */
 function printed(label, word) {
   const wanted = shape(word);
   const known = label.printed.get(wanted);
@@ -209,12 +208,18 @@ function printed(label, word) {
   return best;
 }
 
-/** The words of the label that a word of a wine accounts for: the same one, or one that holds the other. All through shape(). */
+/**
+ * The words of the label that a word of a wine accounts for, as [word, how many
+ * of its letters are left over]: the same one, or one that holds the other. All
+ * through shape().
+ */
 function explainedBy(label, known) {
   let words = label.explained.get(known);
   if (!words) {
-    words = [...new Set(label.foreign.flat().map(({ read }) => read))].filter((read) => (
-      (read.length >= 4 && known.includes(read)) || (known.length >= 5 && read.includes(known)) || likeness(label, known, read) >= 0.6));
+    words = label.telling.flatMap((read) => {
+      if (known.length >= 5 && read.includes(known)) return [[read, read.length - known.length]];
+      return (read.length >= 4 && known.includes(read)) || likeness(label, known, read) >= 0.6 ? [[read, 0]] : [];
+    });
     label.explained.set(known, words);
   }
   return words;
@@ -241,7 +246,7 @@ const tellingWords = (words) => {
 
 /**
  * One wine against the label: { wine, rank, name, producer, score, named,
- * house, stray, extra, others, against }.
+ * house, stray, extra, against, left }.
  * `name` and `producer`: how much of each is on the label, 0 to 1; `score`:
  * the two and the appellation in one number, which is told to programs.
  * `named` and `house`: whether the label names the wine, by its name or its
@@ -252,9 +257,10 @@ const tellingWords = (words) => {
  * of the label wins.
  * The rest is the other way round, what the wine does not account for: the
  * words that count anywhere (`stray`) and in a line that also names the wine
- * (`extra`: "Barolo Bricco Voghera", where the wine is only a "Barolo"), every
- * word that is not common, a number too (`others`), and what the label states
- * of colour, tier and sweetness (`against`).
+ * (`extra`: "Barolo Bricco Voghera", where the wine is only a "Barolo"), what
+ * the label states of colour, tier and sweetness (`against`), and how many
+ * letters are left over of all words that are not common: also numbers, and the
+ * rest of a word that holds one of the wine's (`left`).
  */
 function compare(wine, label) {
   const name = fieldWords(wine.name);
@@ -272,16 +278,15 @@ function compare(wine, label) {
   const shapes = name.map(shape);
   if (name.length > 1 && label.read.some((line) => shapes.every((word) => line.some((read) => likeness(label, word, read) >= 0.7)))) rank += 0.5;
 
-  const explained = new Set(known.map(shape).flatMap((word) => explainedBy(label, word)));
+  const over = new Map(); // the words of the label it accounts for, with the letters left over of each
+  for (const word of known) for (const [read, letters] of explainedBy(label, shape(word))) over.set(read, Math.min(letters, over.get(read) ?? letters));
+  const left = label.telling.reduce((sum, read) => sum + (over.get(read) ?? read.length), 0);
   const stray = new Set();
   const extra = new Set();
-  const others = new Set();
-  for (const line of label.foreign) {
-    const foreign = line.filter(({ read }) => !explained.has(read));
-    foreign.forEach(({ read }) => others.add(read));
-    const counting = foreign.filter(({ counts }) => counts);
-    counting.forEach(({ read }) => stray.add(read));
-    if (line.some(({ read, counts }) => counts && explained.has(read))) counting.forEach(({ read }) => extra.add(read));
+  for (const line of label.counting) {
+    const foreign = line.filter((read) => !over.has(read));
+    foreign.forEach((read) => stray.add(read));
+    if (foreign.length < line.length) foreign.forEach((read) => extra.add(read));
   }
 
   const n = share(name, label);
@@ -291,7 +296,7 @@ function compare(wine, label) {
   return {
     wine, rank, name: n, producer: p, score: Math.round(score * 100) / 100,
     named: house || share(tellingWords(name), label) >= 0.4, house,
-    stray: stray.size, extra: extra.size, others: others.size, against,
+    stray: stray.size, extra: extra.size, against, left,
   };
 }
 
@@ -300,8 +305,10 @@ function compare(wine, label) {
 // program is told to show the others and "none of these" as well.
 const SURE = Object.freeze({ name: 0.8, producer: 0.8, lead: 0.5, stray: 3, extra: 0, against: 0 });
 
+/** Whether both the name and the producer are on the label. */
+const isWhole = (compared) => compared.name >= SURE.name && compared.producer >= SURE.producer;
 /** Whether a wine is the label's when nothing else comes close. */
-const isSure = (compared) => compared.name >= SURE.name && compared.producer >= SURE.producer
+const isSure = (compared) => isWhole(compared)
   && compared.extra <= SURE.extra && compared.stray <= SURE.stray && compared.against <= SURE.against;
 
 /** { ranked, ahead }: the wines that may be this label (compare), best first, and whether the first is well before the second. */
@@ -315,21 +322,32 @@ function judge(wines, label) {
 }
 
 /**
- * Whether the label speaks against a wine that its barcode says it is: its
- * words name another one, or not this one's producer beside words that are not
- * this wine's ("Barolo" is on the label of many houses).
+ * Whether the label speaks against a wine that its barcode says it is: it does
+ * not name this one; or not its producer, beside words that are not this
+ * wine's ("Barolo" is on the label of many houses); or it has the name of
+ * another one and not of this one, as with a sister wine. `first` is the wine
+ * that was ranked first (judge), if any.
  */
-const speaksAgainst = (compared, label) => label.naming.length > 0 && (!compared.named || (!compared.house && compared.stray > 0));
+function speaksAgainst(compared, label, first) {
+  if (!label.naming.length) return false;
+  const another = first && first.name >= SURE.name && compared.name < SURE.name && first.rank - compared.rank >= SURE.lead;
+  return another || !compared.named || (!compared.house && compared.stray > 0);
+}
+
+// How many letters a label may hold that a waiting wine does not account for:
+// enough for a place, an owner and who drew the label, seven or eight words.
+const OUTRIGHT_LEFT = 50;
 
 /**
  * The one of some wines that the label names outright, or null. For wines that
  * only their member knows of: a list of guesses must not bring one out, so the
- * label may hold no more words that are not the wine's than a sure one, and
- * here every word counts, a number and a short one too.
+ * name and the producer are on the label, and little beside them. Letters are
+ * counted and not words, because several guesses can be written as one word.
+ * Whether it is sure is decided with the other wines (judge).
  */
 function namedOutright(wines, label) {
   const [first] = wines.map((wine) => compare(wine, label))
-    .filter((compared) => isSure(compared) && compared.others <= SURE.stray)
+    .filter((compared) => isWhole(compared) && compared.left <= OUTRIGHT_LEFT)
     .sort((a, b) => b.rank - a.rank);
   return first ? first.wine : null;
 }

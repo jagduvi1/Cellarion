@@ -15,6 +15,7 @@ jest.mock('../../models/BridgeKey', () => ({ find: jest.fn(), findOne: jest.fn()
 jest.mock('../../models/BridgeUsageDay', () => ({ aggregate: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn(), RETENTION_DAYS: 90 }));
 jest.mock('../../models/RegistryReadDay', () => ({ aggregate: jest.fn(), RETENTION_DAYS: 14 }));
 jest.mock('../../models/ApiToken', () => ({ find: jest.fn() }));
+jest.mock('../../models/AddOn', () => ({ find: jest.fn() }));
 jest.mock('../../models/User', () => ({ findById: jest.fn(), find: jest.fn(), exists: jest.fn().mockResolvedValue(true) }));
 
 const express = require('express');
@@ -23,6 +24,7 @@ const jwt = require('jsonwebtoken');
 const BridgeKey = require('../../models/BridgeKey');
 const BridgeUsageDay = require('../../models/BridgeUsageDay');
 const RegistryReadDay = require('../../models/RegistryReadDay');
+const AddOn = require('../../models/AddOn');
 const ApiToken = require('../../models/ApiToken');
 const User = require('../../models/User');
 const { logAudit } = require('../../services/audit');
@@ -62,6 +64,7 @@ beforeEach(() => {
   BridgeUsageDay.aggregate.mockResolvedValue([]);
   RegistryReadDay.aggregate.mockResolvedValue([]);
   ApiToken.find.mockImplementation(() => chain([]));
+  AddOn.find.mockImplementation(() => chain([]));
   User.find.mockImplementation(() => chain([]));
 });
 
@@ -152,7 +155,7 @@ describe('GET /keys', () => {
 });
 
 describe('GET /readers', () => {
-  test('names keys, users and tokens, leaves addresses as they are, and flags each kind against its own alert level', async () => {
+  test('names keys, users, tokens and add-ons, leaves addresses as they are, and flags each kind against its own alert level', async () => {
     RegistryReadDay.aggregate.mockResolvedValue([
       { _id: 'ip:203.0.113.9', kind: 'ip', reads: 900, distinctMax: 301, distinctSum: 301, distinctToday: 0, days: 1, blockedDays: 1 },
       { _id: `key:${K1}`, kind: 'key', reads: 30, distinctMax: 12, distinctSum: 20, distinctToday: 2, days: 3, blockedDays: 0 },
@@ -163,30 +166,36 @@ describe('GET /readers', () => {
     BridgeKey.find.mockImplementation(() => chain([{ _id: K1, name: 'Home NAS', instanceHost: 'cellar.example.org', user: { username: 'nasowner' }, revokedAt: null }]));
     User.find.mockImplementation(() => chain([{ _id: OWNER_ID, username: 'nasowner' }]));
     ApiToken.find.mockImplementation(() => chain([{ _id: T1, name: 'Claude desktop', user: { username: 'poweruser' } }]));
+    AddOn.find.mockImplementation(() => chain([{ clientId: 'planner', name: 'Shelf Planner', owner: { username: 'builder' } }]));
 
     const res = await get('/readers?days=7', admin());
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.thresholds).toEqual({ anonymousDailyDistinct: 300, memberAlertDistinct: 1000 });
+    expect(body.thresholds).toEqual({ anonymousDailyDistinct: 300, memberAlertDistinct: 1000, addOnAlertDistinct: 300 });
     expect(body.readers).toEqual([
       expect.objectContaining({ readerKey: 'ip:203.0.113.9', kind: 'ip', label: null, owner: null, keyId: null, distinctMax: 301, blockedDays: 1, overAlert: true }),
       expect.objectContaining({ readerKey: `key:${K1}`, kind: 'key', label: 'Home NAS (cellar.example.org)', owner: 'nasowner', keyId: K1, revoked: false, overAlert: false }),
       expect.objectContaining({ readerKey: `user:${OWNER_ID}`, kind: 'user', label: 'nasowner', owner: 'nasowner', overAlert: false }),
       expect.objectContaining({ readerKey: `token:${T1}`, kind: 'token', label: 'Claude desktop', owner: 'poweruser', distinctMax: 1200, overAlert: true }),
-      expect.objectContaining({ readerKey: 'addon:planner', kind: 'addon', distinctMax: 301, overAlert: true }),
+      expect.objectContaining({ readerKey: 'addon:planner', kind: 'addon', label: 'Shelf Planner', owner: 'builder', distinctMax: 301, overAlert: true }),
     ]);
     // Only the ids that appeared are looked up, and only by id.
     expect(BridgeKey.find.mock.calls[0][0]).toEqual({ _id: { $in: [K1] } });
     expect(User.find.mock.calls[0][0]).toEqual({ _id: { $in: [OWNER_ID] } });
     expect(ApiToken.find.mock.calls[0][0]).toEqual({ _id: { $in: [T1] } });
+    expect(AddOn.find.mock.calls[0][0]).toEqual({ clientId: { $in: ['planner'] } });
   });
 
-  test('a reader whose key or account is gone keeps its counters, unnamed', async () => {
+  test('a reader whose key, add-on or account is gone keeps its counters, unnamed', async () => {
     RegistryReadDay.aggregate.mockResolvedValue([
       { _id: `key:${K2}`, kind: 'key', reads: 5, distinctMax: 5, distinctSum: 5, distinctToday: 0, days: 1, blockedDays: 0 },
+      { _id: 'addon:removed', kind: 'addon', reads: 4, distinctMax: 4, distinctSum: 4, distinctToday: 0, days: 1, blockedDays: 0 },
     ]);
     const body = await (await get('/readers', admin())).json();
-    expect(body.readers[0]).toMatchObject({ readerKey: `key:${K2}`, label: null, owner: null, keyId: null, reads: 5 });
+    expect(body.readers).toEqual([
+      expect.objectContaining({ readerKey: `key:${K2}`, label: null, owner: null, keyId: null, reads: 5 }),
+      expect.objectContaining({ readerKey: 'addon:removed', label: null, owner: null, keyId: null, reads: 4 }),
+    ]);
     expect(User.find).not.toHaveBeenCalled();
     expect(ApiToken.find).not.toHaveBeenCalled();
   });

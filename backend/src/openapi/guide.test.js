@@ -107,6 +107,7 @@ test.each([
   ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
   ['there is no bulk add and no rack', 'Check a wine and add it', /no bulk add, and no call that places a bottle in a rack/],
   ['a label\'s wine can be the wrong one, so there is always a way out', 'Check a wine and add it', /Always offer "None of these", also beside a `wine`/],
+  ['the back of a bottle is for a second try', 'Check a wine and add it', /Start with the front alone.+Send the text of the back only when that answer names no `wine`/],
   ['what happens to the text of a label', 'Check a wine and add it', /The text is used for the search and not kept/],
   ['the year that was read can be another one', 'Check a wine and add it', /`read\.vintage` is a guess at the vintage.+let the member confirm it/],
   ['the check after a choice counts too', 'Limits and money', /so does the second check after a member has chosen a wine/],

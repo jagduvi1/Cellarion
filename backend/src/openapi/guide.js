@@ -123,7 +123,7 @@ A check creates nothing. How you ask depends on what your app knows about the wi
 {"label": {"lines": ["GRAND VIN", "CHÂTEAU EXEMPLE", "2016", "PAUILLAC"], "barcode": "3012345678902"}}
 \`\`\`
 
-Reading the photo is your own work, because Cellarion's label scan is not open to add-ons. Lines of two photos can go together: two of the front help when some letters are hard to read, and the back often has the barcode. Send them as they were read, because a name is told from a sentence by its capitals. Again there are three answers:
+Reading the photo is your own work, because Cellarion's label scan is not open to add-ons. Send the lines as they were read, because a name is told from a sentence by its capitals. Start with the front alone. Lines of two photos of it can go together, which helps when some letters are hard to read, and a barcode from the back can go with them. Send the text of the back only when that answer names no \`wine\`, and the front with it: with the story and the importer of a back label, the answer is hardly ever sure. Again there are three answers:
 
 - **A \`wine\`:** the label names it. Show which wine it is, and put the \`candidates\` beside it behind a "Not this wine?".
 - **\`candidates\` and no \`wine\`:** the normal case for a real label. Show the first one large and the others below it, and check again with the \`_id\` the member taps as \`wineDefinition\`.

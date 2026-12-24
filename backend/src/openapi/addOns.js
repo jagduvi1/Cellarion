@@ -116,7 +116,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
             lines: {
               type: 'array',
               items: { type: 'string' },
-              description: `The lines of text as they were read, capitals included, in any order. Lines of several photos of the bottle can go together, the front and the back too. Cellarion reads up to ${LIMITS.lines} lines, ${LIMITS.lineChars} characters of each and ${LIMITS.words} words in all, the lines with the fewest words first, and ignores the rest.`,
+              description: `The lines of text as they were read, capitals included, in any order. Send the front alone first. Only when that answer names no \`wine\`, send the front and the back together: with all that a back label tells, the answer is hardly ever sure. Lines of several photos of the same side can always go together, which helps when letters are hard to read. Cellarion reads up to ${LIMITS.lines} lines, ${LIMITS.lineChars} characters of each and ${LIMITS.words} words in all, the lines with the fewest words first, and ignores the rest.`,
             },
             barcode: {
               type: 'string',

@@ -8,8 +8,8 @@
  * who may see what: a wine somebody else waits with, a drink that is not wine
  * and a canary are never told, whatever the index still holds, the wines are
  * the same for a member who has one of them as for one who has none, and a
- * member's own waiting wines do not come out by trying words. The other half is
- * the barcode, which one mistaken scan can tie to a wrong wine.
+ * member's own waiting wines do not come out by a list of guesses. The other
+ * half is the barcode, which one mistaken scan can tie to a wrong wine.
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_label_match`, dropped before and after. Skipped without
@@ -30,7 +30,7 @@ if (!URI) console.warn('services/labelWineMatch.mongo.test.js skipped: set CONTR
 jest.setTimeout(90000);
 
 const code = (body) => `${body}${gs1CheckDigit(body)}`;
-const CODES = { crais: code('301000000001'), waiting: code('301000000002'), cider: code('301000000003'), taught: code('301000000004'), barolo: code('301000000005'), echezeaux: code('301000000006'), nobody: code('301000000009') };
+const CODES = { crais: code('301000000001'), waiting: code('301000000002'), cider: code('301000000003'), taught: code('301000000004'), barolo: code('301000000005'), echezeaux: code('301000000006'), freisa: code('301000000007'), nobody: code('301000000009') };
 
 describeWithMongo('the wine of a label (real MongoDB)', () => {
   const oid = () => new mongoose.Types.ObjectId();
@@ -142,6 +142,14 @@ describeWithMongo('the wine of a label (real MongoDB)', () => {
       expect(await read({ barcode: CODES.waiting }, BEN)).toMatchObject({ wine: 'Cuvée Soleil' });
     });
 
+    test('is one to choose when its label has more on it, as real ones do', async () => {
+      await make('herGarage', { name: 'Vinterljus', producer: 'Norrgården', ...waits, createdBy: ANNA });
+      const label = { lines: ['VINTERLJUS', 'Norrgården', 'Egen odling', 'Söderköping', 'Lars & Anna', 'Etikett: Studio Nord'] };
+      expect(await read(label)).toMatchObject({ wine: null, candidates: ['Vinterljus'] });
+      expect(await read(label, BEN)).toMatchObject({ wine: null, candidates: [] });
+      await WineDefinition.deleteOne({ _id: wines.herGarage._id });
+    });
+
     // Two rows of one wine end in a question, so a stranger's would show itself by that.
     test('of somebody else does not make a wine less sure either', async () => {
       const [twin] = await WineDefinition.insertMany([
@@ -171,11 +179,11 @@ describeWithMongo('the wine of a label (real MongoDB)', () => {
     });
 
     // The consent screen promises that the program gets no list of the member's wines.
-    test('does not come out by trying words: the answer is the one of a member who has none', async () => {
+    test('does not come out by a list of guesses: the answer is the one of a member who has none', async () => {
       const guesses = [
-        ['qxzvjwkpt', '% cuvee parcelle domaine maison lune lunaire', '% secrete privee etoile clos solitaire'],
-        ['cuvee parcelle clos lot etoile', 'lune secrete soleil lunaire privee', 'domaine maison chateau weingut'],
-        'cuvee lune soleil etoile parcelle secrete domaine lunaire solaire maison privee clos crais'.split(' '),
+        ['qxzvjwkpt', '5 % cuvee parcelle domaine maison lune lunaire', '5 % secrete privee etoile clos solitaire'],
+        ['cuvee parcelle clos lot etoile mistral sirocco', 'lune secrete soleil lunaire privee', 'domaine maison chateau weingut solaire'],
+        'cuvee lune soleil etoile mistral sirocco parcelle secrete domaine lunaire solaire maison privee clos crais'.split(' '),
         ['qxzvjwkpt', 'cuvee lune and parcelle secrete with many other small words', 'domaine lunaire or maison privee among other words again'],
       ];
       for (const lines of guesses) {
@@ -303,13 +311,19 @@ describeWithMongo('the wine of a label (real MongoDB)', () => {
       expect(await told(['VIETTI', 'BAROLO', '2015'], CODES.barolo)).toEqual([null, 'Borgogno', 'text']);
       const sister = await read({ lines: ['BORGOGNO', 'BAROLO LISTE'], barcode: CODES.barolo });
       expect([sister.wine, sister.candidates.slice(0, 2)]).toEqual([null, ['Barolo', 'Barolo Liste']]);
+      // Nor is a sister wine that the label does not name, when the text alone is not sure either.
+      await make('borgognoFreisa', { name: 'Freisa', producer: 'Borgogno', barcodes: [{ code: CODES.freisa, source: 'bottle' }] });
+      const front = ['BORGOGNO', 'BAROLO LISTE', 'Cantina Storica', 'Via Gioberti', 'Centro Alba', 'Famiglia Farinetti'];
+      expect((await read({ lines: front })).wine).toBeNull();
+      const freisa = await read({ lines: front, barcode: CODES.freisa });
+      expect([freisa.wine, freisa.candidates.slice(0, 2)]).toEqual([null, ['Freisa', 'Barolo Liste']]);
       // The registry has no wine of the house on the label.
       expect(await told(['PIO CESARE', 'BAROLO', '2015'], CODES.barolo)).toEqual([null, 'Borgogno', 'text']);
       expect(await told(['DOMAINE DE LA ROMANÉE-CONTI', 'LA TÂCHE', '2005'], CODES.echezeaux)).toEqual([null, 'Domaine de la Vougeraie', 'text']);
       // Without a house on the label, or with the right one, the code still answers.
       expect((await told(['BAROLO', '2015'], CODES.barolo)).slice(0, 1)).toEqual(['Borgogno']);
       expect((await told(['BORGOGNO', 'Castello di Fontanafredda', '2015'], CODES.barolo)).slice(0, 1)).toEqual(['Borgogno']);
-      await WineDefinition.deleteMany({ _id: { $in: ['borgogno', 'borgognoRiserva', 'vietti', 'vougeraie'].map((key) => wines[key]._id) } });
+      await WineDefinition.deleteMany({ _id: { $in: ['borgogno', 'borgognoRiserva', 'borgognoFreisa', 'vietti', 'vougeraie'].map((key) => wines[key]._id) } });
     });
 
     test('known from members\' bottles only gives the wine, and not the year they agree on: it was not read', async () => {
