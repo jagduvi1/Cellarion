@@ -236,7 +236,7 @@ const rackSchema = new mongoose.Schema({
   // changing it is no change of the shape. A field of its own, because
   // typeConfig is replaced whole when the shape changes. Absent means
   // 'bottom', and there is no default: a rack stored without it stays so.
-  // New racks are given 'top' by the code that creates them
+  // New racks are given a value by the code that creates them
   // (services/rackOps.createGridRack, services/importRacks).
   shelfOneAt: { type: String, enum: SHELF_ONE_AT },
   // Modular rack fields (used when isModular is true)

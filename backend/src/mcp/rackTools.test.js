@@ -384,6 +384,13 @@ describe('rack groups', () => {
     }
   });
 
+  // Its slots carry positions only: without the pointer an assistant would
+  // have to count the shelves itself.
+  test('get_rack says where the shelf number the app shows comes from', () => {
+    expect(tool('get_rack').description).toContain('which get_bottle gives as placement.shelf_shown');
+    expect(tool('get_bottle').description).toContain('shelf_shown is the shelf number the user sees in the app');
+  });
+
   test('create_rack passes shelf_one_at on for a cabinet, reports what was stored, and refuses it elsewhere', async () => {
     ownCellar();
     const cabinet = { cellar_id: oid('c'), name: 'Fridge', type: 'cabinet', rows: 2, cols: 5, shelf_rows: [1, 1] };
@@ -399,9 +406,10 @@ describe('rack groups', () => {
     const refused = parse(await tool('create_rack').handler({ cellar_id: oid('c'), name: 'G', rows: 2, cols: 5, shelf_one_at: 'top' }, CTX));
     expect(refused.error).toMatchObject({ code: 'invalid_input', message: 'shelf_one_at applies to type "cabinet" only' });
     expect(rackOps.createGridRack).toHaveBeenCalledTimes(2);
-    // The tool's schema takes the two words only.
+    // The tool's schema takes the words a rack can store, and no other.
     const { shelf_one_at: schema } = tool('create_rack').inputSchema;
-    expect(schema.safeParse('bottom').success).toBe(true);
+    const { SHELF_ONE_AT } = jest.requireActual('../utils/rackGeometry');
+    expect(SHELF_ONE_AT.map((word) => schema.safeParse(word).success)).toEqual([true, true]);
     expect(schema.safeParse('left').success).toBe(false);
   });
 

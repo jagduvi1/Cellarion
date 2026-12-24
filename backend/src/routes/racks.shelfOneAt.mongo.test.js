@@ -165,6 +165,52 @@ describeWithMongo('which shelf of a rack is shelf 1 (real MongoDB)', () => {
     expect(await stored(set._id)).toMatchObject({ shelfOneAt: 'top', typeConfig: { shelfRows: [1, 2, 1] } });
   });
 
+  test('saved together with moved shelves both are stored; a refused save stores neither', async () => {
+    // Two rows, one, one, five across: shelf 1 holds 1-10, shelf 2 11-15, shelf 3 16-20.
+    const rack = await oldRack('Moved and set');
+    const bottle = await Bottle.create({ user: user._id, cellar: cellar._id, wineDefinition: null, vintage: '2012' });
+    expect((await call('PUT', `/${rack._id}/slots/18`, { bottleId: String(bottle._id) })).status).toBe(200);
+
+    // The bottom shelf goes to the top, and its bottle with it.
+    const move = { typeConfig: { shelfRows: [1, 2, 1] }, shelfOrigins: [3, 1, 2], expectRenumberedAt: null, shelfOneAt: 'top' };
+    const saved = await call('PUT', `/${rack._id}`, move);
+    expect(saved.status).toBe(200);
+    expect(saved.body.rack.shelfOneAt).toBe('top');
+    const after = await stored(rack._id);
+    expect(after).toMatchObject({ shelfOneAt: 'top', typeConfig: { shelfRows: [1, 2, 1] } });
+    expect(after.slots.map((s) => [s.position, String(s.bottle)])).toEqual([[3, String(bottle._id)]]);
+    expect(after.renumberedAt).toBeInstanceOf(Date);
+
+    // From a copy read before the move, and one that leaves the bottle's
+    // shelf out: refused whole, the setting included.
+    const stale = await call('PUT', `/${rack._id}`, { ...move, shelfOneAt: 'bottom' });
+    expect(stale).toMatchObject({ status: 409, body: { code: 'rack_renumbered_since_read' } });
+    const homeless = await call('PUT', `/${rack._id}`, {
+      rows: 2, typeConfig: { shelfRows: [2, 1] }, shelfOrigins: [2, 3], expectRenumberedAt: after.renumberedAt.toISOString(), shelfOneAt: 'bottom',
+    });
+    expect(homeless).toMatchObject({ status: 400, body: { code: 'cabinet_edit_bottles_without_place', count: 1, shelves: '1' } });
+    expect(await stored(rack._id)).toEqual(after);
+  });
+
+  // The page replaces its copy of the rack with these answers: one without the
+  // setting would turn the numbers round on the screen.
+  test('the answers of the slot routes and of the rack list carry it', async () => {
+    const rack = await oldRack('Answers', { shelfOneAt: 'top' });
+    const bottle = await Bottle.create({ user: user._id, cellar: cellar._id, wineDefinition: null, vintage: '2013' });
+    const answers = [
+      await call('PUT', `/${rack._id}/slots/4`, { bottleId: String(bottle._id) }),
+      await call('POST', `/${rack._id}/slots/4/move`, { toPosition: 9 }),
+      await call('DELETE', `/${rack._id}/slots/9`),
+      await call('POST', `/${rack._id}/slots/12/disable`),
+      await call('DELETE', `/${rack._id}/slots/12/disable`),
+      await call('PUT', `/${rack._id}`, { zones: [{ name: 'Reds', color: '#a84848', positions: [1, 2] }] }),
+    ];
+    expect(answers.map((a) => [a.status, a.body.rack?.shelfOneAt])).toEqual(answers.map(() => [200, 'top']));
+
+    const listed = await call('GET', `?cellar=${cellar._id}`);
+    expect(listed.body.racks.find((r) => r._id === String(rack._id)).shelfOneAt).toBe('top');
+  });
+
   test('a rack that becomes another type, or modular, loses the setting', async () => {
     const toGrid = await oldRack('To grid', { type: 'shelf', typeConfig: undefined, shelfOneAt: 'top' });
     expect((await call('PUT', `/${toGrid._id}`, { type: 'grid' })).status).toBe(200);
