@@ -1,7 +1,9 @@
 /**
  * Add-ons a member builds — the ONE implementation behind the builder's routes
  * of REST /api/add-ons (routes/addOns.js); there is no MCP twin. The add-ons a
- * member connects are services/addOnConnections. An add-on is two rows: AddOn says
+ * member connects are services/addOnConnections. Our own app is no member's: it
+ * has no AddOn row, and nothing here reaches it (config/builtInAddOn). An add-on
+ * is two rows: AddOn says
  * whose it is and what it tells members, and its OAuthClient row holds what the
  * consent flow and every request are judged by (rights, return addresses, the
  * hash of the secret).
@@ -20,6 +22,7 @@ const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES } = require('../config/addOnRights');
+const { DEJA_BU } = require('../config/builtInAddOn');
 const { CURRENT_ADDON_RULES_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
 const { nameKey, nameProblem, hasHiddenCharacters } = require('../utils/addOnName');
@@ -203,12 +206,19 @@ async function refuseUnconfirmed(req, userId, password) {
   return null;
 }
 
+const nameTaken = () => coded(409, errorBody('addon_name_taken'));
+
 // The unique index on nameKey decides who has a name; clientId is unique too.
-async function claimName(write) {
+// The name of our own app stands in no row, so it is refused here. An add-on that
+// was registered under it before the server knew the app (`held`, its key) keeps
+// it: the form sends the name along with every change.
+async function claimName(name, write, held) {
+  const key = name && nameKey(name);
+  if (key === nameKey(DEJA_BU.name) && key !== held) return nameTaken();
   try {
     return { addOn: await write() };
   } catch (error) {
-    if (error.code === 11000 && error.keyPattern?.nameKey) return coded(409, errorBody('addon_name_taken'));
+    if (error.code === 11000 && error.keyPattern?.nameKey) return nameTaken();
     throw error;
   }
 }
@@ -270,7 +280,7 @@ async function registerAddOn({ req }, userId, body = {}) {
   const { rights, redirectUris, ...own } = read.values;
   // The AddOn row first: only it can be refused (the name), and a client row
   // without one would be an add-on nobody can see or remove.
-  const claimed = await claimName(() => AddOn.create({
+  const claimed = await claimName(own.name, () => AddOn.create({
     ...own,
     owner: userId,
     nameKey: nameKey(own.name),
@@ -337,11 +347,11 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   const { rights, redirectUris, ...own } = read.values;
   // An update and not a save(): updatedAt moves also when only the client row
   // changes.
-  const claimed = await claimName(() => AddOn.findOneAndUpdate(
+  const claimed = await claimName(own.name, () => AddOn.findOneAndUpdate(
     { _id: addOn._id, owner: userId },
     { $set: { ...own, ...(own.name ? { nameKey: nameKey(own.name) } : {}) } },
     { new: true },
-  ).lean());
+  ).lean(), addOn.nameKey);
   if (claimed.error) return claimed;
   if (!claimed.addOn) return notFound();
 

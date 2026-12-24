@@ -20,18 +20,21 @@ const RegistryReadDay = require('../models/RegistryReadDay');
 const rateLimitsConfig = require('../config/rateLimits');
 const { rateLimitKey } = require('../utils/clientIp');
 const { utcDayKey: dayKey } = require('../utils/utcDay');
+const { builtInAddOn } = require('../config/builtInAddOn');
 const { logAudit } = require('./audit');
 
 /**
  * Who is reading: a signed-in user, else the /64-masked address. A read by an
  * add-on is its member's, and recordRead counts it for the add-on too
  * (`addOn`): one that copies the registry through many members looks like as
- * many ordinary members, and like one reader only under its own name.
+ * many ordinary members, and like one reader only under its own name. Our own
+ * app has no builder who could, so it is not counted beside its members: that
+ * would be one row with every wine they all looked at, over the line each day.
  */
 function readerFor(req) {
   const userId = req?.user?.id || req?.user?._id;
   const addOn = req?.apiToken?.addOn;
-  if (userId) return { key: `user:${userId}`, kind: 'user', ...(addOn ? { addOn: { key: `addon:${addOn.clientId}`, kind: 'addon' } } : {}) };
+  if (userId) return { key: `user:${userId}`, kind: 'user', ...(addOn && !builtInAddOn(addOn.clientId) ? { addOn: { key: `addon:${addOn.clientId}`, kind: 'addon' } } : {}) };
   return { key: `ip:${rateLimitKey(req)}`, kind: 'ip' };
 }
 

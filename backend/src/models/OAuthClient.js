@@ -4,7 +4,7 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
 
 /**
  * OAuthClient — an OAuth 2.1 client: an app a member can connect on the consent
- * screen. Two kinds of row, made in two places.
+ * screen. Two kinds of row, an assistant's and an add-on's.
  *
  * An assistant registers itself via Dynamic Client Registration (RFC 7591) at
  * POST /api/mcp/oauth/register. This is how claude.ai / ChatGPT / Claude
@@ -18,7 +18,9 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
  * An add-on's row is written by services/addOnOps when a member registers it.
  * It holds no user reference either: models/AddOn, which names the row by its
  * `clientId`, says whose it is. The AddOn entry of the GDPR registry exports
- * and erases it with its owner's account, so this model stays in EXCLUDED.
+ * and erases it with its owner's account, so this model stays in EXCLUDED. The
+ * row of our own add-on has nobody behind it: services/builtInAddOn writes it at
+ * every start.
  *
  * Open registration is bounded (it is spec-required for one-click connect):
  * rate-limited at the route, redirect URIs are validated to https/loopback, and
@@ -73,7 +75,7 @@ const oauthClientSchema = new mongoose.Schema({
   // client persists forever and is never orphaned while a live token references
   // it. TTL-at-date (expireAfterSeconds 0); a document with expiresAt
   // null/absent is never expired. An add-on's row never gets a date: it lives
-  // until its owner removes the add-on, connected to or not.
+  // until its owner removes the add-on, connected to or not, and our own always.
   expiresAt: { type: Date, default: null },
 });
 

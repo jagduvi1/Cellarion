@@ -284,12 +284,18 @@ function Consent({ request }) {
           {t('addOns.consent.notChecked', 'Cellarion has not checked this add-on. Connect it only if you know who runs it and trust them.')}
         </p>
       )}
+      {addOn.builtIn && (
+        <p className="alert alert-info">
+          {t('addOns.consent.builtIn', 'This is Cellarion\'s own app. The people behind cellarion.app make it and run it.')}
+        </p>
+      )}
       <BuilderWords addOn={addOn} />
       <Rights rights={rights} held={held} ticked={ticked} onChange={setTicked} disabled={busy !== null} />
       <p>
         {t('addOns.consent.responsible', 'Whoever runs this add-on is responsible for what it receives. You can remove it at any time in Settings, but what it already has stays with them: ask them to delete it.')}
       </p>
-      <p>{t('addOns.consent.payment', 'Any payment is between you and them. Cellarion takes no part in it.')}</p>
+      {/* Of our own app the second half would not be true. */}
+      {!addOn.builtIn && <p>{t('addOns.consent.payment', 'Any payment is between you and them. Cellarion takes no part in it.')}</p>}
       <p className="oauth-consent-redirect">
         {returnTo.thisDevice
           ? t('addOns.consent.sentToDevice', 'Afterwards you are sent to a program on this device. Allow it only if you just started this there.')

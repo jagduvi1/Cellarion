@@ -7961,6 +7961,7 @@
     "consent": {
       "title": "Connect an add-on",
       "notChecked": "Cellarion has not checked this add-on. Connect it only if you know who runs it and trust them.",
+      "builtIn": "This is Cellarion's own app. The people behind cellarion.app make it and run it.",
       "builderSays": "What its builder says",
       "tick": "Tick what you want to allow.",
       "selectAll": "Select all",

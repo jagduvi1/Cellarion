@@ -62,7 +62,7 @@ const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_m
 // how much one of them can do in a day.
 const ADDON_LIMITS = Object.freeze({
   // Members of an add-on that Cellarion has not checked. Nothing marks one as
-  // checked, so this holds for every add-on.
+  // checked, so this holds for every add-on but our own (config/builtInAddOn).
   membersUnchecked: 25,
   // A member counts among them for this many days after a key of theirs was
   // last issued or refreshed, also when the connection has ended.

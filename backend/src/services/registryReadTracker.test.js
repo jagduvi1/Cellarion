@@ -34,6 +34,10 @@ describe('readerFor', () => {
     expect(readerFor(req({ user: { id: 'u1' }, apiToken }))).toEqual({ key: 'user:u1', kind: 'user', addOn: { key: 'addon:addon_1', kind: 'addon' } });
     expect(readerFor(req({ user: { id: 'u1' }, apiToken: { id: 't1', scopes: [] } }))).toStrictEqual({ key: 'user:u1', kind: 'user' });
   });
+  test('our own app is not counted beside its members: it has no builder who could copy the registry through them', () => {
+    const apiToken = { id: 't1', scopes: [], addOn: { clientId: 'addon_deja_bu', name: 'Déjà Bu' } };
+    expect(readerFor(req({ user: { id: 'u1' }, apiToken }))).toStrictEqual({ key: 'user:u1', kind: 'user' });
+  });
   test('an MCP context keys the same way from its request snapshot', () => {
     expect(readerForMcp({ user: { id: 'u1' } })).toEqual({ key: 'user:u1', kind: 'user' });
     expect(readerForMcp({ user: null, req: { ip: '198.51.100.4' } })).toEqual({ key: 'ip:198.51.100.4', kind: 'ip' });

@@ -196,9 +196,21 @@ describe('what the member reads', () => {
     expect(screen.getByRole('main').textContent.split('"quoted"')).toHaveLength(5);
   });
 
-  test('one that Cellarion has checked gets no warning', async () => {
+  test('our own app: who makes and runs it is said in place of the warning, and nothing of a payment that is not with us', async () => {
+    await open(consentOf({ addOn: { name: 'Déjà Bu', operator: 'Cellarion', cost: 'Free', checked: true, builtIn: true } }));
+    const said = screen.getByText(words.builtIn);
+    expect(said).toHaveClass('alert-info');
+    expect(said).toHaveTextContent('cellarion.app');
+    for (const text of [words.notChecked, words.payment]) expect(screen.queryByText(text)).toBeNull();
+    expect(screen.getByText(words.responsible)).toBeInTheDocument();
+    expect(screen.getByText('Déjà Bu')).toBeInTheDocument();
+  });
+
+  test('one that Cellarion has checked gets no warning, and is not called ours', async () => {
     await open(consentOf({ addOn: { checked: true } }));
     expect(screen.queryByText(words.notChecked)).toBeNull();
+    expect(screen.queryByText(words.builtIn)).toBeNull();
+    expect(screen.getByText(words.payment)).toBeInTheDocument();
   });
 
   test('a program on the member\'s own device is said in words, and never as an address', async () => {
