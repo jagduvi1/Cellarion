@@ -18,7 +18,7 @@ const { LIMITS } = require('../config/tastings');
 const { resolveWineInputs, readShown, movedOnFrom, putInFlight, storeWineAnswer } = require('./tastingOps');
 const { isBringerOf, knownBottles, countsFor, roomForTheirs } = require('./tastingBringers');
 const { lateFlight } = require('./tastingRanking');
-const { REFUSE, invalid, loadFor, rowById, auditDetail, auditRequestOf } = require('./tastingShared');
+const { REFUSE, invalid, seatRefusal, loadFor, rowById, auditDetail, auditRequestOf } = require('./tastingShared');
 
 // How often a bottle is tried again when the tasting moved in the meantime.
 // Before the start others can add theirs in the same moment without crossing
@@ -32,7 +32,8 @@ const audit = (req, me, action, tasting, detail) => logAudit(auditRequestOf(req,
 
 /** Why this person cannot bring a wine now, or null when they can. */
 function bringingRefusal(tasting, me) {
-  if (me.state !== 'joined') return REFUSE.notJoined();
+  const noSeat = seatRefusal(me);
+  if (noSeat) return noSeat;
   if (tasting.status === 'closed') return REFUSE.closed();
   if (tasting.status !== 'planned' && tasting.status !== 'running') return REFUSE.notRunning();
   // A screen that still offers it is behind the host, who has turned it off.

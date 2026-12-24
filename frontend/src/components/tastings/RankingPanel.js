@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import Icon from '../Icon';
 import SaveState from './SaveState';
 import { afterMove } from '../../utils/tastingRanking';
-import { placeText, wineLine } from '../../config/tastings';
+import { faultyText, placeText, wineLine } from '../../config/tastings';
 
 /**
  * The taster's order of one flight, best first, where the wines are ranked
@@ -24,6 +24,7 @@ export default function RankingPanel({ tasting, entries, flight }) {
   const { order, rest, state } = entries.rankingOf(flight);
   const rows = [...order, ...rest];
   const wineOf = new Map(tasting.glasses.map((g) => [g.letter, g.wine]));
+  const isFaulty = (letter) => tasting.glasses.some((g) => g.letter === letter && g.faulty);
 
   const nameOf = (letter) => t('tastings.table.wine', { letter, defaultValue: 'Wine {{letter}}' });
 
@@ -78,6 +79,7 @@ export default function RankingPanel({ tasting, entries, flight }) {
                 <strong>{letter}</strong>
                 {wine && <span>{wineLine(wine)}</span>}
                 {!ranked && <span className="tasting-order-open">{t('tastings.rank.none', 'Not ranked yet')}</span>}
+                {isFaulty(letter) && <span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span>}
               </span>
               <button type="button" className="tasting-icon-btn tasting-order-btn" data-letter={letter} data-way="up" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`${name}: ${t('tastings.flight.up', 'Move up')}`}>
                 <Icon icon={ArrowUp} />

@@ -304,7 +304,7 @@ describe('the results', () => {
     renderRoom();
     expect(await screen.findByText(/^You joined as a guest\. Your name and what you entered are deleted 30 days after the tasting closes\./)).toBeTruthy();
     fireEvent.click(button('Leave this tasting'));
-    expect(screen.getByText(/^You are taken out of the tasting, and what you entered in it is deleted\./)).toBeTruthy();
+    expect(screen.getByText(/^You are taken out of the tasting, and what you entered for each wine is deleted\./)).toBeTruthy();
   });
 
   test('"save your notes" promises no rating, since a rank is none', async () => {

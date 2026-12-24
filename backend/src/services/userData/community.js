@@ -20,8 +20,11 @@ const RestockAlert = require('../../models/RestockAlert');
 const Review = require('../../models/Review');
 const ReviewVote = require('../../models/ReviewVote');
 const Tasting = require('../../models/Tasting');
+const TastingGroup = require('../../models/TastingGroup');
 const TastingInviteBudget = require('../../models/TastingInviteBudget');
-const { eraseMemberFromTastings, tastingExportRow } = require('../tastingErasure');
+const { eraseMemberFromTastings, exportTastings } = require('../tastingErasure');
+const { eraseMemberFromGroups, groupExportRow } = require('../tastingGroupErasure');
+const { gridFilled } = require('../tastingGrid');
 const searchService = require('../search');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
@@ -126,8 +129,9 @@ module.exports = [
       DiscussionReport.updateMany({ resolvedBy: ctx.userId }, { $unset: { resolvedBy: '' } }),
     ],
     exportFragment: async (ctx) => ({
-      reports: { discussions: markTrunc(ctx, 'discussionReports', await DiscussionReport.find({ user: ctx.userId }).select('discussion reply reason createdAt').limit(EXPORT_MAX).lean())
-        .map(r => ({ reason: r.reason, createdAt: r.createdAt })) },
+      // One on the write-up of a tasting is a row here too, and says so.
+      reports: { discussions: markTrunc(ctx, 'discussionReports', await DiscussionReport.find({ user: ctx.userId }).select('discussion reply tasting reason details createdAt').limit(EXPORT_MAX).lean())
+        .map(r => ({ reason: r.reason, details: r.details, ...(r.tasting ? { tastingWriteup: true } : {}), createdAt: r.createdAt })) },
     }),
   },
 
@@ -252,7 +256,7 @@ module.exports = [
     exportFragment: async (ctx) => ({
       journal: markTrunc(ctx, 'journalEntries', await JournalEntry.find({ user: ctx.userId }).limit(EXPORT_MAX).lean())
         .map(j => ({ date: j.date, title: j.title, occasion: j.occasion, people: j.people?.map(p => p.name),
-          pairings: j.pairings?.map(p => ({ dish: p.dish, wineName: p.wineName, notes: p.notes })),
+          pairings: j.pairings?.map(p => ({ dish: p.dish, wineName: p.wineName, notes: p.notes, ...(p.grid ? { grid: gridFilled(p.grid) } : {}) })),
           mood: j.mood, notes: j.notes, visibility: j.visibility, createdAt: j.createdAt })),
     }),
   },
@@ -261,12 +265,28 @@ module.exports = [
     // and notes go and everybody else's stay; a tasting they hosted passes to
     // another member or is deleted (services/tastingErasure). The export is
     // each tasting as the member's own screen shows it, with their own
-    // entries only, never another taster's.
-    model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy'],
+    // entries only, never another taster's. A host's write-up is in it, and is
+    // deleted with the account: its page, and the reports on it.
+    model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy', 'keptOut'],
     purge: (ctx) => eraseMemberFromTastings(ctx.userId),
     exportFragment: async (ctx) => ({
-      tastings: markTrunc(ctx, 'tastings', await Tasting.find({ 'tasters.user': ctx.userId }).limit(EXPORT_MAX).lean())
-        .map((tasting) => tastingExportRow(tasting, ctx.userId)),
+      // The last two kinds: one that is not closed remembers whom its host took out, and who poured a bottle there and left.
+      tastings: await exportTastings(
+        markTrunc(ctx, 'tastings', await Tasting.find({ $or: [{ 'tasters.user': ctx.userId }, { status: { $ne: 'closed' }, keptOut: ctx.userId }, { 'wines.addedBy': ctx.userId }] }).limit(EXPORT_MAX).lean()),
+        ctx.userId,
+      ),
+    }),
+  },
+  {
+    // Tasting groups: the member's own row goes, and a group they organise
+    // passes to another member or is deleted (services/tastingGroupErasure).
+    // The export holds what each group is called and their own row in it, or
+    // that they left it, never another member's name.
+    model: TastingGroup, category: 'shared-content', userFields: ['owner', 'members.user', 'former.user'],
+    purge: (ctx) => eraseMemberFromGroups(ctx.userId),
+    exportFragment: async (ctx) => ({
+      tastingGroups: markTrunc(ctx, 'tastingGroups', await TastingGroup.find({ $or: [{ 'members.user': ctx.userId }, { 'former.user': ctx.userId }] }).limit(EXPORT_MAX).lean())
+        .map((group) => groupExportRow(group, ctx.userId)),
     }),
   },
   {

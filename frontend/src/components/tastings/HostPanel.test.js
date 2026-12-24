@@ -106,6 +106,38 @@ describe('the question stays about what it was opened for', () => {
   });
 });
 
+describe('whoever waits for a seat drops out untold when the results come out', () => {
+  const inLine = (id, name, place) => ({ id, name, place, role: 'taster', state: 'waiting', guest: false, me: false });
+  const view = (line, over = {}) => ({ ...running([]), seats: 3, revealStep: 'wine', ...over, tasters: [...running([]).tasters, ...line] });
+  const [LEA, GUS] = [inLine('t-lea', 'Lea Waits', 2), inLine('t-gus', 'Gus', 1)];
+  const show = (tasting) => <HostPanel tasting={tasting} act={vi.fn(async () => ({}))} vocabulary={null} lookAgain={lookAgain} />;
+  const ask = (button) => { fireEvent.click(screen.getByRole('button', { name: button })); return screen.getByRole('dialog', { name: button }); };
+
+  test('so the question before the last reveal names them, the first in line first, as the line is now', () => {
+    const { rerender } = render(show(view([LEA, GUS])));
+    const question = ask('Reveal all wines');
+    expect(question.textContent).toContain('Waiting list: Gus, Lea Waits');
+    // Gus is given a seat on another screen while the host reads it, and then Lea is.
+    rerender(show(view([LEA])));
+    expect(question.textContent).toContain('Waiting list: Lea Waits');
+    rerender(show(view([])));
+    expect(question.textContent).not.toContain('Waiting list');
+  });
+
+  test('also where one wine is the last; a reveal that leaves another hidden ends no line and names nobody', () => {
+    const { rerender } = render(show(view([LEA])));
+    expect(ask('Reveal wine B').textContent).not.toContain('Waiting list');
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    rerender(show(view([LEA], { glasses: running([]).glasses.map((g) => (g.letter === 'C' ? { ...tastingView().glasses[0], letter: 'C' } : g)) })));
+    expect(ask('Reveal wine B').textContent).toContain('Waiting list: Lea Waits');
+  });
+
+  test('and so does the question before the closing', () => {
+    render(show(view([LEA])));
+    expect(ask('Close the tasting').textContent).toContain('Waiting list: Lea Waits');
+  });
+});
+
 test('a reveal that is no longer there to make closes its dialog', () => {
   const act = vi.fn(async () => ({}));
   const view = running([]);

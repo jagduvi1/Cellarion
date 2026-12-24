@@ -97,9 +97,9 @@ describe('the tally of ranks', () => {
       { taster: 'anna', wine: 'w2', rank: 2, score: 95, scale: '100', normalized: 85 },
     ];
     const wines = [wine('w1'), wine('w2')];
-    expect(placesOf(tallyFor({ method: 'rank', scale: '100', entries }, wines))).toEqual({ w1: 1, w2: 2 });
+    expect(placesOf(tallyFor({ method: 'rank', scale: '100', wines, entries }, wines))).toEqual({ w1: 1, w2: 2 });
     for (const method of ['score', undefined]) {
-      expect(placesOf(tallyFor({ method, scale: '100', entries }, wines))).toEqual({ w1: 2, w2: 1 });
+      expect(placesOf(tallyFor({ method, scale: '100', wines, entries }, wines))).toEqual({ w1: 2, w2: 1 });
       expect(isRanked({ method })).toBe(false);
     }
   });

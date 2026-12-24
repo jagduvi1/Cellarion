@@ -174,7 +174,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(code).toMatch(/^[A-Za-z0-9_-]{22}$/);
 
       const invite = await guestApi('GET', `/invite/${code}`);
-      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false, bring: false } });
+      expect(invite.body).toEqual({ invite: { name: 'Friday flight', host: 'Hanna Host', date: null, place: '', started: false, bring: false, offer: 'seat' } });
 
       expect((await guestApi('POST', '/join', null, { code, name: '   ' })).body.code).toBe('tasting_guest_name_needed');
       const joined = await guestApi('POST', '/join', null, { code, name: ' Carla <i>B</i> ' });
@@ -954,9 +954,9 @@ describeWithMongo('tastings (real MongoDB)', () => {
       const stored = await Tasting.findById(id).lean();
       expect(stored.lettersDealt).toBe(2);
       expect(stored.wines.map((w) => [w.bag, w.letter])).toEqual([[1, 'A'], [2, 'B']]);
-      // A screen that polled between the close and the letters is sent the glasses next time.
+      // One write closes it and deals the letters: no screen polls a closed tasting whose wines have none.
       expect(stored.version).toBe(closed.version);
-      expect(stored.version).toBe(created.body.tasting.version + 2);
+      expect(stored.version).toBe(created.body.tasting.version + 1);
 
       // Answering the question that was never asked changes nothing in the cellar.
       expect(await api('POST', `/${id}/bottles/A`, HOST, { drunk: true })).toMatchObject({ status: 409, body: { code: 'tasting_not_your_bottle' } });
@@ -1034,8 +1034,9 @@ describeWithMongo('tastings (real MongoDB)', () => {
       // (Their scores are not looked for as bare digits: a timestamp can hold any two.)
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
-        'bring', 'closedAt', 'createdAt', 'currency', 'date', 'flight', 'glasses', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
-        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'revealStep', 'revealedAt', 'role', 'scale', 'showPrices', 'startedAt', 'state', 'status', 'theme',
+        'bring', 'closedAt', 'cost', 'createdAt', 'currency', 'date', 'drill', 'flavourMode', 'flight', 'glasses', 'gridFields', 'group', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
+        'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'placeInLine', 'revealStep', 'revealedAt', 'role', 'scale', 'seats', 'showPrices', 'startedAt', 'state', 'status',
+        'theme', 'waitingSince',
       ]);
       // An open tasting names its wines for everyone, and so does the export.
       expect(row.glasses).toEqual([{ letter: 'A', flight: 1, revealed: false, revealedAt: null, wine: { name: 'One', producer: '', vintage: '', type: null, addedByMe: false } }]);
@@ -1144,10 +1145,14 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(keyedRows(row)).toEqual([]);
       expect(JSON.stringify(row)).not.toMatch(new RegExp(stored.wines.flatMap((w) => [String(w._id), w.pick]).join('|')));
 
-      // Ben said no. His export says he was asked and declined, and nothing of the evening he was not at.
+      // Ben said no. His export says he was asked and declined, and nothing of the evening he is not at.
+      const declined = { name: 'Friday flight', date: null, state: 'declined', invitedAt: expect.any(Date) };
+      expect(tastingExportRow(stored, String(BEN))).toEqual(declined);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(tastingExportRow(await Tasting.findById(id).lean(), String(BEN))).toEqual(declined);
+      // The no is kept until the tasting closes. After that the tasting holds nothing of his, so his export has none of it.
       await api('POST', `/${id}/close`, HOST);
-      const declined = tastingExportRow(await Tasting.findById(id).lean(), String(BEN));
-      expect(declined).toEqual({ name: 'Friday flight', date: null, state: 'declined', invitedAt: expect.any(Date) });
+      expect(await Tasting.exists({ _id: id, $or: [{ 'tasters.user': BEN }, { keptOut: BEN }] })).toBeNull();
     });
   });
 

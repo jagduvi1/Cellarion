@@ -251,8 +251,9 @@ describe('reassignWineRefs', () => {
     expect(WineRequest.updateMany).toHaveBeenCalledWith({ linkedWineDefinition: S }, { $set: { linkedWineDefinition: K } });
     expect(JournalEntry.updateMany).toHaveBeenCalledWith(
       { 'pairings.wine': S }, { $set: { 'pairings.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
+    // The time of its last change stays: a tasting that everybody forgot is closed by it.
     expect(Tasting.updateMany).toHaveBeenCalledWith(
-      { 'wines.wineDefinition': S }, { $set: { 'wines.$[e].wineDefinition': K } }, { arrayFilters: [{ 'e.wineDefinition': S }] });
+      { 'wines.wineDefinition': S }, { $set: { 'wines.$[e].wineDefinition': K } }, { arrayFilters: [{ 'e.wineDefinition': S }], timestamps: false });
     expect(WineList.updateMany).toHaveBeenCalledWith(
       { 'autoGroupEntries.wine': S }, { $set: { 'autoGroupEntries.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
     expect(WineList.updateMany).toHaveBeenCalledWith(

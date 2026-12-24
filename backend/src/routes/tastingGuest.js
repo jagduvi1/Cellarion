@@ -8,7 +8,7 @@ const { peekJoinLink, joinAsGuest, leaveTasting } = require('../services/tasting
 const { saveEntry } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
-const { vocabulary } = require('../services/tastingVocabulary');
+const { vocabulary, flavourWords } = require('../services/tastingVocabulary');
 
 // Tastings, for guests: /api/tasting-guest. A guest is a person without an
 // account who joined a tasting by its link. They can read that one tasting,
@@ -32,8 +32,8 @@ router.use(addressLimiter);
 const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
 
 // GET /api/tasting-guest/invite/:code — what a join link leads to: the
-// tasting's name, host, date and place, whether it has started and whether
-// each taster brings a bottle, before anyone joins.
+// tasting's name, host, date and place, whether it has started, whether each
+// taster brings a bottle, and whether there is a seat or a waiting list to join.
 router.get('/invite/:code', joinLimiter, asyncHandler(async (req, res) => {
   const result = await peekJoinLink(req.params.code);
   if (result.error) return sendError(res, result.error);
@@ -42,7 +42,8 @@ router.get('/invite/:code', joinLimiter, asyncHandler(async (req, res) => {
 }));
 
 // POST /api/tasting-guest/join { code, name } → 201 { tastingId, guestKey, tasting }
-// The key is in this answer and nowhere else.
+// The key is in this answer and nowhere else. Whether there was a seat, or a
+// place on the waiting list, the tasting says (me.state, me.place).
 router.post('/join', joinLimiter, asyncHandler(async (req, res) => {
   const result = await joinAsGuest({ req }, req.body?.code, req.body?.name);
   if (result.error) return sendError(res, result.error);
@@ -88,7 +89,15 @@ router.get('/:id/vocabulary', asThisGuest, asyncHandler(async (req, res) => {
   return res.json((await vocabulary()).body);
 }));
 
-// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
+// GET /api/tasting-guest/:id/flavour-words — the flavours offered to a guest of
+// this tasting who types one: the list every member gets.
+router.get('/:id/flavour-words', asThisGuest, asyncHandler(async (req, res) => {
+  const body = await flavourWords();
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  return res.json(body);
+}));
+
+// PUT /api/tasting-guest/:id/entries/:letter { score?, scale?, note?, guess?, grid?, flavours?, flavoursShown? } → { entry, version, saved, cleared }
 router.put('/:id/entries/:letter', asThisGuest, asyncHandler(async (req, res) => {
   const result = await saveEntry({ req, via: 'guest' }, req.guest, req.params.id, req.params.letter, req.body || {});
   if (result.error) return sendError(res, result.error);

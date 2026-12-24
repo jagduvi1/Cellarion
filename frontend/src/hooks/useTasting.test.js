@@ -137,6 +137,21 @@ describe('one loop', () => {
     expect(session.load).toHaveBeenCalledTimes(1);
   });
 
+  test('a closed tasting that was asked for without a connection is asked for until it answers, so the page does not go on saying there is none', async () => {
+    view = tastingView({ status: 'closed' });
+    const { result } = setup();
+    await tick(0);
+    session.load.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+    await act(async () => { await result.current.reload(); });
+    expect(result.current.offline).toBe(true);
+    session.load.mockImplementation(serve);
+    await tick(6000);
+    expect(result.current.offline).toBe(false);
+    session.load.mockClear();
+    await tick(60000);
+    expect(session.load).not.toHaveBeenCalled();
+  });
+
   test('a closed tasting is not polled, and not loaded again when the page becomes visible', async () => {
     view = tastingView({ status: 'closed' });
     setup();

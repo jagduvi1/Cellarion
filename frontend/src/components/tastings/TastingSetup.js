@@ -4,59 +4,22 @@ import { useTranslation } from 'react-i18next';
 import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
 import FlightEditor from './FlightEditor';
+import GridSetup from './GridSetup';
 import PaperPanel from './PaperPanel';
 import PeoplePanel from './PeoplePanel';
 import PriceSetting, { CurrencyField } from './PriceSetting';
+import SavedField from './SavedField';
 import SaveState from './SaveState';
+import { leaveOnEnter } from './leaveOnEnter';
+import { fromLocalInput, toLocalInput } from './localTime';
 import { useAuth } from '../../contexts/AuthContext';
 import useSavedField from '../../hooks/useSavedField';
 import { startTasting, updateTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
   GUESS_FIELDS, GUESS_POINTS, LIMITS, METHODS, MODES, REVEAL_STEPS, SCALES,
-  guessFieldText, isRanked, keyHoldersFor, keyHolderText, methodText, modeText, needsHelper as asksForHelper, revealStepText,
+  asksForFlavours, flavoursAskedText, guessFieldText, isRanked, keyHoldersFor, keyHolderText, methodText, modeText, needsHelper as asksForHelper, revealStepText,
 } from '../../config/tastings';
-
-const pad = (n, width = 2) => String(n).padStart(width, '0');
-// A datetime-local field speaks the device's own time, without a zone, and
-// takes a year only with its four digits.
-const toLocalInput = (iso) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fromLocalInput = (value) => {
-  if (!value) return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-};
-
-/** A text field that is saved when the host leaves it (hooks/useSavedField). One that is `required` is never saved empty. */
-function SavedField({ name, label, stored, maxLength, onSave, multiline = false, required = false, placeholder }) {
-  const field = useSavedField({ name, stored: stored || '', save: onSave });
-  const leave = () => {
-    const text = field.text.trim();
-    field.leave(required && !text ? undefined : text);
-  };
-  const props = {
-    className: 'input', value: field.text, maxLength, placeholder,
-    onFocus: () => field.type(field.text), onChange: (e) => field.type(e.target.value), onBlur: leave,
-  };
-  return (
-    <>
-      <label className="tasting-field">
-        <span>{label}</span>
-        {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
-      </label>
-      {field.waiting && <SaveState state="waiting" />}
-    </>
-  );
-}
-SavedField.propTypes = {
-  name: PropTypes.string.isRequired, label: PropTypes.string.isRequired, stored: PropTypes.string,
-  maxLength: PropTypes.number, onSave: PropTypes.func.isRequired, multiline: PropTypes.bool, required: PropTypes.bool, placeholder: PropTypes.string,
-};
 
 /**
  * The date and time, saved when the host leaves the field: while a year is
@@ -159,6 +122,7 @@ function GuessSetup({ tasting, act, save, currency }) {
                   defaultValue={on.get(field)}
                   key={on.get(field)}
                   onBlur={(e) => setPoints(field, e.target.value)}
+                  onKeyDown={leaveOnEnter}
                   aria-label={t('tastings.guess.pointsFor', { field: guessFieldText(t, field), defaultValue: 'Points for {{field}}' })}
                 />
                 <span>{t('tastings.guess.points', 'points')}</span>
@@ -184,14 +148,17 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.fu
  *
  * How it runs is one form, in the order a host decides it: how the wines are
  * judged, what the tasters know, who brings (and bags) the bottles, what is
- * guessed, whether the prices are told, and how the reveal goes. A choice that
- * another one rules out is not shown.
+ * guessed, whether the prices are told, what the tasters assess and whether one
+ * field at a time (GridSetup), whether they name the flavours, and how the reveal
+ * goes. A choice that another one rules out is not shown: where the price is
+ * guessed the reveal tells it, and the one place to say its currency is there.
  *
  * Who has no phone is added here too, by name, so their sheets are printed and
  * on the table before the start. `paper` is what is typed in off those sheets
  * (hooks/usePaperEntries): nothing yet, there is no glass before the start.
+ * `lookAgain` asks for the tasting as it is now (PeoplePanel).
  */
-export default function TastingSetup({ tasting, act, onDeleted, vocabulary, paper }) {
+export default function TastingSetup({ tasting, act, onDeleted, vocabulary, paper, lookAgain }) {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
   const [starting, setStarting] = useState(false);
@@ -307,6 +274,11 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
         )}
         <GuessSetup tasting={tasting} act={act} save={save} currency={user?.preferences?.currency} />
         <PriceSetting tasting={tasting} act={act} />
+        <GridSetup tasting={tasting} save={save} />
+        <label className="tasting-switch">
+          <input type="checkbox" checked={asksForFlavours(tasting)} onChange={(e) => save({ flavourMode: e.target.checked ? 'free' : 'off' })} />
+          <span>{flavoursAskedText(t)}</span>
+        </label>
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}
           value={tasting.revealStep}
@@ -328,7 +300,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
 
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
-        <PeoplePanel tasting={tasting} act={act} />
+        <PeoplePanel tasting={tasting} act={act} lookAgain={lookAgain} />
       </div>
       <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />
 
@@ -347,8 +319,8 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
           title={t('tastings.setup.start', 'Start the tasting')}
           message={startExplained()}
           warning={tasting.guessFields.some((f) => f.field === 'price')
-            ? t('tastings.setup.startWarningPrice', 'The mode, how the wines are judged and the currency of the prices cannot change after this.')
-            : t('tastings.setup.startWarning', 'The mode and how the wines are judged cannot change after this.')}
+            ? t('tastings.setup.startWarningPrice', 'The mode, how the wines are judged, what the tasters are asked and the currency of the prices cannot change after this.')
+            : t('tastings.setup.startWarning', 'The mode, how the wines are judged and what the tasters are asked cannot change after this.')}
           confirmLabel={t('tastings.setup.startYes', 'Start')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await act(startTasting(apiFetch, tasting.id)); setStarting(false); }}
@@ -365,4 +337,5 @@ TastingSetup.propTypes = {
   onDeleted: PropTypes.func.isRequired,
   vocabulary: PropTypes.object,
   paper: PropTypes.object,
+  lookAgain: PropTypes.func,
 };

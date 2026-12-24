@@ -1,7 +1,7 @@
 // The curator's look at label close-ups: which photos are on the list, and
 // what keep / put back / fix do (services/labelCheckOps; MCP list_image_queue
 // queue "label_crop" and check_photo_label).
-jest.mock('../models/BottleImage', () => ({ findById: jest.fn(), find: jest.fn(), updateOne: jest.fn() }));
+jest.mock('../models/BottleImage', () => ({ findById: jest.fn(), find: jest.fn(), updateOne: jest.fn(), findOneAndUpdate: jest.fn() }));
 jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./labelCrop', () => ({
   ...jest.requireActual('./labelCrop'),
@@ -47,6 +47,14 @@ describe('reportedForLabelOnly', () => {
     expect(reportedForLabelOnly({ reportedAt: null, reports: [report('label-crop')] })).toBe(false);
     expect(reportedForLabelOnly({ reportedAt: AT, reports: [] })).toBe(false);
   });
+
+  test('a report stamped a millisecond before reportedAt is open; one far older is answered', () => {
+    const msBefore = (ms) => new Date(AT.getTime() - ms);
+    expect(reportedForLabelOnly({ reportedAt: AT, reports: [report('label-crop', msBefore(1))] })).toBe(true);
+    expect(reportedForLabelOnly({ reportedAt: AT, reports: [report('offensive', msBefore(1)), report('label-crop')] })).toBe(false);
+    expect(reportedForLabelOnly({ reportedAt: AT, reports: [report('label-crop', msBefore(60 * 1000))] })).toBe(false);
+    expect(reportedForLabelOnly({ reportedAt: AT, reports: [report('offensive', msBefore(60 * 1000)), report('label-crop')] })).toBe(true);
+  });
 });
 
 test('the list holds published photos only: changed ones, and those reported only for the close-up', async () => {
@@ -60,9 +68,33 @@ test('the list holds published photos only: changed ones, and those reported onl
   expect(BottleImage.find).toHaveBeenCalledWith({ ...published, reportedAt: { $ne: null }, 'reports.reason': 'label-crop' });
 });
 
-test('a photo published with its close-up in view leaves the list', async () => {
-  await closeUpSeen(IMG);
-  expect(BottleImage.updateOne).toHaveBeenCalledWith({ _id: IMG, 'labelChange.at': { $type: 'date' } }, { $set: { labelChange: null } });
+describe('closeUpSeen: a photo published with its close-up in view', () => {
+  const waiting = (doc) => BottleImage.findOneAndUpdate.mockReturnValue({ lean: async () => doc });
+
+  test('the waiting change is accepted, with one activity row like "keep"', async () => {
+    waiting({ _id: IMG, label: NOW });
+    await closeUpSeen(CTX, IMG);
+    expect(BottleImage.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: IMG, 'labelChange.at': { $type: 'date' } },
+      { $set: { labelChange: null } },
+      { returnDocument: 'before', projection: { label: 1 } }
+    );
+    expect(logAudit).toHaveBeenCalledTimes(1);
+    expect(logAudit).toHaveBeenCalledWith(CTX.req, 'image.labelCheck', { type: 'image', id: IMG },
+      { via: 'mcp', decision: 'keep', changed: true, reported: false, whole: false, atPhotoReview: true });
+  });
+
+  test('a close-up that shows the whole photo is recorded as whole', async () => {
+    waiting({ _id: IMG, label: { box: null, url: null, source: 'manual' } });
+    await closeUpSeen(CTX, IMG);
+    expect(logAudit.mock.calls[0][3]).toMatchObject({ whole: true });
+  });
+
+  test('with nothing waiting no row is written', async () => {
+    waiting(null);
+    await closeUpSeen(CTX, IMG);
+    expect(logAudit).not.toHaveBeenCalled();
+  });
 });
 
 test('keep: only the note goes, the crop is not cut again', async () => {

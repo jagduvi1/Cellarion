@@ -26,7 +26,9 @@ const searchService = require('../services/search');
 const { sendDiscussionReplyEmail, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
 const { parsePagination } = require('../utils/pagination');
 const { isValidId, coerceStringQuery } = require('../utils/validation');
+const asyncHandler = require('../utils/asyncHandler');
 const { DISCUSSIONS_PER_PAGE, DISCUSSIONS_MAX_PER_PAGE, DISCUSSION_MAX_LENGTHS } = require('../config/constants');
+const { errorBody } = require('../config/errorCodes');
 
 const router = express.Router();
 
@@ -285,7 +287,12 @@ router.get('/moderation/reports', requireAuth, requireModeratorOrAdmin, async (r
         .limit(limit)
         .populate('user', 'username displayName')
         .populate({ path: 'discussion', select: 'title author', populate: { path: 'author', select: 'username displayName' } })
-        .populate({ path: 'reply', select: 'body author discussion', populate: { path: 'author', select: 'username displayName' } }),
+        .populate({ path: 'reply', select: 'body author discussion', populate: { path: 'author', select: 'username displayName' } })
+        // The write-up of a tasting, while it is published: a draft is its host's alone (services/tastingWriteup).
+        .populate({
+          path: 'tasting', match: { 'writeup.token': { $gt: '' } }, select: 'name host writeup.text writeup.token writeup.editedAt', options: { lean: true },
+          populate: { path: 'host', select: 'username displayName' }
+        }),
       DiscussionReport.countDocuments({ status })
     ]);
 
@@ -296,31 +303,33 @@ router.get('/moderation/reports', requireAuth, requireModeratorOrAdmin, async (r
   }
 });
 
-// PATCH /api/discussions/moderation/reports/:reportId - Resolve a report
-router.patch('/moderation/reports/:reportId', requireAuth, requireModeratorOrAdmin, async (req, res) => {
-  try {
-    if (!isValidId(req.params.reportId)) return res.status(400).json({ error: 'Invalid report ID' });
-    const report = await DiscussionReport.findById(req.params.reportId);
-    if (!report) return res.status(404).json({ error: 'Report not found' });
+// PATCH /api/discussions/moderation/reports/:reportId { status, shown? } - Resolve a report
+// `shown` is { createdAt }, the report as the moderator had it: one on a write-up can be given new words while it waits
+// (services/tastingWriteupReports), and those are not dealt with unread.
+router.patch('/moderation/reports/:reportId', requireAuth, requireModeratorOrAdmin, asyncHandler(async (req, res) => {
+  const { reportId } = req.params;
+  if (!isValidId(reportId)) return res.status(400).json({ error: 'Invalid report ID' });
 
-    const { status } = req.body;
-    if (!status || !['resolved', 'dismissed'].includes(status)) {
-      return res.status(400).json({ error: 'Status must be "resolved" or "dismissed"' });
-    }
-
-    report.status = status;
-    report.resolvedBy = req.user.id;
-    report.resolvedAt = new Date();
-    await report.save();
-
-    logAudit(req, 'discussion_report.resolve', { type: 'discussion_report', id: report._id }, { status });
-
-    res.json({ report });
-  } catch (err) {
-    console.error('Resolve report error:', err);
-    res.status(500).json({ error: 'Failed to resolve report' });
+  const { status, shown } = req.body;
+  if (!status || !['resolved', 'dismissed'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be "resolved" or "dismissed"' });
   }
-});
+  const readAt = shown ? new Date(typeof shown.createdAt === 'string' ? shown.createdAt : NaN) : null;
+  if (readAt && Number.isNaN(readAt.getTime())) return res.status(400).json({ error: 'shown.createdAt must be the time of the report, as it was shown' });
+
+  const report = await DiscussionReport.findOneAndUpdate(
+    { _id: reportId, ...(readAt ? { createdAt: readAt } : {}) },
+    { $set: { status, resolvedBy: req.user.id, resolvedAt: new Date() } },
+    { new: true },
+  );
+  if (!report) {
+    return await DiscussionReport.exists({ _id: reportId })
+      ? res.status(409).json(errorBody('report_changed'))
+      : res.status(404).json({ error: 'Report not found' });
+  }
+  logAudit(req, 'discussion_report.resolve', { type: 'discussion_report', id: report._id }, { status });
+  return res.json({ report });
+}));
 
 // ─── User Banning (moderator/admin) ─────────────────────────────────────────
 // Registered before /:id to avoid "moderation" being treated as an ID.

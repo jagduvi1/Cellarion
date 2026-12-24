@@ -5,6 +5,7 @@ import { CloudOff } from 'lucide-react';
 import Icon from '../Icon';
 import PaperSheet from './PaperSheet';
 import { scoreText } from './ScoreInput';
+import { leaveOnEnter } from './leaveOnEnter';
 import { useAuth } from '../../contexts/AuthContext';
 import { addPaperTasters } from '../../api/tastings';
 import { paperEntryIn } from '../../hooks/usePaperEntries';
@@ -29,7 +30,7 @@ function PaperScore({ taster, letter, entries, label }) {
       onChange={(e) => entries.typeScore(taster.id, letter, e.target.value)}
       onFocus={(e) => e.target.select()}
       onBlur={() => entries.leaveScore(taster.id, letter)}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+      onKeyDown={leaveOnEnter}
       autoComplete="off"
       aria-label={label}
       aria-invalid={waiting || Boolean(typing && typing.misfit) || undefined}
@@ -60,7 +61,7 @@ function PaperPlace({ taster, letter, entries, label, noteId }) {
       onChange={(e) => entries.typePlace(taster.id, letter, e.target.value)}
       onFocus={(e) => e.target.select()}
       onBlur={() => entries.leavePlace(taster.id, letter)}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+      onKeyDown={leaveOnEnter}
       autoComplete="off"
       aria-label={label}
       aria-describedby={state === 'open' ? noteId : undefined}
@@ -74,11 +75,11 @@ PaperPlace.propTypes = { ...PaperScore.propTypes, noteId: PropTypes.string.isReq
  * while the tasting runs. Once there are glasses, type in the scores off their
  * sheets, or the places where the wines are ranked, a row for each and a
  * column for each glass, until the wine is revealed. A name opens the rest of
- * that sheet, the guesses and the notes (PaperSheet).
+ * that sheet, what stands beside the scores (PaperSheet).
  *
  * `entries` is theirs, from hooks/usePaperEntries.
  */
-export default function PaperPanel({ tasting, act, entries, vocabulary }) {
+export default function PaperPanel({ tasting, act, entries, vocabulary, flavourWords }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [name, setName] = useState('');
@@ -125,7 +126,7 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
   return (
     <div className="tasting-card">
       <h2>{t('tastings.paper.title', 'People without a phone')}</h2>
-      <p className="help-text">{t('tastings.paper.help', 'Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.')}</p>
+      <p className="help-text">{t('tastings.paper.help', 'Tell them first that you write down their name and what they say. Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.')}</p>
 
       {onPaper.length > 0 && glasses.length > 0 && (
         <div className="tasting-paper-scroll">
@@ -180,7 +181,7 @@ export default function PaperPanel({ tasting, act, entries, vocabulary }) {
         </label>
         <button type="submit" className="btn btn-secondary" disabled={adding || !name.trim()}>{t('tastings.paper.add', 'Add')}</button>
       </form>
-      {sheetOf && <PaperSheet tasting={tasting} taster={sheetOf} entries={entries} vocabulary={vocabulary} onClose={() => setReading(null)} />}
+      {sheetOf && <PaperSheet tasting={tasting} taster={sheetOf} entries={entries} vocabulary={vocabulary} flavourWords={flavourWords} onClose={() => setReading(null)} />}
     </div>
   );
 }
@@ -190,4 +191,5 @@ PaperPanel.propTypes = {
   act: PropTypes.func.isRequired,
   entries: PropTypes.object,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
 };

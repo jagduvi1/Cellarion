@@ -2,25 +2,33 @@ const rateLimit = require('express-rate-limit');
 const { rateLimitKey } = require('../utils/clientIp');
 const { coerceStringQuery } = require('../utils/validation');
 const { logAudit } = require('../services/audit');
-const { RATE } = require('../config/tastings');
+const { auditRequestOf } = require('../services/tastingShared');
+const { RATE, WRITEUP_REPORTS } = require('../config/tastings');
 
-// The limiters of the two tasting routers (routes/tastings.js,
-// routes/tastingGuest.js). Both are mounted ahead of the app's per-address
+// The limiters of the tasting routers. Two of them (routes/tastings.js,
+// routes/tastingGuest.js) are for a table, and mounted ahead of the app's per-address
 // limiters, because a table of tasters shares one address: twelve phones on
 // one Wi-Fi, each polling and saving scores, are one "client" to a per-address
 // count. So here every member and every guest has a budget of their own, and
-// the address only a high ceiling against a flood.
+// the address only a high ceiling against a flood. The third is the page of a
+// write-up (routes/tastingWriteups.js), which anybody reads: there the address
+// is all that can be counted.
 
-const limiter = (name, max, keyGenerator, skip) => rateLimit({
-  windowMs: RATE.windowMs,
+// Whoever passes one is written down in the activity log. A guest without their
+// address and their browser, like every action of theirs; where nobody is known
+// yet, the address is all there is to say who it was.
+
+const TOO_MANY = 'Too many requests, please try again later';
+const limiter = (name, max, keyGenerator, skip, { windowMs = RATE.windowMs, error = TOO_MANY } = {}) => rateLimit({
+  windowMs,
   max,
   keyGenerator,
   skip,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
-    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: name, limit: max });
-    res.status(429).json({ error: 'Too many requests, please try again later' });
+    logAudit(req.guest ? auditRequestOf(req, { user: null }) : req, 'system.rate_limit_exceeded', {}, { limiter: name, limit: max });
+    res.status(429).json({ error });
   },
 });
 
@@ -53,4 +61,12 @@ function personLimiters(personKey, { paper = false } = {}) {
 /** One member's searches through their list (?q=), on top of being a read; the list without a text is not counted. */
 const searchLimiter = limiter('tastingSearches', RATE.searchesPerPerson, (req) => `s:${req.user.id}`, (req) => !coerceStringQuery(req.query.q).trim());
 
-module.exports = { addressLimiter, joinLimiter, personLimiters, searchLimiter };
+/** Reading the page of a write-up, by address. */
+const writeupReadLimiter = limiter('tastingWriteupReads', RATE.writeupReadsPerAddress, (req) => rateLimitKey(req));
+
+/** Reporting one, by address: a few in a day. */
+const writeupReportLimiter = limiter('tastingWriteupReports', WRITEUP_REPORTS.perAddress, (req) => rateLimitKey(req), undefined, {
+  windowMs: WRITEUP_REPORTS.windowMs, error: 'You have sent several reports today. Try again tomorrow, or write to the address in the Privacy Policy.',
+});
+
+module.exports = { addressLimiter, joinLimiter, personLimiters, searchLimiter, writeupReadLimiter, writeupReportLimiter };

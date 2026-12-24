@@ -103,7 +103,7 @@ test('score_wine for_taster_id saves the entry of that taster, as the host; with
   expect(saveEntry).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { userId: USER }, T, 'a', { score: 91 }, { forTaster: OLGA });
   expect(res.data).toEqual({ tasting_id: T, for_taster_id: OLGA, letter: 'A', score: 91, scale: '100', note: 'cherries' });
   // The note came off somebody's sheet.
-  expect(res.written_by_others).toEqual(['note', 'guess']);
+  expect(res.written_by_others).toEqual(['note', 'guess', 'grid', 'flavours']);
 
   const own = parse(await tool('score_wine').handler({ tasting_id: T, letter: 'a', score: 91 }, CTX));
   expect(saveEntry).toHaveBeenLastCalledWith(expect.anything(), { userId: USER }, T, 'a', { score: 91 });
@@ -160,6 +160,9 @@ test('the descriptions and the instructions say who may do it and for whom', () 
   expect(rank.description).toMatch(/where it leaves a wine out, ask the user/);
   expect(rank.inputSchema.for_taster_id.description).toMatch(/Host only, for a taster on paper only/);
   expect(tool('update_tasting').description).toMatch(/add_paper_tasters/);
+  expect(tool('update_tasting').inputSchema.add_paper_tasters.description).toMatch(/the host types in what they wrote \(score_wine and rank_wines, for_taster_id\)/);
+  // Nobody else tells somebody without a screen that their name is kept: the host does, before it is.
+  expect(tool('update_tasting').inputSchema.add_paper_tasters.description).toMatch(/The user should tell them first that their name and what they say are written down/);
   expect(instructionsNow()).toMatch(/add_paper_tasters/);
   expect(instructionsNow()).toMatch(/for_taster_id the host enters what a taster on paper .* and for nobody else/);
 });

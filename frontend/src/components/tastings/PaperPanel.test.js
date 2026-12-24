@@ -55,6 +55,11 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 const nothing = () => {};
 
+test('the host is asked to tell somebody before writing down their name and what they say, whom nobody else tells', () => {
+  render(<PaperPanel tasting={plannedHostView()} act={act_} entries={null} vocabulary={null} />);
+  expect(screen.getByText(/^Tell them first that you write down their name and what they say\. Add them by name/)).toBeTruthy();
+});
+
 /** The panel with the entries held above it, as the page does. `save(tasterId, letter, fields)` → the answer, or null when it did not get through. */
 function Held({ tasting, save }) {
   const session = useMemo(() => ({

@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import SaveState from './SaveState';
+import { leaveOnEnter } from './leaveOnEnter';
 import { useAuth } from '../../contexts/AuthContext';
 import useSavedField from '../../hooks/useSavedField';
+import useWhenGone from '../../hooks/useWhenGone';
 import { updateTasting } from '../../api/tastings';
 import { asksForPrice } from '../../config/tastings';
 
@@ -22,6 +24,7 @@ export function CurrencyField({ tasting, act }) {
     const next = field.text.trim().toUpperCase();
     field.leave(/^[A-Z]{3}$/.test(next) ? next : undefined);
   };
+  useWhenGone(leave);
   return (
     <>
       <label className="tasting-field">
@@ -34,6 +37,7 @@ export function CurrencyField({ tasting, act }) {
           onFocus={() => field.type(field.text)}
           onChange={(e) => field.type(e.target.value)}
           onBlur={leave}
+          onKeyDown={leaveOnEnter}
         />
       </label>
       {field.waiting && <SaveState state="waiting" />}

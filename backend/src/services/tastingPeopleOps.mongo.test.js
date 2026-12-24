@@ -486,6 +486,28 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('a guest\'s name', () => {
+    test('is one that can be seen: a name that shows nothing is asked for again, by the link and on paper', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      for (const name of ['\u200B', '\u3164', '\u2800', '\u200F\u200F', '\u{E0041}', '\u2060 \uFEFF', '\u0301', '\u115F\u00AD']) {
+        expect([escape(name), (await guestApi('POST', '/join', null, { code, name })).body.code]).toEqual([escape(name), 'tasting_guest_name_needed']);
+        expect([escape(name), (await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Olga', name] })).body.code]).toEqual([escape(name), 'tasting_guest_name_needed']);
+      }
+      expect((await Tasting.findById(id).lean()).tasters).toHaveLength(1);
+    });
+
+    test('holds nothing that is not seen, so two that look the same are told apart; every script and an emoji are names', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      const nameOf = async (name) => (await joinGuest(code, name)).tasting.me.name;
+      expect(await nameOf('An\u200Bna\u200F')).toBe('Anna');
+      expect(await nameOf('Anna')).toBe('Anna 2');
+      expect(await nameOf('Åsa\u2800\u2800B')).toBe('Åsa B');
+      for (const name of ['Ξένια', '小林', 'עדה', '👩‍🍳 Eva ❤️', '7', '?']) expect(await nameOf(name)).toBe(name);
+    });
+  });
+
   describe('what is kept about a guest', () => {
     test('a guest\'s own actions are logged without the address and the browser they came from; a member\'s keep both', async () => {
       const id = await newTasting({ mode: 'open', ownScale: true, scale: '100' });
@@ -519,7 +541,7 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
   });
 
-  describe('somebody who goes after the closing, where the close was cut short before the figures were frozen', () => {
+  describe('somebody who goes out of a tasting that was closed without its figures', () => {
     test.each([
       ['a guest leaves', (id, { guestKey }) => guestApi('DELETE', `/${id}/me`, guestKey)],
       ['a member leaves', (id) => api('DELETE', `/${id}/me`, ANNA)],

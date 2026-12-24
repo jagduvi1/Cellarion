@@ -58,7 +58,7 @@ function asCells(tasting) {
     scale: tasting.scale,
     ownScale: false,
     glasses: tasting.glasses && onPaper.flatMap((taster) => tasting.glasses.map((glass) => ({
-      letter: cellOf(taster.id, glass.letter), flight: flightOf(taster.id, glass.flight), revealed: glass.revealed, my: paperEntryIn(glass, taster.id),
+      letter: cellOf(taster.id, glass.letter), flight: flightOf(taster.id, glass.flight), revealed: glass.revealed, faulty: Boolean(glass.faulty), my: paperEntryIn(glass, taster.id),
     }))),
   };
 }
@@ -74,8 +74,9 @@ function asCells(tasting) {
  * → { entryOf(tasterId, letter), edit(tasterId, letter, patch), stateOf(tasterId, letter),
  *     scoreField(tasterId, letter), typeScore(tasterId, letter, text), leaveScore(tasterId, letter),
  *     placeField(tasterId, letter), typePlace(tasterId, letter, text), leavePlace(tasterId, letter),
+ *     flavourTextOf(tasterId, letter), keepFlavourText(tasterId, letter, text),
  *     misfit, unplaced, unfinished(tasterId, letter), waiting, flush, discard, refused, clearRefused }
- *   entryOf, edit, stateOf, discard   as in useTastingEntries, for one cell
+ *   entryOf, edit, stateOf, discard, flavourTextOf, keepFlavourText   as in useTastingEntries, for one cell
  *   scoreField   { text, misfit }: what is typed in a score field and is no score yet
  *                (null when nothing is), and whether it was left as one that fits no scale
  *   typeScore    the field changed; nothing is sent before it is left
@@ -155,6 +156,8 @@ export default function usePaperEntries({ session, tasting, onSaved, onRanked })
     entryOf: (tasterId, letter) => kept.entryOf(cellOf(tasterId, letter)),
     edit: (tasterId, letter, patch) => kept.edit(cellOf(tasterId, letter), patch),
     stateOf: (tasterId, letter) => kept.stateOf(cellOf(tasterId, letter)),
+    flavourTextOf: (tasterId, letter) => kept.flavourTextOf(cellOf(tasterId, letter)),
+    keepFlavourText: (tasterId, letter, text) => kept.keepFlavourText(cellOf(tasterId, letter), text),
     scoreField: (tasterId, letter) => typed[cellOf(tasterId, letter)] || null,
     typeScore: (tasterId, letter, text) => setTyped((all) => ({ ...all, [cellOf(tasterId, letter)]: { text, misfit: false } })),
     // Also where nothing changed: a score that could not be sent is tried again.

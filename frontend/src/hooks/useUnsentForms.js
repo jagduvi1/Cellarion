@@ -24,7 +24,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const holderFor = (by, id) => ({
   by,
   id,
-  over: false,
+  // Which forms are kept, by name: all of them, until some are discarded.
+  keeps: () => true,
   forms: new Map(Object.entries(by ? readUnsent(by, id, KEPT_AS) : {}).map(([name, value]) => [name, { value, send: null, waiting: true, sending: false }])),
   onPhone: (name, value) => (by ? readUnsent(by, id, KEPT_AS)[name] : value),
   write: (name, value) => { if (by) keepUnsent(by, id, KEPT_AS, name, value); },
@@ -40,7 +41,7 @@ const holderFor = (by, id) => ({
  *            when there was. One send at a time, the newest value after the one on its way
  *   takeUp   a form is there again that knows how to send what an earlier visit left
  *   discard  nothing of it stays on this phone, and nothing is kept from now on: a form may still save what is typed in
- *            it as it goes off the screen
+ *            it as it goes off the screen. With `except` (a form's name) that one goes on as before
  */
 export function useUnsentForms(by = null, tastingId = null) {
   const kept = useRef(null);
@@ -78,8 +79,8 @@ export function useUnsentForms(by = null, tastingId = null) {
   }, []);
 
   const put = useCallback((name, value, send) => {
-    const { over, forms, write } = kept.current;
-    if (over) return;
+    const { keeps, forms, write } = kept.current;
+    if (!keeps(name)) return;
     const form = forms.get(name) || { waiting: false, sending: false };
     form.send = send;
     if (!same(form.value, value)) form.value = value;
@@ -96,11 +97,15 @@ export function useUnsentForms(by = null, tastingId = null) {
     go(name);
   }, [go]);
 
-  const discard = useCallback(() => {
-    const { forms, write } = kept.current;
-    kept.current.over = true;
-    for (const name of forms.keys()) write(name, undefined);
-    forms.clear();
+  const discard = useCallback(({ except } = {}) => {
+    const { keeps, forms, write } = kept.current;
+    // What was discarded before stays so.
+    kept.current.keeps = (name) => name === except && keeps(name);
+    for (const name of [...forms.keys()]) {
+      if (kept.current.keeps(name)) continue;
+      write(name, undefined);
+      forms.delete(name);
+    }
     redraw((n) => n + 1);
   }, []);
 

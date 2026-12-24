@@ -290,6 +290,52 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       expect(second.body).toMatchObject({ revealed: ['C'], complete: true, tasting: { status: 'revealed' } });
     });
 
+    /** What every write of a tasting leaves behind, as another request would find it the moment it has landed. */
+    const afterEachWrite = async (run, look) => {
+      const real = Tasting.findOneAndUpdate;
+      const spy = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
+        const query = real.apply(Tasting, args);
+        const pending = { lean() { query.lean(); return pending; }, then: (resolve, reject) => query.exec().then(async (doc) => { await look(); return doc; }).then(resolve, reject) };
+        return pending;
+      });
+      try { return await run(); } finally { spy.mockRestore(); }
+    };
+
+    test.each([
+      ['reveals it', (id) => api('POST', `/${id}/reveal`, HOST, { all: true })],
+      ['takes it out', async (id) => {
+        const { flight } = (await api('GET', `/${id}`, HOST)).body.tasting;
+        await api('POST', `/${id}/reveal`, HOST, { letters: ['A', 'B'] });
+        return api('DELETE', `/${id}/wines/${flight.find((row) => row.letter === 'C').id}`, HOST);
+      }],
+    ])('the last hidden wine and the end of the evening are one write, so nobody comes in between and reads the whole table: the host %s', async (_, ends) => {
+      const id = await newTasting({ mode: 'blind', seats: 2 });
+      const code = await openLink(id);
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', '/join', BEN, { code });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, ANNA, { score: 90, note: 'quince' });
+      const found = [];
+      const res = await afterEachWrite(() => ends(id), async () => {
+        const { status, wines, tasters } = await Tasting.findById(id).lean();
+        found.push([status, wines.filter((wine) => !wine.revealedAt).length === 0, tasters.some((row) => row.state === 'waiting')]);
+      });
+      expect(res).toMatchObject({ status: 200, body: { complete: true, tasting: { status: 'revealed', counts: { waiting: 0 } } } });
+      expect(found.filter(([status, nothingHidden, waits]) => nothingHidden && (status === 'running' || waits))).toEqual([]);
+      expect(found[found.length - 1]).toEqual(['revealed', true, false]);
+      expect(await api('POST', '/join', BEN, { code })).toMatchObject({ status: 404, body: { code: 'tasting_join_closed' } });
+      await settle();
+    });
+
+    test('a wine that comes in the very moment the last one is revealed is still hidden, and the evening goes on', async () => {
+      const id = await newTasting({ mode: 'blind' });
+      await api('POST', `/${id}/start`, HOST);
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Late' }] }));
+      expect((await api('POST', `/${id}/reveal`, HOST, { all: true })).body).toMatchObject({ complete: false, tasting: { status: 'running' } });
+      expect(waylaid.used).toBe(true);
+      expect((await Tasting.findById(id).lean()).wines.map((wine) => Boolean(wine.revealedAt))).toEqual([true, true, true, false]);
+    });
+
     test('letters that are no letters are refused, not an error of the server', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', `/${id}/start`, HOST);
@@ -339,31 +385,63 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
     });
 
-    test('where its figures cannot be written it is closed all the same: the host is answered, the members are told, and it is in the log', async () => {
+    test('one that does not land has done nothing: the tasting runs on, nobody is told, and the next one does all of it', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', '/join', ANNA, { code: await openLink(id) });
       await api('POST', `/${id}/start`, HOST);
       await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
       await settle();
       jest.clearAllMocks();
+      const before = await Tasting.findById(id).lean();
 
-      const real = Tasting.findOneAndUpdate;
-      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
-        if (args[1].$set && 'headToHead' in args[1].$set) throw new Error('the database is away');
-        return real.apply(Tasting, args);
-      });
-      const closed = await api('POST', `/${id}/close`, HOST);
+      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation(() => { throw new Error('the database is away'); });
+      expect((await api('POST', `/${id}/close`, HOST)).status).toBe(500);
       away.mockRestore();
-      expect(closed).toMatchObject({ status: 200, body: { tasting: { status: 'closed' } } });
-      expect((await sentNotifications()).map((n) => [String(n.userId), n.type])).toEqual([[String(ANNA), 'tasting_results']]);
-      const { logAudit, logger } = require('./audit');
-      expect(logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toHaveLength(1);
-      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ tasting: id }), expect.any(String));
+      expect(await Tasting.findById(id).lean()).toEqual(before);
+      await settle();
+      const { logAudit } = require('./audit');
+      const closings = () => logAudit.mock.calls.filter((c) => c[1] === 'tasting.close');
+      expect([require('./notifications').createNotifications.mock.calls, closings()]).toEqual([[], []]);
 
-      // They are frozen before the first of its tasters goes.
-      expect((await Tasting.findById(id).lean()).wines.map((w) => w.result)).toEqual([null, null, null]);
-      expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(200);
+      expect(await api('POST', `/${id}/close`, HOST)).toMatchObject({ status: 200, body: { tasting: { status: 'closed' } } });
+      expect((await sentNotifications()).map((n) => [String(n.userId), n.type])).toEqual([[String(ANNA), 'tasting_results']]);
+      expect(closings()).toHaveLength(1);
       expect((await Tasting.findById(id).lean()).wines.map((w) => w.result.average)).toEqual([90, null, null]);
+    });
+
+    test('what is entered or marked in the very moment of the closing is in its figures, or was refused: never entered and not counted', async () => {
+      for (const [what, meanwhile, expected] of [
+        ['a score', (id) => api('PUT', `/${id}/entries/A`, ANNA, { score: 80 }), { average: 85, count: 2, rank: 1 }],
+        // This one moves nothing on anybody else's screen, so the version alone would not tell.
+        ['a score that is corrected', (id) => api('PUT', `/${id}/entries/A`, HOST, { score: 70 }), { average: 70, count: 1, rank: 1 }],
+        ['a mark', (id) => api('PATCH', `/${id}/glasses/A`, HOST, { faulty: true }), { average: 90, count: 1, rank: null }],
+      ]) {
+        const id = await newTasting({ mode: 'open' });
+        await api('POST', '/join', ANNA, { code: await openLink(id) });
+        await api('POST', `/${id}/start`, HOST);
+        await api('PUT', `/${id}/entries/A`, HOST, { score: 90 });
+        const before = (await Tasting.findById(id).lean()).version;
+        let there;
+        const waylaid = beforeNextWrite('findOneAndUpdate', async () => { there = await meanwhile(id); });
+        expect([what, (await api('POST', `/${id}/close`, HOST)).status, waylaid.used, there.status]).toEqual([what, 200, true, 200]);
+        const closed = await Tasting.findById(id).lean();
+        expect([what, closed.wines[0].result]).toEqual([what, expect.objectContaining(expected)]);
+        expect(closed.version).toBeGreaterThan(before);
+      }
+    });
+
+    test('the former host cannot close it any more in the moment their account passes it on, and two closings at once are one', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      const handedOn = beforeNextWrite('findOneAndUpdate', () => Tasting.updateOne({ _id: id }, { $set: { host: ANNA, 'tasters.0.role': 'taster', 'tasters.1.role': 'host' }, $inc: { version: 1 } }));
+      expect(await api('POST', `/${id}/close`, HOST)).toMatchObject({ status: 403, body: { code: 'tasting_host_only' } });
+      expect([handedOn.used, (await Tasting.findById(id).lean()).status]).toEqual([true, 'running']);
+
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/close`, ANNA));
+      expect(await api('POST', `/${id}/close`, ANNA)).toMatchObject({ status: 409, body: { code: 'tasting_closed' } });
+      const { logAudit } = require('./audit');
+      expect(logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toHaveLength(1);
     });
   });
 

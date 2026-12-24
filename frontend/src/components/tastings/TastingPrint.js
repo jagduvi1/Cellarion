@@ -2,12 +2,13 @@ import { Fragment, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+import PrintGrid from './PrintGrid';
 import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
 import SITE_URL from '../../config/siteUrl';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { appLocale, formatDateTime } from '../../utils/appLocale';
-import { averageRankText, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { asksForFlavours, averageRankText, faultyText, gridFieldsOf, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // Where a sheet of paper, which has no link to tap, says there is more to read.
 const POLICY = `${SITE_URL.replace(/^https?:\/\//, '')}/privacy`;
@@ -68,19 +69,37 @@ function sheetLineup(tasting) {
  * For somebody without a phone it is the only thing they read, so it says what
  * a guest reads before joining: who is shown what they write, that it is kept,
  * and how it goes away. Above the glasses, so it is on the first page however
- * many there are. Under them are the wines there are to choose from, where the
- * tasting names them (sheetLineup).
+ * many there are. Where the tasting has a grid each glass begins with a row for it
+ * and for the flavours (PrintGrid), and what is guessed, the score and the note
+ * follow, in the order of the screens (config/tastings glassOrder); without one the
+ * score leads, and a row for the flavours stands under it. Under the glasses are
+ * the wines there are to choose from, where the tasting names them (sheetLineup).
  */
 function Sheet({ tasting, rows: all }) {
   const { t } = useTranslation();
   const ranking = isRanked(tasting);
   const { min, max } = SCALE_META[tasting.scale];
   const lineup = sheetLineup(tasting);
+  const gridFields = gridFieldsOf(tasting);
+  const flavoured = asksForFlavours(tasting);
+  const gridded = gridFields.length > 0;
+  const boxed = gridded || flavoured;
   const kind = `tasting-print-sheet${ranking ? ' tasting-print-sheet--ranked' : ''}${tasting.guessFields.length ? ' tasting-print-sheet--guessing' : ''}`;
+  // The letter, the score, everything that is guessed, and the notes.
+  const across = tasting.guessFields.length + 3;
+  const scoreHead = (rows) => (
+    <th key="score" scope="col" className="tasting-print-score">
+      {ranking ? methodText(t, 'rank') : t('tastings.tab.score', 'Score')} <span>({ranking ? [...new Set([1, rows.length])].join('–') : `${min}–${max}`})</span>
+    </th>
+  );
+  const guessHeads = tasting.guessFields.map(({ field }) => (
+    <th key={field} scope="col" className="tasting-print-guess">{guessFieldText(t, field)}{field === 'price' && tasting.currency ? ` (${tasting.currency})` : ''}</th>
+  ));
   return (
     <>
       <p className="tasting-print-name">{t('common.name', 'Name')}: <span /></p>
-      <p>{ranking ? rankedAtRevealText(t) : shownAtRevealText(t)} {t('tastings.print.kept', {
+      {/* What is said of a ranking names no grid and no flavours, and those are shown to everyone too. */}
+      <p>{[ranking && rankedAtRevealText(t), (!ranking || boxed) && shownAtRevealText(t)].filter(Boolean).join(' ')} {t('tastings.print.kept', {
         address: POLICY,
         defaultValue: 'The host types in what you write here, in Cellarion. Your name and what you write are kept with the tasting and deleted 30 days after it closes, or sooner if you ask the host. More: {{address}}',
       })}</p>
@@ -91,24 +110,26 @@ function Sheet({ tasting, rows: all }) {
             <thead>
               <tr>
                 <td className={`tasting-print-letter${rows.some((row) => row.wine) ? ' tasting-print-letter--named' : ''}`} />
-                <th scope="col" className="tasting-print-score">
-                  {ranking ? methodText(t, 'rank') : t('tastings.tab.score', 'Score')} <span>({ranking ? [...new Set([1, rows.length])].join('–') : `${min}–${max}`})</span>
-                </th>
-                {tasting.guessFields.map(({ field }) => (
-                  <th key={field} scope="col" className="tasting-print-guess">{guessFieldText(t, field)}{field === 'price' && tasting.currency ? ` (${tasting.currency})` : ''}</th>
-                ))}
+                {gridded ? [...guessHeads, scoreHead(rows)] : [scoreHead(rows), ...guessHeads]}
                 <th scope="col" className="tasting-print-notes">{t('common.notes', 'Notes')}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.letter}>
-                  <th scope="row"><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>
-                  <td />
-                  {tasting.guessFields.map(({ field }) => <td key={field} />)}
-                  <td />
-                </tr>
-              ))}
+              {rows.map((row) => {
+                // What stands in the first column: the glass, beside all of its rows.
+                const glass = <th scope="row" rowSpan={gridded ? 2 : undefined}><strong>{row.letter}</strong>{row.wine && <span>{wineLine(row.wine)}</span>}</th>;
+                const boxes = <PrintGrid fields={gridFields} flavours={flavoured} />;
+                return (
+                  <Fragment key={row.letter}>
+                    {gridded && <tr className="tasting-print-row--grid">{glass}<td colSpan={across - 1}>{boxes}</td></tr>}
+                    <tr className={boxed && !gridded ? 'tasting-print-row--grid' : undefined}>
+                      {!gridded && glass}
+                      {Array.from({ length: across - 1 }, (_, i) => <td key={i} />)}
+                    </tr>
+                    {boxed && !gridded && <tr><td colSpan={across}>{boxes}</td></tr>}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </Fragment>
@@ -127,7 +148,8 @@ Sheet.propTypes = { tasting: PropTypes.object.isRequired, rows: PropTypes.array.
 /**
  * Revealed wines, best first, and then what each taster gave them: their
  * scores, or in a flight that was ranked their ranks, where the lowest average
- * is the first.
+ * is the first. A wine from a faulty bottle stands last, and in a ranked flight
+ * without a figure.
  */
 function Results({ tasting, revealed }) {
   const { t } = useTranslation();
@@ -139,11 +161,11 @@ function Results({ tasting, revealed }) {
   };
   // A bottle that joined its flight late may have been ranked by fewer than the others.
   const rankers = Math.max(...revealed.map((g) => g.result.count));
-  const countOf = ({ count }) => {
+  const countOf = ({ faulty, result: { count } }) => {
     if (!ranking) return t('tastings.results.scores', { count, defaultValue: '{{count}} scores' });
-    return count < rankers ? t('tastings.results.rankedBy', { n: count, total: rankers, defaultValue: 'Ranked by {{n}} of {{total}}' }) : '';
+    return count < rankers && !faulty ? t('tastings.results.rankedBy', { n: count, total: rankers, defaultValue: 'Ranked by {{n}} of {{total}}' }) : '';
   };
-  const counted = wines.some((g) => countOf(g.result));
+  const counted = wines.some(countOf);
   const judged = (s) => (ranking ? s.rank ?? null : s.score);
   const judgement = (s) => (ranking ? String(s.rank) : `${scoreText(s.score, s.scale)}${s.scale === tasting.scale ? '' : SCALE_META[s.scale].suffix}`);
   // Everyone who judged a revealed wine, in the order of the tasting's own list.
@@ -171,9 +193,9 @@ function Results({ tasting, revealed }) {
           {wines.map((g) => (
             <tr key={g.letter}>
               <td>{g.result.rank ?? '–'}</td>
-              <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span></th>
+              <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span>{g.faulty && <span className="tasting-print-faulty">{faultyText(t)}</span>}</th>
               <td>{figureOf(g.result)}</td>
-              {counted && <td>{countOf(g.result)}</td>}
+              {counted && <td>{countOf(g)}</td>}
             </tr>
           ))}
         </tbody>

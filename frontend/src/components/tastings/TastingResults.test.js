@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { tastingView } from './__fixtures__/tasting';
 
@@ -33,4 +33,18 @@ test('the same points are the same place, and the next place counts everybody be
   expect(rows.map((row) => [row.dataset.place, row.textContent])).toEqual([
     ['1', 'Me20 of 30 points'], ['2', 'Ben15 of 30 points'], ['2', 'Hanna15 of 30 points'], ['4', 'A taster0 of 30 points'],
   ]);
+});
+
+test('"Saved to your journal" is said where something was saved, or had been before, and not where there was nothing to save', async () => {
+  const said = async (answered) => {
+    const answers = { notes: vi.fn(async () => answered), bottle: vi.fn() };
+    const { unmount } = render(<MemoryRouter><TastingResults tasting={tastingView({ status: 'revealed', prompts: { notes: true, notesSaved: false } })} answers={answers} /></MemoryRouter>);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save my notes' })); });
+    const shown = screen.queryByText('Saved to your journal.') !== null;
+    unmount();
+    return shown;
+  };
+  expect(await said({ saved: true, journalEntries: ['j1'], bottlesRated: 0 })).toBe(true);
+  expect(await said({ saved: true, journalEntries: [], bottlesRated: 0, already: true })).toBe(true);
+  expect(await said({ saved: true, journalEntries: [], bottlesRated: 0 })).toBe(false);
 });
