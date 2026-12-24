@@ -6399,7 +6399,7 @@
     "addFailed": "Impossible d'ajouter cette personne.",
     "added": "Membre ajouté.",
     "adding": "Ajout…",
-    "editorHint": "peut aussi ajouter et retirer des bouteilles.",
+    "editorHint": "peut aussi ajouter et retirer des bouteilles, et modifier et publier les listes de vins.",
     "empty": "Pas encore partagée.",
     "invited": "Invitation envoyée à {{email}}. La cave sera partagée lorsque cette personne rejoindra Cellarion.",
     "remove": "Retirer",

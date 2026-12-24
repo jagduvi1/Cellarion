@@ -6582,7 +6582,7 @@
     "addFailed": "Det gick inte att lägga till den här personen.",
     "added": "Medlemmen har lagts till.",
     "adding": "Lägger till…",
-    "editorHint": "kan också lägga till och ta bort flaskor.",
+    "editorHint": "kan också lägga till och ta bort flaskor samt ändra och publicera vinlistorna.",
     "empty": "Inte delad med någon än.",
     "invited": "Inbjudan skickad till {{email}}. Vinkällaren delas när personen går med i Cellarion.",
     "remove": "Ta bort",
