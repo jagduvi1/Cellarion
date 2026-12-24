@@ -31,12 +31,19 @@
  * may miss a vector written in the last half minute; a scoped one also reads
  * its wines' rows written since the copy was built, so a wine just added
  * counts at once. Dropped after 15 idle minutes.
+ *
+ * Beside the index the searches use lies a small one, the label sample of
+ * services/wineFit (200 rows under an index version of its own). It is read
+ * with rowsOf, never through the copy: there is one copy, and asking for
+ * another index version replaces it.
  */
 
 const WineEmbedding = require('../models/WineEmbedding');
 
 const IDLE_MS = 15 * 60 * 1000;
 const FRESH_MS = 30 * 1000;
+// How long closeness computes before it lets other requests run.
+const SLICE_MS = 8;
 
 // ── Encoding ────────────────────────────────────────────────────────────────
 
@@ -62,10 +69,25 @@ function encodeVector(values) {
   return { vector: out, norm: Math.sqrt(sq), dim };
 }
 
+/**
+ * Write a (wine, vintage) pair's fresh vector onto its row (upsert). Callers:
+ * services/embeddingJob for the index the searches use, services/wineFit for
+ * the label sample.
+ */
+async function storeVector({ wineDefId, vintage, model, indexVersion, textHash, values }) {
+  const { vector, norm, dim } = encodeVector(values);
+  await WineEmbedding.findOneAndUpdate(
+    { wineDefinition: wineDefId, vintage, model, indexVersion },
+    { $set: { vector, norm, dim, textHash, embeddedAt: new Date(), status: 'ok', errorMessage: null } },
+    { upsert: true }
+  );
+}
+
 // The stored bytes as int8, whether the driver handed back a Buffer or a
-// bson Binary (lean reads).
+// bson Binary (lean reads). What is int8 already stays as it is.
 function int8Of(stored) {
   if (!stored) return null;
+  if (stored instanceof Int8Array) return stored;
   let bytes = null;
   if (stored instanceof Uint8Array) bytes = stored;
   else if (stored.buffer instanceof Uint8Array) {
@@ -264,6 +286,96 @@ async function getVector(wineDefinitionId, vintage, { model, indexVersion }) {
   return v ? Float32Array.from(v) : null;
 }
 
+// ── Closeness ──────────────────────────────────────────────────────────────
+
+/**
+ * The rows of a SMALL index as { wine, vector (int8), norm }, read from
+ * MongoDB and never through the shared copy (see the header). Caller:
+ * services/wineFit, for its label sample.
+ */
+async function rowsOf({ model, indexVersion, dim }) {
+  const rows = await WineEmbedding.find({ model, indexVersion, dim }).select(ROW_FIELDS).lean();
+  return rows
+    .map((r) => ({ wine: String(r.wineDefinition), vector: int8Of(r.vector), norm: r.norm }))
+    .filter((r) => r.vector && r.vector.length === dim && r.norm > 0);
+}
+
+// Each of these wines' one row in the copy: its newest vintage, as getVector
+// picks it. A wine kept in thirty vintages counts once.
+function rowPerWine(table, wines) {
+  const rowOf = new Map();
+  for (let r = 0; r < table.n; r++) {
+    const wine = table.wine[r];
+    if (!wines.has(wine)) continue;
+    const seen = rowOf.get(wine);
+    if (seen === undefined || table.vintage[r] > table.vintage[seen]) rowOf.set(wine, r);
+  }
+  return rowOf;
+}
+
+const vectorAt = (table, row) => ({
+  vector: table.data.subarray(row * table.dim, (row + 1) * table.dim), norm: table.norms[row],
+});
+
+// The cosine of two int8 vectors. The sum fits an int32: 127 x 127 x 2048.
+function cosine({ vector: a, norm: normA }, { vector: b, norm: normB }) {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum = (sum + a[i] * b[i]) | 0;
+  return sum / (normA * normB);
+}
+
+// One turn for all callers: every setImmediate that is due runs in the same turn
+// of the event loop, so calls that each took their own would hold it together.
+let turn = Promise.resolve();
+const letOthersRun = () => {
+  turn = turn.then(() => new Promise((resolve) => { setImmediate(resolve); }));
+  return turn;
+};
+
+/**
+ * How close each asked wine lies to a SET of wines: the mean cosine of its `k`
+ * nearest wines of the set. One vector a wine (rowPerWine), and a wine is
+ * never compared with itself, so a wine of the set can be asked about too.
+ * Works in pieces of about SLICE_MS, because one call may compare 200 wines
+ * with 400; calls at the same time take turns, one piece at a time. Caller:
+ * services/wineFit.
+ *
+ * @param {Array<{ wine?: string, vector?: Int8Array|Buffer, norm?: number }>} asked
+ *   `vector` and `norm` as encodeVector or rowsOf give them; without them the
+ *   wine's own stored vector is asked
+ * @param {string[]} wineIds – the set
+ * @param {{ model: string, indexVersion: string, dim: number, k?: number }} opts
+ * @returns {Promise<Array<{ score: number|null, compared: number }>>} in the
+ *   order asked. `compared`: how many OTHER wines of the set have a vector;
+ *   `score` is null when the asked wine has none, or `compared` is under `k`
+ */
+async function closeness(asked, wineIds, { model, indexVersion, dim, k = 3 }) {
+  const table = await registryTable({ model, indexVersion, dim });
+  const set = new Set(wineIds.map(String));
+  const rowOf = rowPerWine(table, new Set([...set, ...asked.map((q) => q.wine)]));
+  const members = [...set].filter((wine) => rowOf.has(wine)).map((wine) => ({ wine, ...vectorAt(table, rowOf.get(wine)) }));
+
+  const out = [];
+  let sliceStart = performance.now();
+  for (const { wine, vector, norm } of asked) {
+    const others = members.filter((m) => m.wine !== wine);
+    let query = null;
+    if (vector) query = { vector: int8Of(vector), norm };
+    else if (rowOf.has(wine)) query = vectorAt(table, rowOf.get(wine));
+    let score = null;
+    if (query && query.vector.length === dim && others.length >= k) {
+      const nearest = others.map((m) => cosine(query, m)).sort((a, b) => b - a).slice(0, k);
+      score = nearest.reduce((sum, c) => sum + c, 0) / k;
+    }
+    out.push({ score, compared: others.length });
+    if (performance.now() - sliceStart > SLICE_MS) {
+      await letOthersRun();
+      sliceStart = performance.now();
+    }
+  }
+  return out;
+}
+
 /** What the admin page shows about the stored vectors and the in-memory copy. */
 async function stats({ model, indexVersion }) {
   const byDim = await WineEmbedding.aggregate([
@@ -288,4 +400,6 @@ function forget() {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
 }
 
-module.exports = { encodeVector, search, getVector, stats, forget, _internal: { int8Of, unit, FRESH_MS } };
+module.exports = {
+  encodeVector, storeVector, search, getVector, rowsOf, closeness, stats, forget, _internal: { int8Of, unit, FRESH_MS },
+};

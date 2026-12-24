@@ -53,7 +53,7 @@ jest.mock('../../services/ownerInquiryOps', () => ({ repointInquiriesForWineMerg
 jest.mock('../../services/moveTarget', () => ({ moveTargetsFollowMerge: jest.fn(), moveTargetsForgetWine: jest.fn() }));
 jest.mock('../../services/vectorStore', () => ({}));
 jest.mock('../../services/imageProcessor', () => ({ unlinkImageFiles: jest.fn() }));
-jest.mock('../../services/embeddingJob', () => ({ embedSinglePair: jest.fn(), reembedActiveVintages: jest.fn() }));
+jest.mock('../../services/embeddingJob', () => ({ reembedActiveVintages: jest.fn() }));
 jest.mock('../../services/search', () => ({ indexWine: jest.fn(), removeWine: jest.fn() }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/indexNow', () => ({ submitUrls: jest.fn() }));
@@ -103,10 +103,10 @@ const { closePendingForWine } = require('../../services/wineCorrectionNotify');
 const { repointInquiriesForWineMerge, closeInquiriesForWineDelete } = require('../../services/ownerInquiryOps');
 const { moveTargetsFollowMerge, moveTargetsForgetWine } = require('../../services/moveTarget');
 const { unlinkImageFiles } = require('../../services/imageProcessor');
-const { embedSinglePair } = require('../../services/embeddingJob');
+const { reembedActiveVintages } = require('../../services/embeddingJob');
 const searchService = require('../../services/search');
 const { logAudit } = require('../../services/audit');
-const SERVICES = { bumpDataVersion, closePendingForWine, repointInquiriesForWineMerge, closeInquiriesForWineDelete, moveTargetsFollowMerge, moveTargetsForgetWine, unlinkImageFiles, embedSinglePair, removeWine: searchService.removeWine, indexWine: searchService.indexWine, logAudit };
+const SERVICES = { bumpDataVersion, closePendingForWine, repointInquiriesForWineMerge, closeInquiriesForWineDelete, moveTargetsFollowMerge, moveTargetsForgetWine, unlinkImageFiles, reembedActiveVintages, removeWine: searchService.removeWine, indexWine: searchService.indexWine, logAudit };
 
 const adminWinesRouter = require('./wines');
 const { performWineMerge, reassignWineRefs } = require('../../services/wineMergeOps');
@@ -358,7 +358,7 @@ describe('performWineMerge', () => {
   const setUpPair = (sourceExtra = {}, targetExtra = {}) => {
     docs[S] = wine(S, { producer: 'Ch. Source', aiProfile: { description: 'Dark fruit.', confidence: 0.8 }, ...sourceExtra });
     docs[K] = wine(K, { image: 'keeper.webp', ...targetExtra });
-    stub(Bottle.distinct, async (field) => (field === 'user' ? ['u1'] : ['2019', '2020']));
+    stub(Bottle.distinct, async () => ['u1']);
     stub(Bottle.updateMany, async () => ({ modifiedCount: 3 }));
   };
 
@@ -393,9 +393,9 @@ describe('performWineMerge', () => {
     expect(moveTargetsFollowMerge).toHaveBeenCalledWith(S, K);
     expect(calls.indexOf('moveTargetsFollowMerge')).toBeGreaterThan(calls.indexOf('repointInquiriesForWineMerge'));
 
-    // Then every active vintage of the keeper is re-embedded.
-    expect(Bottle.distinct).toHaveBeenCalledWith('vintage', { wineDefinition: K, status: 'active' });
-    expect(embedSinglePair.mock.calls).toEqual([[K, '2019'], [K, '2020']]);
+    // Then the keeper's vectors follow what it took over.
+    expect(reembedActiveVintages.mock.calls).toEqual([[K]]);
+    expect(calls.at(-1)).toBe('reembedActiveVintages');
   });
 
   test("the keeper adopts the source's primary image when it has none", async () => {
@@ -533,6 +533,8 @@ describe('POST /api/admin/wines/merge', () => {
       'logAudit', `deleteOne:${S}`, 'removeWine', 'logAudit', `deleteOne:${S2}`, 'removeWine',
     ]);
     expect(searchService.indexWine).toHaveBeenCalledWith(K);
+    // The keeper may have taken over a tasting profile: its vectors follow, once.
+    expect(plain(reembedActiveVintages.mock.calls)).toEqual([[K]]);
   });
 
   test('imageFromWineId makes that photo the only primary and the keeper image', async () => {

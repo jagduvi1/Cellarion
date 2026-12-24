@@ -10,9 +10,12 @@
  * may keep them. And a refusal has to arrive with its code, or the app cannot
  * say it in the member's language. The one exception from "closed" is what a
  * member connected: they can see and remove it also when the feature is off.
+ * Two calls are the other way round: they are the add-on's own, and a signed-in
+ * member has no use for them.
  *
- * The real router, flag and limiter; the services (services/addOnOps and
- * services/addOnConnections, each its own suite) and the session are mocked.
+ * The real router, flag and limiter; the services (services/addOnOps,
+ * services/addOnConnections and services/addOnMember, each its own suite) and
+ * the session are mocked.
  */
 
 process.env.JWT_SECRET = 'test-secret';
@@ -22,15 +25,19 @@ jest.mock('../services/addOnOps', () => ({
   listAddOns: jest.fn(), registerAddOn: jest.fn(), updateAddOn: jest.fn(), replaceSecret: jest.fn(), removeAddOn: jest.fn(),
 }));
 jest.mock('../services/addOnConnections', () => ({ consentView: jest.fn(), listConnected: jest.fn(), disconnect: jest.fn() }));
+jest.mock('../services/addOnMember', () => ({ describeMember: jest.fn(), listEditableCellars: jest.fn() }));
 let mockAuthMax = 1000;
 jest.mock('../config/rateLimits', () => ({
   get: () => ({ auth: { max: mockAuthMax }, api: { max: 1000 }, write: { max: 1000 } }),
 }));
-// A request sent with x-demo plays an account of the public demo.
+// A request sent with x-demo plays an account of the public demo, one with
+// x-key a token: 'addon' the key of an add-on, anything else a member's own.
 jest.mock('../middleware/auth', () => ({
   requireAuth: (req, res, next) => {
     if (!req.headers.authorization) return res.status(401).json({ error: 'No token provided' });
     req.user = { id: 'u1', roles: ['user'], isDemo: req.headers['x-demo'] === '1' };
+    const key = req.headers['x-key'];
+    if (key) req.apiToken = { id: 't1', scopes: ['identity'], ...(key === 'addon' ? { addOn: { clientId: 'addon_1', name: 'Planner' } } : {}) };
     next();
   },
   requireNonDemo: (req, res, next) => (req.user.isDemo ? res.status(403).json({ error: 'Not available in the demo' }) : next()),
@@ -39,7 +46,7 @@ jest.mock('../middleware/auth', () => ({
 const express = require('express');
 const http = require('http');
 const featureFlags = require('../config/featureFlags');
-const ops = { ...require('../services/addOnOps'), ...require('../services/addOnConnections') };
+const ops = { ...require('../services/addOnOps'), ...require('../services/addOnConnections'), ...require('../services/addOnMember') };
 const addOnsRouter = require('./addOns');
 
 let server; let baseUrl;
@@ -181,6 +188,30 @@ describe('what a member connected', () => {
   test('a removal without an id never reaches the add-ons the member builds', async () => {
     featureFlags.set({ addOns: { state: 'off' } });
     expect((await call('DELETE', '/connected')).status).toBe(404);
+    expect(noOpRan()).toBe(true);
+  });
+});
+
+describe('the calls of an add-on', () => {
+  const ASKING = [
+    ['/me', 'describeMember', ['u1', { clientId: 'addon_1', rights: ['identity'] }], { id: 'f'.repeat(32), username: 'anna' }],
+    ['/cellars', 'listEditableCellars', ['u1'], { cellars: [{ _id: ID, name: 'Home', userRole: 'owner' }] }],
+  ];
+
+  test.each(ASKING)('%s answers its key, and no cache keeps it', async (path, op, args, answer) => {
+    ops[op].mockResolvedValue(answer);
+    const res = await call('GET', path, { headers: { 'x-key': 'addon' } });
+    expect([res.status, res.body, res.headers.get('cache-control')]).toEqual([200, answer, 'no-store']);
+    expect(ops[op].mock.calls).toEqual([args]);
+  });
+
+  test.each(ASKING)('%s is for no session and no other key, and is not there while the feature is off', async (path) => {
+    for (const headers of [{}, { 'x-key': 'own' }]) {
+      const res = await call('GET', path, { headers });
+      expect([res.status, res.body.code]).toEqual([403, 'addon_key_required']);
+    }
+    featureFlags.set({ addOns: { state: 'off' } });
+    expect((await call('GET', path, { headers: { 'x-key': 'addon' } })).body).toEqual({ error: 'Route not found' });
     expect(noOpRan()).toBe(true);
   });
 });

@@ -301,13 +301,15 @@ async function findOrCreateGrapes(rawNames, userId) {
  *   POST /api/wines/find-or-create, which resolves in step 1 of the add flows and
  *   leaves creation to the bottle/wishlist commit (services/wineCommit), and POST
  *   /api/bottles with an API token once the day's allowance of new wines is used up
- *   (services/apiNewWines), where noMatch answers 429.
+ *   (services/apiNewWines), where noMatch answers 429, and services/wineCheck, which
+ *   only asks about a wine.
  *   ⚠️ Combine with confirmCreate only where noMatch means "nothing is created" to the
  *   caller (the demo clone; the token add past its allowance, whose caller confirmed a
- *   create). The soft-zone candidate return sits ABOVE the matchOnly gate, so
- *   confirmCreate collapses every 0.85–0.95 near-match into noMatch — for identify-text
- *   that would hide exactly the existing wines the user should have picked, the
- *   duplication a read-only lookup exists to prevent.
+ *   create; the wine check, whose caller said that no candidate is the wine). The
+ *   soft-zone candidate return sits ABOVE the matchOnly gate, so confirmCreate
+ *   collapses every 0.85–0.95 near-match into noMatch — for identify-text that would
+ *   hide exactly the existing wines the user should have picked, the duplication a
+ *   read-only lookup exists to prevent.
  *   ⚠️ Not throw-free: the .trim() on name/producer runs before any option is consulted, so
  *   callers passing model output must normalize types first (identify-text does).
  * @param {boolean} [opts.allowPending=false] - COMMIT paths only. When the identity is

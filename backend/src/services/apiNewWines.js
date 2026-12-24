@@ -1,10 +1,11 @@
 /**
- * What a program may do through a personal API token when it adds bottles
- * (POST /api/bottles and POST /api/bottles/bulk-add, through
- * services/apiBottleAdd): the fields it may send, the daily
- * allowance of new registry wines per member, and whether those wines wait for
- * a curator. The MCP add_bottle tool never comes here: it has its own budgets
- * (mcp/mutationBudget.js) and stamps its wines 'mcp'.
+ * What a program may do with a wine when it adds one through the API: a bottle
+ * (POST /api/bottles and POST /api/bottles/bulk-add, services/apiBottleAdd) or
+ * a wish (POST /api/wishlist with an add-on's key, services/apiWishlistAdd).
+ * The fields it may send, the daily allowance of new registry wines per member,
+ * whether those wines wait for a curator, and how a wine is told back. The MCP
+ * tools never come here: they have their own budgets (mcp/mutationBudget.js)
+ * and stamp their wines 'mcp'.
  *
  * A wine the API creates is stamped createdVia 'api' and, while the server
  * reviews contributions, born unchecked (models/WineDefinition
@@ -16,6 +17,8 @@ const WineDefinition = require('../models/WineDefinition');
 const rateLimitsConfig = require('../config/rateLimits');
 const contributionReview = require('../config/contributionReview');
 const { SIZE_NAMES, resolveBottleSize } = require('../config/bottleSizes');
+const { secondsToNextUtcDay } = require('../utils/utcDay');
+const { wineUrl } = require('./registryAppView');
 
 // The documented `newWine` fields (openapi/document.js NewWine). The app's own
 // add form sends more (a draft flag, scan photos, the Other category); a token
@@ -34,13 +37,12 @@ const BOTTLE_FIELDS = Object.freeze([
   'onOrder', 'expectedArrival',
 ]);
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 // The most bottles one POST /api/bottles/bulk-add takes (openapi/bulkAdd.js
 // documents it). A call counts once against the per-address write limiter,
 // so this is what lets an import move faster than one bottle per write.
 const BULK_ADD_MAX = 50;
 
+/** The named keys of an object that it has, and nothing else. */
 function pick(source, keys) {
   const out = {};
   for (const key of keys) {
@@ -88,8 +90,8 @@ function registryWineIds(wines) {
 
 /**
  * Today's (UTC) allowance of new registry wines through the API for one
- * member. REST callers: POST /api/bottles and POST /api/bottles/bulk-add with
- * a token (services/apiBottleAdd); no MCP twin. Counted from the wines
+ * member. REST callers: POST /api/bottles, POST /api/bottles/bulk-add and
+ * POST /api/wishlist with a token; no MCP twin. Counted from the wines
  * themselves (a partial index on createdVia 'api'), so it survives restarts.
  * Count-then-create is not atomic: requests in flight together can pass the
  * limit by a few, which a brake can afford.
@@ -103,8 +105,7 @@ async function newWineAllowance(userId, now = new Date()) {
   const used = limit > 0
     ? await WineDefinition.countDocuments({ createdBy: userId, createdVia: 'api', createdAt: { $gte: dayStart } })
     : 0;
-  const resetsInS = Math.max(1, Math.ceil((dayStart.getTime() + DAY_MS - now.getTime()) / 1000));
-  return { limit, used, left: Math.max(0, limit - used), resetsInS };
+  return { limit, used, left: Math.max(0, limit - used), resetsInS: secondsToNextUtcDay(now) };
 }
 
 /**
@@ -119,28 +120,35 @@ function apiWinesWaitForCheck() {
 
 const namedRef = (value) => (value && value.name ? { _id: value._id, name: value.name } : null);
 
-/**
- * The "did you mean?" candidates as a program is told them
- * (openapi/document.js WineCandidates): the identity of each wine and its
- * score, never the whole record.
- */
-function apiCandidates(candidates) {
-  return candidates.map(({ wine, score }) => ({
-    wine: {
-      _id: wine._id,
-      name: wine.name,
-      producer: wine.producer || null,
-      appellation: wine.appellation || null,
-      type: wine.type || null,
-      country: namedRef(wine.country),
-      region: namedRef(wine.region),
-    },
-    score,
-  }));
+/** What a wine is, as a program is told it: never the whole record. `country` and `region` must be populated. */
+function apiWineIdentity(wine) {
+  return {
+    _id: wine._id,
+    name: wine.name,
+    producer: wine.producer || null,
+    appellation: wine.appellation || null,
+    type: wine.type || null,
+    country: namedRef(wine.country),
+    region: namedRef(wine.region),
+  };
 }
 
 /**
- * The wine of an added bottle as a program is told it (openapi/document.js
+ * The "did you mean?" candidates as a program is told them
+ * (openapi/document.js WineCandidates): the identity of each wine and its
+ * score.
+ */
+function apiCandidates(candidates) {
+  return candidates.map(({ wine, score }) => ({ wine: apiWineIdentity(wine), score }));
+}
+
+/** The address of a wine's public page, or null when it has none: it waits for a check, is a private draft, or is no wine. */
+function publicWineUrl(wine) {
+  return wine.pendingIdentity === true || wine.draft === true || wine.nonWine === true ? null : wineUrl(wine);
+}
+
+/**
+ * The wine of an added bottle or wish as a program is told it (openapi/document.js
  * AddedWine). `waitsForCheck`: only its creator sees it until a curator has
  * checked or completed it. A private draft is pending too, but it waits for
  * its creator to publish it, not for a curator, so it is not counted here.
@@ -152,6 +160,7 @@ function apiAddedWine(wine, created) {
     producer: wine.producer || null,
     created: !!created,
     waitsForCheck: wine.pendingIdentity === true && wine.draft !== true,
+    url: publicWineUrl(wine),
   };
 }
 
@@ -159,8 +168,8 @@ function apiAddedWine(wine, created) {
 function newWineLimitBody(limit) {
   return {
     error: limit > 0
-      ? `Today's allowance of ${limit} new wines through the API is used up. Bottles of wines the registry already has can still be added.`
-      : 'This server does not create wines through the API. Bottles of wines the registry already has can still be added.',
+      ? `Today's allowance of ${limit} new wines through the API is used up. Wines the registry already has can still be added.`
+      : 'This server does not create wines through the API. Wines the registry already has can still be added.',
     code: 'new_wine_limit',
     limit,
   };
@@ -168,6 +177,6 @@ function newWineLimitBody(limit) {
 
 module.exports = {
   apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
-  NEW_WINE_FIELDS, BOTTLE_FIELDS, BULK_ADD_MAX,
+  apiWineIdentity, apiCandidates, publicWineUrl, apiAddedWine, newWineLimitBody, registryWineIds,
+  NEW_WINE_FIELDS, BOTTLE_FIELDS, BULK_ADD_MAX, pick,
 };

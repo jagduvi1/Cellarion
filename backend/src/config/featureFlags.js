@@ -83,9 +83,13 @@ const FEATURES = Object.freeze([
   // removing it, no add-on gets or refreshes a key (routes/mcpOAuth), and a key
   // that exists can only end itself (middleware/apiTokenAuth). From beta on the
   // server answers every caller alike and the flag only decides who sees the
-  // screens. So it stays off, also for early access, until the Privacy Policy
-  // describes connected add-ons: whoever runs one is a new recipient of a
-  // member's data.
+  // screens. So it stays off, also for early access, until all three are there:
+  //  - the Privacy Policy describes connected add-ons: whoever runs one is a new
+  //    recipient of a member's data;
+  //  - the MCP tools mark what an add-on wrote (`addOn` on a bottle and on a
+  //    wish) as text of somebody else, in written_by_others and in the rule in
+  //    mcp/instructions, or an assistant takes it for the member's own words;
+  //  - an admin can stop one add-on, and not only all of them with this flag.
   Object.freeze({
     key: 'addOns',
     title: 'Add-ons',

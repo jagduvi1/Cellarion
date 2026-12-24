@@ -24,10 +24,26 @@ test('a stored client without the mark never gets it', () => {
 });
 
 test.each([[undefined], [null], ['mcp']])('a stored add-on keeps the mark when it is set to %p', (other) => {
-  const addOn = load({ audience: 'api', scopes: ['identity', 'wishlist_add'] });
+  const addOn = load({ audience: 'api', scopes: ['identity', 'wishlist_add'], memberIdSalt: 'a1' });
   addOn.audience = other;
   expect(addOn.audience).toBe('api');
   expect(addOn.validateSync()).toBeUndefined();
+});
+
+// Without it GET /api/add-ons/me could not say who the member is, and with
+// another one every member would be a stranger to the add-on.
+test('an add-on has a salt for its members\' ids, which is random and never changes; an assistant has none', () => {
+  expect(load({ audience: 'api' }).validateSync().errors).toHaveProperty('memberIdSalt');
+  expect(load({}).validateSync()).toBeUndefined();
+
+  const addOn = load({ audience: 'api', memberIdSalt: 'a1' });
+  addOn.memberIdSalt = 'b2';
+  expect(addOn.memberIdSalt).toBe('a1');
+
+  const salts = [OAuthClient.generateMemberIdSalt(), OAuthClient.generateMemberIdSalt()];
+  for (const salt of salts) expect(salt).toMatch(/^[a-f0-9]{64}$/);
+  expect(salts[0]).not.toBe(salts[1]);
+  expect(OAuthClient.schema.path('memberIdSalt').options.select).toBe(false);
 });
 
 test('the id of an add-on can be told from the id of an assistant', () => {

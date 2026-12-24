@@ -624,6 +624,7 @@ async function addBottle(cellarDoc, wineDoc, fields = {}, req, { via = null } = 
   if (to.value !== undefined) doc.drinkTo = to.value;
   if (pw.peakFrom !== undefined) doc.peakFrom = pw.peakFrom;
   if (pw.peakUntil !== undefined) doc.peakUntil = pw.peakUntil;
+  if (req?.apiToken?.addOn) doc.addOn = req.apiToken.addOn.clientId;
 
   const bottle = new Bottle(doc);
   // Backdate BEFORE seeding the journey, which anchors on the added date.
@@ -1113,6 +1114,10 @@ async function snapshotBottleForDelete(bottle) {
   const raw = typeof bottle.toObject === 'function'
     ? bottle.toObject({ depopulate: true, virtuals: false })
     : { ...bottle };
+  // No ordinary read loads it (models/Bottle), and a bottle that comes back
+  // must still say which add-on added it.
+  const stored = await Bottle.findById(bottle._id).select('addOn').lean();
+  if (stored?.addOn) raw.addOn = stored.addOn;
   const rack = await Rack.findOne({ 'slots.bottle': bottle._id }).select('_id slots').lean();
   const slot = rack ? (rack.slots || []).find((s) => String(s.bottle) === String(bottle._id)) : null;
   const registryPhotos = await BottleImage.find({ bottle: bottle._id, ...REGISTRY_PHOTO }).select('_id').lean();

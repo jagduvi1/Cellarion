@@ -1,0 +1,176 @@
+/**
+ * One wine asked about by one member: do they have it, how is it rated, and
+ * how well does it fit them. The body behind POST /api/wines/check, which an
+ * add-on with the right wine_match calls, and behind the MCP tool wine_fit, so
+ * that an add-on and an assistant are told the same facts.
+ *
+ * It only reads: a description is matched against the registry and never
+ * creates a wine, and nothing about the member is stored or audited. What a
+ * program was shown counts as registry reads, as on every other surface.
+ *
+ * The cellars that count are those the member owns or may edit
+ * (utils/cellarAccess editableCellars): a couple often keeps one cellar under
+ * one account, and "you have none" would be wrong for the other of the two. A
+ * cellar the member may only view does not count. A bottle does not say who
+ * rated it, so in a shared cellar the rating may be the other person's.
+ *
+ * Vintages are never merged, neither the bottles nor the ratings
+ * (services/drunkRatings has the rule): the rating of a 2015 says nothing about
+ * the 2020. A rating in a review is not counted, as the statistics and the
+ * rating filters do not count it either.
+ */
+const { NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../config/constants');
+const { errorBody } = require('../config/errorCodes');
+const Bottle = require('../models/Bottle');
+const Cellar = require('../models/Cellar');
+const Country = require('../models/Country');
+const User = require('../models/User');
+const { editableCellars } = require('../utils/cellarAccess');
+const {
+  normalizeString, resolveCountryName, resolveGrapeName, isRecognizedCountry, isUnknownName,
+} = require('../utils/normalize');
+const { bottleRating, fromNormalized } = require('../utils/ratingUtils');
+const { isValidId } = require('../utils/validation');
+const {
+  apiNewWine, apiWineIdentity, apiCandidates, publicWineUrl, apiWinesWaitForCheck, registryWineIds,
+} = require('./apiNewWines');
+const { recordRead, readerFor } = require('./registryReadTracker');
+const { resolveOrMintWine } = require('./wineCommit');
+const { fitFor } = require('./wineFit');
+const { WINE_TYPES } = require('./wineProfileOps');
+const { findVisibleWine } = require('./wineVisibility');
+
+const POPULATE = [
+  { path: 'country', select: 'name' },
+  { path: 'region', select: 'name' },
+  { path: 'grapes', select: 'name regionalNames' },
+];
+
+const refuse = (status, body) => ({ refusal: { status, body } });
+
+/**
+ * Why a wine the registry does not know cannot be described like this, or
+ * null: a country nobody recognises, refused in the words that adding the wine
+ * would meet (services/findOrCreateWine findOrCreateCountry). Without it the
+ * check would say "not known" and the add after it 400.
+ */
+async function countryRefusal(country) {
+  if (isUnknownName(country)) return 'country is required';
+  const name = resolveCountryName(country);
+  if (isRecognizedCountry(name) || await Country.exists({ normalizedName: normalizeString(name) })) return null;
+  return `Unrecognized country "${country.trim().slice(0, 80)}" — use the country's English name (e.g. "Spain")`;
+}
+
+/** The facts of a described wine in the shape of a registry row, in the registry's words where it has them. */
+function wineFromLabel(newWine) {
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const named = (value) => (text(value) ? { name: text(value) } : null);
+  return {
+    name: text(newWine.name),
+    producer: text(newWine.producer),
+    type: WINE_TYPES.includes(newWine.type) ? newWine.type : null,
+    country: named(resolveCountryName(newWine.country)),
+    region: named(newWine.region),
+    appellation: text(newWine.appellation),
+    classification: text(newWine.classification),
+    grapes: (newWine.grapes || []).map((grape) => ({ name: resolveGrapeName(grape) })),
+  };
+}
+
+/**
+ * The wine that was asked about: { wine } the registry's row, { candidates }
+ * when several come close, { label } when the registry does not know it, or
+ * { refusal: { status, body } }.
+ */
+async function findWine({ wineDefinition, newWine }, req, userId) {
+  if (!wineDefinition && !newWine) return refuse(400, { error: 'A wine (wineDefinition or newWine) is required' });
+  if (wineDefinition && newWine) return refuse(400, { error: 'Provide wineDefinition or newWine, not both' });
+  if (wineDefinition) {
+    if (!isValidId(wineDefinition)) return refuse(400, { error: 'Invalid wine definition ID' });
+    // The member's eyes, never a curator's: a wine another member waits with does not exist here.
+    const wine = await findVisibleWine(wineDefinition, { userId, populate: POPULATE, lean: true });
+    return wine ? { wine } : refuse(404, errorBody('wine_not_found'));
+  }
+  // Only the documented fields: a scan photo sent along would be stored on the wine it matches.
+  const described = apiNewWine(newWine);
+  // As an add through the API resolves it, so that the check and the add that
+  // follows it land on the same wine. matchOnly: nothing is ever created, and
+  // confirmCreate then means "none of the candidates is this wine".
+  const found = await resolveOrMintWine(described, req, { via: 'api', unchecked: apiWinesWaitForCheck(), matchOnly: true });
+  if (found.error) return refuse(found.error.status, { error: found.error.message });
+  if (!found.noMatch) return found;
+  const problem = await countryRefusal(described.country);
+  return problem ? refuse(400, { error: problem }) : { label: wineFromLabel(described) };
+}
+
+/** `bottles` by vintage, as [[vintage, bottles]] in order: the years, then NV, then Unknown. */
+function byVintage(bottles) {
+  const lots = new Map();
+  for (const bottle of bottles) {
+    const vintage = bottle.vintage || 'NV';
+    if (!lots.has(vintage)) lots.set(vintage, []);
+    lots.get(vintage).push(bottle);
+  }
+  return [...lots].sort(([a], [b]) => (a < b ? -1 : 1));
+}
+
+function ownedOf(bottles) {
+  const count = (list) => {
+    const onOrder = list.filter((b) => b.status === ORDERED_STATUS).length;
+    return { bottles: list.length - onOrder, onOrder };
+  };
+  const here = bottles.filter((b) => b.status === ORDERED_STATUS || !NOT_IN_CELLAR_STATUSES.includes(b.status));
+  return { ...count(here), vintages: byVintage(here).map(([vintage, list]) => ({ vintage, ...count(list) })) };
+}
+
+function ratedOf(bottles, ratingScale) {
+  const rated = bottles.filter((b) => bottleRating(b) !== null);
+  const average = (list) => list.reduce((sum, b) => sum + bottleRating(b), 0) / list.length;
+  return {
+    ratingScale,
+    vintages: byVintage(rated).map(([vintage, list]) => (
+      { vintage, average: fromNormalized(average(list), ratingScale), count: list.length })),
+  };
+}
+
+/** What the member has of the wine and how it is rated: { owned, rated }. Read anew for every question. */
+async function bottleFacts(userId, wineId) {
+  const cellars = await Cellar.find(editableCellars(userId)).distinct('_id');
+  const [bottles, user] = await Promise.all([
+    Bottle.find({ cellar: { $in: cellars }, wineDefinition: wineId })
+      .select('vintage status rating ratingScale consumedRating consumedRatingScale').lean(),
+    User.findById(userId).select('preferences.ratingScale').lean(),
+  ]);
+  return { owned: ownedOf(bottles), rated: ratedOf(bottles, user?.preferences?.ratingScale || '5') };
+}
+
+// A drink that is not wine is kept out of every comparison.
+const fitOf = (userId, wine) => (wine.nonWine === true ? { percentile: null, missing: 'not_available' } : fitFor(userId, wine));
+
+/**
+ * Check one wine for one member. REST: POST /api/wines/check; MCP: wine_fit.
+ *
+ * @param {{ req: object, userId: string }} caller – `req` says who reads the
+ *   registry. The callers also pass `via`; the answer is the same for both
+ * @param {{ wineDefinition?: string, newWine?: object }} asked – exactly one: an
+ *   id, or the documented NewWine
+ * @returns {Promise<{ ok: true, data: object } | { ok: false, status: number, body: object }>}
+ *   `data` always has the same five keys: wine and candidates (one of them says
+ *   which wine it is, or neither when the registry does not know it), owned and
+ *   rated (null without a wine: the bottle may lie under another spelling), and
+ *   fit (null only beside candidates).
+ */
+async function checkWine({ req, userId }, { wineDefinition, newWine } = {}) {
+  const { refusal, wine, candidates, label } = await findWine({ wineDefinition, newWine }, req, userId);
+  if (refusal) return { ok: false, ...refusal };
+
+  const nothing = { wine: null, candidates: [], owned: null, rated: null, fit: null };
+  if (label) return { ok: true, data: { ...nothing, fit: await fitFor(userId, label) } };
+
+  await recordRead(readerFor(req), registryWineIds(wine ? [wine] : candidates.map((c) => c.wine)));
+  if (!wine) return { ok: true, data: { ...nothing, candidates: apiCandidates(candidates) } };
+  const [facts, fit] = await Promise.all([bottleFacts(userId, wine._id), fitOf(userId, wine)]);
+  return { ok: true, data: { ...nothing, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, fit } };
+}
+
+module.exports = { checkWine };

@@ -385,6 +385,7 @@ describe('registering', () => {
     expect(db.OAuthClient).toEqual([{
       _id: expect.anything(), clientId: row.clientId, audience: 'api', scopes: ['wishlist_add', 'wine_match'], clientName: 'Cellar Planner',
       redirectUris: FORM.redirectUris, tokenEndpointAuthMethod: 'client_secret_basic', clientSecretHash: sha256(result.clientSecret),
+      memberIdSalt: expect.stringMatching(/^[a-f0-9]{64}$/),
     }]);
     expect(result).toEqual({
       addOn: {
@@ -412,12 +413,13 @@ describe('registering', () => {
   test('what only the server decides is not read from the body', async () => {
     const { addOn } = await register({
       owner: OTHER, nameKey: 'mine', clientId: 'addon_mine', rulesVersion: '1999', rulesAcceptedAt: 0, _id: 'x',
-      audience: 'mcp', clientSecretHash: 'known', tokenEndpointAuthMethod: 'none', expiresAt: 1,
+      audience: 'mcp', clientSecretHash: 'known', memberIdSalt: 'known', tokenEndpointAuthMethod: 'none', expiresAt: 1,
     });
     expect(rowOf(addOn)).toMatchObject({ owner: OWNER, nameKey: nameKey('Cellar Planner'), rulesVersion: CURRENT_ADDON_RULES_VERSION });
     expect(addOn.clientId).toMatch(/^addon_[a-f0-9]{48}$/);
     expect(clientRowOf(addOn)).toMatchObject({ audience: 'api', tokenEndpointAuthMethod: 'client_secret_basic' });
     expect(clientRowOf(addOn).clientSecretHash).not.toBe('known');
+    expect(clientRowOf(addOn).memberIdSalt).not.toBe('known');
     expect(clientRowOf(addOn)).not.toHaveProperty('expiresAt');
   });
 
@@ -700,10 +702,13 @@ describe('changing', () => {
 describe('a new secret', () => {
   test('replaces the old one and is in this answer only', async () => {
     const { clientSecret: old, ...addOn } = await anAddOn();
+    const { memberIdSalt } = clientRowOf(addOn);
     const result = await secret(addOn.id);
     expect(result).toEqual({ addOn, clientSecret: expect.stringMatching(/^[a-f0-9]{64}$/) });
     expect(result.clientSecret).not.toBe(old);
     expect(clientRowOf(addOn).clientSecretHash).toBe(sha256(result.clientSecret));
+    // The add-on knows its members by ids made with it.
+    expect(clientRowOf(addOn).memberIdSalt).toBe(memberIdSalt);
     expect(logAudit.mock.calls).toEqual([[REQ, 'addon.secret_replaced', { type: 'addOn', id: rowOf(addOn)._id }]]);
   });
 
@@ -809,14 +814,16 @@ test('endAddOn answers how many keys it ended and writes no audit row, also with
 
 // ── The secret ──────────────────────────────────────────────────────────────
 
-test('no answer and no audit row ever holds the hash of a secret, and no audit row the secret', async () => {
+test('no answer and no audit row ever holds the hash of a secret or the salt, and no audit row the secret', async () => {
   const answers = [];
   const secrets = [];
   const hashes = [];
+  const salts = [];
   const run = async (promise) => {
     const answer = await promise;
     if (answer.clientSecret) secrets.push(answer.clientSecret);
     hashes.push(...db.OAuthClient.map((c) => c.clientSecretHash));
+    salts.push(...db.OAuthClient.map((c) => c.memberIdSalt));
     answers.push(answer);
     return answer;
   };
@@ -830,7 +837,7 @@ test('no answer and no audit row ever holds the hash of a secret, and no audit r
   expect(new Set(hashes)).toEqual(new Set(secrets.map(sha256)));
   const told = JSON.stringify(answers);
   const audited = JSON.stringify(logAudit.mock.calls);
-  for (const hash of hashes) expect(told.includes(hash) || audited.includes(hash)).toBe(false);
+  for (const hidden of [...hashes, ...salts]) expect(told.includes(hidden) || audited.includes(hidden)).toBe(false);
   for (const raw of secrets) expect(audited).not.toContain(raw);
   expect(audited).not.toContain(FORM.contactEmail);
   expect(audited).not.toContain(FORM.operator);
@@ -838,10 +845,10 @@ test('no answer and no audit row ever holds the hash of a secret, and no audit r
 
 test('the hash is not even read, and a view is built from named fields, whatever its rows hold', () => {
   expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris']);
-  const view = addOnView({ _id: 'a1', name: 'Cellar Planner', nameKey: 'k', owner: 'u1', clientId: 'addon_1' }, { clientSecretHash: 'the hash', scopes: ['cellar_read'] });
+  const view = addOnView({ _id: 'a1', name: 'Cellar Planner', nameKey: 'k', owner: 'u1', clientId: 'addon_1' }, { clientSecretHash: 'the hash', memberIdSalt: 'the salt', scopes: ['cellar_read'] });
   expect(Object.keys(view)).toEqual(['id', 'clientId', 'name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'runsOn',
     'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete']);
-  expect(JSON.stringify(view)).not.toContain('the hash');
+  expect(JSON.stringify(view)).not.toMatch(/the hash|the salt/);
   // A row can hold the wide right although nobody can ask for it here.
   expect(view.rights).toEqual(['identity', 'cellar_read']);
 });

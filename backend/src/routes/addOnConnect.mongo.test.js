@@ -199,7 +199,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
   const connect = async (member, addOn, fields) => keyIn(await exchange(addOn, await codeFrom(member, addOn, fields)));
   const connectAi = async (member, assistant) => keyIn(await exchange(assistant, codeIn(await approve(member, assistant, { asked: ['read', 'write'], redirectUri: AI_REDIRECT }))));
 
-  /** A request that needs `right`. No right has a route in SCOPE_ALLOWLIST, so GET /api/cellars is lent to it meanwhile. */
+  /** A request that needs `right`: GET /api/cellars is lent to it meanwhile, so one route that changes nothing serves for all of them. */
   const use = async ({ key }, right = 'identity') => {
     const ownRules = SCOPE_ALLOWLIST[right];
     SCOPE_ALLOWLIST[right] = [{ method: 'GET', pattern: /^\/api\/cellars$/ }];
@@ -436,26 +436,61 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     expect(await blocked(last)).toBeNull();
     await connect(last, addOn);
 
+    // Who ends a connection does not matter, the member or the add-on: it frees no place, and the place is still theirs.
+    const [removed, signedOut] = [members[2], members[3]];
+    expect((await remove(removed, addOn)).status).toBe(200);
+    expect((await call('POST', '/api/mcp/oauth/revoke', { basic: `${addOn.clientId}:${addOn.secret}`, form: { token: keys[3].refreshToken } })).status).toBe(200);
+    expect([await connected(removed), await connected(signedOut)]).toEqual([[], []]);
+    expect([await blocked(next), await blocked(removed), await blocked(signedOut)]).toEqual([isFull, null, null]);
+
     // One of them no longer opens the add-on. A refresh is what writes `expiresAt`, so the days are counted from it.
     const [idle, idleKey] = [members[1], keys[1]];
-    const lastRefreshed = (days) => ApiToken.collection.updateMany({ user: idle._id }, { $set: { expiresAt: new Date(Date.now() - days * DAY) } });
-    await lastRefreshed(29);
+    const lastRefreshed = (member, days) => ApiToken.collection.updateMany({ user: member._id }, { $set: { expiresAt: new Date(Date.now() - days * DAY) } });
+    await lastRefreshed(idle, 29);
     expect(await blocked(next)).toEqual(isFull);
-    await lastRefreshed(31);
+    await lastRefreshed(idle, 31);
     expect(await blocked(next)).toBeNull();
     await connect(next, addOn);
 
-    // It was never disconnected, so it can come back: that makes 26, and two have to go before another gets in.
+    // It was never disconnected, so it can come back: that makes 26, and the days of two have to pass before another gets in.
     expect(await blocked(idle)).toBeNull();
     expect((await connected(idle)).map((entry) => entry.name)).toEqual(['Full House']);
     expect((await refresh(addOn, idleKey)).status).toBe(200);
     const places = [await blocked(late)];
-    for (const member of [members[2], members[3]]) {
-      expect((await remove(member, addOn)).status).toBe(200);
+    for (const member of [removed, signedOut]) {
+      await lastRefreshed(member, 31);
       places.push(await blocked(late));
     }
     expect(places).toEqual([isFull, isFull, null]);
     await connect(late, addOn);
+  });
+
+  // ── As a login ────────────────────────────────────────────────────────────
+
+  test('an app without a right can sign a member in: the same id each time, and another one for each add-on and each member', async () => {
+    const [builder, member, neighbour] = [await newMember('app-builder'), await newMember('signs-in'), await newMember('signs-in-too')];
+    const [app, other] = [await registered(builder, 'Tasting Club', { rights: [] }), await registered(builder, 'Wine Quiz', { rights: [] })];
+    expect(app.rights).toEqual(['identity']);
+
+    /** Allow, the exchange, and what the user info address says. A library asks for `openid` too, whatever it is told. */
+    const signIn = async (who, addOn) => {
+      const asked = ['openid', 'email', 'identity'];
+      expect((await authorize(addOn, { scope: asked.join(' ') })).location).toContain('/add-ons/connect?');
+      const keys = await exchange(addOn, await codeFrom(who, addOn, { asked, scopes: ['identity'] }));
+      expect(Object.keys(keys.body).sort()).toEqual(['access_token', 'expires_in', 'refresh_token', 'scope', 'token_type']);
+      expect(keys.body.scope).toBe('identity');
+      const me = await call('GET', '/api/add-ons/me', { key: keys.body.access_token });
+      expect([me.status, me.body.rights, me.text.includes('@')]).toEqual([200, ['identity'], false]);
+      return me.body;
+    };
+
+    const first = await signIn(member, app);
+    expect(first.username).toBe('signs-in');
+    expect(await signIn(member, app)).toEqual(first);
+    // Also after the member removed it, and came back.
+    expect((await remove(member, app)).status).toBe(200);
+    expect(await signIn(member, app)).toEqual(first);
+    expect(new Set([first.id, (await signIn(member, other)).id, (await signIn(neighbour, app)).id]).size).toBe(3);
   });
 
   test('seven connections of one add-on by one member leave the five newest keys, and nobody else notices', async () => {

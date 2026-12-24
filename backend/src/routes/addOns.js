@@ -1,19 +1,24 @@
 const express = require('express');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
+const { addOnCall } = require('../middleware/addOnKey');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const asyncHandler = require('../utils/asyncHandler');
 const { coerceStringQuery } = require('../utils/validation');
 const { listAddOns, registerAddOn, updateAddOn, replaceSecret, removeAddOn } = require('../services/addOnOps');
 const { consentView, listConnected, disconnect } = require('../services/addOnConnections');
+const { describeMember, listEditableCellars } = require('../services/addOnMember');
 
-// Add-ons, from both sides. The add-ons a member builds: registering one and
-// looking after it (services/addOnOps). And the add-ons a member connects to
-// their account: what the approve screen shows, the list in Settings, removing
-// one (services/addOnConnections; allowing one is /api/mcp/oauth/approve). Each
-// route is a thin wrapper over its service, which holds every rule.
+// Add-ons, from three sides. The add-ons a member builds: registering one and
+// looking after it (services/addOnOps). The add-ons a member connects to their
+// account: what the approve screen shows, the list in Settings, removing one
+// (services/addOnConnections; allowing one is /api/mcp/oauth/approve). And what
+// a connected add-on itself asks first: whom it acts for, and which cellars it
+// can add to (services/addOnMember). Each route is a thin wrapper over its
+// service, which holds every rule.
 //
-// Signed-in sessions only. No route here is in the API-token allowlist
+// Those two calls are for an add-on's key alone; all other routes are for
+// signed-in sessions only. None of these is in the API-token allowlist
 // (middleware/apiTokenAuth.js), so no token, an add-on's own key included, can
 // read or change an add-on or a connection. Building and connecting are not for
 // the public demo: its accounts are thrown away, and an add-on outlives the
@@ -41,6 +46,19 @@ router.get('/connected', requireAuth, asyncHandler(async (req, res) => {
 // DELETE /api/add-ons/connected/:clientId → { message }
 router.delete('/connected/:clientId', requireAuth, asyncHandler(async (req, res) => {
   send(res, await disconnect({ req }, req.user.id, req.params.clientId));
+}));
+
+// ── For an add-on's key ─────────────────────────────────────────────────────
+
+// GET /api/add-ons/me → { id, username, language, currency, ratingScale, rights }
+router.get('/me', addOnCall, asyncHandler(async (req, res) => {
+  const { scopes: rights, addOn: { clientId } } = req.apiToken;
+  res.json(await describeMember(req.user.id, { clientId, rights }));
+}));
+
+// GET /api/add-ons/cellars → { cellars: [{ _id, name, userRole }] }
+router.get('/cellars', addOnCall, asyncHandler(async (req, res) => {
+  res.json(await listEditableCellars(req.user.id));
 }));
 
 // ── Closed while the feature is off ─────────────────────────────────────────

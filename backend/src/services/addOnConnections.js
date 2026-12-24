@@ -26,9 +26,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const refusal = (status, { error, ...rest }) => ({ error: { status, message: error, ...rest } });
 
-// Live add-on keys. connectionFilter names the audience, which the partial index
-// on ApiToken needs before it can be used.
-const liveKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE), revokedAt: null });
+// Add-on keys, live and ended. connectionFilter names the audience, which the
+// partial indexes on ApiToken need before they can be used.
+const allKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE) });
+const liveKeys = (filter) => ({ ...allKeys(filter), revokedAt: null });
 const keysOf = (userId, clientId) => liveKeys({ user: userId, oauthClientId: clientId });
 
 // Every right an add-on's client row still has, and those of them that are on
@@ -76,9 +77,13 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
  * refusal (addon_full, addon_connections_full; both with { max }). Whoever is
  * connected already is never blocked.
  *
- * A member takes one of an unchecked add-on's places while a key of theirs was
- * issued or refreshed lately: both write `expiresAt`. So a place frees itself
- * when the app is no longer used, and the key goes on working all the same.
+ * A member takes one of an unchecked add-on's places for memberIdleDays after a
+ * key of theirs was last issued or refreshed: both write `expiresAt`. Whether
+ * the key is still alive does not matter, or an add-on that ends its keys after
+ * each use would never be full. So a place frees itself when the app is no
+ * longer used, and a key that is there goes on working all the same. Until then
+ * the place is that member's own, and they can come back to it. An ended key is
+ * there to be counted: its row goes only with its member's account.
  */
 async function whyBlocked(userId, client) {
   const { membersUnchecked, memberIdleDays, connectionsPerMember } = ADDON_LIMITS;
@@ -86,8 +91,8 @@ async function whyBlocked(userId, client) {
   if (await ApiToken.exists(keysOf(userId, clientId))) return null;
 
   const idleSince = new Date(Date.now() - memberIdleDays * DAY_MS);
-  const members = await ApiToken.distinct('user', liveKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince } }));
-  if (members.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
+  const others = await ApiToken.distinct('user', allKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince }, user: { $ne: userId } }));
+  if (others.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
   // Add-ons and not keys: one that connects again and again must not use up
   // the places of the others.
   const mine = await ApiToken.distinct('oauthClientId', liveKeys({ user: userId }));

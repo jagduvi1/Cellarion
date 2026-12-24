@@ -29,6 +29,11 @@ describe('readerFor', () => {
     expect(anon.kind).toBe('ip');
     expect(anon.key.startsWith('ip:')).toBe(true);
   });
+  test('an add-on reads for its member, and is named beside them', () => {
+    const apiToken = { id: 't1', scopes: [], addOn: { clientId: 'addon_1', name: 'Planner' } };
+    expect(readerFor(req({ user: { id: 'u1' }, apiToken }))).toEqual({ key: 'user:u1', kind: 'user', addOn: { key: 'addon:addon_1', kind: 'addon' } });
+    expect(readerFor(req({ user: { id: 'u1' }, apiToken: { id: 't1', scopes: [] } }))).toStrictEqual({ key: 'user:u1', kind: 'user' });
+  });
   test('an MCP context keys the same way from its request snapshot', () => {
     expect(readerForMcp({ user: { id: 'u1' } })).toEqual({ key: 'user:u1', kind: 'user' });
     expect(readerForMcp({ user: null, req: { ip: '198.51.100.4' } })).toEqual({ key: 'ip:198.51.100.4', kind: 'ip' });
@@ -49,6 +54,14 @@ describe('recordRead', () => {
     expect(update.$setOnInsert.kind).toBe('ip');
     expect(update.$setOnInsert.expiresAt).toBeInstanceOf(Date);
     expect(opts.upsert).toBe(true);
+  });
+  // One that copies the registry through many members is one reader under its own name only.
+  test('a read by an add-on is counted twice: for the member, whose total is returned, and for the add-on', async () => {
+    RegistryReadDay.findOneAndUpdate.mockImplementation(({ readerKey }) => lean({ wines: readerKey === 'user:u1' ? ['a'] : ['a', 'b', 'c'], count: 1 }));
+    const reader = { key: 'user:u1', kind: 'user', addOn: { key: 'addon:addon_1', kind: 'addon' } };
+    expect(await recordRead(reader, 'a')).toMatchObject({ distinct: 1 });
+    const written = RegistryReadDay.findOneAndUpdate.mock.calls.map(([filter, update]) => [filter.readerKey, update.$setOnInsert.kind, update.$addToSet.wines.$each]);
+    expect(written).toEqual([['user:u1', 'user', ['a']], ['addon:addon_1', 'addon', ['a']]]);
   });
   test('a failing counter never throws — the wine page must not break', async () => {
     RegistryReadDay.findOneAndUpdate.mockImplementation(() => { throw new Error('db down'); });

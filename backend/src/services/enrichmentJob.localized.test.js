@@ -16,13 +16,12 @@
  */
 
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn(), updateOne: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ distinct: jest.fn().mockResolvedValue([]) }));
 jest.mock('../models/Grape', () => ({
   find: jest.fn(() => ({ select: () => ({ lean: () => Promise.resolve([{ name: 'Nebbiolo' }, { name: 'Pinot Noir' }]) }) })),
 }));
 jest.mock('./labelScan', () => ({ suggestProfile: jest.fn() }));
 jest.mock('./aiProvider', () => ({ isConfigured: jest.fn(() => true), effectiveModels: jest.fn(() => null) }));
-jest.mock('./embeddingJob', () => ({ embedSinglePair: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('./embeddingJob', () => ({ reembedActiveVintages: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./appellationResolve', () => ({ appellationHasGeography: jest.fn().mockResolvedValue(false) }));
 jest.mock('./aiBudget', () => ({ tryDebitAi: jest.fn(), isRefundableFailure: jest.fn(() => false) }));
 jest.mock('../config/aiConfig', () => ({ get: jest.fn() }));

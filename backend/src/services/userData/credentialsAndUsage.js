@@ -1,12 +1,13 @@
 // User-data registry entries: keys, tokens and what the account used. Bridge
-// keys and their usage, API tokens, the add-ons the member registered, export
-// links, idempotent-write records, OAuth codes, the MCP action ledger, climate
+// keys and their usage, API tokens, the add-ons the member registered and what
+// connected ones did for them each day, export links, idempotent-write records, OAuth codes, the MCP action ledger, climate
 // devices, light controllers and light maps, imports and receipts, AI and chat
 // usage, value snapshots, price tracking and cellar invites.
 // One part of the REGISTRY of services/userDataRegistry.js, which documents the
 // entry shape and runs the entries in order.
 
 const AddOn = require('../../models/AddOn');
+const AddOnUsageDay = require('../../models/AddOnUsageDay');
 const AiBudgetRequest = require('../../models/AiBudgetRequest');
 const ApiToken = require('../../models/ApiToken');
 const BridgeKey = require('../../models/BridgeKey');
@@ -107,6 +108,18 @@ module.exports = [
         .select(CLIENT_FIELDS).limit(EXPORT_MAX).lean());
       return { addOns: addOns.map(a => addOnView(a, clients.find(c => c.clientId === a.clientId))) };
     },
+  },
+
+  // ── What connected add-ons did each day ─────────────────────────────────
+  {
+    // Daily counters of a member and an add-on (90-day TTL). They stay when the
+    // member removes the add-on (models/AddOnUsageDay) and go with the account.
+    model: AddOnUsageDay, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => AddOnUsageDay.deleteMany({ user: ctx.userId }),
+    exportFragment: async (ctx) => ({
+      addOnUsage: markTrunc(ctx, 'addOnUsage', await AddOnUsageDay.find({ user: ctx.userId }).select('day clientId checks adds newWines').limit(EXPORT_MAX).lean())
+        .map(r => ({ day: r.day, clientId: r.clientId, checks: r.checks, adds: r.adds, newWines: r.newWines })),
+    }),
   },
 
   // ── Export download links ──────────────────────────────────────────────

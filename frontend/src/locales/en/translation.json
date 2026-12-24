@@ -683,6 +683,7 @@
     "addOns": {
       "title": "Build an add-on",
       "hint": "Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.",
+      "guideLink": "Read how to build an add-on",
       "empty": "You have no add-ons yet.",
       "registerBtn": "Register add-on",
       "registering": "Registering…",
@@ -7924,12 +7925,12 @@
         "hint": "It cannot see, change or remove what is already on the list."
       },
       "bottles_add": {
-        "label": "See the names of your cellars, and add bottles to the one you choose",
+        "label": "See the names of your cellars, also shared ones you may change, and add bottles to the one you choose",
         "hint": "This does not let it see, move, change or remove the bottles you have."
       },
       "wine_match": {
-        "label": "Ask about one wine at a time: whether you own it or have rated it, and how well it fits your taste",
-        "hint": "This does not give it a list of your wines."
+        "label": "Ask about one wine at a time: how many bottles of it you have, how it is rated, and how well it fits your taste",
+        "hint": "This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s."
       }
     },
     "consent": {

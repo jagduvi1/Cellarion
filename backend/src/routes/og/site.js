@@ -283,11 +283,12 @@ router.get('/help', ogLimiter, (req, res) => {
 router.get('/developers', ogLimiter, (req, res) => {
   try {
     const { developersPageHtml } = require('../../openapi/crawlerPage');
+    const featureFlags = require('../../config/featureFlags');
     const { siteBaseUrl } = require('../../utils/siteUrl');
     const { version } = require('../../../package.json');
     res.set('Content-Type', 'text/html; charset=utf-8');
     res.set('Cache-Control', 'public, max-age=3600');
-    res.send(developersPageHtml({ siteUrl: siteBaseUrl(), version }));
+    res.send(developersPageHtml({ siteUrl: siteBaseUrl(), version, addOns: featureFlags.get('addOns').state }));
   } catch (err) {
     console.error('[og] developers page error:', err.message);
     res.status(500).send('Error generating page');

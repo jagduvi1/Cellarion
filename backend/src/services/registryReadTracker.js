@@ -19,14 +19,19 @@ const mongoose = require('mongoose');
 const RegistryReadDay = require('../models/RegistryReadDay');
 const rateLimitsConfig = require('../config/rateLimits');
 const { rateLimitKey } = require('../utils/clientIp');
+const { utcDayKey: dayKey } = require('../utils/utcDay');
 const { logAudit } = require('./audit');
 
-const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
-
-/** Who is reading: a signed-in user, else the /64-masked address. */
+/**
+ * Who is reading: a signed-in user, else the /64-masked address. A read by an
+ * add-on is its member's, and recordRead counts it for the add-on too
+ * (`addOn`): one that copies the registry through many members looks like as
+ * many ordinary members, and like one reader only under its own name.
+ */
 function readerFor(req) {
   const userId = req?.user?.id || req?.user?._id;
-  if (userId) return { key: `user:${userId}`, kind: 'user' };
+  const addOn = req?.apiToken?.addOn;
+  if (userId) return { key: `user:${userId}`, kind: 'user', ...(addOn ? { addOn: { key: `addon:${addOn.clientId}`, kind: 'addon' } } : {}) };
   return { key: `ip:${rateLimitKey(req)}`, kind: 'ip' };
 }
 
@@ -48,7 +53,7 @@ function limits() {
 
 /**
  * @returns {Promise<{distinct:number, count:number, blockedAt:Date|null}|null>}
- *   null when the counter could not be written (fail open).
+ *   the reader's own row, null when it could not be written (fail open).
  */
 async function recordRead(reader, wineId) {
   if (!reader || !wineId) return null;
@@ -59,6 +64,12 @@ async function recordRead(reader, wineId) {
   // No database, no counter (fail open, and fast): a disconnected model would
   // otherwise buffer the write until Mongoose's timeout and stall the read.
   if (mongoose.connection.readyState !== 1) return null;
+  const [counted] = await Promise.all([countFor(reader, ids), reader.addOn && countFor(reader.addOn, ids)]);
+  return counted;
+}
+
+// One reader's row of today. Never throws (see recordRead).
+async function countFor(reader, ids) {
   const day = dayKey();
   const expiresAt = new Date(Date.now() + RegistryReadDay.RETENTION_DAYS * 86400e3);
   try {

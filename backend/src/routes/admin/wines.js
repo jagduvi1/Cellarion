@@ -57,7 +57,7 @@ const { findOrCreateWine } = require('../../services/findOrCreateWine');
 // What follows a wine that is merged away (references, profile, vectors)
 // lives in the service; this file keeps the two merge routes.
 const {
-  performWineMerge, purgeSourceVectors, inheritAiProfile, reembedKeeper, reassignWineRefs,
+  performWineMerge, purgeSourceVectors, inheritAiProfile, reassignWineRefs,
 } = require('../../services/wineMergeOps');
 
 const router = express.Router();
@@ -1133,8 +1133,8 @@ router.post('/merge', async (req, res) => {
     }
     searchService.indexWine(keeper._id.toString());
 
-    // Re-embed the keeper's vintages so semantic search reflects the merged wine.
-    reembedKeeper(keeper._id);
+    // Not waited for: the keeper's vectors follow what it took over.
+    reembedActiveVintages(keeper._id);
 
     res.json({ message: 'Wines merged successfully', sourcesMerged: sources.length, bottlesMoved, imageAction });
   } catch (error) {

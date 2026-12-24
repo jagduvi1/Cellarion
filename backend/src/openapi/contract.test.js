@@ -11,7 +11,14 @@
  * And nothing documented spends AI money: the functions that call an AI
  * provider or pay for an embedding are wrapped to record every call, with
  * the providers reported as configured so a code path that WOULD spend gets
- * as far as the call; the suite fails if any was made.
+ * as far as the call; the suite fails if any was made. One exception has a
+ * name (mockOneEmbedding): a wine check may embed the label of a wine that has
+ * no vector. One case below makes that call, once, and the suite fails when it
+ * is made there twice, or anywhere else.
+ *
+ * What an add-on's key is answered is held to more than the open schemas: every
+ * field has to be documented, since one that slips out tells another program
+ * something its member never allowed.
  *
  * Needs a MongoDB: CONTRACT_MONGO_URI, whose database name must start with
  * "cellarion_contract" (it is dropped before and after). CI provides one; a
@@ -40,8 +47,18 @@ function mockTrap(name, actual, spending, overrides = {}) {
 }
 jest.mock('../services/aiProvider', () => mockTrap('aiProvider', jest.requireActual('../services/aiProvider'),
   ['getChatClient'], { isConfigured: () => true, assertConfigured: () => {} }));
-jest.mock('../services/embedding', () => mockTrap('embedding', jest.requireActual('../services/embedding'),
-  ['embed', 'embedSingle'], { isEmbeddingConfigured: () => true }));
+// What the embedding of a label comes to, while the case that may make it runs; null everywhere else.
+let mockLabelVector = null;
+const mockOneEmbedding = 'embedding.embedSingle, for the fit of a wine known from its label';
+jest.mock('../services/embedding', () => {
+  const trapped = mockTrap('embedding', jest.requireActual('../services/embedding'), ['embed', 'embedSingle'], { isEmbeddingConfigured: () => true });
+  const embedSingle = async (...args) => {
+    if (!mockLabelVector) return trapped.embedSingle(...args);
+    mockAiCalls.push(mockOneEmbedding);
+    return mockLabelVector;
+  };
+  return { ...trapped, embedSingle };
+});
 jest.mock('../services/labelScan', () => mockTrap('labelScan', jest.requireActual('../services/labelScan'),
   ['scanLabelFull', 'scanLabelBack', 'identifyWineFromText', 'identifyWineFromQuery', 'suggestDrinkWindow', 'suggestPrice', 'suggestProfile']));
 jest.mock('../services/receiptScan', () => mockTrap('receiptScan', jest.requireActual('../services/receiptScan'), ['readReceipt']));
@@ -61,11 +78,31 @@ const http = require('http');
 const mongoose = require('mongoose');
 const { buildOpenApiDocument } = require('./document');
 const { createValidator } = require('./validator');
-const { seedContractData, assertContractDb } = require('./contract.fixtures');
+const { seedContractData, seedAddOn, seedWineVectors, seedLabelSample, vectorAt, assertContractDb } = require('./contract.fixtures');
+const featureFlags = require('../config/featureFlags');
+const { ADDON_LIMITS } = require('../config/addOnRights');
 
 const URI = process.env.CONTRACT_MONGO_URI;
-const doc = buildOpenApiDocument({ version: require('../../package.json').version });
+const { version } = require('../../package.json');
+// With add-ons open, so that their operations are called too.
+const doc = buildOpenApiDocument({ version, addOns: 'beta' });
 const v = createValidator(doc);
+
+/** The document with every object closed: a key it does not name is then an error. */
+const closed = (value) => {
+  if (Array.isArray(value)) return value.map(closed);
+  if (!value || typeof value !== 'object') return value;
+  const out = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, closed(inner)]));
+  return out.type === 'object' && out.properties && out.additionalProperties === undefined ? { ...out, additionalProperties: false } : out;
+};
+const strict = createValidator(closed(doc));
+
+/** Every key of an answer, written out as a path: `owned.vintages[].bottles`. */
+const keysIn = (value, path = '') => {
+  if (Array.isArray(value) && value.length) return [...new Set(value.flatMap((item) => keysIn(item, `${path}[]`)))].sort();
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [path];
+  return Object.entries(value).flatMap(([key, inner]) => keysIn(inner, path ? `${path}.${key}` : key)).sort();
+};
 
 // Statuses a documented operation can answer that this suite cannot trigger.
 const NOT_EXERCISED = {
@@ -101,6 +138,8 @@ describeWithMongo('public API contract', () => {
     assertContractDb();
     await mongoose.connection.dropDatabase();
     world = await seedContractData();
+    await seedAddOn(world);
+    featureFlags.set({ addOns: { state: 'beta' } });
     const app = require('../app');
     server = http.createServer(app).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
@@ -108,6 +147,7 @@ describeWithMongo('public API contract', () => {
   }, 180000);
 
   afterAll(async () => {
+    featureFlags.set({});
     if (server) server.close();
     if (mongoose.connection.readyState === 1) {
       assertContractDb();
@@ -146,7 +186,7 @@ describeWithMongo('public API contract', () => {
     if (res.status !== status) {
       throw new Error(`${operationId}: expected ${status}, got ${res.status}: ${String(res.text || res.body).slice(0, 300)}`);
     }
-    const errors = v.validateResponse(operationId, res);
+    const errors = (opts?.token?.startsWith('addOn') ? strict : v).validateResponse(operationId, res);
     if (errors.length) throw new Error(`${operationId} ${status} does not match the document:\n  ${errors.join('\n  ')}`);
     // A documented operation is never on its way out.
     if (res.headers.deprecation) throw new Error(`${operationId} ${status} answered with a Deprecation header`);
@@ -162,6 +202,20 @@ describeWithMongo('public API contract', () => {
     expect(res.body.info.version).toBe(doc.info.version);
     expect(res.body.paths).toEqual(doc.paths);
     expect(res.headers['access-control-allow-origin']).toBe('*');
+  });
+
+  test('the document and its page for crawlers follow the add-ons flag, also from a text that is kept', async () => {
+    try {
+      for (const state of ['off', 'everyone', 'beta', 'off']) {
+        featureFlags.set({ addOns: { state } });
+        const res = await expectContract('getOpenApiDocument', 200);
+        expect([state, res.body]).toEqual([state, JSON.parse(JSON.stringify(buildOpenApiDocument({ version, addOns: state })))]);
+        const page = await (await fetch(`${base}/api/og/developers`)).text();
+        expect([state, page.includes('id="getInventory"'), page.includes('id="checkWine"')]).toEqual([state, true, state !== 'off']);
+      }
+    } finally {
+      featureFlags.set({ addOns: { state: 'beta' } });
+    }
   });
 
   test('inventory: 200, then 304 for its ETag, refusals', async () => {
@@ -460,7 +514,9 @@ describeWithMongo('public API contract', () => {
       token: 'write', headers: key(1), body: { cellar: box, wineDefinition: red, vintage: '2016', price: 395, currency: 'SEK' },
     });
     expect(byId.body.bottle).toMatchObject({ cellar: box, wineDefinition: red, vintage: '2016', status: 'active' });
-    expect(byId.body.wine).toEqual({ _id: red, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false });
+    expect(byId.body.wine).toEqual({
+      _id: red, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false, url: expect.stringMatching(/^https?:\/\/[^/]+\/wines\/.+/),
+    });
 
     // The same key again: the first answer, and still one bottle.
     const replay = await tryAdd({
@@ -504,7 +560,7 @@ describeWithMongo('public API contract', () => {
         newWine: { name: 'Clos Nouveau', producer: 'Domaine Nouveau', country: 'France', type: 'white', draft: true, category: 'other' },
       },
     });
-    expect(fresh.body.wine).toMatchObject({ name: 'Clos Nouveau', producer: 'Domaine Nouveau', created: true, waitsForCheck: true });
+    expect(fresh.body.wine).toMatchObject({ name: 'Clos Nouveau', producer: 'Domaine Nouveau', created: true, waitsForCheck: true, url: null });
     const minted = await WineDefinition.findById(fresh.body.wine._id).lean();
     expect(minted).toMatchObject({ createdVia: 'api', uncheckedIdentity: true, pendingIdentity: true });
     expect(minted.draft).not.toBe(true);
@@ -609,8 +665,9 @@ describeWithMongo('public API contract', () => {
       token: 'write', body: { cellar: String(viewed._id), newWine: { name: 'Never Minted', producer: 'Nobody', country: 'France' } },
     });
     expect(await WineDefinition.countDocuments({ name: 'Never Minted' })).toBe(0);
-    await add(404, { token: 'write', body: { cellar: ID_ZERO, wineDefinition: red } });
-    await add(404, { token: 'write', body: { cellar: box, wineDefinition: ID_ZERO } });
+    const noCellar = await add(404, { token: 'write', body: { cellar: ID_ZERO, wineDefinition: red } });
+    const noWine = await add(404, { token: 'write', body: { cellar: box, wineDefinition: ID_ZERO } });
+    expect([noCellar.body.code, noWine.body.code]).toEqual(['cellar_not_found', 'wine_not_found']);
 
     // Every add above was stamped 'api' in the audit log.
     const AuditLog = require('../models/AuditLog');
@@ -666,7 +723,7 @@ describeWithMongo('public API contract', () => {
     expect(r.map((x) => [x.index, x.status])).toEqual([[0, 201], [1, 201], [2, 429], [3, 201], [4, 200], [5, 400], [6, 404], [7, 400]]);
     // By id, as the single add answers it.
     expect(r[0].bottle).toMatchObject({ cellar: crate, wineDefinition: red, vintage: '2016', status: 'active' });
-    expect(r[0].wine).toEqual({ _id: red, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false });
+    expect(r[0].wine).toEqual({ _id: red, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false, url: expect.any(String) });
     // A wine the registry does not have: created, stamped 'api', waiting for a check.
     expect(r[1].wine).toMatchObject({ name: 'Clos du Lot', created: true, waitsForCheck: true });
     expect(await WineDefinition.findById(r[1].wine._id).lean()).toMatchObject({ createdVia: 'api', uncheckedIdentity: true, createdBy: bob });
@@ -679,7 +736,7 @@ describeWithMongo('public API contract', () => {
     // Close to a wine the registry has: offered, nothing added.
     expect(r[4].candidates.map((c) => c.wine._id)).toEqual([white]);
     expect(r[5].error).toMatch(/bottleSize/);
-    expect(r[6].error).toBe('Wine definition not found');
+    expect(r[6]).toEqual({ index: 6, status: 404, error: 'Wine definition not found', code: 'wine_not_found' });
     expect(r[7].error).toBe('Provide wineDefinition or newWine, not both');
     expect(await inCrate()).toBe(3);
 
@@ -724,12 +781,224 @@ describeWithMongo('public API contract', () => {
     const viewed = await Cellar.create({ name: 'Viewed for bulk adds', user: world.users.alice._id, members: [{ user: bob, role: 'viewer' }] });
     await bulk(403, { token: 'bobWrite', body: { cellar: String(viewed._id), bottles: [{ newWine: { name: 'Never Minted Either', producer: 'Nobody', country: 'France' } }] } });
     expect(await WineDefinition.countDocuments({ name: 'Never Minted Either' })).toBe(0);
-    await bulk(404, { token: 'bobWrite', body: { cellar: ID_ZERO, bottles: one } });
+    expect((await bulk(404, { token: 'bobWrite', body: { cellar: ID_ZERO, bottles: one } })).body.code).toBe('cellar_not_found');
     expect(await inCrate()).toBe(5);
 
     // Each bottle added has its own audit row, stamped 'api'.
     const adds = await AuditLog.countDocuments({ action: 'bottle.add', 'resource.cellarId': crate, 'detail.via': 'api' });
     expect(adds).toBe(5);
+  });
+
+  // ── With an add-on's key ──────────────────────────────────────────────────
+
+  describe('an add-on', () => {
+    // Its server is one address for all its members; the write limiter counts it apart from the cases above.
+    const ADDON_SERVER = { 'X-Forwarded-For': '203.0.113.9' };
+    const ask = (operationId, status, { headers = {}, ...opts } = {}) => (
+      expectContract(operationId, status, { token: 'addOn', ...opts, headers: { ...ADDON_SERVER, ...headers } }));
+    const notAllowed = (right) => ({ error: `The member has not allowed this: ${right}`, code: 'addon_right_missing', right });
+    const NEW = (name, over = {}) => ({ name, producer: 'Domaine Nouveau', country: 'France', type: 'red', ...over });
+    // Close to a wine the registry has, and not sure to be it.
+    const UNSURE = { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' };
+    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.name', 'wine.producer', 'wine.region', 'wine.type'];
+    const WINE_KEYS = ['wine._id', 'wine.created', 'wine.name', 'wine.producer', 'wine.url', 'wine.waitsForCheck'];
+    let daves; let bobs; let red; let ardoise;
+
+    beforeAll(async () => {
+      daves = String(world.cellars.daves._id);
+      bobs = String(world.cellars.bobAndDaves._id);
+      red = String(world.wines.red._id);
+      ardoise = String(world.addOn.wines.ardoise._id);
+      await require('../models/IdempotencyRecord').createIndexes();
+      await require('../models/AddOnUsageDay').createIndexes();
+    });
+
+    /** Run with a day's calls used up. */
+    const usedUp = async (counters, run) => {
+      const AddOnUsageDay = require('../models/AddOnUsageDay');
+      const { utcDayKey } = require('../utils/utcDay');
+      const today = { user: world.users.dave._id, clientId: world.addOn.clientId, day: utcDayKey(new Date()) };
+      await AddOnUsageDay.updateOne(today, { $set: { ...counters, expiresAt: new Date(Date.now() + 86400000) } }, { upsert: true });
+      try {
+        await run();
+      } finally {
+        await AddOnUsageDay.deleteMany({});
+      }
+    };
+    const pastLimit = (res, limit) => {
+      expect(res.body).toEqual({ error: expect.any(String), code: 'addon_daily_limit', limit });
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    };
+    /** A request of this add-on that is still being answered. */
+    const inFlight = (key, path) => require('../models/IdempotencyRecord')
+      .create({ user: world.users.dave._id, key: `${world.addOn.clientId}:${key}`, method: 'POST', path, status: null });
+
+    test('who the member is, and what they allowed', async () => {
+      const me = await ask('whoAmIAddOn', 200);
+      expect(me.body).toStrictEqual({
+        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', 'wishlist_add', 'bottles_add', 'wine_match'],
+      });
+      expect(me.body.id).not.toBe(String(world.users.dave._id));
+      expect(me.headers['cache-control']).toBe('no-store');
+      expect((await ask('whoAmIAddOn', 200, { token: 'addOnIdentityOnly' })).body.rights).toEqual(['identity']);
+      await ask('whoAmIAddOn', 401, { token: 'addOnExpired' });
+      // A member's own token has whoAmI.
+      await ask('whoAmIAddOn', 403, { token: 'read' });
+    });
+
+    test('the cellars the member owns or may edit, by name and role', async () => {
+      const cellars = await ask('listAddOnCellars', 200);
+      expect(cellars.body).toStrictEqual({ cellars: [{ _id: bobs, name: 'Bob and Dave', userRole: 'editor' }, { _id: daves, name: 'Dave\'s', userRole: 'owner' }] });
+      expect(cellars.headers['cache-control']).toBe('no-store');
+      expect((await ask('listAddOnCellars', 200, { token: 'addOnNewcomer' })).body).toStrictEqual({ cellars: [] });
+      await ask('listAddOnCellars', 401, { token: 'addOnExpired' });
+      expect((await ask('listAddOnCellars', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('bottles_add'));
+    });
+
+    test('add a bottle: only to a cellar the member owns or may edit, without what is theirs to decide, and told what the document lists', async () => {
+      const key = { 'Idempotency-Key': 'contract-addon-000001' };
+      const added = await ask('addBottle', 201, { headers: key, body: { cellar: daves, wineDefinition: red, vintage: '2016', price: 395, currency: 'SEK', notes: 'A gift' } });
+      expect(keysIn(added.body)).toEqual([
+        'bottle._id', 'bottle.bottleSize', 'bottle.cellar', 'bottle.createdAt', 'bottle.status', 'bottle.vintage', 'bottle.wineDefinition', ...WINE_KEYS,
+      ]);
+      const { description } = v.operations().find((o) => o.operationId === 'addBottle').op;
+      for (const name of Object.keys(added.body.bottle)) expect(description.split('With an add-on\'s key')[1]).toContain(`\`${name}\``);
+      // One he edits for bob is answered with the same fields: whose it is, is not among them.
+      const shared = await ask('addBottle', 201, { body: { cellar: bobs, wineDefinition: red } });
+      expect([keysIn(shared.body), shared.body.bottle.cellar]).toEqual([keysIn(added.body), bobs]);
+      const again = await ask('addBottle', 422, { headers: key, body: { cellar: daves, wineDefinition: red } });
+      expect(keysIn(again.body)).toEqual(['error']);
+      await inFlight('contract-addon-000002', '/api/bottles');
+      await ask('addBottle', 409, { headers: { 'Idempotency-Key': 'contract-addon-000002' }, body: { cellar: daves, wineDefinition: red } });
+
+      const fresh = await ask('addBottle', 201, { body: { cellar: daves, newWine: NEW('Clos du Greffon') } });
+      expect(fresh.body.wine).toMatchObject({ created: true, waitsForCheck: true, url: null });
+      const offered = await ask('addBottle', 200, { body: { cellar: daves, newWine: UNSURE } });
+      expect(keysIn(offered.body)).toEqual(CANDIDATE_KEYS.map((k) => `candidates[].${k}`));
+
+      const refused = await ask('addBottle', 400, { body: { cellar: daves, wineDefinition: red, rating: 5 } });
+      expect(refused.body).toEqual({ error: 'An add-on cannot send this field: rating', code: 'addon_field_refused', field: 'rating' });
+      await ask('addBottle', 401, { token: 'addOnExpired', body: { cellar: daves, wineDefinition: red } });
+      expect((await ask('addBottle', 403, { token: 'addOnIdentityOnly', body: { cellar: daves, wineDefinition: red } })).body).toEqual(notAllowed('bottles_add'));
+      // A stranger's, and one that does not exist.
+      for (const cellar of [String(world.cellars.home._id), ID_ZERO]) {
+        expect((await ask('addBottle', 404, { body: { cellar, wineDefinition: red } })).body).toEqual({ error: 'Cellar not found', code: 'cellar_not_found' });
+      }
+      expect((await ask('addBottle', 404, { body: { cellar: daves, wineDefinition: ID_ZERO } })).body.code).toBe('wine_not_found');
+      await usedUp({ adds: ADDON_LIMITS.addsPerDay }, async () => {
+        pastLimit(await ask('addBottle', 429, { body: { cellar: daves, wineDefinition: red } }), ADDON_LIMITS.addsPerDay);
+      });
+      await usedUp({ newWines: ADDON_LIMITS.newWinesPerDay }, async () => {
+        const none = await ask('addBottle', 429, { body: { cellar: daves, newWine: NEW('Clos de Trop') } });
+        expect(none.body).toMatchObject({ code: 'new_wine_limit', limit: ADDON_LIMITS.newWinesPerDay });
+      });
+      // Adding many at once is for a personal token.
+      expect((await call('addBottles', { token: 'addOn', headers: ADDON_SERVER, body: { cellar: daves, bottles: [{ wineDefinition: red }] } })).status).toBe(403);
+    });
+
+    test('add a wish: by id or by description, the same answer when it is there already; refusals', async () => {
+      const key = { 'Idempotency-Key': 'contract-wish-0000001' };
+      const wish = { wineDefinition: red, vintage: '2016', notes: 'Tasted in the shop', priority: 'high', shopUrl: 'https://shop.example/red' };
+      const added = await ask('addToWishlist', 201, { headers: key, body: wish });
+      expect(keysIn(added.body)).toEqual(['onWishlist', 'vintage', ...WINE_KEYS]);
+      expect([added.body.vintage, added.body.wine._id]).toEqual(['2016', red]);
+      expect((await ask('addToWishlist', 201, { body: { ...wish, priority: 'low' } })).body).toEqual(added.body);
+      expect((await ask('addToWishlist', 201, { body: { wineDefinition: red } })).body.vintage).toBeNull();
+      expect((await ask('addToWishlist', 201, { body: { newWine: NEW('Cuvée du Désir') } })).body.wine).toMatchObject({ created: true, waitsForCheck: true, url: null });
+      // Every documented field is kept.
+      const row = await require('../models/WishlistItem').findOne({ user: world.users.dave._id, vintage: '2016' }).lean();
+      expect(row).toMatchObject({ notes: wish.notes, priority: 'high', shopUrl: wish.shopUrl });
+      expect(Object.keys(doc.components.schemas.AddWishRequest.properties).sort()).toEqual([...Object.keys(wish), 'newWine'].sort());
+
+      const offered = await ask('addToWishlist', 200, { body: { newWine: UNSURE } });
+      expect(keysIn(offered.body)).toEqual(CANDIDATE_KEYS.map((k) => `candidates[].${k}`));
+
+      await ask('addToWishlist', 400, { body: {} });
+      await ask('addToWishlist', 400, { body: { wineDefinition: red, vintage: 'soon' } });
+      expect((await ask('addToWishlist', 400, { body: { wineDefinition: red, shopUrl: 'javascript:alert(1)' } })).body.code).toBe('wishlist_shop_url_invalid');
+      await ask('addToWishlist', 401, { token: 'addOnExpired', body: wish });
+      expect((await ask('addToWishlist', 403, { token: 'addOnIdentityOnly', body: wish })).body).toEqual(notAllowed('wishlist_add'));
+      // Not even the widest token of the member's own.
+      await ask('addToWishlist', 403, { token: 'write', body: wish });
+      expect((await ask('addToWishlist', 404, { body: { wineDefinition: ID_ZERO } })).body).toEqual({ error: 'Wine not found', code: 'wine_not_found' });
+      await inFlight('contract-wish-0000002', '/api/wishlist');
+      const wait = await ask('addToWishlist', 409, { headers: { 'Idempotency-Key': 'contract-wish-0000002' }, body: wish });
+      expect(Number(wait.headers['retry-after'])).toBeGreaterThan(0);
+      await ask('addToWishlist', 422, { headers: key, body: { wineDefinition: red, vintage: '2017' } });
+      await usedUp({ adds: ADDON_LIMITS.addsPerDay }, async () => {
+        pastLimit(await ask('addToWishlist', 429, { body: wish }), ADDON_LIMITS.addsPerDay);
+      });
+    });
+
+    test('check a wine: known, not sure and not known have the same five keys; refusals', async () => {
+      const KNOWN = [
+        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
+        'owned.bottles', 'owned.onOrder', 'owned.vintages[].bottles', 'owned.vintages[].onOrder', 'owned.vintages[].vintage',
+        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'fit.missing', 'fit.percentile',
+      ];
+      const known = await ask('checkWine', 200, { body: { wineDefinition: ardoise } });
+      expect(keysIn(known.body)).toEqual([...KNOWN].sort());
+      expect(known.headers['cache-control']).toBe('no-store');
+      expect(known.body).toMatchObject({
+        wine: { _id: ardoise, name: 'Ardoise', url: expect.any(String) },
+        owned: { bottles: 3, onOrder: 1, vintages: [{ vintage: '2015', bottles: 2, onOrder: 0 }, { vintage: '2018', bottles: 0, onOrder: 1 }, { vintage: 'NV', bottles: 1, onOrder: 0 }] },
+        rated: { ratingScale: '5', vintages: [{ vintage: '2012', average: 3, count: 1 }, { vintage: '2015', average: 4.5, count: 2 }] },
+      });
+      // A wine he has nothing of: numbers, not nulls.
+      expect((await ask('checkWine', 200, { body: { wineDefinition: String(world.wines.white._id) } })).body)
+        .toMatchObject({ owned: { bottles: 0, onOrder: 0, vintages: [] }, rated: { ratingScale: '5', vintages: [] } });
+
+      const unsure = await ask('checkWine', 200, { body: { newWine: UNSURE } });
+      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'wine']);
+      const notKnown = await ask('checkWine', 200, { body: { newWine: { ...UNSURE, confirmCreate: true } } });
+      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: { percentile: null, missing: expect.any(String) } });
+      expect(await require('../models/WineDefinition').countDocuments({ name: UNSURE.name, createdBy: world.users.dave._id })).toBe(0);
+
+      await ask('checkWine', 400, { body: {} });
+      await ask('checkWine', 400, { body: { wineDefinition: red, newWine: NEW('Both') } });
+      await ask('checkWine', 400, { body: { newWine: NEW('Clos Perdu', { country: 'Atlantis' }) } });
+      await ask('checkWine', 401, { token: 'addOnExpired', body: { wineDefinition: red } });
+      expect((await ask('checkWine', 403, { token: 'addOnIdentityOnly', body: { wineDefinition: red } })).body).toEqual(notAllowed('wine_match'));
+      await ask('checkWine', 403, { token: 'read', body: { wineDefinition: red } });
+      expect((await ask('checkWine', 404, { body: { wineDefinition: ID_ZERO } })).body).toEqual({ error: 'Wine not found', code: 'wine_not_found' });
+      await usedUp({ checks: ADDON_LIMITS.checksPerDay }, async () => {
+        pastLimit(await ask('checkWine', 429, { body: { wineDefinition: red } }), ADDON_LIMITS.checksPerDay);
+      });
+    });
+
+    test('the fit: why it is missing, and its number, for which the label of a wine without a vector is embedded once', async () => {
+      const fitOf = async (body, token = 'addOn') => (await ask('checkWine', 200, { token, body })).body.fit;
+      /** As after a restart: what is stored counts at once. */
+      const afresh = async (seed) => {
+        await seed(world);
+        require('../services/vectorStore').forget();
+        require('../services/wineFit').forget();
+      };
+      const none = (missing) => ({ percentile: null, missing });
+      const label = { newWine: NEW('Clos Lointain') };
+
+      expect(await fitOf(label, 'addOnNewcomer')).toEqual(none('too_few_wines'));
+      // Nothing to compare with yet: first his wines have no vectors, then there is no sample.
+      expect(await fitOf(label)).toEqual(none('not_available'));
+      await afresh(seedWineVectors);
+      expect([await fitOf(label), await fitOf({ wineDefinition: ardoise })]).toEqual([none('not_available'), none('not_available')]);
+
+      await afresh(seedLabelSample);
+      // A wine with a vector of its own, and one whose type nobody said, need no embedding.
+      expect(await fitOf({ wineDefinition: ardoise })).toEqual({ percentile: 100, missing: null });
+      expect(await fitOf({ newWine: NEW('Clos Lointain', { type: undefined }) })).toEqual(none('type_needed'));
+      expect(mockAiCalls).toEqual([]);
+
+      mockLabelVector = vectorAt(14);
+      try {
+        expect(await fitOf(label)).toEqual({ percentile: 85, missing: null });
+        // Asked again, the vector is remembered.
+        expect(await fitOf(label)).toEqual({ percentile: 85, missing: null });
+        expect(mockAiCalls).toEqual([mockOneEmbedding]);
+      } finally {
+        mockLabelVector = null;
+      }
+    });
   });
 
   test('climate ingest', async () => {
@@ -794,6 +1063,9 @@ describeWithMongo('public API contract', () => {
     const res = await expectContract('revokeOwnToken', 200, { token: 'selfRevoke' });
     expect(res.body.id).toBe(String(world.tokens.selfRevoke.doc._id));
     await expectContract('revokeOwnToken', 401, { token: 'selfRevoke' });
+    // An add-on's key ends the same way.
+    await expectContract('revokeOwnToken', 200, { token: 'addOnSelfRevoke' });
+    await expectContract('revokeOwnToken', 401, { token: 'addOnSelfRevoke' });
     await expectContract('revokeOwnToken', 403, { token: 'climate' });
     await expectContract('revokeOwnToken', 403, { token: 'lights' });
   });
@@ -871,9 +1143,9 @@ describeWithMongo('public API contract', () => {
     expect([...seen].filter((k) => NOT_EXERCISED[k])).toEqual([]);
   });
 
-  test('nothing documented spent AI money', async () => {
+  test('nothing documented spent AI money, but for the one embedding of the case that may make it', async () => {
     // A consume queues its restock check; let it run before counting.
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    expect(mockAiCalls).toEqual([]);
+    expect(mockAiCalls).toEqual([mockOneEmbedding]);
   });
 });

@@ -180,6 +180,9 @@ app.use('/api/bottles/bulk-add', express.json({ limit: '1mb' }));
 // passes the 10kb default. No images ever ride here. AFTER the /import rules
 // (first express.json to parse wins), so the import limits keep applying.
 app.use('/api/bottles', express.json({ limit: '64kb' }));
+// A wish within the limits of its fields (2,000-character notes, a shop link,
+// a described wine) passes 10 kB once its letters take two or three bytes each.
+app.use('/api/wishlist', express.json({ limit: '32kb' }));
 app.use('/api/blog/admin/posts', express.json({ limit: '2mb' }));
 app.use('/api/wine-lists', express.json({ limit: '1mb' }));
 // The write-up of a tasting: 4,000 characters pass the 10 kb default where a
@@ -381,11 +384,13 @@ const writeLimiter = rateLimit({
   keyGenerator: (req) => rateLimitKey(req),
   standardHeaders: true,
   legacyHeaders: false,
-  // /api/analytics/query is a READ that uses POST for its body: counting it
-  // here would let a dashboard's widget fan-out burn the shared write budget
-  // until real writes 429. It stays under apiLimiter like every other read.
+  // /api/analytics/query and /api/wines/check are READS that use POST for
+  // their body: counting them here would let a dashboard's widget fan-out, or
+  // an add-on's server asking about wines for all its members, burn the shared
+  // write budget until real writes 429. They stay under apiLimiter like every
+  // other read, and a check has a daily limit of its own (services/addOnUsage).
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
-    || (req.method === 'POST' && req.path === '/analytics/query')
+    || (req.method === 'POST' && ['/analytics/query', '/wines/check'].includes(req.path))
     || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {

@@ -25,9 +25,11 @@ const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const Notification = require('../models/Notification');
 const ApiToken = require('../models/ApiToken');
+const OAuthClient = require('../models/OAuthClient');
 const ClimateDevice = require('../models/ClimateDevice');
 const LightController = require('../models/LightController');
 const ExchangeRateSnapshot = require('../models/ExchangeRateSnapshot');
+const { API_AUDIENCE, REGISTRABLE_SCOPES } = require('../config/addOnRights');
 
 const PASSWORD = 'Contract-Test-Passw0rd!';
 const PHOTO = (n) => `/api/uploads/processed/0000000${n}-aaaa-4bbb-8ccc-dddddddddddd.webp`;
@@ -179,6 +181,92 @@ async function seedContractData() {
   };
 }
 
+/**
+ * An add-on and the keys its members gave it, on top of seedContractData and
+ * for the contract test alone: `dave` allowed every right and `erin` only
+ * `identity`; `carol`, who has no cellar, allowed every right too. The rows are
+ * what the sign-in leaves behind (routes/addOnCalls.mongo.test.js goes the whole
+ * way through it).
+ *
+ * Dave owns "Dave's" with six wines and edits an empty cellar of bob's. Of his
+ * `ardoise` he has three bottles, one on order and one he drank and rated.
+ */
+async function seedAddOn(world) {
+  const { bob, carol } = world.users;
+  const dave = await User.create({ username: 'dave', email: 'dave@contract.test', password: PASSWORD });
+  const erin = await User.create({ username: 'erin', email: 'erin@contract.test', password: PASSWORD });
+  const daves = await Cellar.create({ name: 'Dave\'s', user: dave._id });
+  const bobAndDaves = await Cellar.create({ name: 'Bob and Dave', user: bob._id, members: [{ user: dave._id, role: 'editor' }] });
+
+  const wines = {};
+  for (const name of ['Ardoise', 'Basalte', 'Calcaire', 'Dolomie', 'Granit', 'Schiste']) {
+    wines[name.toLowerCase()] = await WineDefinition.create({
+      name, producer: 'Roche et Fils', type: 'red', country: world.wines.red.country,
+      normalizedKey: `${name.toLowerCase()}|roche et fils|`, createdBy: bob._id,
+    });
+  }
+  const bottle = (wine, vintage, more = {}) => ({ user: dave._id, cellar: daves._id, wineDefinition: wine._id, vintage, ...more });
+  const { ardoise, ...others } = wines;
+  await Bottle.create([
+    bottle(ardoise, '2015', { rating: 4, ratingScale: '5' }), bottle(ardoise, '2015', { rating: 5, ratingScale: '5' }), bottle(ardoise, 'NV'),
+    bottle(ardoise, '2018', { status: 'ordered' }),
+    bottle(ardoise, '2012', { status: 'drank', consumedRating: 3, consumedRatingScale: '5' }),
+    ...Object.values(others).map((wine) => bottle(wine, '2020')),
+  ]);
+
+  const client = await OAuthClient.create({
+    clientId: OAuthClient.generateAddOnClientId(), clientName: 'Shelf Planner', redirectUris: ['https://planner.example/callback'],
+    audience: API_AUDIENCE, scopes: [...REGISTRABLE_SCOPES], memberIdSalt: OAuthClient.generateMemberIdSalt(),
+  });
+  const key = (user, rights, extra = {}) => token(user, client.clientName, rights, {
+    origin: 'oauth', audience: API_AUDIENCE, oauthClientId: client.clientId, expiresAt: new Date(Date.now() + 3600000),
+    consent: { at: new Date(), rights, name: client.clientName }, ...extra,
+  });
+  const every = ['identity', ...REGISTRABLE_SCOPES];
+  Object.assign(world.users, { dave, erin });
+  Object.assign(world.cellars, { daves, bobAndDaves });
+  Object.assign(world.tokens, {
+    addOn: await key(dave, every),
+    addOnIdentityOnly: await key(erin, ['identity']),
+    addOnNewcomer: await key(carol, every),
+    addOnExpired: await key(dave, every, { expiresAt: new Date(Date.now() - 1000) }),
+    addOnSelfRevoke: await key(dave, every),
+  });
+  world.addOn = { clientId: client.clientId, wines };
+}
+
+/** A vector turned away from the one all of dave's wines have, by this many degrees. */
+function vectorAt(degrees) {
+  const { getEmbeddingDimension } = require('../services/embedding');
+  const angle = (degrees * Math.PI) / 180;
+  const vector = new Array(getEmbeddingDimension()).fill(0);
+  vector[0] = Math.cos(angle);
+  vector[1] = Math.sin(angle);
+  return vector;
+}
+
+async function storeVectors(rows, indexSuffix = '') {
+  const { storeVector } = require('../services/vectorStore');
+  const { embeddingModel: model, vectorIndex } = require('../config/aiConfig').get();
+  for (const [wineDefId, degrees] of rows) {
+    await storeVector({ wineDefId, vintage: 'NV', model, indexVersion: vectorIndex + indexSuffix, textHash: 'contract', values: vectorAt(degrees) });
+  }
+}
+
+/** The vectors the embedding job makes of dave's wines (services/embeddingJob), all of them the same. */
+const seedWineVectors = (world) => storeVectors(Object.values(world.addOn.wines).map((wine) => [wine._id, 0]));
+
+/**
+ * The sample a fit is measured with (services/wineFit refreshLabelSample): 60
+ * wines, each a degree and a half further from dave's than the one before. So a
+ * wine 14 degrees away is closer than 51 of them, 85 of 100.
+ */
+async function seedLabelSample() {
+  const sample = Array.from({ length: 60 }, (_, i) => [new mongoose.Types.ObjectId(), (i + 1) * 1.5]);
+  await storeVectors(sample);
+  await storeVectors(sample, '-label');
+}
+
 /** Refuse to touch anything but a throwaway contract database. */
 function assertContractDb(conn = mongoose.connection) {
   if (!/^cellarion_contract/.test(conn.name || '')) {
@@ -186,4 +274,4 @@ function assertContractDb(conn = mongoose.connection) {
   }
 }
 
-module.exports = { seedContractData, assertContractDb, PASSWORD };
+module.exports = { seedContractData, seedAddOn, seedWineVectors, seedLabelSample, vectorAt, assertContractDb, PASSWORD };

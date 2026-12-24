@@ -42,8 +42,10 @@ function createValidator(doc) {
           operationId: op.operationId,
           method: method.toUpperCase(),
           path,
-          // [] = no token; [[]] = any token; [['read']] = that scope.
-          scopes: security.map((req) => req.apiToken).filter(Boolean),
+          // [] = no token; [[]] = any token; [['read']] = that scope;
+          // [['write'], ['bottles_add']] = either one, a personal token's
+          // scope or the right of an add-on's key.
+          scopes: security.flatMap((req) => [req.apiToken, req.addOn].filter(Boolean)),
           statuses: Object.keys(op.responses),
           op,
         });

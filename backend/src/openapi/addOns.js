@@ -1,0 +1,426 @@
+/**
+ * Add-ons in the public API document (openapi/document.js): the operations an
+ * add-on calls with its own key (routes/addOns.js, POST /api/wishlist and POST
+ * /api/wines/check), its security scheme, and what an add-on has to know about
+ * the operations it shares with a personal token.
+ *
+ * The document is built without any of it, and passed through withAddOns while
+ * the feature is open. So a server whose add-ons are off describes none, by
+ * construction. What a personal token is told is only ever added to here, never
+ * reworded (openapi/document.test.js holds both).
+ *
+ * The answers themselves are services/addOnMember, services/apiBottleAdd,
+ * services/apiWishlistAdd and services/wineCheck; openapi/contract.test.js
+ * holds them to these schemas, key for key.
+ */
+const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
+const { SHOP_URL_MAX_LENGTH } = require('../utils/shopUrl');
+
+// What each right is for. The rights are the scopes of the sign-in flow.
+const RIGHTS = Object.freeze({
+  identity: 'Who the add-on acts for: user name, language, currency and rating scale. Every add-on has it.',
+  wishlist_add: 'Put a wine on the member\'s wishlist.',
+  bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
+  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, and how well it fits their taste.',
+});
+
+const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
+
+/** The same object with more said about it. */
+const saying = (object, text) => ({ ...object, description: `${object.description}${text}` });
+
+/** The schemas of the add-on operations. `candidate` is one item of WineCandidates. */
+function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
+  const VINTAGE = { type: 'string', examples: ['2015', 'NV', 'Unknown'], description: 'A year, `NV` for a wine without one, or `Unknown`.' };
+  const COUNT = { type: 'integer', minimum: 0 };
+  const orNull = (name) => [{ type: 'null' }, ref(name)];
+  const identity = candidate.properties.wine;
+
+  return {
+    AddOnMember: {
+      type: 'object',
+      required: ['id', 'username', 'language', 'currency', 'ratingScale', 'rights'],
+      properties: {
+        id: {
+          type: 'string',
+          maxLength: 64,
+          description: 'The member, as your add-on knows them. It stays the same for this member, also when they connect again or on another device. It is not their account id, and another add-on gets another one. Store it as text and do not count on its length.',
+        },
+        username: { type: 'string' },
+        language: { type: 'string', examples: ['sv'], description: 'The language they use Cellarion in.' },
+        currency: { type: 'string', examples: ['SEK'], description: 'The currency they use for prices.' },
+        ratingScale: RATING_SCALE,
+        rights: {
+          type: 'array',
+          items: { type: 'string', enum: [ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES] },
+          description: 'What you may do for this member now. Values may be added: ignore one you do not know.',
+        },
+      },
+    },
+    AddOnCellars: {
+      type: 'object',
+      required: ['cellars'],
+      properties: {
+        cellars: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['_id', 'name', 'userRole'],
+            properties: {
+              _id: OBJECT_ID,
+              name: { type: 'string' },
+              userRole: { type: 'string', enum: ['owner', 'editor'], description: '`owner`: it is the member\'s own. `editor`: somebody shared it with them, and they may change what is in it.' },
+            },
+          },
+        },
+      },
+    },
+
+    AddWishRequest: {
+      type: 'object',
+      description: 'Name the wine with `wineDefinition` or describe it with `newWine`, never both. A field not listed here is ignored.',
+      properties: {
+        wineDefinition: { ...OBJECT_ID, description: 'A wine you have the id of from an earlier answer, such as a wine check or a candidate.' },
+        newWine: ref('NewWine'),
+        vintage: { type: 'string', examples: ['2016', 'NV'], description: 'A year, `NV` for a wine without one, or `Unknown`. Any vintage when left out.' },
+        notes: { type: 'string', maxLength: 2000 },
+        priority: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' },
+        shopUrl: {
+          type: 'string',
+          maxLength: SHOP_URL_MAX_LENGTH,
+          description: 'A link to the wine in a shop, `http` or `https`. One that Cellarion cannot use answers `400` with `code: wishlist_shop_url_invalid`.',
+        },
+      },
+    },
+    AddWishResponse: {
+      type: 'object',
+      required: ['onWishlist', 'vintage', 'wine'],
+      properties: {
+        onWishlist: { type: 'boolean', const: true, description: 'The wine is on the wishlist now. Whether it was there before is not said.' },
+        vintage: { type: ['string', 'null'], description: 'The vintage of the wish, or null for any vintage.' },
+        wine: ref('AddedWine'),
+      },
+    },
+
+    WineCheckRequest: {
+      type: 'object',
+      description: 'Name the wine with `wineDefinition` or describe it with `newWine`, never both. A field not listed here is ignored.',
+      properties: {
+        wineDefinition: { ...OBJECT_ID, description: 'A wine you have the id of from an earlier answer, such as a candidate the member chose.' },
+        newWine: ref('NewWine'),
+      },
+    },
+    WineCheck: {
+      type: 'object',
+      required: ['wine', 'candidates', 'owned', 'rated', 'fit'],
+      description: 'Every answer has these keys, and new ones may be added. Read each key by itself, and do not conclude from one what another holds: use `wine` when it is there, show `candidates` when there are any, and take a null as "not known".',
+      properties: {
+        wine: { oneOf: orNull('CheckedWine'), description: 'The wine in the registry. Null when it is not clear which one you mean, or when the registry does not have it.' },
+        candidates: { type: 'array', items: candidate, description: 'Wines of the registry that come close to the one you described. Empty when there are none to choose from.' },
+        owned: { oneOf: orNull('OwnedBottles'), description: 'The member\'s bottles of the wine. Null when the answer names no `wine`: they were not looked for, because they may be there under another spelling.' },
+        rated: { oneOf: orNull('BottleRatings'), description: 'How the member\'s bottles of the wine are rated. Null when the answer names no `wine`.' },
+        fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`.' },
+      },
+    },
+    CheckedWine: {
+      type: 'object',
+      required: [...Object.keys(identity.properties), 'url'],
+      properties: {
+        ...identity.properties,
+        url: { type: ['string', 'null'], format: 'uri', description: 'The wine\'s public page, to link to. Null when it has none, such as while the wine waits for a curator.' },
+      },
+    },
+    OwnedBottles: {
+      type: 'object',
+      required: ['bottles', 'onOrder', 'vintages'],
+      description: 'Counted in the cellars the member owns or may edit. One they may only look at does not count. `0` and an empty list when they have none.',
+      properties: {
+        bottles: { ...COUNT, description: 'Bottles in the cellar now, all vintages together.' },
+        onOrder: { ...COUNT, description: 'Bottles that are bought and not delivered yet. They are not part of `bottles`.' },
+        vintages: {
+          type: 'array',
+          description: 'The same numbers, one line for each vintage.',
+          items: { type: 'object', required: ['vintage', 'bottles', 'onOrder'], properties: { vintage: VINTAGE, bottles: COUNT, onOrder: COUNT } },
+        },
+      },
+    },
+    BottleRatings: {
+      type: 'object',
+      required: ['ratingScale', 'vintages'],
+      description: 'From the bottles in the same cellars as `owned`, also those that have left the cellar. In a cellar that several people share, a rating can be somebody else\'s. A rating in a review is not counted.',
+      properties: {
+        ratingScale: RATING_SCALE,
+        vintages: {
+          type: 'array',
+          description: 'One line for each vintage that is rated; empty when none is. There is no average over several vintages, because a rating of the 2015 says little about the 2020.',
+          items: {
+            type: 'object',
+            required: ['vintage', 'average', 'count'],
+            properties: {
+              vintage: VINTAGE,
+              average: { type: 'number', minimum: 0, description: 'The average of the ratings, in `ratingScale`. In a shared cellar they can be from several people.' },
+              count: { type: 'integer', minimum: 1, description: 'How many ratings it is the average of.' },
+            },
+          },
+        },
+      },
+    },
+    WineFit: {
+      type: 'object',
+      required: ['percentile', 'missing'],
+      properties: {
+        percentile: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          maximum: 100,
+          description: [
+            '`85` means that this wine is closer to the wines the member chooses than 85 of 100 wines are, measured with a fixed sample of the registry. About `50` is no closer than a wine picked at random. It is given in steps of 5. Null when it could not be worked out; `missing` then says why.',
+            '',
+            '**It is not a predicted rating, and it says nothing about quality.** Do not show it as stars, as points or as "you will like this". Say what it is: "closer to your wines than 85 of 100 wines". Read `rated` first: a wine the member did not like can still be close to their other wines.',
+            '',
+            'The wines a member chooses are those they have, have on order or have drunk, in cellars they own or may edit. Wines rated below 3 of 5 stars do not count, and neither do bottles they gave away, sold or lost. A wine is never compared with itself. The comparison uses what is known about the wine: its name, producer, place, grapes and type, and its taste profile when the registry has one. So a white from a region whose reds they drink can come high, and so can most wines of a producer they often buy.',
+            '',
+            'It changes when the cellar changes, and the way it is worked out may change. Do not store it, and do not compare it between members.',
+          ].join('\n'),
+        },
+        missing: {
+          type: ['string', 'null'],
+          enum: ['too_few_wines', 'type_needed', 'not_available', null],
+          description: [
+            'Why there is no `percentile`; null when there is one.',
+            '- `too_few_wines`: the member has fewer than five other wines to compare it with.',
+            '- `type_needed`: the registry does not know the wine, and you did not say its type. Ask again with `newWine.type`.',
+            '- `not_available`: this wine cannot be compared, or not at this moment, or this server has too few wines of other members to compare with.',
+            '',
+            'Values may be added: take one you do not know as `not_available`.',
+          ].join('\n'),
+        },
+      },
+    },
+  };
+}
+
+/** The four operations that only an add-on's key opens. `candidates` is the example of a close wine. */
+function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
+  const right = (name) => [{ addOn: [name] }];
+  const text = (...paragraphs) => [...(early ? [EXPERIMENTAL] : []), ...paragraphs].join('\n\n');
+  const noStore = { 'Cache-Control': { description: 'Always `no-store`: the answer is about one member.', schema: { type: 'string', const: 'no-store' } } };
+  const described = { name: 'Château Exemple', producer: 'Château Exemple', country: 'France', type: 'red' };
+  const [{ wine: identity }] = candidates;
+
+  // One example of each answer, under the name the reference shows it by.
+  const nothing = { wine: null, candidates: [], owned: null, rated: null, fit: null };
+  const checked = ok('What is known about the wine and this member.', ref('WineCheck'), undefined, noStore);
+  checked.content = {
+    'application/json': {
+      schema: ref('WineCheck'),
+      examples: {
+        known: {
+          summary: 'The registry has the wine',
+          value: {
+            wine: { ...identity, url: addedWine.url },
+            candidates: [],
+            owned: { bottles: 3, onOrder: 1, vintages: [{ vintage: '2015', bottles: 3, onOrder: 0 }, { vintage: '2018', bottles: 0, onOrder: 1 }] },
+            rated: { ratingScale: '5', vintages: [{ vintage: '2012', average: 4.2, count: 2 }] },
+            fit: { percentile: 85, missing: null },
+          },
+        },
+        close: { summary: 'Several wines come close', value: { ...nothing, candidates } },
+        unknown: { summary: 'The registry does not have the wine', value: { ...nothing, fit: { percentile: 70, missing: null } } },
+        withoutType: { summary: 'The same, and you did not say its type', value: { ...nothing, fit: { percentile: null, missing: 'type_needed' } } },
+      },
+    },
+  };
+
+  return {
+    '/api/add-ons/me': {
+      get: {
+        operationId: 'whoAmIAddOn',
+        tags: ['Add-ons'],
+        summary: 'Who the member is, and what they allow',
+        description: text('Who your add-on acts for, and what it may do for them now. Ask it when a member has connected, and again when a call answers `403`: a member can leave a right out, and a right you take off your add-on ends at once. It holds no email address and nothing from a cellar.'),
+        security: right('identity'),
+        responses: {
+          200: ok('The member.', ref('AddOnMember'), {
+            id: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', username: 'anna', language: 'sv', currency: 'SEK', ratingScale: '5', rights: Object.keys(RIGHTS),
+          }, noStore),
+          ...errors(401, 403),
+        },
+      },
+    },
+    '/api/add-ons/cellars': {
+      get: {
+        operationId: 'listAddOnCellars',
+        tags: ['Add-ons'],
+        summary: 'The cellars a bottle can go to',
+        description: text('The names of the cellars the member owns or may edit, newest first, so that they can choose where a bottle goes. Two of them can have the same name, such as their own and one that is shared with them: `userRole` tells them apart. You are not told whose a shared cellar is. A cellar they may only look at is not in the list, because an add-on cannot add to it. The list is empty when they have no cellar yet.'),
+        security: right('bottles_add'),
+        responses: {
+          200: ok('The cellars.', ref('AddOnCellars'), { cellars: [{ _id: ID.cellar, name: 'Home', userRole: 'owner' }, { _id: ID.shared, name: 'Home', userRole: 'editor' }] }, noStore),
+          ...errors(401, 403),
+        },
+      },
+    },
+    '/api/wishlist': {
+      post: {
+        operationId: 'addToWishlist',
+        tags: ['Add-ons'],
+        summary: 'Put a wine on the member\'s wishlist',
+        description: text(
+          'Adds one wine to the wishlist. Name it by its id or describe it, as in `POST /api/bottles`: when several wines come close the answer is `200` with `candidates` and nothing is added, and a wine the registry does not have is created, within a daily allowance.',
+          'An add-on cannot see the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you.',
+          'Send an `Idempotency-Key`, new for each wish, so that a retry after a lost answer is safe.',
+        ),
+        security: right('wishlist_add'),
+        parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+        requestBody: {
+          required: true,
+          content: json(ref('AddWishRequest'), { wineDefinition: ID.wine, vintage: '2016', notes: 'Tasted in the shop', shopUrl: 'https://shop.example/chateau-exemple' }),
+        },
+        responses: {
+          201: ok('The wine is on the wishlist.', ref('AddWishResponse'), { onWishlist: true, vintage: '2016', wine: addedWine }),
+          200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), { candidates }),
+          409: {
+            description: 'Nothing was added. A request with this `Idempotency-Key` is still being answered: wait `Retry-After` seconds. Or another request was creating the same wine at that moment. Either way, send the same request again with the same key.',
+            content: json(ref('Error'), { error: 'Request in progress' }),
+          },
+          ...errors(400, 401, 403, 404, 422),
+        },
+      },
+    },
+    '/api/wines/check': {
+      post: {
+        operationId: 'checkWine',
+        tags: ['Add-ons'],
+        summary: 'Ask about one wine for the member',
+        description: text(
+          'How many bottles of a wine the member has (`owned`), how it is rated (`rated`), and how close it is to the wines they choose (`fit`). It only reads: nothing is created or changed, it takes no `Idempotency-Key`, and it does not count against the write limit.',
+          [
+            'Name the wine with `wineDefinition`, or describe it with `newWine`, the same object you would add it with. A description leads to one of these:',
+            '',
+            '- **A `wine`:** the registry has it. Use its `_id` when you add it.',
+            '- **`candidates`:** several wines come close. Let the member choose. Ask again with the `_id` of that one as `wineDefinition`, or with `newWine.confirmCreate: true` when it is none of them. Here that creates nothing.',
+            '- **Neither:** the registry does not have the wine. When you add it with the same `newWine`, it is created.',
+          ].join('\n'),
+          'Send the producer and the type (`red`, `white` and so on) whenever you know them. Without a producer a wine is seldom recognised. Without a type, a wine the registry does not have gets no `fit`.',
+          'An id you have stored can answer `404` with `code: wine_not_found` later: two records of one wine are sometimes made into one. Describe the wine again then.',
+        ),
+        security: right('wine_match'),
+        requestBody: { required: true, content: json(ref('WineCheckRequest'), { newWine: described }) },
+        responses: { 200: checked, ...errors(400, 401, 403, 404) },
+      },
+    },
+  };
+}
+
+/** What an add-on is told where the document speaks to a personal token, each added after those words. */
+function sharedTexts({ schemas, parameters, responses }) {
+  const { AddBottleRequest: add, NewWine: newWine, Error: error } = schemas;
+  return {
+    schemas: {
+      Error: {
+        ...error,
+        properties: {
+          ...error.properties,
+          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_field_refused` and `addon_daily_limit`.'),
+          limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day.'),
+          right: { type: 'string', description: 'With `addon_right_missing`: the right the member has not allowed.' },
+          field: { type: 'string', description: 'With `addon_field_refused`: the field an add-on cannot send.' },
+        },
+      },
+      AddBottleRequest: {
+        ...add,
+        properties: {
+          ...add.properties,
+          cellar: saying(add.properties.cellar, ' With an add-on\'s key: one that the member owns or may edit.'),
+          wineDefinition: saying(add.properties.wineDefinition, ' An add-on takes it from an earlier answer of its own, such as a wine check.'),
+        },
+      },
+      NewWine: {
+        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`) it works the same way. A wine check (`POST /api/wines/check`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
+        properties: {
+          ...newWine.properties,
+          confirmCreate: saying(newWine.properties.confirmCreate, ' In a wine check nothing is created: `true` only says that none of the candidates is the wine.'),
+        },
+      },
+    },
+    parameters: {
+      IdempotencyKey: saying(parameters.IdempotencyKey, ' A wish works like a bottle. The keys of an add-on are its own: they never meet the keys of the member\'s other programs. They stay good after a refresh, and on another device of the member.'),
+    },
+    responses: {
+      Unauthorized: saying(responses.Unauthorized, ' An add-on\'s key is different, because it lasts an hour: refresh it once and send the request again. When the refresh answers `invalid_grant`, the connection is over, and only the member can connect the add-on again.'),
+      Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing.'),
+      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` answers \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it has ${ADDON_LIMITS.checksPerDay} wine checks, and ${ADDON_LIMITS.addsPerDay} bottles and wishes together. These numbers may change: read \`limit\`.`),
+    },
+  };
+}
+
+/**
+ * The document with add-ons in it. Returns a new one: `doc.components` is one
+ * object shared by every build of the document, so nothing is written into it.
+ *
+ * @param {object} doc – what openapi/document.js builds while add-ons are off
+ * @param {object} helpers – document.js's own, so both build the same shapes.
+ *   `early`: the feature is in early access, and the operations are labelled
+ */
+function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early }) {
+  const { components } = doc;
+  const { get: listBottles, post: addBottle } = doc.paths['/api/bottles'];
+  const { delete: revokeOwnToken } = doc.paths['/api/tokens/self'];
+  const exampleOf = (status) => addBottle.responses[status].content['application/json'].example;
+  const { candidates } = exampleOf(200);
+  const { wine: addedWine } = exampleOf(201);
+  const candidate = components.schemas.WineCandidates.properties.candidates.items;
+  const shared = sharedTexts(components);
+  const oauth = `${serverUrl}/api/mcp/oauth`;
+
+  return {
+    ...doc,
+    tags: [...doc.tags, {
+      name: 'Add-ons',
+      description: 'For an add-on, with the key a member gave it (see *Build an add-on*). An add-on can also add a bottle, with `POST /api/bottles`.',
+    }],
+    paths: {
+      ...doc.paths,
+      '/api/bottles': {
+        get: listBottles,
+        post: {
+          ...saying(addBottle, [
+            '\n\n**With an add-on\'s key** (the right `bottles_add`',
+            early ? '; experimental, like the operations under *Add-ons*' : '',
+            '), the cellar must be one the member owns or may edit (`GET /api/add-ons/cellars`): any other answers `404` with `code: cellar_not_found`.',
+            ' `rating`, `ratingScale`, `drinkFrom` and `drinkTo` are for the member to decide, so each of them answers `400` with `code: addon_field_refused`.',
+            ' The `bottle` in the answer holds only `_id`, `cellar`, `wineDefinition`, `vintage`, `bottleSize`, `status` and `createdAt`.',
+            ' The add-on cannot read, change or remove what it has added, and it stays when the add-on is removed.',
+          ].join('')),
+          security: [...addBottle.security, { addOn: ['bottles_add'] }],
+        },
+      },
+      '/api/tokens/self': {
+        delete: {
+          ...saying(revokeOwnToken, '\n\nAn add-on can end its own key in the same way. The refresh token that came with it ends too. A key the member has for the add-on on another device goes on working.'),
+          security: [...revokeOwnToken.security, { addOn: [] }],
+        },
+      },
+      ...withSamples(serverUrl, pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine })),
+    },
+    components: {
+      ...components,
+      securitySchemes: {
+        ...components.securitySchemes,
+        addOn: {
+          type: 'oauth2',
+          description: 'The key of an add-on (see *Build an add-on*). A member decides on a page of Cellarion what the add-on may do, and the add-on exchanges the code it gets back for a key and a refresh token. PKCE with `S256` is required. Send the key as `Authorization: Bearer cel_…`. It lasts an hour, and it opens only the operations whose right the member allowed.',
+          flows: {
+            authorizationCode: { authorizationUrl: `${oauth}/authorize`, tokenUrl: `${oauth}/token`, refreshUrl: `${oauth}/token`, scopes: RIGHTS },
+          },
+        },
+      },
+      schemas: { ...components.schemas, ...shared.schemas, ...schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) },
+      parameters: { ...components.parameters, ...shared.parameters },
+      responses: { ...components.responses, ...shared.responses },
+    },
+  };
+}
+
+module.exports = { withAddOns };

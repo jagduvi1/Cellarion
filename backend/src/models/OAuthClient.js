@@ -53,9 +53,19 @@ const oauthClientSchema = new mongoose.Schema({
   responseTypes: { type: [String], default: ['code'] },
   softwareId: { type: String, default: null },
   softwareVersion: { type: String, default: null },
-  // Both absent except on an add-on's row (see above).
+  // These two are absent except on an add-on's row (see above).
   audience: { type: String, enum: [API_AUDIENCE], immutable: true },
   scopes: { type: [String], enum: ADDON_SCOPES, default: undefined },
+  // Only on an add-on's row: what the id it knows each member by is made with
+  // (services/addOnMember). It never changes, also not with a new secret: every
+  // member would be a stranger to the add-on. Nobody is shown it, its owner
+  // included: with it an account's id could be tried against the add-on's ids.
+  memberIdSalt: {
+    type: String,
+    select: false,
+    immutable: true,
+    required() { return this.audience === API_AUDIENCE; },
+  },
   createdAt: { type: Date, default: Date.now },
   lastUsedAt: { type: Date, default: null },
   // Reap NEVER-USED clients only: set to now+30d at registration and UNSET the
@@ -79,6 +89,10 @@ oauthClientSchema.statics.generateAddOnClientId = function () {
 };
 /** Random client secret (confidential clients). Returned once, hashed at rest. */
 oauthClientSchema.statics.generateClientSecret = function () {
+  return crypto.randomBytes(32).toString('hex');
+};
+/** Random salt for the ids an add-on knows its members by (`memberIdSalt`). */
+oauthClientSchema.statics.generateMemberIdSalt = function () {
   return crypto.randomBytes(32).toString('hex');
 };
 oauthClientSchema.statics.hashSecret = function (raw) {

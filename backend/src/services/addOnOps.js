@@ -292,6 +292,7 @@ async function registerAddOn({ req }, userId, body = {}) {
       scopes: rights,
       tokenEndpointAuthMethod: AUTH_METHODS[body.runsOn],
       clientSecretHash: made ? made.hash : null,
+      memberIdSalt: OAuthClient.generateMemberIdSalt(),
     });
     // Requests sent at once all counted before any was saved (the password
     // check is slow), so count again now that this one is. Two that race
