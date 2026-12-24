@@ -17,7 +17,9 @@
  * What a person or an add-on does goes through its real HTTP route. The stored
  * rows are read through the driver, for what none of them can see. The keys by
  * themselves, the AI connections and how the two kinds are counted have their
- * suite in mcpOAuth.apiAudience.mongo.test.js.
+ * suite in mcpOAuth.apiAudience.mongo.test.js; what a member reads before they
+ * allow an add-on, the limits and the list in Settings theirs in
+ * addOnConnect.mongo.test.js.
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_add_ons`, dropped before and after. Skipped without it,
@@ -64,6 +66,7 @@ const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const REDIRECT = 'https://planner.example/callback';
 const AI_REDIRECT = 'https://assistant.example/callback';
 const NO_SUCH_CLIENT = `addon_${'0'.repeat(48)}`;
+const CONNECT_PAGE = `${process.env.FRONTEND_URL}/add-ons/connect`;
 
 const OWN_FIELDS = {
   purpose: 'Plans where new bottles go before you buy them.', operator: 'Example AB', website: 'https://planner.example/',
@@ -119,7 +122,7 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     let body = null; try { body = JSON.parse(text); } catch { /* not JSON */ }
     return { status: res.status, headers: res.headers, body, text };
   };
-  const answer = (res) => [res.status, res.body];
+  const answer = (res) => [res.status, res.body ?? res.headers.get('location')];
   const refusal = (res) => [res.status, res.body.code];
 
   // ── The builder ───────────────────────────────────────────────────────────
@@ -152,20 +155,24 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     client_id: addOn.clientId, redirect_uri: redirectUri, response_type: 'code', code_challenge: CHALLENGE, code_challenge_method: 'S256', scope: rights.join(' '),
   })}`);
 
+  /** What that page asks the server for: who the add-on is, and the version of what it says. */
+  const consentPage = (member, addOn, { asked = RIGHTS, redirectUri = REDIRECT } = {}) => call('GET', `/api/add-ons/consent?${new URLSearchParams({
+    client_id: addOn.clientId, redirect_uri: redirectUri, scope: asked.join(' '),
+  })}`, { key: member.session });
   /** The member's answer there: yes to `chosen` of what was asked for, or no. */
-  const answerConsent = (member, addOn, { asked = RIGHTS, chosen = asked, approved = true, redirectUri = REDIRECT } = {}) => call('POST', '/api/mcp/oauth/approve', {
+  const approve = (member, client, { asked = RIGHTS, chosen = asked, approved = true, redirectUri = REDIRECT, version } = {}) => call('POST', '/api/mcp/oauth/approve', {
     key: member.session,
     json: {
-      client_id: addOn.clientId, redirect_uri: redirectUri, code_challenge: CHALLENGE, code_challenge_method: 'S256', approved,
-      scope: asked.join(' '), scopes: chosen,
+      client_id: client.clientId, redirect_uri: redirectUri, code_challenge: CHALLENGE, code_challenge_method: 'S256', approved,
+      scope: asked.join(' '), scopes: chosen, version,
     },
   });
-  const codeIn = (res) => new URL(res.body.redirect).searchParams.get('code');
-  const codeFrom = async (member, addOn, consent) => {
-    const res = await answerConsent(member, addOn, consent);
+  const answerConsent = async (member, addOn, consent) => approve(member, addOn, { ...consent, version: (await consentPage(member, addOn, consent)).body.version });
+  const codeIn = (res) => {
     expect(res.status).toBe(200);
-    return codeIn(res);
+    return new URL(res.body.redirect).searchParams.get('code');
   };
+  const codeFrom = async (member, addOn, consent) => codeIn(await answerConsent(member, addOn, consent));
 
   /** /token or /revoke as the add-on calls it: with its id and secret in the header, or with its id alone when it runs on a device. */
   const asAddOn = (addOn, endpoint, form) => call('POST', `/api/mcp/oauth/${endpoint}`, addOn.secret
@@ -186,7 +193,7 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     const client = await call('POST', '/api/mcp/oauth/register', { json: { redirect_uris: [AI_REDIRECT], client_name: 'Test Assistant' } });
     expect(client.status).toBe(201);
     const ai = { clientId: client.body.client_id };
-    return { ...ai, ...keyIn(await exchange(ai, await codeFrom(member, ai, { asked: ['read', 'write'], redirectUri: AI_REDIRECT }))) };
+    return { ...ai, ...keyIn(await exchange(ai, codeIn(await approve(member, ai, { asked: ['read', 'write'], redirectUri: AI_REDIRECT })))) };
   };
 
   /** A request that needs `right`. No right has a route in SCOPE_ALLOWLIST, so GET /api/cellars is lent to it meanwhile. */
@@ -225,8 +232,10 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     return rows;
   };
 
-  // Every route under /api/add-ons, as [method, path].
+  // The builder's routes under /api/add-ons, as [method, path]. With the approve
+  // screen's they are all that is closed while add-ons are switched off.
   const routesFor = (id) => [['GET', ''], ['POST', ''], ['PATCH', `/${id}`], ['POST', `/${id}/secret`], ['DELETE', `/${id}`]];
+  const closableRoutesFor = (id) => [...routesFor(id), ['GET', '/consent']];
 
   // ── The cases ─────────────────────────────────────────────────────────────
 
@@ -284,7 +293,8 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     const sent = await authorize(addOn, { rights: asked });
     expect(sent.status).toBe(302);
     const page = new URL(sent.headers.get('location'));
-    expect([page.pathname, page.searchParams.get('client_id'), page.searchParams.get('client_name')]).toEqual(['/connect-ai/authorize', addOn.clientId, name]);
+    expect([`${page.origin}${page.pathname}`, page.searchParams.get('client_id')]).toEqual([CONNECT_PAGE, addOn.clientId]);
+    expect((await consentPage(member, addOn, { asked })).body).toMatchObject({ addOn: { name, operator: OWN_FIELDS.operator }, rights: asked, held: [] });
 
     // The member leaves two of the rights out.
     const code = await codeFrom(member, addOn, { asked, chosen: ['identity', 'wine_match'] });
@@ -362,9 +372,10 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     const edited = await builder.send('PATCH', `/${addOn.id}`, { name: 'Cork Journal', redirectUris: [moved] });
     expect([edited.status, edited.body.addOn.name, edited.body.addOn.redirectUris]).toEqual([200, 'Cork Journal', [moved]]);
 
-    expect((await authorize(addOn)).status).toBe(400);
-    const sent = await authorize(addOn, { redirectUri: moved });
-    expect([sent.status, new URL(sent.headers.get('location')).searchParams.get('client_name')]).toEqual([302, 'Cork Journal']);
+    expect(answer(await authorize(addOn))).toEqual([302, `${CONNECT_PAGE}?error=redirect_uri`]);
+    expect(refusal(await consentPage(member, addOn))).toEqual([400, 'addon_link_invalid']);
+    expect(new URL((await authorize(addOn, { redirectUri: moved })).headers.get('location')).searchParams.get('redirect_uri')).toBe(moved);
+    expect((await consentPage(member, addOn, { redirectUri: moved })).body.addOn.name).toBe('Cork Journal');
     const refused = await exchange(addOn, earlyCode);
     expect([refused.status, refused.body.error]).toEqual([400, 'invalid_grant']);
     // The key goes on under the name its member approved.
@@ -424,10 +435,11 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     const nobody = { ...addOn, clientId: NO_SUCH_CLIENT };
     const ask = async (who) => [await refresh(who, one.refreshToken), await exchange(who, code), await authorize(who), await answerConsent(first, who)].map(answer);
     const told = await ask(addOn);
-    expect(told.map(([status]) => status)).toEqual([401, 401, 400, 400]);
+    expect(told.map(([status]) => status)).toEqual([401, 401, 302, 400]);
     expect(told).toEqual(await ask(nobody));
 
     // The member sees the connection go from Settings; the assistant beside it stays and works.
+    expect(answer(await call('GET', '/api/add-ons/connected', { key: first.session }))).toEqual([200, { connected: [] }]);
     const listed = await call('GET', '/api/tokens', { key: first.session });
     expect(listed.body.map((t) => t.name)).toEqual(['Test Assistant (AI)']);
     expect(keyIn(await refresh(ai, ai.refreshToken)).scope).toBe('read write');
@@ -442,10 +454,13 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     ['the add-on is removed', 'DELETE', {}, 401],
     ['a right is taken away', 'PATCH', { rights: ['wishlist_add'] }, 403],
   ])('a key issued at the moment %s is no better than the others', async (_moment, method, change, status) => {
-    const [builder, member] = [await newMember(`hurried-${status}`), await newMember(`eager-${status}`)];
+    const builder = await newMember(`hurried-${status}`);
     const addOn = await registered(builder, `Grape Rush ${status}`);
-    const keys = [(await connect(member, addOn)).key];
-    const codes = await Promise.all(Array.from({ length: 12 }, () => codeFrom(member, addOn)));
+    // Four codes each: with the one key the first of them has, that is as many
+    // keys as a member can hold, so none is ended to make room for another.
+    const members = await Promise.all([1, 2, 3].map((i) => newMember(`eager-${status}-${i}`)));
+    const keys = [(await connect(members[0], addOn)).key];
+    const codes = await Promise.all(members.flatMap((member) => Array.from({ length: 4 }, () => codeFrom(member, addOn))));
 
     const [changed, ...issued] = await Promise.all([builder.send(method, `/${addOn.id}`, change), ...codes.map((code) => exchange(addOn, code))]);
     expect(changed.status).toBe(200);
@@ -466,7 +481,7 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
 
     setAddOns('off');
     try {
-      for (const [method, path] of routesFor(addOn.id)) {
+      for (const [method, path] of closableRoutesFor(addOn.id)) {
         expect([method, path, ...answer(await builder.send(method, path))]).toEqual([method, path, 404, { error: 'Route not found' }]);
       }
       const nobody = { ...addOn, clientId: NO_SUCH_CLIENT };
@@ -475,7 +490,7 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
         await exchange(who, code), await refresh(who, waiting.refreshToken),
       ].map(answer);
       const told = await ask(addOn);
-      expect(told.map(([status]) => status)).toEqual([400, 400, 400, 401, 401]);
+      expect(told.map(([status]) => status)).toEqual([302, 400, 400, 401, 401]);
       expect(told).toEqual(await ask(nobody));
 
       expect(answer(await use(waiting.key, 'identity'))).toEqual([403, { error: 'API token scope insufficient for this request' }]);
@@ -566,7 +581,7 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     await ApiToken.create({ user: owner._id, name: 'Script', tokenHash: ApiToken.hashToken(personal), scopes: ['read', 'consume', 'write'] });
     const keys = { personal, 'its own key': (await connect(owner, addOn)).key, assistant: (await connectAi(owner)).key, demo: visitor.session, none: undefined };
     for (const [name, key] of Object.entries(keys)) {
-      for (const [method, path] of routes) {
+      for (const [method, path] of closableRoutesFor(addOn.id)) {
         const res = await call(method, `/api/add-ons${path}`, { key, ...(method === 'GET' ? {} : { json: { password: PASSWORD, ...change } }) });
         expect([name, method, path, res.status]).toEqual([name, method, path, name === 'none' ? 401 : 403]);
       }

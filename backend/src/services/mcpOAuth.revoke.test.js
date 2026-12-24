@@ -8,8 +8,10 @@
  * pins the exact query so a future refactor can't quietly widen or narrow it.
  */
 jest.mock('../models/ApiToken', () => ({ updateMany: jest.fn() }));
+jest.mock('../models/OAuthAuthCode', () => ({ deleteMany: jest.fn(async () => ({})) }));
 
 const ApiToken = require('../models/ApiToken');
+const OAuthAuthCode = require('../models/OAuthAuthCode');
 const { revokeOAuthConnectionsForUser } = require('./mcpOAuth');
 
 beforeEach(() => jest.clearAllMocks());
@@ -29,6 +31,15 @@ describe('revokeOAuthConnectionsForUser', () => {
     // Soft revoke (revokedAt) so the connection still shows as revoked in
     // Settings; the MCP auth middleware filters revokedAt:null.
     expect(update.$set.revokedAt).toBeInstanceOf(Date);
+  });
+
+  // One that is exchanged after the password change would be a new connection.
+  test('a consent that is not exchanged yet goes too, and before the keys', async () => {
+    const order = [];
+    OAuthAuthCode.deleteMany.mockImplementationOnce(async (filter) => { order.push(['codes', filter]); });
+    ApiToken.updateMany.mockImplementationOnce(async () => { order.push(['keys']); return { modifiedCount: 0 }; });
+    await revokeOAuthConnectionsForUser(USER);
+    expect(order).toEqual([['codes', { user: USER }], ['keys']]);
   });
 
   test('returns 0 when the user has no OAuth connections', async () => {

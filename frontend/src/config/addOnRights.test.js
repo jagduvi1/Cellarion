@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import en from '../locales/en/translation.json';
-import { ADD_ON_RIGHTS, BASE_RIGHT, addOnRightText } from './addOnRights';
+import { ADD_ON_RIGHTS, BASE_RIGHT, addOnFieldLabel, addOnRightText, hostOf } from './addOnRights';
 
 // createRequire loads the backend's CommonJS outside Vite's transform pipeline.
 const backend = createRequire(import.meta.url)('../../../backend/src/config/addOnRights.js');
@@ -20,4 +20,24 @@ test.each(ADD_ON_RIGHTS)('%s says in the English file what it allows and what it
 
 test('a right this build does not know shows its bare name', () => {
   expect(addOnRightText(t, 'something_new')).toEqual({ label: 'something_new', hint: '' });
+});
+
+test('every field of an add-on has its label in the English file, and one this build does not know shows its bare name', () => {
+  const fields = ['name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'runsOn', 'rights', 'redirectUris'];
+  const labels = fields.map((field) => addOnFieldLabel(t, field));
+  for (const label of labels) expect(label).toMatch(/\S/);
+  expect(new Set(labels).size).toBe(fields.length);
+  expect(addOnFieldLabel(t, 'something_new')).toBe('something_new');
+});
+
+test.each([
+  ['https://labels.example/about?a=1#top', 'labels.example'],
+  ['https://labels.example:8443/', 'labels.example:8443'],
+  // What stands before an @ is not where the link goes, and letters that only
+  // look Latin are written out.
+  ['https://cellarion.app@evil.example/', 'evil.example'],
+  ['https://\u0430pple.example/', 'xn--pple-43d.example'],
+  ['no address', 'no address'],
+])('%s is shown as %s', (address, shown) => {
+  expect(hostOf(address)).toBe(shown);
 });

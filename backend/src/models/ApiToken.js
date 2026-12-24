@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const crypto = require('crypto');
 const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
+const addOnConsentSchema = require('./addOnConsentSchema');
 
 // Personal API tokens ("cel_..." bearer credentials) for machine clients such
 // as the Home Assistant integration. Design notes (docs/ha-push-events.md §3):
@@ -87,11 +88,12 @@ const apiTokenSchema = new mongoose.Schema({
   // A token minted through the OAuth flow (routes/mcpOAuth.js) is a normal
   // scoped cel_ token PLUS the fields below. A user-minted PAT leaves them
   // all null/unset. OAuth is layered on the existing token store: the access
-  // token IS a scoped cel_ token, so it inherits instant revoke and the
-  // connected-tokens UI — it just also expires and can be refreshed. What
-  // holds it to one surface is its `audience`, enforced by
-  // middleware/apiTokenAuth before the SCOPE_ALLOWLIST is read, not by the
-  // allowlist.
+  // token IS a scoped cel_ token, so it inherits instant revoke — it just also
+  // expires and can be refreshed. Settings lists an AI connection among the
+  // tokens (routes/tokens.js), an add-on's keys as one connected add-on
+  // (services/addOnConnections). What holds a key to one surface is its
+  // `audience`, enforced by middleware/apiTokenAuth before the SCOPE_ALLOWLIST
+  // is read, not by the allowlist.
   //
   // origin: 'oauth' = issued through consent, to an AI connection or an
   // add-on; 'personal' = a user-minted PAT or a device's token.
@@ -149,6 +151,10 @@ const apiTokenSchema = new mongoose.Schema({
   // No default, so absent is what every key but an add-on's stores. Immutable:
   // a key never changes from one kind into the other.
   audience: { type: String, enum: [API_AUDIENCE], immutable: true },
+  // On an add-on's key only: what its member agreed to, and to whom. Kept as it
+  // was given for as long as the row is, also after the key has ended. What the
+  // key may do is `scopes`.
+  consent: { type: addOnConsentSchema, immutable: true },
 
   // ─── Deprecated routes this token still calls (config/apiDeprecations) ────
   // Written when the token is answered on a deprecated route, so its owner —
@@ -179,8 +185,9 @@ const apiTokenSchema = new mongoose.Schema({
 // grant. Sparse: only OAuth tokens carry a refreshTokenHash.
 apiTokenSchema.index({ refreshTokenHash: 1 }, { sparse: true });
 // The live keys of one add-on, whoever holds them (services/addOnOps ends them
-// or takes a right off them). Partial: it holds add-on keys only, so a query
-// has to name `audience: 'api'` to use it (connectionFilter in services/mcpOAuth).
+// or takes a right off them, services/addOnConnections counts the members).
+// Partial: it holds add-on keys only, so a query has to name `audience: 'api'`
+// to use it (connectionFilter in services/mcpOAuth).
 apiTokenSchema.index({ oauthClientId: 1, revokedAt: 1 }, { partialFilterExpression: { audience: API_AUDIENCE } });
 
 /** SHA-256 hex of a raw token — the only form ever stored or queried. */

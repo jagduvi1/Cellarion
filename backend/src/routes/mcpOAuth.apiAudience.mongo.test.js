@@ -14,8 +14,10 @@
  * altered, through the driver.
  *
  * An add-on's rights are judged by its client row as it is now, so the suite
- * also edits and removes that row under a live key. It writes the row itself and
- * does not register an add-on (/api/add-ons): these are the tests of the keys.
+ * also edits and removes that row under a live key. It writes the two rows of an
+ * add-on itself and does not register one (/api/add-ons): these are the tests of
+ * the keys. A member allows an add-on as the page does: it asks for what to show
+ * (GET /api/add-ons/consent) and sends the version it got with the Allow.
  * Add-ons are switched on, except where a case switches them off.
  *
  * Every request stays on the test stack: FRONTEND_URL is a dead local address
@@ -74,7 +76,7 @@ const ONLY_FOR_MCP = { error: 'This token is only valid for the MCP endpoint' };
 const NO_RIGHT_TO_THIS = { error: 'API token scope insufficient for this request' };
 
 describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)', () => {
-  let server; let base; let User; let OAuthClient; let OAuthAuthCode; let ApiToken; let SCOPE_ALLOWLIST;
+  let server; let base; let User; let AddOn; let OAuthClient; let OAuthAuthCode; let ApiToken; let SCOPE_ALLOWLIST;
   const setAddOns = (state) => require('../config/featureFlags').set({ addOns: { state } });
 
   beforeAll(async () => {
@@ -82,11 +84,12 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     assertContractDb();
     await mongoose.connection.dropDatabase();
     User = require('../models/User');
+    AddOn = require('../models/AddOn');
     OAuthClient = require('../models/OAuthClient');
     OAuthAuthCode = require('../models/OAuthAuthCode');
     ApiToken = require('../models/ApiToken');
     ({ SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth'));
-    await Promise.all([User, OAuthClient, OAuthAuthCode, ApiToken].map((model) => model.syncIndexes()));
+    await Promise.all([User, AddOn, OAuthClient, OAuthAuthCode, ApiToken].map((model) => model.syncIndexes()));
     setAddOns('beta');
     server = http.createServer(require('../app')).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
@@ -138,12 +141,18 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     return { _id: user._id, session };
   };
 
-  /** The marked client row of an add-on; returns its client id. */
+  // What an add-on says about itself, as far as a consent records it.
+  const FACTS = { operator: 'Vine Ltd', website: 'https://planner.example/', privacyUrl: 'https://planner.example/privacy', cost: 'Free' };
+
+  /** The two rows of an add-on; returns its client id. */
   const addOnClient = async (clientName, scopes) => {
-    const row = await OAuthClient.create({
-      clientId: OAuthClient.generateClientId(), clientName, redirectUris: [ADDON_REDIRECT], audience: 'api', scopes,
+    const clientId = OAuthClient.generateAddOnClientId();
+    await AddOn.create({
+      ...FACTS, owner: new mongoose.Types.ObjectId(), name: clientName, nameKey: clientId, clientId,
+      purpose: 'Plans what to drink next', contactEmail: 'builder@planner.example', rulesVersion: '1', rulesAcceptedAt: new Date(),
     });
-    return row.clientId;
+    await OAuthClient.create({ clientId, clientName, redirectUris: [ADDON_REDIRECT], audience: 'api', scopes });
+    return clientId;
   };
 
   /** An assistant that registers itself, as every one does; returns its client id. */
@@ -158,6 +167,18 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     json: { client_id: clientId, redirect_uri: redirectUri, code_challenge: CHALLENGE, code_challenge_method: 'S256', approved: true, ...fields },
   });
 
+  /** What the page of an add-on asks for before it shows anything. */
+  const consentPage = (member, clientId, scope) => call('GET', `/api/add-ons/consent?${new URLSearchParams({
+    client_id: clientId, redirect_uri: ADDON_REDIRECT, scope,
+  })}`, { key: member.session });
+
+  /** The member opens the page of an add-on and allows `scopes` of what it asks for. */
+  const allow = async (member, clientId, fields) => {
+    const page = await consentPage(member, clientId, fields.scope);
+    expect(page.status).toBe(200);
+    return approve(member, clientId, ADDON_REDIRECT, { version: page.body.version, ...fields });
+  };
+
   const exchange = (clientId, approved, extra = {}) => call('POST', '/api/mcp/oauth/token', {
     form: {
       grant_type: 'authorization_code', client_id: clientId, code_verifier: VERIFIER,
@@ -169,16 +190,18 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     form: { grant_type: 'refresh_token', client_id: clientId, refresh_token: refreshToken, ...extra },
   });
 
-  /** The member connects an add-on; returns the answer of the exchange, with the client id. */
-  const connectAddOn = async (member, clientName = 'Cellar Planner') => {
-    const clientId = await addOnClient(clientName, ['wishlist_add']);
-    const approved = await approve(member, clientId, ADDON_REDIRECT, {
-      scope: 'identity wishlist_add', resource: API_URL, scopes: ['identity', 'wishlist_add'],
-    });
+  const BOTH = { scope: 'identity wishlist_add', scopes: ['identity', 'wishlist_add'] };
+
+  /** The member connects an add-on they may have connected before; returns the answer of the exchange, with the client id. */
+  const connectTo = async (member, clientId) => {
+    const approved = await allow(member, clientId, { ...BOTH, resource: API_URL });
     expect(approved.status).toBe(200);
     // A client that follows RFC 8707 names the resource again here.
     return { clientId, ...(await exchange(clientId, approved, { resource: API_URL })) };
   };
+
+  /** The same for a new add-on. */
+  const connectAddOn = async (member, clientName = 'Cellar Planner') => connectTo(member, await addOnClient(clientName, ['wishlist_add']));
 
   /** The member connects an assistant; returns the answer of the exchange, with the client id. */
   const connectAi = async (member, clientName = 'Test Assistant') => {
@@ -223,12 +246,15 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     const authorize = await call('GET', `/api/mcp/oauth/authorize?${query}`);
     expect(authorize.status).toBe(302);
     const page = new URL(authorize.headers.get('location'));
-    expect(`${page.origin}${page.pathname}`).toBe('http://127.0.0.1:9/connect-ai/authorize');
+    expect(`${page.origin}${page.pathname}`).toBe('http://127.0.0.1:9/add-ons/connect');
     expect(page.searchParams.get('resource')).toBe(API_URL);
+    expect(page.searchParams.has('client_name')).toBe(false);
 
     // The member leaves one of the asked rights out.
-    const approved = await approve(member, clientId, ADDON_REDIRECT, { scope: asked, resource: API_URL, scopes: ['identity', 'cellar_read'] });
+    const approved = await allow(member, clientId, { scope: asked, resource: API_URL, scopes: ['identity', 'cellar_read'] });
     expect(approved.status).toBe(200);
+    const consent = { ...FACTS, name: 'Cellar Planner', at: expect.any(Date), rights: ['identity', 'cellar_read'], checked: false };
+    expect((await OAuthAuthCode.collection.findOne({ clientId })).consent).toEqual(consent);
     const issued = await exchange(clientId, approved);
     expect(issued.status).toBe(200);
     expect(issued.body.scope).toBe('identity cellar_read');
@@ -239,6 +265,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
       audience: 'api', resource: API_URL, name: 'Cellar Planner', scopes: ['identity', 'cellar_read'],
     };
     expect(row).toMatchObject(granted);
+    expect(row.consent).toEqual(consent);
 
     // A refresh gives the same key another secret and nothing else, whatever it
     // asks for. So does the same spent refresh token sent again at once, by an
@@ -268,7 +295,9 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
 
     // It ends itself, and with it the refresh token.
     expect((await call('DELETE', '/api/tokens/self', { key })).status).toBe(200);
-    expect((await ApiToken.collection.findOne({ _id: row._id })).revokedAt).toBeInstanceOf(Date);
+    const ended = await ApiToken.collection.findOne({ _id: row._id });
+    expect(ended.revokedAt).toBeInstanceOf(Date);
+    expect(ended.consent).toEqual(row.consent);
     const dead = await call('DELETE', '/api/tokens/self', { key });
     expect(dead.status).toBe(401);
     expect(dead.body).toEqual({ error: 'Invalid token' });
@@ -289,6 +318,8 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     expect(client).not.toHaveProperty('scopes');
     const row = await storedKey(key);
     expect(row).not.toHaveProperty('audience');
+    expect(row).not.toHaveProperty('consent');
+    expect(await OAuthAuthCode.collection.findOne({ clientId: ai.clientId })).not.toHaveProperty('consent');
     expect(row).toMatchObject({ origin: 'oauth', name: 'Test Assistant (AI)', resource: MCP_URL, scopes: ['read', 'write'] });
 
     // What it may reach follows from what kind of key it is, never from the
@@ -350,11 +381,18 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
 
     // Full of add-ons: an assistant still gets in, another add-on does not.
     const collector = await newMember('collector');
+    const clientId = await addOnClient('Cellar Planner', ['wishlist_add']);
+    const early = await allow(collector, clientId, BOTH);
+    expect(early.status).toBe(200);
     await twenty(collector, { audience: 'api', scopes: ['identity'] });
     expect((await connectAi(collector)).status).toBe(200);
-    const oneAddOnMore = await connectAddOn(collector);
-    expect(oneAddOnMore.status).toBe(400);
-    expect(oneAddOnMore.body).toEqual({ error: 'invalid_grant', error_description: 'too many connected add-ons (max 20); revoke one in Settings' });
+    // The member reads it on the page. A code from before the last place was
+    // taken is refused as well.
+    const oneAddOnMore = await allow(collector, clientId, BOTH);
+    expect([oneAddOnMore.status, oneAddOnMore.body]).toEqual([409, { error: expect.any(String), code: 'addon_connections_full', max: 20 }]);
+    const tooLate = await exchange(clientId, early);
+    expect([tooLate.status, tooLate.body]).toEqual([400, { error: 'invalid_grant', error_description: oneAddOnMore.body.error }]);
+    expect(await ApiToken.countDocuments({ user: collector._id, oauthClientId: clientId })).toBe(0);
 
     // Full of assistants: the other way round.
     const talker = await newMember('talker');
@@ -363,6 +401,108 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     const oneAiMore = await connectAi(talker);
     expect(oneAiMore.status).toBe(400);
     expect(oneAiMore.body).toEqual({ error: 'invalid_grant', error_description: 'too many active AI connections (max 20); revoke one in Settings' });
+  });
+
+  test('an add-on with all its members lets no other in, and Cancel still goes back to it', async () => {
+    const [last, late, refused] = [await newMember('last-in'), await newMember('late'), await newMember('refused')];
+    const clientId = await addOnClient('Cellar Planner', ['wishlist_add']);
+    const codes = [await allow(last, clientId, BOTH), await allow(late, clientId, BOTH)];
+    expect(codes.map((code) => code.status)).toEqual([200, 200]);
+    await ApiToken.create(Array.from({ length: 24 }, (_, i) => ({
+      user: new mongoose.Types.ObjectId(), name: 'Cellar Planner', tokenHash: sha256(`${clientId}-${i}`), origin: 'oauth',
+      audience: 'api', oauthClientId: clientId, scopes: ['identity'], expiresAt: new Date(),
+    })));
+
+    // Two were told yes while there was one place.
+    expect((await exchange(clientId, codes[0])).status).toBe(200);
+    const tooLate = await exchange(clientId, codes[1]);
+    expect([tooLate.status, tooLate.body.error]).toEqual([400, 'invalid_grant']);
+    const full = await allow(refused, clientId, BOTH);
+    expect([full.status, full.body.code, full.body.max]).toEqual([409, 'addon_full', 25]);
+    expect(await ApiToken.countDocuments({ user: { $in: [late._id, refused._id] } })).toBe(0);
+    expect(await OAuthAuthCode.countDocuments({ user: refused._id })).toBe(0);
+
+    const cancelled = await approve(refused, clientId, ADDON_REDIRECT, { approved: false, state: 'xyz' });
+    expect([cancelled.status, cancelled.body]).toEqual([200, { redirect: `${ADDON_REDIRECT}?error=access_denied&state=xyz` }]);
+    // Whoever is in can connect another device.
+    expect((await connectTo(last, clientId)).status).toBe(200);
+  });
+
+  test('the sixth key for one add-on ends the oldest, and nothing else', async () => {
+    const member = await newMember('many-devices');
+    const other = await connectAddOn(member, 'Shopping List');
+    const devices = [await connectAddOn(member)];
+    while (devices.length < 6) devices.push(await connectTo(member, devices[0].clientId));
+    expect(devices.map((device) => device.status)).toEqual(Array(6).fill(200));
+
+    const alive = await Promise.all([...devices, other].map(({ body }) => useKey(body.access_token)));
+    expect(alive.map((r) => r.status)).toEqual([401, 403, 403, 403, 403, 403, 403]);
+  });
+
+  test('a right left out of a new consent is gone from every device and from a code not used yet; the records stay', async () => {
+    const member = await newMember('second-thoughts');
+    const phone = await connectAddOn(member);
+    const { clientId } = phone;
+    const tablet = await connectTo(member, clientId);
+    const unused = await allow(member, clientId, BOTH);
+    expect((await consentPage(member, clientId, BOTH.scope)).body.held).toEqual(['identity', 'wishlist_add']);
+
+    await openCellarsTo('wishlist_add', async () => {
+      expect((await useKey(phone.body.access_token)).status).toBe(200);
+      const fewer = await allow(member, clientId, { ...BOTH, scopes: ['identity'] });
+      expect(fewer.status).toBe(200);
+      for (const { body } of [phone, tablet]) {
+        expect((await useKey(body.access_token)).status).toBe(403);
+        expect(await storedKey(body.access_token)).toMatchObject({ scopes: ['identity'], consent: { rights: ['identity', 'wishlist_add'] } });
+      }
+      const issued = await exchange(clientId, unused);
+      expect([issued.status, issued.body.scope]).toEqual([200, 'identity']);
+    });
+  });
+
+  test('an add-on edited while its page is open: the member has to read it again, and what they allowed stays on record', async () => {
+    const member = await newMember('reader');
+    const clientId = await addOnClient('Cellar Planner', ['wishlist_add']);
+    const { version } = (await consentPage(member, clientId, BOTH.scope)).body;
+    await AddOn.updateOne({ clientId }, { $set: { operator: 'New Owner Ltd' } });
+
+    for (const stale of [{ version }, { version: undefined }, { version: { $ne: null } }]) {
+      const refused = await approve(member, clientId, ADDON_REDIRECT, { ...BOTH, ...stale });
+      expect([refused.status, refused.body.code]).toEqual([409, 'addon_changed']);
+    }
+    expect(await OAuthAuthCode.countDocuments({ clientId })).toBe(0);
+
+    const { status, body } = await connectTo(member, clientId);
+    expect(status).toBe(200);
+    await AddOn.updateOne({ clientId }, { $set: { operator: 'Newer Owner Ltd' } });
+    expect((await storedKey(body.access_token)).consent).toMatchObject({ operator: 'New Owner Ltd', website: FACTS.website });
+  });
+
+  test('a member who removes an add-on ends its keys and the code it kept back', async () => {
+    const member = await newMember('remover');
+    const { clientId, body } = await connectAddOn(member);
+    const keptBack = await allow(member, clientId, BOTH);
+    const other = await connectAddOn(member, 'Shopping List');
+
+    expect((await call('DELETE', `/api/add-ons/connected/${clientId}`, { key: member.session })).status).toBe(200);
+    expect((await useKey(body.access_token)).status).toBe(401);
+    const refused = await exchange(clientId, keptBack);
+    expect([refused.status, refused.body.error]).toEqual([400, 'invalid_grant']);
+    expect(await ApiToken.countDocuments({ user: member._id, oauthClientId: clientId, revokedAt: null })).toBe(0);
+    expect((await useKey(other.body.access_token)).status).toBe(403);
+  });
+
+  test('an add-on that cannot be shown is refused on our own page, an assistant with an answer of its own', async () => {
+    const [addOnId, aiId] = [await addOnClient('Cellar Planner', []), await aiClient('Test Assistant')];
+    const authorize = async (clientId) => {
+      const query = new URLSearchParams({ client_id: clientId, redirect_uri: 'https://evil.example/cb', response_type: 'code', state: 'xyz' });
+      const res = await call('GET', `/api/mcp/oauth/authorize?${query}`);
+      return [res.status, res.headers.get('location') || res.body.error];
+    };
+    expect(await authorize(addOnId)).toEqual([302, 'http://127.0.0.1:9/add-ons/connect?error=redirect_uri']);
+    expect(await authorize(OAuthClient.generateAddOnClientId())).toEqual([302, 'http://127.0.0.1:9/add-ons/connect?error=invalid_client']);
+    expect(await authorize(aiId)).toEqual([400, 'invalid_request']);
+    expect(await authorize(OAuthClient.generateClientId())).toEqual([400, 'invalid_client']);
   });
 
   test('Cellar Chat is told of a connected AI only when there is one, not for an add-on', async () => {
@@ -379,7 +519,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     expect(await aiConnected()).toBe(true);
   });
 
-  test("the member's data export names the audience on the add-on key only", async () => {
+  test("the member's data export names the audience, and who was allowed what, on the add-on key only", async () => {
     const member = await newMember('exporter');
     await ApiToken.create({ user: member._id, name: 'My script', tokenHash: sha256('exporter-script'), scopes: ['read'] });
     expect((await connectAi(member)).status).toBe(200);
@@ -393,9 +533,13 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
       'Test Assistant (AI)': 'not in the row',
       'Cellar Planner': 'api',
     });
+    const consents = exported.body.apiTokens.filter((t) => 'consent' in t).map((t) => [t.name, t.consent]);
+    expect(consents).toEqual([['Cellar Planner', {
+      ...FACTS, name: 'Cellar Planner', at: expect.any(String), rights: ['identity', 'wishlist_add'], checked: false,
+    }]]);
   });
 
-  test('revoking in Settings and a password change both end an add-on key', async () => {
+  test('ending the key by its id and a password change both end an add-on key', async () => {
     const member = await newMember('careful');
     const script = ApiToken.generateToken();
     await ApiToken.create({ user: member._id, name: 'My script', tokenHash: sha256(script), scopes: ['read'] });
@@ -409,11 +553,12 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     };
     expect((await useKey(first.body.access_token)).status).toBe(403);
 
-    // Settings lists the key by the add-on's name, and ends that one alone.
+    // The tokens a member sees are not the add-ons' keys, but one can still be
+    // ended there, and that one alone.
     const list = (await call('GET', '/api/tokens', { key: member.session })).body;
-    expect(list.map((t) => t.name).sort()).toEqual(['Cellar Planner', 'My script', 'Shopping List']);
-    const listed = list.find((t) => t.name === 'Cellar Planner');
-    expect((await call('DELETE', `/api/tokens/${listed.id}`, { key: member.session })).status).toBe(200);
+    expect(list.map((t) => t.name)).toEqual(['My script']);
+    const { _id } = await storedKey(first.body.access_token);
+    expect((await call('DELETE', `/api/tokens/${_id}`, { key: member.session })).status).toBe(200);
     await isOver(first);
     expect((await useKey(second.body.access_token)).status).toBe(403);
 
@@ -447,7 +592,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
   test('a code approved before the add-on was edited gives only what the add-on still has', async () => {
     const member = await newMember('early');
     const clientId = await addOnClient('Cellar Planner', ['wishlist_add', 'cellar_read']);
-    const consent = () => approve(member, clientId, ADDON_REDIRECT, {
+    const consent = () => allow(member, clientId, {
       scope: 'identity wishlist_add cellar_read', scopes: ['identity', 'wishlist_add', 'cellar_read'],
     });
     const [first, second] = [await consent(), await consent()];
@@ -497,7 +642,10 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
         const refused = await refresh(waiting.clientId, waiting.body.refresh_token);
         expect([refused.status, refused.body]).toEqual([401, (await refresh('mcpc_nobody', 'x')).body]);
         const asked = await approve(member, waiting.clientId, ADDON_REDIRECT, { scope: 'identity', scopes: ['identity'] });
-        expect([asked.status, asked.body]).toEqual([400, { error: 'unknown client' }]);
+        expect([asked.status, asked.body.code]).toEqual([400, 'addon_link_invalid']);
+        // The member can still see what they connected.
+        const connected = (await call('GET', '/api/add-ons/connected', { key: member.session })).body.connected;
+        expect(connected.map((addOn) => addOn.name)).toEqual(['Three', 'Two', 'One']);
 
         // Both ways to end a key.
         expect((await call('DELETE', '/api/tokens/self', { key: selfEnding.body.access_token })).status).toBe(200);

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const addOnConsentSchema = require('./addOnConsentSchema');
 
 /**
  * OAuthAuthCode — a single-use OAuth 2.1 authorization code (RFC 6749 §4.1),
@@ -17,7 +18,8 @@ const crypto = require('crypto');
  * index reaps expired codes; the expiresAt check at exchange is the real guard.
  * GDPR: has a user ref, so it is registered in userDataRegistry (purged on
  * account deletion); nothing to export (an ephemeral, already-redeemed or
- * expired credential is not meaningful personal data).
+ * expired credential is not meaningful personal data, and the `consent` of an
+ * add-on's code is exported from the key it became).
  */
 const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 
@@ -30,6 +32,9 @@ const oauthAuthCodeSchema = new mongoose.Schema({
   codeChallengeMethod: { type: String, enum: ['S256'], default: 'S256' },
   scopes: { type: [String], required: true },
   resource: { type: String, default: null },
+  // On an add-on's code only: what the member agreed to. /token copies it to the
+  // key.
+  consent: { type: addOnConsentSchema },
   consumedAt: { type: Date, default: null },
   expiresAt: { type: Date, required: true },
   createdAt: { type: Date, default: Date.now },

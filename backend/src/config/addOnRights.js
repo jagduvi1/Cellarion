@@ -54,4 +54,18 @@ const ADDON_BASE_SCOPE = 'identity';
 const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read']);
 const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match']);
 
-module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES };
+// How many connections there may be; services/addOnConnections counts them.
+const ADDON_LIMITS = Object.freeze({
+  // Members of an add-on that Cellarion has not checked. Nothing marks one as
+  // checked, so this holds for every add-on.
+  membersUnchecked: 25,
+  // A member counts among them while a key of theirs was issued or refreshed
+  // within this many days.
+  memberIdleDays: 30,
+  // Add-ons one member can have connected.
+  connectionsPerMember: 20,
+  // Keys one member can hold for one add-on: a phone, a tablet, a reinstall.
+  keysPerConnection: 5,
+});
+
+module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES, ADDON_LIMITS };

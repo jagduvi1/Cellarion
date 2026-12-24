@@ -2,8 +2,8 @@ const mongoose = require('mongoose');
 
 /**
  * AddOn — an add-on a member registered: whose it is, and what it says about
- * itself. Members are to read all of it except the contact address, which is
- * for Cellarion only.
+ * itself. Members read all of it on the approve screen (services/
+ * addOnConnections), except the contact address, which is for Cellarion only.
  *
  * Its rights, its return addresses and where it runs are not here. They live
  * on its one OAuthClient row (`clientId`), because that row is what the consent

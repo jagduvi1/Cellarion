@@ -1,0 +1,90 @@
+/* The approve screen of an add-on. The card is Login.css's, the option boxes and
+   the buttons are ConnectAiAuthorize.css's; both are imported by the page. */
+
+/* The builder may write 200 characters without a space. */
+.connect-add-on {
+  overflow-wrap: anywhere;
+}
+
+.connect-add-on .login-header {
+  margin-bottom: 1rem;
+}
+
+.connect-add-on h2 {
+  font: var(--text-title);
+  color: var(--color-text);
+  margin: 0 0 0.5rem;
+}
+
+/* The sentence that matters most is not the palest one: in the light theme the
+   warning colour on its own background is hard to read at this size. */
+.connect-add-on .connect-add-on-warning {
+  font: var(--text-body);
+  color: var(--color-text);
+}
+
+.connect-add-on-reason {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+/* ── The builder's words, in a frame of their own ── */
+.connect-add-on-words {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.connect-add-on .connect-add-on-words h2 {
+  font: var(--text-ui);
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.5rem;
+}
+
+.connect-add-on-words dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.connect-add-on-words dt {
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.connect-add-on-words dd {
+  margin: 0;
+}
+
+/* The first of them is the name. */
+.connect-add-on-words dl > :first-child dd {
+  font: var(--text-h2);
+}
+
+/* ── What it may do ── */
+.connect-add-on-rights p {
+  margin: 0 0 0.6rem;
+}
+
+.connect-add-on input[type="checkbox"] {
+  accent-color: var(--color-primary);
+}
+
+.connect-add-on-all {
+  display: block;
+  padding: 0.35rem 0.75rem 0.6rem;
+  cursor: pointer;
+}
+
+/* A right this build does not know shows its bare name, one long word. */
+.connect-add-on .oauth-consent-level-text {
+  min-width: 0;
+}
+
+.connect-add-on .connect-add-on-fixed {
+  cursor: default;
+}
