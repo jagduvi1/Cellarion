@@ -269,6 +269,15 @@
   min-height: 3rem;
 }
 
+.tasting-wide-btn + .help-text {
+  margin-top: 0.5rem;
+}
+
+/* The calendar symbol the browser draws in the field is black without this. */
+[data-theme='dark'] .tasting-field input[type='datetime-local'] {
+  color-scheme: dark;
+}
+
 .tasting-link-btn {
   background: none;
   border: 0;
