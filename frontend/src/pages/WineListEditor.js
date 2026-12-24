@@ -2,12 +2,18 @@ import { useState, useEffect, useCallback, useId, useRef, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
-import { getWineList, updateWineList, publishWineList, unpublishWineList, uploadWineListLogo, getWineListStats, previewWineListPdf, getCellarWines } from '../api/wineLists';
-import { buildSections, groupingLevels, sortInForce, LEVEL_FIELDS } from '../utils/wineListSections';
+import { publishWineList, unpublishWineList, uploadWineListLogo, getWineListStats } from '../api/wineLists';
+import { buildSections, groupingLevels, keyOf, sortInForce, LEVEL_FIELDS } from '../utils/wineListSections';
 import { NO_OWN_KEYS, isHeadingKey } from '../utils/wineListFields';
-import { fieldChoices, fieldsWithValues, loadOwnKeys, usesOwnFields, withLevels } from '../utils/wineListFieldChoices';
+import { fieldChoices, fieldsWithValues, withLevels } from '../utils/wineListFieldChoices';
+import { loadWineListEditor } from '../utils/loadWineListEditor';
+import { openWineListPdf } from '../utils/openWineListPdf';
+import { canEditCellar } from '../utils/cellarRole';
+import { friendlyError, messageForCode, messageForResponse, responseError } from '../utils/friendlyError';
+import useWineListAutosave from '../hooks/useWineListAutosave';
 import HeadingOrder from '../components/wineList/HeadingOrder';
 import OwnFieldOptions from '../components/wineList/OwnFieldOptions';
+import SavingEnded from '../components/wineList/SavingEnded';
 import WineFieldRows from '../components/wineList/WineFieldRows';
 import WineListMenu from '../components/WineListMenu';
 import IntegerField from '../components/IntegerField';
@@ -30,12 +36,6 @@ const LANGUAGE_OPTIONS = [
   { value: 'it', label: 'Italiano' },
 ];
 
-const AUTOSAVE_DELAY = 1500;
-
-/** Canonical key for an entry or picker item: wine + vintage + bottle size. */
-const keyOf = (e) =>
-  `${e.wine?._id || e.wine}|${e.vintage || 'NV'}|${e.bottleSize || '750ml'}`;
-
 /**
  * Suggested glass price from the list's glass pricing rule.
  * MUST stay identical to the backend's canonical copy in
@@ -51,179 +51,71 @@ const suggestGlassPrice = (listPrice, layout = {}) => {
   return Math.max(step, Math.round(raw / step) * step);
 };
 
-/** The exact body PUT /api/wine-lists/:id accepts — also the autosave dirty-check unit. */
-const buildPayload = (wineList) => ({
-  name: wineList.name,
-  structureMode: wineList.structureMode,
-  language: wineList.language,
-  sections: wineList.sections,
-  autoGrouping: wineList.autoGrouping,
-  autoGroupEntries: wineList.autoGroupEntries,
-  branding: wineList.branding,
-  layout: wineList.layout,
+/**
+ * What a save writes (PUT /api/wine-lists/:id), as text: also what tells whether
+ * there is something to save. Not the logo and not what publishing sets: those
+ * have routes of their own, and a change of them alone is nothing to save.
+ */
+const payloadOf = ({ name, structureMode, language, sections, autoGrouping, autoGroupEntries, branding, layout }) => JSON.stringify({
+  name,
+  structureMode,
+  language,
+  sections,
+  autoGrouping,
+  autoGroupEntries,
+  branding: { restaurantName: branding?.restaurantName, tagline: branding?.tagline, footerText: branding?.footerText },
+  layout,
 });
 
-function WineListEditor() {
+/** Is there no wine on the list yet? */
+const isEmpty = (list) => (list.structureMode === 'custom'
+  ? !(list.sections || []).some(s => (s.entries || []).length > 0)
+  : !(list.autoGroupEntries || []).length);
+
+function WineListEditor({ cellarId, listId }) {
   const { t } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
-  const { id: cellarId, listId } = useParams();
   const { apiFetch } = useAuth();
 
   const [wineList, setWineList] = useState(null);
   const [wines, setWines] = useState([]);
-  const [ownKeys, setOwnKeys] = useState(NO_OWN_KEYS); // the owner's own data fields: reference → key
+  const [ownKeys, setOwnKeys] = useState(NO_OWN_KEYS); // the members' own data fields: reference → key
   const [loading, setLoading] = useState(true);
-  const [saveState, setSaveState] = useState('saved'); // saved | unsaved | saving | error
-  // Why the last save failed: the server's own reason when it answered with
-  // one, '' when it answered without, null when the request never got through.
-  // A refused save must not show as "check your connection": the reason the
-  // server gave is what the owner needs to see.
-  const [saveError, setSaveError] = useState(null);
   const [activeTab, setActiveTab] = useState('wines');
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // why the list did not open
   const [bulkPercent, setBulkPercent] = useState('');
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [showQuickStart, setShowQuickStart] = useState(false);
   const [wineSearch, setWineSearch] = useState('');
-  const [saveTick, setSaveTick] = useState(0);
 
   const fieldId = useId();
-  const lastSavedRef = useRef(null);
-  const lastErrorRef = useRef(null);
-  const savingRef = useRef(false);
   // On a phone the tabs scroll sideways; the chosen one is brought into view.
   const activeTabRef = useRef(null);
   useEffect(() => {
     activeTabRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [activeTab]);
 
-  // Load wine list and the cellar's distinct wines
-  const fetchData = useCallback(async () => {
-    try {
-      const [wlRes, winesRes, firstKeys] = await Promise.all([
-        getWineList(apiFetch, listId),
-        getCellarWines(apiFetch, cellarId),
-        loadOwnKeys(apiFetch),
-      ]);
-      const wlData = await wlRes.json();
-      const winesData = await winesRes.json();
+  const payload = useMemo(() => (wineList ? payloadOf(wineList) : null), [wineList]);
+  const { saveState, failure, ended, save, loaded } = useWineListAutosave(listId, payload,
+    (lost) => alert(t('wineLists.notSavedOnLeaving', { name: wineList.name, reason: friendlyError(lost, t) })));
 
-      if (!wlRes.ok) { setError(wlData.error || t('wineLists.saveFailed')); return; }
-      if (!winesRes.ok) { setError(winesData.error || t('wineLists.saveFailed')); return; }
-      // Only a list that uses own fields needs them (usesOwnFields says why):
-      // it asks once more, and is not opened without them.
-      const needsKeys = !firstKeys && usesOwnFields(wlData);
-      const keys = needsKeys ? await loadOwnKeys(apiFetch) : firstKeys;
-      if (!keys && needsKeys) { setError(t('wineLists.loadFailed')); return; }
-
-      // Wines already on the list but out of stock are absent from the
-      // picker data — merge them in (stock 0) so their entries stay editable.
-      const { resolvedWines, ...list } = wlData;
-      const pickerKeys = new Set(winesData.map(keyOf));
-      const extras = (resolvedWines || [])
-        .filter(rw => !pickerKeys.has(rw.key))
-        .map(rw => ({ wine: rw.wine, vintage: rw.vintage, bottleSize: rw.bottleSize, stock: rw.stock, avgPrice: rw.avgPrice, fieldValues: rw.fieldValues, note: rw.note }));
-
-      setWineList(list);
-      setWines([...winesData, ...extras]);
-      setOwnKeys(keys || NO_OWN_KEYS);
-      lastSavedRef.current = JSON.stringify(buildPayload(list));
-
-      // Show quick-start if this is a fresh wine list (no entries yet)
-      const hasEntries = list.structureMode === 'custom'
-        ? (list.sections || []).some(s => (s.entries || []).length > 0)
-        : (list.autoGroupEntries || []).length > 0;
-      if (!hasEntries && winesData.length > 0) {
-        setShowQuickStart(true);
-      }
-    } catch {
-      setError(t('wineLists.networkError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [apiFetch, listId, cellarId, t]);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  // --- Autosave -------------------------------------------------------------
-  const payloadJson = useMemo(
-    () => (wineList ? JSON.stringify(buildPayload(wineList)) : null),
-    [wineList]
-  );
-
-  const save = useCallback(async (json, { force = false } = {}) => {
-    // In flight — the post-save tick reschedules. `force` bypasses the guard
-    // for the unmount flush, where no reschedule can ever run again.
-    if (savingRef.current && !force) return;
-    savingRef.current = true;
-    setSaveState('saving');
-    try {
-      const res = await updateWineList(apiFetch, listId, JSON.parse(json));
-      if (res.ok) {
-        lastSavedRef.current = json;
-        lastErrorRef.current = null;
-        setSaveError(null);
-        setSaveState('saved');
-      } else {
-        // The server answered: show its reason, never "check your connection".
-        let reason = '';
-        try { reason = (await res.json())?.error || ''; } catch { /* no JSON body */ }
-        lastErrorRef.current = json;
-        setSaveError(typeof reason === 'string' ? reason : '');
-        setSaveState('error');
-      }
-    } catch {
-      lastErrorRef.current = json;
-      setSaveError(null);
-      setSaveState('error');
-    } finally {
-      savingRef.current = false;
-      setSaveTick(tick => tick + 1); // re-evaluate: state may have moved on
-    }
-  }, [apiFetch, listId]);
+  const open = useCallback(({ list, wines: offered, ownKeys: keys }) => {
+    setWineList(list);
+    setWines(offered);
+    setOwnKeys(keys);
+    loaded(payloadOf(list), list.__v);
+    setShowQuickStart(isEmpty(list) && offered.length > 0);
+  }, [loaded]);
 
   useEffect(() => {
-    if (!payloadJson || loading) return undefined;
-    if (payloadJson === lastSavedRef.current) {
-      if (!savingRef.current) setSaveState('saved');
-      return undefined;
-    }
-    // A payload that just failed isn't retried until the user changes
-    // something or presses Save — no hammering a broken connection.
-    if (payloadJson === lastErrorRef.current) {
-      setSaveState('error');
-      return undefined;
-    }
-    setSaveState('unsaved');
-    const timer = setTimeout(() => save(payloadJson), AUTOSAVE_DELAY);
-    return () => clearTimeout(timer);
-  }, [payloadJson, loading, saveTick, save]);
-
-  // Warn before closing the tab with unsaved changes
-  useEffect(() => {
-    if (saveState === 'saved') return undefined;
-    const onBeforeUnload = (e) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [saveState]);
-
-  // Flush pending edits on unmount — beforeunload doesn't fire for in-app
-  // router navigation, and the debounce timer is cleared by its own cleanup,
-  // so without this a price typed right before clicking "back" is lost.
-  const payloadRef = useRef(null);
-  payloadRef.current = payloadJson;
-  useEffect(() => () => {
-    const pending = payloadRef.current;
-    if (pending && pending !== lastSavedRef.current && pending !== lastErrorRef.current) {
-      // Fire-and-forget; the request outlives the component. Forced past the
-      // in-flight guard — after unmount nothing can reschedule, so skipping
-      // here would silently drop edits made during an in-flight autosave.
-      save(pending, { force: true });
-    }
-  }, [save]);
-
-  const handleSave = () => { if (payloadJson) save(payloadJson); };
+    let current = true;
+    loadWineListEditor(apiFetch, cellarId, listId)
+      .then((data) => { if (current) open(data); })
+      .catch((err) => { if (current) setError(err); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [apiFetch, cellarId, listId, open]);
 
   // Load stats when dashboard tab is opened
   const loadStats = useCallback(async () => {
@@ -452,11 +344,11 @@ function WineListEditor() {
   const handlePublish = async () => {
     try {
       const res = await publishWineList(apiFetch, listId);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         setWineList(prev => ({ ...prev, shareToken: data.shareToken, isPublished: true }));
       } else {
-        alert(data.error || t('wineLists.publishFailed'));
+        alert(messageForResponse(res, data, t('wineLists.publishFailed'), t));
       }
     } catch { alert(t('wineLists.networkError')); }
   };
@@ -466,6 +358,8 @@ function WineListEditor() {
       const res = await unpublishWineList(apiFetch, listId);
       if (res.ok) {
         setWineList(prev => ({ ...prev, isPublished: false }));
+      } else {
+        alert(await responseError(res, t));
       }
     } catch { alert(t('wineLists.networkError')); }
   };
@@ -478,29 +372,16 @@ function WineListEditor() {
     formData.append('logo', file);
     try {
       const res = await uploadWineListLogo(apiFetch, listId, formData);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         setWineList(prev => ({
           ...prev,
           branding: { ...prev.branding, logoUrl: data.logoUrl },
         }));
       } else {
-        alert(data.error || t('wineLists.uploadFailed'));
+        alert(messageForResponse(res, data, t('wineLists.uploadFailed'), t));
       }
     } catch { alert(t('wineLists.uploadFailed')); }
-  };
-
-  // --- Preview PDF ---
-  const openPreview = async () => {
-    try {
-      const res = await previewWineListPdf(apiFetch, listId);
-      if (!res.ok) throw new Error('Failed to generate PDF');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
-    } catch {
-      alert(t('wineLists.pdfFailed'));
-    }
   };
 
   const menuUrl = wineList?.shareToken ? `${window.location.origin}/menu/${wineList.shareToken}` : '';
@@ -529,8 +410,23 @@ function WineListEditor() {
   });
 
   if (loading) return <div className="loading">Loading...</div>;
-  if (error) return <div className="alert alert-error">{error}</div>;
-  if (!wineList) return <div className="alert alert-error">{t('wineLists.loadFailed')}</div>;
+  // A list that cannot be opened, and one the member may look at but not change.
+  if (error || !canEditCellar(wineList)) {
+    return (
+      <div className="wle-page">
+        <div className="wle-header">
+          <Link to={`/cellars/${cellarId}/wine-lists`} className="back-link">&larr; {t('wineLists.backToWineLists')}</Link>
+        </div>
+        {error ? (
+          <div className="alert alert-error" role="alert">
+            {messageForCode(error.body, t) || `${t('wineLists.loadFailed')} ${friendlyError(error, t)}`}
+          </div>
+        ) : (
+          <div className="alert alert-info">{messageForCode({ code: 'wine_list_read_only' }, t)}</div>
+        )}
+      </div>
+    );
+  }
 
   const branding = wineList.branding || {};
   const selectedCount = getEntries().length;
@@ -548,9 +444,9 @@ function WineListEditor() {
     saved: t('wineLists.savedState'),
     unsaved: t('wineLists.unsavedChanges'),
     saving: t('wineLists.saving'),
-    // "check your connection" only when the request never got through; a
-    // server that answered gets its reason shown under the header instead.
-    error: saveError == null ? t('wineLists.autosaveFailed') : t('wineLists.saveFailed'),
+    // "check your connection" only when the request never got through; what a
+    // server that answered said is shown under the header, or by SavingEnded.
+    error: failure?.status ? t('wineLists.saveFailed') : t('wineLists.autosaveFailed'),
   }[saveState];
 
   const renderVintageSize = (vintage, bottleSize) => {
@@ -572,16 +468,19 @@ function WineListEditor() {
           />
           <div className="wle-header-actions">
             <span className={`wle-save-state ${saveState}`}>{saveLabel}</span>
-            <button className="btn btn-secondary" onClick={openPreview}>{t('wineLists.previewPdf')}</button>
-            <button className="btn btn-primary" onClick={handleSave} disabled={saveState === 'saving' || saveState === 'saved'}>
+            <button className="btn btn-secondary" onClick={() => openWineListPdf(apiFetch, listId, t)}>{t('wineLists.previewPdf')}</button>
+            <button className="btn btn-primary" onClick={() => save(payload)} disabled={ended || saveState === 'saving' || saveState === 'saved'}>
               {saveState === 'saving' ? t('wineLists.saving') : t('wineLists.save')}
             </button>
           </div>
         </div>
-        {saveState === 'error' && saveError && (
-          <div className="alert alert-error" role="alert">{t('wineLists.saveRefused', { reason: saveError })}</div>
+        {saveState === 'error' && failure?.status && !ended && (
+          <div className="alert alert-error" role="alert">{t('wineLists.saveRefused', { reason: friendlyError(failure, t) })}</div>
         )}
       </div>
+      {ended && (
+        <SavingEnded failure={failure} onLoadNewer={async () => open(await loadWineListEditor(apiFetch, cellarId, listId))} />
+      )}
 
       {/* Quick-start banner for empty lists */}
       {showQuickStart && (
@@ -646,7 +545,7 @@ function WineListEditor() {
           </div>
 
           {/* Auto-grouping options: up to three nested heading levels
-              (type › country › region, or the owner's own fields), the sort
+              (type › country › region, or the members' own fields), the sort
               within the deepest, and whether a heading that would hold one
               group is skipped. */}
           {wineList.structureMode === 'auto' && (() => {
@@ -1282,4 +1181,8 @@ function WineListEditor() {
   );
 }
 
-export default WineListEditor;
+/** One editor per list: what is typed in one, and its version, never reach another. */
+export default function WineListEditorPage() {
+  const { id, listId } = useParams();
+  return <WineListEditor key={listId} cellarId={id} listId={listId} />;
+}

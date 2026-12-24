@@ -1,5 +1,5 @@
 /**
- * "Show my notes under each wine" on the Layout tab of the wine list editor:
+ * "Show the notes on the bottles under each wine" on the Layout tab of the wine list editor:
  * the choice and the line that says who reads the notes, what is saved, and
  * that the preview shows the notes at once. The wines are those of the fixture
  * both renderers are held to; some of them have a note.
@@ -11,6 +11,7 @@ import fixture from '../../../backend/src/services/wineListSections.fixture.json
 vi.mock('../api/wineLists', () => ({
   getWineList: vi.fn(),
   getCellarWines: vi.fn(),
+  getWineListOwnFields: vi.fn(async () => ({ ok: true, json: async () => ({ keys: [] }) })),
   updateWineList: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
   publishWineList: vi.fn(),
   unpublishWineList: vi.fn(),
@@ -19,7 +20,6 @@ vi.mock('../api/wineLists', () => ({
   previewWineListPdf: vi.fn(),
 }));
 const { authState } = vi.hoisted(() => ({ authState: { apiFetch: vi.fn(), user: { _id: 'me' } } }));
-vi.mock('../api/personalData', () => ({ getPersonalDataKeys: vi.fn(async () => ({ ok: true, json: async () => ({ keys: [] }) })) }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => authState }));
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'c1', listId: 'l1' }),
@@ -30,14 +30,14 @@ const api = await import('../api/wineLists');
 const WineListEditor = (await import('./WineListEditor')).default;
 
 const res = (body) => ({ ok: true, status: 200, json: async () => body });
-const LABEL = 'Show my notes under each wine';
-const HINT = 'Everyone who opens the list then reads the notes on your bottles, also notes written later or by others who share the cellar. On a published list they show at once.';
+const LABEL = 'Show the notes on the bottles under each wine';
+const HINT = "Everyone who opens the list then reads the notes on the cellar's bottles, whoever wrote them, also notes written later. On a published list they show at once.";
 const withNote = fixture.lines.filter((l) => l.note);
 const inCellar = fixture.lines.filter((l) => l.stock > 0);
 
 async function open({ layout = {}, wines = inCellar, resolvedWines = [] } = {}) {
   api.getWineList.mockResolvedValue(res({
-    _id: 'l1', name: 'Spring menu', structureMode: 'auto', language: 'en',
+    _id: 'l1', __v: 0, userRole: 'owner', name: 'Spring menu', structureMode: 'auto', language: 'en',
     autoGrouping: { groupBy: 'type', levels: ['type'], withinGroup: 'name' },
     autoGroupEntries: fixture.lines.map((l, i) => ({ wine: l.wine._id, vintage: l.vintage, bottleSize: l.bottleSize, listPrice: 40, sortOrder: i })),
     sections: [], branding: {}, layout, resolvedWines,

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ownFieldHeadings } from '../../utils/wineListSections';
 import {
-  MAX_ORDERED_HEADINGS, headingOrderOf, withHeadingMoved, withoutHeadingOrder,
+  MAX_ORDERED_HEADINGS, fieldLabel, headingOrderOf, withHeadingMoved, withoutHeadingOrder,
 } from '../../utils/wineListFieldChoices';
 
 // What "back to the field's own order" is called: the order utils/wineListFields sorts that type in.
@@ -43,10 +43,10 @@ function FieldHeadings({ fieldKey, headings, placed, onMove, onReset }) {
   return (
     <div className="wle-heading-order wle-auto-options-wide" role="group" aria-labelledby={titleId} onBlur={() => setMoved(null)}>
       <div className="wle-heading-order-head">
-        <span id={titleId}>{t('wineLists.headingOrder', { field: fieldKey.name })}</span>
+        <span id={titleId}>{t('wineLists.headingOrder', { field: fieldLabel(fieldKey) })}</span>
         <OrderButton
           className="btn btn-small btn-secondary"
-          aria-label={t('wineLists.orderReset', { order: ownOrder, field: fieldKey.name })}
+          aria-label={t('wineLists.orderReset', { order: ownOrder, field: fieldLabel(fieldKey) })}
           off={!placed}
           onClick={onReset}
         >

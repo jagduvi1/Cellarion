@@ -700,15 +700,13 @@ function CellarDetail() {
                         <Icon icon={Share2} /> {t('cellarDetail.share')}
                       </button>
                     )}
-                    {cellar.userRole === 'owner' && (
-                      <Link
-                        to={`/cellars/${id}/wine-lists`}
-                        className="more-menu-item"
-                        onClick={() => setMoreOpen(false)}
-                      >
-                        <Icon icon={ClipboardList} /> {t('cellarDetail.wineLists')}
-                      </Link>
-                    )}
+                    <Link
+                      to={`/cellars/${id}/wine-lists`}
+                      className="more-menu-item"
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <Icon icon={ClipboardList} /> {t('cellarDetail.wineLists')}
+                    </Link>
                     {(canEdit || cellar.userRole === 'owner') && <div className="more-menu-divider" />}
                     {canEdit && (
                       <Link
@@ -827,16 +825,14 @@ function CellarDetail() {
               </div>
               <Icon icon={ChevronRight} />
             </Link>
-            {cellar.userRole === 'owner' && (
-              <Link to={`/cellars/${id}/wine-lists`} className="overview-link-card">
-                <span className="overview-link-icon"><Icon icon={ClipboardList} size={20} /></span>
-                <div>
-                  <strong>{t('cellarDetail.wineLists')}</strong>
-                  <span>{t('cellarDetail.wineListsDesc')}</span>
-                </div>
-                <Icon icon={ChevronRight} />
-              </Link>
-            )}
+            <Link to={`/cellars/${id}/wine-lists`} className="overview-link-card">
+              <span className="overview-link-icon"><Icon icon={ClipboardList} size={20} /></span>
+              <div>
+                <strong>{t('cellarDetail.wineLists')}</strong>
+                <span>{t('cellarDetail.wineListsDesc')}</span>
+              </div>
+              <Icon icon={ChevronRight} />
+            </Link>
             <Link to={`/cellars/${id}/history`} className="overview-link-card">
               <span className="overview-link-icon"><Icon icon={HistoryIcon} size={20} /></span>
               <div>
@@ -1076,7 +1072,6 @@ function CellarDetail() {
               multi={dataIsMulti}
               rackKnown={!dataIsMulti && hasRacks === true}
               canBulkMove={!dataIsMulti && canEdit}
-              canAddToList={cellar?.userRole === 'owner'}
               canConsume={!dataIsMulti && canEdit}
               onBulkDone={() => { fetchCellarData(0); fetchStatistics(); fetchRacks(); }}
               onSelectModeChange={setSelecting}

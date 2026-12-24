@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import {
-  MAX_ORDERED_HEADINGS, fieldChoices, fieldsWithValues, loadOwnKeys, usesOwnFields,
+  MAX_ORDERED_HEADINGS, fieldChoices, fieldLabel, fieldsWithValues, loadOwnKeys, usesOwnFields,
   withHeadingMoved, withLevels, withoutHeadingOrder,
 } from './wineListFieldChoices';
 
@@ -15,16 +15,21 @@ const ownKeys = new Map([
 describe('loadOwnKeys', () => {
   const answer = (body, ok = true) => vi.fn(async () => ({ ok, json: async () => body }));
 
-  test('reads the member’s fields as reference → key', async () => {
+  test('reads the fields the list can use as reference → key', async () => {
     const apiFetch = answer({ keys: [{ _id: id(SHELF), name: 'Shelf', type: 'text' }] });
-    expect([...await loadOwnKeys(apiFetch)]).toEqual([[SHELF, { _id: id(SHELF), name: 'Shelf', type: 'text' }]]);
-    expect(apiFetch).toHaveBeenCalledWith('/api/personal-data/keys');
+    expect([...await loadOwnKeys(apiFetch, 'l1')]).toEqual([[SHELF, { _id: id(SHELF), name: 'Shelf', type: 'text' }]]);
+    expect(apiFetch).toHaveBeenCalledWith('/api/wine-lists/l1/own-fields');
   });
 
-  test('is null, not empty, when they could not be read', async () => {
-    expect(await loadOwnKeys(answer({ error: 'no' }, false))).toBeNull();
-    expect(await loadOwnKeys(vi.fn(async () => { throw new Error('offline'); }))).toBeNull();
+  test('throws, and is never empty, when they could not be read', async () => {
+    await expect(loadOwnKeys(answer({ error: 'no' }, false), 'l1')).rejects.toThrow('no');
+    await expect(loadOwnKeys(vi.fn(async () => { throw new Error('offline'); }), 'l1')).rejects.toThrow('offline');
   });
+});
+
+test('a field is called by its name, and with whose it is only when the server says so', () => {
+  expect(fieldLabel({ name: 'Bin' })).toBe('Bin');
+  expect(fieldLabel({ name: 'Bin', member: 'Edda' })).toBe('Bin (Edda)');
 });
 
 test('usesOwnFields sees a field as a level, as the sort and on a wine', () => {

@@ -85,13 +85,13 @@
   color: var(--wlm-text);
 }
 
-/* The owner's own fields, in front of the name (a bin number). */
+/* Own data fields, in front of the name (a bin number). */
 .wlm-wine-before {
   color: var(--wlm-accent);
   margin-right: 0.25rem;
 }
 
-/* What the owner typed: a word wider than the page breaks instead of pushing
+/* What a member typed: a word wider than the page breaks instead of pushing
    it sideways. */
 .wlm-section-title,
 .wlm-sub-title,

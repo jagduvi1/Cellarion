@@ -3354,7 +3354,7 @@
   "personalData": {
     "title": "Dina vinuppgifter",
     "add": "+ Lägg till",
-    "intro": "Anteckningar om dina egna flaskor – proveniens, var du köpte dem, korkens skick. Synligt för alla som delar den här källaren. Publiceras bara om du själv tar med fältet på en vinlista som du publicerar. Fakta om själva vinet, som alkoholhalt, hör hemma i vinposten, där alla ägare ser dem.",
+    "intro": "Anteckningar om dina egna flaskor – proveniens, var du köpte dem, korkens skick. Synligt för alla som delar den här källaren. Publiceras bara om någon som får redigera den här källaren tar med fältet på en vinlista och publicerar den. Fakta om själva vinet, som alkoholhalt, hör hemma i vinposten, där alla ägare ser dem.",
     "empty": "Inget registrerat ännu.",
     "bottleSection": "Den här flaskan",
     "wineSection": "Det här vinet (alla dess flaskor)",

@@ -3093,7 +3093,7 @@
   "personalData": {
     "title": "Deine Weindaten",
     "add": "+ Hinzufügen",
-    "intro": "Notizen zu deinen eigenen Flaschen – Herkunft, wo du sie gekauft hast, Zustand des Korkens. Sichtbar für alle, die diesen Keller teilen. Veröffentlicht werden sie nur, wenn du das Feld in eine Weinliste aufnimmst, die du veröffentlichst. Fakten zum Wein selbst, etwa der Alkoholgehalt, gehören in den Weineintrag, wo jeder Besitzer sie sieht.",
+    "intro": "Notizen zu deinen eigenen Flaschen – Herkunft, wo du sie gekauft hast, Zustand des Korkens. Sichtbar für alle, die diesen Keller teilen. Veröffentlicht werden sie nur, wenn jemand, der diesen Keller bearbeiten darf, das Feld in eine Weinliste aufnimmt und sie veröffentlicht. Fakten zum Wein selbst, etwa der Alkoholgehalt, gehören in den Weineintrag, wo jeder Besitzer sie sieht.",
     "empty": "Noch nichts erfasst.",
     "bottleSection": "Diese Flasche",
     "wineSection": "Dieser Wein (alle Flaschen davon)",

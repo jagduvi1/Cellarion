@@ -4,8 +4,8 @@ import OwnFieldOptions from './OwnFieldOptions';
 import { MAX_WINE_FIELDS, fieldChoices } from '../../utils/wineListFieldChoices';
 
 /**
- * The block on the Layout tab of the wine list editor that puts the owner's
- * own fields on each wine: one row per field shown, and an empty one to add
+ * The block on the Layout tab of the wine list editor that puts own data
+ * fields on each wine: one row per field shown, and an empty one to add
  * the next. Nothing at all when there is no field to offer or to take away.
  *
  * `value` is layout.wineFields ([{ field, place }]) and `onChange` gets the new
