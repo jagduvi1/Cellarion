@@ -23,6 +23,7 @@ function FormerOwnerLists({ cellarId }) {
   useEffect(() => {
     let current = true;
     setLists([]);
+    setTarget(null);
     (async () => {
       try {
         const res = await getFormerOwnerWineLists(apiFetch, cellarId);
@@ -38,7 +39,8 @@ function FormerOwnerLists({ cellarId }) {
     const res = await unpublishWineList(apiFetch, target._id);
     if (!res.ok) throw httpError(res, await res.json().catch(() => null));
     setLists((prev) => prev.filter((l) => l._id !== target._id));
-    setTarget(null);
+    // Only this list's question: another may have been asked while it ran.
+    setTarget((asked) => (asked === target ? null : asked));
   };
 
   if (lists.length === 0) return null;

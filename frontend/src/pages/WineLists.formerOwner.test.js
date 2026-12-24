@@ -13,10 +13,10 @@ vi.mock('../api/wineLists', () => ({
   duplicateWineList: vi.fn(),
   unpublishWineList: vi.fn(),
 }));
-const { authState } = vi.hoisted(() => ({ authState: { apiFetch: vi.fn(), user: { _id: 'me' } } }));
+const { authState, route } = vi.hoisted(() => ({ authState: { apiFetch: vi.fn(), user: { _id: 'me' } }, route: { id: 'c1' } }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => authState }));
 vi.mock('react-router-dom', () => ({
-  useParams: () => ({ id: 'c1' }),
+  useParams: () => ({ id: route.id }),
   useNavigate: () => vi.fn(),
   Link: ({ children, to }) => <a href={to}>{children}</a>,
 }));
@@ -44,8 +44,12 @@ const section = () => heading().closest('section');
 const row = (name) => within(section()).getByRole('heading', { name }).closest('.wine-list-card');
 const show = async () => { await act(async () => { render(<WineLists />); }); };
 
+/** A promise answered by hand, for the order in which answers arrive. */
+const later = () => { let answer; const promise = new Promise((resolve) => { answer = resolve; }); return { promise, answer: (value) => act(async () => { answer(value); }) }; };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  route.id = 'c1';
   api.getWineLists.mockResolvedValue(res([OWN]));
   api.getFormerOwnerWineLists.mockResolvedValue(res([SPRING, WINTER]));
   api.unpublishWineList.mockResolvedValue(res({ isPublished: false }));
@@ -95,6 +99,30 @@ describe('the former owner\'s published lists', () => {
     expect(heading()).toBeNull();
     expect(document.querySelector('.alert')).toBeNull();
   });
+
+  test('another cellar has its own: the first one\'s are gone at once, and its late answer is not shown', async () => {
+    const [first, second, third] = [later(), later(), later()];
+    api.getFormerOwnerWineLists.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockReturnValueOnce(third.promise);
+    let page;
+    await act(async () => { page = render(<WineLists />); });
+    const goTo = (id) => act(async () => { route.id = id; page.rerender(<WineLists />); });
+
+    await goTo('c2');
+    expect(api.getFormerOwnerWineLists).toHaveBeenLastCalledWith(authState.apiFetch, 'c2');
+    await second.answer(res([WINTER]));
+    await first.answer(res([SPRING]));
+    expect(row('Winter menu')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Spring menu' })).toBeNull();
+
+    // A question about a list of this cellar does not follow to the next one.
+    fireEvent.click(within(row('Winter menu')).getByRole('button', { name: 'Unpublish' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await goTo('c3');
+    expect(heading()).toBeNull();
+    await third.answer(res([SPRING]));
+    expect(row('Spring menu')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 describe('taking one offline', () => {
@@ -132,6 +160,21 @@ describe('taking one offline', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.unpublishWineList).not.toHaveBeenCalled();
     expect(row('Spring menu')).toBeInTheDocument();
+  });
+
+  test('a late answer about one list leaves the question about another open', async () => {
+    const slow = later();
+    api.unpublishWineList.mockReturnValueOnce(slow.promise);
+    await show();
+    const first = await ask('Spring menu');
+    await confirm(first);
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+    const second = await ask('Winter menu');
+
+    await slow.answer(res({ isPublished: false }));
+    expect(screen.queryByRole('heading', { name: 'Spring menu' })).toBeNull();
+    expect(second).toBeInTheDocument();
+    expect(within(second).getByText(/^Take "Winter menu" offline\?/)).toBeInTheDocument();
   });
 
   test.each([
