@@ -10,8 +10,9 @@ const mongoose = require('mongoose');
  * remove the add-on, and audit rows expire. So nothing narrows `rights` when a
  * right is taken away later; what the key may do is `scopes`.
  *
- * Nothing is required and no value is checked here. The server fills every field
- * from its own rows, and a key is validated again as a whole when it is ended:
+ * Nothing is required and no value is checked here. The facts come from the
+ * server's own rows and the rights are the ones the member ticked, checked by
+ * /approve (routes/mcpOAuth.js). And a key is validated again as a whole when it is ended:
  * a right that no longer exists must not keep a member from ending it.
  */
 module.exports = new mongoose.Schema({

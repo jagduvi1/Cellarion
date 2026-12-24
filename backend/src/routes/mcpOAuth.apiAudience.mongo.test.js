@@ -642,7 +642,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
         const refused = await refresh(waiting.clientId, waiting.body.refresh_token);
         expect([refused.status, refused.body]).toEqual([401, (await refresh('mcpc_nobody', 'x')).body]);
         const asked = await approve(member, waiting.clientId, ADDON_REDIRECT, { scope: 'identity', scopes: ['identity'] });
-        expect([asked.status, asked.body]).toEqual([400, { error: 'unknown client' }]);
+        expect([asked.status, asked.body.code]).toEqual([400, 'addon_link_invalid']);
         // The member can still see what they connected.
         const connected = (await call('GET', '/api/add-ons/connected', { key: member.session })).body.connected;
         expect(connected.map((addOn) => addOn.name)).toEqual(['Three', 'Two', 'One']);

@@ -612,6 +612,36 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     }
   });
 
+  // The older code is used and its key not stored when the member's new answer
+  // takes the right off everything there is.
+  test('a right that is unticked at the same moment as an older code is exchanged is on no key that works', async () => {
+    const [builder, member] = [await newMember('unticked-builder'), await newMember('unticked-member')];
+    const addOn = await registered(builder, 'Second Thoughts');
+    for (let round = 0; round < 20; round += 1) {
+      const older = await codeFrom(member, addOn);
+      const { version } = (await consentPage(member, addOn)).body;
+      const [, second] = await Promise.all([
+        exchange(addOn, older),
+        new Promise((resolve) => { setTimeout(resolve, round % 7); }).then(() => approve(member, addOn, { version, scopes: ['identity'] })),
+      ]);
+      expect(second.status).toBe(200);
+      const live = (await storedKeys(member, addOn)).filter((key) => !key.revokedAt);
+      expect([round, live.flatMap((key) => key.scopes).filter((scope) => scope !== 'identity')]).toEqual([round, []]);
+      await remove(member, addOn);
+    }
+  });
+
+  test('a new password ends the connections, and an approval that is not used yet', async () => {
+    const [builder, member] = [await newMember('password-builder'), await newMember('password-member')];
+    const addOn = await registered(builder, 'Spare Code');
+    const [first, spare] = [await connect(member, addOn), await codeFrom(member, addOn)];
+    const changed = await call('POST', '/api/auth/change-password', { key: member.session, json: { currentPassword: PASSWORD, newPassword: 'Another-Passw0rd!23' } });
+    expect(changed.status).toBe(200);
+    expect(await use(first)).toBe(401);
+    expect(oauthRefusal(await exchange(addOn, spare))).toEqual([400, 'invalid_grant']);
+    expect((await storedKeys(member, addOn)).filter((key) => !key.revokedAt)).toEqual([]);
+  });
+
   test('only a signed-in member can see, allow or remove: no token can, and the demo cannot allow', async () => {
     const [member, stranger] = [await newMember('rightful'), await newMember('stranger')];
     const addOn = await registered(member, 'Private Matter');

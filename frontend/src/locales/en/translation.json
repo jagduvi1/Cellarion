@@ -7831,7 +7831,8 @@
       "builderSays": "What its builder says",
       "tick": "Tick what you want to allow.",
       "selectAll": "Select all",
-      "before": "You have connected this add-on before. What it may do already is ticked. Untick it to take it back.",
+      "before": "You have connected this add-on before. What it may do already is ticked.",
+      "untick": "Untick what you want to take back.",
       "responsible": "Whoever runs this add-on is responsible for what it receives. You can remove it at any time in Settings, but what it already has stays with them: ask them to delete it.",
       "payment": "Any payment is between you and them. Cellarion takes no part in it.",
       "sentTo": "Afterwards you are sent to {{host}}.",
@@ -7842,7 +7843,7 @@
     "connected": {
       "title": "Connected add-ons",
       "since": "Connected {{date}}",
-      "removeConfirm": "Remove \"{{name}}\"? It loses access to your account at once. What it has added stays.",
+      "removeConfirm": "Remove this add-on? It loses access to your account at once. What it has added stays.",
       "keeps": "What it has received stays with whoever runs it: ask them to delete it."
     }
   }

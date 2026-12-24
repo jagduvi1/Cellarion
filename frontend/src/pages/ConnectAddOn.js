@@ -146,7 +146,10 @@ function Rights({ rights, held, ticked, onChange, disabled }) {
       <h2 id={`${id}-title`}>{addOnFieldLabel(t, 'rights')}</h2>
       <div id={`${id}-hint`}>
         {held.length > 0 && (
-          <p>{t('addOns.consent.before', 'You have connected this add-on before. What it may do already is ticked. Untick it to take it back.')}</p>
+          <p>
+            {t('addOns.consent.before', 'You have connected this add-on before. What it may do already is ticked.')}
+            {held.some((right) => choices.includes(right)) && ` ${t('addOns.consent.untick', 'Untick what you want to take back.')}`}
+          </p>
         )}
         {choices.length > 0 && <p>{t('addOns.consent.tick', 'Tick what you want to allow.')}</p>}
       </div>
@@ -175,7 +178,7 @@ function Consent({ request }) {
   const [consent, setConsent] = useState(null); // the answer of GET /consent
   const [loadError, setLoadError] = useState(null);
   const [ticked, setTicked] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null); // 'allow' or 'cancel' while that answer is on its way
   // The body of an answer that did not do what was asked: {} when there was none.
   const [refused, setRefused] = useState(null);
 
@@ -206,8 +209,17 @@ function Consent({ request }) {
     setAttempt((n) => n + 1);
   };
 
+  // Whoever goes back while an Allow is on its way has left: the answer must not
+  // take them to the add-on. (Set here too: StrictMode runs the clean-up once
+  // and then the effect again.)
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
+
   const answer = async (approved) => {
-    setBusy(true);
+    setBusy(approved ? 'allow' : 'cancel');
     setRefused(null);
     let body = null;
     try {
@@ -220,6 +232,7 @@ function Consent({ request }) {
         }),
       });
       body = await res.json().catch(() => null);
+      if (!here.current) return;
       if (res.ok && body?.redirect) {
         // replace: Back then goes to the page before this one, not to a request
         // that is answered. The buttons stay off while the browser leaves.
@@ -228,7 +241,7 @@ function Consent({ request }) {
       }
     } catch { /* no answer at all: said in the same words as one without a reason */ }
     setRefused(body || {});
-    setBusy(false);
+    setBusy(null);
     if (body?.code === 'addon_changed') readAgain();
   };
 
@@ -245,7 +258,7 @@ function Consent({ request }) {
     <Refusal>{reasonOf(refused, t) || t('oauthConsent.failed', 'Could not complete the authorization. Please try again.')}</Refusal>
   );
   const cancel = (
-    <button type="button" className="btn btn-secondary" onClick={() => answer(false)} disabled={busy}>
+    <button type="button" className="btn btn-secondary" onClick={() => answer(false)} disabled={busy !== null}>
       {t('common.cancel', 'Cancel')}
     </button>
   );
@@ -272,7 +285,7 @@ function Consent({ request }) {
         </p>
       )}
       <BuilderWords addOn={addOn} />
-      <Rights rights={rights} held={held} ticked={ticked} onChange={setTicked} disabled={busy} />
+      <Rights rights={rights} held={held} ticked={ticked} onChange={setTicked} disabled={busy !== null} />
       <p>
         {t('addOns.consent.responsible', 'Whoever runs this add-on is responsible for what it receives. You can remove it at any time in Settings, but what it already has stays with them: ask them to delete it.')}
       </p>
@@ -285,8 +298,8 @@ function Consent({ request }) {
       {!changed && refusal}
       <div className="oauth-consent-actions">
         {cancel}
-        <button type="button" className="btn btn-primary" onClick={() => answer(true)} disabled={busy}>
-          {busy ? t('oauthConsent.working', 'Working…') : t('addOns.consent.allow', 'Allow')}
+        <button type="button" className="btn btn-primary" onClick={() => answer(true)} disabled={busy !== null}>
+          {busy === 'allow' ? t('oauthConsent.working', 'Working…') : t('addOns.consent.allow', 'Allow')}
         </button>
       </div>
     </>

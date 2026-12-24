@@ -1295,7 +1295,7 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
     // The builder took a right off meanwhile. That it is no longer offered would
     // tell the page nothing it can act on.
     ['it changed and no longer offers what was ticked', { record: { error: 'changed' } }, { scopes: ['identity', 'bottles_add'] }, 409, CHANGED],
-    ['nothing says any more who is behind it', { record: { error: 'unknown' } }, {}, 400, { error: 'unknown client' }],
+    ['nothing says any more who is behind it', { record: { error: 'unknown' } }, {}, 400, { error: expect.any(String), code: 'addon_link_invalid' }],
   ])('%s: the member is told, no code is made and nothing is taken back', async (_label, { blocked, record }, over, status, body) => {
     if (blocked) addOnConnections.whyBlocked.mockResolvedValueOnce(blocked);
     if (record) addOnConnections.consentRecord.mockResolvedValueOnce(record);
@@ -1307,7 +1307,20 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
     expect(logAudit).not.toHaveBeenCalled();
   });
 
-  test('Cancel asks for none of it, so it works for an add-on that is full, changed or gone', async () => {
+  // Its page is open meanwhile, and needs a reason it can show.
+  test.each([
+    ['is gone', null],
+    ['no longer has the return address', { ...ADDON_CLIENT, redirectUris: ['https://addon.example/new-callback'] }],
+  ])('an add-on that %s: Allow and Cancel both say that the link is not valid any more', async (_what, row) => {
+    OAuthClient.findOne.mockResolvedValue(row);
+    for (const approved of [true, false]) {
+      const r = await approve({ scopes: ['identity'], approved });
+      expect([r.status, await r.json()]).toEqual([400, { error: expect.any(String), code: 'addon_link_invalid' }]);
+    }
+    expect(OAuthAuthCode.create).not.toHaveBeenCalled();
+  });
+
+  test('Cancel asks for none of it, so it works for an add-on that is full or changed', async () => {
     const r = await jsonPost('/approve', {
       client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], state: 'xyz', approved: false,
     }, signedIn());
@@ -1323,7 +1336,7 @@ describe('an add-on edited after the consent', () => {
   afterAll(() => featureFlags.set({}));
 
   const codeDoc = {
-    clientId: ADDON_CLIENT.clientId, redirectUri: ADDON_CLIENT.redirectUris[0], codeChallenge: CHALLENGE,
+    _id: 'code1', clientId: ADDON_CLIENT.clientId, redirectUri: ADDON_CLIENT.redirectUris[0], codeChallenge: CHALLENGE,
     scopes: ['identity', 'wishlist_add', 'cellar_read'], resource: API_URL, user: USER,
     consent: { name: 'Wine Journal', rights: ['identity', 'wishlist_add', 'cellar_read'] },
   };
@@ -1364,6 +1377,12 @@ describe('an add-on edited after the consent', () => {
     expect(ApiToken.create).not.toHaveBeenCalled();
   });
 
+  test('keys that were ended to make room stand in the audit row of the new one', async () => {
+    addOnConnections.makeRoom.mockResolvedValueOnce(1);
+    expect((await exchangeWith({})).status).toBe(200);
+    expect(logAudit.mock.calls[0][3]).toEqual({ clientId: ADDON_CLIENT.clientId, scopes: codeDoc.scopes, keysEnded: 1 });
+  });
+
   test('room is made before the new key, and add-on keys are not counted as AI connections are', async () => {
     const order = [];
     addOnConnections.makeRoom.mockImplementationOnce(async (...args) => { order.push(['room', args[0], args[1].clientId]); });
@@ -1379,6 +1398,8 @@ describe('an add-on edited after the consent', () => {
     ['by the member', { codeThere: false }],
   ])('an add-on removed %s while the code is exchanged: no key is answered, and the one just stored is ended', async (_who, gone) => {
     const r = await exchangeWith({}, gone);
+    // A code that has lost a right since it was read counts as gone too.
+    expect(OAuthAuthCode.exists).toHaveBeenCalledWith({ _id: codeDoc._id, scopes: codeDoc.scopes });
     expect([r.status, (await r.json()).error]).toEqual([400, 'invalid_grant']);
     expect(ApiToken.updateOne).toHaveBeenCalledWith({ _id: 't9' }, { $set: { revokedAt: expect.any(Date) } });
     expect(logAudit).not.toHaveBeenCalled();

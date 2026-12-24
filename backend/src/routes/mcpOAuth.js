@@ -73,7 +73,7 @@ const oauthLimiter = rateLimit({
 });
 const eventBus = require('../services/eventBus');
 const {
-  CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, clientTerms, isSwitchedOffAddOn, scopesLeft, connectionFilter, verifyPkce,
+  CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isSwitchedOffAddOn, scopesLeft, connectionFilter, verifyPkce,
   isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, tokenResponse,
 } = require('../services/mcpOAuth');
 
@@ -163,9 +163,6 @@ function redirectError(res, redirectUri, error, description, state) {
 }
 // A member who pressed Connect in an add-on is looking at the answer of
 // /authorize, so it refuses an add-on on a page of the app and not with JSON.
-// An id that no row has tells by its prefix alone that it was meant as an
-// add-on's (generateAddOnClientId in models/OAuthClient).
-const isAddOnId = (clientId) => clientId.startsWith('addon_');
 // `reason` is one of our own words. Nothing from the request goes into the
 // address, and the browser is never sent to the address in the request: it is
 // not trusted here.
@@ -335,7 +332,7 @@ async function allowAddOn(userId, client, { offered, choice, version }) {
   // open makes the choice invalid, and only `addon_changed` tells the page to
   // show the add-on again.
   const record = await consentRecord(client, choice.scopes || [], version);
-  if (record.error === 'unknown') return refused(400, { error: 'unknown client' });
+  if (record.error === 'unknown') return refused(400, errorBody('addon_link_invalid'));
   if (record.error) return refused(409, errorBody('addon_changed'));
   if (choice.error) return refused(400, { error: choice.error });
 
@@ -363,10 +360,13 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     // /authorize and /token.
     if (typeof client_id !== 'string') return res.status(400).json({ error: 'unknown client' });
     const client = await OAuthClient.findOne({ clientId: client_id });
-    if (!client || isSwitchedOffAddOn(client)) return res.status(400).json({ error: 'unknown client' });
+    // An add-on can go, and its return addresses can change, while its page is
+    // open: that page needs a reason it can show, for a No as well.
+    const refuse = (error) => res.status(400).json(isAddOnId(client_id) ? errorBody('addon_link_invalid') : { error });
+    if (!client || isSwitchedOffAddOn(client)) return refuse('unknown client');
     if (typeof redirect_uri !== 'string') return res.status(400).json({ error: 'redirect_uri does not match a registered URI' });
     if (!redirect_uri || !redirectUriRegistered(client, redirect_uri)) {
-      return res.status(400).json({ error: 'redirect_uri does not match a registered URI' });
+      return refuse('redirect_uri does not match a registered URI');
     }
 
     // Denied → bounce back to the client with an error (no code minted).
@@ -421,13 +421,17 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
 });
 
 /**
- * Whether an add-on may keep the key /token has just stored for it. It can be
- * removed while that request runs, after its keys were looked up to be ended:
- * by its builder, and the client's row is gone (services/addOnOps), or by the
- * member, and their codes are (services/addOnConnections).
+ * Whether an add-on may keep the key /token has just stored for it. While that
+ * request runs, after the keys were looked up, the builder can remove the add-on
+ * (the client's row is gone, services/addOnOps), and the member can remove it or
+ * untick a right (their code is gone, or has fewer scopes,
+ * services/addOnConnections).
  */
 async function stillConnecting(client, codeDoc) {
-  const rows = await Promise.all([OAuthClient.exists({ _id: client._id }), OAuthAuthCode.exists({ _id: codeDoc._id })]);
+  const rows = await Promise.all([
+    OAuthClient.exists({ _id: client._id }),
+    OAuthAuthCode.exists({ _id: codeDoc._id, scopes: [...codeDoc.scopes] }),
+  ]);
   return rows.every(Boolean);
 }
 
@@ -546,12 +550,13 @@ router.post('/token', oauthLimiter, async (req, res) => {
       const scopes = scopesLeft(client, codeDoc.scopes);
 
       // Bound how many live connections of this kind one account can accrue.
+      let keysEnded = 0;
       if (terms.audience) {
         // /approve told the member already, but a code waits for up to five
         // minutes and others may have connected meanwhile.
         const blocked = await whyBlocked(codeDoc.user, client);
         if (blocked) return refuse(client, 400, 'invalid_grant', blocked.error);
-        await makeRoom(codeDoc.user, client);
+        keysEnded = await makeRoom(codeDoc.user, client);
       } else {
         const activeConnections = await ApiToken.countDocuments({ user: codeDoc.user, ...connectionFilter(terms.audience), revokedAt: null });
         if (activeConnections >= MAX_OAUTH_CONNECTIONS_PER_USER) {
@@ -572,11 +577,11 @@ router.post('/token', oauthLimiter, async (req, res) => {
       });
       if (terms.audience && !(await stillConnecting(client, codeDoc))) {
         await ApiToken.updateOne({ _id: token._id }, { $set: { revokedAt: new Date() } });
-        return refuse(client, 400, 'invalid_grant', 'the add-on was removed');
+        return refuse(client, 400, 'invalid_grant', 'the approval was withdrawn');
       }
       // Mark used → make the client permanent (drop the never-used TTL).
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});
-      logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes });
+      logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes, ...(keysEnded ? { keysEnded } : {}) });
       res.setHeader('Cache-Control', 'no-store');
       return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopes));
     }

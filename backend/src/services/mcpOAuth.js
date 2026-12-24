@@ -11,6 +11,7 @@
 // metadata) + RFC 7591 (DCR) + RFC 7636 (PKCE) + RFC 8707 (resource indicator).
 const crypto = require('crypto');
 const ApiToken = require('../models/ApiToken');
+const OAuthAuthCode = require('../models/OAuthAuthCode');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
 const { isOpen } = require('../config/featureFlags');
 
@@ -130,6 +131,14 @@ function grantedScopes(scopeStr) {
   const granted = GRANTABLE_SCOPES.filter((s) => requested.includes(s));
   return granted.length ? [...new Set(granted)] : ['read'];
 }
+
+/**
+ * Whether a client id was given to an add-on (generateAddOnClientId in
+ * models/OAuthClient). For an id that may have no row any more; what makes a row
+ * an add-on's is its `audience`. Called by routes/mcpOAuth.js and
+ * services/addOnConnections.
+ */
+const isAddOnId = (clientId) => clientId.startsWith('addon_');
 
 /**
  * What a client's keys are for and what it may ask for, read from its own row:
@@ -328,9 +337,13 @@ function tokenResponse(rawAccess, rawRefresh, scopes) {
  * live keys), and middleware/apiTokenAuth reads only `revokedAt: null`, so
  * access dies on the next request.
  *
+ * The codes go first: a consent whose code has not been exchanged shows nowhere
+ * in Settings, and would become a new connection after the others had ended.
+ *
  * Returns the number of connections revoked (0 when the user had none).
  */
 async function revokeOAuthConnectionsForUser(userId) {
+  await OAuthAuthCode.deleteMany({ user: userId });
   const res = await ApiToken.updateMany(
     { user: userId, oauthClientId: { $ne: null }, revokedAt: null },
     { $set: { revokedAt: new Date() } }
@@ -351,6 +364,7 @@ module.exports = {
   s256,
   verifyPkce,
   grantedScopes,
+  isAddOnId,
   clientTerms,
   isSwitchedOffAddOn,
   scopesLeft,

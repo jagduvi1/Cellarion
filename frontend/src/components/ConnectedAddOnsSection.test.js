@@ -102,7 +102,10 @@ test('Remove asks first and says what stays, then ends the one connection and re
   const lists = [listOf(connection(), connection({ clientId: 'addon_2', name: 'Cellar map' })), listOf(connection({ clientId: 'addon_2', name: 'Cellar map' }))];
   const { apiFetch } = renderWith({ [LIST]: () => lists.shift(), [REMOVE]: () => answer(200, { message: 'ok' }) });
   const dialog = await openDialog();
-  expect(dialog).toHaveTextContent('Remove "Label printer"? It loses access to your account at once. What it has added stays.');
+  // Whose data it is to ask about stands in the dialog, on lines of its own.
+  expect(within(dialog).getByText('Label printer').tagName).toBe('STRONG');
+  expect(dialog).toHaveTextContent('Who runs it: Anna Andersson · labels.example');
+  expect(within(dialog).getByText('Remove this add-on? It loses access to your account at once. What it has added stays.')).toBeInTheDocument();
   expect(dialog).toHaveTextContent('What it has received stays with whoever runs it: ask them to delete it.');
   expect(count(apiFetch, REMOVE)).toBe(0);
 
@@ -142,7 +145,7 @@ test.each([
   const alert = within(dialog).getByRole('alert');
   expect(alert).toHaveTextContent(reason);
   expect(alert).toHaveFocus();
-  expect(await row('Label printer')).toBeInTheDocument();
+  expect(screen.getByRole('listitem')).toHaveTextContent('Label printer');
 
   await press(dialog, 'Cancel');
   expect(screen.queryByRole('dialog')).toBeNull();

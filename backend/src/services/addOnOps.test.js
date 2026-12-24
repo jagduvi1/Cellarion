@@ -229,6 +229,8 @@ const REFUSED = [
     [field, 'https://:pw@planner.example', HTTPS_REQUIRED],
     // This server's own pages are not the add-on's.
     [field, 'https://cellar.example/privacy', HTTPS_REQUIRED],
+    [field, 'https://www.cellar.example/privacy', HTTPS_REQUIRED],
+    [field, 'https://cellar.example../privacy', HTTPS_REQUIRED],
     [field, 'https://CELLAR.example.:443', HTTPS_REQUIRED],
     [field, `https://planner.example/${'x'.repeat(300)}`, fieldInvalid(field)],
     // Short as typed, too long as it would be stored.
@@ -253,7 +255,7 @@ const REFUSED = [
     'https://planner.example/callback#', 'https://planner.example/callback#token', 'https://anna@planner.example/callback',
     'https://anna:pw@planner.example/callback', ' https://planner.example/callback', 'https://planner.example/call back',
     'https://pl\u0430nner.example/callback', `https://planner.example/${'x'.repeat(477)}`,
-    'https://cellar.example/api/mcp/oauth/authorize?client_id=addon_other', 'https://cellar.example./callback',
+    'https://cellar.example/api/mcp/oauth/authorize?client_id=addon_other', 'https://cellar.example./callback', 'https://www.cellar.example/callback',
   ].map((uri) => ['redirectUris', ['https://planner.example/ok', uri], ADDRESSES_INVALID]),
 ];
 

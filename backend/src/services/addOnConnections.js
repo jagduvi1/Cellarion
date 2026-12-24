@@ -20,7 +20,7 @@ const { ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, API_AUDIENCE } = require('
 const { errorBody } = require('../config/errorCodes');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
-const { clientTerms, connectionFilter, redirectUriRegistered } = require('./mcpOAuth');
+const { clientTerms, connectionFilter, isAddOnId, redirectUriRegistered } = require('./mcpOAuth');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,7 +30,6 @@ const refusal = (status, { error, ...rest }) => ({ error: { status, message: err
 // on ApiToken needs before it can be used.
 const liveKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE), revokedAt: null });
 const keysOf = (userId, clientId) => liveKeys({ user: userId, oauthClientId: clientId });
-const unspentCodes = (userId, clientId) => ({ user: userId, clientId, consumedAt: null });
 
 // Every right an add-on's client row still has, and those of them that are on
 // any of these keys.
@@ -110,27 +109,30 @@ async function consentRecord(client, rights, version) {
 }
 
 /**
- * Take rights off everything this member allowed this add-on before: the codes
- * it has not used yet, which would become keys that carry them, and the live
- * keys. Never `identity`: a key without a scope could not be saved again, not
- * even to end it. The record of the consent stays as it is.
+ * Take rights off everything this member allowed this add-on before: its codes,
+ * which would become keys that carry them, and then the live keys. A used code
+ * too: its key may be about to be stored, and /token ends a key whose code has
+ * changed meanwhile (routes/mcpOAuth.js). Never `identity`: a key without a
+ * scope could not be saved again, not even to end it. The record of the consent
+ * stays as it is.
  */
 async function takeBack(userId, client, rights) {
   const taken = rights.filter((right) => right !== ADDON_BASE_SCOPE);
   if (!taken.length) return;
   const pull = { $pull: { scopes: { $in: taken } } };
-  await OAuthAuthCode.updateMany(unspentCodes(userId, client.clientId), pull);
+  await OAuthAuthCode.updateMany({ user: userId, clientId: client.clientId }, pull);
   await ApiToken.updateMany(keysOf(userId, client.clientId), pull);
 }
 
 /**
  * Before a member gets one more key for an add-on: end the oldest of those they
- * have, so that the new one keeps them within keysPerConnection.
+ * have, so that the new one keeps them within keysPerConnection. Returns how
+ * many it ended.
  */
 async function makeRoom(userId, client) {
   const past = await ApiToken.find(keysOf(userId, client.clientId))
     .sort({ createdAt: -1, _id: -1 }).skip(ADDON_LIMITS.keysPerConnection - 1).select('_id').lean();
-  if (past.length) await endKeys({ _id: { $in: past.map((key) => key._id) }, revokedAt: null }, past);
+  return past.length ? endKeys({ _id: { $in: past.map((key) => key._id) }, revokedAt: null }, past) : 0;
 }
 
 /** End the live keys a filter names, with whatever `keys` among them hold open. Returns how many it ended. */
@@ -200,9 +202,11 @@ async function listConnected(userId) {
  * and /token looks for the code once more when it is (routes/mcpOAuth.js).
  */
 async function disconnect({ req }, userId, clientId) {
+  // An assistant's codes are not for this list to end.
+  if (!isAddOnId(clientId)) return refusal(404, errorBody('addon_not_connected'));
   await OAuthAuthCode.deleteMany({ user: userId, clientId });
   const keys = await ApiToken.find(keysOf(userId, clientId)).sort({ createdAt: -1 }).select('name').lean();
-  // Of two requests sent at once only the one that ended the keys says so.
+  // A request that ended none, because another one had, says that there was none.
   const keysEnded = keys.length ? await endKeys(keysOf(userId, clientId), keys) : 0;
   if (!keysEnded) return refusal(404, errorBody('addon_not_connected'));
   // The member is the resource: a client id is no ObjectId, and the row would be lost.

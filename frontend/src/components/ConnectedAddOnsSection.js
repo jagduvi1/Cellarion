@@ -14,6 +14,22 @@ import Modal from './Modal';
 // add-ons feature is on: that switch must not hide a connection that is still
 // there. The server answers these two calls either way.
 
+/** Its name, and who runs it when that is known: the builder's words, on lines of their own. */
+function Facts({ addOn }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <strong>{addOn.name}</strong>
+      {addOn.operator && (
+        <span className="api-token-meta">
+          {addOnFieldLabel(t, 'operator')}: {addOn.operator}
+          {addOn.website && <>{' · '}<a href={addOn.website} target="_blank" rel="noopener noreferrer">{hostOf(addOn.website)}</a></>}
+        </span>
+      )}
+    </>
+  );
+}
+
 function AddOnRow({ addOn, onRemove }) {
   const { t } = useTranslation();
   const facts = [
@@ -25,13 +41,7 @@ function AddOnRow({ addOn, onRemove }) {
   return (
     <li className="api-token-row">
       <div className="api-token-info">
-        <strong>{addOn.name}</strong>
-        {addOn.operator && (
-          <span className="api-token-meta">
-            {addOnFieldLabel(t, 'operator')}: {addOn.operator}
-            {addOn.website && <>{' · '}<a href={addOn.website} target="_blank" rel="noopener noreferrer">{hostOf(addOn.website)}</a></>}
-          </span>
-        )}
+        <Facts addOn={addOn} />
         <span className="api-token-meta">
           {addOnFieldLabel(t, 'rights')}: {addOn.rights.map((right) => addOnRightText(t, right).label).join(' · ')}
         </span>
@@ -73,7 +83,10 @@ function RemoveDialog({ addOn, onRemoved, onClose }) {
 
   return (
     <Modal title={t('settings.addOns.removeTitle', 'Remove add-on')} trapFocus onClose={busy ? undefined : onClose} showClose={!busy}>
-      <p>{t('addOns.connected.removeConfirm', 'Remove "{{name}}"? It loses access to your account at once. What it has added stays.', { name: addOn.name })}</p>
+      {/* Beside our sentences and not in them: a builder could name the add-on so
+          that the question says it cannot be removed. */}
+      <div className="add-on-list"><div className="api-token-info"><Facts addOn={addOn} /></div></div>
+      <p>{t('addOns.connected.removeConfirm', 'Remove this add-on? It loses access to your account at once. What it has added stays.')}</p>
       <p>{t('addOns.connected.keeps', 'What it has received stays with whoever runs it: ask them to delete it.')}</p>
       {error && <div className="alert alert-error" role="alert" ref={errorRef} tabIndex={-1}>{error}</div>}
       <div className="modal-actions">

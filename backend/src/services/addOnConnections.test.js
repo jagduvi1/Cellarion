@@ -339,10 +339,18 @@ describe('a right the member unticks', () => {
     const client = anAddOn();
     const untouched = [
       aKey(client.clientId, { user: OTHER }), aKey('addon_other'), aKey(client.clientId, { revokedAt: new Date() }),
-      aCode(client.clientId, { user: OTHER }), aCode('addon_other'), aCode(client.clientId, { consumedAt: new Date() }),
+      aCode(client.clientId, { user: OTHER }), aCode('addon_other'),
     ];
     await takeBack(ME, client, ['wine_match']);
     for (const row of untouched) expect(row.scopes).toContain('wine_match');
+  });
+
+  // Its key may not be stored yet: /token ends a key whose code has fewer rights by then.
+  test('leaves a code that was used a moment ago as well', async () => {
+    const client = anAddOn();
+    const code = aCode(client.clientId, { consumedAt: new Date() });
+    await takeBack(ME, client, ['wine_match']);
+    expect(code.scopes).toEqual(['identity', 'wishlist_add']);
   });
 
   test('identity cannot be taken back, and nothing to take back writes nothing', async () => {
@@ -479,6 +487,12 @@ describe('removing a connected add-on', () => {
     expect(live.map((key) => key.revokedAt)).toEqual([null, null, null]);
     expect(ended.revokedAt).toBe(endedBefore);
     expect(db.OAuthAuthCode).toEqual(codes);
+  });
+
+  test('an AI assistant is not for this list: its code stays', async () => {
+    const code = aCode('mcpc_assistant');
+    expect(await disconnect({ req: REQ }, ME, 'mcpc_assistant')).toEqual(refusal(404, 'addon_not_connected'));
+    expect(db.OAuthAuthCode).toEqual([code]);
   });
 
   test('one that is not connected is a 404 without an audit row', async () => {

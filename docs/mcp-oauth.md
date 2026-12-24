@@ -83,7 +83,8 @@ put a name on it. It shows what the builder says about the add-on, that Cellario
 has not checked it, and a tick box for each right. `/approve` takes the ticked
 rights and the `version` of what the page showed. If the add-on was edited
 meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
-Cancel always works.
+Cancel works whatever else is refused, as long as the add-on and its return
+address are still there: without them there is no place to send the member.
 
 **The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
 does not know it, or its return address is not one of the registered ones, the
@@ -103,7 +104,9 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 
 A member counts among the 25 while a key of theirs was issued or refreshed in the
 last 30 days, so the place of someone who stopped using the add-on becomes free,
-and their key still works. Whoever is connected already is never refused.
+and their key still works. Whoever is connected already is never refused. The
+limits are looked at before a key is stored, so connections made at the same
+moment can go a little past one.
 
 **Taking a right back.** A right that is asked for and not ticked is taken off
 every key the member has for the add-on, on all their devices. A right that is
@@ -112,7 +115,8 @@ not asked for this time stays as it is.
 **The receipt.** The code, and then the key, keeps what the member agreed to
 (`consent`): when, the rights, the add-on's name, who runs it, its website and
 privacy policy, what it said it costs, and whether Cellarion had checked it. The
-server fills it from its own rows, never from the request. It does not change when
+server takes the facts from its own rows, never from the request; the rights are
+the ones the member ticked, checked against the add-on's row. It does not change when
 the builder edits the add-on or a right is taken away, it stays on an ended key,
 and it is in the member's data export.
 
@@ -127,10 +131,13 @@ connected, one entry for each, whatever the number of keys. `DELETE
   ticked.
 - Refresh one request at a time. Of two sent at once, one can be answered
   `invalid_grant` while the key lives on.
-- Otherwise `invalid_grant` on a refresh means that this key has ended: the
-  member removed the add-on or changed their password, or it was the oldest of
-  more than five. If it was the only key you have for the member, the connection
-  is over: stop, and delete what you hold about them.
+- When the answer to a refresh is lost, send the same refresh token once more
+  within a minute. Used later, a token that was already replaced ends the key,
+  and the member has to connect again.
+- Apart from that, `invalid_grant` on a refresh means that this key has ended, for
+  example because the member removed the add-on or changed their password, or
+  because it was the oldest of more than five. If it was the only key you have for
+  the member, the connection is over: stop, and delete what you hold about them.
 - `invalid_client` is about the add-on and not about one member.
 - A phone app uses an `https` return address it has claimed (an Android App Link,
   an iOS Universal Link). A `localhost` address is for a program on a computer:

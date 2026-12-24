@@ -80,7 +80,7 @@ function readText(field, raw) {
 // An address on this server's own host would let an add-on show Cellarion's name
 // as its own website, or as the place a member is sent back to. With the port:
 // on one computer at home the add-on may be the next service.
-const isOwnHost = ({ host }) => host.replace(/\.(?=:|$)/, '') === new URL(issuer()).host;
+const isOwnHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '') === new URL(issuer()).host.replace(/^www\./, '');
 
 // Stored as the parser writes it: a look-alike host becomes punycode, and a
 // character that turns the text around is escaped.

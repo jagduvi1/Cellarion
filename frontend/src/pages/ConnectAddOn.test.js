@@ -219,7 +219,7 @@ describe('the ticks', () => {
 
   test('connected before: the page says so and what the add-on may do already is ticked; unticked, it is left out of the answer', async () => {
     const { apiFetch } = await open(consentOf({ held: ['identity', 'bottles_add'] }), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
-    expect(screen.getByText(words.before)).toBeInTheDocument();
+    expect(screen.getByText(`${words.before} ${words.untick}`)).toBeInTheDocument();
     expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'ticked' });
     fireEvent.click(box(BOTTLES));
     fireEvent.click(box(WISHLIST));
@@ -233,6 +233,8 @@ describe('the ticks', () => {
       { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) },
     );
     expect(boxes()).toEqual({ [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'ticked, fixed' });
+    // Nothing that is ticked can be unticked here, so the page does not say so.
+    expect(screen.getByText(words.before)).toBeInTheDocument();
     await press('Allow');
     expect(sent(apiFetch)[0].scopes).toEqual(['identity']);
   });
@@ -297,6 +299,23 @@ describe('the answer', () => {
     ]);
   });
 
+  test('whoever goes back before the answer has come is not taken to the add-on after all', async () => {
+    const reply = deferred();
+    const { unmount } = await open(consentOf(), { [APPROVE]: () => reply.promise });
+    await press('Allow');
+    unmount();
+    await act(async () => { reply.resolve(answer(200, { redirect: SERVER_ADDRESS })); });
+    expect(leftFor()).toEqual([]);
+  });
+
+  test('while a no is on its way the page does not say that it works on a yes', async () => {
+    const reply = deferred();
+    await open(consentOf(), { [APPROVE]: () => reply.promise });
+    await press('Cancel');
+    expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
   test('Cancel sends the request and a no, without rights or version, and goes to the address the server gives', async () => {
     const back = 'https://labels.example/callback?error=access_denied&state=s1';
     const { apiFetch } = await open(consentOf(), { [APPROVE]: () => answer(200, { redirect: back }) });
@@ -308,7 +327,8 @@ describe('the answer', () => {
 
   test.each([
     ['a reason with a code is worded from it', () => refusal(409, 'addon_full', { max: 25 }), en.errors.codes.addon_full.replace('{{max}}', '25')],
-    ['an uncoded reason is for a developer and is not shown', () => answer(400, { error: 'unknown client' }), FAILED],
+    ['the add-on is gone', () => refusal(400, 'addon_link_invalid'), en.errors.codes.addon_link_invalid],
+    ['an uncoded reason is for a developer and is not shown', () => answer(400, { error: 'invalid resource' }), FAILED],
     ['nor is the rate limit\'s', () => answer(429, { error: 'temporarily_unavailable', error_description: 'Too many OAuth requests' }), FAILED],
     ['an answer that is no JSON', () => ({ ...answer(502), json: async () => { throw new SyntaxError('<html>'); } }), FAILED],
     ['an answer without an address', () => answer(200, {}), FAILED],
