@@ -18,6 +18,9 @@
  *                         each row keeps its old vector until its new one
  *                         is written.
  *
+ * Either run ends by bringing the label sample up to date (services/wineFit
+ * refreshLabelSample): one more call, and only when one of its texts changed.
+ *
  * Throttle
  * ---------
  * embeddingBatchDelayMs from aiConfig is slept between each Voyage AI call to
@@ -28,7 +31,8 @@
 const crypto = require('crypto');
 const aiConfig = require('../config/aiConfig');
 const { embedSingle, buildEmbeddingText, isEmbeddingConfigured, getEmbeddingDimension } = require('./embedding');
-const { encodeVector } = require('./vectorStore');
+const { storeVector } = require('./vectorStore');
+const { refreshLabelSample } = require('./wineFit');
 const WineEmbedding = require('../models/WineEmbedding');
 const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
@@ -80,16 +84,6 @@ function isCurrent(row, textHash) {
   return !!row && row.textHash === textHash && row.status === 'ok' && row.dim === getEmbeddingDimension();
 }
 
-// Write a pair's fresh vector onto its row (upsert).
-async function storeVector({ wineDefId, vintage, model, indexVersion, textHash, values }) {
-  const { vector, norm, dim } = encodeVector(values);
-  await WineEmbedding.findOneAndUpdate(
-    { wineDefinition: wineDefId, vintage, model, indexVersion },
-    { $set: { vector, norm, dim, textHash, embeddedAt: new Date(), status: 'ok', errorMessage: null } },
-    { upsert: true }
-  );
-}
-
 /**
  * Gather every unique (wineDefinitionId, vintage) pair from active Bottle docs.
  */
@@ -100,6 +94,19 @@ async function collectPairs() {
     { $project: { _id: 0, wineDefinition: '$_id.wineDefinition', vintage: '$_id.vintage' } }
   ]);
   return rows;
+}
+
+// A failure here is shown with the run's other errors and does not undo the
+// run: the vectors are written, and the sample keeps the rows it had.
+async function updateLabelSample(index) {
+  try {
+    const { wines, embedded } = await refreshLabelSample(index);
+    console.log(`[embeddingJob] Label sample: ${wines} wines, ${embedded} embedded`);
+  } catch (err) {
+    job.errors++;
+    job.lastError = `label sample: ${err.message}`;
+    console.error('[embeddingJob] Label sample failed:', err.message);
+  }
 }
 
 // ── Main job logic ─────────────────────────────────────────────────────────
@@ -274,6 +281,8 @@ async function runJob(cfg) {
       }
       if (stale.length) console.log(`[embeddingJob] Full mode — removed ${stale.length} rows this run did not rewrite`);
     }
+
+    await updateLabelSample({ model, indexVersion: vectorIndex });
 
     job.status = 'done';
     job.finishedAt = new Date().toISOString();

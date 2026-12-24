@@ -1,0 +1,346 @@
+/**
+ * The wine check (services/wineCheck) on REAL documents in a REAL MongoDB,
+ * with the real fit behind it and only the embedding call replaced.
+ *
+ * WHY THIS TEST EXISTS:
+ * The approve page promises a member that an add-on may ask about one wine at
+ * a time and that asking changes nothing. The first half is what the answer
+ * says of their cellars (never a shared or a deleted one, never one vintage's
+ * bottles or ratings on another), which rests on the stored rows and the
+ * queries over them. The second half can only be shown by the whole database:
+ * every collection is hashed before and after each kind of question. The
+ * matching under it creates wines, taxonomy and photo links for its other
+ * callers, so "nothing" is a claim about code that knows how to write.
+ *
+ * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
+ * `cellarion_contract_wine_check`, dropped before and after. Skipped without
+ * it.
+ */
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'wine-check-suite-'.repeat(4);
+process.env.MEILI_MASTER_KEY = process.env.MEILI_MASTER_KEY || 'wine-check-meili-key-0123456789abcdef';
+process.env.MEILI_URL = 'http://127.0.0.1:1';
+process.env.FRONTEND_URL = 'https://cellarion.example';
+
+// The Meilisearch client is ESM-only (Jest cannot load it); matching falls back to MongoDB.
+jest.mock('meilisearch', () => ({
+  Meilisearch: class {
+    index() { return {}; }
+    health() { return Promise.reject(new Error('no search in this test')); }
+  },
+}));
+jest.mock('./embedding', () => ({
+  ...jest.requireActual('./embedding'),
+  embed: jest.fn(), embedSingle: jest.fn(), isEmbeddingConfigured: () => true, getEmbeddingDimension: () => 8,
+}));
+
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const { assertContractDb } = require('../openapi/contract.fixtures');
+
+const BASE_URI = process.env.CONTRACT_MONGO_URI;
+const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_wine_check'; return u.toString(); })() : null;
+const describeWithMongo = URI ? describe : describe.skip;
+if (!URI) console.warn('services/wineCheck.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+jest.setTimeout(90000);
+
+describeWithMongo('the wine check (real MongoDB)', () => {
+  const oid = () => new mongoose.Types.ObjectId();
+  const [ANNA, BEN] = [oid(), oid()];
+  const [HERS, HER_OLD, BENS] = [oid(), oid(), oid()]; // BENS is shared with Anna, who may edit it
+  const TOKEN = String(oid());
+  let WineDefinition; let RegistryReadDay; let WineEmbedding; let checkWine; let vectorStore; let embedSingle;
+  const db = () => mongoose.connection.db;
+  const wines = {};
+
+  const caller = (user = ANNA) => ({
+    req: { user: { id: String(user), roles: ['user'] }, apiToken: { id: TOKEN, scopes: ['wine_match'] }, headers: {}, ip: '127.0.0.1', get: () => undefined },
+    userId: String(user), via: 'api',
+  });
+  const check = (asked, user) => checkWine(caller(user), asked);
+  const bottle = (cellar, wine, over = {}) => ({
+    _id: oid(), user: cellar === BENS ? BEN : ANNA, cellar, wineDefinition: wine._id, vintage: '2015', status: 'active', ...over,
+  });
+
+  beforeAll(async () => {
+    await mongoose.connect(URI);
+    assertContractDb();
+    await mongoose.connection.dropDatabase();
+    const Country = require('../models/Country');
+    const Region = require('../models/Region');
+    const Grape = require('../models/Grape');
+    WineDefinition = require('../models/WineDefinition');
+    RegistryReadDay = require('../models/RegistryReadDay');
+    WineEmbedding = require('../models/WineEmbedding');
+    await Promise.all([WineDefinition, RegistryReadDay, WineEmbedding, Country, Region, Grape].map((model) => model.syncIndexes()));
+    ({ embedSingle } = require('./embedding'));
+    vectorStore = require('./vectorStore');
+    ({ checkWine } = require('./wineCheck'));
+    require('../config/contributionReview').set({ enabled: true });
+
+    const france = await Country.create({ name: 'France', normalizedName: 'france', createdBy: BEN });
+    const burgundy = await Region.create({ name: 'Burgundy', normalizedName: 'burgundy', country: france._id, createdBy: BEN });
+    const { generateWineKey, uncheckedWineKey } = require('../utils/normalize');
+    const make = (over) => {
+      const wine = { producer: 'Domaine Exemple', country: france._id, region: burgundy._id, type: 'red', createdBy: BEN, ...over };
+      const { name, producer, appellation, createdBy } = wine;
+      const normalizedKey = wine.uncheckedIdentity
+        ? uncheckedWineKey(name, producer, String(createdBy), appellation) : generateWineKey(name, producer, appellation);
+      return WineDefinition.create({ normalizedKey, ...wine });
+    };
+    wines.crais = await make({ name: 'Les Crais', appellation: 'Fixin', aiProfile: { body: 'full', flavors: ['cherry'] } });
+    wines.herWaiting = await make({ name: 'Cuvée Lune', producer: 'Domaine Lune', uncheckedIdentity: true, pendingIdentity: true, createdBy: ANNA });
+    wines.hisWaiting = await make({ name: 'Cuvée Soleil', producer: 'Domaine Soleil', uncheckedIdentity: true, pendingIdentity: true, createdBy: BEN });
+    wines.cider = await make({ name: 'Cidre Brut', producer: 'Ferme Exemple', nonWine: true, type: undefined });
+    const others = await Promise.all(Array.from({ length: 6 }, (_, i) => make({ name: `Climat ${'ABCDEF'[i]}`, producer: `Domaine ${'ABCDEF'[i]}` })));
+
+    await db().collection('users').insertMany([
+      { _id: ANNA, username: 'anna', email: 'anna@example.invalid', preferences: { ratingScale: '20' } },
+      { _id: BEN, username: 'ben', email: 'ben@example.invalid' },
+    ]);
+    await db().collection('cellars').insertMany([
+      { _id: HERS, user: ANNA, name: 'Hers', members: [], deletedAt: null },
+      { _id: HER_OLD, user: ANNA, name: 'Her old one', members: [], deletedAt: new Date() },
+      { _id: BENS, user: BEN, name: 'Bens', members: [{ user: ANNA, role: 'editor' }], deletedAt: null },
+    ]);
+    const { crais } = wines;
+    const legacy = bottle(HERS, crais, { vintage: '2018' });
+    delete legacy.status; // a row older than the field
+    await db().collection('bottles').insertMany([
+      bottle(HERS, crais, { rating: 3, ratingScale: '5' }),
+      bottle(HERS, crais),
+      bottle(HERS, crais, { status: 'ordered' }),
+      bottle(HERS, crais, { status: 'drank', consumedRating: 4, consumedRatingScale: '5' }),
+      legacy,
+      bottle(HERS, crais, { vintage: '2012', status: 'drank', consumedRating: 96, consumedRatingScale: '100' }),
+      bottle(HERS, crais, { vintage: '2012', status: 'drank', rating: 3.5, ratingScale: '5' }),
+      bottle(HERS, crais, { vintage: '2016', status: 'gifted', rating: 2, ratingScale: '5' }),
+      bottle(HERS, crais, { vintage: '2020', status: 'ordered' }),
+      bottle(HERS, crais, { vintage: '' }),
+      bottle(HERS, crais, { vintage: 'NV', rating: 0, ratingScale: '5' }), // 0 is a legacy "unrated"
+      bottle(HERS, crais, { vintage: 'Unknown', rating: 5, ratingScale: '5' }),
+      bottle(HER_OLD, crais, { vintage: '2001', rating: 5, ratingScale: '5' }),
+      bottle(BENS, crais, { vintage: '1999', rating: 5, ratingScale: '5' }),
+      ...others.map((wine) => bottle(HERS, wine)),
+    ]);
+    // A photo Anna scanned: the matching ties one to a waiting wine when a caller may name it.
+    await db().collection('bottleimages').insertOne({ _id: wines.scan = oid(), uploadedBy: ANNA, kind: 'label-scan', wineDefinition: null });
+
+    // The vectors: Anna's other wines and the asked one, and a label sample of 60 wines.
+    const vector = (seed) => Array.from({ length: 8 }, (_, i) => Math.sin(seed * 7 + i * i));
+    const embedded = (wineDefId, indexVersion, seed) => vectorStore.storeVector({
+      wineDefId, vintage: 'NV', model: 'voyage-4-large', indexVersion, textHash: 'x', values: vector(seed),
+    });
+    await Promise.all([...others, crais].map((wine, i) => embedded(wine._id, 'v1', i)));
+    await Promise.all(Array.from({ length: 60 }, (_, i) => { const id = oid(); return Promise.all([embedded(id, 'v1', 20 + i), embedded(id, 'v1-label', 20 + i)]); }));
+    embedSingle.mockImplementation(async () => vector(3));
+  });
+  beforeEach(() => { embedSingle.mockClear(); });
+
+  afterAll(async () => {
+    require('../config/contributionReview').set({});
+    vectorStore?.forget();
+    if (mongoose.connection.readyState !== 1) return;
+    assertContractDb();
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+
+  const NEW = { name: 'Clos Inconnu', producer: 'Domaine Nouveau', country: 'France', type: 'red' };
+  const KNOWN = { name: 'Les Crais', producer: 'Domaine Exemple', country: 'France', appellation: 'Fixin' };
+  // The same wine and producer from another country is never linked silently: it comes close.
+  const ELSEWHERE = { name: 'Les Crais', producer: 'Domaine Exemple', country: 'Spain', type: 'red' };
+  const RANK = { percentile: expect.any(Number), missing: null };
+
+  test('a wine by its id: what it is, where to see it, and every vintage on its own line', async () => {
+    const { ok, data } = await check({ wineDefinition: String(wines.crais._id) });
+    expect(ok).toBe(true);
+    const { slug } = await WineDefinition.findById(wines.crais._id).select('slug').lean();
+    expect(JSON.parse(JSON.stringify(data))).toEqual({
+      wine: {
+        _id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', appellation: 'Fixin', type: 'red',
+        country: { _id: expect.any(String), name: 'France' }, region: { _id: expect.any(String), name: 'Burgundy' },
+        url: `https://cellarion.example/wines/${slug}`,
+      },
+      candidates: [],
+      // Not the 1999 of the shared cellar, not the 2001 of the deleted one, not the gifted 2016.
+      owned: {
+        bottles: 6,
+        onOrder: 2,
+        vintages: [
+          { vintage: '2015', bottles: 2, onOrder: 1 },
+          { vintage: '2018', bottles: 1, onOrder: 0 },
+          { vintage: '2020', bottles: 0, onOrder: 1 },
+          { vintage: 'NV', bottles: 2, onOrder: 0 },
+          { vintage: 'Unknown', bottles: 1, onOrder: 0 },
+        ],
+      },
+      // 3 and 4 stars are 50 and 75, their middle 62.5: 16 of 20. 96 points and 3.5 stars: 87.5 and 62.5, 17.5 of 20.
+      rated: {
+        ratingScale: '20',
+        vintages: [
+          { vintage: '2012', average: 17.5, count: 2 },
+          { vintage: '2015', average: 16, count: 2 },
+          { vintage: '2016', average: 12, count: 1 },
+          { vintage: 'Unknown', average: 20, count: 1 },
+        ],
+      },
+      fit: RANK,
+    });
+    expect((await check({ newWine: KNOWN })).data).toEqual(data); // described, the same answer
+  });
+
+  test('the owner of the shared cellar is told of that cellar only, in stars when no scale was chosen', async () => {
+    const { data } = await check({ wineDefinition: String(wines.crais._id) }, BEN);
+    expect(data.owned).toEqual({ bottles: 1, onOrder: 0, vintages: [{ vintage: '1999', bottles: 1, onOrder: 0 }] });
+    expect(data.rated).toEqual({ ratingScale: '5', vintages: [{ vintage: '1999', average: 5, count: 1 }] });
+    expect(data.fit).toEqual({ percentile: null, missing: 'too_few_wines' });
+  });
+
+  test('the MCP tool wine_fit tells the same facts, in its own spelling', async () => {
+    require('../mcp/tools/wineFit');
+    const tool = require('../mcp/registry').allTools().find((t) => t.name === 'wine_fit');
+    const ask = async (args) => JSON.parse((await tool.handler(args, { user: { id: String(ANNA) }, req: caller().req })).content[0].text);
+    const { data: facts } = await check({ wineDefinition: String(wines.crais._id) });
+    const { data } = await ask({ wine_id: String(wines.crais._id) });
+    expect(data).toEqual({
+      wine: { wine_id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', type: 'red', country: 'France', region: 'Burgundy', appellation: 'Fixin', public_url: facts.wine.url },
+      owned: { bottles: 6, on_order: 2, vintages: facts.owned.vintages.map(({ onOrder, ...lot }) => ({ ...lot, on_order: onOrder })) },
+      rated: { rating_scale: '20', vintages: facts.rated.vintages },
+      fit: { percentile: facts.fit.percentile },
+      fit_missing: null,
+    });
+    expect((await ask(ELSEWHERE)).data.candidates).toEqual([expect.objectContaining({ wine_id: String(wines.crais._id), score: expect.any(Number) })]);
+    expect((await ask({ ...ELSEWHERE, none_of_candidates: true })).data).toMatchObject({ wine: null, owned: null, rated: null, fit: { percentile: expect.any(Number) } });
+    expect((await ask({ wine_id: String(oid()) })).error).toEqual({ code: 'not_found', message: 'Wine not found' });
+  });
+
+  test('a wine the member has nothing of is owned zero times, not unknown', async () => {
+    const { data } = await check({ newWine: { name: 'Climat A', producer: 'Domaine A', country: 'France' } }, BEN);
+    expect(data.wine.name).toBe('Climat A');
+    expect(data.owned).toEqual({ bottles: 0, onOrder: 0, vintages: [] });
+    expect(data.rated).toEqual({ ratingScale: '5', vintages: [] });
+  });
+
+  test('several come close: candidates and nothing about the member; none of them: not known, with the fit of its label', async () => {
+    const close = await check({ newWine: ELSEWHERE });
+    expect(close.data).toEqual({ wine: null, candidates: [{ wine: expect.any(Object), score: expect.any(Number) }], owned: null, rated: null, fit: null });
+    expect(Object.keys(close.data.candidates[0].wine)).toEqual(['_id', 'name', 'producer', 'appellation', 'type', 'country', 'region']);
+    expect(embedSingle).not.toHaveBeenCalled();
+
+    const none = await check({ newWine: { ...ELSEWHERE, confirmCreate: true } });
+    expect(none.data).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: RANK });
+  });
+
+  test('a label is compared in the words of the registry', async () => {
+    const { data } = await check({ newWine: { ...NEW, country: 'Frankreich', region: ' Burgundy ', grapes: ['Spätburgunder'] } });
+    expect(data).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: RANK });
+    expect(embedSingle.mock.calls[0][0]).toBe(
+      'Name: Clos Inconnu\nProducer: Domaine Nouveau\nType: red\nVintage: NV\nRegion: Burgundy\nCountry: France\nGrapes: Pinot Noir');
+  });
+
+  test('an unknown wine without a type, or with one nobody knows, asks for the type', async () => {
+    for (const type of [undefined, 'purple']) {
+      expect((await check({ newWine: { ...NEW, type } })).data.fit).toEqual({ percentile: null, missing: 'type_needed' });
+    }
+    expect(embedSingle).not.toHaveBeenCalled();
+  });
+
+  test('an unknown wine from a country nobody recognises is refused in the words of the add', async () => {
+    const { resolveOrMintWine } = require('./wineCommit');
+    const newWine = { ...NEW, country: 'Espalda' };
+    const added = await resolveOrMintWine(newWine, caller().req, { via: 'api', unchecked: true });
+    expect(added.error.status).toBe(400);
+    expect(await check({ newWine })).toEqual({ ok: false, status: 400, body: { error: added.error.message } });
+    expect(await check({ newWine: { ...NEW, country: 'Unknown' } })).toEqual({ ok: false, status: 400, body: { error: 'country is required' } });
+  });
+
+  test('a waiting wine is its creator\'s: no public page for her, and not there for anybody else', async () => {
+    const byId = await check({ wineDefinition: String(wines.herWaiting._id) });
+    expect(byId.data.wine).toMatchObject({ name: 'Cuvée Lune', url: null });
+    expect(byId.data.fit).toEqual(RANK);
+    const described = { name: 'Cuvée Lune', producer: 'Domaine Lune', country: 'France' };
+    expect((await check({ newWine: described })).data.wine._id).toEqual(wines.herWaiting._id);
+
+    const missing = { ok: false, status: 404, body: { error: 'Wine not found', code: 'wine_not_found' } };
+    expect(await check({ wineDefinition: String(wines.herWaiting._id) }, BEN)).toEqual(missing);
+    expect(await check({ wineDefinition: String(oid()) }, BEN)).toEqual(missing);
+    expect((await check({ newWine: described }, BEN)).data).toMatchObject({ wine: null, candidates: [], owned: null });
+  });
+
+  test('a drink that is not wine has no page and is compared with nothing', async () => {
+    const { data } = await check({ wineDefinition: String(wines.cider._id) });
+    expect(data.wine).toMatchObject({ name: 'Cidre Brut', url: null });
+    expect(data.fit).toEqual({ percentile: null, missing: 'not_available' });
+    expect(embedSingle).not.toHaveBeenCalled();
+  });
+
+  test('neither wine, both, or one that cannot be read: 400', async () => {
+    const id = String(wines.crais._id);
+    for (const [asked, error] of [
+      [{}, /is required/], [undefined, /is required/], [{ wineDefinition: id, newWine: NEW }, /not both/],
+      [{ wineDefinition: 'no-id' }, /Invalid/], [{ wineDefinition: { $ne: null } }, /Invalid/],
+      [{ newWine: 'Les Crais' }, /must be an object/], [{ newWine: { name: 'Les Crais' } }, /country is required/],
+    ]) {
+      expect(await check(asked)).toEqual({ ok: false, status: 400, body: { error: expect.stringMatching(error) } });
+    }
+  });
+
+  test('a fit that fails leaves the answer standing', async () => {
+    jest.spyOn(require('./audit').logger, 'warn').mockImplementation(() => {});
+    embedSingle.mockRejectedValueOnce(new Error('voyage down'));
+    const { ok, data } = await check({ newWine: { ...NEW, name: 'Clos Nouveau' } });
+    expect(ok).toBe(true);
+    expect(data.fit).toEqual({ percentile: null, missing: 'not_available' });
+  });
+
+  test('what a program is shown of the registry is counted, a wine only its creator sees is not', async () => {
+    await RegistryReadDay.deleteMany({});
+    const read = async (user) => {
+      const row = await RegistryReadDay.findOne({ readerKey: `user:${user}` }).lean();
+      return (row ? row.wines : []).map(String);
+    };
+    await check({ newWine: NEW });
+    await check({ wineDefinition: String(wines.herWaiting._id) });
+    expect(await read(ANNA)).toEqual([]);
+    await check({ wineDefinition: String(wines.cider._id) });
+    await check({ newWine: ELSEWHERE }); // a candidate
+    expect(await read(ANNA)).toEqual([String(wines.cider._id), String(wines.crais._id)]);
+  });
+
+  test('NOTHING is written by a check, whatever is asked: every collection is byte for byte what it was', async () => {
+    const readings = RegistryReadDay.collection.name; // the reads of the registry are counted, and that is all
+    const fingerprint = async () => {
+      const names = (await db().listCollections().toArray()).map(({ name }) => name).filter((name) => name !== readings).sort();
+      const out = {};
+      for (const name of names) {
+        const docs = await db().collection(name).find({}).sort({ _id: 1 }).toArray();
+        // An empty collection is Mongoose making room for a model, not something that was written.
+        if (docs.length) out[name] = `${docs.length}:${crypto.createHash('sha256').update(JSON.stringify(docs)).digest('hex')}`;
+      }
+      return out;
+    };
+    const extras = { scanImageId: String(wines.scan), draft: true, category: 'other', source: 'ai' };
+    const questions = [
+      { wineDefinition: String(wines.crais._id) },
+      { wineDefinition: String(wines.cider._id) },
+      { wineDefinition: String(oid()) },
+      { newWine: KNOWN },
+      { newWine: { ...KNOWN, appellation: 'Fixin Premier Cru' } },
+      { newWine: ELSEWHERE },
+      { newWine: { ...ELSEWHERE, confirmCreate: true } },
+      { newWine: { ...NEW, country: 'Slovenia', region: 'Vipava', grapes: ['Zelen'], confirmCreate: true } }, // country, region and grape all new
+      { newWine: { ...NEW, country: 'Espalda' } },
+      { newWine: { ...NEW, ...extras } },
+      { newWine: { name: 'Cuvée Lune', producer: 'Domaine Lune', country: 'France', ...extras } }, // her own waiting wine
+      { newWine: { name: 'Cuvée Soleil', producer: 'Domaine Soleil', country: 'France' } }, // somebody else's
+      { newWine: { name: 'Sans Nom', country: 'France' } },
+    ];
+    const before = await fingerprint();
+    expect(Object.keys(before)).toEqual(expect.arrayContaining(['bottles', 'bottleimages', 'cellars', 'users', 'winedefinitions', 'wineembeddings']));
+    for (const asked of questions) {
+      await check(asked);
+      await new Promise((resolve) => { setTimeout(resolve, 100); }); // a write nobody waits for
+      expect({ asked, after: await fingerprint() }).toEqual({ asked, after: before });
+    }
+  });
+});

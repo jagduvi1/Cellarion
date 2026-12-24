@@ -223,3 +223,67 @@ describe('getVector', () => {
     expect(await vectorStore.getVector('nope', '2015', scope)).toBeNull();
   });
 });
+
+describe('closeness', () => {
+  const index = { ...scope, dim: DIM };
+  const encoded = (values) => { const { vector, norm } = vectorStore.encodeVector(values); return { vector, norm }; };
+  const mean = (numbers) => numbers.reduce((s, x) => s + x, 0) / numbers.length;
+
+  test('the mean cosine of the three nearest wines of the set, one vector a wine: its newest vintage', async () => {
+    const D = near(A, 21, 0.6);
+    const E = near(A, 22, 0.8);
+    ROWS.push(row('wineD', '2020', D), row('wineD', '2011', vec(26)), row('wineE', '2020', E));
+    const asked = near(A, 23, 0.4);
+    const [hit] = await vectorStore.closeness([{ wine: 'asked', ...encoded(asked) }], ['wineA', 'wineB', 'wineC', 'wineD', 'wineE'], index);
+    // wineA counts once: counted twice it would push wineE out of the three. wineD is its 2020, not its 2011.
+    expect(hit.score).toBeCloseTo(mean([cos(asked, near(A, 11, 0.05)), cos(asked, D), cos(asked, E)]), 2);
+    expect(hit.compared).toBe(5);
+  });
+
+  test('a wine of the set is asked by its own stored vector and never compared with itself', async () => {
+    const set = ['wineA', 'wineB', 'wineC', 'wineD'];
+    ROWS.push(row('wineD', '2020', near(B, 24, 0.5)));
+    const [own] = await vectorStore.closeness([{ wine: 'wineB' }], set, index);
+    expect(own.compared).toBe(3);
+    expect(own.score).toBeCloseTo(mean([cos(B, near(A, 11, 0.05)), cos(B, C), cos(B, near(B, 24, 0.5))]), 2);
+  });
+
+  test('no score for a wine without a vector, or when fewer than three others have one', async () => {
+    const [unknown, onlyTwo] = await vectorStore.closeness([{ wine: 'nope' }, { wine: 'wineA' }], ['wineA', 'wineB', 'wineC', 'notStored'], index);
+    expect(unknown).toEqual({ score: null, compared: 3 });
+    expect(onlyTwo).toEqual({ score: null, compared: 2 });
+  });
+
+  test('a Buffer and an Int8Array of the same vector are read alike, and another dimension is not compared', async () => {
+    const { vector, norm } = encoded(near(B, 25, 0.3));
+    const int8 = new Int8Array(vector.buffer, vector.byteOffset, vector.length);
+    const [buffer, view, short] = await vectorStore.closeness(
+      [{ vector, norm }, { vector: int8, norm }, { vector: int8.subarray(0, 8), norm }], ['wineA', 'wineB', 'wineC'], index);
+    expect(buffer.score).toBe(view.score);
+    expect(buffer.score).not.toBeNull();
+    expect(short.score).toBeNull();
+  });
+
+  test('a long call lets other requests run in between', async () => {
+    let clock = 0;
+    jest.spyOn(performance, 'now').mockImplementation(() => { clock += 5; return clock; }); // 5 ms a look
+    let ran = 0;
+    const work = vectorStore.closeness(Array.from({ length: 20 }, () => ({ wine: 'wineA' })), ['wineB', 'wineC'], index);
+    const others = (async () => { for (;;) { await new Promise((r) => { setImmediate(r); }); ran += 1; if (ran > 1000) return; } })();
+    await work;
+    expect(ran).toBeGreaterThan(5);
+    ran = 1001;
+    await others;
+  });
+
+  test('rowsOf reads a small index beside the shared copy, which stays as it is', async () => {
+    await vectorStore.search(A, scope); // the copy is built
+    const rows = await vectorStore.rowsOf({ model: MODEL, indexVersion: 'v1-label', dim: DIM });
+    expect(WineEmbedding.find).toHaveBeenLastCalledWith({ model: MODEL, indexVersion: 'v1-label', dim: DIM });
+    expect(rows).toHaveLength(ROWS.length);
+    expect(rows.find((r) => r.wine === 'wineB')).toEqual({ wine: 'wineB', vector: expect.any(Int8Array), norm: expect.any(Number) });
+    await vectorStore.search(A, scope);
+    await vectorStore.closeness([{ wine: 'wineA' }], ['wineB'], index);
+    expect(builds).toBe(1);
+  });
+});

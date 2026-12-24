@@ -8,7 +8,9 @@
  * current (a row without a vector — not yet migrated — is stale); a failed
  * embed marks the row but leaves any vector it had searchable; a FULL run
  * re-embeds in place and only afterwards deletes the rows it did not write
- * (the old drop-everything-first left chat empty until the rebuild ended).
+ * (the old drop-everything-first left chat empty until the rebuild ended);
+ * and a run ends by refreshing the label sample, whose failure is shown and
+ * undoes nothing.
  */
 jest.mock('../config/aiConfig', () => ({
   get: () => ({ embeddingModel: 'voyage-4-large', vectorIndex: 'v1', embeddingBatchDelayMs: 0, chatEnabled: true }),
@@ -19,12 +21,14 @@ jest.mock('./embedding', () => ({
   isEmbeddingConfigured: () => true,
   getEmbeddingDimension: () => 8,
 }));
+jest.mock('./wineFit', () => ({ refreshLabelSample: jest.fn() }));
 jest.mock('../models/WineEmbedding', () => ({ find: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn(), deleteMany: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn() }));
 
 const crypto = require('crypto');
 const { embedSingle } = require('./embedding');
+const { refreshLabelSample } = require('./wineFit');
 const WineEmbedding = require('../models/WineEmbedding');
 const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
@@ -40,6 +44,7 @@ beforeEach(() => {
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'error').mockImplementation(() => {});
   embedSingle.mockResolvedValue(VEC);
+  refreshLabelSample.mockResolvedValue({ wines: 2, embedded: 0 });
   WineEmbedding.findOneAndUpdate.mockResolvedValue({});
   WineEmbedding.deleteMany.mockResolvedValue({ deletedCount: 3 });
   WineDefinition.findById.mockImplementation((id) => wineChain({ _id: id, name: `Wine ${id}` }));
@@ -150,5 +155,27 @@ describe('the batch job', () => {
     expect(errorWrite[1].$set).toEqual(expect.objectContaining({ status: 'error', textHash: '', errorMessage: 'voyage down' }));
     expect(errorWrite[1].$set.vector).toBeUndefined();
     expect(errorWrite[1].$set.dim).toBeUndefined();
+  });
+
+  test('either run ends by refreshing the label sample, once every pair is written', async () => {
+    for (const mode of ['incremental', 'full']) {
+      jest.clearAllMocks();
+      WineEmbedding.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'gone', wineDefinition: 'w9', vintage: '2001', model: 'voyage-4-large' }] }) });
+      expect(await runToEnd(mode)).toMatchObject({ status: 'done', errors: 0 });
+      expect(refreshLabelSample.mock.calls).toEqual([[{ model: 'voyage-4-large', indexVersion: 'v1' }]]);
+      const before = [...WineEmbedding.findOneAndUpdate.mock.invocationCallOrder, ...WineEmbedding.deleteMany.mock.invocationCallOrder];
+      expect(refreshLabelSample.mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...before));
+    }
+  });
+
+  test('a failed refresh of the label sample is shown, and the run is done all the same', async () => {
+    refreshLabelSample.mockRejectedValueOnce(new Error('voyage down'));
+    expect(await runToEnd('incremental')).toMatchObject({ status: 'done', done: 2, errors: 1, lastError: 'label sample: voyage down' });
+  });
+
+  test('a stopped run leaves the label sample alone', async () => {
+    embedSingle.mockImplementation(async () => { embeddingJob.requestStop(); return VEC; });
+    expect(await runToEnd('incremental')).toMatchObject({ status: 'idle' });
+    expect(refreshLabelSample).not.toHaveBeenCalled();
   });
 });

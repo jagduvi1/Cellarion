@@ -14,6 +14,7 @@ require('./stats');
 require('./yearInReview');
 require('./analytics');
 require('./wines');
+require('./wineFit');
 require('./personal');
 require('./personalData');
 require('./corrections');
