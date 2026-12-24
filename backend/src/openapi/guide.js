@@ -109,11 +109,27 @@ An app can use the connection as its login. Register it with no right but \`iden
 
 ### Check a wine and add it
 
-Describe the wine in \`newWine\` as its label does: the name, the producer, the country in English and the type (\`red\`, \`white\` and so on). Reading the label is your own work: Cellarion's label scan is not open to add-ons. A check creates nothing, and answers one of three things:
+A check creates nothing. How you ask depends on what your app knows about the wine.
+
+**It knows the name:** describe the wine in \`newWine\` as its label does, with the name, the producer, the country in English and the type (\`red\`, \`white\` and so on). The answer is one of three things:
 
 - **A \`wine\`:** Cellarion's wine registry has it. Use its \`_id\` when you add it, and link to its \`url\` when there is one.
 - **\`candidates\`:** several wines come close. Let the member choose, and check again with that \`_id\` as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when it is none of them.
 - **Neither:** the registry does not have the wine. You can add it with the same \`newWine\`.
+
+**It reads labels:** send what the text recognition on the phone gave you, line by line and in any order, with the barcode if there is one. You do not have to find out which line is the name.
+
+\`\`\`json
+{"label": {"lines": ["GRAND VIN", "CHÂTEAU EXEMPLE", "2016", "PAUILLAC"], "barcode": "3012345678902"}}
+\`\`\`
+
+Reading the photo is your own work, because Cellarion's label scan is not open to add-ons. Send the lines as they were read, because a name is told from a sentence by its capitals. Start with the front alone. Lines of two photos of it can go together, which helps when some letters are hard to read, and a barcode from the back can go with them. Send the text of the back only when that answer names no \`wine\`, and the front with it: with the story and the importer of a back label, the answer is hardly ever sure. Again there are three answers:
+
+- **A \`wine\`:** the label names it. Show which wine it is, and put the \`candidates\` beside it behind a "Not this wine?".
+- **\`candidates\` and no \`wine\`:** the normal case for a real label. Show the first one large and the others below it, and check again with the \`_id\` the member taps as \`wineDefinition\`.
+- **Neither:** nothing comes close. Show the lines, let the member tap the name and the producer, ask for the country, and send that as \`newWine\`.
+
+Always offer "None of these", also beside a \`wine\`: when the registry does not have the bottle, something else nearly always comes close. \`read.vintage\` is a guess at the vintage, the one year on the label that does not stand beside a word such as *since* or *bottled*, so let the member confirm it. The text is used for the search and not kept, and your privacy policy should say that your app sends it to Cellarion.
 
 \`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
 
@@ -126,7 +142,7 @@ Describe the wine in \`newWine\` as its label does: the name, the producer, the 
 
 ### Limits and money
 
-- For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. An add that answers \`candidates\` counts too. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
+- For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
 - The *Rate limits* above count for each address, so all members of an add-on on a server share them.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
@@ -515,7 +531,7 @@ with urllib.request.urlopen(req, timeout=90) as res:
     ],
     checkWine: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/check"`),
-      python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nowned, fit = answer["owned"] or {}, answer["fit"] or {}\nif answer["candidates"]:\n    pass  # several come close: let the member choose\nelif answer["wine"]:\n    print("Bottles:", owned.get("bottles"))\nelse:\n    print("Not in Cellarion yet")\nif fit.get("percentile") is not None:\n    print("Closer to your wines than", fit["percentile"], "of 100 wines")`),
+      python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nowned, fit = answer["owned"] or {}, answer["fit"] or {}\nif answer["wine"]:\n    print("Bottles:", owned.get("bottles"))\nelif answer["candidates"]:\n    pass  # several come close: let the member choose\nelse:\n    print("Not in Cellarion yet")\nif fit.get("percentile") is not None:\n    print("Closer to your wines than", fit["percentile"], "of 100 wines")`),
     ],
     revokeOwnToken: [
       curl(`curl -X DELETE ${H(base)}/api/tokens/self"`),

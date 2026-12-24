@@ -48,7 +48,15 @@ function limits() {
   return {
     anonymousDailyDistinct: cfg.anonymousDailyDistinct ?? 300,
     memberAlertDistinct: cfg.memberAlertDistinct ?? 1000,
+    addOnAlertDistinct: cfg.addOnAlertDistinct ?? 300,
   };
+}
+
+/** Past how many different wines in a day a reader of this kind is reported (services/registryReadReportJob, routes/admin/bridge). */
+function alertLevel(kind) {
+  const { anonymousDailyDistinct, memberAlertDistinct, addOnAlertDistinct } = limits();
+  if (kind === 'ip') return anonymousDailyDistinct;
+  return kind === 'addon' ? addOnAlertDistinct : memberAlertDistinct;
 }
 
 /**
@@ -133,4 +141,4 @@ async function gateMcpRead(ctx, wineId) {
 /** The refusal body, shared by the routes that gate. */
 const CAP_MESSAGE = 'Daily reading limit for anonymous access reached. Sign in to keep reading, or come back tomorrow.';
 
-module.exports = { recordRead, gateAnonymousRead, gateMcpRead, readerFor, readerForMcp, limits, dayKey, CAP_MESSAGE };
+module.exports = { recordRead, gateAnonymousRead, gateMcpRead, readerFor, readerForMcp, limits, alertLevel, dayKey, CAP_MESSAGE };

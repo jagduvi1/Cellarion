@@ -139,6 +139,7 @@ router.patch('/rate-limits', async (req, res) => {
     if (registryRead !== undefined) {
       requireIntInRange('registryRead.anonymousDailyDistinct', registryRead.anonymousDailyDistinct, 20, 20_000);
       requireIntInRange('registryRead.memberAlertDistinct',    registryRead.memberAlertDistinct,    50, 50_000);
+      requireIntInRange('registryRead.addOnAlertDistinct',     registryRead.addOnAlertDistinct,     50, 50_000);
     }
 
     // Registry Bridge quotas per key per UTC day, plus the per-minute burst
@@ -205,6 +206,7 @@ router.patch('/rate-limits', async (req, res) => {
       registryRead: {
         anonymousDailyDistinct: registryRead?.anonymousDailyDistinct ?? previous.registryRead?.anonymousDailyDistinct ?? rateLimitsConfig.defaults.registryRead.anonymousDailyDistinct,
         memberAlertDistinct:    registryRead?.memberAlertDistinct    ?? previous.registryRead?.memberAlertDistinct    ?? rateLimitsConfig.defaults.registryRead.memberAlertDistinct,
+        addOnAlertDistinct:     registryRead?.addOnAlertDistinct     ?? previous.registryRead?.addOnAlertDistinct     ?? rateLimitsConfig.defaults.registryRead.addOnAlertDistinct,
       },
       bridge: {
         enabled:        bridge?.enabled        ?? previous.bridge?.enabled        ?? rateLimitsConfig.defaults.bridge.enabled,

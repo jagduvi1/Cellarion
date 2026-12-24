@@ -524,15 +524,68 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect(answer(await check(plannerKey, { wineDefinition: NO_SUCH_ID }))).toEqual([404, { error: 'Wine not found', code: 'wine_not_found' }]);
     });
 
+    describe('with what a phone read off a label', () => {
+      const LABEL = { lines: ['GRAND VIN', 'CHÂTEAU EXEMPLE', '2016', 'PAUILLAC', 'Mis en bouteille au château', '750 ml 13 % vol'] };
+
+      test('has the same five keys and `read`, whether it is sure, is not sure or knows nothing close', async () => {
+        const [sure, unsure, unknown] = [
+          await check(plannerKey, { label: LABEL }),
+          await check(plannerKey, { label: { lines: ['CHÂTEAU EXEMPLE DU PATRON', 'PAUILLAC'] } }),
+          await check(plannerKey, { label: { lines: ['Zwyxig Riesling'], barcode: '7310000000003' } }),
+        ];
+        for (const res of [sure, unsure, unknown]) {
+          expect([res.status, keysOf(res.body), keysOf(res.body.read), res.headers.get('cache-control')]).toEqual([200, [...FIVE, 'read'].sort(), ['by', 'vintage'], 'no-store']);
+        }
+        const WINE = ['_id', 'appellation', 'country', 'image', 'name', 'producer', 'region', 'type'];
+        expect([sure.body.wine._id, keysOf(sure.body.wine), sure.body.read]).toEqual([red, [...WINE, 'url'].sort(), { by: 'text', vintage: '2016' }]);
+        const byId = await check(plannerKey, { wineDefinition: red });
+        expect({ ...sure.body, candidates: [], read: undefined }).toEqual({ ...byId.body, read: undefined });
+        for (const { wine, ...rest } of [...sure.body.candidates, ...unsure.body.candidates]) expect([keysOf(wine), keysOf(rest)]).toEqual([WINE, ['score']]);
+        expect(unsure.body.candidates.map((c) => c.wine._id)).toContain(red);
+        expect({ ...unsure.body, candidates: [] }).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+        expect(unknown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+        expect(await usage(planner)).toMatchObject({ checks: 4, adds: 0 });
+      });
+
+      test('reads 40 lines and ignores more, in a request of up to 32 kB', async () => {
+        const filler = (n, letters = 'Zwyx') => Array.from({ length: n }, () => letters);
+        const wineOf = async (lines) => { const res = await check(plannerKey, { label: { lines } }); return [res.status, res.body.wine?._id]; };
+        expect(await wineOf([...LABEL.lines, ...filler(60)])).toEqual([200, red]);
+        expect(await wineOf([...filler(40), ...LABEL.lines])).toEqual([200, undefined]);
+        // Forty full lines in letters of three bytes: past the 10 kB a request may have elsewhere.
+        const full = [...LABEL.lines, ...filler(34, '甲'.repeat(120))];
+        expect(Buffer.byteLength(JSON.stringify({ label: { lines: full } }))).toBeGreaterThan(10 * 1024);
+        expect(await wineOf(full)).toEqual([200, red]);
+        const before = (await usage(planner)).checks;
+        const most = Math.floor((32 * 1024 - 100) / 124);
+        expect((await wineOf(filler(most, 'z'.repeat(121))))[0]).toBe(200);
+        const tooLong = await check(plannerKey, { label: { lines: filler(most + 5, 'zwyx '.repeat(24)) } });
+        expect([tooLong.status, tooLong.text.includes('zwyx')]).toEqual([413, false]);
+        expect((await usage(planner)).checks).toBe(before + 1);
+      });
+
+      test('a request that is broken off is refused without a word of it', async () => {
+        const res = await fetch(`${base}/api/wines/check`, {
+          method: 'POST',
+          headers: { 'X-Forwarded-For': '203.0.113.90', Authorization: `Bearer ${plannerKey}`, 'Content-Type': 'application/json' },
+          body: '{"label":{"lines":["ZWYXIG",ZWYXIG RIESLING',
+        });
+        expect([res.status, await res.json()]).toEqual([400, { error: 'The request body is not valid JSON' }]);
+      });
+    });
+
     test('nothing is written but the two counters', async () => {
       const counters = ['addonusagedays', 'registryreaddays'];
       await check(plannerKey, { wineDefinition: red });
       const before = await everything(counters);
       expect(before.length).toBeGreaterThan(10);
-      for (const json of [{ wineDefinition: red }, { newWine: newWine('Clos Inconnu') }, { newWine: newWine('Clos Inconnu', { confirmCreate: true }) }, { wineDefinition: 'x' }]) {
+      for (const json of [{ wineDefinition: red }, { newWine: newWine('Clos Inconnu') }, { newWine: newWine('Clos Inconnu', { confirmCreate: true }) }, { wineDefinition: 'x' },
+        { label: { lines: ['CHÂTEAU EXEMPLE', 'Zwyxig'], barcode: '7310000000003' } }, { label: { lines: ['Zwyxig Riesling'] } }, { label: 'Zwyxig' }]) {
         await check(plannerKey, json, { idempotencyKey: 'a-check-is-no-write-1' });
       }
       expect(await everything(counters)).toEqual(before);
+      // Nor do the counters, or the log of what happened, keep a word that was read.
+      expect(JSON.stringify(await everything([]))).not.toMatch(/zwyxig|7310000000003/i);
     });
 
     // An add-on's server asks for all its members from one address.
@@ -755,12 +808,15 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
     await addWish(plannerKey, { wineDefinition: red });
     await addBottle(plannerKey, { newWine: { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' } });
     await addWish(await connect('carol', planner), { wineDefinition: red });
+    // The wine of a label and the one beside it.
+    const { body } = await check(plannerKey, { label: { lines: ['CHÂTEAU EXEMPLE', 'PAUILLAC'] } });
+    expect([body.wine._id, body.candidates.map((c) => c.wine._id)]).toEqual([red, [String(world.wines.white._id)]]);
     const rows = await models.RegistryReadDay.find().lean();
     const seen = Object.fromEntries(rows.map((row) => [row.readerKey, [row.kind, row.count, row.wines.length]]));
     expect(seen).toEqual({
-      [`user:${alice()}`]: ['user', 3, 2],
+      [`user:${alice()}`]: ['user', 5, 2],
       [`user:${world.users.carol._id}`]: ['user', 1, 1],
-      [`addon:${planner.clientId}`]: ['addon', 4, 2],
+      [`addon:${planner.clientId}`]: ['addon', 6, 2],
     });
   });
 

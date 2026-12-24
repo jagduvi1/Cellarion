@@ -4,6 +4,10 @@
  * add-on with the right wine_match calls, and behind the MCP tool wine_fit, so
  * that an add-on and an assistant are told the same facts.
  *
+ * An add-on can name the wine in a third way, by what a phone read off its label
+ * (services/labelWineMatch); the MCP tool has no such way, because an assistant
+ * reads a label itself.
+ *
  * It only reads: a description is matched against the registry and never
  * creates a wine, and nothing about the member is stored or audited. What a
  * program was shown counts as registry reads, as on every other surface.
@@ -34,17 +38,12 @@ const { isValidId } = require('../utils/validation');
 const {
   apiNewWine, apiWineIdentity, apiCandidates, publicWineUrl, apiWinesWaitForCheck, registryWineIds,
 } = require('./apiNewWines');
+const { wineOfLabel, WINE_POPULATE } = require('./labelWineMatch');
 const { recordRead, readerFor } = require('./registryReadTracker');
 const { resolveOrMintWine } = require('./wineCommit');
 const { fitFor } = require('./wineFit');
 const { WINE_TYPES } = require('./wineProfileOps');
 const { findVisibleWine } = require('./wineVisibility');
-
-const POPULATE = [
-  { path: 'country', select: 'name' },
-  { path: 'region', select: 'name' },
-  { path: 'grapes', select: 'name regionalNames' },
-];
 
 const refuse = (status, body) => ({ refusal: { status, body } });
 
@@ -62,7 +61,7 @@ async function countryRefusal(country) {
 }
 
 /** The facts of a described wine in the shape of a registry row, in the registry's words where it has them. */
-function wineFromLabel(newWine) {
+function describedWine(newWine) {
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
   const named = (value) => (text(value) ? { name: text(value) } : null);
   return {
@@ -77,18 +76,33 @@ function wineFromLabel(newWine) {
   };
 }
 
+/** Why nothing can be read from a label sent like this, or null. The words never repeat what was sent. */
+function labelProblem(label) {
+  if (typeof label !== 'object' || Array.isArray(label)) return 'label must be an object';
+  const { lines, barcode } = label;
+  if (lines !== undefined && !(Array.isArray(lines) && lines.every((line) => typeof line === 'string'))) return 'label.lines must be a list of texts';
+  if (barcode !== undefined && typeof barcode !== 'string') return 'label.barcode must be a text';
+  return lines?.length || barcode ? null : 'label must have lines or a barcode';
+}
+
 /**
  * The wine that was asked about: { wine } the registry's row, { candidates }
- * when several come close, { label } when the registry does not know it, or
- * { refusal: { status, body } }.
+ * when several come close, { described } when the registry does not know the
+ * wine that was described, what wineOfLabel answers for a label ({ wine,
+ * candidates, read }), or { refusal: { status, body } }.
  */
-async function findWine({ wineDefinition, newWine }, req, userId) {
-  if (!wineDefinition && !newWine) return refuse(400, { error: 'A wine (wineDefinition or newWine) is required' });
-  if (wineDefinition && newWine) return refuse(400, { error: 'Provide wineDefinition or newWine, not both' });
+async function findWine({ wineDefinition, newWine, label }, req, userId) {
+  const ways = [wineDefinition, newWine, label].filter(Boolean).length;
+  if (ways === 0) return refuse(400, { error: 'A wine (wineDefinition, newWine or label) is required' });
+  if (ways > 1) return refuse(400, { error: 'Provide one of wineDefinition, newWine and label, not several' });
+  if (label) {
+    const problem = labelProblem(label);
+    return problem ? refuse(400, { error: problem }) : wineOfLabel(label, userId);
+  }
   if (wineDefinition) {
     if (!isValidId(wineDefinition)) return refuse(400, { error: 'Invalid wine definition ID' });
     // The member's eyes, never a curator's: a wine another member waits with does not exist here.
-    const wine = await findVisibleWine(wineDefinition, { userId, populate: POPULATE, lean: true });
+    const wine = await findVisibleWine(wineDefinition, { userId, populate: WINE_POPULATE, lean: true });
     return wine ? { wine } : refuse(404, errorBody('wine_not_found'));
   }
   // Only the documented fields: a scan photo sent along would be stored on the wine it matches.
@@ -100,7 +114,7 @@ async function findWine({ wineDefinition, newWine }, req, userId) {
   if (found.error) return refuse(found.error.status, { error: found.error.message });
   if (!found.noMatch) return found;
   const problem = await countryRefusal(described.country);
-  return problem ? refuse(400, { error: problem }) : { label: wineFromLabel(described) };
+  return problem ? refuse(400, { error: problem }) : { described: describedWine(described) };
 }
 
 /** `bottles` by vintage, as [[vintage, bottles]] in order: the years, then NV, then Unknown. */
@@ -152,25 +166,29 @@ const fitOf = (userId, wine) => (wine.nonWine === true ? { percentile: null, mis
  *
  * @param {{ req: object, userId: string }} caller – `req` says who reads the
  *   registry. The callers also pass `via`; the answer is the same for both
- * @param {{ wineDefinition?: string, newWine?: object }} asked – exactly one: an
- *   id, or the documented NewWine
+ * @param {{ wineDefinition?: string, newWine?: object, label?: object }} asked –
+ *   exactly one: an id, the documented NewWine, or what a phone read off a label
+ *   ({ lines?: string[], barcode?: string })
  * @returns {Promise<{ ok: true, data: object } | { ok: false, status: number, body: object }>}
- *   `data` always has the same five keys: wine and candidates (one of them says
- *   which wine it is, or neither when the registry does not know it), owned and
- *   rated (null without a wine: the bottle may lie under another spelling), and
- *   fit (null only beside candidates).
+ *   `data` always has the same five keys: wine and candidates (neither when the
+ *   registry does not know the wine), owned and rated (null without a wine: the
+ *   bottle may lie under another spelling), and fit. For a label it has `read`
+ *   too, candidates can stand beside a wine, as the others it could have been,
+ *   and a wine that is not known has no fit: which line is its name and which
+ *   its producer is not told.
  */
-async function checkWine({ req, userId }, { wineDefinition, newWine } = {}) {
-  const { refusal, wine, candidates, label } = await findWine({ wineDefinition, newWine }, req, userId);
+async function checkWine({ req, userId }, { wineDefinition, newWine, label } = {}) {
+  const { refusal, wine, candidates = [], described, read } = await findWine({ wineDefinition, newWine, label }, req, userId);
   if (refusal) return { ok: false, ...refusal };
 
   const nothing = { wine: null, candidates: [], owned: null, rated: null, fit: null };
-  if (label) return { ok: true, data: { ...nothing, fit: await fitFor(userId, label) } };
+  if (described) return { ok: true, data: { ...nothing, fit: await fitFor(userId, described) } };
 
-  await recordRead(readerFor(req), registryWineIds(wine ? [wine] : candidates.map((c) => c.wine)));
-  if (!wine) return { ok: true, data: { ...nothing, candidates: apiCandidates(candidates) } };
+  await recordRead(readerFor(req), registryWineIds([...(wine ? [wine] : []), ...candidates.map((c) => c.wine)]));
+  const data = { ...nothing, candidates: apiCandidates(candidates), ...(read ? { read } : {}) };
+  if (!wine) return { ok: true, data };
   const [facts, fit] = await Promise.all([bottleFacts(userId, wine._id), fitOf(userId, wine)]);
-  return { ok: true, data: { ...nothing, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, fit } };
+  return { ok: true, data: { ...data, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, fit } };
 }
 
 module.exports = { checkWine };

@@ -17,6 +17,7 @@ const WineDefinition = require('../models/WineDefinition');
 const rateLimitsConfig = require('../config/rateLimits');
 const contributionReview = require('../config/contributionReview');
 const { SIZE_NAMES, resolveBottleSize } = require('../config/bottleSizes');
+const { thumbPath } = require('../utils/thumbPath');
 const { secondsToNextUtcDay } = require('../utils/utcDay');
 const { wineUrl } = require('./registryAppView');
 
@@ -130,6 +131,8 @@ function apiWineIdentity(wine) {
     type: wine.type || null,
     country: namedRef(wine.country),
     region: namedRef(wine.region),
+    // As GET /api/inventory tells it: a path on this server, never an address somebody stored.
+    image: thumbPath(wine.image),
   };
 }
 

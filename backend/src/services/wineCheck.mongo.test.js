@@ -11,7 +11,9 @@
  * queries over them. The second half can only be shown by the whole database:
  * every collection is hashed before and after each kind of question. The
  * matching under it creates wines, taxonomy and photo links for its other
- * callers, so "nothing" is a claim about code that knows how to write.
+ * callers, so "nothing" is a claim about code that knows how to write. The
+ * lines of a label are the member's to throw away, so they are looked for in the
+ * whole database and in the log as well.
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_wine_check`, dropped before and after. Skipped without
@@ -88,7 +90,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
         ? uncheckedWineKey(name, producer, String(createdBy), appellation) : generateWineKey(name, producer, appellation);
       return WineDefinition.create({ normalizedKey, ...wine });
     };
-    wines.crais = await make({ name: 'Les Crais', appellation: 'Fixin', aiProfile: { body: 'full', flavors: ['cherry'] } });
+    wines.crais = await make({ name: 'Les Crais', appellation: 'Fixin', image: '/api/uploads/processed/crais-1.webp', aiProfile: { body: 'full', flavors: ['cherry'] } });
     wines.herWaiting = await make({ name: 'Cuvée Lune', producer: 'Domaine Lune', uncheckedIdentity: true, pendingIdentity: true, createdBy: ANNA });
     wines.hisWaiting = await make({ name: 'Cuvée Soleil', producer: 'Domaine Soleil', uncheckedIdentity: true, pendingIdentity: true, createdBy: BEN });
     wines.cider = await make({ name: 'Cidre Brut', producer: 'Ferme Exemple', nonWine: true, type: undefined });
@@ -153,6 +155,10 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   // The same wine and producer from another country is never linked silently: it comes close.
   const ELSEWHERE = { name: 'Les Crais', producer: 'Domaine Exemple', country: 'Spain', type: 'red' };
   const RANK = { percentile: expect.any(Number), missing: null };
+  const WINE_KEYS = ['_id', 'name', 'producer', 'appellation', 'type', 'country', 'region', 'image'];
+  // What a phone reads off a label of Les Crais, and of a wine of the same house with more than the known name on it.
+  const LES_CRAIS = ['DOMAINE EXEMPLE', 'LES CRAIS', 'FIXIN', '2015', 'Mis en bouteille au domaine'];
+  const CRAIS_CHENES = ['DOMAINE EXEMPLE', 'LES CRAIS DE CHENE ZWYXIG', '2015'];
 
   test('a wine by its id: what it is, where to see it, and every vintage on its own line', async () => {
     const { ok, data } = await check({ wineDefinition: String(wines.crais._id) });
@@ -162,6 +168,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       wine: {
         _id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', appellation: 'Fixin', type: 'red',
         country: { _id: expect.any(String), name: 'France' }, region: { _id: expect.any(String), name: 'Burgundy' },
+        image: '/api/uploads/thumbs/processed/crais-1.webp.webp',
         url: `https://cellarion.example/wines/${slug}`,
       },
       candidates: [],
@@ -229,7 +236,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   test('several come close: candidates and nothing about the member; none of them: not known, with the fit of its label', async () => {
     const close = await check({ newWine: ELSEWHERE });
     expect(close.data).toEqual({ wine: null, candidates: [{ wine: expect.any(Object), score: expect.any(Number) }], owned: null, rated: null, fit: null });
-    expect(Object.keys(close.data.candidates[0].wine)).toEqual(['_id', 'name', 'producer', 'appellation', 'type', 'country', 'region']);
+    expect(Object.keys(close.data.candidates[0].wine)).toEqual(WINE_KEYS);
     expect(embedSingle).not.toHaveBeenCalled();
 
     const none = await check({ newWine: { ...ELSEWHERE, confirmCreate: true } });
@@ -279,10 +286,75 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     expect(embedSingle).not.toHaveBeenCalled();
   });
 
+  describe('a label', () => {
+    const FIVE_AND_READ = ['wine', 'candidates', 'owned', 'rated', 'fit', 'read'];
+
+    test('sure: the facts of the wine as by its id, the others beside it, and what was read', async () => {
+      const { data } = await check({ label: { lines: LES_CRAIS } });
+      const { data: byId } = await check({ wineDefinition: String(wines.crais._id) });
+      expect(Object.keys(data)).toEqual(FIVE_AND_READ);
+      expect(data).toEqual({ ...byId, candidates: expect.any(Array), read: { by: 'text', vintage: '2015' } });
+      expect(data.candidates.map((c) => c.wine.name)).not.toContain('Les Crais');
+      expect(embedSingle).not.toHaveBeenCalled();
+    });
+
+    test('not sure: wines to choose from and nothing about the member; nothing close: neither, and no fit', async () => {
+      const unsure = await check({ label: { lines: CRAIS_CHENES } });
+      expect(Object.keys(unsure.data)).toEqual(FIVE_AND_READ);
+      expect(unsure.data).toMatchObject({ wine: null, owned: null, rated: null, fit: null, read: { by: 'text', vintage: '2015' } });
+      const [{ wine, score, ...more }] = unsure.data.candidates;
+      expect([wine.name, Object.keys(wine), score, more]).toEqual(['Les Crais', WINE_KEYS, expect.any(Number), {}]);
+
+      const unknown = await check({ label: { lines: ['Zwyxig Riesling', 'Weingut Beispiel'], barcode: '3010000000099' } });
+      expect(unknown).toEqual({ ok: true, data: { wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } } });
+      expect(embedSingle).not.toHaveBeenCalled();
+    });
+
+    test('that cannot be read is refused in words that do not repeat it', async () => {
+      const id = String(wines.crais._id);
+      for (const label of [
+        {}, [], 'ZWYXIG', 7, true, { lines: [] }, { lines: [], barcode: '' }, { lines: 'ZWYXIG' }, { lines: ['ok', 7] }, { lines: [['ZWYXIG']] },
+        { lines: { 0: 'ZWYXIG' } }, { lines: null }, { barcode: 3010000000099 }, { barcode: ['3010000000099'] }, { lines: ['ZWYXIG'], barcode: { $ne: null } },
+      ]) {
+        const { ok, status, body } = await check({ label });
+        expect([label, ok, status, Object.keys(body)]).toEqual([label, false, 400, ['error']]);
+        expect(body.error).toMatch(/^label/);
+        expect(body.error).not.toMatch(/zwyxig|3010000000099/i);
+      }
+      // Exactly one of the three ways to name the wine.
+      for (const other of [{ wineDefinition: id }, { newWine: NEW }, { wineDefinition: id, newWine: NEW }]) {
+        expect(await check({ label: { lines: LES_CRAIS }, ...other })).toEqual({ ok: false, status: 400, body: { error: expect.stringMatching(/not several/) } });
+      }
+    });
+
+    test('its text is in no log line and no document, sure or not, also when what stands behind it fails', async () => {
+      const said = [];
+      for (const method of ['log', 'info', 'warn', 'error']) jest.spyOn(console, method).mockImplementation((...args) => { said.push(args); });
+      const { logger } = require('./audit');
+      for (const level of ['info', 'warn', 'error']) jest.spyOn(logger, level).mockImplementation((...args) => { said.push(args); });
+      const search = require('./search');
+      jest.spyOn(search, 'getIsAvailable').mockReturnValue(true);
+      jest.spyOn(search, 'searchLines').mockImplementation(async (queries) => { throw new Error(`refused: ${queries.join(', ')}`); });
+      try {
+        for (const lines of [CRAIS_CHENES, [...LES_CRAIS, 'Zwyxig'], ['ZWYXIG'], [7, 'ZWYXIG']]) await check({ label: { lines, barcode: '3010000000099' } });
+        await new Promise((resolve) => { setTimeout(resolve, 200); }); // a write nobody waits for
+      } finally {
+        jest.restoreAllMocks();
+      }
+      const words = /zwyxig|3010000000099/i;
+      expect(said.length).toBeGreaterThan(0); // the search that failed
+      const text = (value) => JSON.stringify(value, (key, inner) => (inner instanceof Error ? { ...inner, message: inner.message, stack: inner.stack } : inner));
+      expect(text(said)).not.toMatch(words);
+      for (const { name } of await db().listCollections().toArray()) {
+        expect([name, words.test(JSON.stringify(await db().collection(name).find({}).toArray()))]).toEqual([name, false]);
+      }
+    });
+  });
+
   test('neither wine, both, or one that cannot be read: 400', async () => {
     const id = String(wines.crais._id);
     for (const [asked, error] of [
-      [{}, /is required/], [undefined, /is required/], [{ wineDefinition: id, newWine: NEW }, /not both/],
+      [{}, /is required/], [undefined, /is required/], [{ wineDefinition: id, newWine: NEW }, /not several/],
       [{ wineDefinition: 'no-id' }, /Invalid/], [{ wineDefinition: { $ne: null } }, /Invalid/],
       [{ newWine: 'Les Crais' }, /must be an object/], [{ newWine: { name: 'Les Crais' } }, /country is required/],
     ]) {
@@ -310,6 +382,14 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     await check({ wineDefinition: String(wines.cider._id) });
     await check({ newWine: ELSEWHERE }); // a candidate
     expect(await read(ANNA)).toEqual([String(wines.cider._id), String(wines.crais._id)]);
+
+    // Of a label, the wine and every one beside it; her own waiting wine again not.
+    await RegistryReadDay.deleteMany({});
+    const { data } = await check({ label: { lines: LES_CRAIS } });
+    expect(data.candidates.length).toBeGreaterThan(0);
+    expect((await read(ANNA)).sort()).toEqual([data.wine, ...data.candidates.map((c) => c.wine)].map((wine) => String(wine._id)).sort());
+    await check({ label: { lines: ['CUVÉE LUNE', 'DOMAINE LUNE'] } });
+    expect(await read(ANNA)).not.toContain(String(wines.herWaiting._id));
   });
 
   test('NOTHING is written by a check, whatever is asked: every collection is byte for byte what it was', async () => {
@@ -339,6 +419,10 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       { newWine: { name: 'Cuvée Lune', producer: 'Domaine Lune', country: 'France', ...extras } }, // her own waiting wine
       { newWine: { name: 'Cuvée Soleil', producer: 'Domaine Soleil', country: 'France' } }, // somebody else's
       { newWine: { name: 'Sans Nom', country: 'France' } },
+      { label: { lines: LES_CRAIS, barcode: '3010000000099' } },
+      { label: { lines: CRAIS_CHENES } },
+      { label: { lines: ['Zwyxig Riesling'] } },
+      { label: { lines: 'ZWYXIG' } },
     ];
     const before = await fingerprint();
     expect(Object.keys(before)).toEqual(expect.arrayContaining(['bottles', 'bottleimages', 'cellars', 'users', 'winedefinitions', 'wineembeddings']));

@@ -11,7 +11,7 @@ const contributionReview = require('../config/contributionReview');
 const rateLimitsConfig = require('../config/rateLimits');
 const {
   apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, publicWineUrl, apiAddedWine, newWineLimitBody, registryWineIds,
+  apiWineIdentity, apiCandidates, publicWineUrl, apiAddedWine, newWineLimitBody, registryWineIds,
   NEW_WINE_FIELDS, BOTTLE_FIELDS,
 } = require('./apiNewWines');
 const { buildOpenApiDocument } = require('../openapi/document');
@@ -109,7 +109,7 @@ test('candidates carry the identity and the score, never the whole record', () =
     score: 0.81,
     wine: {
       _id: 'w1', name: 'Cuvée A', producer: 'Domaine B', appellation: null, type: 'red',
-      country: { _id: 'c1', name: 'France', code: 'FR' }, region: null,
+      country: { _id: 'c1', name: 'France', code: 'FR' }, region: null, image: '/api/uploads/processed/a-1.png',
       description: 'long prose', createdBy: USER, nameNormalized: 'cuvee a',
     },
   }]);
@@ -117,9 +117,15 @@ test('candidates carry the identity and the score, never the whole record', () =
     score: 0.81,
     wine: {
       _id: 'w1', name: 'Cuvée A', producer: 'Domaine B', appellation: null, type: 'red',
-      country: { _id: 'c1', name: 'France' }, region: null,
+      country: { _id: 'c1', name: 'France' }, region: null, image: '/api/uploads/thumbs/processed/a-1.png.webp',
     },
   }]);
+});
+
+test('the image of a wine is a thumbnail of this server or null, never an address somebody stored', () => {
+  for (const image of [undefined, null, '', 'https://elsewhere.example/a.jpg', 'data:image/png;base64,AAAA']) {
+    expect([image, apiWineIdentity({ _id: 'w1', name: 'A', image }).image]).toEqual([image, null]);
+  }
 });
 
 test('the added wine says whether it was created, whether it waits for a check, and where its page is', () => {

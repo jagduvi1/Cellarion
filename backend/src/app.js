@@ -166,6 +166,10 @@ app.use(/^\/api\/admin\/wines\/[^/]+\/image$/, express.json({ limit: '2mb' }));
 app.use('/api/wines/scan-label-back', express.json({ limit: '600kb' }));
 app.use('/api/wines/scan-label', express.json({ limit: '300kb' }));
 app.use('/api/wines/find-or-create', express.json({ limit: '5mb' }));
+// What a phone read off a label (utils/labelRanking LIMITS): 40 lines of 120
+// letters pass 10 kB where a script takes three bytes for each, and one that
+// is escaped takes six.
+app.use('/api/wines/check', express.json({ limit: '32kb' }));
 app.use('/api/bottles/import/sessions', express.json({ limit: '5mb' }));
 // /confirm posts the whole selected batch in one request (rack placement is
 // coordinated batch-wide), so the limit must hold a large import — up to
@@ -550,10 +554,12 @@ app.use((err, req, res, next) => {
   // never req.body/headers.
   //
   // A body that failed to parse IS the request's content (a password at
-  // sign-in, a client secret or refresh token at the OAuth token endpoint):
-  // the body parser hands it back on the error as `body`, and the parse
-  // error's message quotes a piece of it. Neither is logged.
-  const logged = err && err.type === 'entity.parse.failed'
+  // sign-in, a client secret or refresh token at the OAuth token endpoint, the
+  // text of a label at the wine check): the body parser hands it back on the
+  // error as `body`, and the parse error's message quotes a piece of it.
+  // Neither is logged, nor answered: a program may log the errors it gets.
+  const unparsed = Boolean(err) && err.type === 'entity.parse.failed';
+  const logged = unparsed
     ? { type: err.name, parser: err.type, message: 'request body could not be parsed' }
     : err;
   logger.error({ err: logged, method: req.method, path: req.path, status: err.status || err.statusCode || 500 }, 'Unhandled request error');
@@ -566,7 +572,7 @@ app.use((err, req, res, next) => {
   const message = process.env.NODE_ENV === 'production' && status >= 500
     ? 'Internal server error'
     : (err.message || 'Internal server error');
-  res.status(status).json({ error: message });
+  res.status(status).json({ error: unparsed ? 'The request body is not valid JSON' : message });
 });
 
 module.exports = app;
