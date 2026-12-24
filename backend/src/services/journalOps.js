@@ -5,6 +5,7 @@
  * audit logging can never drift between the UI and an AI caller. Same pattern
  * as services/bottleOps.js / services/rackOps.js.
  */
+const mongoose = require('mongoose');
 const JournalEntry = require('../models/JournalEntry');
 const Bottle = require('../models/Bottle');
 const User = require('../models/User');
@@ -12,13 +13,36 @@ const WineDefinition = require('../models/WineDefinition');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
 const { stripHtml } = require('../utils/sanitize');
+const { readGridPatch, mergeGrid } = require('./tastingGrid');
+const { GRID_FIELDS } = require('../config/tastings');
 const { isValidId } = require('../utils/validation');
 const { getCellarRole } = require('../utils/cellarAccess');
 
 const MAX_PAIRINGS = 20;
+// What a pairing's notes hold (models/JournalEntry); the notes saved from a tasting are fitted to it.
+const PAIRING_NOTES_MAX = 500;
 const MAX_PEOPLE = 20;
 const MAX_PHOTOS = 10;
 const OCCASIONS = ['dinner', 'tasting', 'celebration', 'casual', 'gift', 'travel', 'other'];
+
+// A pairing's tasting grid (services/tastingGrid), which a tasting's saved
+// notes bring along and an edit sends back: one that is none is dropped, like
+// the other fields of a pairing.
+function gridOf(raw) {
+  const { patch } = readGridPatch(raw ?? null, GRID_FIELDS);
+  return patch ? mergeGrid(null, patch, GRID_FIELDS) : null;
+}
+
+/**
+ * The id a pairing names its bottle or its wine by, or null. An entry is sent
+ * out with the two in full, so an entry that comes back as it was sent has them
+ * so: their id is what is kept, or an edit of its text would cut the line off
+ * from its bottle and its wine.
+ */
+function refOf(raw) {
+  const id = raw?._id ?? raw;
+  return isValidId(id) || id instanceof mongoose.Types.ObjectId ? id : null;
+}
 
 /**
  * Shape-level sanitisation of a journal entry body. Throws { status: 400 }
@@ -62,11 +86,12 @@ function sanitizeEntry(body) {
   if (Array.isArray(pairings)) {
     clean.pairings = pairings.slice(0, MAX_PAIRINGS).map(p => ({
       dish: stripHtml(String(p.dish || '')).slice(0, 200),
-      bottle: p.bottle && isValidId(String(p.bottle)) ? p.bottle : null,
-      wine: p.wine && isValidId(String(p.wine)) ? p.wine : null,
+      bottle: refOf(p.bottle),
+      wine: refOf(p.wine),
       wineName: stripHtml(String(p.wineName || '')).slice(0, 200),
       vintage: stripHtml(String(p.vintage || '')).slice(0, 12),
-      notes: stripHtml(String(p.notes || '')).slice(0, 500)
+      notes: stripHtml(String(p.notes || '')).slice(0, PAIRING_NOTES_MAX),
+      grid: gridOf(p.grid)
     }));
   }
 
@@ -216,5 +241,5 @@ async function deleteEntry(userId, entryId, req, opts = {}) {
 
 module.exports = {
   sanitizeEntry, validatePairingRefs, createEntry, updateEntry, deleteEntry,
-  OCCASIONS, MAX_PAIRINGS, MAX_PEOPLE,
+  OCCASIONS, MAX_PAIRINGS, PAIRING_NOTES_MAX, MAX_PEOPLE,
 };

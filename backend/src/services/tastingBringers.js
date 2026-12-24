@@ -94,19 +94,47 @@ function broughtUnderLess(tasting, me, mode = null) {
   };
 }
 
+// Of a wine in an expression, '$$wine'. Its price is one of the things the table guesses, has been told, and still counts by:
+// a closed tasting has everybody's points frozen.
+const EARNS_POINTS = {
+  $and: [{ $ne: ['$status', 'closed'] }, { $gt: ['$$wine.revealedAt', null] }, { $in: ['price', { $ifNull: ['$guessFields.field', []] }] }],
+};
+// What is laid over it to take its price away.
+const WITHOUT_PRICE = { answer: { $mergeObjects: ['$$wine.answer', { price: null, currency: null }] } };
+/** The Mongo filter for a tasting that still keeps the price of a guest who has left (withoutTasters). */
+const keepsPriceOfGuestWhoLeft = () => ({ wines: { $elemMatch: { byGuest: true, broughtBy: null, 'answer.price': { $ne: null } } } });
+/** What the closing lays over a wine, '$$wine': one whose guest has left loses the price it kept until then (withoutTasters). */
+const guestLeft = { $cond: [{ $and: ['$$wine.byGuest', { $eq: [{ $ifNull: ['$$wine.broughtBy', null] }, null] }] }, WITHOUT_PRICE, {}] };
+
 /**
  * The update that takes people out of a tasting: their rows, what they
  * entered, and their hold on the wines they brought. In a started tasting a
  * wine stays, since it was poured, and is nobody's from then on; in one still
  * planned the bottle leaves with the person who was going to bring it.
  *
+ * What a guest said their bottle cost goes with them, as it does with an erased
+ * account: there is none by which they could have it taken away later, and nobody
+ * earns a guess at it from then on. But where the price is guessed and the table
+ * has read it, the others have been shown what their guesses earned: there it
+ * stays, by nobody's name, until the closing has frozen those points and takes it
+ * away (guestLeft, tastingOps.closeNow). For it a tasting that its host never
+ * closes is closed by the daily pass, as it is for a guest who is still in it
+ * (keepsPriceOfGuestWhoLeft, services/tastingRetentionJob). What the wine is
+ * stays, for the others' results. A member's wine is known by their account until
+ * the tasting closes (countsFor), and in a closed one it goes with them.
+ *
  * `them` is a Mongo expression on a taster row, '$$row'. An aggregation
  * pipeline, because it reads the rows it rewrites: whichever stage the tasting
  * is in when the update lands decides what happens to the bottles.
  */
 function withoutTasters(them) {
-  const theirIds = { $map: { input: { $filter: { input: '$tasters', as: 'row', cond: them } }, as: 'row', in: '$$row._id' } };
+  const theirs = (field) => ({ $map: { input: { $filter: { input: '$tasters', as: 'row', cond: them } }, as: 'row', in: `$$row.${field}` } });
+  const theirIds = theirs('_id');
   const theirWine = { $in: ['$$wine.broughtBy', theirIds] };
+  const guestsPrice = { $cond: [{ $and: ['$$wine.byGuest', { $not: [EARNS_POINTS] }] }, WITHOUT_PRICE, {}] };
+  const poured = { $cond: [theirWine, { $mergeObjects: ['$$wine', { broughtBy: null }, guestsPrice] }, '$$wine'] };
+  // Theirs by their account, also the one they poured before they left once and came back.
+  const byTheirAccount = { $and: [{ $eq: ['$status', 'closed'] }, { $gt: ['$$wine.addedBy', null] }, { $in: ['$$wine.addedBy', theirs('user')] }] };
   return [{
     $set: {
       version: { $add: ['$version', 1] },
@@ -116,11 +144,11 @@ function withoutTasters(them) {
         $cond: [
           { $eq: ['$status', 'planned'] },
           { $filter: { input: '$wines', as: 'wine', cond: { $not: [theirWine] } } },
-          { $map: { input: '$wines', as: 'wine', in: { $cond: [theirWine, { $mergeObjects: ['$$wine', { broughtBy: null }] }, '$$wine'] } } },
+          { $map: { input: '$wines', as: 'wine', in: { $mergeObjects: [poured, { $cond: [byTheirAccount, { addedBy: null, bottle: null }, {}] }] } } },
         ],
       },
     },
   }];
 }
 
-module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, tellsMore, broughtUnderLess, withoutTasters };
+module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, tellsMore, broughtUnderLess, keepsPriceOfGuestWhoLeft, guestLeft, withoutTasters };

@@ -19,11 +19,31 @@ export function flightOfKey(key) {
 const inFlight = (glasses, flight) => (glasses || []).filter((g) => g.flight === flight);
 /** The letters that can still be ranked in a flight, in the tasting's own order. */
 export const rankable = (glasses, flight) => inFlight(glasses, flight).filter((g) => !g.revealed).map((g) => g.letter);
-/** The order the server holds for a flight; a wine that has no rank yet is not in it. */
+/** The order the server holds for a flight; a wine that has no rank yet is not in it, nor, once it is revealed, one from a faulty bottle. */
 export const storedOrder = (glasses, flight) => inFlight(glasses, flight)
   .filter((g) => g.my && g.my.rank)
   .sort((a, b) => a.my.rank - b.my.rank)
   .map((g) => g.letter);
+
+/**
+ * What an order is once its flight is revealed: without the wines from faulty
+ * bottles, which are not counted. It was given with them, and from the reveal on
+ * the server says every place among the sound wines (backend services/
+ * tastingTally soundPlaces).
+ */
+const asCounted = (order, glasses) => order.filter((letter) => !glasses.some((g) => g.letter === letter && g.revealed && g.faulty));
+
+/**
+ * The place the server has for a wine of a flight as it was given, for a place
+ * that is being typed: also after the reveal, where one of `orders`, the orders
+ * there were, is what the server then counted.
+ */
+export function placeHeld(glasses, flight, letter, orders = []) {
+  const stored = storedOrder(glasses, flight).join();
+  const given = orders.find((order) => stored && asCounted(order, glasses).join() === stored);
+  const place = given ? given.indexOf(letter) + 1 : glasses.find((g) => g.letter === letter)?.my?.rank;
+  return place || null;
+}
 
 /** Can this order be sent: one that names every wine there is to rank, or none, which clears the ranking. */
 export const isWholeOrder = (order, letters) => !order.length || letters.every((letter) => order.includes(letter));
@@ -44,7 +64,7 @@ export function afterMove({ order, rest }, i, by) {
   return rows.slice(0, Math.max(...placed.map((letter) => rows.indexOf(letter))) + 1);
 }
 
-/** How many wines of a revealed flight a taster ranked: the last place they gave. A late bottle they did not place is none of them. */
+/** How many wines of a revealed flight a taster ranked: the last place they gave. A late bottle they did not place is none of them, nor is a faulty one. */
 export const placesGiven = (glasses, flight, tasterId) => Math.max(0, ...inFlight(glasses, flight)
   .flatMap((g) => g.scores || [])
   .filter((s) => String(s.taster) === String(tasterId))
@@ -63,7 +83,7 @@ export const placesGiven = (glasses, flight, tasterId) => Math.max(0, ...inFligh
  */
 export function fitOrder(order, glasses, flight) {
   const stored = storedOrder(glasses, flight);
-  if (stored.join() === order.join()) return { done: true };
+  if (stored.join() === asCounted(order, glasses).join()) return { done: true };
   const letters = rankable(glasses, flight);
   if (letters.length && stored.length && isWholeOrder(stored, letters) && !isWholeOrder(order, letters)) return { done: true };
   if (!letters.length) return { lost: inFlight(glasses, flight).length ? 'late' : 'gone' };

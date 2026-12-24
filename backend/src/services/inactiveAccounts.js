@@ -6,8 +6,9 @@
  * An account is inactive once nothing has used it — no sign-in, no session
  * renewal, no API token or AI connector (User.lastActiveAt, services/lastActive)
  * — for 24 months, or 12 months when it never held anything (no bottle, no
- * wishlist entry, no journal entry, no tasting it hosts or joined). Then, on a
- * timeline stored on the account (User.inactivityNotice):
+ * wishlist entry, no journal entry, no tasting it hosts or joined, no tasting
+ * group it is a member of). Then, on a timeline stored on the account
+ * (User.inactivityNotice):
  *   1. a first notice 30 days before the deletion date,
  *   2. a final notice 7 days before it,
  *   3. the account is erased on that date (services/userDeletionJob.eraseAccount).
@@ -46,6 +47,7 @@ const Bottle = require('../models/Bottle');
 const WishlistItem = require('../models/WishlistItem');
 const JournalEntry = require('../models/JournalEntry');
 const Tasting = require('../models/Tasting');
+const TastingGroup = require('../models/TastingGroup');
 const SiteConfig = require('../models/SiteConfig');
 const { PLANS, PLAN_NAMES } = require('../config/plans');
 const { updateSiteConfig } = require('../utils/siteConfig');
@@ -183,20 +185,31 @@ function decide(user, facts, now, trackedSince = null) {
 }
 
 /**
- * Which of these accounts sit in a tasting, as its host or a taster who said
- * yes. Read seat by seat: an invitation nobody answered, or one declined, is
- * somebody else's doing and keeps no account, also where another of these
- * accounts did join that same tasting. → their ids
+ * Which of these accounts have joined one of the documents of `Model`, whose
+ * people are the rows of `list`. Read row by row: an invitation nobody
+ * answered, or one declined, is somebody else's doing and keeps no account, also
+ * where another of these accounts did join that same document. → their ids
  */
-async function seatedInTastings(ids) {
-  const seats = await Tasting.aggregate([
-    { $match: { 'tasters.user': { $in: ids } } },
-    { $project: { 'tasters.user': 1, 'tasters.state': 1 } },
-    { $unwind: '$tasters' },
-    { $match: { 'tasters.user': { $in: ids }, 'tasters.state': 'joined' } },
-    { $group: { _id: '$tasters.user' } },
+async function joinedIn(Model, list, ids) {
+  const [user, state] = [`${list}.user`, `${list}.state`];
+  const rows = await Model.aggregate([
+    { $match: { [user]: { $in: ids } } },
+    { $project: { [user]: 1, [state]: 1 } },
+    { $unwind: `$${list}` },
+    { $match: { [user]: { $in: ids }, [state]: 'joined' } },
+    { $group: { _id: `$${user}` } },
   ]);
-  return seats.map((seat) => seat._id);
+  return rows.map((row) => row._id);
+}
+
+/**
+ * Which of these accounts take part in tastings: they have a seat in one, as its
+ * host or a taster, or are a member of a tasting group, whose history is theirs
+ * to read and which knows them by name. A place on a waiting list is none of
+ * the two, since it is gone when the evening is. → their ids
+ */
+async function tasteWithOthers(ids) {
+  return (await Promise.all([joinedIn(Tasting, 'tasters', ids), joinedIn(TastingGroup, 'members', ids)])).flat();
 }
 
 /**
@@ -206,13 +219,13 @@ async function seatedInTastings(ids) {
  * tripwire account.
  */
 async function factsFor(user, now) {
-  const [bottle, wish, journal, seated] = await Promise.all([
+  const [bottle, wish, journal, tastings] = await Promise.all([
     Bottle.exists({ user: user._id }),
     WishlistItem.exists({ user: user._id }),
     JournalEntry.exists({ user: user._id }),
-    seatedInTastings([user._id]),
+    tasteWithOthers([user._id]),
   ]);
-  const hasContent = !!(bottle || wish || journal || seated.length);
+  const hasContent = !!(bottle || wish || journal || tastings.length);
   const shared = await Cellar.find({ user: user._id, deletedAt: null, 'members.0': { $exists: true } })
     .select('members.user').lean();
   const memberIds = shared.flatMap((c) => (c.members || []).map((m) => m.user)).filter(Boolean);
@@ -288,7 +301,7 @@ async function candidates(now, trackedSince) {
         Bottle.distinct('user', { user: { $in: ids } }),
         WishlistItem.distinct('user', { user: { $in: ids } }),
         JournalEntry.distinct('user', { user: { $in: ids } }),
-        seatedInTastings(ids),
+        tasteWithOthers(ids),
       ])).flat().map(String));
       const empty = ids.filter((id) => !holders.has(String(id))).slice(0, MAX_PER_STEP);
       if (empty.length) add(await User.find({ _id: { $in: empty } }).select(ACCOUNT_FIELDS).lean());

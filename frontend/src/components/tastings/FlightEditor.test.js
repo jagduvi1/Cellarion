@@ -472,6 +472,16 @@ describe('taking a wine out', () => {
     }
   });
 
+  test('names whoever waits for a seat where it ends the evening: they drop out untold', () => {
+    const lea = { id: 't-lea', name: 'Lea Waits', role: 'taster', state: 'waiting', place: 1, guest: true, me: false };
+    render(<Room start={running({
+      mode: 'blind', keyHolder: 'host', seats: 3, tasters: [...plannedHostView().tasters, lea],
+      flight: plannedHostView().flight.map((row) => ({ ...row, revealed: row.id !== 'w-c' })),
+    })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' }));
+    expect(within(screen.getByRole('dialog')).getByText('Waiting list: Lea Waits')).toBeTruthy();
+  });
+
   test('is not offered in a running double-blind tasting: the server lets no wine go there', () => {
     render(<Room start={running({ mode: 'double_blind', keyHolder: 'helper' })} />);
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();

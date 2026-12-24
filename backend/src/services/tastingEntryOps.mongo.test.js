@@ -44,7 +44,7 @@ if (!suite.uri) console.warn('services/tastingEntryOps.mongo.test.js skipped: se
 
 describeWithMongo('what a taster writes (real MongoDB)', () => {
   const {
-    oid, api, guestApi, HOST, ANNA, BEN, CHABLIS, newTasting, newBottle, openLink, joinGuest, beforeNextWrite, clearTastings,
+    oid, api, guestApi, HOST, ANNA, BEN, CARL, CHABLIS, newTasting, newBottle, openLink, joinGuest, beforeNextWrite, clearTastings,
   } = suite;
 
   let Tasting; let Bottle; let JournalEntry; let audit;
@@ -138,6 +138,18 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
         ['The long evening (1/2)', 20, 'private'], ['The long evening (2/2)', 1, 'private'],
       ]);
       expect(entries[1].pairings[0]).toMatchObject({ wineName: 'Wine 21', notes: '90/100' });
+    });
+
+    test('a member who only guessed is not asked, and a yes of theirs all the same writes nothing', async () => {
+      const id = await newTasting({ mode: 'blind', guessFields: [{ field: 'vintage', points: 10 }] });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { guess: { vintage: '2016' } })).status).toBe(200);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      const before = await JournalEntry.countDocuments({ user: ANNA });
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting.prompts).toEqual({ notes: false, notesSaved: false });
+      expect((await api('POST', `/${id}/notes`, ANNA, { save: true })).body).toEqual({ saved: true, journalEntries: [], bottlesRated: 0 });
+      expect(await JournalEntry.countDocuments({ user: ANNA })).toBe(before);
     });
 
     test('when the journal cannot be written, the question is asked again', async () => {
@@ -395,15 +407,15 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
   describe('a tap that comes too early', () => {
     test('an invited member who scores, or saves notes, before accepting is told to accept first', async () => {
       const id = await newTasting({ mode: 'open' });
-      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN)] });
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(BEN), String(CARL)] });
       await api('POST', `/${id}/start`, HOST);
       const acceptFirst = { status: 409, body: { code: 'tasting_not_joined', error: 'Accept the invitation first.' } };
-      expect(await api('PUT', `/${id}/entries/A`, BEN, { score: 90 })).toMatchObject(acceptFirst);
-      await api('POST', `/${id}/reveal`, HOST, { all: true });
-      expect(await api('POST', `/${id}/notes`, BEN, { save: true })).toMatchObject(acceptFirst);
-      expect((await Tasting.findById(id).lean()).entries).toEqual([]);
-
+      for (const user of [BEN, CARL]) expect(await api('PUT', `/${id}/entries/A`, user, { score: 90 })).toMatchObject(acceptFirst);
+      // Ben does, while the wines are still to be tasted; Carl never does.
       await api('POST', `/${id}/respond`, BEN, { accept: true });
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      expect(await api('POST', `/${id}/notes`, CARL, { save: true })).toMatchObject(acceptFirst);
+      expect((await Tasting.findById(id).lean()).entries).toEqual([]);
       expect((await api('POST', `/${id}/notes`, BEN, { save: false })).body).toMatchObject({ saved: false });
     });
   });

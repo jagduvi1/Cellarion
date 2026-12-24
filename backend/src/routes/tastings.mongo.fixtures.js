@@ -2,7 +2,7 @@
  * What the real-MongoDB tasting suites share (routes/tastings.mongo.test.js
  * and the services/tasting*.mongo.test.js beside the services they pin): a
  * few members, a cellar with a bottle, a small registry and taxonomy, and
- * both tasting routers on a bare Express app, each suite in a database of
+ * the tasting routers on a bare Express app, each suite in a database of
  * its own so they can run side by side.
  *
  * A suite mocks what lies outside a tasting (search, the notification rows,
@@ -37,10 +37,11 @@ function notifyThatCanBeAwaited(actual) {
     sends.push(sent);
     return sent;
   };
-  return { notifyInvited: kept(actual.notifyInvited), notifyResults: kept(actual.notifyResults), sendsStarted: sends };
+  return { ...Object.fromEntries(Object.entries(actual).map(([name, fn]) => [name, kept(fn)])), sendsStarted: sends };
 }
 
-function tastingSuite(database) {
+/** `mount(app)` puts other routers beside the tasting ones, where a suite follows a tasting out of them. */
+function tastingSuite(database, { mount = () => {} } = {}) {
   if (!database.startsWith(DATABASE_PREFIX)) throw new Error(`a tasting suite's database is named ${DATABASE_PREFIX}…`);
   const base = process.env.CONTRACT_MONGO_URI;
   const uri = base ? (() => { const u = new URL(base); u.pathname = `/${database}`; return u.toString(); })() : null;
@@ -73,6 +74,7 @@ function tastingSuite(database) {
   };
   const api = (method, path, as, body) => call(method, `/api/tastings${path}`, { as, body });
   const guestApi = (method, path, guestKey, body) => call(method, `/api/tasting-guest${path}`, { guestKey, body });
+  const groupApi = (method, path, as, body) => call(method, `/api/tasting-groups${path}`, { as, body });
 
   /** A tasting hosted by HOST with three wines; returns its id. */
   const newTasting = async (settings = {}) => {
@@ -127,16 +129,17 @@ function tastingSuite(database) {
   /**
    * What a write read is stale by the time it lands. Runs `between` just
    * before the next write through Tasting[method] whose filter `matches`, and
-   * only then sends that write: the place where another request gets in.
+   * only then sends that write: the place where another request gets in. `Model`
+   * is another model than the tasting's, where the write is of that one.
    */
-  const beforeNextWrite = (method, between, matches = () => true) => {
-    const { Tasting } = models;
+  const beforeNextWrite = (method, between, matches = () => true, Model = models.Tasting) => {
     // One at a time for a method: the one before has had its turn.
-    if (waylaid.has(method)) waylaid.get(method).mockRestore();
-    const real = Tasting[method];
+    const place = Model === models.Tasting ? method : `${Model.modelName}.${method}`;
+    if (waylaid.has(place)) waylaid.get(place).mockRestore();
+    const real = Model[method];
     let used = false;
-    const spy = jest.spyOn(Tasting, method).mockImplementation((...args) => {
-      if (used || !matches(args[0] || {})) return real.apply(Tasting, args);
+    const spy = jest.spyOn(Model, method).mockImplementation((...args) => {
+      if (used || !matches(args[0] || {})) return real.apply(Model, args);
       used = true;
       let lean = false;
       // A query is sent when it is awaited, so the wait can sit in front of it.
@@ -144,14 +147,14 @@ function tastingSuite(database) {
         lean() { lean = true; return pending; },
         then(resolve, reject) {
           return Promise.resolve().then(between).then(() => {
-            const query = real.apply(Tasting, args);
+            const query = real.apply(Model, args);
             return lean ? query.lean() : query;
           }).then(resolve, reject);
         },
       };
       return pending;
     });
-    waylaid.set(method, spy);
+    waylaid.set(place, spy);
     return { get used() { return used; } };
   };
 
@@ -161,6 +164,7 @@ function tastingSuite(database) {
     await mongoose.connection.dropDatabase();
     Object.assign(models, {
       Tasting: require('../models/Tasting'),
+      TastingGroup: require('../models/TastingGroup'),
       Bottle: require('../models/Bottle'),
       JournalEntry: require('../models/JournalEntry'),
       TastingInviteBudget: require('../models/TastingInviteBudget'),
@@ -204,6 +208,9 @@ function tastingSuite(database) {
     app.use(express.json());
     app.use('/api/tastings', require('./tastings'));
     app.use('/api/tasting-guest', require('./tastingGuest'));
+    app.use('/api/tasting-groups', require('./tastingGroups'));
+    app.use('/api/tasting-writeups', require('./tastingWriteups'));
+    mount(app);
     // eslint-disable-next-line no-unused-vars
     app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
     server = http.createServer(app);
@@ -235,7 +242,7 @@ function tastingSuite(database) {
   const clearTastings = () => models.Tasting.deleteMany({});
 
   return {
-    uri, models, oid, token, raw, call, api, guestApi,
+    uri, models, oid, token, raw, call, api, guestApi, groupApi,
     HOST, ANNA, BEN, CARL, OUTSIDER, CELLAR, FOREIGN_CELLAR, BAROLO, CHABLIS, BOTTLE, FOREIGN_BOTTLE,
     ITALY, FRANCE, PIEDMONT, TUSCANY, NEBBIOLO, CHARDONNAY,
     newTasting, newBottle, openLink, joinGuest, withHelper, keyedRows, settle, sentNotifications, beforeNextWrite,

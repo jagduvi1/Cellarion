@@ -19,7 +19,7 @@ const Tasting = require('../models/Tasting');
 const { logAudit } = require('./audit');
 const { LIMITS, isRanked } = require('../config/tastings');
 const { scoringRefusal, writtenFor } = require('./tastingEntryOps');
-const { REFUSE, invalid, loadFor, auditDetail, wineByLetter } = require('./tastingShared');
+const { REFUSE, invalid, seatRefusal, loadFor, auditDetail, wineByLetter } = require('./tastingShared');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -117,14 +117,16 @@ function readOrder(tasting, flight, order) {
 const EMPTY = { $and: [
   { $eq: [{ $ifNull: ['$$e.score', null] }, null] },
   { $eq: [{ $ifNull: ['$$e.guess', null] }, null] },
+  { $eq: [{ $ifNull: ['$$e.grid', null] }, null] },
   { $eq: [{ $ifNull: ['$$e.note', ''] }, ''] },
+  { $eq: [{ $size: { $ifNull: ['$$e.flavours', []] } }, 0] },
 ] };
 
 /**
  * The update that gives a taster's entries of one flight their ranks, as an
  * aggregation pipeline because it reads the entries it rewrites: an entry
- * that is there keeps its note and guess and gets its rank, one that is not
- * there is made. Without an order the ranks go, and with them an entry that
+ * that is there keeps its note, guess, grid and flavours and gets its rank, one that
+ * is not there is made. Without an order the ranks go, and with them an entry that
  * held nothing else.
  *
  * The version moves every time, also when nobody is more or less done with a
@@ -149,7 +151,7 @@ function rankingUpdate(tasting, me, { wines, hidden }) {
     $map: {
       input: { $setDifference: [ids, entered] },
       as: 'wine',
-      in: { taster: me._id, wine: '$$wine', score: null, scale: tasting.scale, normalized: null, rank: place('$$wine'), note: '', guess: null, updatedAt: now },
+      in: { taster: me._id, wine: '$$wine', score: null, scale: tasting.scale, normalized: null, rank: place('$$wine'), note: '', guess: null, grid: null, flavours: [], updatedAt: now },
     },
   };
   return [{
@@ -157,6 +159,7 @@ function rankingUpdate(tasting, me, { wines, hidden }) {
       entries: wines.length
         ? { $concatArrays: [ranked, added] }
         : { $filter: { input: ranked, as: 'e', cond: { $not: [{ $and: [mine('$$e'), EMPTY] }] } } },
+      scoringBegun: true,
       version: { $add: ['$version', 1] },
     },
   }];
@@ -166,8 +169,8 @@ function rankingUpdate(tasting, me, { wines, hidden }) {
  * Save the asker's ranking of one flight: `order` is the letters of every
  * wine of it that is not revealed, best first; an empty one clears it. The
  * whole order lands in one update or not at all, on exactly the wines it
- * names: still hidden, and still all there are in that flight. Notes and
- * guesses are left as they are. `forTaster` is the id of a taster on paper:
+ * names: still hidden, and still all there are in that flight. Notes, guesses,
+ * grids and flavours are left as they are. `forTaster` is the id of a taster on paper:
  * the host saves that taster's ranking instead of their own.
  * REST PUT /api/tastings/:id/ranking[?for=], PUT /api/tasting-guest/:id/ranking
  * (one's own only) and MCP rank_wines.
@@ -181,7 +184,8 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}, { forT
   const written = writtenFor(loaded, who, req, forTaster);
   if (written.error) return written;
   const { me, seated, auditReq, whose } = written;
-  if (me.state !== 'joined') return REFUSE.notJoined();
+  const noSeat = seatRefusal(me);
+  if (noSeat) return noSeat;
   if (!isRanked(tasting)) return invalid('This tasting is scored, not ranked: score each wine instead.');
   const refusal = scoringRefusal(tasting);
   if (refusal) return refusal;

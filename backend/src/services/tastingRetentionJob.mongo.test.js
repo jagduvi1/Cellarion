@@ -44,7 +44,7 @@ if (!suite.uri) console.warn('services/tastingRetentionJob.mongo.test.js skipped
 
 describeWithMongo('the retention of tastings (real MongoDB)', () => {
   const {
-    api, guestApi, HOST, ANNA, CARL, newTasting, openLink, joinGuest, beforeNextWrite, clearTastings,
+    api, guestApi, HOST, ANNA, BEN, CARL, OUTSIDER, newTasting, openLink, joinGuest, beforeNextWrite, clearTastings,
   } = suite;
   const DAY = 24 * 60 * 60 * 1000;
 
@@ -84,6 +84,96 @@ describeWithMongo('the retention of tastings (real MongoDB)', () => {
       expect(await statusOf(membersOnly)).toBe('planned');
       expect(await passAt(400)).toMatchObject({ closed: 0 });
       expect(await statusOf(membersOnly)).toBe('planned');
+    });
+
+    test('what a guest who has left had said their bottle cost does not stay for good: a tasting that stopped while running closes for it as it does for the guest, and the points stay', async () => {
+      const PRICE = 1234;
+      /** Carla brings a bottle and says its price, Anna guesses it, and the evening stops with the host's wine still hidden. */
+      const stopped = async (goes, { says = { price: PRICE }, ...settings } = {}) => {
+        const id = await newTasting({ mode: 'blind', bring: true, currency: 'SEK', guessFields: [{ field: 'price', points: 10 }], wines: [{ name: 'Mystery Rioja' }], ...settings });
+        const code = await openLink(id);
+        await api('POST', '/join', ANNA, { code });
+        const { guestKey } = await joinGuest(code, 'Carla');
+        await guestApi('POST', `/${id}/my-wines`, guestKey, { wines: [{ name: 'Gran Reserva' }] });
+        const carlas = async () => (await Tasting.findById(id).lean()).wines[1];
+        expect((await guestApi('PATCH', `/${id}/my-wines/${(await carlas())._id}`, guestKey, { answer: says })).status).toBe(200);
+        await api('POST', `/${id}/start`, HOST);
+        const { letter } = await carlas();
+        await api('PUT', `/${id}/entries/${letter}`, ANNA, { guess: { price: PRICE } });
+        await api('POST', `/${id}/reveal`, HOST, { letters: [letter] });
+        expect((await goes(id, guestKey)).status).toBe(200);
+        return { id, letter, price: async () => (await carlas()).answer.price };
+      };
+      const leaves = (id, guestKey) => guestApi('DELETE', `/${id}/me`, guestKey);
+      const takenOut = async (id) => api('DELETE', `/${id}/tasters/${(await Tasting.findById(id).lean()).tasters.find((row) => !row.user)._id}`, HOST);
+      const annas = async (id) => { const { leaderboard, tasters } = (await api('GET', `/${id}`, HOST)).body.tasting; return leaderboard.find((row) => tasters.find((one) => String(one.id) === String(row.taster)).name === 'Anna').points; };
+
+      const left = [await stopped(leaves), await stopped(takenOut)];
+      const inTenDays = await stopped(leaves, { date: new Date(Date.now() + 10 * DAY).toISOString() });
+      // Nothing of hers is in this one but what the wine is.
+      const nothingSaid = await stopped(leaves, { says: { vintage: 2011 } });
+
+      expect(await passAt(AUTO_CLOSE_IDLE_DAYS - 1)).toMatchObject({ closed: 0 });
+      for (const { id, price } of left) expect([await statusOf(id), await price(), await annas(id)]).toEqual(['running', PRICE, 10]);
+      expect(await passAt(AUTO_CLOSE_IDLE_DAYS + 1)).toMatchObject({ closed: 2 });
+      for (const { id, price } of left) {
+        expect([await statusOf(id), await price(), await annas(id)]).toEqual(['closed', null, 10]);
+        // Not in any other place either, but for the guess Anna made herself.
+        const { entries, ...stored } = await Tasting.findById(id).lean();
+        expect(entries.map((entry) => entry.guess.price)).toEqual([PRICE]);
+        expect(JSON.stringify(stored)).not.toMatch(new RegExp(`Carla|\\b${PRICE}\\b`));
+      }
+      expect([await statusOf(inTenDays.id), await inTenDays.price()]).toEqual(['running', PRICE]);
+      expect(await passAt(10 + AUTO_CLOSE_IDLE_DAYS + 1)).toMatchObject({ closed: 1 });
+      expect([await statusOf(inTenDays.id), await inTenDays.price()]).toEqual(['closed', null]);
+      expect(await passAt(400)).toMatchObject({ closed: 0 });
+      expect(await statusOf(nothingSaid.id)).toBe('running');
+    });
+
+    test('one of members only keeps who sat at it, and after 45 days nothing of who never did: the invitations, the noes, the waiting list and whom the host took out', async () => {
+      const inTenDays = new Date(Date.now() + 10 * DAY).toISOString();
+      const never = async (settings) => {
+        const id = await newTasting({ mode: 'blind', seats: 1, place: 'Storgatan 1, my home', ...settings });
+        await api('POST', `/${id}/invitations`, HOST, { userIds: [ANNA, BEN, CARL, OUTSIDER].map(String) });
+        await api('POST', `/${id}/respond`, BEN, { accept: false });
+        await api('POST', `/${id}/respond`, CARL, { accept: true });
+        const { tasters } = await Tasting.findById(id).lean();
+        await api('DELETE', `/${id}/tasters/${tasters.find((row) => String(row.user) === String(OUTSIDER))._id}`, HOST);
+        return id;
+      };
+      const [planned, running, dated] = [await never(), await never(), await never({ date: inTenDays })];
+      await api('POST', `/${running}/start`, HOST);
+      const kept = async (id) => { const doc = await Tasting.findById(id).lean(); return [doc.status, doc.tasters.map((row) => row.state), doc.keptOut.length]; };
+      const all = [['joined', 'invited', 'declined', 'waiting'], 1];
+      expect(await kept(planned)).toEqual(['planned', ...all]);
+
+      expect(await passAt(AUTO_CLOSE_IDLE_DAYS - 1)).toMatchObject({ closed: 0, unanswered: 0 });
+      expect(await kept(planned)).toEqual(['planned', ...all]);
+      const before = await Tasting.findById(planned).lean();
+      expect(await passAt(AUTO_CLOSE_IDLE_DAYS + 1)).toMatchObject({ closed: 0, unanswered: 6 });
+      expect(await kept(planned)).toEqual(['planned', ['joined'], 0]);
+      expect(await kept(running)).toEqual(['running', ['joined'], 0]);
+      // The evening of this one is not 45 days ago yet.
+      expect(await kept(dated)).toEqual(['planned', ...all]);
+      const after = await Tasting.findById(planned).lean();
+      // The screens are told, and the clock of its last change stands.
+      expect([after.version, after.updatedAt, after.wines]).toEqual([before.version + 1, before.updatedAt, before.wines]);
+      for (const user of [ANNA, CARL]) expect((await api('GET', `/${planned}`, user)).status).toBe(404);
+      expect((await api('GET', '', ANNA)).body.tastings.map((row) => row.id)).toEqual([dated]);
+      expect(audit.logAudit.mock.calls.filter((c) => c[1] === 'tasting.invitations.expire').map((c) => [c[0], String(c[2].id), c[3]]))
+        .toEqual([[null, planned, { rows: 3, via: 'retention' }], [null, running, { rows: 3, via: 'retention' }]]);
+      expect(await passAt(AUTO_CLOSE_IDLE_DAYS + 1)).toMatchObject({ unanswered: 0 });
+    });
+
+    test('and an answer that comes while the pass is at work counts: who has a seat by then keeps it', async () => {
+      const id = await newTasting({ mode: 'blind' });
+      await api('POST', `/${id}/invitations`, HOST, { userIds: [ANNA, BEN].map(String) });
+      const old = () => Tasting.updateOne({ _id: id }, { $set: { updatedAt: new Date(Date.now() - 100 * DAY) } }, { timestamps: false });
+      await old();
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => { await api('POST', `/${id}/respond`, ANNA, { accept: true }); await old(); }, (filter) => String(filter._id) === String(id));
+      expect(await passAt(0)).toMatchObject({ unanswered: 1 });
+      expect(waylaid.used).toBe(true);
+      expect((await Tasting.findById(id).lean()).tasters.map((row) => String(row.user))).toEqual([HOST, ANNA].map(String));
     });
 
     test('closed by the pass before it ever started, it is a record like any other: letters, frozen figures, a shut link', async () => {

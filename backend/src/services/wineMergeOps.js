@@ -432,11 +432,13 @@ async function reassignWineRefs(sourceId, keeperId) {
       { arrayFilters: [{ 'e.wine': sourceId }] }
     ),
     // A tasting holds the wine ref nested in wines[].wineDefinition, like a
-    // journal pairing; the label kept beside it is what the flight said.
+    // journal pairing; the label kept beside it is what the flight said. The
+    // time of its last change stays: one that everybody forgot is closed by it,
+    // and the names of its guests deleted (services/tastingRetentionJob).
     Tasting.updateMany(
       { 'wines.wineDefinition': sourceId },
       { $set: { 'wines.$[e].wineDefinition': keeperId } },
-      { arrayFilters: [{ 'e.wineDefinition': sourceId }] }
+      { arrayFilters: [{ 'e.wineDefinition': sourceId }], timestamps: false }
     ),
     Recommendation.updateMany({ wine: sourceId }, { $set: { wine: keeperId } }),
     RestockAlert.updateMany({ wine: sourceId }, { $set: { wine: keeperId } }),

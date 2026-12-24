@@ -4,15 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
+import InviteMember from './InviteMember';
+import MakeGroup from './MakeGroup';
 import { useAuth } from '../../contexts/AuthContext';
-import { searchFriends } from '../../api/recommendations';
-import { searchUsers } from '../../api/profiles';
 import {
   inviteToTasting, removeTaster, setTastingHelper, setTastingJoinLink, getTastingJoinQr,
 } from '../../api/tastings';
 import { needsHelper as asksForHelper } from '../../config/tastings';
-
-const SEARCH_AFTER_MS = 250;
+import { SeatsSetting, WaitingList } from './TastingSeats';
 
 /** The host's link for people to join by, with its QR code for the table. */
 function JoinLink({ tasting, act }) {
@@ -88,88 +87,60 @@ function JoinLink({ tasting, act }) {
 }
 JoinLink.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
 
-/** Find a member to invite: the people the host follows first, then anyone with a public profile. */
-function InviteMember({ tasting, act }) {
-  const { t } = useTranslation();
-  const { apiFetch } = useAuth();
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState([]);
-  const seq = useRef(0);
-  const inTasting = new Set(tasting.tasters.map((taster) => taster.userId).filter(Boolean));
-
-  useEffect(() => {
-    const mine = ++seq.current;
-    const q = query.trim();
-    if (q.length < 2) { setFound([]); return undefined; }
-    const timer = setTimeout(async () => {
-      try {
-        const [friends, others] = await Promise.all([searchFriends(apiFetch, q), searchUsers(apiFetch, q)]);
-        const lists = await Promise.all([friends, others].map((res) => (res.ok ? res.json() : { users: [] })));
-        if (mine !== seq.current) return;
-        const seen = new Set();
-        setFound(lists.flatMap((list) => list.users || []).filter((u) => !seen.has(u._id) && seen.add(u._id)).slice(0, 8));
-      } catch {
-        if (mine === seq.current) setFound([]);
-      }
-    }, SEARCH_AFTER_MS);
-    // An answer still on its way when the query changes or the panel goes is dropped.
-    return () => { clearTimeout(timer); seq.current += 1; };
-  }, [query, apiFetch]);
-
-  const invite = async (user) => {
-    const body = await act(inviteToTasting(apiFetch, tasting.id, [user._id]));
-    if (body) { setQuery(''); setFound([]); }
-  };
-
-  return (
-    <div className="tasting-invite">
-      <label>
-        <span>{t('tastings.people.invite', 'Invite a member')}</span>
-        <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('tastings.people.invitePlaceholder', 'Name or username')} autoComplete="off" />
-      </label>
-      {found.length > 0 && (
-        <ul className="tasting-invite-found">
-          {found.filter((u) => !inTasting.has(u._id)).map((u) => (
-            <li key={u._id}>
-              <button type="button" onClick={() => invite(u)}>
-                <span>{u.displayName || u.username}</span>
-                {u.displayName && <span className="tasting-invite-username">@{u.username}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-InviteMember.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func.isRequired };
-
 /**
- * Who is in the tasting, for the host: the join link, inviting a member, and
- * the list with each person's state. In a double-blind tasting the list is
- * also where the helper is chosen, before the start. The join link is
- * offered while the tasting is planned or running: once every wine is
- * revealed the server lets nobody in by it.
+ * Who is in the tasting, for the host: how many seats there are, the join link,
+ * inviting a member, the list with each person's state, and whoever waits for a
+ * seat in a list of their own (TastingSeats). In a double-blind tasting the list is
+ * also where the helper is chosen, before the start. The seats, the join link and
+ * the invitations are offered while the tasting is planned or running: once every
+ * wine is revealed the server lets nobody in. Below the lists, also after the
+ * evening, a group can be made of the people in it. `lookAgain` asks for the
+ * tasting as it is now, before a question about something that is not taken back.
+ *
+ * A member whom the host's last invitation rang not long ago gets no notification
+ * of the next one (the answer's `quiet`): until they answer, the host is asked to
+ * let them know.
  */
-export default function PeoplePanel({ tasting, act }) {
+export default function PeoplePanel({ tasting, act, lookAgain }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [removing, setRemoving] = useState(null);
+  // The accounts that were invited here without a notification.
+  const [untold, setUntold] = useState([]);
+  const toTell = tasting.tasters.filter((taster) => taster.state === 'invited' && untold.includes(taster.userId)).map((taster) => taster.name);
+  const invite = async (member) => {
+    const body = await act(inviteToTasting(apiFetch, tasting.id, [member._id]));
+    if (body) setUntold((before) => [...before.filter((id) => id !== member._id), ...(body.quiet || [])]);
+    return body;
+  };
   const needsHelper = asksForHelper(tasting);
   const canChooseHelper = needsHelper && tasting.status === 'planned';
 
   return (
     <div className="tasting-people">
-      {tasting.can.invite && (tasting.status === 'planned' || tasting.status === 'running') && <JoinLink tasting={tasting} act={act} />}
-      {tasting.can.invite && <InviteMember tasting={tasting} act={act} />}
+      {tasting.can.invite && <SeatsSetting tasting={tasting} act={act} lookAgain={lookAgain} />}
+      {tasting.can.invite && <JoinLink tasting={tasting} act={act} />}
+      {tasting.can.invite && (
+        <InviteMember
+          taken={new Set(tasting.tasters.map((taster) => taster.userId).filter(Boolean))}
+          onInvite={invite}
+        />
+      )}
+      {toTell.length > 0 && (
+        <p className="help-text tasting-breaks" role="status">
+          {t('tastings.people.notNotified', { names: toTell.join(', '), defaultValue: '{{names}} got no notification, because you invited them to a tasting not long ago. Let them know yourself.' })}
+        </p>
+      )}
 
       <ul className="tasting-people-list">
-        {tasting.tasters.map((taster) => (
+        {tasting.tasters.filter((taster) => taster.state !== 'waiting').map((taster) => (
           <li key={taster.id} className={`tasting-person${taster.state === 'declined' ? ' tasting-person--declined' : ''}`}>
             <span className="tasting-person-name">{taster.name || t('tastings.people.formerMember', 'Former member')}</span>
             {taster.role === 'host' && <span className="tasting-tag">{t('tastings.people.host', 'Host')}</span>}
             {needsHelper && taster.role === 'helper' && <span className="tasting-tag">{t('tastings.people.helper', 'Helper')}</span>}
             {taster.guest && <span className="tasting-tag tasting-tag--quiet">{taster.paper ? t('tastings.people.paper', 'On paper') : t('tastings.people.guest', 'Guest')}</span>}
+            {/* A guest gets no notification that a seat is theirs: the host tells them. */}
+            {taster.waited && <span className="tasting-tag tasting-tag--quiet">{t('tastings.seats.fromWaiting', 'From the waiting list')}</span>}
             {taster.state === 'invited' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.invited', 'Invited')}</span>}
             {taster.state === 'declined' && <span className="tasting-tag tasting-tag--quiet">{t('tastings.people.declined', 'Declined')}</span>}
             {canChooseHelper && taster.role !== 'host' && taster.state !== 'declined' && !taster.paper && (
@@ -184,7 +155,7 @@ export default function PeoplePanel({ tasting, act }) {
             {/* A member who said no stays on the list, so they are not asked again: the server keeps that row.
                 After the closing a member leaves by themselves. A guest may have lost the page that lets them, and
                 somebody on paper never had one: for them the host does it as long as they are listed. */}
-            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.can.invite || taster.guest) && (
+            {taster.role !== 'host' && taster.state !== 'declined' && (tasting.status !== 'closed' || taster.guest) && (
               <button type="button" className="tasting-icon-btn" onClick={() => setRemoving(taster)} aria-label={t('tastings.people.remove', { name: taster.name, defaultValue: 'Remove {{name}}' })}>
                 <Icon icon={X} />
               </button>
@@ -192,6 +163,8 @@ export default function PeoplePanel({ tasting, act }) {
           </li>
         ))}
       </ul>
+      <WaitingList tasting={tasting} act={act} onRemove={setRemoving} />
+      {tasting.can.makeGroup && <MakeGroup tasting={tasting} act={act} />}
       {needsHelper && tasting.status === 'planned' && !tasting.tasters.some((taster) => taster.role === 'helper') && (
         <p className="alert alert-info">{t('tastings.people.helperNeeded', 'Choose a helper: in a double-blind tasting someone other than you holds the key.')}</p>
       )}
@@ -199,7 +172,7 @@ export default function PeoplePanel({ tasting, act }) {
       {removing && (
         <ConfirmModal
           title={t('tastings.people.removeTitle', 'Remove from the tasting?')}
-          message={t('tastings.people.removeConfirm', { name: removing.name, defaultValue: '{{name}} leaves the tasting, and what they entered in it is deleted. Before the start, a bottle they were bringing leaves the flight too.' })}
+          message={t('tastings.people.removeConfirm', { name: removing.name, defaultValue: '{{name}} leaves the tasting, and what they entered for each wine is deleted. Before the start, a bottle they were bringing leaves the flight too. Once it has started, the bottle and what they wrote about it stay, without their name.' })}
           confirmLabel={t('tastings.people.removeYes', 'Remove')}
           onConfirm={async () => { await act(removeTaster(apiFetch, tasting.id, removing.id)); setRemoving(null); }}
           onCancel={() => setRemoving(null)}
@@ -212,4 +185,5 @@ export default function PeoplePanel({ tasting, act }) {
 PeoplePanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  lookAgain: PropTypes.func,
 };

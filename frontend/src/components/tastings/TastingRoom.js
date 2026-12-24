@@ -11,6 +11,7 @@ import TastingResults from './TastingResults';
 import TastingSetup from './TastingSetup';
 import TastingLobby from './TastingLobby';
 import HostPanel, { KeyCard } from './HostPanel';
+import { COST_FORM } from './TastingCost';
 import YourBottle from './YourBottle';
 import TastingPrint from './TastingPrint';
 import useTasting from '../../hooks/useTasting';
@@ -25,13 +26,16 @@ import { formatDateTime } from '../../utils/appLocale';
 import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
 import { onSignOut } from '../../utils/signedOut';
 import { forgetUnsent } from '../../utils/tastingStore';
-import { isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
+import { asksForFlavours, isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
+
+// What the server answers where the tasting, or what group it is in, is not what this page shows any more.
+const MOVED_ON = ['tasting_changed', 'tasting_group_changed'];
 
 /**
  * One tasting, for one person, at whatever stage it is in: setting up (the
  * host), waiting or answering an invitation (everyone else), at the table,
- * and the results. A member's page and a guest's page both render this; the
+ * and the results. Who waits for a seat stays in the lobby at every stage. A member's page and a guest's page both render this; the
  * `session` says which (utils/tastingSession).
  *
  * `onGone` is called when the person is no longer in the tasting by their
@@ -83,7 +87,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
         const unsettled = res.status === 401 || res.status === 429 || res.status >= 500;
         if (!(kept && unsettled)) setNotice(messageForResponse(res, body, null, t));
         putBack();
-        if (!held && body && body.code === 'tasting_changed') reload();
+        if (!held && body && MOVED_ON.includes(body.code)) reload();
         return unsettled ? false : null;
       }
       if (body && body.tasting) apply(body.tasting);
@@ -118,13 +122,15 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const paper = usePaperEntries({ session, tasting, onSaved: onPaperSaved, onRanked: onPaperRanked });
   const refused = [...entries.refused, ...paper.refused];
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
+  const flavourWords = useTastingVocabulary(session, id, Boolean(tasting && asksForFlavours(tasting) && tasting.me.state === 'joined'), 'flavourWords');
 
   // The results are what everyone came for: when they are in, show them.
   const status = tasting?.status;
   useEffect(() => { if (status === 'revealed' || status === 'closed') setTab('results'); }, [status]);
-  // Nothing is changed in a closed tasting: what a form still kept has nowhere to go.
+  // Nothing is changed in a closed tasting but what it cost, and its write-up, which keeps its own draft
+  // (hooks/useWriteupDraft): what another form still kept has nowhere to go.
   const discardForms = forms.discard;
-  useEffect(() => { if (status === 'closed') discardForms(); }, [status, discardForms]);
+  useEffect(() => { if (status === 'closed') discardForms({ except: COST_FORM }); }, [status, discardForms]);
 
   const seatGoneRef = useRef(onSeatGone);
   seatGoneRef.current = onSeatGone;
@@ -183,8 +189,9 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // own entries too, and then the tasting is asked for, not waited for.
   const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
-    // Nothing moves in a closed tasting, and it is not asked about any more.
-    if (key === 'host' && tasting.status !== 'closed') lookAgain();
+    // Also a closed tasting, which nothing else asks about: people still leave it, who shares its cost is settled there, and
+    // its host may have changed the write-up on another device.
+    if (key === 'host') lookAgain();
     if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
     setTab(key);
@@ -228,13 +235,18 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
           {tasting.date && <span>{formatDateTime(tasting.date)}</span>}
           {tasting.place && <span>{tasting.place}</span>}
           {!isHost && tasting.host.name && <span>{t('tastings.hostedBy', { name: tasting.host.name, defaultValue: 'Hosted by {{name}}' })}</span>}
+          {/* Whose evening it is; its page opens for who is in the group, or invited to it. */}
+          {tasting.group && (tasting.group.id
+            ? <Link to={`/tastings/groups/${tasting.group.id}`} className="tasting-breaks">{tasting.group.name}</Link>
+            : <span className="tasting-breaks">{tasting.group.name}</span>)}
         </p>
       </header>
 
       {offline && (
         <p className="tasting-banner" role="status">
-          {/* Before the start it is mostly choices and bottles, and those are not kept: they are made again. */}
-          <Icon icon={CloudOff} size="sm" /> {atTable
+          {/* Before the start it is mostly choices and bottles, and those are not kept: they are made again. Once the
+              tasting is closed a write-up is kept, and sent by its button alone; the bill says for itself that it waits. */}
+          <Icon icon={CloudOff} size="sm" /> {atTable && status !== 'closed'
             ? t('tastings.offline', 'No connection. What you enter is kept on this phone and sent when it is back.')
             : t('errors.network', 'Cellarion could not be reached. Check your connection and try again.')}
         </p>
@@ -258,7 +270,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       )}
       {typeof children === 'function' ? children({ flushEntries: entries.flush }) : children}
 
-      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} paper={paper} />}
+      {!atTable && isHost && <TastingSetup tasting={tasting} act={act} onDeleted={forgetAll} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} />}
       {!atTable && !isHost && <TastingLobby tasting={tasting} session={session} act={act} onDeclined={onGone} vocabulary={vocabulary} />}
 
       {atTable && (
@@ -288,7 +300,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
               <>
                 {!isHost && <KeyCard tasting={tasting} />}
                 {tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
-                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} onShowResults={() => setTab('results')} />
+                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} flavourWords={flavourWords} onShowResults={() => setTab('results')} />
               </>
             )}
             {shown === 'results' && (
@@ -300,14 +312,15 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 )}
               </>
             )}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} by={by} vocabulary={vocabulary} flavourWords={flavourWords} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
           </div>
         </>
       )}
 
       {joined && <TastingPrint tasting={tasting} />}
 
-      {tasting.can.leave && tasting.me.state === 'joined' && (
+      {/* An invitation is answered instead. */}
+      {tasting.can.leave && tasting.me.state !== 'invited' && (
         <p className="tasting-leave">
           <button type="button" className="tasting-link-btn" onClick={() => setLeaving(true)}>{t('tastings.leave', 'Leave this tasting')}</button>
         </p>
@@ -315,7 +328,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
       {leaving && (
         <ConfirmModal
           title={t('tastings.leave', 'Leave this tasting')}
-          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and what you entered in it is deleted. Before the start, a bottle you were bringing leaves the flight too.')}
+          message={t('tastings.leaveConfirm', 'You are taken out of the tasting, and what you entered for each wine is deleted. Before the start, a bottle you were bringing leaves the flight too. Once it has started, the bottle and what you wrote about it stay, without your name.')}
           confirmLabel={t('tastings.leaveYes', 'Leave')}
           onConfirm={leave}
           onCancel={() => setLeaving(false)}

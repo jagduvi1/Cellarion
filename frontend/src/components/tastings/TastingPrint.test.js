@@ -247,6 +247,18 @@ describe('where the wines are ranked', () => {
   });
 });
 
+test('what the evening cost is on no paper, whoever prints it and at whatever stage', () => {
+  const cost = { total: 4242, heads: 3, share: 1414, gone: 0, mine: { inSplit: true, paid: false }, people: [{ id: 't-host', inSplit: true, paid: false }] };
+  const { rerender } = render(<TastingPrint tasting={tastingView({ currency: 'SEK', cost })} />);
+  sheets();
+  expect(paper().textContent).toContain('Friday flight');
+  expect(paper().textContent).not.toMatch(/4.?242|1.?414|SEK|cost/i);
+  rerender(<TastingPrint tasting={tastingView({ status: 'closed', currency: 'SEK', cost, glasses: tastingView().glasses.slice(0, 1) })} />);
+  results();
+  expect(paper().textContent).toContain('Barolo Cannubi');
+  expect(paper().textContent).not.toMatch(/4.?242|1.?414|SEK|cost/i);
+});
+
 describe('the results', () => {
   const [first] = tastingView().glasses;
   const revealedGlass = (letter, wine, rank, average, scores) => ({

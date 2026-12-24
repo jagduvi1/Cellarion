@@ -92,9 +92,15 @@ const notificationSchema = new mongoose.Schema({
       // such call, then reminders before the date while it still calls them.
       'api_deprecation',
       // Tastings (services/tastingNotify): a host invited the member to a
-      // tasting, and the results of a tasting the member took part in are out.
+      // tasting, and the results of a tasting the member took part in are out;
+      // the organiser of a tasting group invited them to it.
       'tasting_invitation',
-      'tasting_results'
+      'tasting_results',
+      // A seat came free for a member on the waiting list, and, to the host,
+      // somebody with a seat left.
+      'tasting_seat',
+      'tasting_dropout',
+      'tasting_group_invitation'
     ],
     required: true
   },
@@ -102,6 +108,13 @@ const notificationSchema = new mongoose.Schema({
   message: { type: String, required: true },
   link:    { type: String, default: null },
   read:    { type: Boolean, default: false },
+  // On the last invitation to a tasting by which its host rang this member: the
+  // tastings of that host's the member has said no to, given their seat back in,
+  // or was taken out of by the host since, and has not come to after all. While
+  // there is one, that host's next invitations to them stay quiet for longer
+  // (services/tastingNotify). Kept here, because the tasting that would tell it
+  // may be deleted.
+  cameToNothing: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
   createdAt: { type: Date, default: Date.now }
 });
 

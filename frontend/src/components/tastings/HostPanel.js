@@ -1,18 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
+import FaultyGlasses from './FaultyGlasses';
 import FlightEditor from './FlightEditor';
+import { GridCard } from './GridSetup';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
+import CostPanel from './TastingCost';
+import { WaitingAtTheEnd } from './TastingSeats';
+import WriteupCard from './WriteupCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
-import { isRanked, wineLine } from '../../config/tastings';
+import { asksForPrice, faultyText, isRanked, wineLine } from '../../config/tastings';
 
 /**
  * What the key holder needs to prepare the bottles. The host of a blind
@@ -26,7 +31,7 @@ export function KeyCard({ tasting }) {
   if (tasting.card) {
     return (
       <div className="tasting-key">
-        <h3>{t('tastings.key.cardTitle', 'Your card')}</h3>
+        <h2>{t('tastings.key.cardTitle', 'Your card')}</h2>
         <p className="help-text">{t('tastings.key.cardHelp', 'The host has numbered the bags. Write each bag\'s letter on it, and keep this card to yourself.')}</p>
         <ul className="tasting-key-rows">
           {tasting.card.map((row) => (
@@ -39,7 +44,7 @@ export function KeyCard({ tasting }) {
   if (tasting.me.role === 'host' && tasting.keyHolder === 'split') {
     return (
       <div className="tasting-key">
-        <h3>{t('tastings.key.bagsTitle', 'Number the bags')}</h3>
+        <h2>{t('tastings.key.bagsTitle', 'Number the bags')}</h2>
         <p className="help-text">{t('tastings.key.bagsHelp', 'Bag the bottles and number them in this order. Your helper then turns each number into a letter, so you taste blind too.')}</p>
         <ul className="tasting-key-rows">
           {(tasting.flight || []).filter((row) => !row.revealed).map((row) => (
@@ -54,7 +59,7 @@ export function KeyCard({ tasting }) {
   if (!rows.length) return null;
   return (
     <div className="tasting-key">
-      <h3>{t('tastings.key.keyTitle', 'The key')}</h3>
+      <h2>{t('tastings.key.keyTitle', 'The key')}</h2>
       <p className="help-text">{t('tastings.key.keyHelp', 'Write each letter on its bottle or bag. Only you can see this.')}</p>
       <ul className="tasting-key-rows">
         {rows.map((g) => (
@@ -79,22 +84,38 @@ function SteadyList({ children }) {
 SteadyList.propTypes = { children: PropTypes.node };
 
 /**
- * The host's side of a running tasting: who has scored what (never what they
- * scored), the reveal, the key, a late bottle, the people, with a phone and
- * without, closing, and deleting it. `paper` is what is typed in for the
- * tasters on paper (hooks/usePaperEntries).
+ * The cards of the host's side by the stage the tasting is in, the one they need
+ * first ahead, and each only while it can do something. While it runs: the reveal
+ * and the key to the bottles, whose sheets to type in and who comes, and then what
+ * comes up now and then. With the results in: what is left to settle and to put
+ * right before the closing. In a closed one what can still be done to it.
+ */
+const CARDS = {
+  running: ['reveal', 'key', 'paper', 'people', 'faulty', 'flight', 'grid', 'cost', 'close'],
+  revealed: ['cost', 'faulty', 'flight', 'people', 'close'],
+  closed: ['writeup', 'cost', 'people'],
+};
+
+/**
+ * The host's side of a tasting that has started, card by card (CARDS), and at its
+ * foot deleting it. Of what the others have entered it says who is done with a
+ * glass, never what they entered. `paper` is what is typed in for the tasters on
+ * paper (hooks/usePaperEntries).
  *
  * What a reveal would lock somebody out of is said before it, on the list and
  * in the question: who is not done with a glass by the server's count, and whose
- * sheet is typed in only so far here that it is not saved. That count is as old
- * as the last poll, so a question about a reveal or the closing, which cannot be
- * undone, asks for a new one as it opens (`lookAgain`). It is there at once and
- * waits for nothing: its list follows when the answer is in. What it asks about
+ * sheet is typed in only so far here that it is not saved; and before one that
+ * leaves no wine hidden, who still waits for a seat. Nobody is waited for
+ * at a glass from a faulty bottle, which is not counted, unless the wines are
+ * ranked: an order has to place it. The server's count is as old as the last
+ * poll, so a question about a reveal or the closing, which cannot be undone,
+ * asks for a new one as it opens (`lookAgain`). It is there at once and waits
+ * for nothing: its list follows when the answer is in. What it asks about
  * does not: a wine that turns out to be revealed already (the answer to the
  * first try was lost, or it was revealed on another screen) closes its question,
  * which never becomes one about the next wine.
  */
-export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, onDeleted }) {
+export default function HostPanel({ tasting, act, by, vocabulary, flavourWords, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // The reveal the host is being asked to confirm, as it was offered when they
@@ -109,11 +130,11 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
   const hidden = glasses.filter((g) => !g.revealed);
   const joined = tasting.tasters.filter((taster) => taster.state === 'joined');
   const nameOf = new Map(tasting.tasters.map((taster) => [String(taster.id), taster.name]));
-  const waitingFor = (glass) => {
-    const scored = new Set((glass.scoredBy || []).map(String));
-    const unfinished = (taster) => Boolean(taster.paper && paper && paper.unfinished(taster.id, glass.letter));
-    return joined.filter((taster) => !scored.has(String(taster.id)) || unfinished(taster)).map((taster) => nameOf.get(String(taster.id)));
-  };
+  const unfinished = (taster, glass) => Boolean(taster.paper && paper && paper.unfinished(taster.id, glass.letter));
+  const isDone = (taster, glass) => (glass.scoredBy || []).map(String).includes(String(taster.id)) && !unfinished(taster, glass);
+  const waitingFor = (glass) => joined
+    .filter((taster) => (glass.faulty && !ranking ? unfinished(taster, glass) : !isDone(taster, glass)))
+    .map((taster) => nameOf.get(String(taster.id)));
 
   const next = hidden[0];
   const nextFlight = hidden.length ? Math.min(...hidden.map((g) => g.flight)) : null;
@@ -140,7 +161,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
     return act(request());
   };
 
-  // Glass by glass, who is not done with it.
+  // Glass by glass, who is not done with it; and whom it leaves without a seat, where these are all that is hidden.
   const stillToCome = (list) => (
     <SteadyList>
       {list
@@ -153,65 +174,76 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
               : t('tastings.reveal.notScored', { letter, names, defaultValue: '{{letter}}: not scored yet by {{names}}' })}
           </span>
         ))}
+      {list.length === hidden.length && <WaitingAtTheEnd tasting={tasting} />}
     </SteadyList>
   );
 
-  return (
-    <section className="tasting-host">
-      {tasting.can.reveal && (
-        <div className="tasting-card">
-          <h2>{t('tastings.reveal.title', 'Reveal')}</h2>
-          {hidden.length > 0 && (
-            <ul className="tasting-progress">
-              {hidden.map((g) => {
-                const waiting = waitingFor(g);
-                return (
-                  <li key={g.letter}>
-                    <span className="tasting-progress-letter">{g.letter}</span>
-                    <span className="tasting-progress-count">
-                      {t('tastings.reveal.scored', { n: joined.length - waiting.length, total: joined.length, defaultValue: '{{n}} of {{total}} done' })}
-                    </span>
-                    {waiting.length > 0 && waiting.length < joined.length && (
-                      <span className="tasting-progress-waiting">{t('tastings.reveal.waiting', { names: waiting.join(', '), defaultValue: 'Waiting for {{names}}' })}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => askReveal(main)}>{main.label}</button>}
-          {others.length > 0 && (
-            <div className="tasting-reveal-others">
-              {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => askReveal(o)}>{o.label}</button>)}
-            </div>
-          )}
-          <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and what everyone thought of it, and locks that.')}</p>
-        </div>
-      )}
-
-      <KeyCard tasting={tasting} />
-
+  const cards = {
+    writeup: tasting.can.writeup && <WriteupCard tasting={tasting} act={act} by={by} lookAgain={lookAgain} />,
+    cost: tasting.can.cost && tasting.cost && <CostPanel tasting={tasting} act={act} lookAgain={lookAgain} />,
+    reveal: tasting.can.reveal && (
+      <div className="tasting-card">
+        <h2>{t('tastings.reveal.title', 'Reveal')}</h2>
+        {hidden.length > 0 && (
+          <ul className="tasting-progress">
+            {hidden.map((g) => {
+              const waiting = waitingFor(g);
+              return (
+                <li key={g.letter}>
+                  <span className="tasting-progress-letter">{g.letter}</span>
+                  <span className="tasting-progress-count">
+                    {t('tastings.reveal.scored', { n: joined.filter((taster) => isDone(taster, g)).length, total: joined.length, defaultValue: '{{n}} of {{total}} done' })}
+                  </span>
+                  {g.faulty && <span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span>}
+                  {waiting.length > 0 && waiting.length < joined.length && (
+                    <span className="tasting-progress-waiting">{t('tastings.reveal.waiting', { names: waiting.join(', '), defaultValue: 'Waiting for {{names}}' })}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {main && <button type="button" className="btn btn-primary tasting-wide-btn" onClick={() => askReveal(main)}>{main.label}</button>}
+        {others.length > 0 && (
+          <div className="tasting-reveal-others">
+            {others.map((o) => <button key={o.key} type="button" className="btn btn-secondary btn-small" onClick={() => askReveal(o)}>{o.label}</button>)}
+          </div>
+        )}
+        <p className="help-text">{t('tastings.reveal.help', 'A reveal shows the wine and what everyone thought of it, and locks that.')}</p>
+      </div>
+    ),
+    key: <KeyCard tasting={tasting} />,
+    paper: <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} flavourWords={flavourWords} />,
+    // Of a closed tasting a guest can still be taken out, who may have lost the page that lets them, and a group be made.
+    people: (tasting.status !== 'closed' || tasting.can.makeGroup || tasting.tasters.some((taster) => taster.guest)) && (
+      <div className="tasting-card">
+        <h2>{t('tastings.people.title', 'People')}</h2>
+        <PeoplePanel tasting={tasting} act={act} lookAgain={lookAgain} />
+      </div>
+    ),
+    faulty: <FaultyGlasses tasting={tasting} act={act} />,
+    // With no wine to add any more it is there for the prices, and where the price is guessed the reveal has told them.
+    flight: (tasting.can.addWines || !asksForPrice(tasting.guessFields)) && (
       <div className="tasting-card">
         <h2>{t('tastings.flight.title', 'The flight')}</h2>
         {tasting.can.addWines && <p className="help-text">{t('tastings.flight.lateHelp', 'A bottle that turns up late gets the next letter.')}</p>}
         <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
         <PriceSetting tasting={tasting} act={act} />
       </div>
-
-      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />}
-
+    ),
+    grid: <GridCard tasting={tasting} act={act} />,
+    close: tasting.can.close && (
       <div className="tasting-card">
-        <h2>{t('tastings.people.title', 'People')}</h2>
-        <PeoplePanel tasting={tasting} act={act} />
+        <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
+        <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays here as a record.')}</p>
+        <button type="button" className="btn btn-secondary" onClick={askClosing}>{t('tastings.close.title', 'Close the tasting')}</button>
       </div>
+    ),
+  };
 
-      {tasting.can.close && (
-        <div className="tasting-card">
-          <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
-          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.')}</p>
-          <button type="button" className="btn btn-secondary" onClick={askClosing}>{t('tastings.close.title', 'Close the tasting')}</button>
-        </div>
-      )}
+  return (
+    <section className="tasting-host">
+      {CARDS[tasting.status].map((card) => <Fragment key={card}>{cards[card]}</Fragment>)}
       {tasting.guestsDeletedAt && (
         <p className="help-text">{t('tastings.close.guests', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'The guests\' names and what they entered are deleted on {{date}}. The group\'s results stay.' })}</p>
       )}
@@ -250,7 +282,10 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  // Whose what they type is on this device (utils/tastingSession).
+  by: PropTypes.string,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
   paper: PropTypes.object,
   lookAgain: PropTypes.func.isRequired,
   onDeleted: PropTypes.func.isRequired,

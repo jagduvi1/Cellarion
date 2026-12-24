@@ -65,7 +65,7 @@ const FEATURES = Object.freeze([
   // Tastings: an evening with a host, a flight of wines and a group of
   // tasters who score from their phones, open or blind, guests by link
   // (pages/tastings, services/tasting*.js, /api/tastings, /api/tasting-guest,
-  // the MCP tasting tools). Unlike the flags above, the API is closed too
+  // /api/tasting-groups, /api/tasting-writeups, the MCP tasting tools). Unlike the flags above, the API is closed too
   // while this is off (middleware/featureOpen): a guest is a kind of person
   // the Privacy Policy has to describe before one can exist. From beta on the
   // API answers every caller alike and the flag only decides who sees the

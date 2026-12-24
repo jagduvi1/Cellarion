@@ -135,6 +135,19 @@ describe('a ranking that arrived, its answer lost, and then revealed', () => {
     expect(saveRanking).toHaveBeenCalledTimes(1);
   });
 
+  test('is not named as lost because one of its wines, from a faulty bottle, has no place any more', async () => {
+    saveRanking.mockImplementationOnce(noConnection);
+    const faulty = (over) => ({ ...over, ...(over.letter === 'A' ? { faulty: true } : {}) });
+    const view = rankedView();
+    const { result, rerender } = setup({ ...view, glasses: view.glasses.map(faulty) });
+    act(() => { result.current.rank(1, ['B', 'A', 'C']); });
+    await tick(900);
+    // The order had arrived: of the two that count B is first and C second.
+    rerender({ view: moved(view, revealedAs({ A: null, B: 1, C: 2 }).map(faulty)) });
+    expect(result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+  });
+
   test('is not named as lost when the reveal was read while the second try was on its way', async () => {
     const secondTry = deferred();
     saveRanking.mockImplementationOnce(noConnection).mockImplementationOnce(() => secondTry.promise);

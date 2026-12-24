@@ -18,7 +18,9 @@ import { isAbandoned } from './offlineQueue';
 //                     cellar with no signal, a reload or a closed tab loses
 //                     nothing
 //   unsent forms      the same for what a form saves in one piece: a setting
-//                     of the tasting, or what a wine is
+//                     of the tasting, what a wine is, or what the evening cost
+//   a write-up        what a host typed about the evening and has not saved: it
+//                     goes nowhere before they say so
 //
 // What is unsent is kept under the name of whoever entered it: the account's
 // id, or GUEST. Two people who use this device never read or replace each
@@ -108,11 +110,13 @@ function readSet(name) {
  * What `by` (an account's id, or GUEST) entered in one tasting and the server
  * does not have, one `set` of it:
  *   a taster's id     their own: { [letter]: { score?, scale?, note?, guess?,
- *                     at } }, and beside them each flight's unsent ranking:
+ *                     grid?, flavours?, shown?, at } } (`shown`: utils/tastingFlavours), and beside them each flight's unsent ranking:
  *                     { [rankingKey(flight)]: { order, at } } (utils/tastingRanking)
  *   'paper'           the same, typed in by the host for the tasters on paper (hooks/usePaperEntries)
  *   'paper-places'    where the wines are ranked, their places that are no whole order yet (hooks/usePaperPlaces)
  *   'forms'           what the forms saved, by the name of each: { [name]: value } (hooks/useUnsentForms)
+ *   'writeup'         { text: { text, over } }, the host's write-up as it stands in its field, and which text
+ *                     it was typed over (hooks/useWriteupDraft)
  */
 export const readUnsent = (by, tastingId, set) => readSet(draftsName(by, tastingId, set)).entries;
 
