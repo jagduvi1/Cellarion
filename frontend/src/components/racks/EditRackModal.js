@@ -8,7 +8,9 @@ import { cabinetFormFromRack, cabinetEditUsage, cabinetShapeChanged, shelfOrigin
 import { createRackTypeConfig } from '../../utils/rackTypeConfig';
 import WallBuilder from './WallBuilder';
 import CabinetShapeFields from './CabinetShapeFields';
+import ShelfOneAtField from './ShelfOneAtField';
 import { WALL_MAX_SLOTS } from '../../utils/wallLayout';
+import { hasNumberedShelves, shelfOneAtOf } from '../../utils/shelfNumber';
 
 // The server's bound for a rack's columns (backend models/Rack.js).
 const MAX_BOTTLES_ACROSS = 20;
@@ -20,6 +22,11 @@ const CABINET_BOX = { maxWidth: 'min(96vw, 880px)' };
  * (a basement is usually several racks, not one).
  * The group input suggests the cellar's existing group names so "Basement"
  * keeps one spelling across racks; an empty group means ungrouped.
+ *
+ * An open shelf and a wine cabinet also say which shelf is shelf 1. That is
+ * sent only when it was changed: a rename must not write it on a rack stored
+ * without it. It is the number beside a shelf and nothing else, so it goes
+ * without the shape.
  *
  * Two racks have their SHAPE edited here, while they are in use.
  *
@@ -56,6 +63,8 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
   // shows.
   const [formed] = useState(rack);
   const cabinetUsage = useMemo(() => (isCabinet ? cabinetEditUsage(rack, cabinet) : null), [isCabinet, rack, cabinet]);
+  const numbered = hasNumberedShelves(rack);
+  const [shelfOneAt, setShelfOneAt] = useState(() => shelfOneAtOf(rack));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -81,6 +90,7 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
     const result = await onSave({
       name: trimmed,
       group: group.trim(),
+      ...(numbered && shelfOneAt !== shelfOneAtOf(formed) ? { shelfOneAt } : {}),
       ...(reshaped ? {
         rows: cabinet.rows,
         cols: cabinet.cols,
@@ -132,6 +142,8 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
           <small className="help-text">{t('racks.groupHint', 'Optional. Racks with the same group are shown together — a room, a fridge, a cooler. Leave it empty for no group.')}</small>
         </label>
 
+        {numbered && <ShelfOneAtField value={shelfOneAt} onChange={setShelfOneAt} disabled={saving} />}
+
         {isWall && (
           <fieldset className="form-group edit-rack-wall">
             <legend>{t('racks.wall.editLegend', 'The wall')}</legend>
@@ -152,7 +164,7 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
                 onCommit={(cols) => setCabinet((prev) => ({ ...prev, cols }))}
               />
             </label>
-            <CabinetShapeFields newRack={cabinet} setNewRack={setCabinet} usage={cabinetUsage} />
+            <CabinetShapeFields newRack={cabinet} setNewRack={setCabinet} usage={cabinetUsage} shelfOneAt={shelfOneAt} shelvesBefore={formed.rows} />
           </fieldset>
         )}
 

@@ -5,8 +5,10 @@ import { getTotalSlots } from '../../utils/rackLayouts';
 import RackRenderer from './RackRenderer';
 import RackTypeSelector, { TYPE_DIMENSIONS } from './RackTypeSelector';
 import CabinetShapeFields from './CabinetShapeFields';
+import ShelfOneAtField from './ShelfOneAtField';
 import WallBuilder from './WallBuilder';
 import { WALL_MAX_SLOTS } from '../../utils/wallLayout';
+import { hasNumberedShelves } from '../../utils/shelfNumber';
 import IntegerField from '../IntegerField';
 // Lazy: ShelfView3D pulls in three.js; the form loads it only when its 3D
 // preview is shown.
@@ -230,8 +232,12 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
           </>
         )}
 
+        {hasNumberedShelves(newRack) && (
+          <ShelfOneAtField value={newRack.shelfOneAt} onChange={shelfOneAt => setNewRack({ ...newRack, shelfOneAt })} disabled={saving} />
+        )}
+
         {dims.showCabinet && (
-          <CabinetShapeFields newRack={newRack} setNewRack={setNewRack} />
+          <CabinetShapeFields newRack={newRack} setNewRack={setNewRack} shelfOneAt={newRack.shelfOneAt} />
         )}
 
         {dims.showBottlesPerCell && (

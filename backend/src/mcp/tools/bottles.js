@@ -14,7 +14,7 @@ const Rack = require('../../models/Rack');
 const { WINE_POPULATE, WINE_POPULATE_LIST, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS, HISTORY_SORTS } = require('../../config/constants');
 const { DEFAULT_HISTORY_SORT, loadHistoryOrder, loadBottlesInOrder } = require('../../services/cellarHistory');
 const { registerTool } = require('../registry');
-const { slotLocation, slotPlace } = require('../../utils/rackGeometry');
+const { slotLocation, slotPlace, shownShelf } = require('../../utils/rackGeometry');
 const {
   ok, writtenByOthers, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
   resolveCellarAccess, resolveBottleAccess,
@@ -297,6 +297,7 @@ registerTool({
     'for a bottle still in a cellar the user owns, how they rated the bottles of this wine and vintage they drank, ' +
     'averaged in stars, with how many), personal drink ' +
     'window, notes, reservation ("spoken for") state, purchase info, barcode, open-bottle state, rack placement (position, and shelf / row / col where the rack has them; ' +
+    'on a cabinet or an open shelf, shelf_shown is the shelf number the user sees in the app: say that one, as shelf always counts from the top; ' +
     'on a wall rack placement.wall is the box and the spot in it), cellar, ' +
     'consumption info if consumed, and photos — every photo that applies to the bottle with its state (queued, ' +
     'processing, awaiting_review, published, rejected), so an upload can be confirmed and a duplicate avoided; ' +
@@ -349,8 +350,10 @@ async function buildBottleDetail(userId, bottleId) {
   // position (utils/rackGeometry.slotLocation — the same words GET
   // /api/inventory uses), so nobody has to count positions by hand.
   const rack = await Rack.findOne({ 'slots.bottle': b._id, deletedAt: null })
-    .select('name type rows cols typeConfig isModular modules.type slots.position slots.bottle').lean();
+    .select('name type rows cols typeConfig shelfOneAt isModular modules.type slots.position slots.bottle').lean();
   const slot = rack ? rack.slots.find((s) => String(s.bottle) === String(b._id)) : null;
+  // The number beside the shelf on the user's screen; null where shelves have none.
+  const shelfShown = slot ? shownShelf(rack, slot.position) : null;
   const wd = b.wineDefinition;
   // Every photo that applies, with its state, from this viewer's side.
   let photos;
@@ -486,8 +489,9 @@ async function buildBottleDetail(userId, bottleId) {
         : null,
       // shelf: cabinets only (1 = top); row: from the plank up on a cabinet
       // shelf, the grid row on a grid; col: left to right. null elsewhere.
+      // shelf_shown: only on a cabinet or an open shelf.
       // wall: on a wall rack, the box ("B2") and the spot in it; null elsewhere.
-      placement: slot ? { rack_id: rack._id, rack_name: rack.name, position: slot.position, ...slotLocation(rack, slot.position), wall: wallSpot(slotPlace(rack, slot.position)) } : null,
+      placement: slot ? { rack_id: rack._id, rack_name: rack.name, position: slot.position, ...slotLocation(rack, slot.position), ...(shelfShown ? { shelf_shown: shelfShown } : {}), wall: wallSpot(slotPlace(rack, slot.position)) } : null,
       photos,
       cellar: { cellar_id: cellar._id, name: cellar.name, your_role: role },
       added_at: b.addedToCellarAt || b.createdAt,

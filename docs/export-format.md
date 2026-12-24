@@ -50,11 +50,11 @@ data.json
 |---|---|---|
 | `cellarName` | string | The cellar's name. |
 | `description` | string | May be `""`. |
-| `racks` | array | `{ name, type, rows, cols, group?, typeConfig?, disabledPositions?, zones? }` per rack. |
+| `racks` | array | `{ name, type, rows, cols, group?, typeConfig?, shelfOneAt?, disabledPositions?, zones? }` per rack. |
 | `layout` | object, optional | The 3D room: `roomDimensions { width, depth, height }` in metres, and `rackPlacements[]` with `rackName`, `position { x, y, z }`, `rotation` (0, 90, 180 or 270), `wall` (`north`, `south`, `east`, `west`, `floor`, `none`) and optional `group`, `widthOverride`, `depthOverride`, `scaleOverride`. |
 | `bottles` | array | See [Bottle](#bottle). |
 
-A rack's `type` is one of `grid`, `x-rack`, `hex`, `triangle`, `stack`, `cube`, `shelf`, `cabinet`, `wall`. `typeConfig` holds the type's own geometry as stored; `disabledPositions` lists slots that hold no bottle; `zones` are `{ name, color, positions[] }`. Racks are referred to by **name** everywhere in the file, because ids do not carry over to another server.
+A rack's `type` is one of `grid`, `x-rack`, `hex`, `triangle`, `stack`, `cube`, `shelf`, `cabinet`, `wall`. `typeConfig` holds the type's own geometry as stored; `shelfOneAt` (`shelf` and `cabinet` racks) says which shelf the app calls shelf 1, `top` or `bottom`, and a rack without it counts from the bottom; `disabledPositions` lists slots that hold no bottle; `zones` are `{ name, color, positions[] }`. Racks are referred to by **name** everywhere in the file, because ids do not carry over to another server.
 
 ## Bottle
 

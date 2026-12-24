@@ -19,7 +19,8 @@ const HEADINGS = ['h2', 'h3', 'h4'];
  * page and the editor's live preview tab.
  *
  * A wine's `fieldsBefore` and `fieldsBelow` are the owner's own data fields the
- * list shows, already printed in the list's language: by the server for the
+ * list shows, already printed in the list's language, and last below the note
+ * on its bottles when the list shows notes: put there by the server for the
  * public page, by utils/wineListSections for the preview.
  */
 function WineListMenu({ branding = {}, layout = {}, language = 'en', sections = [], logoSrc = null }) {

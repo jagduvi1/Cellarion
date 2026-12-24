@@ -13,7 +13,7 @@ const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const Bottle = require('../models/Bottle');
 const { entryKey, allEntries } = require('./wineListData');
-const { NO_OWN_FIELDS, isFieldRef, fieldRef, keyIdOf } = require('../utils/wineListFields');
+const { NO_OWN_FIELDS, isFieldRef, fieldRef, keyIdOf, listText } = require('../utils/wineListFields');
 
 /** The own fields a list renders with, in the mode it is in: headings and sort in auto mode, the fields shown on a wine in both. */
 function fieldRefsInUse(wineList) {
@@ -34,12 +34,8 @@ function addValue(map, target, slot, value) {
   slots.get(slot).add(value);
 }
 
-/**
- * A value as the list handles it. Two texts that print the same are one value:
- * white space between words is one space, and an accent typed on its own is
- * part of its letter.
- */
-const listValue = (key, value) => (key.type === 'text' ? String(value).normalize('NFC').replace(/\s+/g, ' ').trim() : value);
+/** A value as the list handles it: two texts that print the same are one value. */
+const listValue = (key, value) => (key.type === 'text' ? listText(value) : value);
 
 /**
  * The values each line holds of the given keys. A line is wine + vintage +

@@ -13,7 +13,7 @@ let seen;
 function Form({ typeConfig }) {
   const [newRack, setNewRack] = useState({ name: 'Fridge', type: 'cabinet', rows: 3, cols: 5, typeConfig });
   seen = newRack;
-  return <CabinetShapeFields newRack={newRack} setNewRack={setNewRack} />;
+  return <CabinetShapeFields newRack={newRack} setNewRack={setNewRack} shelfOneAt="top" />;
 }
 // With the test's `t` a shelf's name is its key.
 const shelfBoxes = () => screen.getAllByLabelText('racks.cabinetShelfN two deep');
@@ -66,7 +66,7 @@ const { cabinetFormFromRack, cabinetEditUsage } = await import('../../utils/cabi
 function EditForm({ rack }) {
   const [form, setForm] = useState(() => cabinetFormFromRack(rack));
   seen = form;
-  return <CabinetShapeFields newRack={form} setNewRack={setForm} usage={cabinetEditUsage(rack, form)} />;
+  return <CabinetShapeFields newRack={form} setNewRack={setForm} usage={cabinetEditUsage(rack, form)} shelfOneAt="top" shelvesBefore={rack.rows} />;
 }
 // Three shelves of 5 across: 1 row, 2 rows, 3 rows (positions 1–5, 6–15, 16–30).
 const stored = (positions = []) => ({

@@ -50,7 +50,7 @@ const { sanitizeImageBuffer, detectImageFormat } = require('./imageSanitizer');
 const { encodeKeptPhoto, KEPT_EXTENSION } = require('./photoFormat');
 const { ORIGINALS_DIR, PROCESSED_DIR } = require('../config/upload');
 const { planRackCreations, placeBottlesInRack, DEFAULT_ANCHOR } = require('../utils/rackImport');
-const { getMaxPosition, fitCabinetTypeConfig } = require('../utils/rackGeometry');
+const { getMaxPosition, fitCabinetTypeConfig, validateShelfOneAt } = require('../utils/rackGeometry');
 const { importedRackShape } = require('../utils/wallGeometry');
 const { resolveRating } = require('../utils/ratingUtils');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
@@ -364,6 +364,9 @@ async function createRacks(cellarId, userId, cellar, items, result) {
     if (safeType === 'cabinet') {
       rackData.typeConfig = fitCabinetTypeConfig(rackData.rows, rackData.cols, rackData.typeConfig);
     }
+    // Which shelf is shelf 1, as the file has it. A file without it comes back
+    // without it, so the restored rack shows the numbers it showed before.
+    if (spec?.shelfOneAt && validateShelfOneAt(spec.shelfOneAt, rackData.type, false) === null) rackData.shelfOneAt = spec.shelfOneAt;
     if (typeof spec?.group === 'string' && spec.group.trim()) rackData.group = spec.group.trim().slice(0, 40);
     const rackDoc = new Rack(rackData);
     // Restore disabled (unusable) positions, clamped to the created geometry.

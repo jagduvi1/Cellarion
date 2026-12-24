@@ -292,6 +292,29 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
       <div
         class="form-group"
       >
+        <label
+          for="_r_0_"
+        >
+          racks.shelfOneAtLabel
+        </label>
+        <select
+          id="_r_0_"
+        >
+          <option
+            value="top"
+          >
+            racks.shelfOneAtTop
+          </option>
+          <option
+            value="bottom"
+          >
+            racks.shelfOneAtBottom
+          </option>
+        </select>
+      </div>
+      <div
+        class="form-group"
+      >
         <label>
           racks.cabinetPresetLabel
         </label>

@@ -134,7 +134,8 @@ router.get('/', requireAuth, async (req, res) => {
 // GET /api/wine-lists/cellar-wines?cellar=:cellarId — distinct wines in the
 // cellar (active bottles grouped by wine + vintage + size, with stock and
 // average purchase price) for the editor's picker. A row the owner's own data
-// fields have a value for carries it in fieldValues, as resolvedWines does.
+// fields have a value for carries it in fieldValues, and one with a bottle note
+// of the owner's the text a list shows of it in note, as resolvedWines does.
 router.get('/cellar-wines', requireAuth, async (req, res) => {
   try {
     const { cellar: cellarId } = req.query;
@@ -145,7 +146,7 @@ router.get('/cellar-wines', requireAuth, async (req, res) => {
     const cellar = await requireCellarOwner(req.user.id, cellarId);
     if (!cellar) return res.status(403).json({ error: 'Not authorized' });
 
-    const wines = await loadCellarWines(cellarId);
+    const wines = await loadCellarWines(cellarId, req.user.id);
     res.json(await withFieldValues(wines, req.user.id, cellarId));
   } catch (error) {
     console.error('Cellar wines error:', error);
@@ -200,10 +201,10 @@ router.get('/:id', requireAuth, async (req, res) => {
     const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
     if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
 
-    const wineMap = await loadWineMap(wineList);
+    const wineMap = await loadWineMap(wineList, { notes: true });
     const rows = [...wineMap.entries()].map(([key, v]) => {
       const [, vintage, bottleSize] = key.split('|');
-      return { key, wine: v.wine, vintage, bottleSize, stock: v.stock, avgPrice: v.avgPrice };
+      return { key, wine: v.wine, vintage, bottleSize, stock: v.stock, avgPrice: v.avgPrice, ...(v.note ? { note: v.note } : {}) };
     });
     const resolvedWines = await withFieldValues(rows, wineList.user, wineList.cellar);
 
@@ -570,7 +571,7 @@ router.get('/:id/stats', requireAuth, async (req, res) => {
     const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
     if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
 
-    const wineMap = await loadWineMap(wineList);
+    const wineMap = await loadWineMap(wineList, { notes: false });
 
     // Build stats per distinct wine on the list. Out-of-stock wines stay
     // visible with stockCount 0 — that's the restock warning, not a reason

@@ -67,8 +67,8 @@ router.get('/:shareToken', async (req, res) => {
         // Sent only when the owner shows counts (layout.showStock): this
         // endpoint has no auth, so a count the list does not show is absent.
         ...(w.bottleCount != null ? { bottleCount: w.bottleCount } : {}),
-        // The owner's own fields the list shows, as printed texts and nothing
-        // else: no key, no raw value, no field the owner did not choose.
+        // The owner's own fields and notes the list shows, as printed texts and
+        // nothing else: no key, no raw value, nothing the owner did not choose.
         ...(w.fieldsBefore ? { fieldsBefore: w.fieldsBefore } : {}),
         ...(w.fieldsBelow ? { fieldsBelow: w.fieldsBelow } : {}),
         // A list that hides its prices never sends them: this endpoint has

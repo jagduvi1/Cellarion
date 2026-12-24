@@ -270,6 +270,10 @@ const wineListSchema = new mongoose.Schema({
     // last-bottle mark. Off by default: the shared menu needs no login, so a
     // count reaches guests only when the owner chooses to show it.
     showStock: { type: Boolean, default: false },
+    // Print the notes on the owner's bottles, one under each wine. Off by
+    // default: a published list needs no login, so a text written for the
+    // cellar reaches guests only when the owner chooses it.
+    showNotes: { type: Boolean, default: false },
     // PDF: every top-level section (a wine type, in auto mode) starts on a
     // fresh page.
     newPageEachSection: { type: Boolean, default: false },

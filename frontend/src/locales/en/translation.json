@@ -1946,6 +1946,9 @@
     "cabinetShelfTwoDeepShort": "two deep",
     "cabinetShelfTwoDeepHelp": "Two deep: the bottles of that shelf lie neck to neck, two rows per level. Untick it for a shelf that holds one row per level.",
     "cabinetShelfN": "Shelf {{n}}",
+    "shelfOneAtLabel": "Shelf 1 is",
+    "shelfOneAtTop": "the top shelf",
+    "shelfOneAtBottom": "the bottom shelf",
     "cabinetAlternateEveryShelfHelp": "The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds.",
     "cabinetEditRack": "Rename, group or change this cabinet",
     "cabinetEditTitle": "Cabinet: name, group and shelves",
@@ -4446,7 +4449,7 @@
       "notesAndReviews": {
         "title": "Ratings, notes, journal and reviews",
         "summary": "Four places to write about a wine, and who sees each.",
-        "d1": "Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too.",
+        "d1": "Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too. If a wine list that shows the notes is published, everyone who opens it can read them as well.",
         "d2": "When you drink a bottle, the rating and note you give it then go with it to the cellar's History, so you can look back on how it was.",
         "d3": "A journal entry is the moment: the occasion, the food, the people, and how the wine showed. Only you can see your journal entries; marking one public only tells the members you tagged in it that they were mentioned.",
         "d4": "A review is about the wine, for other members: it shows on the wine's page for everyone, unless you mark it private. After drinking a bottle, \"Share as review\" starts one from the rating and note you already wrote."
@@ -4538,7 +4541,8 @@
         "d2": "Choose a rack type: grid, X-rack, honeycomb, A-frame, stack, modular cube, open shelf or wine cabinet.",
         "d3": "Customize each rack with a name, size, and layout that matches your real storage.",
         "d4": "Place bottles into rack slots by clicking an empty slot and selecting a bottle. An unplaced bottle's own page also offers \"Place in a rack\", which opens the rack page ready to place it.",
-        "d5": "Visual grid shows which slots are filled and which are empty."
+        "d5": "Visual grid shows which slots are filled and which are empty.",
+        "d6": "On an open shelf or a wine cabinet, \"Shelf 1 is\" sets whether the shelves are counted from the top or from the bottom."
       },
       "roomView": {
         "title": "3D Room View",
@@ -4569,7 +4573,7 @@
         "d4": "\"Preview PDF\" shows the printable menu. Changes are saved as you go.",
         "d5": "Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. \"Unpublish\" takes it down again.",
         "d6": "From the bottle list, Select → List adds the ticked bottles to a wine list.",
-        "d7": "What you noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose."
+        "d7": "What you noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose. \"Show my notes under each wine\" (Layout tab) puts the notes on your bottles there too."
       },
       "wishlist": {
         "title": "Wishlist",
@@ -5417,6 +5421,8 @@
     "hidePrices": "Hide prices on the shared page and the PDF (the figures stay on the entries)",
     "markLastBottle": "Mark wines with only one bottle left as “Last bottle”",
     "showStock": "Show how many bottles there are of each wine",
+    "showNotes": "Show my notes under each wine",
+    "showNotesHint": "Everyone who opens the list then reads the notes on your bottles, also notes written later or by others who share the cellar. On a published list they show at once.",
     "newPageEachSection": "PDF: start each section (wine type) on a new page",
     "wineFields": "Your fields on each wine",
     "wineField": "Field {{number}}",
