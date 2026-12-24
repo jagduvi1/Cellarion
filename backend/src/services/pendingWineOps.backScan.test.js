@@ -10,6 +10,9 @@
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), findById: jest.fn(), countDocuments: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ find: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), distinct: jest.fn().mockResolvedValue([]) }));
+// No deleted cellar and no recently deleted bottle: nothing is left out of the queue.
+jest.mock('../models/Cellar', () => ({ distinct: jest.fn().mockResolvedValue([]) }));
+jest.mock('../models/DeletedBottle', () => ({ distinct: jest.fn().mockResolvedValue([]) }));
 jest.mock('../models/Country', () => ({ findOne: jest.fn() }));
 jest.mock('./crossFieldScan', () => ({ detectCrossFieldForValues: jest.fn().mockResolvedValue(null) }));
 jest.mock('./search', () => ({
