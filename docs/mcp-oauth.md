@@ -84,7 +84,8 @@ has not checked it, and a tick box for each right. `/approve` takes the ticked
 rights and the `version` of what the page showed. If the add-on was edited
 meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
 Cancel works whatever else is refused, as long as the add-on and its return
-address are still there: without them there is no place to send the member.
+address are still there. When one of them is gone, both answers get `400
+addon_link_invalid`: there is no place to send the member.
 
 **The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
 does not know it, or its return address is not one of the registered ones, the
