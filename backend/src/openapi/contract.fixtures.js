@@ -128,7 +128,7 @@ async function seedContractData() {
   // A wine fridge: 2 shelves × 3 bottles; and a 2 × 3 grid.
   const fridge = await Rack.create({
     cellar: home._id, user: alice._id, name: 'Wine fridge', type: 'cabinet', rows: 2, cols: 3,
-    typeConfig: { shelfRows: [1, 1] }, slots: [{ position: 5, bottle: b1._id }],
+    typeConfig: { shelfRows: [1, 1] }, shelfOneAt: 'bottom', slots: [{ position: 5, bottle: b1._id }],
   });
   const grid = await Rack.create({
     cellar: home._id, user: alice._id, name: 'Grid', type: 'grid', rows: 2, cols: 3,

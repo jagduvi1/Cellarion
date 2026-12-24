@@ -365,6 +365,46 @@ describe('rack groups', () => {
     expect(body.summary).toMatch(/groups: Basement/);
   });
 
+  test('list_racks and get_rack say which shelf the app calls shelf 1, for cabinets and open shelves only', async () => {
+    ownCellar();
+    const base = { group: null, rows: 3, cols: 5, slots: [], disabledPositions: [], zones: [], cellar: oid('c') };
+    const racks = [
+      { ...base, _id: oid('1'), name: 'New fridge', type: 'cabinet', typeConfig: { shelfRows: [1, 1, 1] }, shelfOneAt: 'top' },
+      { ...base, _id: oid('2'), name: 'Old fridge', type: 'cabinet', typeConfig: { shelfRows: [1, 1, 1] } },
+      { ...base, _id: oid('3'), name: 'Shelf', type: 'shelf', shelfOneAt: 'bottom' },
+      { ...base, _id: oid('4'), name: 'Grid', type: 'grid' },
+    ];
+    Rack.find.mockReturnValue(chain(racks));
+    const list = parse(await tool('list_racks').handler({ cellar_id: oid('c') }, CTX)).data;
+    expect(list.map((r) => r.shelf_one_at)).toEqual(['top', 'bottom', 'bottom', undefined]);
+
+    for (const [i, expected] of ['top', 'bottom', 'bottom', undefined].entries()) {
+      Rack.findOne.mockReturnValue(chain(racks[i]));
+      expect(parse(await tool('get_rack').handler({ rack_id: racks[i]._id }, CTX)).data.shelf_one_at).toBe(expected);
+    }
+  });
+
+  test('create_rack passes shelf_one_at on for a cabinet, reports what was stored, and refuses it elsewhere', async () => {
+    ownCellar();
+    const cabinet = { cellar_id: oid('c'), name: 'Fridge', type: 'cabinet', rows: 2, cols: 5, shelf_rows: [1, 1] };
+    rackOps.createGridRack.mockResolvedValue({ rack: { _id: oid('e'), name: 'Fridge', group: null, type: 'cabinet', shelfOneAt: 'top' } });
+    expect(parse(await tool('create_rack').handler(cabinet, CTX)).data.shelf_one_at).toBe('top');
+    // Left out, the shared creator decides.
+    expect(rackOps.createGridRack.mock.calls[0][1]).not.toHaveProperty('shelfOneAt');
+
+    rackOps.createGridRack.mockResolvedValue({ rack: { _id: oid('e'), name: 'Fridge', group: null, type: 'cabinet', shelfOneAt: 'bottom' } });
+    expect(parse(await tool('create_rack').handler({ ...cabinet, shelf_one_at: 'bottom' }, CTX)).data.shelf_one_at).toBe('bottom');
+    expect(rackOps.createGridRack.mock.calls[1][1]).toMatchObject({ shelfOneAt: 'bottom' });
+
+    const refused = parse(await tool('create_rack').handler({ cellar_id: oid('c'), name: 'G', rows: 2, cols: 5, shelf_one_at: 'top' }, CTX));
+    expect(refused.error).toMatchObject({ code: 'invalid_input', message: 'shelf_one_at applies to type "cabinet" only' });
+    expect(rackOps.createGridRack).toHaveBeenCalledTimes(2);
+    // The tool's schema takes the two words only.
+    const { shelf_one_at: schema } = tool('create_rack').inputSchema;
+    expect(schema.safeParse('bottom').success).toBe(true);
+    expect(schema.safeParse('left').success).toBe(false);
+  });
+
   test('create_rack type "cabinet" needs shelf_rows, builds typeConfig, reports capacity', async () => {
     ownCellar();
     const bad = parse(await tool('create_rack').handler({ cellar_id: oid('c'), name: 'Fridge', type: 'cabinet', rows: 2, cols: 5 }, CTX));

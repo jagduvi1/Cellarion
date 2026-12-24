@@ -171,7 +171,7 @@ const exampleAdded = {
 
 const exampleRack = {
   _id: ID.rack, cellar: ID.cellar, name: 'Wine fridge', group: null, type: 'cabinet', rows: 2, cols: 3,
-  typeConfig: { shelfRows: [1, 1] }, isModular: false, slots: [{ position: 5, bottle: ID.bottle }],
+  typeConfig: { shelfRows: [1, 1] }, shelfOneAt: 'top', isModular: false, slots: [{ position: 5, bottle: ID.bottle }],
   createdAt: '2025-01-02T10:00:00.000Z', updatedAt: '2025-01-02T10:00:00.000Z',
 };
 
@@ -562,6 +562,7 @@ const schemas = {
       rows: { type: 'integer', minimum: 1, description: 'Cabinets: the number of shelves. Walls: how many cells high the wall is.' },
       cols: { type: 'integer', minimum: 1, description: 'Walls: how many cells wide the wall is.' },
       typeConfig: { type: 'object', description: 'Type-specific geometry (shelf rows, two-deep, a wall\'s `boxes`, …). Read `GET /api/inventory` for shelf/row/col instead of computing them.' },
+      shelfOneAt: { type: 'string', enum: ['top', 'bottom'], description: 'Shelves and cabinets: which shelf the app shows as shelf 1, where absent means the bottom one; the `shelf` in `GET /api/inventory` counts from the top either way.' },
       isModular: { type: 'boolean' },
       slots: {
         type: 'array',

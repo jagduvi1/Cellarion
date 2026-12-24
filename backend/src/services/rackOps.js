@@ -17,7 +17,9 @@ const isRackDim = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_RACK_DIM;
 const Bottle = require('../models/Bottle');
 const User = require('../models/User');
 const { logAudit } = require('./audit');
-const { getMaxPosition, validateDoubleHeightRows, validateCabinetConfig } = require('../utils/rackGeometry');
+const {
+  getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, validateShelfOneAt, hasNumberedShelves,
+} = require('../utils/rackGeometry');
 const { validateWallConfig } = require('../utils/wallGeometry');
 const { removeFromRacks } = require('./bottleOps');
 const { parseSlotPosition, isValidId } = require('../utils/validation');
@@ -58,9 +60,10 @@ function normalizeRackGroup(group) {
  * create_rack tool (the route delegates here). Modular racks stay a REST-only
  * route path (their validation has no MCP twin to drift against). typeConfig
  * (double-height rows, cabinet shelves, a wall's boxes) is accepted and
- * validated; MCP passes it for a cabinet and for a wall.
+ * validated; MCP passes it for a cabinet and for a wall. A shelf or a cabinet
+ * counts its shelves from the top unless `shelfOneAt` says otherwise.
  */
-async function createGridRack(cellarDoc, { name, type = 'grid', rows = 4, cols = 8, typeConfig, group }, req) {
+async function createGridRack(cellarDoc, { name, type = 'grid', rows = 4, cols = 8, typeConfig, group, shelfOneAt }, req) {
   if (!name || !String(name).trim()) return { error: { status: 400, message: 'Rack name is required' } };
   if (type && !RACK_TYPES.includes(type)) {
     return { error: { status: 400, message: `Invalid rack type. Must be one of: ${RACK_TYPES.join(', ')}` } };
@@ -81,6 +84,9 @@ async function createGridRack(cellarDoc, { name, type = 'grid', rows = 4, cols =
     cols: cols || 8,
     group: normalizeRackGroup(group) ?? null,
   });
+  const shelfOneError = validateShelfOneAt(shelfOneAt, rack.type, false);
+  if (shelfOneError) return { error: { status: 400, message: shelfOneError } };
+  if (hasNumberedShelves(rack)) rack.shelfOneAt = shelfOneAt || 'top';
   if (typeConfig) {
     const dhrError = validateDoubleHeightRows(typeConfig, rack.type, rack.rows, false);
     if (dhrError) return { error: { status: 400, message: dhrError } };
