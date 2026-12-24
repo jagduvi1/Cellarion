@@ -72,8 +72,9 @@ const FEATURES = Object.freeze([
   // while this is off (middleware/featureOpen): a guest is a kind of person
   // the Privacy Policy has to describe before one can exist. From beta on the
   // API answers every caller alike and the flag only decides who sees the
-  // screens. In `superadmin` it answers that one account; a guest has none, so
-  // there are no guests.
+  // screens. In `superadmin` it answers that one account, which can invite nobody
+  // (services/tastingShared inviteRefusal); a guest has none, so there are no
+  // guests.
   Object.freeze({
     key: 'tastings',
     title: 'Tastings',
@@ -86,17 +87,22 @@ const FEATURES = Object.freeze([
   // (middleware/featureOpen) but for the list of what a member connected and
   // removing it, no add-on gets or refreshes a key (routes/mcpOAuth), and a key
   // that exists can only end itself (middleware/apiTokenAuth). In `superadmin`
-  // all of it works for that one account: no other member's data reaches an
-  // add-on, which is why that state needs none of what follows. From beta on the
-  // server answers every caller alike and the flag only decides who sees the
-  // screens. So it stays closed to members, also in early access, until all
-  // three are there:
+  // our own app works for that one account, and no other add-on
+  // (services/featureAccess isAddOnOpenFor). It reaches the cellars that account
+  // owns and none that is shared with it (utils/cellarAccess addOnCellars), so no
+  // other member's data comes to an add-on, which is why that state needs none of
+  // what follows. From beta on the server answers every caller alike and the flag
+  // only decides who sees the screens. So it stays closed to members, also in
+  // early access, until all of this is there:
   //  - the Privacy Policy describes connected add-ons: whoever runs one is a new
   //    recipient of a member's data;
   //  - the MCP tools mark what an add-on wrote (`addOn` on a bottle and on a
   //    wish) as text of somebody else, in written_by_others and in the rule in
   //    mcp/instructions, or an assistant takes it for the member's own words;
-  //  - an admin can stop one add-on, and not only all of them with this flag.
+  //  - an admin can stop one add-on, and not only all of them with this flag;
+  //  - scan.cellarion.app is online: the approve page links to the website and the
+  //    privacy policy of our own app there, and sends the browser back to it
+  //    (config/builtInAddOn).
   Object.freeze({
     key: 'addOns',
     title: 'Add-ons',

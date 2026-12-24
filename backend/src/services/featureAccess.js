@@ -16,14 +16,15 @@
  * browser of that phone, where the add-on is allowed.
  */
 const User = require('../models/User');
+const { builtInAddOn } = require('../config/builtInAddOn');
 const { isOpen, isOnlyForSuperAdmin, superAdminKeys } = require('../config/featureFlags');
 const { superAdminEmail } = require('../utils/staffAccount');
 const { logger } = require('./audit');
 
 // Which account has the address is remembered, but only to say no: a member who
-// is not it costs no query of their own, whatever they send. A yes is always
-// asked anew, so an account whose address changed is out at once, and one that
-// has just got the address waits this long at most.
+// is not it costs no query of their own here. A yes is always asked anew, so an
+// account whose address changed is out at once, and one that has just got the
+// address waits this long at most.
 const REMEMBER_MS = 60 * 1000;
 let remembered = { address: '', id: null, until: 0 };
 
@@ -36,11 +37,10 @@ async function isSuperAdminId(id, address) {
   return !!(await User.exists({ _id: id, email: address }));
 }
 
-async function isSuperAdmin(whose) {
+async function isSuperAdmin(id) {
   try {
     const address = superAdminEmail();
-    const id = address && (typeof whose === 'function' ? await whose() : whose);
-    return !!id && await isSuperAdminId(id, address);
+    return !!address && !!id && await isSuperAdminId(id, address);
   } catch (err) {
     logger.warn({ err }, 'Could not tell whether a feature is open to the caller, so it is not');
     return false;
@@ -48,20 +48,31 @@ async function isSuperAdmin(whose) {
 }
 
 /**
- * Whether a feature is open for one member. `whose` is their id, or a function
- * that finds it: it is called only while the answer depends on who asks.
- * Asked by middleware/featureOpen, middleware/apiTokenAuth (an add-on's key),
- * services/mcpOAuth, mcp/registry and services/tastingNotify.
+ * Whether a feature is open for the member with this id, or for nobody in
+ * particular (null). Asked by middleware/featureOpen, mcp/registry and
+ * services/tastingNotify, and by isAddOnOpenFor.
  */
-async function isOpenFor(key, whose) {
+async function isOpenFor(key, userId) {
   if (isOpen(key)) return true;
-  return isOnlyForSuperAdmin(key) && isSuperAdmin(whose);
+  return isOnlyForSuperAdmin(key) && isSuperAdmin(userId);
 }
 
-/** The same for every feature at once, as a function of the key that needs no waiting. For the tools and texts of one MCP server (mcp/server). */
-async function openFeaturesFor(whose) {
-  const hasThemAll = superAdminKeys().length > 0 && await isSuperAdmin(whose);
+/**
+ * Whether one add-on works for one member. While add-ons are the super admin's
+ * alone, our own app is the only one that does (config/builtInAddOn): one that
+ * a member registered while add-ons were open to them would otherwise come back
+ * to life for this one account, and be handed a key of it.
+ * Asked by middleware/addOnKey, middleware/apiTokenAuth, services/mcpOAuth and
+ * services/addOnConnections.
+ */
+async function isAddOnOpenFor(clientId, userId) {
+  return isOpen('addOns') || (builtInAddOn(clientId) !== null && isOpenFor('addOns', userId));
+}
+
+/** The same as isOpenFor for every feature at once, as a function of the key that needs no waiting. For the tools and texts of one MCP server (mcp/server). */
+async function openFeaturesFor(userId) {
+  const hasThemAll = superAdminKeys().length > 0 && await isSuperAdmin(userId);
   return (key) => isOpen(key) || (hasThemAll && isOnlyForSuperAdmin(key));
 }
 
-module.exports = { isOpenFor, openFeaturesFor, REMEMBER_MS };
+module.exports = { isOpenFor, isAddOnOpenFor, openFeaturesFor, REMEMBER_MS };

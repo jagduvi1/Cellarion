@@ -21,8 +21,9 @@
  * (notSaidYet). What the notification is about is there to see all the same, and
  * the host is told whom an invitation did not ring.
  *
- * While only the super admin has tastings, nobody else is told of one: the page
- * a notification leads to is not there for them (toldApart).
+ * While only the super admin has tastings, nobody else is told of one, also not
+ * somebody who was in it before: the page a notification leads to is not there for
+ * them (reached). Nobody new is invited then (tastingShared.inviteRefusal).
  *
  * All go to the bell, and to a phone only where the member turned push on
  * for mentions (services/notifications PUSH_PREF_PATH): a tasting names them
@@ -70,18 +71,18 @@ function inTurn(key, run) {
 /** Settles once the rows are in the bell: neither the next send nor the answer to a request waits until a phone is reached. */
 const written = (items) => new Promise((resolve, reject) => { createNotifications(items, { onWritten: resolve }).then(resolve, reject); });
 
-/** These members as { reached, unreached }: whom a notification may be sent to, and for whom tastings are not there. */
-async function toldApart(userIds) {
-  if (!isOnlyForSuperAdmin('tastings')) return { reached: userIds, unreached: [] };
+/** Of these members, the ones for whom tastings are there. */
+async function reached(userIds) {
+  if (!isOnlyForSuperAdmin('tastings')) return userIds;
   const open = await Promise.all(userIds.map((userId) => isOpenFor('tastings', userId)));
-  return { reached: userIds.filter((_, i) => open[i]), unreached: userIds.filter((_, i) => !open[i]) };
+  return userIds.filter((_, i) => open[i]);
 }
 
 /** `onceIn`: for so long the same words about the same thing are not said again to the same person. Never rejects. */
 async function send({ actor, link }, members, type, text, { onceIn } = {}) {
   if (!members.length) return;
   try {
-    const { reached: userIds } = await toldApart(members);
+    const userIds = await reached(members);
     if (!userIds.length) return;
     const names = await displayNames([actor]);
     const tOf = await tForUsers(userIds);
@@ -132,8 +133,6 @@ function notifyInvited(tasting, userIds, { byGroup = false } = {}) {
     } catch (err) {
       logger.warn({ err, tasting: String(tasting._id) }, 'whom a host has invited lately could not be read');
     }
-    const { unreached } = await toldApart(userIds);
-    quiet = [...new Set([...quiet, ...unreached])];
     await send(ofTasting(tasting), userIds.filter((userId) => !quiet.includes(userId)), 'tasting_invitation', (t, who) => ({
       title: t('notifications.tastings.invitation.title'),
       message: t('notifications.tastings.invitation.message', { who, tasting: tasting.name }),

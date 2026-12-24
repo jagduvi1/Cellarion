@@ -201,6 +201,7 @@ const REFUSED = [
   ['name', 'x'.repeat(61), NAME_INVALID],
   ['name', 'My Cellarion', NAME_RESERVED],
   ['name', 'CeIIarion', NAME_RESERVED],
+  ['name', 'Déjà Bu App', NAME_RESERVED],
   ['name', 'Cel\u200blar', NAME_CHARACTERS],
   ['name', '\u0421ellar Planner', NAME_CHARACTERS],
   ['name', 'Cellar Planner \u2713', NAME_CHARACTERS],
@@ -209,6 +210,7 @@ const REFUSED = [
   ['operator', '...', fieldInvalid('operator')],
   ['operator', 'x'.repeat(81), fieldInvalid('operator')],
   ['operator', 'Cellarion AB', NAME_RESERVED],
+  ['operator', 'Deja Bu', NAME_RESERVED],
   ['operator', 'Example\nAB', NAME_CHARACTERS],
   ['operator', '\u2705 Example AB', NAME_CHARACTERS],
   ...NOT_TEXT.map((value) => ['purpose', value, fieldInvalid('purpose')]),
@@ -232,6 +234,8 @@ const REFUSED = [
     [field, 'https://www.cellar.example/privacy', HTTPS_REQUIRED],
     [field, 'https://cellar.example../privacy', HTTPS_REQUIRED],
     [field, 'https://CELLAR.example.:443', HTTPS_REQUIRED],
+    // Nor are those of our own app.
+    [field, 'https://scan.cellarion.app/privacy', HTTPS_REQUIRED],
     [field, `https://planner.example/${'x'.repeat(300)}`, fieldInvalid(field)],
     // Short as typed, too long as it would be stored.
     [field, `https://planner.example/${'å'.repeat(60)}`, fieldInvalid(field)],
@@ -256,6 +260,7 @@ const REFUSED = [
     'https://anna:pw@planner.example/callback', ' https://planner.example/callback', 'https://planner.example/call back',
     'https://pl\u0430nner.example/callback', `https://planner.example/${'x'.repeat(477)}`,
     'https://cellar.example/api/mcp/oauth/authorize?client_id=addon_other', 'https://cellar.example./callback', 'https://www.cellar.example/callback',
+    'https://scan.cellarion.app/connected',
   ].map((uri) => ['redirectUris', ['https://planner.example/ok', uri], ADDRESSES_INVALID]),
 ];
 
@@ -578,6 +583,19 @@ describe('changing', () => {
     expect(JSON.stringify(db)).toBe(before);
     expect(key.scopes).toEqual(['identity', 'wishlist_add', 'wine_match']);
     expect(auditRows('addon.updated')).toEqual([]);
+  });
+
+  test('what it has already is saved along with a change, also when it would be refused today; anything else is judged', async () => {
+    const addOn = await anAddOn();
+    const had = { name: 'Cellarion Helper', operator: 'Cellarion AB', website: 'https://cellar.example/' };
+    Object.assign(rowOf(addOn), had, { nameKey: nameKey(had.name) });
+    clientRowOf(addOn).redirectUris = ['https://cellar.example/callback'];
+
+    const result = await update(addOn.id, { ...had, redirectUris: ['https://cellar.example/callback'], cost: 'More' });
+    expect(result.addOn).toMatchObject({ ...had, redirectUris: ['https://cellar.example/callback'], cost: 'More' });
+    expect(auditRows('addon.updated').map((call) => call[3])).toEqual([{ fields: ['cost'] }]);
+    expect(await update(addOn.id, { ...had, name: 'Cellarion Helper 2' })).toEqual(NAME_RESERVED);
+    expect(await update(addOn.id, { redirectUris: ['https://cellar.example/callback', 'https://cellar.example/other'] })).toEqual(ADDRESSES_INVALID);
   });
 
   test('its own name written another way is not taken', async () => {

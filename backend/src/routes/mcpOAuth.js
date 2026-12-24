@@ -10,6 +10,7 @@ const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
 const { whyBlocked, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
 const { errorBody } = require('../config/errorCodes');
+const { readsAsOurApp } = require('../utils/addOnName');
 const { isOpen } = require('../config/featureFlags');
 const rateLimitsConfig = require('../config/rateLimits');
 
@@ -228,11 +229,15 @@ router.post('/register', registerLimiter, async (req, res) => {
       clientSecretHash = OAuthClient.hashSecret(rawSecret);
     }
 
+    // Our own app is an add-on and never an AI client: one that calls itself that
+    // is told to the member without a name. Any other name is the client's word,
+    // also one with "Cellarion" in it: assistants add the name of the server.
+    const name = typeof body.client_name === 'string' ? body.client_name.slice(0, 200) : null;
     // A fixed list of fields, never a spread of the body: this request is
     // anonymous, and `audience` and `scopes` would make the row an add-on's.
     const client = await OAuthClient.create({
       clientId,
-      clientName: typeof body.client_name === 'string' ? body.client_name.slice(0, 200) : null,
+      clientName: name && !readsAsOurApp(name) ? name : null,
       redirectUris,
       tokenEndpointAuthMethod: authMethod,
       clientSecretHash,

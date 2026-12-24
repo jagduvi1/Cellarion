@@ -23,6 +23,7 @@ const ApiToken = require('../models/ApiToken');
 const AuditLog = require('../models/AuditLog');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const OAuthClient = require('../models/OAuthClient');
+const featureFlags = require('../config/featureFlags');
 const { assertContractDb } = require('../openapi/contract.fixtures');
 const {
   consentView, whyBlocked, consentRecord, takeBack, makeRoom, listConnected, disconnect,
@@ -42,6 +43,7 @@ const RIGHTS = ['identity', 'wishlist_add', 'wine_match'];
 
 describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
   beforeAll(async () => {
+    featureFlags.set({ addOns: { state: 'beta' } });
     await mongoose.connect(URI);
     assertContractDb();
     await mongoose.connection.dropDatabase();
@@ -49,6 +51,7 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
   });
 
   afterAll(async () => {
+    featureFlags.set({});
     if (mongoose.connection.readyState !== 1) return;
     assertContractDb();
     await mongoose.connection.dropDatabase();

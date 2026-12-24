@@ -153,6 +153,10 @@ describe('isAddOnClosedTo — the switch reaches add-ons only', () => {
     featureFlags.set({ addOns: { state } });
     expect(await oauth.isAddOnClosedTo({ audience: 'api' }, null)).toBe(closed);
     const whose = jest.fn();
+    // Whose request it is, is looked up wherever add-ons are closed to members, whether that can change the answer or not.
+    expect(await oauth.isAddOnClosedTo({ audience: 'api' }, whose)).toBe(closed);
+    expect(whose).toHaveBeenCalledTimes(closed ? 1 : 0);
+    whose.mockClear();
     for (const client of [{}, { audience: null }, { audience: 'mcp' }]) expect(await oauth.isAddOnClosedTo(client, whose)).toBe(false);
     expect(whose).not.toHaveBeenCalled();
   });

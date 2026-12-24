@@ -15,6 +15,7 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const TastingGroup = require('../models/TastingGroup');
 const { errorBody } = require('../config/errorCodes');
+const { isOnlyForSuperAdmin } = require('../config/featureFlags');
 const { isValidId } = require('../utils/validation');
 const { siteBaseUrl } = require('../utils/siteUrl');
 const { getCellarRole } = require('../utils/cellarAccess');
@@ -31,6 +32,17 @@ const refuse = (status, body) => ({ error: { status, message: body.error, code: 
  * can be said in the person's language.
  */
 const invalid = (message) => refuse(400, { error: message });
+
+/**
+ * The refusal of an invitation while only the super admin has tastings (config/
+ * featureFlags), or null. A stored invitation names the member and is in their
+ * data export, and for them there are no tastings. Asked by services/
+ * tastingPeopleOps and tastingGroupOps; without a code, because only that one
+ * account can read it.
+ */
+const inviteRefusal = () => (isOnlyForSuperAdmin('tastings')
+  ? invalid('Tastings are on for you alone, so nobody can be invited. Open them to members first, in SuperAdmin → Feature flags.')
+  : null);
 
 // One call of errorBody for each code, each with its status: a code is sent
 // from here and nowhere else, so it keeps its one meaning.
@@ -329,7 +341,7 @@ const wineByLetter = (tasting, letter) => {
 };
 
 module.exports = {
-  REFUSE, DEMO_REFUSAL, invalid, refuse, SAID_YES, seatRefusal,
+  REFUSE, DEMO_REFUSAL, invalid, inviteRefusal, refuse, SAID_YES, seatRefusal,
   isGuestKey, hashGuestKey, mintGuestKey, mintPickKey, asMember, asThisMember, asGuest,
   memberIn, hasJoined, seatOpenTo, loadGroupFor, loadJoinedGroup, loadGroupForOwner, cutTo, nextTastingName,
   meIn, tasterMatch, loadFor, loadForHost, isGuestOf, rowById, sameValue, changesIn, auditDetail, auditRequestOf,

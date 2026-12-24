@@ -62,8 +62,8 @@ const trimmed = (raw) => (typeof raw === 'string' ? raw.trim() : '');
 const fits = (text, { min, max }) => text.length >= min && text.length <= max;
 
 // The name, and who runs the add-on: both under the rules of utils/addOnName,
-// so that "Cellarion AB" cannot stand as the operator either. Two add-ons may
-// share an operator, not a name.
+// so that neither "Cellarion AB" nor our own app can stand as the operator. Two
+// add-ons may share an operator, not a name.
 function readNameLike(raw, limits, tooShort) {
   const text = trimmed(raw);
   const problem = fits(text, limits) ? nameProblem(text) : 'short';
@@ -80,10 +80,12 @@ function readText(field, raw) {
   return fits(text, LIMITS[field]) && !hasHiddenCharacters(text) ? { value: text } : fieldInvalid(field);
 }
 
-// An address on this server's own host would let an add-on show Cellarion's name
-// as its own website, or as the place a member is sent back to. With the port:
-// on one computer at home the add-on may be the next service.
-const isOwnHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '') === new URL(issuer()).host.replace(/^www\./, '');
+// An address on this server's own host, or on that of our own app, would let an
+// add-on show Cellarion's name as its own website, or as the place a member is
+// sent back to. With the port: on one computer at home the add-on may be the next
+// service.
+const bareHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '');
+const isOurHost = (url) => [issuer(), DEJA_BU.website].some((ours) => bareHost(url) === bareHost(new URL(ours)));
 
 // Stored as the parser writes it: a look-alike host becomes punycode, and a
 // character that turns the text around is escaped.
@@ -91,7 +93,7 @@ function readHttpsAddress(field, raw) {
   const refused = () => coded(400, errorBody('addon_https_required'));
   let url;
   try { url = new URL(trimmed(raw)); } catch { return refused(); }
-  if (url.protocol !== 'https:' || url.username || url.password || isOwnHost(url)) return refused();
+  if (url.protocol !== 'https:' || url.username || url.password || isOurHost(url)) return refused();
   return url.href.length <= URL_MAX ? { value: url.href } : fieldInvalid(field);
 }
 
@@ -118,7 +120,7 @@ function isReturnAddress(uri) {
   if (typeof uri !== 'string' || uri.length > REDIRECT_URI_MAX) return false;
   if (!/^[\x21-\x7e]+$/.test(uri) || uri.includes('#') || !isAllowedRedirectUri(uri)) return false;
   const url = new URL(uri);
-  return !url.username && !url.password && !isOwnHost(url);
+  return !url.username && !url.password && !isOurHost(url);
 }
 
 function readRedirectUris(raw) {
@@ -139,11 +141,17 @@ const READERS = Object.freeze({
 });
 const FIELDS = Object.freeze(Object.keys(READERS));
 
-/** The named fields of a body as { values }, or the first refusal. Nothing else in the body is looked at. */
-function readFields(body, names) {
+/**
+ * The named fields of a body as { values }, or the first refusal. Nothing else in
+ * the body is looked at. What the add-on `has` already is not judged again: the
+ * form sends every field along with each change, and a rule that has become
+ * stricter since must not keep the rest from being saved.
+ */
+function readFields(body, names, has = {}) {
   const values = {};
   for (const name of names) {
-    const read = READERS[name](body[name]);
+    const isKept = has[name] !== undefined && JSON.stringify(body[name]) === JSON.stringify(has[name]);
+    const read = isKept ? { value: has[name] } : READERS[name](body[name]);
     if (read.error) return read;
     values[name] = read.value;
   }
@@ -209,12 +217,7 @@ async function refuseUnconfirmed(req, userId, password) {
 const nameTaken = () => coded(409, errorBody('addon_name_taken'));
 
 // The unique index on nameKey decides who has a name; clientId is unique too.
-// The name of our own app stands in no row, so it is refused here. An add-on that
-// was registered under it before the server knew the app (`held`, its key) keeps
-// it: the form sends the name along with every change.
-async function claimName(name, write, held) {
-  const key = name && nameKey(name);
-  if (key === nameKey(DEJA_BU.name) && key !== held) return nameTaken();
+async function claimName(write) {
   try {
     return { addOn: await write() };
   } catch (error) {
@@ -280,7 +283,7 @@ async function registerAddOn({ req }, userId, body = {}) {
   const { rights, redirectUris, ...own } = read.values;
   // The AddOn row first: only it can be refused (the name), and a client row
   // without one would be an add-on nobody can see or remove.
-  const claimed = await claimName(own.name, () => AddOn.create({
+  const claimed = await claimName(() => AddOn.create({
     ...own,
     owner: userId,
     nameKey: nameKey(own.name),
@@ -337,21 +340,21 @@ async function registerAddOn({ req }, userId, body = {}) {
 async function updateAddOn({ req }, userId, id, body = {}) {
   const addOn = await findOwn(userId, id);
   if (!addOn) return notFound();
-  const read = readFields(body, FIELDS.filter((field) => body[field] !== undefined));
+  const client = await findClient(addOn);
+  const read = readFields(body, FIELDS.filter((field) => body[field] !== undefined), { ...addOn, redirectUris: client?.redirectUris });
   if (read.error) return read;
   const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
-  const client = await findClient(addOn);
   if (!client) return incomplete();
 
   const { rights, redirectUris, ...own } = read.values;
   // An update and not a save(): updatedAt moves also when only the client row
   // changes.
-  const claimed = await claimName(own.name, () => AddOn.findOneAndUpdate(
+  const claimed = await claimName(() => AddOn.findOneAndUpdate(
     { _id: addOn._id, owner: userId },
     { $set: { ...own, ...(own.name ? { nameKey: nameKey(own.name) } : {}) } },
     { new: true },
-  ).lean(), addOn.nameKey);
+  ).lean());
   if (claimed.error) return claimed;
   if (!claimed.addOn) return notFound();
 

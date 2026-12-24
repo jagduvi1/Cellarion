@@ -286,7 +286,8 @@ function Consent({ request }) {
       )}
       {addOn.builtIn && (
         <p className="alert alert-info">
-          {t('addOns.consent.builtIn', 'This is Cellarion\'s own app. The people behind cellarion.app make it and run it.')}
+          {/* The last sentence, because any program can ask in the app's name: its id is public. */}
+          {t('addOns.consent.builtIn', 'This is Cellarion\'s own app. The people behind cellarion.app make it and run it. Allow it only if you just pressed Connect in the app.')}
         </p>
       )}
       <BuilderWords addOn={addOn} />

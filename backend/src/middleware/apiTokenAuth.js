@@ -7,7 +7,7 @@ const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addO
 const { errorBody } = require('../config/errorCodes');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
-const { isOpenFor } = require('../services/featureAccess');
+const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
 const { TOKEN_PREFIX } = ApiToken;
@@ -298,8 +298,9 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
  * took away, and an add-on that was removed, end at the next request, also on a
  * key created while the edit or the removal was running.
  *
- * Where add-ons are not `open` to its member (services/featureAccess) the list
- * is empty and nothing is read: the key can still end itself (SELF_REVOKE).
+ * Where the add-on is not `open` to its member (services/featureAccess
+ * isAddOnOpenFor) the list is empty and nothing is read: the key can still end
+ * itself (SELF_REVOKE).
  *
  * Only names in ADDON_SCOPES count. The model refuses a row that mixes them
  * with `read` or `write`, but update queries skip its validator, and one such
@@ -366,7 +367,7 @@ async function authenticateApiToken(req, res, next, rawToken) {
     if (refusal) return res.status(403).json({ error: refusal });
 
     const isAddOn = token.audience === API_AUDIENCE;
-    const open = isAddOn && await isOpenFor('addOns', token.user);
+    const open = isAddOn && await isAddOnOpenFor(token.oauthClientId, token.user);
     const scopes = isAddOn ? await addOnScopes(token, open) : token.scopes;
     // The key of an add-on that is gone is answered like a revoked one.
     if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });

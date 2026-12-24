@@ -35,7 +35,8 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
  * registered by a signed-in member.
  */
 const oauthClientSchema = new mongoose.Schema({
-  // Public identifier handed back to the client. Random, unguessable.
+  // Public identifier handed back to the client. Random for every client that is
+  // registered; that of our own app is fixed (config/builtInAddOn).
   clientId: { type: String, required: true, unique: true },
   clientName: { type: String, default: null, maxlength: 200 },
   // Exact-match allowlist for the redirect after consent. Validated at

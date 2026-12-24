@@ -12,7 +12,7 @@ const { LIMITS, URL_MAX } = require('../models/AddOn');
 const { REGISTRABLE_SCOPES } = require('./addOnRights');
 const { isAddOnId, isAllowedRedirectUri } = require('../services/mcpOAuth');
 const { nameProblem, hasHiddenCharacters } = require('../utils/addOnName');
-const { DEJA_BU, builtInAddOn, returnAddress } = require('./builtInAddOn');
+const { DEJA_BU, versionOf, builtInAddOn, returnAddress } = require('./builtInAddOn');
 
 const saved = process.env.FRONTEND_URL;
 afterEach(() => {
@@ -25,20 +25,28 @@ test('its client id is the one the app sends, and reads as an add-on\'s', () => 
   expect(isAddOnId(DEJA_BU.clientId)).toBe(true);
 });
 
-test('what it says would pass the form of a registered add-on, but for its operator, a name nobody else can take', () => {
+test('what it says would pass the form of a registered add-on, but for its two names, which nobody else can take', () => {
   for (const [field, { min, max }] of Object.entries(LIMITS)) {
     expect([field, DEJA_BU[field].length >= min && DEJA_BU[field].length <= max, hasHiddenCharacters(DEJA_BU[field])]).toEqual([field, true, false]);
   }
   for (const address of [DEJA_BU.website, DEJA_BU.privacyUrl]) {
     expect([new URL(address).protocol, address.length <= URL_MAX]).toEqual(['https:', true]);
   }
-  expect([nameProblem(DEJA_BU.name), nameProblem(DEJA_BU.operator)]).toEqual([null, 'reserved']);
+  expect([nameProblem(DEJA_BU.name), nameProblem(DEJA_BU.operator)]).toEqual(['reserved', 'reserved']);
   expect(DEJA_BU.rights.filter((right) => !REGISTRABLE_SCOPES.includes(right))).toEqual([]);
 });
 
 test('found by its own id only', () => {
   expect(builtInAddOn(DEJA_BU.clientId)).toEqual({ ...DEJA_BU, version: expect.stringMatching(/^[0-9a-f]{32}$/) });
   for (const other of ['', undefined, 'deja_bu', 'addon_deja_bu ', 'ADDON_DEJA_BU', '__proto__']) expect(builtInAddOn(other)).toBeNull();
+});
+
+test('another word or another right is another version, so an approve page that is open meanwhile is read again', () => {
+  const { version } = builtInAddOn(DEJA_BU.clientId);
+  expect(versionOf({ ...DEJA_BU })).toBe(version);
+  for (const change of [{ purpose: `${DEJA_BU.purpose} ` }, { cost: 'Not free' }, { rights: DEJA_BU.rights.slice(1) }]) {
+    expect([change, versionOf({ ...DEJA_BU, ...change })]).not.toEqual([change, version]);
+  }
 });
 
 test('only cellarion.app itself answers at the first address, every other server at the second', () => {

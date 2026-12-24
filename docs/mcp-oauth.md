@@ -54,6 +54,12 @@ and the same switch closes it. Its return address is `…/connected` on
 cellarion.app and `…/connected/own` on every other server (`FRONTEND_URL` decides):
 the comment on `returnAddress` says why no server may accept both.
 
+No other add-on can give the app's own host as its website, its privacy policy or a
+return address, and an AI client that calls itself Déjà Bu is shown without a name.
+An add-on somebody had registered as Déjà Bu before keeps what it has. The app's id
+is public and it has no secret, so any program can ask in its name: the approve page
+says to allow it only after pressing Connect in the app.
+
 The calls each right opens are its rules in `middleware/apiTokenAuth.js`. Beside
 those a key can only end itself (`DELETE /api/tokens/self`). On a route that
 another right would open, it is told which one: `403 addon_right_missing`.
@@ -92,14 +98,24 @@ in this paragraph applies to an AI connection.
 - the API document and the guide on `/developers` do not mention add-ons.
 
 In the state *Only me* (`superadmin`) all of this stays true for everybody but
-the account with the address `SUPER_ADMIN_EMAIL`, so add-ons can be tried on a live
-server. Nothing says that it is so: every answer is the one of the state off,
-headers included. For that one account the pages, the approval and its own keys
-work, from any address: `SUPER_ADMIN_IPS` guards the SuperAdmin panel only, and the
-phone an add-on runs on has another one. That is why `/authorize`, which knows
-nobody, does not judge the request in either state. The API document and
-`/developers` are the same for every reader, so they do not mention add-ons to
-that account either (`services/featureAccess.js`).
+the account with the address `SUPER_ADMIN_EMAIL`, so our own app can be tried on a
+live server. No answer to a member or a stranger says that it is so: every one is
+that of the state off, headers included. For that one account the pages, the
+approval and its own keys work, from any address: `SUPER_ADMIN_IPS` guards the
+SuperAdmin panel only, and the phone an add-on runs on has another one. That is why
+`/authorize`, which knows nobody, does not judge the request in either state. The
+API document and `/developers` are the same for every reader, so they do not
+mention add-ons to that account either (`services/featureAccess.js`).
+
+- Déjà Bu is the only add-on that works then. One that a member registered while
+  add-ons were open stays closed for that account too, or its builder would be
+  handed a key of it.
+- It reaches the cellars that account owns, and none that is shared with it: what
+  an add-on adds stands in the owner's log and data export.
+- Another account with the admin role is told by the records an administrator can
+  always read: the audit log has the change of the flag and what the super admin
+  does with the feature, and the MCP usage page lists the tools of one that has
+  any. They are kept whole on purpose.
 
 AI connections, personal tokens and device tokens are the same in every state of
 the flag.

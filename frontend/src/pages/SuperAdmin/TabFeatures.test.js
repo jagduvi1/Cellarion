@@ -72,6 +72,14 @@ test('"Only me" shows the feature in this app at once, tells nobody, and every o
   expect(await moveTo('off')).toEqual({ ...user, superAdminFeatures: ['otherThing'] });
 });
 
+test('what "Only me" does not do is said: at once on another device, for every add-on, for guests, or unseen by other admins', async () => {
+  renderTab();
+  const said = (await screen.findByText('Only me:')).parentElement;
+  for (const words of [/another device .* after it is loaded again/, /Other admins can read in the audit log/, /only Déjà Bu works, with the cellars you own/, /your own server .* needs Beta or Everyone/, /invite nobody/]) {
+    expect(said).toHaveTextContent(words);
+  }
+});
+
 test('a forum link typed on one row survives a save on another row', async () => {
   const OTHER = { ...FLAG, key: 'otherThing', title: 'Other thing', state: 'off' };
   getFeatures.mockResolvedValue(json({ optedIn: 4, features: [FLAG, OTHER] }));

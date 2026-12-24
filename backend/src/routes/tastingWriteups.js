@@ -1,6 +1,6 @@
 const express = require('express');
 const { optionalAuth } = require('../middleware/auth');
-const { requireFeatureOpen } = require('../middleware/featureOpen');
+const { requireFeatureOpen, toNobody } = require('../middleware/featureOpen');
 const { writeupReadLimiter, writeupReportLimiter } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
 const { publicPage } = require('../services/tastingView');
@@ -13,12 +13,13 @@ const { reportWriteup } = require('../services/tastingWriteupReports');
 // asks for an account. An answer is never kept by anything on the way: a page
 // that is taken down is gone with the next request.
 //
-// Closed while the `tastings` flag is off. Mounted ahead of the app's
+// Closed while the `tastings` flag is off, and to everybody while only the super
+// admin has tastings: a link is no account. Mounted ahead of the app's
 // per-address limiters, with its own (middleware/tastingLimits). A personal API
 // token does not reach these routes (middleware/apiTokenAuth has no entry).
 
 const router = express.Router();
-router.use(requireFeatureOpen('tastings'));
+router.use(requireFeatureOpen('tastings', toNobody));
 router.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');

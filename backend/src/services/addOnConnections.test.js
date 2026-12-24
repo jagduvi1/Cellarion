@@ -28,6 +28,7 @@ const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const OAuthClient = require('../models/OAuthClient');
 const { ADDON_LIMITS } = require('../config/addOnRights');
+const featureFlags = require('../config/featureFlags');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
 const {
@@ -94,6 +95,10 @@ function replaceModel(Model, name) {
     return { deletedCount: rows.length };
   });
 }
+
+// Which add-ons are open to whom in the other states: services/featureAccess.test.js and routes/featureWall.mongo.test.js.
+beforeAll(() => featureFlags.set({ addOns: { state: 'beta' } }));
+afterAll(() => featureFlags.set({}));
 
 beforeEach(() => {
   jest.clearAllMocks();

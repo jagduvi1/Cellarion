@@ -1,3 +1,5 @@
+const { isOnlyForSuperAdmin } = require('../config/featureFlags');
+
 /**
  * Returns the requesting user's role in a cellar:
  *   'owner'  — the cellar belongs to this user
@@ -20,9 +22,9 @@ function getCellarRole(cellar, userId) {
 /**
  * The cellars that count as a member's own where a program asks about them, as
  * a MongoDB filter: those they own and those they may edit (getCellarRole
- * 'owner' and 'editor'), without the deleted ones. Used for an add-on
- * (services/addOnMember), the wine check (services/wineCheck) and the wine fit
- * (services/wineFit).
+ * 'owner' and 'editor'), without the deleted ones. Used for the wine check
+ * (services/wineCheck) and the wine fit (services/wineFit), and by
+ * addOnCellars.
  *
  * A cellar shared for editing is in it because a personal token and a connected
  * assistant already reach it, and a couple often keeps one cellar under one
@@ -38,4 +40,13 @@ function editableCellars(userId) {
   };
 }
 
-module.exports = { getCellarRole, editableCellars };
+/**
+ * The same for an add-on: what it may add to (services/addOnMember) and what
+ * counts where it asks about a wine (services/wineCheck). While only the super
+ * admin has add-ons (config/featureFlags) these are the cellars that account owns:
+ * what an add-on does in somebody else's stands in that member's log and data
+ * export, and what it reads there is theirs.
+ */
+const addOnCellars = (userId) => (isOnlyForSuperAdmin('addOns') ? { deletedAt: null, user: userId } : editableCellars(userId));
+
+module.exports = { getCellarRole, editableCellars, addOnCellars };

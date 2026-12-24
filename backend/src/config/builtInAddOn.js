@@ -5,9 +5,10 @@
  *
  * What it says about itself is here and in no AddOn row, because such a row is
  * what a member registered: it has an owner, who can change and remove it. So
- * there is none, and no list, editing route, export or erasure of add-ons can
- * reach this one. What requests are judged by is its OAuthClient row, as for
- * every add-on; services/builtInAddOn writes that at each start.
+ * there is none: it is in no builder's list, and no editing route, export or
+ * erasure of a member's add-ons reaches it. What requests are judged by is its
+ * OAuthClient row, as for every add-on; services/builtInAddOn writes that at each
+ * start.
  *
  * It is subject to the flag `addOns` like every other add-on.
  */
@@ -29,7 +30,8 @@ const DEJA_BU = Object.freeze({
 // What `updatedAt` is for a registered add-on: another one as soon as a word or a
 // right above is another, so an approve page that was open meanwhile is read again
 // (services/addOnConnections consentRecord).
-const VERSION = crypto.createHash('sha256').update(JSON.stringify(DEJA_BU)).digest('hex').slice(0, 32);
+const versionOf = (facts) => crypto.createHash('sha256').update(JSON.stringify(facts)).digest('hex').slice(0, 32);
+const VERSION = versionOf(DEJA_BU);
 
 /** What the built-in add-on with this client id says about itself, with its `version`; null for every other id. */
 const builtInAddOn = (clientId) => (clientId === DEJA_BU.clientId ? { ...DEJA_BU, version: VERSION } : null);
@@ -44,4 +46,4 @@ const builtInAddOn = (clientId) => (clientId === DEJA_BU.clientId ? { ...DEJA_BU
  */
 const returnAddress = () => (isHostedCellarion() ? 'https://scan.cellarion.app/connected' : 'https://scan.cellarion.app/connected/own');
 
-module.exports = { DEJA_BU, builtInAddOn, returnAddress };
+module.exports = { DEJA_BU, versionOf, builtInAddOn, returnAddress };

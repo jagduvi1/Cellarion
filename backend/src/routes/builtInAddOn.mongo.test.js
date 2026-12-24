@@ -231,29 +231,58 @@ describeWithMongo('the add-on every server has (real app, real MongoDB)', () => 
     expect((await consentPage(busy, HOSTED)).body.blocked).toMatchObject({ code: 'addon_connections_full', max: 20 });
   });
 
-  test('nobody can take its name; one who had registered the app by hand keeps theirs, can change it, and it stays theirs to answer for', async () => {
+  test('nobody can take its name, or give out its pages and addresses as theirs; one who had registered the app by hand keeps theirs, can change it, and it stays theirs to answer for', async () => {
     const [builder, earlier] = [await newMember('namer'), await newMember('earlier')];
-    const taken = [409, { error: expect.any(String), code: 'addon_name_taken' }];
-    for (const name of ['Déjà Bu', 'deja bu', 'DEJA-BU', 'D\u00e9j\u00e0  B\u00fa']) expect([name, ...answer(await build(builder, 'POST', '', { ...FORM, name }))]).toEqual([name, ...taken]);
+    const refused = (code) => [400, expect.objectContaining({ code })];
+    const NAMES = [
+      'Déjà Bu', 'deja bu', 'DEJA-BU', 'D\u00e9j\u00e0  B\u00fa', 'Déjà Bu\u2122', 'Dé\u0237à Bu', 'Déjà Bu App', 'Déjà Bu for Android', 'Déjà Bu (official)', 'My DejaBu',
+    ];
+    for (const site of [HOSTED.site, OWN.site]) {
+      await startAt(site);
+      for (const name of NAMES) {
+        expect([name, ...answer(await build(builder, 'POST', '', { ...FORM, name }))]).toEqual([name, ...refused('addon_name_reserved')]);
+        expect([name, ...answer(await build(builder, 'POST', '', { ...FORM, operator: name }))]).toEqual([name, ...refused('addon_name_reserved')]);
+      }
+      for (const field of ['website', 'privacyUrl']) {
+        expect([field, ...answer(await build(builder, 'POST', '', { ...FORM, [field]: DEJA_BU[field] }))]).toEqual([field, ...refused('addon_https_required')]);
+      }
+      for (const { returnTo } of [HOSTED, OWN]) {
+        expect([returnTo, ...answer(await build(builder, 'POST', '', { ...FORM, redirectUris: [...FORM.redirectUris, returnTo] }))]).toEqual([returnTo, ...refused('addon_return_addresses_invalid')]);
+      }
+    }
     const other = (await build(builder, 'POST', '', FORM)).body.addOn;
-    expect(answer(await build(builder, 'PATCH', `/${other.id}`, { name: 'Deja Bu' }))).toEqual(taken);
-    expect(answer(await build(builder, 'POST', '', { ...FORM, name: 'Déjà Bu', password: 'wrong' }))[1].code).toBe('password_incorrect');
+    expect(answer(await build(builder, 'PATCH', `/${other.id}`, { name: 'Deja Bu' }))).toEqual(refused('addon_name_reserved'));
 
     // On their own server, from before it knew the app.
     await startAt(OWN.site);
-    const byHand = (await build(earlier, 'POST', '', { ...FORM, name: 'Placeholder', redirectUris: [OWN.returnTo] })).body.addOn;
-    await models.AddOn.collection.updateOne({ clientId: byHand.clientId }, { $set: { name: 'Déjà Bu', nameKey: nameKey('Déjà Bu') } });
+    const byHand = (await build(earlier, 'POST', '', { ...FORM, name: 'Placeholder' })).body.addOn;
+    const first = { name: 'Déjà Bu', operator: 'Déjà Bu at home', website: 'https://scan.cellarion.app/' };
+    await models.AddOn.collection.updateOne({ clientId: byHand.clientId }, { $set: { ...first, nameKey: nameKey('Déjà Bu') } });
+    await models.OAuthClient.collection.updateOne({ clientId: byHand.clientId }, { $set: { clientName: 'Déjà Bu', redirectUris: [OWN.returnTo] } });
     await startAt(OWN.site);
     expect((await storedRow()).redirectUris).toEqual([OWN.returnTo]);
 
-    const changed = await build(earlier, 'PATCH', `/${byHand.id}`, { name: 'Deja Bu', cost: 'Still free' });
-    expect([changed.status, changed.body.addOn.name, changed.body.addOn.cost]).toEqual([200, 'Deja Bu', 'Still free']);
+    // The form sends every field along. What they had they keep; it does not become something else that is ours.
+    const form = { ...FORM, ...first, redirectUris: [OWN.returnTo] };
+    const changed = await build(earlier, 'PATCH', `/${byHand.id}`, { ...form, cost: 'Still free' });
+    expect(answer(changed)).toEqual([200, { addOn: expect.objectContaining({ ...first, redirectUris: [OWN.returnTo], cost: 'Still free' }) }]);
+    expect(answer(await build(earlier, 'PATCH', `/${byHand.id}`, { ...form, redirectUris: [HOSTED.returnTo] }))).toEqual(refused('addon_return_addresses_invalid'));
+    expect(answer(await build(earlier, 'PATCH', `/${byHand.id}`, { ...form, name: 'Déjà Bu App' }))).toEqual(refused('addon_name_reserved'));
     const [theirs, ours] = [await consentPage(earlier, OWN, byHand.clientId), await consentPage(earlier, OWN)];
-    expect([theirs.status, theirs.body.addOn.operator, theirs.body.addOn.checked]).toEqual([200, 'Example AB', false]);
+    expect([theirs.status, theirs.body.addOn.operator, theirs.body.addOn.checked]).toEqual([200, 'Déjà Bu at home', false]);
     expect(theirs.body.addOn).not.toHaveProperty('builtIn');
     expect(ours.body.addOn).toMatchObject({ operator: 'Cellarion', checked: true, builtIn: true });
     expect((await build(earlier, 'DELETE', `/${byHand.id}`)).status).toBe(200);
     expect(await storedRow()).not.toBeNull();
+  });
+
+  test('an AI client that calls itself like it has no name on the approve page; one with the name of a server in its own keeps it', async () => {
+    const pageFor = async (name) => {
+      const client = (await call('POST', '/api/mcp/oauth/register', { json: { client_name: name, redirect_uris: ['https://scan-cellarion.example/connected'] } })).body;
+      return new URL((await authorize({ returnTo: client.redirect_uris[0] }, client.client_id)).location).searchParams.get('client_name');
+    };
+    for (const name of ['Déjà Bu', 'DEJA BU', 'Déjà Bu App', 'The Déjà\u200b Bu']) expect([name, await pageFor(name)]).toEqual([name, null]);
+    for (const name of ['Claude', 'Claude Code (cellarion)']) expect(await pageFor(name)).toBe(name);
   });
 
   test("a member's export holds what they allowed the app, and nobody's holds the app", async () => {

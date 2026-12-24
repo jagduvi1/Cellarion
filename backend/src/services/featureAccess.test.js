@@ -14,7 +14,8 @@ jest.mock('./audit', () => ({ logger: { warn: jest.fn() } }));
 const User = require('../models/User');
 const { logger } = require('./audit');
 const featureFlags = require('../config/featureFlags');
-const { isOpenFor, openFeaturesFor, REMEMBER_MS } = require('./featureAccess');
+const { DEJA_BU } = require('../config/builtInAddOn');
+const { isOpenFor, isAddOnOpenFor, openFeaturesFor, REMEMBER_MS } = require('./featureAccess');
 
 const [HIM, MEMBER, HEIR] = ['a', 'b', 'c'].map((c) => c.repeat(24));
 const ADDRESS = 'root@cellarion.test';
@@ -43,17 +44,26 @@ afterAll(() => {
 
 test('open to the one account and to nobody else, a caller who is not known among them', async () => {
   expect(await isOpenFor('addOns', HIM)).toBe(true);
-  expect(await isOpenFor('addOns', async () => HIM)).toBe(true);
-  for (const whose of [MEMBER, null, undefined, '', () => null, async () => MEMBER]) expect(await isOpenFor('addOns', whose)).toBe(false);
+  for (const other of [MEMBER, null, undefined, '']) expect(await isOpenFor('addOns', other)).toBe(false);
   expect(await isOpenFor('noSuchFeature', HIM)).toBe(false);
+});
+
+test('while add-ons are the super admin\'s alone only our own app is open, and to them alone; in every other state all add-ons are alike', async () => {
+  const whom = [HIM, MEMBER, null];
+  const openTo = async (clientId) => Promise.all(whom.map((id) => isAddOnOpenFor(clientId, id)));
+  expect(await openTo(DEJA_BU.clientId)).toEqual([true, false, false]);
+  for (const other of ['addon_1', undefined]) expect(await openTo(other)).toEqual([false, false, false]);
+  for (const [state, open] of [['off', false], ['beta', true], ['everyone', true]]) {
+    featureFlags.set({ addOns: { state } });
+    for (const clientId of [DEJA_BU.clientId, 'addon_1']) expect([state, clientId, await openTo(clientId)]).toEqual([state, clientId, [open, open, open]]);
+  }
 });
 
 test.each([['off', false], ['beta', true], ['everyone', true]])('in the state %s it is the same for all, and nobody is looked up', async (state, open) => {
   featureFlags.set({ addOns: { state } });
-  const whose = jest.fn();
-  expect([await isOpenFor('addOns', whose), await isOpenFor('addOns', HIM)]).toEqual([open, open]);
-  expect((await openFeaturesFor(whose))('addOns')).toBe(open);
-  expect([whose.mock.calls.length, queries()]).toEqual([0, 0]);
+  expect([await isOpenFor('addOns', MEMBER), await isOpenFor('addOns', HIM)]).toEqual([open, open]);
+  expect((await openFeaturesFor(HIM))('addOns')).toBe(open);
+  expect(queries()).toBe(0);
 });
 
 test('members cost one query a minute, all of them together', async () => {
@@ -92,11 +102,10 @@ test('without an address nobody has it, and nobody is looked up; another address
 test('whatever fails closes it, and is logged', async () => {
   User.exists.mockRejectedValueOnce(new Error('no database'));
   expect(await isOpenFor('addOns', HIM)).toBe(false);
-  expect(await isOpenFor('addOns', async () => { throw new Error('no key'); })).toBe(false);
   later(REMEMBER_MS);
   User.findOne.mockImplementationOnce(() => { throw new Error('no database'); });
   expect((await openFeaturesFor(HIM))('addOns')).toBe(false);
-  expect(logger.warn).toHaveBeenCalledTimes(3);
+  expect(logger.warn).toHaveBeenCalledTimes(2);
   // Nothing of it is remembered.
   expect(await isOpenFor('addOns', HIM)).toBe(true);
 });

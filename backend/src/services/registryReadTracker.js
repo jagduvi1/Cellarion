@@ -28,8 +28,10 @@ const { logAudit } = require('./audit');
  * add-on is its member's, and recordRead counts it for the add-on too
  * (`addOn`): one that copies the registry through many members looks like as
  * many ordinary members, and like one reader only under its own name. Our own
- * app has no builder who could, so it is not counted beside its members: that
- * would be one row with every wine they all looked at, over the line each day.
+ * app is counted as its members alone: as a reader it would be one row with every
+ * wine they all looked at, over the line each day. So a program that asks in its
+ * name (its id is public, and it has no secret) shows only as the members who
+ * allowed it.
  */
 function readerFor(req) {
   const userId = req?.user?.id || req?.user?._id;

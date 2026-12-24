@@ -25,7 +25,7 @@
  *                  and an add-on gets none of them.
  *
  * The cellars behind bottles_add and wine_match are those the member owns or may
- * edit (utils/cellarAccess editableCellars), never one they may only view.
+ * edit (utils/cellarAccess addOnCellars), never one they may only view.
  *
  * Rules for all of them, and for any right added here:
  *  - each reads or adds; none edits or deletes, because an add-on adds to

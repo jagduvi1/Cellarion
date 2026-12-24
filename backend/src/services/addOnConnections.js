@@ -21,6 +21,7 @@ const { builtInAddOn } = require('../config/builtInAddOn');
 const { errorBody } = require('../config/errorCodes');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
+const { isAddOnOpenFor } = require('./featureAccess');
 const { clientTerms, connectionFilter, isAddOnId, redirectUriRegistered } = require('./mcpOAuth');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,7 +66,9 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
     OAuthClient.findOne({ clientId, audience: API_AUDIENCE }).lean(),
     factsOf(clientId),
   ]);
-  if (!client || !addOn) return refusal(404, errorBody('addon_not_found'));
+  // The router lets the super admin in while add-ons are theirs alone: any other
+  // add-on than our own is closed to them as well.
+  if (!client || !addOn || !(await isAddOnOpenFor(clientId, userId))) return refusal(404, errorBody('addon_not_found'));
   if (!redirectUriRegistered(client, redirectUri)) return refusal(400, errorBody('addon_link_invalid'));
 
   const keys = await ApiToken.find(keysOf(userId, clientId)).select('scopes').lean();

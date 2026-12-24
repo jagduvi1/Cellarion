@@ -201,6 +201,8 @@ describe('what the member reads', () => {
     const said = screen.getByText(words.builtIn);
     expect(said).toHaveClass('alert-info');
     expect(said).toHaveTextContent('cellarion.app');
+    // Its id is public, so any program can send a member here in its name.
+    expect(said).toHaveTextContent(/Allow it only if you just pressed Connect in the app\.$/);
     for (const text of [words.notChecked, words.payment]) expect(screen.queryByText(text)).toBeNull();
     expect(screen.getByText(words.responsible)).toBeInTheDocument();
     expect(screen.getByText('Déjà Bu')).toBeInTheDocument();

@@ -96,11 +96,17 @@ export default function TabFeatures() {
       <div className="sa-panel-body">
         <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
           A flagged feature is <strong>off</strong> (nobody sees it — unfinished work can ship dark),
-          on for <strong>only you</strong> (this account on any device, to try it on the live site; for everybody else it is off, and nobody is told),
+          on for <strong>only you</strong> (this account, to try it on the live site; for members it is off, and nobody is told),
           in <strong>beta</strong> (members who turned on “Try new features early” in Settings) or
           out for <strong>everyone</strong>. Changes apply without a deploy; an open app re-reads them within five minutes or when it comes back into view, a fresh load within a minute.
           Moving a feature into beta notifies the early-access members, and releasing it to everyone thanks
           whoever sent beta feedback on it — each only once. Remove a released flag from the code in a later cleanup.
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
+          <strong>Only me:</strong> another device where the app is open shows the feature after it is loaded again there.
+          Other admins can read in the audit log that you switched it on and what you do with it, and the MCP usage page lists its tools.
+          Of the add-ons only Déjà Bu works, with the cellars you own; Déjà Bu for your own server checks the server first and needs Beta or Everyone.
+          To a tasting you can invite nobody, and its links for guests stay closed.
         </div>
         {(data.features || []).map(f => (
           <div key={f.key} className="sa-kv" style={{ marginBottom: 14 }}>

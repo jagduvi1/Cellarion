@@ -38,6 +38,7 @@ jest.mock('../models/OAuthClient', () => ({
 jest.mock('../models/OAuthAuthCode', () => {
   const M = {
     create: jest.fn(),
+    findOne: jest.fn(),
     findOneAndUpdate: jest.fn(),
     exists: jest.fn(),
     generateCode: () => require('crypto').randomBytes(32).toString('hex'),
@@ -1461,11 +1462,13 @@ describe('add-ons switched off', () => {
     expect(unknown.status).toBe(status);
 
     OAuthClient.findOne.mockResolvedValue(client);
+    // Whose the code or the key is, is looked up all the same (services/mcpOAuth isAddOnClosedTo).
+    for (const Model of [OAuthAuthCode, ApiToken]) Model.findOne.mockReturnValue({ select: () => ({ lean: async () => ({ user: USER }) }) });
     expect(await answerOf(await send())).toEqual(unknown);
-    // Nothing is spent either: the code and the key still work once it is on again.
+    // Nothing is spent: the code and the key still work once it is on again.
     expect(OAuthAuthCode.create).not.toHaveBeenCalled();
     expect(OAuthAuthCode.findOneAndUpdate).not.toHaveBeenCalled();
-    expect(ApiToken.findOne).not.toHaveBeenCalled();
+    expect(ApiToken.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   test('/revoke still ends an add-on\'s key', async () => {
