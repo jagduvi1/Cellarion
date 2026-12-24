@@ -52,11 +52,12 @@ async function afterLostRace(id, error, ctx) {
   return failed(id, 'conflict', error.message);
 }
 
-// What a failure is called in the summary. A conflict can only be "not on
-// order" (arriveErrorCode); anything else says what markArrived said.
+// What a failure is called in the summary. A conflict is either "not on
+// order" (arriveErrorCode) or a bottle another request changed first
+// (afterLostRace); anything else says what markArrived said.
 function reasonLabel(error) {
   if (error.code === 'not_found') return 'not found';
-  if (error.code === 'conflict') return 'not on order';
+  if (error.code === 'conflict') return /not on order/i.test(error.message) ? 'not on order' : 'changed by another request';
   return `failed (${error.message})`;
 }
 

@@ -205,6 +205,17 @@ describe('mark_arrived — sending the same delivery again', () => {
       expect(res.data).toMatchObject({ arrived: 0, already_arrived: 0, failed: 2 });
     });
 
+    test('the summary says "changed by another request" for it, and keeps "not on order" for a bottle that is not on order', async () => {
+      lose(() => ({}));
+      const lost = parse(await tool('mark_arrived').handler({ bottle_ids: ids(2) }, CTX));
+      expect(lost.summary).toBe(`Arrived 0 of 2. 2 changed by another request: ${idOf(1)}, ${idOf(2)}.`);
+
+      world();
+      markArrived.mockImplementation(async (bottle) => (bottle._id === idOf(1) ? NOT_ON_ORDER : LOST_RACE));
+      const mixed = parse(await tool('mark_arrived').handler({ bottle_ids: ids(2) }, CTX));
+      expect(mixed.summary).toBe(`Arrived 0 of 2. 1 not on order: ${idOf(1)}. 1 changed by another request: ${idOf(2)}.`);
+    });
+
     test('a bottle deleted in the meantime is "not_found"', async () => {
       lose(() => ({}));
       const reread = resolveBottleAccess.getMockImplementation();
