@@ -121,3 +121,12 @@ describe('references to the owner\'s own fields', () => {
     expect(doc.toObject()).toMatchObject({ autoGrouping: { headingOrder: [] }, layout: { wineFields: [] } });
   });
 });
+
+test('a list shows its owner\'s bottle notes only when it was told to: off by default, and in a list saved without the choice', () => {
+  const list = (over = {}) => new WineList({ cellar: '5a'.repeat(12), user: '5b'.repeat(12), name: 'Menu', ...over });
+  expect(list().layout.showNotes).toBe(false);
+  expect(list({ layout: { showStock: true } }).layout.showNotes).toBe(false);
+  expect(WineList.hydrate({ _id: '5c'.repeat(12), name: 'Menu', layout: { showStock: true } }).layout.showNotes).toBe(false);
+  expect(list({ layout: { showNotes: true } }).toObject().layout.showNotes).toBe(true);
+  expect(Object.keys(list({ layout: { showNotes: 'all of them' } }).validateSync().errors)).toEqual(['layout.showNotes']);
+});

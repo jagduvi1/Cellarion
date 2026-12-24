@@ -57,6 +57,12 @@ const dateFormatFor = perLocale((locale) => new Intl.DateTimeFormat(locale, { da
 const NO_OWN_FIELDS = Object.freeze({ keys: new Map(), values: new Map() });
 
 const oneLine = (text) => String(text).replace(/\s+/g, ' ').trim();
+/**
+ * A text its owner wrote, as a list compares it: two that print the same are
+ * equal. White space between words is one space, and an accent typed on its
+ * own is part of its letter.
+ */
+const listText = (text) => oneLine(String(text).normalize('NFC'));
 
 const compareText = (a, b, lang) => collatorFor(lang).compare(a, b) || (a < b ? -1 : Number(a > b));
 
@@ -116,12 +122,14 @@ function valuesText(key, values, lang) {
 }
 
 /**
- * The fields a list shows on one wine (layout.wineFields), as printed:
+ * The owner's own texts on one wine, as printed: the fields the list shows
+ * (layout.wineFields) and, last under the wine and without a label, `note`:
+ * the note on its bottles, given only when the list shows notes.
  * `{ fieldsBefore: [String], fieldsBelow: [String] }`, each present only when
  * it has something. A yes/no says nothing without its field's name; under the
  * wine a number or a date does not either.
  */
-function shownFields(wineFields, keys, values, lang) {
+function shownFields(wineFields, keys, values, lang, note) {
   const before = [];
   const below = [];
   for (const { field, place } of wineFields || []) {
@@ -131,6 +139,7 @@ function shownFields(wineFields, keys, values, lang) {
     const named = place === 'before' ? key.type === 'boolean' : !['text', 'enum'].includes(key.type);
     (place === 'before' ? before : below).push(named ? withName(key, text) : text);
   }
+  if (note) below.push(note);
   return {
     ...(before.length ? { fieldsBefore: before } : {}),
     ...(below.length ? { fieldsBelow: below } : {}),
@@ -201,6 +210,6 @@ function compareByField(ref, key, lang, fallback) {
 }
 
 module.exports = {
-  NO_OWN_FIELDS, isFieldRef, fieldRef, keyIdOf, isHeadingKey,
+  NO_OWN_FIELDS, isFieldRef, fieldRef, keyIdOf, isHeadingKey, listText,
   valuesText, shownFields, fieldGroups, compareByField,
 };

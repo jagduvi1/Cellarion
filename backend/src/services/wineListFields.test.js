@@ -1,7 +1,8 @@
 /**
- * The list owner's own data fields on a rendered wine list: the headings, the
- * sort and the texts on each wine (utils/wineListFields through
+ * The list owner's own data fields and notes on a rendered wine list: the
+ * headings, the sort and the texts on each wine (utils/wineListFields through
  * services/wineListPdf.buildSections), and how the PDF lays those texts out.
+ * Which note a wine has is utils/wineListNote.test.js.
  *
  * The sections come from wineListSections.fixture.json, which the frontend
  * asserts against its own copy of these rules (utils/wineListFields.test.js
@@ -16,7 +17,7 @@ const { entryKey } = require('./wineListData');
 const { fieldRef, valuesText } = require('../utils/wineListFields');
 
 const lineKey = (line) => entryKey({ wine: line.wine._id, vintage: line.vintage, bottleSize: line.bottleSize });
-const mapOf = (lines) => new Map(lines.map((l) => [lineKey(l), { wine: l.wine, stock: l.stock, avgPrice: l.avgPrice }]));
+const mapOf = (lines) => new Map(lines.map((l) => [lineKey(l), { wine: l.wine, stock: l.stock, avgPrice: l.avgPrice, note: l.note }]));
 const fieldsOf = (lines) => ({
   keys: new Map(fixture.keys.map((k) => [fieldRef(k._id), k])),
   values: new Map(lines.filter((l) => l.fieldValues).map((l) => [lineKey(l), l.fieldValues])),
@@ -371,6 +372,127 @@ describe('the PDF', () => {
     expect(names).toHaveLength(12);
     expect(new Set(names.map((l) => l.page)).size).toBe(pages);
     expect(Math.max(...lines.map((l) => l.bottom))).toBeLessThanOrEqual(BOTTOM);
+  });
+
+  describe('with notes', () => {
+    /** The made-up reds with a note each and no own field; '' is a wine without one. */
+    const notesList = (count, noteOf, over = {}) => {
+      const [list, map] = redList(count, () => 'x', []);
+      [...map.values()].forEach((info, i) => { if (noteOf(i)) info.note = noteOf(i); });
+      return [{ ...list, layout: { showNotes: true }, ...over }, map];
+    };
+    const LONGEST = `${SENTENCE.repeat(5).slice(0, 498).trimEnd()}…`;
+
+    test('long notes print whole under the producer line; no entry is split, nothing overlaps, no page is empty', async () => {
+      const note = (i) => ['', SENTENCE.trim(), LONGEST][i % 3];
+      const { lines, pages } = await render(...notesList(45, note));
+      const entries = entriesOf(lines);
+      expect(entries).toHaveLength(45);
+      expect(pages).toBeGreaterThan(2);
+      for (const entry of entries) {
+        const i = Number(entry[0].text.slice(5, 8));
+        expect(new Set(entry.map((l) => l.page)).size).toBe(1);
+        const below = entry.filter((l) => !/^(Wine|\$)/.test(l.text));
+        expect(below[0].text).toMatch(/^Producer \d+ — /);
+        expect(below.slice(1).map((l) => l.text).join(' ')).toBe(note(i));
+        const column = [entry[0], ...below];
+        column.slice(1).forEach((l, n) => expect(l.top).toBeGreaterThanOrEqual(column[n].bottom - 0.01));
+      }
+      for (let n = 1; n < entries.length; n++) {
+        if (entries[n][0].page === entries[n - 1][0].page) {
+          expect(entries[n][0].top).toBeGreaterThan(Math.max(...entries[n - 1].map((l) => l.bottom)) - 0.01);
+        }
+      }
+      expect(Math.max(...lines.map((l) => l.bottom))).toBeLessThanOrEqual(BOTTOM);
+      expect(new Set(entries.map((e) => e[0].page)).size).toBe(pages);
+    });
+
+    test.each(['notes', 'own fields'])('on a list with %s, a wine without one whose name takes two lines: the name is clear of the producer line and never split over two pages', async (shows) => {
+      const longName = 'Cuvée Exemplaire Vieilles Vignes Réserve Particulière du Grand Coteau Méridional Sélection';
+      for (const bare of [false, true]) {
+        for (let noteLines = 0; noteLines < 12; noteLines++) {
+          // The note on the first wine moves the others down a line at a time, so some name lands at the foot of a page.
+          const [list, map] = notesList(70, (i) => (i ? '' : 'Lamb '.repeat(1 + noteLines * 25).trim()), { autoGrouping: { levels: ['type'], withinGroup: 'name' } });
+          [...map.values()].forEach(({ wine }, i) => {
+            if (i % 2) wine.name += ` ${longName}`;
+            if (bare) Object.assign(wine, { producer: '', region: null, country: null });
+          });
+          // The same texts as a field of the owner's.
+          const own = {
+            keys: new Map([[fieldRef(NOTE), noteKey]]),
+            values: new Map([...map].filter(([, { note }]) => note).map(([key, { note }]) => [key, { [NOTE]: [{ value: note, count: 1 }] }])),
+          };
+          const { lines, pages } = shows === 'notes'
+            ? await render(list, map)
+            : await render({ ...list, layout: { wineFields: [{ field: fieldRef(NOTE), place: 'below' }] } }, map, own);
+          const entries = [];
+          for (const line of lines.filter((l) => !/^(\$|RED WINES)/.test(l.text))) {
+            if (/^Wine \d{3}/.test(line.text)) entries.push([line]); else entries.at(-1).push(line);
+          }
+          expect(entries).toHaveLength(70);
+          for (const [i, entry] of entries.entries()) {
+            expect(new Set(entry.map((l) => l.page)).size).toBe(1);
+            entry.slice(1).forEach((l, n) => expect(l.top).toBeGreaterThanOrEqual(entry[n].bottom - 0.01));
+            if (i % 2) expect(entry.slice(0, 2).map((l) => l.text).join(' ')).toBe(`Wine ${String(i).padStart(3, '0')} ${longName}, NV`);
+          }
+          expect(Math.max(...lines.map((l) => l.bottom))).toBeLessThanOrEqual(BOTTOM);
+          expect(new Set(entries.map((e) => e[0].page)).size).toBe(pages);
+        }
+      }
+    });
+
+    test('a list that does not show them prints as if there were none: the same strings in the same places on the same pages', async () => {
+      const typeOnly = { autoGrouping: { levels: ['type'], withinGroup: 'country-region-name' } };
+      const byHand = (list) => ({ structureMode: 'custom', sections: [{ title: 'Šárka ★', sortOrder: 0, entries: list.autoGroupEntries }] });
+      const [base] = notesList(30, () => '');
+      for (const [layout, over] of [[{}, {}], [{ showNotes: false }, typeOnly], [{ showNotes: false }, byHand(base)]]) {
+        const [list, noted] = notesList(30, () => LONGEST, over);
+        const [, without] = notesList(30, () => '', over);
+        const plain = await render({ ...list, layout: {} }, without);
+        expect(plain.pages).toBeGreaterThan(1);
+        expect(await render({ ...list, layout }, noted)).toEqual(plain);
+      }
+    });
+
+    test('a sign the fonts do not have prints as "?", in a note and in a heading above it', async () => {
+      const [list, map] = notesList(2, (i) => ['★★ with game', 'Őszi lamb'][i]);
+      const entries = list.autoGroupEntries;
+      const { lines } = await render({ ...list, structureMode: 'custom', sections: [{ title: '★ Tonight', sortOrder: 0, entries }] }, map);
+      const texts = lines.map((l) => l.text);
+      expect(texts).toEqual(expect.arrayContaining(['? TONIGHT', '?? with game', 'Oszi lamb']));
+      expect(texts.join('')).not.toMatch(/[★Ő]/);
+    });
+
+    test('no type heading stands alone at the foot of a page above the run-in country line of its first wine', async () => {
+      const alone = [];
+      for (let whites = 8; whites <= 18; whites++) {
+        const [list, map] = notesList(whites + 2, (i) => (i < whites ? SENTENCE.repeat(1 + (i % 3)).trim() : 'Slow roast lamb'),
+          { autoGrouping: { levels: ['type'], withinGroup: 'country-region-name' } });
+        [...map.values()].forEach(({ wine }, i) => { if (i < whites) wine.type = 'white'; });
+        const { lines } = await render(list, map);
+        const reds = [whites, whites + 1].map((i) => `Wine ${String(i).padStart(3, '0')}, NV`);
+        if (lines.find((l) => l.text === 'RED WINES').page !== lines.find((l) => reds.includes(l.text)).page) alone.push(whites);
+      }
+      expect(alone).toEqual([]);
+    });
+
+    test('a note shares the lines under a wine with its fields: fifteen in all, and the note gets at least one', async () => {
+      const long = (n) => `${n} ${SENTENCE.repeat(5)}`.slice(0, 498).trimEnd();
+      const [list, map, own] = threeNotes((n) => [long(n)]);
+      for (const info of map.values()) info.note = `last ${LONGEST.slice(5)}`;
+      const { lines, pages } = await render({ ...list, layout: { ...list.layout, showNotes: true } }, map, own);
+      const entries = entriesOf(lines);
+      expect(entries).toHaveLength(6);
+      for (const entry of entries) {
+        const below = belowOf(entry);
+        expect(below).toHaveLength(15);
+        const starts = ['0 ', '1 ', '2 ', 'last '].map((start) => below.findIndex((line) => line.startsWith(start)));
+        expect(starts).not.toContain(-1);
+        expect([...starts].sort((a, b) => a - b)).toEqual(starts);
+        expect(below.at(-1)).toMatch(/…$/);
+      }
+      expect(new Set(entries.map((e) => e[0].page)).size).toBe(pages);
+    });
   });
 
   test('a sort by a field that is gone keeps the run-in country and region lines of the default sort', async () => {

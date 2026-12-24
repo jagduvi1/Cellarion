@@ -123,7 +123,7 @@ function WineListEditor() {
       const pickerKeys = new Set(winesData.map(keyOf));
       const extras = (resolvedWines || [])
         .filter(rw => !pickerKeys.has(rw.key))
-        .map(rw => ({ wine: rw.wine, vintage: rw.vintage, bottleSize: rw.bottleSize, stock: rw.stock, avgPrice: rw.avgPrice, fieldValues: rw.fieldValues }));
+        .map(rw => ({ wine: rw.wine, vintage: rw.vintage, bottleSize: rw.bottleSize, stock: rw.stock, avgPrice: rw.avgPrice, fieldValues: rw.fieldValues, note: rw.note }));
 
       setWineList(list);
       setWines([...winesData, ...extras]);
@@ -1077,6 +1077,19 @@ function WineListEditor() {
             />
             {t('wineLists.showStock', 'Show how many bottles there are of each wine')}
           </label>
+          <label className="wle-checkbox">
+            <input
+              type="checkbox"
+              checked={layout.showNotes || false}
+              aria-describedby={`${fieldId}-show-notes-hint`}
+              onChange={e => setWineList({
+                ...wineList,
+                layout: { ...layout, showNotes: e.target.checked }
+              })}
+            />
+            {t('wineLists.showNotes')}
+          </label>
+          <p id={`${fieldId}-show-notes-hint`} className="text-muted-sm wle-checkbox-hint">{t('wineLists.showNotesHint')}</p>
           <label className="wle-checkbox">
             <input
               type="checkbox"

@@ -135,7 +135,8 @@ registerTool({
     'and last_bottle) grouped exactly as the menu renders them — custom-mode sections by title, auto-mode ' +
     'headings by their path (e.g. "Red Wines › Italy › Piedmont", from the list\'s grouping levels) — plus the ' +
     'grouping, the glass-pricing rule, currency and whether prices are hidden on the shared menu. A list that uses ' +
-    'the user\'s own data fields has their values per entry in own_fields. Publishing, ' +
+    'the user\'s own data fields has their values per entry in own_fields, one that shows the user\'s bottle notes ' +
+    '(show_notes) the note under each wine in note. Publishing, ' +
     'share links, branding, grouping and PDF layout are managed in the app, not over MCP.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -163,6 +164,7 @@ registerTool({
         out.stock = info.stock;
         out.last_bottle = info.stock === 1;
         Object.assign(out, ownFieldsOf(entryKey(e)));
+        if (list.layout?.showNotes && info.note) out.note = info.note;
       }
       return out;
     };
@@ -217,6 +219,7 @@ registerTool({
       hide_prices: !!list.layout?.hidePrices,
       mark_last_bottle: !!list.layout?.markLastBottle,
       show_stock: !!list.layout?.showStock,
+      show_notes: !!list.layout?.showNotes,
       glass_pricing_rule: {
         glasses_per_bottle: list.layout?.glassesPerBottle ?? 6,
         markup_percent: list.layout?.glassMarkup ?? 0,

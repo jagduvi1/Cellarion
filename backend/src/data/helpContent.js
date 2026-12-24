@@ -73,7 +73,7 @@ const sections = [
     tourId: null,
     summary: 'Four places to write about a wine, and who sees each.',
     details: [
-      'Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too.',
+      'Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too. If a wine list that shows the notes is published, everyone who opens it can read them as well.',
       'When you drink a bottle, the rating and note you give it then go with it to the cellar\'s History, so you can look back on how it was.',
       'A journal entry is the moment: the occasion, the food, the people, and how the wine showed. Only you can see your journal entries; marking one public only tells the members you tagged in it that they were mentioned.',
       'A review is about the wine, for other members: it shows on the wine\'s page for everyone, unless you mark it private. After drinking a bottle, "Share as review" starts one from the rating and note you already wrote.',
@@ -255,7 +255,7 @@ const sections = [
       '"Preview PDF" shows the printable menu. Changes are saved as you go.',
       'Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. "Unpublish" takes it down again.',
       'From the bottle list, Select → List adds the ticked bottles to a wine list.',
-      'What you noted under "Your wine data" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose.',
+      'What you noted under "Your wine data" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose. "Show my notes under each wine" (Layout tab) puts the notes on your bottles there too.',
     ],
     tourId: null,
   },
