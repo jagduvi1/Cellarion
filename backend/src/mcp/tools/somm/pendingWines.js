@@ -67,8 +67,8 @@ registerTool({
     'drunk. For each: verify the wine exists as written, correct what is wrong, and publish it ' +
     'with fix_pending_wine identity_checked: true; when it is a wine the registry already holds, merge_pending_wine; ' +
     'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred. ' +
-    'A wine whose only bottles sit in a deleted cellar or in Recently deleted is not listed and needs no action: it ' +
-    'comes back by itself if they are restored.',
+    'A wine whose only bottles sit in a deleted cellar or in Recently deleted is not listed and needs no action ' +
+    '(not_held_total counts them): it comes back by itself if they are restored.',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },

@@ -215,8 +215,9 @@ describe('list_pending_wines', () => {
     expect(none.summary).not.toMatch(/left out/);
   });
 
-  test('the description says such wines are not listed and need no action', () => {
-    expect(tool('list_pending_wines').description).toMatch(/deleted cellar or in Recently deleted is not listed and needs no action/);
+  test('the description says such wines are not listed and need no action, and names the figure that counts them', () => {
+    expect(tool('list_pending_wines').description)
+      .toMatch(/deleted cellar or in Recently deleted is not listed and needs no action \(not_held_total counts them\)/);
   });
 });
 

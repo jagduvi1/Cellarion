@@ -95,6 +95,8 @@ beforeAll((done) => {
   const app = express();
   app.use(express.json());
   app.use('/api/somm/pending-wines', router);
+  // Stands in for the app's central error handler.
+  app.use((err, _req, res, _next) => res.status(500).json({ error: 'central handler' }));
   server = http.createServer(app);
   server.listen(0, () => { baseUrl = `http://127.0.0.1:${server.address().port}`; done(); });
 });
@@ -265,6 +267,13 @@ describe('GET — wines nobody holds while their bottles can be restored', () =>
 
   test('with nothing left out the figure is 0', async () => {
     expect((await (await get(tokenFor(['somm']))).json()).notHeldTotal).toBe(0);
+  });
+
+  test('a failed read goes to the central error handler', async () => {
+    Cellar.distinct.mockRejectedValue(new Error('database gone'));
+    const res = await get(tokenFor(['somm']));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'central handler' });
   });
 });
 

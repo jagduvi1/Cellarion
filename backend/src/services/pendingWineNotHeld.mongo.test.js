@@ -152,6 +152,11 @@ describeWithMongo('waiting wines whose only bottles can still be restored (real 
     });
   });
 
+  test('the figure shown above the list counts the waiting wines the list shows, not the ones it leaves out', async () => {
+    expect(await ops.countWaitingForCheck()).toBe(LISTED_CHECK.length);
+    expect(await ops.countWaitingForCheck()).toBe((await list({ kind: 'needs_check' })).total);
+  });
+
   test('both halves of the queue and the deferred list leave them out, with the same count of them', async () => {
     const check = await list({ kind: 'needs_check' });
     expect(check).toMatchObject({ names: LISTED_CHECK, total: 5, notHeldTotal: LEFT_OUT.length });

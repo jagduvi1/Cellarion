@@ -1,7 +1,7 @@
 /**
  * pendingWineOps — the pending-identity curation queue, ONE implementation for
  * the REST somm routes (routes/somm/pendingWines.js) and the MCP somm tools
- * (mcp/tools/somm.js), so the two surfaces cannot drift on projection,
+ * (mcp/tools/somm/pendingWines.js), so the two surfaces cannot drift on projection,
  * anonymisation, taxonomy resolution or conflict semantics. Same shape as
  * services/ownerInquiryOps and services/wineProfileOps.
  *
@@ -12,8 +12,9 @@
  * Also in it: wines taken from a member's own data that no curator has
  * checked yet (models/WineDefinition.uncheckedIdentity). Those usually have a
  * complete identity and leave the queue on a fix that sends identityChecked.
- * Left out of the list while nobody holds a bottle of it but one can still be
- * restored: findNotHeldPendingIds. Every by-id operation here still takes it.
+ * A wine of either kind is left out of the list while nobody holds a bottle of
+ * it and one can still be restored (findNotHeldPendingIds); every by-id
+ * operation here still takes it.
  *
  * ANONYMISED, deliberately: the row carries the wine, its bottle count and its
  * IMAGES — never the creator's id, username or email. A curator fixes a
@@ -132,11 +133,11 @@ function waitingOrderPipeline(filter, offset, limit) {
 }
 
 /**
- * The pending wines nobody holds right now but whose bottles can still come
- * back: no bottle (any status) outside a soft-deleted cellar, and at least one
- * in such a cellar or in a "Recently deleted". Called by queryPendingWines,
- * which leaves them out; computed on every read, so a restore lists the wine
- * again by itself. Returns their ids (drafts and non-wines are never among them).
+ * Ids of the pending wines (no draft, no non-wine) nobody holds but whose
+ * bottles can still come back: no bottle of any status outside a soft-deleted
+ * cellar, and one in such a cellar or in "Recently deleted". Called by
+ * queryPendingWines and countWaitingForCheck, which leave them out; computed
+ * on every read, so a restore lists the wine again by itself.
  */
 async function findNotHeldPendingIds() {
   const deletedCellars = await Cellar.distinct('_id', { deletedAt: { $type: 'date' } });
@@ -157,6 +158,28 @@ async function findNotHeldPendingIds() {
   const held = await Bottle.distinct('wineDefinition', { wineDefinition: { $in: pending }, cellar: { $nin: deletedCellars } });
   const heldIds = new Set(held.map(String));
   return pending.filter((id) => !heldIds.has(String(id)));
+}
+
+/** Every wine the queue may list, given the ids findNotHeldPendingIds returned. */
+function listableFilter(notHeld) {
+  // A private draft is pending too (model invariant) but is NOT curation
+  // work — it is hidden from curators until its creator publishes it.
+  return {
+    pendingIdentity: true, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED,
+    ...(notHeld.length ? { _id: { $nin: notHeld } } : {}),
+  };
+}
+
+/** Of those, the ones that wait for a curator's check. */
+const waitingFilter = (listable) => ({ ...listable, uncheckedIdentity: true, identityUnavailable: { $ne: true } });
+
+/**
+ * How many wines wait for a curator's check: the same figure as
+ * queryPendingWines' uncheckedTotal, without a page. Called by
+ * GET /api/admin/settings/import-policy, whose figure is shown above the list.
+ */
+async function countWaitingForCheck() {
+  return WineDefinition.countDocuments(waitingFilter(listableFilter(await findNotHeldPendingIds())));
 }
 
 /**
@@ -194,12 +217,7 @@ async function findNotHeldPendingIds() {
  */
 async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, includeUnavailable = false, kind = null, deferred = null } = {}) {
   const notHeld = await findNotHeldPendingIds();
-  // A private draft is pending too (model invariant) but is NOT curation
-  // work — it is hidden from curators until its creator publishes it.
-  const LISTABLE = {
-    pendingIdentity: true, ...DRAFT_EXCLUDED, ...NOT_WINE_EXCLUDED,
-    ...(notHeld.length ? { _id: { $nin: notHeld } } : {}),
-  };
+  const LISTABLE = listableFilter(notHeld);
   const filter = { ...LISTABLE };
   if (!includeUnavailable) filter.identityUnavailable = { $ne: true };
   const needsCheck = kind === 'needs_check';
@@ -211,7 +229,7 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
   const viaIdx = CREATED_VIA_FILTERS.indexOf(String(createdVia || ''));
   if (viaIdx !== -1) filter.createdVia = CREATED_VIA_FILTERS[viaIdx];
 
-  const WAITING = { ...LISTABLE, uncheckedIdentity: true, identityUnavailable: { $ne: true } };
+  const WAITING = waitingFilter(LISTABLE);
   const POPULATE = [
     { path: 'country', select: 'name' },
     { path: 'region', select: 'name' },
@@ -965,6 +983,7 @@ async function deferPendingCheck(wine, reason, { req = null, via = null } = {}) 
 module.exports = {
   queryPendingWines,
   findNotHeldPendingIds,
+  countWaitingForCheck,
   deferPendingCheck,
   DEFER_REASON_MAX,
   mergePendingInto,
