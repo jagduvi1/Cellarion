@@ -1198,11 +1198,11 @@ describe('GET /authorize for an add-on', () => {
   });
 
   // All headers of an answer have to fit in the 4 KB nginx gives them.
-  test('a page address of 3000 characters is the longest; one more ends on our own error page', async () => {
+  test('a page address of 2500 characters is the longest; one more ends on our own error page', async () => {
     const [, short] = await authorize({ state: 's' });
-    const longest = 's'.repeat(3000 - short.length + 1);
+    const longest = 's'.repeat(2500 - short.length + 1);
     const [status, page] = await authorize({ state: longest });
-    expect([status, page.length, new URL(page).searchParams.get('state')]).toEqual([302, 3000, longest]);
+    expect([status, page.length, new URL(page).searchParams.get('state')]).toEqual([302, 2500, longest]);
     expect(await authorize({ state: `${longest}s` })).toEqual([302, 'https://cellarion.app/add-ons/connect?error=request_too_long']);
   });
 

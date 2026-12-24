@@ -115,10 +115,11 @@ const MAX_REDIRECT_URIS_TOTAL_LEN = 5 * MAX_REDIRECT_URI_LEN;
 // neither kind can lock the other out.
 const MAX_OAUTH_CONNECTIONS_PER_USER = 20;
 // The longest address of the add-on page. It is answered in a header, and nginx
-// gives all headers of an answer 4 KB together: a longer one is a 502. The login
+// gives all headers of an answer 4 KB together, of which the others take more
+// than 1 KB: a longer one is a 502. The login
 // brings a signed-out member back to any address of this length (MAX_LENGTH in
 // frontend/src/utils/postLoginRedirect.js).
-const MAX_ADDON_PAGE_ADDRESS = 3000;
+const MAX_ADDON_PAGE_ADDRESS = 2500;
 // A refresh token that was just rotated away is honoured once more for this
 // long after the rotation (OAUTH_REFRESH_GRACE_S seconds; 0 = never). A
 // client whose rotation response was lost in transit, or a second process of

@@ -29,7 +29,7 @@ const STORAGE_KEY = 'cellarion.postLoginRedirect';
 
 // The longest address a sign-in returns to is an add-on's approve screen, whose
 // query holds a return address and a `state` of the add-on's own. The server
-// sends nobody to one of more than 3000 characters (backend routes/mcpOAuth.js,
+// sends nobody to one of more than 2500 characters (backend routes/mcpOAuth.js,
 // MAX_ADDON_PAGE_ADDRESS), so a request that gets here always fits.
 // The checks below keep a path inside the app; the length only keeps the key
 // from being general-purpose storage.

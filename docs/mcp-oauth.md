@@ -90,7 +90,7 @@ address are still there: without them there is no place to send the member.
 does not know it, or its return address is not one of the registered ones, the
 browser goes to `/add-ons/connect?error=invalid_client` or `?error=redirect_uri`:
 Cellarion's own page, never the address in the request. So does a request that
-would make the address of the page longer than 3000 characters
+would make the address of the page longer than 2500 characters
 (`?error=request_too_long`): keep `state` short. Every other mistake goes back to
 the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 
