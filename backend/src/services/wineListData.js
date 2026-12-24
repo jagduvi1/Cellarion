@@ -185,7 +185,8 @@ async function loadNotes(cellarId, wineIds) {
  */
 async function wineFilterFor(people, cellars, wineIds) {
   const ids = [...new Set(wineIds.map(String))];
-  // Nearly always none of them is hidden, and then no cellar and no bottle is asked.
+  // The hidden ones, private drafts among them: what may be had of them is decided
+  // below. Nearly always there is none, and then no cellar and no bottle is asked.
   const hidden = ids.length ? await WineDefinition.find({ _id: { $in: ids }, pendingIdentity: true }).distinct('_id') : [];
   if (!hidden.length) return { _id: { $in: ids }, pendingIdentity: { $ne: true } };
 
