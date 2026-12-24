@@ -470,21 +470,27 @@ router.post('/:id/publish', requireAuth, requireNonDemo, asyncHandler(async (req
 
 // POST /api/wine-lists/:id/unpublish — disable public URL. The list's writer
 // may always; so may the owner of its cellar, whose wines it shows, when the
-// cellar came to them with somebody else's list on it.
+// cellar came to them with somebody else's list on it. For that owner a list
+// that was never online does not exist: a draft is the writer's own.
 router.post('/:id/unpublish', requireAuth, asyncHandler(async (req, res) => {
   if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-  const wineList = await WineList.findById(req.params.id);
+  const wineList = await WineList.findById(req.params.id).select('user cellar shareToken').lean();
   const isWriter = !!wineList && String(wineList.user) === String(req.user.id);
-  if (!wineList || !(isWriter || await requireCellarOwner(req.user.id, wineList.cellar))) {
+  if (!isWriter && !(wineList?.shareToken && await requireCellarOwner(req.user.id, wineList.cellar))) {
     return res.status(404).json({ error: 'Wine list not found' });
   }
 
-  wineList.isPublished = false;
-  await wineList.save();
-
-  logAudit(req, 'winelist.unpublish',
-    { type: 'winelist', id: wineList._id, cellarId: wineList.cellar },
-    isWriter ? {} : { by: 'cellar_owner' });
+  // Not a save(): that validates the whole stored list and its version, and a
+  // list with a value over a later limit, or one being edited right now, must
+  // still come offline.
+  const { modifiedCount } = await WineList.updateOne(
+    { _id: wineList._id, isPublished: true },
+    { $set: { isPublished: false, updatedAt: new Date() } });
+  if (modifiedCount) {
+    logAudit(req, 'winelist.unpublish',
+      { type: 'winelist', id: wineList._id, cellarId: wineList.cellar },
+      isWriter ? {} : { by: 'cellar_owner' });
+  }
 
   res.json({ isPublished: false });
 }));

@@ -156,6 +156,16 @@ describeWithMongo('a wine list on a cellar that was handed over (real MongoDB)',
       ]]);
     });
 
+    test('at most a hundred, the newest', async () => {
+      const day = (i) => new Date(Date.UTC(2020, 0, 1 + i));
+      await Models.WineList.collection.deleteMany({});
+      await Models.WineList.collection.insertMany(Array.from({ length: 101 }, (_, i) => (
+        { cellar: CELLAR, user: WRITER, name: `Menu ${i}`, isPublished: true, shareToken: `many-${i}`, updatedAt: day(i) })));
+      await handOver();
+      const [, lists] = await formerOwnerLists(BUYER);
+      expect([lists.length, lists[0].name, lists[99].name]).toEqual([100, 'Menu 100', 'Menu 1']);
+    });
+
     test('nobody but the cellar\'s owner may ask', async () => {
       await handOver();
       for (const as of [WRITER, EDITOR, VIEWER, STRANGER]) {
@@ -230,6 +240,47 @@ describeWithMongo('a wine list on a cellar that was handed over (real MongoDB)',
       expect((await call('POST', `/wine-lists/${live._id}/unpublish`, { as: BUYER }))[0]).toBe(404);
     });
 
+    test('a list that was never online does not exist for the new owner, and is not touched', async () => {
+      const { shareToken: _none, ...neverOnline } = await newList({ name: 'Never shown', isPublished: false });
+      await Models.WineList.collection.updateOne({ _id: neverOnline._id }, { $unset: { shareToken: '' } });
+      await handOver();
+      const before = await stored(neverOnline);
+      expect(await call('POST', `/wine-lists/${neverOnline._id}/unpublish`, { as: BUYER })).toEqual([404, { error: 'Wine list not found' }]);
+      expect(await stored(neverOnline)).toEqual(before);
+      expect((await call('POST', `/wine-lists/${neverOnline._id}/unpublish`, { as: WRITER }))[0]).toBe(200);
+    });
+
+    test('one that is offline already answers the same, and nothing is written about it', async () => {
+      await handOver();
+      const before = await stored(draft);
+      for (const as of [BUYER, WRITER]) expect(await call('POST', `/wine-lists/${draft._id}/unpublish`, { as })).toEqual([200, { isPublished: false }]);
+      expect(await stored(draft)).toEqual(before);
+      // The next row written about a list is there; one about the draft would have been first.
+      await call('POST', `/wine-lists/${live._id}/unpublish`, { as: BUYER });
+      expect(await auditRows('winelist.unpublish', live)).toHaveLength(1);
+      expect(await Models.AuditLog.countDocuments({ action: 'winelist.unpublish' })).toBe(1);
+    });
+
+    test.each([
+      ['a currency symbol over the limit', () => ({ layout: { currency: 'EUR', currencySymbol: 'too long' } })],
+      ['more wines than a list may have', () => ({ autoGroupEntries: Array.from({ length: 501 }, () => ({ wine: ALDER, vintage: '2019', bottleSize: '750ml', listPrice: 95 })) })],
+    ])('a list that could not be saved as it stands still comes offline: %s', async (_what, over) => {
+      const lists = [await newList(over()), await newList(over())];
+      await handOver();
+      for (const [i, as] of [BUYER, WRITER].entries()) {
+        expect((await publicMenu(lists[i]))[0]).toBe(200);
+        expect(await call('POST', `/wine-lists/${lists[i]._id}/unpublish`, { as })).toEqual([200, { isPublished: false }]);
+        expect((await publicMenu(lists[i]))[0]).toBe(404);
+      }
+    });
+
+    test('several at the same time all succeed, and the activity log has it once', async () => {
+      await handOver();
+      const answers = await Promise.all([BUYER, WRITER, BUYER, WRITER, BUYER, WRITER].map((as) => call('POST', `/wine-lists/${live._id}/unpublish`, { as })));
+      expect(answers).toEqual(Array(6).fill([200, { isPublished: false }]));
+      expect(await auditRows('winelist.unpublish', live)).toHaveLength(1);
+    });
+
     test('taking it offline is all the new owner may do with it', async () => {
       await handOver();
       const asBuyer = [
@@ -302,6 +353,20 @@ describeWithMongo('a wine list on a cellar that was handed over (real MongoDB)',
 
       expect(await publicMenu(live)).toEqual(menu);
       expect(await stored(live)).toEqual(before);
+    });
+
+    test('a cellar in the bin is still its owner\'s: the writer may change a list on their own, not one on somebody else\'s', async () => {
+      const bin = () => Models.Cellar.collection.updateOne({ _id: CELLAR }, { $set: { deletedAt: new Date() } });
+      const change = () => call('PUT', `/wine-lists/${live._id}`, { as: WRITER, body: { name: 'Early summer' } });
+      await bin();
+      expect((await change())[0]).toBe(200);
+      expect(errorOf(await clearPrice())).toBeUndefined();
+
+      await Models.Cellar.collection.updateOne({ _id: CELLAR }, { $set: { deletedAt: null } });
+      await handOver();
+      await bin();
+      expect(await change()).toEqual([403, { error: 'Not authorized' }]);
+      expect(errorOf(await clearPrice())).toBe('conflict');
     });
 
     test('nor bring back a missing price by undoing the change that set one', async () => {
