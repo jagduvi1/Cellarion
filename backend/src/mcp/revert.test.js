@@ -555,3 +555,87 @@ describe('lot_update undo — partial failure and removed bottles (audit 2026-09
     expect(bottleOps.updateBottleFields).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('arrive_bulk undo (mark_arrived with several bottles)', () => {
+  const Bottle = require('../models/Bottle');
+  const Rack = require('../models/Rack');
+  const before = new Date('2026-09-01T10:00:00Z');
+  const notified = new Date('2026-09-02T08:00:00Z');
+  const prev = () => ({
+    b1: { addedToCellarAt: before, arrivalNotifiedAt: null, cellar: 'c1' },
+    b2: { addedToCellarAt: before, arrivalNotifiedAt: notified, cellar: 'c1' },
+    b3: { addedToCellarAt: before, arrivalNotifiedAt: null, cellar: 'c2' },
+  });
+  const row = (over = {}) => ({ _id: 'r', action: 'arrive_bulk', bottle: 'b1', cellar: 'c1', prev: prev(), ...over });
+  let bottles;
+  beforeEach(() => {
+    Bottle.exists.mockResolvedValue(true);
+    Rack.exists.mockResolvedValue(null);
+    bottles = {};
+    for (const [id, p] of Object.entries(prev())) {
+      bottles[id] = { _id: id, vintage: 2023, cellar: p.cellar, status: 'active', arrivedAt: new Date(), addedToCellarAt: new Date(), save: jest.fn() };
+    }
+    resolveBottleAccess.mockImplementation(async (uid, id) => (bottles[id] ? { bottle: bottles[id] } : null));
+  });
+
+  test('the whole delivery goes back on order together, each bottle with the dates it had on order', async () => {
+    const res = await revertLedgerRow(row(), ctx(), H);
+    for (const id of ['b1', 'b2', 'b3']) {
+      expect(bottles[id].status).toBe('ordered');
+      expect(bottles[id].arrivedAt).toBeUndefined();
+      expect(bottles[id].addedToCellarAt).toBe(before);
+      expect(bottles[id].save).toHaveBeenCalled();
+    }
+    expect(bottles.b2.arrivalNotifiedAt).toBe(notified);
+    expect(res.data).toMatchObject({ undone: 'mark_arrived', restored_bottle_ids: ['b1', 'b2', 'b3'], status: 'ordered' });
+    // One claim, one record of the reversal.
+    expect(McpActionLog.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    expect(logAction).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ tool: 'undo_last', action: 'unarrive', viaUndo: true }));
+  });
+
+  test('one bottle placed in a rack since refuses the undo for all of them: nothing is half undone', async () => {
+    Rack.exists.mockImplementation(async (q) => (q['slots.bottle'] === 'b2' ? { _id: 'rack' } : null));
+    const res = await revertLedgerRow(row(), ctx(), H);
+    expect(res).toMatchObject({ ok: false, code: 'conflict' });
+    expect(res.message).toMatch(/placed in a rack.*bottle b2.*Nothing was changed/);
+    for (const b of Object.values(bottles)) expect(b.save).not.toHaveBeenCalled();
+    expect(McpActionLog.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test('a bottle drunk, opened or moved to another cellar since refuses it too', async () => {
+    for (const changed of [{ status: 'drank' }, { openedAt: new Date() }, { cellar: 'c9' }]) {
+      Object.assign(bottles.b3, { status: 'active', openedAt: undefined, cellar: 'c2' }, changed);
+      const res = await revertLedgerRow(row(), ctx(), H);
+      expect(res).toMatchObject({ ok: false, code: 'conflict' });
+      for (const b of Object.values(bottles)) expect(b.save).not.toHaveBeenCalled();
+    }
+  });
+
+  test('a bottle removed since is skipped and reported; the rest go back on order', async () => {
+    Bottle.exists.mockImplementation(async ({ _id }) => _id !== 'b2');
+    const res = await revertLedgerRow(row(), ctx(), H);
+    expect(res.data.restored_bottle_ids).toEqual(['b1', 'b3']);
+    expect(res.data.removed_bottle_ids).toEqual(['b2']);
+    expect(bottles.b2.save).not.toHaveBeenCalled();
+  });
+
+  test('a bottle whose save loses a race keeps the row undoable for exactly that bottle', async () => {
+    bottles.b2.save.mockRejectedValue(Object.assign(new Error('version'), { name: 'VersionError' }));
+    const res = await revertLedgerRow(row(), ctx(), H);
+    expect(res.data.restored_bottle_ids).toEqual(['b1', 'b3']);
+    expect(res.data.retry).toMatch(/undo_last again/);
+    expect(McpActionLog.updateOne).toHaveBeenCalledWith({ _id: 'r' }, { $set: { reversed: false, prev: { b2: prev().b2 } } });
+  });
+
+  test('a row with no bottles recorded, or a lost claim, changes nothing', async () => {
+    expect(await revertLedgerRow(row({ prev: {} }), ctx(), H)).toMatchObject({ ok: false, code: 'conflict' });
+    McpActionLog.findOneAndUpdate.mockResolvedValue(null);
+    expect(await revertLedgerRow(row(), ctx(), H)).toMatchObject({ ok: false, code: 'conflict' });
+    for (const b of Object.values(bottles)) expect(b.save).not.toHaveBeenCalled();
+  });
+
+  test('needs the write grant, like the single arrival', () => {
+    expect(WRITE_REVERSIBLE).toContain('arrive_bulk');
+    expect(reversibleActionsFor(['consume'])).not.toContain('arrive_bulk');
+  });
+});

@@ -20,6 +20,10 @@ const objectId = z.string().regex(/^[a-f0-9]{24}$/i, 'must be a 24-hex id');
 const MSG_CELLAR_NOT_FOUND = 'No such cellar, or you have no access to it. Use list_cellars for valid ids.';
 const MSG_BOTTLE_NOT_FOUND = 'No such bottle, or you have no access to it. Find ids via search_bottles.';
 
+// The most bottles one bulk call takes (bulk_add, mark_arrived's bottle_ids): two
+// cases — keeps one batch well inside the write budget.
+const MAX_BULK_ITEMS = 24;
+
 /** Success envelope: { summary, data, warnings?, page?, written_by_others? } as one text part. */
 function ok(summary, data, extra = {}) {
   return {
@@ -343,6 +347,7 @@ module.exports = {
   objectId,
   MSG_CELLAR_NOT_FOUND,
   MSG_BOTTLE_NOT_FOUND,
+  MAX_BULK_ITEMS,
   resolveCellarAccess,
   resolveBottleAccess,
   accessibleCellars,
