@@ -248,6 +248,20 @@ describe('what the user chose in the review (rackConfigs)', () => {
     expect(rack.typeConfig.shelfRows).toHaveLength(3);
   });
 
+  test('a shelf or a cabinet shows the shelf numbers of the file: from the bottom when the file counts from there, else from the top', async () => {
+    const rows = [row('Fridge', { rackPosition: 1 }), row('Shelf', { rackPosition: 1, rackType: 'shelf' }), row('Grid', { rackPosition: 1 })];
+    const rackConfigs = { Fridge: { rows: 3, cols: 6, type: 'cabinet' } };
+    const made = async (positionAnchor) => {
+      const before = Rack.__instances.length;
+      await confirm(rows, { rackConfigs, positionAnchor });
+      return Object.fromEntries(Rack.__instances.slice(before).map((r) => [r.name, r.shelfOneAt]));
+    };
+    // 'bottom-left' is what an Oeno file is read with.
+    expect(await made('bottom-left')).toEqual({ Fridge: 'bottom', Shelf: 'bottom', Grid: undefined });
+    expect(await made('top-left')).toEqual({ Fridge: 'top', Shelf: 'top', Grid: undefined });
+    expect(await made(undefined)).toEqual({ Fridge: 'top', Shelf: 'top', Grid: undefined });
+  });
+
   test('disabled positions beyond the created rack are dropped', async () => {
     await confirm([row('Kitchen', { rackPosition: 1 })], { rackConfigs: { Kitchen: { rows: 2, cols: 3, disabledPositions: [2, 6, 7, 99] } } });
 

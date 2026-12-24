@@ -19,6 +19,9 @@ const DEFAULT_RACK_TYPE = 'grid';
 const VALID_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const DEFAULT_ANCHOR = 'top-left';
 
+/** Whether a file with this anchor numbers its rows and shelves from the bottom. */
+const countsFromBottom = (anchor) => anchor === 'bottom-left' || anchor === 'bottom-right';
+
 /**
  * Compute the 1-indexed slot position in Cellarion's internal coordinate
  * system (top-left, row-major), given a source-system position and rack
@@ -101,8 +104,7 @@ function computeRackPosition({
     if (isNaN(rows) || rows < 1) return { error: 'rackRows is required for cabinet placement' };
     if (isNaN(cols) || cols < 1) return { error: 'rackCols is required for cabinet placement' };
     if (p > rows) return { error: `shelf ${p} exceeds rackRows ${rows}` };
-    const bottomAnchored = anchor === 'bottom-left' || anchor === 'bottom-right';
-    const shelfIndex = bottomAnchored ? rows - p : p - 1;
+    const shelfIndex = countsFromBottom(anchor) ? rows - p : p - 1;
     const cab = { shelfRows, twoDeep, alternate, shelfCols, shelfAlternate, shelfSideways, shelfTwoDeep };
     const bays = cabinetBays(rows, cols, cab);
     const bay = bays[shelfIndex];
@@ -137,7 +139,7 @@ function computeRackPosition({
     if (isNaN(srcCol) || srcCol < 1) return { error: 'Invalid col' };
     const extent = bottleRows.length;
     if (srcRow > extent) return { error: `row ${srcRow} exceeds rackRows ${extent}` };
-    const effectiveRow = (anchor === 'bottom-left' || anchor === 'bottom-right') ? extent - srcRow + 1 : srcRow;
+    const effectiveRow = countsFromBottom(anchor) ? extent - srcRow + 1 : srcRow;
     const { start, width } = bottleRows[effectiveRow - 1];
     if (srcCol > width) return { error: `col ${srcCol} exceeds row width ${width}` };
     const effectiveCol = (anchor === 'top-right' || anchor === 'bottom-right') ? width - srcCol + 1 : srcCol;
@@ -163,7 +165,7 @@ function computeRackPosition({
     if (isNaN(p) || p < 1) return { error: 'Invalid shelf' };
 
     let effectiveShelf = p;
-    if (anchor === 'bottom-left' || anchor === 'bottom-right') {
+    if (countsFromBottom(anchor)) {
       if (isNaN(rows) || rows < 1) {
         return { error: 'rackRows is required for bottom-anchored shelf placement' };
       }
@@ -254,7 +256,7 @@ function computeRackPosition({
   let effectiveRow = srcRow;
   let effectiveCol = srcCol;
 
-  if (anchor === 'bottom-left' || anchor === 'bottom-right') {
+  if (countsFromBottom(anchor)) {
     if (isNaN(rowExtent) || rowExtent < 1) {
       return { error: 'rackRows is required for bottom-anchored placement' };
     }
@@ -575,7 +577,7 @@ function sanitizeRackConfigs(rawRackConfigs, { positionAnchor, rackTypes: RACK_T
           const raw = Array.isArray(cfg.typeConfig.shelfRows) ? cfg.typeConfig.shelfRows : [];
           const fitted = raw.slice(0, rows).map((v) => clampInt(v, 1, 12) || 1);
           const missing = rows - fitted.length;
-          const bottomAnchored = positionAnchor === 'bottom-left' || positionAnchor === 'bottom-right';
+          const bottomAnchored = countsFromBottom(positionAnchor);
           tc.shelfRows = missing > 0
             ? (bottomAnchored ? [...Array(missing).fill(1), ...fitted] : [...fitted, ...Array(missing).fill(1)])
             : fitted;
@@ -625,6 +627,7 @@ module.exports = {
   placeBottles,
   placeBottlesInRack,
   sanitizeRackConfigs,
+  countsFromBottom,
   DEFAULT_RACK_TYPE,
   DEFAULT_ANCHOR,
   VALID_ANCHORS,

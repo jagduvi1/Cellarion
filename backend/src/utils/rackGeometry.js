@@ -613,7 +613,8 @@ function getMaxPosition(rack) {
 /**
  * Where a slot position is, in the words someone at the rack uses — the
  * reverse of the POSITION NUMBERING CONTRACTS above:
- *   cabinet — shelf (1 = the top bay), row within that shelf (1 = resting on
+ *   cabinet — shelf (1 = the top bay, whichever number the app writes beside
+ *             it: shownShelf), row within that shelf (1 = resting on
  *             the plank, counting up; on a two-deep shelf: 1 front, 2 back, 3
  *             the next level's front, …) and col (the slot in that row, left
  *             to right).
@@ -690,11 +691,72 @@ function slotPlacer(rack) {
   if (!rack || rack.isModular || rack.type !== 'wall') return NO_PLACE;
   return wallPlacer(rack.rows, rack.cols, rack.typeConfig);
 }
+
+// ── The shelf number a member sees ───────────────────────────────────────
+// Everything above counts shelves from the top, and so does the public API
+// (slotLocation's shelf, 1 = the top one). The number the app writes beside a
+// shelf follows the rack's own setting instead (Rack.shelfOneAt), because
+// makers number their shelves from either end. It is a label only: no slot
+// position and no drawing order depends on it.
+const NUMBERED_SHELF_TYPES = ['shelf', 'cabinet'];
+const SHELF_ONE_AT = ['top', 'bottom'];
+
+/** Whether the app numbers the shelves of this rack: an open shelf or a wine cabinet, never a modular rack. */
+function hasNumberedShelves(rack) {
+  return !!rack && !rack.isModular && NUMBERED_SHELF_TYPES.includes(rack.type);
+}
+
+/**
+ * Which shelf of the rack is shelf 1 in the app: 'top' or 'bottom'. A rack
+ * without the setting counts from the bottom. null when its shelves have no
+ * numbers. Reported by MCP list_racks, get_rack and create_rack.
+ */
+function shelfOneAtOf(rack) {
+  if (!hasNumberedShelves(rack)) return null;
+  return rack.shelfOneAt === 'top' ? 'top' : 'bottom';
+}
+
+/**
+ * The number the app shows for the shelf at `index` (0 = the top shelf) of a
+ * rack with `shelves` shelves. Twin of frontend/src/utils/shelfNumber.js;
+ * both sides run the cases of shelfNumber.cases.json.
+ */
+function shelfNumber(index, shelves, shelfOneAt) {
+  return shelfOneAt === 'top' ? index + 1 : shelves - index;
+}
+
+/**
+ * The number the app shows for the shelf that holds a slot position. null for
+ * a rack without numbered shelves and for a position it does not have. The
+ * `shelf_shown` of the MCP get_bottle placement.
+ */
+function shownShelf(rack, position) {
+  if (!hasNumberedShelves(rack)) return null;
+  if (!Number.isInteger(position) || position < 1 || position > getMaxPosition(rack)) return null;
+  const index = rack.type === 'cabinet'
+    ? slotLocation(rack, position).shelf - 1
+    : Math.floor((position - 1) / totalSlots('shelf', 1, rack.cols, rack.typeConfig));
+  return shelfNumber(index, rack.rows, rack.shelfOneAt);
+}
+
+/**
+ * Request-time gate for `shelfOneAt` (create + update routes, MCP): an error
+ * string or null. Not sent (undefined) passes.
+ */
+function validateShelfOneAt(shelfOneAt, effectiveType, effectiveModular) {
+  if (shelfOneAt === undefined) return null;
+  if (!hasNumberedShelves({ type: effectiveType, isModular: effectiveModular })) {
+    return 'shelfOneAt applies to shelf and cabinet racks only';
+  }
+  return SHELF_ONE_AT.includes(shelfOneAt) ? null : 'shelfOneAt must be "top" or "bottom"';
+}
+
 // What a rack query must select for slotPlace (and slotLocation).
 const RACK_PLACE_FIELDS = 'type rows cols typeConfig isModular';
 
 module.exports = {
   slotLocation, slotPlace, slotPlacer, RACK_PLACE_FIELDS,
+  SHELF_ONE_AT, hasNumberedShelves, shelfOneAtOf, shelfNumber, shownShelf, validateShelfOneAt,
   totalSlots, modularTotalSlots, getMaxPosition, validDoubleHeightRows, validateDoubleHeightRows,
   cabinetShelfRows, cabinetPosition, validateCabinetConfig, CABINET_MAX_ROWS_PER_SHELF,
   cabinetOptions, cabinetRowWidth, cabinetBayCapacity, cabinetBayOpts, cabinetRows,
