@@ -130,8 +130,8 @@ function PrivacyPolicy() {
           purposes. Your cellar data is private by default and is only visible to you and
           to anyone you explicitly share a cellar with. If you publish a wine list, everyone with its
           link sees the wines on it and what you chose to show, including your own data fields and
-          your notes, until you unpublish it. If you, or somebody you share the cellar with,
-          put a bottle in a tasting, the people in it see which wine it is. The members of its tasting
+          the notes on your bottles, whoever in the cellar wrote them, until you unpublish it. If
+          you, or somebody you share the cellar with, put a bottle in a tasting, the people in it see which wine it is. The members of its tasting
           group and the readers of a page its host publishes may see that too.
         </p>
         <p>We use the following third-party services (sub-processors) to operate Cellarion:</p>
