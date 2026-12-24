@@ -210,6 +210,7 @@ const sections = [
       'Give each rack a name, size and layout that matches your real storage.',
       'Place bottles into rack slots by tapping an empty slot and choosing a bottle.',
       'The rack shows which slots are filled and which are empty.',
+      'On an open shelf or a wine cabinet, "Shelf 1 is" sets whether the shelves are counted from the top or from the bottom.',
     ],
     tourId: 'manage-racks',
   },

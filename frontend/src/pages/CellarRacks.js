@@ -25,6 +25,7 @@ const RackLightsSetup = lazy(() => import('../components/racks/RackLightsSetup')
 import { rackTakesLights, useLightControllersHere } from '../components/racks/rackLights';
 import { TYPE_DIMENSIONS } from '../components/racks/RackTypeSelector';
 import { createRackTypeConfig, defaultTypeConfig } from '../utils/rackTypeConfig';
+import { hasNumberedShelves } from '../utils/shelfNumber';
 import { ConsumeModal } from '../components/ConsumeModal';
 import BottleUndoNotice, { bottleNoticeName } from '../components/BottleUndoNotice';
 import { isReserved, reservationSummary } from '../utils/reservation';
@@ -54,6 +55,10 @@ import './CellarRacks.css';
 // limit for places in one scene, services/lightSceneOps MAX_MOVES).
 const MAX_CASE_LIGHTS = 12;
 
+// The "new rack" form before anything is typed. `shelfOneAt` (which shelf is
+// shelf 1) is sent for the types whose shelves are numbered only.
+const EMPTY_RACK = { name: '', type: 'grid', rows: 4, cols: 8, typeConfig: {}, shelfOneAt: 'top' };
+
 function CellarRacks() {
   const { t } = useTranslation();
   const { id } = useParams();
@@ -70,7 +75,7 @@ function CellarRacks() {
 
   // "new rack" form
   const [showNewRack, setShowNewRack] = useState(false);
-  const [newRack, setNewRack]         = useState({ name: '', type: 'grid', rows: 4, cols: 8, typeConfig: {} });
+  const [newRack, setNewRack]         = useState(EMPTY_RACK);
   const [saving, setSaving]           = useState(false);
   // rack id being renamed / regrouped (EditRackModal), or null
   const [editRack, setEditRack]       = useState(null);
@@ -327,12 +332,13 @@ function CellarRacks() {
       // The form's options, fitted to the rows and columns it ends with.
       const typeConfig = createRackTypeConfig(newRack);
       if (typeConfig) payload.typeConfig = typeConfig;
+      if (hasNumberedShelves(newRack)) payload.shelfOneAt = newRack.shelfOneAt;
       const res = await createRack(apiFetch, payload);
       const data = await res.json();
       if (res.ok) {
         setRacks([...racks, data.rack]);
         setSelectedRackId(data.rack._id);
-        setNewRack({ name: '', type: 'grid', rows: 4, cols: 8, typeConfig: {} });
+        setNewRack(EMPTY_RACK);
         setShowNewRack(false);
         setActionError(null);
       } else {
@@ -738,12 +744,12 @@ function CellarRacks() {
 
   // Rename / regroup: PUT name + group and adopt
   // the returned values. An empty group clears it.
-  const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols, shelfOrigins, expectRenumberedAt }) => {
+  const handleEditRackSave = async (rackId, { name, group, shelfOneAt, typeConfig, rows, cols, shelfOrigins, expectRenumberedAt }) => {
     try {
       // rows and cols come with the new shape of a wall or a cabinet; the server
       // then renumbers what lies in it, so those are adopted from its answer below.
       const reshaped = rows !== undefined;
-      const res = await updateRack(apiFetch, rackId, { name, group, ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}), ...(shelfOrigins ? { shelfOrigins } : {}), ...(expectRenumberedAt !== undefined ? { expectRenumberedAt } : {}) });
+      const res = await updateRack(apiFetch, rackId, { name, group, ...(shelfOneAt ? { shelfOneAt } : {}), ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}), ...(shelfOrigins ? { shelfOrigins } : {}), ...(expectRenumberedAt !== undefined ? { expectRenumberedAt } : {}) });
       const data = await res.json();
       // The rack got new slot numbers after this page read it: the dialog's
       // copy is no base for a change. Show the rack as it is and say so.
@@ -762,6 +768,7 @@ function CellarRacks() {
         ...r,
         name: data.rack.name,
         group: data.rack.group ?? null,
+        ...(shelfOneAt ? { shelfOneAt: data.rack.shelfOneAt } : {}),
         ...(typeConfig ? { typeConfig: data.rack.typeConfig || typeConfig } : {}),
         ...(reshaped ? { rows: data.rack.rows, cols: data.rack.cols, slots: data.rack.slots, disabledPositions: data.rack.disabledPositions, zones: data.rack.zones, renumberedAt: data.rack.renumberedAt } : {}),
       } : r));

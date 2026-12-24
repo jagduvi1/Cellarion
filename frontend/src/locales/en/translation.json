@@ -1946,6 +1946,9 @@
     "cabinetShelfTwoDeepShort": "two deep",
     "cabinetShelfTwoDeepHelp": "Two deep: the bottles of that shelf lie neck to neck, two rows per level. Untick it for a shelf that holds one row per level.",
     "cabinetShelfN": "Shelf {{n}}",
+    "shelfOneAtLabel": "Shelf 1 is",
+    "shelfOneAtTop": "the top shelf",
+    "shelfOneAtBottom": "the bottom shelf",
     "cabinetAlternateEveryShelfHelp": "The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds.",
     "cabinetEditRack": "Rename, group or change this cabinet",
     "cabinetEditTitle": "Cabinet: name, group and shelves",
@@ -4538,7 +4541,8 @@
         "d2": "Choose a rack type: grid, X-rack, honeycomb, A-frame, stack, modular cube, open shelf or wine cabinet.",
         "d3": "Customize each rack with a name, size, and layout that matches your real storage.",
         "d4": "Place bottles into rack slots by clicking an empty slot and selecting a bottle. An unplaced bottle's own page also offers \"Place in a rack\", which opens the rack page ready to place it.",
-        "d5": "Visual grid shows which slots are filled and which are empty."
+        "d5": "Visual grid shows which slots are filled and which are empty.",
+        "d6": "On an open shelf or a wine cabinet, \"Shelf 1 is\" sets whether the shelves are counted from the top or from the bottom."
       },
       "roomView": {
         "title": "3D Room View",

@@ -10,6 +10,7 @@ import {
 } from '../../utils/rackLayouts';
 import './ShelfView.css';
 import { formatVintage } from '../../utils/vintage';
+import { shelfNumber } from '../../utils/shelfNumber';
 
 const WINE_COLORS = RACK_COLOURS;
 
@@ -21,7 +22,10 @@ const BOTTLE_GAP = 8;  // gap between bottles in a row
 const SIDE_RX = (BOTTLE_RX * 2 + BOTTLE_GAP) / 2;
 const SIDE_RY = 13;
 const SHELF_PAD_Y = 12;
-const SHELF_LABEL_W = 64;
+// The column of shelf names: as wide as "Shelf 10" needs, wider where a
+// language has a longer word (the SVG cuts off what runs past its edge).
+const SHELF_LABEL_MIN_W = 64;
+const SHELF_LABEL_CHAR_W = 6;
 // The narrowest shelf band that still fits the "no back row" note.
 const NO_BACK_LABEL_MIN_W = 150;
 
@@ -32,6 +36,9 @@ const NO_BACK_LABEL_MIN_W = 150;
  * on the plank, higher levels above it); the Front/Back toggle picks the
  * front or back row of every level of the shelves that lie two deep. A
  * one-deep shelf has no back row: the back view shows it empty and says so.
+ *
+ * The top of the picture is the top of the furniture. The number beside a
+ * shelf is counted from the end the rack says (utils/shelfNumber).
  *
  * Falls back to a friendly message for other rack types.
  */
@@ -70,10 +77,12 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
   const layerCols = isCabinet ? cols : (layer === 'front' ? cols : backCols);
   const rowPitch = BOTTLE_RY * 2 + BOTTLE_GAP;
   const colPitch = BOTTLE_RX * 2 + BOTTLE_GAP;
+  const shelfName = (index) => t('racks.cabinetShelfN', { n: shelfNumber(index, rows, rack?.shelfOneAt) });
+  const labelW = Math.max(SHELF_LABEL_MIN_W, ...Array.from({ length: rows }, (_, i) => shelfName(i).length * SHELF_LABEL_CHAR_W + 14));
 
   // Per-shelf geometry for the active layer — every slot with its own centre.
-  // Display order: highest shelf-NUMBER label at the top of the SVG (matches
-  // how a user faces the cabinet: top of view = top of cabinet).
+  // Display order: the top shelf (index 0) at the top of the SVG, the way a
+  // user faces the cabinet, whichever end its numbers are counted from.
   // Position MAPPING: positions count from the top, matching the Compact and
   // 3D views (position 1 = top-left of the rack), so the top shelf shows the
   // LOW positions. Cabinet bays follow rackLayouts.cabinetLayout's contract:
@@ -82,7 +91,7 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
   // level. On an alternating bay the rows are cols / cols−1 wide in turn, so
   // the position simply runs on row by row (Σ earlier widths + slot).
   const geometry = useMemo(() => {
-    const slotX = (c) => SHELF_LABEL_W + BOTTLE_GAP + BOTTLE_RX + c * (BOTTLE_RX * 2 + BOTTLE_GAP);
+    const slotX = (c) => labelW + BOTTLE_GAP + BOTTLE_RX + c * (BOTTLE_RX * 2 + BOTTLE_GAP);
     const shelves = [];
     let y = 0;
     let perRow = 1;
@@ -124,7 +133,7 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
             });
           }
         }
-        shelves.push({ number: bays.length - i, y, height, slots, noBackRow: layer === 'back' && !bay.twoDeep });
+        shelves.push({ index: i, y, height, slots, noBackRow: layer === 'back' && !bay.twoDeep });
         y += height;
       });
     } else {
@@ -139,17 +148,17 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
         for (let c = 1; c <= count; c++) {
           slots.push({ position: shelfBase + offset + c, cx: slotX(c - 1), cy: height / 2 });
         }
-        shelves.push({ number: rows - displayIdx, y, height, slots });
+        shelves.push({ index: displayIdx, y, height, slots });
         y += height;
       }
     }
     // For a cabinet perRow already counts the half bottle a nested bay pokes
     // out (cabinetBayUnits; the back row sits straight behind the front here).
-    const width = SHELF_LABEL_W + BOTTLE_GAP + perRow * (BOTTLE_RX * 2 + BOTTLE_GAP);
+    const width = labelW + BOTTLE_GAP + perRow * (BOTTLE_RX * 2 + BOTTLE_GAP);
     return { shelves, width, height: y };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCabinet, rows, cols, backCols, bpc, deepKey, stagger, headToTail, layer, rack?.typeConfig?.shelfRows,
-    rack?.typeConfig?.shelfCols, rack?.typeConfig?.shelfAlternate, rack?.typeConfig?.shelfSideways, rack?.typeConfig?.alternate, rowPitch, colPitch]);
+    rack?.typeConfig?.shelfCols, rack?.typeConfig?.shelfAlternate, rack?.typeConfig?.shelfSideways, rack?.typeConfig?.alternate, rowPitch, colPitch, labelW]);
 
   // Absolute svg coords of every visible oval on the active layer — the
   // drag hit map (mirrors the geometry in the render loop below).
@@ -239,11 +248,11 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
           width="100%"
         >
           {shelves.map(shelf => (
-            <g key={shelf.number} transform={`translate(0, ${shelf.y})`}>
+            <g key={shelf.index} transform={`translate(0, ${shelf.y})`}>
               <rect
-                x={SHELF_LABEL_W - 4}
+                x={labelW - 4}
                 y={SHELF_PAD_Y / 2}
-                width={geometry.width - SHELF_LABEL_W}
+                width={geometry.width - labelW}
                 height={shelf.height - SHELF_PAD_Y}
                 rx={6}
                 fill="#D4BA94"
@@ -252,19 +261,19 @@ export default function ShelfView({ rack, activePosition, highlightPos, onSlotCl
                 opacity={shelf.noBackRow ? 0.25 : 0.55}
               />
               <text
-                x={SHELF_LABEL_W - 12}
+                x={labelW - 12}
                 y={shelf.height / 2}
                 textAnchor="end"
                 dominantBaseline="central"
                 className="shelf-view-shelf-label"
               >
-                Shelf {shelf.number}
+                {shelfName(shelf.index)}
               </text>
               {/* A one-deep shelf in the back view: nothing lies behind its
                   bottles. Said in words where the band has room for them. */}
-              {shelf.noBackRow && geometry.width - SHELF_LABEL_W >= NO_BACK_LABEL_MIN_W && (
+              {shelf.noBackRow && geometry.width - labelW >= NO_BACK_LABEL_MIN_W && (
                 <text
-                  x={(SHELF_LABEL_W + geometry.width) / 2}
+                  x={(labelW + geometry.width) / 2}
                   y={shelf.height / 2}
                   textAnchor="middle"
                   dominantBaseline="central"
