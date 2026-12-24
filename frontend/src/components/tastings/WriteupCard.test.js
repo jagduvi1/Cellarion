@@ -108,6 +108,15 @@ test('Publish asks first, by the tasting\'s name and with what goes public, and 
   expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
 });
 
+test('no taster\'s name is promised to be off the page where the tasting is called after one, as a group\'s evening may be', async () => {
+  await openCard(DRAFT, { name: 'Eva Lindqvist wine club 1', group: { id: 'g1', name: 'Eva Lindqvist wine club' } });
+  type('What an evening');
+  await press('Publish');
+  const question = within(dialog());
+  expect(question.getByRole('heading', { name: 'Eva Lindqvist wine club 1' })).toBeTruthy();
+  expect(question.getByText(/No taster's name, score or note is on it, unless the tasting's name or the host's text has one\./)).toBeTruthy();
+});
+
 test('a no to that question publishes nothing and keeps what was typed', async () => {
   await openCard(DRAFT);
   type('What an evening');

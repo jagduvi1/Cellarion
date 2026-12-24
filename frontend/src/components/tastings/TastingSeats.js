@@ -119,6 +119,19 @@ SeatsSetting.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.
 const nameOf = (t, taster) => taster.name || t('tastings.people.formerMember', 'Former member');
 
 /**
+ * Who still waits for a seat, for a question about a step that leaves no wine
+ * hidden: it takes them off the list and nobody tells them, so the host reads
+ * their names while they can still give a seat.
+ */
+export function WaitingAtTheEnd({ tasting }) {
+  const { t } = useTranslation();
+  const waiting = waitingIn(tasting);
+  if (!waiting.length) return null;
+  return <span className="tasting-confirm-line">{`${t('tastings.seats.waitingList', 'Waiting list')}: ${waiting.map((taster) => nameOf(t, taster)).join(', ')}`}</span>;
+}
+WaitingAtTheEnd.propTypes = { tasting: PropTypes.object.isRequired };
+
+/**
  * Who waits for a seat, the first in line first, for the host: they can give
  * one to anybody in it, first or not, for as long as people come and go, and
  * take somebody off it. One tap at a time: the line moves up with each answer.

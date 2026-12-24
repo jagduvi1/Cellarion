@@ -164,6 +164,15 @@ describe('reporting it', () => {
     expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull();
   });
 
+  test('says where to write to, since not every report is kept and the answer does not tell', async () => {
+    renderPage();
+    await report();
+    const thanks = within(screen.getByRole('dialog'));
+    expect(thanks.getByText(/^Contact Support/)).toBeTruthy();
+    // The address stands in the policy.
+    expect(thanks.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('/privacy#tastings');
+  });
+
   test('that was refused says why and keeps what was written', async () => {
     fetchMock.mockImplementation(async (url, options = {}) => (options.method === 'POST' ? answer({ error: 'You have sent several reports today. Try again tomorrow.' }, 429) : served()));
     renderPage();

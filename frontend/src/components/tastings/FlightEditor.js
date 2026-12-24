@@ -10,6 +10,7 @@ import { useUnsentForm } from '../../hooks/useUnsentForms';
 import AddWine from './AddWine';
 import GridReference from './GridReference';
 import SaveState from './SaveState';
+import { WaitingAtTheEnd } from './TastingSeats';
 import WineFacts from './WineFacts';
 import { addTastingWines, arrangeTastingWines, removeTastingWine, setTastingWineAnswer } from '../../api/tastings';
 import { formatPrice } from '../../utils/appLocale';
@@ -255,7 +256,9 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
       {removing && (
         <ConfirmModal
           title={<span className="tasting-breaks">{removeText(removing)}</span>}
-          message={endsIt(removing) ? t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.') : undefined}
+          message={endsIt(removing)
+            ? <>{t('tastings.close.confirm', 'Every wine is then revealed and the results are final. This cannot be undone.')}<WaitingAtTheEnd tasting={tasting} /></>
+            : undefined}
           confirmLabel={t('tastings.people.removeYes', 'Remove')}
           onConfirm={async () => { await remove(removing); setRemoving(null); }}
           onCancel={() => setRemoving(null)}

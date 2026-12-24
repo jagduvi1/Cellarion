@@ -12,6 +12,7 @@ import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
 import CostPanel from './TastingCost';
+import { WaitingAtTheEnd } from './TastingSeats';
 import WriteupCard from './WriteupCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
@@ -103,7 +104,8 @@ const CARDS = {
  *
  * What a reveal would lock somebody out of is said before it, on the list and
  * in the question: who is not done with a glass by the server's count, and whose
- * sheet is typed in only so far here that it is not saved. Nobody is waited for
+ * sheet is typed in only so far here that it is not saved; and before one that
+ * leaves no wine hidden, who still waits for a seat. Nobody is waited for
  * at a glass from a faulty bottle, which is not counted, unless the wines are
  * ranked: an order has to place it. The server's count is as old as the last
  * poll, so a question about a reveal or the closing, which cannot be undone,
@@ -159,7 +161,7 @@ export default function HostPanel({ tasting, act, by, vocabulary, flavourWords, 
     return act(request());
   };
 
-  // Glass by glass, who is not done with it.
+  // Glass by glass, who is not done with it; and whom it leaves without a seat, where these are all that is hidden.
   const stillToCome = (list) => (
     <SteadyList>
       {list
@@ -172,6 +174,7 @@ export default function HostPanel({ tasting, act, by, vocabulary, flavourWords, 
               : t('tastings.reveal.notScored', { letter, names, defaultValue: '{{letter}}: not scored yet by {{names}}' })}
           </span>
         ))}
+      {list.length === hidden.length && <WaitingAtTheEnd tasting={tasting} />}
     </SteadyList>
   );
 

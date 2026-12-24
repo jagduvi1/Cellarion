@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
 import { useAuth } from '../../contexts/AuthContext';
@@ -14,6 +15,9 @@ const DETAILS_MAX = 1000;
  * Report a published write-up to the moderators, with the words of the forum's
  * own form. Nobody has to sign in for it: a page may be about somebody who has no
  * account. The form is the same for a member, whose report has their account.
+ * Not every report is kept (backend services/tastingWriteupReports), and the
+ * answer does not say so. The thanks therefore name another way to reach us, for
+ * everybody: the policy has the address.
  */
 export default function ReportWriteupModal({ token, onClose }) {
   const { t } = useTranslation();
@@ -44,6 +48,9 @@ export default function ReportWriteupModal({ token, onClose }) {
     return (
       <Modal title={title} onClose={onClose}>
         <p role="status">{t('reportWine.sentBody', 'Thank you for your report. Our team will review it shortly.')}</p>
+        <p className="help-text">
+          {t('support.contactTitle', 'Contact Support')}: <Link to="/privacy#tastings">{t('tastings.join.privacyLink', 'Privacy Policy')}</Link>
+        </p>
         <div className="modal-actions"><button type="button" className="btn btn-primary" onClick={onClose}>{t('common.close', 'Close')}</button></div>
       </Modal>
     );

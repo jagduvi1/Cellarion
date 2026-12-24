@@ -189,8 +189,13 @@ export const seatsTakenText = (t, tasting) => t('tastings.seats.taken', { taken:
 export const seatsFullText = (t) => t('tastings.seats.full', 'Every seat is taken. If you join, you wait in line for a seat.');
 export const joinWaitingText = (t) => t('tastings.seats.joinWaiting', 'Join the waiting list');
 
-/** What the page of a write-up is and who can read it: to the host before they publish, and to who was there. */
-export const writeupAboutText = (t) => t('tastings.writeup.about', 'A page for people who were not there: the tasting\'s name and date, the wines with the group\'s result, and the host\'s text. No taster\'s name, score or note is on it. Anyone who has the link can read it.');
+/**
+ * What the page of a write-up is and who can read it: to the host before they
+ * publish, and to who was there. The page itself adds nobody's name; what the
+ * tasting is called may be one, also where its host never typed it: an evening of
+ * a group is called after the group (backend services/tastingShared nextTastingName).
+ */
+export const writeupAboutText = (t) => t('tastings.writeup.about', 'A page for people who were not there: the tasting\'s name and date, the wines with the group\'s result, and the host\'s text. No taster\'s name, score or note is on it, unless the tasting\'s name or the host\'s text has one. Anyone who has the link can read it.');
 
 export function guessFieldText(t, field) {
   switch (field) {

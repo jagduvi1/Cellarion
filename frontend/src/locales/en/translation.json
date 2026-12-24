@@ -7887,7 +7887,7 @@
     "wineCount_one": "{{count}} wine",
     "wineCount_other": "{{count}} wines",
     "writeup": {
-      "about": "A page for people who were not there: the tasting's name and date, the wines with the group's result, and the host's text. No taster's name, score or note is on it. Anyone who has the link can read it.",
+      "about": "A page for people who were not there: the tasting's name and date, the wines with the group's result, and the host's text. No taster's name, score or note is on it, unless the tasting's name or the host's text has one. Anyone who has the link can read it.",
       "gone": "This page is not available. Its host may have taken it down.",
       "people": "Name a person in your text only if they said yes.",
       "placeholder": "How the evening went, what stood out, what surprised you",
