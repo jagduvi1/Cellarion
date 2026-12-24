@@ -34,6 +34,7 @@ const Cellar = require('../models/Cellar');
 const { isValidId } = require('../utils/validation');
 const { validateValue, validateKeyDefinition, TYPES } = require('../utils/personalDataTypes');
 const { fieldRef } = require('../utils/wineListFields');
+const { editableCellars } = require('../utils/cellarAccess');
 const { bumpDataVersion } = require('./dataVersion');
 
 // Caps — this is user-writable storage (GDPR data-minimisation + abuse bound).
@@ -635,16 +636,16 @@ async function updateKey(userId, keyId, { name, unit, enumOptions } = {}) {
 /**
  * The wine lists that would silently lose a heading, their sort or a line on
  * every wine without the member's field `ref`, on a menu that may be public:
- * those of every cellar the member has access to, whoever put the field there.
+ * those of every cellar the member can edit, whoever put the field there. In a
+ * cellar they may only view they could not take it off the list first.
  *
  * Only a use that does something counts, or the key could never be deleted: not
  * the grouping stored on a list whose sections are made by hand (the editor
- * hides it and nothing renders it), and not a list of a cellar that is deleted
- * or that the member has left (no list there shows their fields).
+ * hides it and nothing renders it).
  */
 async function wineListsUsing(userId, ref) {
   const uses = (path) => ({ [path]: ref });
-  const cellars = await Cellar.distinct('_id', { $or: [{ user: userId }, { 'members.user': userId }], deletedAt: null });
+  const cellars = await Cellar.distinct('_id', editableCellars(userId));
   return WineList.find({
     cellar: { $in: cellars },
     $or: [
@@ -660,19 +661,29 @@ async function wineListsUsing(userId, ref) {
 /**
  * Take a member's own words off the wine lists again: the order of the headings
  * that one of these fields of theirs gave (models/WineList, headingOrder). On
- * every list, also in a cellar they have left. The version goes up with it, so
- * that a list open in an editor is not saved back over this.
+ * every list, or with `cellarId` on those of one cellar. The version goes up with
+ * it, so that a list open in an editor is not saved back over this.
  *
  * Called before the fields themselves go (deleteKey, and the erasure of an
  * account in services/userData/accountAndCellar): without its field nothing says
  * any more whose words they are, and a try that failed can be repeated.
  */
-async function dropHeadingOrders(keyIds) {
+async function dropHeadingOrders(keyIds, cellarId) {
   const field = { $in: keyIds.map(fieldRef) };
   await WineList.updateMany(
-    { 'autoGrouping.headingOrder.field': field },
+    { 'autoGrouping.headingOrder.field': field, ...(cellarId ? { cellar: cellarId } : {}) },
     { $pull: { 'autoGrouping.headingOrder': { field } }, $inc: { __v: 1 } }
   );
+}
+
+/**
+ * What a member who no longer has access to a cellar wrote goes off its wine
+ * lists: their fields show nothing there any more, and this is the one place on a
+ * list that keeps their words. Called once the membership is gone
+ * (routes/cellarMembers), or a save of theirs could put them back.
+ */
+async function dropWordsOfFormerMember(userId, cellarId) {
+  await dropHeadingOrders(await PersonalDataKey.distinct('_id', { user: userId }), cellarId);
 }
 
 /**
@@ -737,5 +748,6 @@ module.exports = {
   updateKey,
   deleteKey,
   dropHeadingOrders,
+  dropWordsOfFormerMember,
   cellarMemberIds,
 };

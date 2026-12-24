@@ -384,6 +384,11 @@ const MAX_WAITING = 20;
 let rendering = Promise.resolve();
 let waiting = 0;
 
+/** For a caller that has work to do before the render: throws what generateWineListPdf would reject with now. */
+function refuseWhenPdfLineIsFull() {
+  if (waiting >= MAX_WAITING) throw Object.assign(new Error('Too many wine list PDFs are waiting'), { code: 'busy' });
+}
+
 /**
  * Generate a wine list PDF and return a readable stream.
  *
@@ -395,8 +400,8 @@ let waiting = 0;
  *   when whoever asked left before its turn; rejects with code 'busy' when
  *   MAX_WAITING others are waiting
  */
-function generateWineListPdf(wineList, wineMap, opts = {}) {
-  if (waiting >= MAX_WAITING) return Promise.reject(Object.assign(new Error('Too many wine list PDFs are waiting'), { code: 'busy' }));
+async function generateWineListPdf(wineList, wineMap, opts = {}) {
+  refuseWhenPdfLineIsFull();
   waiting++;
   const render = rendering.then(() => {
     waiting--;
@@ -882,6 +887,6 @@ function renderWineEntry(doc, wine, box, style) {
 }
 
 module.exports = {
-  generateWineListPdf, buildSections, resolveEntry, groupingLevels, priceWithSymbol,
+  generateWineListPdf, refuseWhenPdfLineIsFull, buildSections, resolveEntry, groupingLevels, priceWithSymbol,
   LEVEL_FIELDS, MAX_LEVELS, LAST_BOTTLE_LABEL, BOTTLE_COUNT_LABEL, bottleCountText,
 };

@@ -393,12 +393,19 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     const matches = (e) => String(e.wine) === String(d.wineId)
       && (e.vintage || 'NV') === (d.vintage || 'NV')
       && (e.bottleSize || '750ml') === (d.bottleSize || '750ml');
-    const containers = list
-      ? [...(list.sections || []).map((s) => s.entries), list.autoGroupEntries || []]
-      : [];
-    // Has the entry still the prices this action gave it (its own answer says
-    // which)? Several people can edit one list: what one of them saved since stays.
+    // What the action answered then: where it wrote, and the prices it left.
     const left = row.result?.data || {};
+    // A list keeps the wines of the way it is not grouped now, so the same wine
+    // can stand in both places. The one to undo is where the action wrote: a
+    // section (it has a title), or the wines the list groups by itself. Any
+    // section will do, for one can be renamed and a wine moved to another.
+    const wroteIn = left.section !== undefined ? left.section : d.section;
+    const containers = list ? [
+      ...(wroteIn !== null ? (list.sections || []).map((s) => s.entries) : []),
+      ...(wroteIn == null ? [list.autoGroupEntries || []] : []),
+    ] : [];
+    // Has the entry still the prices this action gave it? Several people can edit
+    // one list: what one of them saved since stays.
     const pricedSince = (e) => (e.listPrice ?? null) !== (left.list_price ?? null)
       || !!e.byGlass !== !!left.by_glass
       || (!!e.byGlass && (e.glassPrice ?? null) !== (left.glass_price ?? null));

@@ -306,6 +306,16 @@ describeWithMongo('who may open and change a wine list (real MongoDB)', () => {
       expect((await call('GET', ofList(), { as: EDITOR }))[1].userRole).toBe('owner');
     });
 
+    test('an account that is being deleted cannot take a cellar over, and the giver is not told why', async () => {
+      await Models.User.collection.updateOne({ _id: EDITOR }, { $set: { deletionScheduledFor: new Date(Date.now() + 864e5) } });
+      const refused = await handOver().catch((err) => err);
+      await Models.User.collection.updateOne({ _id: EDITOR }, { $unset: { deletionScheduledFor: 1 } });
+      expect(refused).toMatchObject({ status: 400 });
+      expect(refused.message).not.toMatch(/delet/i);
+      expect((await stored()).user).toEqual(OWNER);
+      expect(await Models.Bottle.countDocuments({ cellar: CELLAR, user: EDITOR })).toBe(0);
+    });
+
     test('a handover whose last step fails puts exactly the moved lists back', async () => {
       const editorsRow = await newList({ name: 'Names the editor already', user: EDITOR });
       const cellarSave = jest.spyOn(Models.Cellar.prototype, 'save').mockRejectedValueOnce(new Error('mongo went away'));
@@ -337,6 +347,28 @@ describeWithMongo('who may open and change a wine list (real MongoDB)', () => {
       expect(await stored(own._id)).toBeNull();
       expect((await call('GET', ofList('', oddRow._id), { as: OWNER }))[0]).toBe(200);
       expect((await call('GET', ofList('', made._id), { as: OWNER }))[0]).toBe(200);
+    });
+
+    test('when a member is removed, or leaves after a handover, their words go off the lists of that cellar and no other', async () => {
+      const PersonalDataKey = require('../models/PersonalDataKey');
+      const [edwins, olivias] = [oid(), oid()];
+      await PersonalDataKey.collection.insertMany([[edwins, EDITOR, 'Shelf'], [olivias, OWNER, 'Bin']].map(([_id, user, name]) => ({ _id, user, name, nameKey: name.toLowerCase(), type: 'text' })));
+      const order = (key, text) => ({ field: `personal.${key}`, values: [text] });
+      const autoGrouping = { levels: [edwins, olivias].map((k) => `personal.${k}`), headingOrder: [order(edwins, 'Edwin says'), order(olivias, 'Olivia says')] };
+      const [here, elsewhere] = [await newList({ autoGrouping }), await newList({ autoGrouping, cellar: EDITORS_CELLAR })];
+      const wordsOn = async ({ _id }) => (await stored(_id)).autoGrouping.headingOrder.flatMap((o) => o.values);
+
+      expect((await call('DELETE', `/cellars/${CELLAR}/members/${EDITOR}`, { as: OWNER }))[0]).toBe(200);
+      expect(await wordsOn(here)).toEqual(['Olivia says']);
+      // The version goes up: an editor that is open is not saved back over it.
+      expect((await stored(here._id)).__v).toBe(1);
+      expect(await wordsOn(elsewhere)).toEqual(['Edwin says', 'Olivia says']);
+
+      await setMembers([{ user: EDITOR, role: 'editor' }]);
+      await handOver();
+      expect((await call('DELETE', `/cellars/${CELLAR}/members/${OWNER}`, { as: OWNER }))[0]).toBe(200);
+      expect(await wordsOn(here)).toEqual([]);
+      await PersonalDataKey.collection.deleteMany({});
     });
 
     test('a member\'s takes the words of their own fields off the lists of others', async () => {
@@ -476,7 +508,11 @@ describeWithMongo('who may open and change a wine list (real MongoDB)', () => {
 
     test('a save that is not valid is refused, and changes nothing', async () => {
       const before = await stored();
-      for (const body of [{ name: '' }, { sections: 'none' }, { layout: { currencySymbol: 'too long' } }, { autoGroupEntries: [{ wine: 'x' }] }]) {
+      for (const body of [
+        { name: '' }, { sections: 'none' }, { layout: { currencySymbol: 'too long' } }, { autoGroupEntries: [{ wine: 'x' }] },
+        { sections: null }, { autoGroupEntries: null }, { sections: [null] }, { autoGroupEntries: [null] },
+        { sections: [{ title: 'Reds', entries: null }] }, { sections: [{ title: 'Reds', entries: [null] }] },
+      ]) {
         expect([body, (await save(EDITOR, body))[0]]).toEqual([body, 400]);
       }
       expect(await stored()).toEqual(before);
@@ -542,27 +578,25 @@ describeWithMongo('who may open and change a wine list (real MongoDB)', () => {
       expect(await namesOn(OWNER)).toEqual(['Alder', 'Birch', 'Olivia is still writing']);
     });
 
-    test('guests see a member\'s private draft only once it is published, whoever put it on the list or published that', async () => {
-      const shown = async () => (await publicMenu(draftList.shareToken))[1].sections.flatMap((s) => s.wines).map((w) => w.name).sort();
-      const printed = async () => {
-        const PDFDocument = require('pdfkit');
-        const { text: write } = PDFDocument.prototype;
-        const written = [];
-        const spy = jest.spyOn(PDFDocument.prototype, 'text').mockImplementation(function (str, ...rest) { written.push(str); return write.call(this, str, ...rest); });
-        expect(await call('GET', `/wine-lists/public/${draftList.shareToken}/pdf`)).toEqual([200, 'application/pdf']);
-        spy.mockRestore();
-        return written.join('\n');
-      };
-      const draftList = await newList({ autoGroupEntries: [...list.autoGroupEntries, entry(EDITORS_DRAFT, '2022'), entry(OWNERS_DRAFT, '2021'), entry(UNREAD, '2018')] });
-      const others = ['A label nobody could read', 'Alder', 'Birch', 'Olivia is still writing'];
-      expect(await shown()).toEqual(others);
-      const pdf = await printed();
-      expect(pdf).toContain('Olivia is still writing');
-      expect(pdf).not.toContain('Edwin is still writing');
+    test('guests get what the app shows: a draft its creator put on the list is on the menu and in the PDF too', async () => {
+      const shown = async () => (await publicMenu())[1].sections.flatMap((s) => s.wines).map((w) => w.name).sort();
+      await save(EDITOR, { autoGroupEntries: [...list.autoGroupEntries, entry(EDITORS_DRAFT, '2022'), entry(UNREAD, '2018')] });
+      const all = ['A label nobody could read', 'Alder', 'Birch', 'Edwin is still writing'];
+      expect(await namesOn(OWNER)).toEqual(all);
+      expect(await shown()).toEqual(all);
 
-      await Models.WineDefinition.collection.updateOne({ _id: EDITORS_DRAFT }, { $set: { draft: false, pendingIdentity: false } });
-      expect(await shown()).toEqual([...others.slice(0, 3), 'Edwin is still writing', others[3]]);
-      expect(await printed()).toContain('Edwin is still writing');
+      const PDFDocument = require('pdfkit');
+      const { text: write } = PDFDocument.prototype;
+      const written = [];
+      const spy = jest.spyOn(PDFDocument.prototype, 'text').mockImplementation(function (str, ...rest) { written.push(str); return write.call(this, str, ...rest); });
+      expect(await call('GET', `/wine-lists/public/${list.shareToken}/pdf`)).toEqual([200, 'application/pdf']);
+      spy.mockRestore();
+      expect(written.join('\n')).toContain('Edwin is still writing');
+
+      // Without access to the cellar their draft is off the list, for everybody.
+      await setMembers([{ user: VIEWER, role: 'viewer' }]);
+      expect(await shown()).toEqual(all.slice(0, 3));
+      expect(await namesOn(OWNER)).toEqual(all.slice(0, 3));
     });
 
     test('nobody else can: not by a save, in either of the list\'s containers, and not from the cellar page', async () => {
@@ -697,6 +731,37 @@ describeWithMongo('who may open and change a wine list (real MongoDB)', () => {
       await reprice(CEDAR, 300);
       expect((await undo(EDITOR)).error.code).toBe('conflict');
       expect(await priceOf(CEDAR)).toBe(300);
+    });
+
+    test('an undo works where the action wrote, though the same wine stands in the part of the list that is not in use', async () => {
+      const cedar = { wine_id: String(CEDAR), vintage: '2015' };
+      for (const [mode, twin, switched] of [['custom', 60, 'auto'], ['custom', 88, 'auto'], ['auto', 60, 'custom'], ['auto', 88, 'custom']]) {
+        for (const switchBefore of [false, true]) {
+          const line = (listPrice) => entry(CEDAR, '2015', { listPrice });
+          const inUse = (rows) => (mode === 'custom' ? { sections: [{ title: 'Reds', sortOrder: 0, entries: rows }] } : { autoGroupEntries: rows });
+          const notInUse = mode === 'custom' ? { autoGroupEntries: [line(twin)] } : { sections: [{ title: 'Old', sortOrder: 0, entries: [line(twin)] }] };
+          const both = async ({ _id }) => {
+            const { sections, autoGroupEntries } = await stored(_id);
+            const prices = [sections.flatMap((s) => s.entries), autoGroupEntries].map((rows) => rows.map((e) => e.listPrice));
+            return mode === 'custom' ? prices : prices.reverse();
+          };
+          const turn = ({ _id }) => switchBefore && Models.WineList.collection.updateOne({ _id }, { $set: { structureMode: switched } });
+
+          const priced = await newList({ structureMode: mode, sections: [], autoGroupEntries: [], ...inUse([line(70)]), ...notInUse });
+          await ask('update_list_pricing', { list_id: String(priced._id), ...cedar, list_price: 88 }, EDITOR);
+          expect(await both(priced)).toEqual([[88], [twin]]);
+          await turn(priced);
+          expect((await undo(EDITOR)).data).toMatchObject({ undone: 'update_list_pricing' });
+          expect(await both(priced)).toEqual([[70], [twin]]);
+
+          const added = await newList({ structureMode: mode, sections: [], autoGroupEntries: [], ...inUse([]), ...notInUse });
+          await ask('add_to_list', { list_id: String(added._id), ...cedar, list_price: 88 }, EDITOR);
+          expect(await both(added)).toEqual([[88], [twin]]);
+          await turn(added);
+          expect((await undo(EDITOR)).data).toMatchObject({ entry_removed: true });
+          expect(await both(added)).toEqual([[], [twin]]);
+        }
+      }
     });
 
     test('an added wine is taken off by its undo, and of a list that was deleted there is nothing left to undo', async () => {

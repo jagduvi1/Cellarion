@@ -592,11 +592,11 @@ describe('audit 2026-09-14 findings on the key vocabulary', () => {
     Cellar.distinct.mockResolvedValueOnce([oid('9')]);
     const res = await svc.deleteKey(ME, KEY_ID);
     expect(res).toEqual({ ok: false, code: 'in_use', message: '"Falstaff" is used by wine lists (Spring, Summer, Autumn, …) — remove it there first' });
-    // The lists of every cellar the caller has access to are asked about,
-    // whoever put the field on them; a deleted cellar's are not.
+    // The lists of every cellar the caller can edit are asked about, whoever put
+    // the field on them; a deleted cellar's are not.
     expect(WineList.find).toHaveBeenCalledWith(expect.objectContaining({ cellar: { $in: [oid('9')] } }));
     expect(WineList.find.mock.calls[0][0]).not.toHaveProperty('user');
-    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', { $or: [{ user: ME }, { 'members.user': ME }], deletedAt: null });
+    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', { $or: [{ user: ME }, { members: { $elemMatch: { user: ME, role: 'editor' } } }], deletedAt: null });
     expect(PersonalDataKey.deleteOne).not.toHaveBeenCalled();
   });
 

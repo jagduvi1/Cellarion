@@ -34,6 +34,7 @@ const KEY = `${WINE}|2019|750ml`;
 const RATES = { USD: 1, EUR: 0.5, SEK: 10 };
 
 const chain = (docs) => ({
+  distinct: jest.fn().mockResolvedValue([]), // none of them is hidden
   select: jest.fn().mockReturnValue({
     populate: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(docs) }),
   }),

@@ -6,8 +6,8 @@
  * A list may use the fields of everyone who has access to its cellar NOW, as the
  * bottle page shows their entries to all of them. A key has one owner, and only
  * what that owner wrote under it counts. The field of somebody who has left is a
- * field that is gone. A published list is served without a sign-in, so all of
- * this is in the queries: what must not be read is not in their result.
+ * field that is gone. A published list is served without a sign-in, so nothing
+ * else leaves this module.
  */
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
@@ -56,10 +56,10 @@ const listValue = (key, value) => (key.type === 'text' ? listText(value) : value
  * bottle of that vintage. Any wine can be put on a list, and what a member wrote
  * about a wine they keep somewhere else is not this cellar's to read or publish.
  *
- * Three queries whatever the number of lines: the entries on the {author,
- * wineDefinition} and {author, bottle} indexes, the bottles on one that starts
- * with the cellar or the wine. The entries are asked for with
- * one arm per owner of a key: their entries, under their keys.
+ * Three queries whatever the number of lines: the entries by the wines and by the
+ * bottles they are on, the bottles on an index that starts with the cellar or the
+ * wine. An entry under one of the keys that its owner did not write is dropped
+ * right behind the query.
  *
  * @param {Array<{ _id, user, type }>} keys
  * @returns {Promise<Map<string, Object>>} entryKey → `{ <key id>: [{ value, count }] }`,
@@ -71,16 +71,16 @@ async function valuesOfLines({ cellarId, lines, keys }) {
   const valueOf = (entry) => listValue(keyById.get(String(entry.key)), entry.value);
   const wineIds = [...new Set(lines.map((l) => l.wine && String(l.wine)).filter(Boolean))];
   if (!wineIds.length || !keys.length) return out;
-  const keyIdsOf = new Map(); // owner → their key ids
-  for (const k of keys) keyIdsOf.set(String(k.user), [...(keyIdsOf.get(String(k.user)) || []), k._id]);
-  const entriesByOwner = (target) => PersonalDataEntry.find({
-    $or: [...keyIdsOf].map(([author, keyIds]) => ({ author, ...target, key: { $in: keyIds } })),
-  });
+  // One filter for all the members: with the wines and bottles named once for
+  // each of them it alone is megabytes in a big cellar many people share.
+  const keyIds = keys.map((k) => k._id);
+  const entriesOn = async (target, fields) => (await PersonalDataEntry.find({ ...target, key: { $in: keyIds } })
+    .select(`author key value ${fields}`).lean())
+    .filter((e) => String(e.author) === String(keyById.get(String(e.key)).user));
 
   const lineKeys = new Set(lines.map(entryKey));
   const [wineEntries, bottles] = await Promise.all([
-    entriesByOwner({ targetType: 'wine', wineDefinition: { $in: wineIds } })
-      .select('key wineDefinition vintage value').lean(),
+    entriesOn({ targetType: 'wine', wineDefinition: { $in: wineIds } }, 'wineDefinition vintage'),
     Bottle.find({ cellar: cellarId, wineDefinition: { $in: wineIds } })
       .select('wineDefinition vintage bottleSize status').lean(),
   ]);
@@ -98,10 +98,7 @@ async function valuesOfLines({ cellarId, lines, keys }) {
     bottlesOf.get(key).push(String(b._id));
   }
   const bottleIds = [...bottlesOf.values()].flat();
-  const bottleEntries = bottleIds.length
-    ? await entriesByOwner({ targetType: 'bottle', bottle: { $in: bottleIds } })
-      .select('key bottle value').lean()
-    : [];
+  const bottleEntries = bottleIds.length ? await entriesOn({ targetType: 'bottle', bottle: { $in: bottleIds } }, 'bottle') : [];
 
   const ofWine = new Map();   // wineSlot → key id → values
   for (const e of wineEntries) {

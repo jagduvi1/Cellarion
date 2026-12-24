@@ -127,6 +127,12 @@ function applySave(wineList, body) {
   }
 }
 
+const holdsNull = (rows) => rows === null || (Array.isArray(rows) && rows.includes(null));
+
+/** A container of a save that is null, or has a null in it: Mongoose would store it, and nothing can read such a list. */
+const hasNullContainer = ({ sections, autoGroupEntries }) => holdsNull(sections) || holdsNull(autoGroupEntries)
+  || (Array.isArray(sections) && sections.some((s) => holdsNull(s?.entries)));
+
 /** What a save writes, as plain values, to see whether one would change anything. */
 function savedPart(wineList) {
   const list = wineList.toObject();
@@ -231,6 +237,7 @@ router.put('/:id', requireAuth, requireNonDemo, requireWineListAccess('editor'),
   if (expectVersion !== undefined && !Number.isInteger(expectVersion)) {
     return res.status(400).json({ error: 'expectVersion must be the __v of the wine list as you read it' });
   }
+  if (hasNullContainer(req.body)) return res.status(400).json({ error: 'Invalid wine list data' });
 
   const before = savedPart(wineList);
   const had = wineIdsOf(wineList);

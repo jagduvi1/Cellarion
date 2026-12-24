@@ -95,12 +95,17 @@ async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
     throw fail(400, 'The new owner must already be a member of this cellar');
   }
 
-  const newOwner = await User.findById(newOwnerId).select('_id username email isDemo preferences.language').lean();
+  const newOwner = await User.findById(newOwnerId).select('_id username email isDemo deletionScheduledFor preferences.language').lean();
   if (!newOwner) throw fail(404, 'New owner account not found');
   // A demo account is hard-deleted within hours, taking everything just
   // transferred into it. Refuse rather than let a mistaken click (or a
   // phished session) make a cellar vanish.
   if (newOwner.isDemo) throw fail(400, 'A demo account cannot own a cellar');
+  // An account on its way to deletion takes everything it owns with it. Why is
+  // that member's own business, so the giver only reads that it cannot be now.
+  if (newOwner.deletionScheduledFor) {
+    throw fail(400, 'That account cannot take over a cellar right now. Ask them to look at their account settings first.');
+  }
 
   // ── 0. Can the cellar actually LAND? A cellar name is unique per owner
   //       (models/Cellar: unique { user, name } over active cellars), so if the

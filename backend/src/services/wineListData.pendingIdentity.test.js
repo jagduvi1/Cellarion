@@ -1,6 +1,7 @@
 /**
  * Which wines may be on a wine list: services/wineListData, listableWineFilter
- * for what is looked at and addableWineFilter for what a person adds.
+ * for what the picker shows, addableWineFilter for what a person adds, and what
+ * a list shows, to guests and members alike (loadWineMap).
  *
  * loadWineMap feeds routes/wineListPublic.js, which has NO auth at all, so the
  * wine query is the one place that decides what the open internet sees. The
@@ -26,6 +27,7 @@ const { editableCellars } = require('../utils/cellarAccess');
 const oid = (c) => c.repeat(24);
 const OWNER = oid('1');
 const EDITOR = oid('2');
+const VIEWER = oid('3');
 const OK_WINE = oid('a');
 const OWN_PENDING = oid('b');
 const HELD_PENDING = oid('d');
@@ -55,22 +57,27 @@ const list = {
   }],
 };
 
+/** The one query for the hidden rows; with rows the documents a list is made of. */
+const hiddenAre = (ids, docs = []) => WineDefinition.find.mockImplementation((filter) => (
+  Object.keys(filter).length === 2 && filter.pendingIdentity === true ? { distinct: jest.fn().mockResolvedValue(ids) } : chain(docs)));
+
 beforeEach(() => {
   jest.clearAllMocks();
+  hiddenAre([OWN_PENDING, HELD_PENDING, STRANGER_PENDING]);
   Cellar.find.mockReturnValue({ distinct: jest.fn().mockResolvedValue([CELLAR, SHARED_CELLAR]) });
   Bottle.distinct.mockResolvedValue([HELD_PENDING]);
 });
 
 describe('listableWineFilter', () => {
-  test("admits published wines, these people's own pending rows and pending rows held in their cellars — nothing else", async () => {
-    const filter = await listableWineFilter([OWNER], ALL);
+  test("admits published wines, the member's own pending rows and pending rows held in their cellars — nothing else", async () => {
+    const filter = await listableWineFilter(OWNER, ALL);
 
-    // Cellars one of them owns or belongs to, live ones only...
-    expect(Cellar.find).toHaveBeenCalledWith({ $or: [{ user: { $in: [OWNER] } }, { 'members.user': { $in: [OWNER] } }], deletedAt: null });
-    // ...and which of the candidate wines a bottle in them holds
+    // Cellars they own or belong to, live ones only...
+    expect(Cellar.find).toHaveBeenCalledWith({ $or: [{ user: OWNER }, { 'members.user': OWNER }], deletedAt: null });
+    // ...and which of the hidden wines a bottle in them holds
     expect(Bottle.distinct).toHaveBeenCalledWith('wineDefinition', {
       cellar: { $in: [CELLAR, SHARED_CELLAR] },
-      wineDefinition: { $in: ALL },
+      wineDefinition: { $in: [OWN_PENDING, HELD_PENDING, STRANGER_PENDING] },
     });
     expect(filter).toEqual({
       _id: { $in: ALL },
@@ -84,19 +91,20 @@ describe('listableWineFilter', () => {
     });
   });
 
-  test('duplicate ids collapse; no candidate wines means no cellar or bottle lookup at all', async () => {
-    const filter = await listableWineFilter([OWNER], []);
+  test('duplicate ids collapse; without a hidden wine among them no cellar and no bottle is asked', async () => {
+    hiddenAre([]);
+    const filter = await listableWineFilter(OWNER, []);
     expect(Cellar.find).not.toHaveBeenCalled();
     expect(Bottle.distinct).not.toHaveBeenCalled();
     expect(filter._id).toEqual({ $in: [] });
 
-    const dup = await listableWineFilter([OWNER], [OK_WINE, OK_WINE]);
-    expect(dup._id).toEqual({ $in: [OK_WINE] });
+    expect(await listableWineFilter(OWNER, [OK_WINE, OK_WINE])).toEqual({ _id: { $in: [OK_WINE] }, pendingIdentity: { $ne: true } });
+    expect(Cellar.find).not.toHaveBeenCalled();
   });
 
   test('somebody with no live cellar still gets the rows they created, and holds nothing', async () => {
     Cellar.find.mockReturnValue({ distinct: jest.fn().mockResolvedValue([]) });
-    const filter = await listableWineFilter([OWNER], [OWN_PENDING]);
+    const filter = await listableWineFilter(OWNER, [OWN_PENDING]);
     expect(Bottle.distinct).not.toHaveBeenCalled();
     expect(filter.$or).toEqual([
       { pendingIdentity: { $ne: true } },
@@ -109,27 +117,27 @@ describe('listableWineFilter', () => {
 test('what a person adds goes by the cellars they can edit, not by those they may only view', async () => {
   const filter = await addableWineFilter(OWNER, ALL);
   expect(Cellar.find).toHaveBeenCalledWith(editableCellars(OWNER));
-  expect(filter).toEqual(await listableWineFilter([OWNER], ALL));
+  expect(filter).toEqual(await listableWineFilter(OWNER, ALL));
 });
 
 describe('loadWineMap', () => {
-  test('queries the wines through that rule, for everyone who has access to the cellar now', async () => {
-    WineDefinition.find.mockReturnValue(chain([]));
+  test('queries the wines through that rule: the rows of everyone who has access now, the labels its owner and editors can put on it', async () => {
+    await loadWineMap(list, { ...HOME, members: [...HOME.members, { user: VIEWER, role: 'viewer' }] });
 
-    await loadWineMap(list, HOME);
+    expect(Cellar.find).toHaveBeenCalledWith(editableCellars({ $in: [OWNER, EDITOR] }));
 
     expect(WineDefinition.find).toHaveBeenCalledWith(expect.objectContaining({
       _id: { $in: ALL },
-      $or: expect.arrayContaining([{ pendingIdentity: true, createdBy: { $in: [OWNER, EDITOR] } }]),
+      $or: expect.arrayContaining([{ pendingIdentity: true, createdBy: { $in: [OWNER, EDITOR, VIEWER] } }]),
     }));
   });
 
   test('a row Mongo does not return simply drops out — the same handling a deleted wine gets', async () => {
     // Mongo returns the rows the rule admits; the stranger's hidden one is absent.
-    WineDefinition.find.mockReturnValue(chain([
+    hiddenAre([OWN_PENDING, STRANGER_PENDING], [
       { _id: { toString: () => OK_WINE }, name: 'Barolo' },
       { _id: { toString: () => OWN_PENDING }, name: 'Rosato' },
-    ]));
+    ]);
 
     const map = await loadWineMap(list, HOME);
 

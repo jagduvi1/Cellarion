@@ -272,14 +272,14 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       expect(JSON.stringify([...left.values.values()])).not.toContain('member');
     });
 
-    test('the keys are asked for by who has access, the entries by the owner of each key', async () => {
+    test('the keys are asked for by who has access; the bottles and wines are named once, however many members have fields', async () => {
       const sent = await queriesOf(() => loadOwnFields(listUsing({ autoGrouping: { levels: [ref(K.section), ref(K.membersSection)] } }), home));
       expect(sent.map((q) => q.op).sort()).toEqual(['bottles.find', 'personaldataentries.find', 'personaldataentries.find', 'personaldatakeys.find']);
       for (const { op, filter } of sent) {
         if (op === 'personaldatakeys.find') expect(filter.user.$in.map(String)).toEqual([OWNER, MEMBER].map(String));
         if (op === 'personaldataentries.find') {
-          expect(filter.$or.map((arm) => [String(arm.author), arm.key.$in.map(String)]).sort())
-            .toEqual([[String(OWNER), [K.bin, K.section].map(String)], [String(MEMBER), [String(K.membersSection)]]].sort());
+          expect(Object.keys(filter).sort()).toEqual([filter.targetType === 'wine' ? 'wineDefinition' : 'bottle', 'key', 'targetType'].sort());
+          expect(filter.key.$in.map(String).sort()).toEqual([K.bin, K.section, K.membersSection].map(String).sort());
         }
       }
     });
@@ -483,15 +483,18 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       expect(await personalData.deleteKey(OWNER, spare._id)).toMatchObject({ ok: true });
     });
 
-    test('a list in any cellar its owner has access to keeps a field from being deleted, whoever put it there', async () => {
+    test('a list in any cellar its owner can edit keeps a field from being deleted, whoever put it there; in one they may only view they could not take it off', async () => {
       const PersonalDataKey = require('../models/PersonalDataKey');
       const spare = await PersonalDataKey.create({ user: OWNER, name: 'Spare', type: 'text' });
       const { id } = await newList({ name: 'Edwin\'s menu', cellar: MEMBERS_CELLAR, user: MEMBER, layout: { wineFields: [{ field: ref(spare._id), place: 'below' }] } });
+      const roleOfOwner = (role) => Cellar.collection.updateOne({ _id: MEMBERS_CELLAR }, { $set: { 'members.0.role': role } });
+      await roleOfOwner('editor');
       expect(await personalData.deleteKey(OWNER, spare._id)).toEqual({
         ok: false, code: 'in_use', message: '"Spare" is used by a wine list (Edwin\'s menu) — remove it there first',
       });
-      await WineList.deleteOne({ _id: id });
+      await roleOfOwner('viewer');
       expect(await personalData.deleteKey(OWNER, spare._id)).toMatchObject({ ok: true });
+      await WineList.deleteOne({ _id: id });
     });
 
     test('a use that does nothing, or that is out of reach, does not keep a field from being deleted', async () => {

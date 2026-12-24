@@ -2,9 +2,8 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const WineList = require('../models/WineList');
 const Cellar = require('../models/Cellar');
-const { generateWineListPdf, buildSections } = require('../services/wineListPdf');
-const { loadWineMap } = require('../services/wineListData');
-const { loadOwnFields } = require('../services/wineListFieldValues');
+const { generateWineListPdf, refuseWhenPdfLineIsFull, buildSections } = require('../services/wineListPdf');
+const { loadForGuests } = require('../services/wineListForGuests');
 const { rateLimitKey } = require('../utils/clientIp');
 
 const router = express.Router();
@@ -49,7 +48,7 @@ router.get('/:shareToken', async (req, res) => {
     const layout = wineList.layout || {};
     const hidePrices = !!layout.hidePrices;
 
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar, { forGuests: true }), loadOwnFields(wineList, cellar)]);
+    const { wineMap, ownFields } = await loadForGuests(wineList, cellar);
     const sections = buildSections(wineList, wineMap, ownFields).map(s => ({
       title: s.title,
       level: s.level || 0,
@@ -98,6 +97,9 @@ router.get('/:shareToken', async (req, res) => {
       sections,
     });
   } catch (error) {
+    if (error.code === 'busy') {
+      return res.status(503).set('Retry-After', '5').json({ error: 'Many wine lists are being opened right now. Try again in a moment.' });
+    }
     console.error('Public wine list error:', error);
     res.status(500).json({ error: 'Failed to load wine list' });
   }
@@ -124,7 +126,8 @@ router.get('/:shareToken/pdf', async (req, res) => {
       return res.status(413).json({ error: 'This wine list is too large to render as a PDF.' });
     }
 
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar, { forGuests: true }), loadOwnFields(wineList, cellar)]);
+    refuseWhenPdfLineIsFull();
+    const { wineMap, ownFields } = await loadForGuests(wineList, cellar);
 
     // QR code on the printed PDF points at the web menu, which is what a
     // phone wants — the PDF itself stays one tap away from there. /menu is a
