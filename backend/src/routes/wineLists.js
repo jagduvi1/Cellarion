@@ -484,12 +484,16 @@ router.get('/:id/preview-pdf', requireAuth, async (req, res) => {
         : `${req.protocol}://${req.get('host')}/api/wine-lists/public/${wineList.shareToken}/pdf`;
     }
 
-    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl, ownFields });
+    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl, ownFields, isGone: () => res.destroyed });
+    if (!pdfStream) return undefined;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(wineList.name || 'wine-list')}.pdf"`);
     pdfStream.pipe(res);
   } catch (error) {
+    if (error.code === 'busy') {
+      return res.status(503).set('Retry-After', '10').json({ error: 'Many wine lists are being printed right now. Try again in a moment.' });
+    }
     console.error('Preview PDF error:', error);
     res.status(500).json({ error: 'Failed to generate PDF preview' });
   }

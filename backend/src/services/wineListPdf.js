@@ -374,19 +374,31 @@ function slices() {
 }
 
 // Renders wait for each other: started together they would take turns, and all
-// of them hold their pages in memory until the last is done.
+// of them hold their pages in memory until the last is done. The public PDF
+// needs no sign-in, so the line has an end: past MAX_WAITING a caller is told
+// to come back, instead of everyone behind it waiting for minutes.
+const MAX_WAITING = 20;
 let rendering = Promise.resolve();
+let waiting = 0;
 
 /**
  * Generate a wine list PDF and return a readable stream.
  *
  * @param {Object} wineList - WineList document
  * @param {Map<string, Object>} wineMap - Map from wineListData.loadWineMap
- * @param {Object} [opts] - Optional: { publicUrl } for QR code, { ownFields } as buildSections
- * @returns {Promise<PDFDocument>} - A PDFKit document (readable stream)
+ * @param {Object} [opts] - Optional: { publicUrl } for QR code, { ownFields } as
+ *   buildSections, { isGone } a function that says whether whoever asked has left
+ * @returns {Promise<PDFDocument|null>} - A PDFKit document (readable stream), null
+ *   when whoever asked left before its turn; rejects with code 'busy' when
+ *   MAX_WAITING others are waiting
  */
 function generateWineListPdf(wineList, wineMap, opts = {}) {
-  const render = rendering.then(() => renderWineListPdf(wineList, wineMap, opts));
+  if (waiting >= MAX_WAITING) return Promise.reject(Object.assign(new Error('Too many wine list PDFs are waiting'), { code: 'busy' }));
+  waiting++;
+  const render = rendering.then(() => {
+    waiting--;
+    return opts.isGone?.() ? null : renderWineListPdf(wineList, wineMap, opts);
+  });
   const done = () => undefined; // a failed render is its caller's; the next one starts
   rendering = render.then(done, done);
   return render;
@@ -537,6 +549,9 @@ async function renderWineListPdf(wineList, wineMap, opts) {
       // The wine before the headings: renderHeading's spacing goes by the font
       // that was measured with last.
       let need = Math.max(FIRST_ENTRY_HEIGHT, firstWine ? entryLayout(doc, firstWine, entryStyle).height : 0);
+      // Its run-in "country — region" line. A list without own fields breaks its
+      // pages without counting that line, and keeps the pages it has.
+      if (legacySubHeaders && ownFields.keys.size && !sections[last].isGlassSection) need += 20;
       for (let k = i; k <= last; k++) need += headingHeight(sections[k]);
       // Headings and a wine that together need more than a page has cannot be
       // kept whole; they start on an empty page without asking for another.

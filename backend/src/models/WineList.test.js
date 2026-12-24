@@ -115,19 +115,6 @@ describe('references to the owner\'s own fields', () => {
     expect(errorsOf(values(1, 'x'.repeat(501)))).toContain('autoGrouping.headingOrder.0.values.0');
   });
 
-  test('the order of a field\'s headings goes when the field is no level any more', async () => {
-    // Only the hooks of a save are run: there is no database here.
-    const saved = async (over) => {
-      const doc = list(over);
-      await new Promise((resolve, reject) => { WineList.schema.s.hooks.execPre('save', doc, [], (err) => (err ? reject(err) : resolve())); });
-      return doc.toObject().autoGrouping.headingOrder.map((o) => o.field);
-    };
-    const headingOrder = [{ field: A, values: ['One'] }, { field: B, values: [] }];
-    expect(await saved({ autoGrouping: { levels: ['type', A, B], headingOrder } })).toEqual([A, B]);
-    expect(await saved({ autoGrouping: { levels: ['type', B], headingOrder } })).toEqual([B]);
-    expect(await saved({ autoGrouping: { groupBy: 'country', headingOrder } })).toEqual([]);
-  });
-
   test('a list saved without them reads as one that uses none', () => {
     const doc = list({ autoGrouping: { groupBy: 'country' } });
     expect(doc.validateSync()).toBeUndefined();

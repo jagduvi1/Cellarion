@@ -411,6 +411,13 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       const body = { autoGrouping: { levels: ['country'], headingOrder: [{ field: ref(K.section), values: ['A'] }] } };
       expect((await call('PUT', `/${id}`, { as: OWNER, body })).body.autoGrouping).toMatchObject({ levels: ['country'], headingOrder: [] });
       expect((await WineList.findById(id).lean()).autoGrouping.headingOrder).toEqual([]);
+
+      // Only the order of the field that is no level any more goes.
+      const both = [{ field: ref(K.section), values: ['A'] }, { field: ref(K.paidTo), values: [] }];
+      const two = await call('PUT', `/${id}`, { as: OWNER, body: { autoGrouping: { levels: ['type', ref(K.section), ref(K.paidTo)], headingOrder: both } } });
+      expect(two.body.autoGrouping.headingOrder.map((o) => o.field)).toEqual(both.map((o) => o.field));
+      const one = await call('PUT', `/${id}`, { as: OWNER, body: { autoGrouping: { levels: ['type', ref(K.paidTo)], headingOrder: both } } });
+      expect(one.body.autoGrouping.headingOrder.map((o) => o.field)).toEqual([ref(K.paidTo)]);
     });
 
     test('get_wine_list: the levels as stored with the names of the fields, the values per entry, the headings as rendered', async () => {

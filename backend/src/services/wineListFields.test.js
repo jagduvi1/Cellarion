@@ -337,6 +337,32 @@ describe('the PDF', () => {
     expect(order).toEqual(['failed', 'next']);
   });
 
+  test('past twenty waiting renders the next is refused as busy, and one nobody waits for any more is skipped', async () => {
+    const [list, map, own] = redList(1, () => 'x', []);
+    const first = generateWineListPdf(list, map, { ownFields: own, isGone: () => false });
+    const left = generateWineListPdf(list, null, { ownFields: own, isGone: () => true }); // without a map a render would fail
+    const others = Array.from({ length: 18 }, () => generateWineListPdf(list, map, { ownFields: own }));
+    await expect(generateWineListPdf(list, map, { ownFields: own })).rejects.toMatchObject({ code: 'busy' });
+    expect(await first).toBeInstanceOf(PDFDocument);
+    expect(await left).toBeNull();
+    await Promise.all(others);
+    expect(await generateWineListPdf(list, map, { ownFields: own })).toBeInstanceOf(PDFDocument);
+  });
+
+  test('no type heading stands alone at the foot of a page above the run-in country line of its first wine', async () => {
+    // Several lengths of the first section: with twelve wines the second starts where only its heading and wine fit.
+    const alone = [];
+    for (let whites = 8; whites <= 18; whites++) {
+      const [list, map, own] = redList(whites + 2, (i) => (i < whites ? SENTENCE.repeat(1 + (i % 3)).trim() : 'Slow roast lamb'), [{ field: fieldRef(NOTE), place: 'below' }]);
+      [...map.values()].forEach(({ wine }, i) => { if (i < whites) wine.type = 'white'; });
+      const { lines } = await render({ ...list, autoGrouping: { levels: ['type'], withinGroup: 'country-region-name' } }, map, own);
+      const reds = [whites, whites + 1].map((i) => `Wine ${String(i).padStart(3, '0')}, NV`);
+      const firstRed = lines.find((l) => reds.includes(l.text));
+      if (lines.find((l) => l.text === 'RED WINES').page !== firstRed.page) alone.push(whites);
+    }
+    expect(alone).toEqual([]);
+  });
+
   test('headings of the longest length a field holds, over long texts, still leave no page empty', async () => {
     const heading = (i) => `${'M'.repeat(490)} ${i % 3}`;
     const [list, map, own] = redList(12, heading, [{ field: fieldRef(NOTE), place: 'below' }]);
