@@ -742,7 +742,9 @@ function entryLayout(doc, wine, { contentWidth, fontBold, fontItalic, lang }) {
     }
     y += 1;
   });
-  box.height = y + 3;
+  // The lines of the fields stand as close as those of the entry itself: a
+  // little more room under them shows where the next wine begins.
+  box.height = y + (box.below.length ? 7 : 3);
   return box;
 }
 

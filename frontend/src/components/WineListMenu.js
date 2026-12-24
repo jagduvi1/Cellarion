@@ -83,7 +83,7 @@ function WineListMenu({ branding = {}, layout = {}, language = 'en', sections = 
                   const priceText = renderPrice(wine);
                   return (
                     <li key={wine.key || j} className="wlm-wine">
-                      <div className="wlm-wine-row">
+                      <div className={`wlm-wine-row${wine.fieldsBefore ? ' wlm-wine-row-fields' : ''}`}>
                         <span className="wlm-wine-name">
                           {wine.fieldsBefore && <><span className="wlm-wine-before">{wine.fieldsBefore.join(DOT)}</span>{' '}</>}
                           {wine.name}, {wine.vintage || 'NV'}{sizeSuffix}

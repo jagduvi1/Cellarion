@@ -215,6 +215,18 @@ describe('the PDF', () => {
     for (let p = 1; p < pages; p++) expect(lowest(p)).toBeGreaterThan(BOTTOM - 130);
   });
 
+  test('the next wine stands further from the lines under a wine than those lines from each other', async () => {
+    const { lines } = await render(...redList(6, () => SENTENCE.repeat(3).trim(), [{ field: fieldRef(NOTE), place: 'below' }]));
+    const entries = entriesOf(lines).filter((entry) => entry[0].page === 1);
+    const steps = entries.map((entry) => {
+      const texts = entry.filter((l) => !l.text.startsWith('$'));
+      return { inside: texts.at(-1).top - texts.at(-2).top, last: texts.at(-1).top, first: texts[0].top };
+    });
+    const gaps = steps.slice(1).map((s, n) => (s.first - steps[n].last) / s.inside).filter((gap) => gap < 4); // not over a heading
+    expect(gaps.length).toBeGreaterThan(2);
+    gaps.forEach((gap) => expect(gap).toBeGreaterThan(1.7));
+  });
+
   test('a number stands in front of the name, on its line, in the accent colour; the price stays where it is', async () => {
     const [list, map, own] = redList(3, () => 'x', [{ field: fieldRef(BIN), place: 'before' }]);
     const { lines } = await render(list, map, own);

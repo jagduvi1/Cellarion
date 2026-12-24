@@ -171,6 +171,28 @@ describe('grouping and sorting by an own field', () => {
     expect(group.getByRole('status')).toBeEmptyDOMElement();
   });
 
+  test('the list scrolls after the heading that was moved, and only then', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      await open(listOf({ autoGrouping: { levels: [ref('Style')] } }));
+      expect(scroll).not.toHaveBeenCalled();
+      for (const place of [2, 3]) {
+        fireEvent.click(screen.getByRole('button', { name: 'Move down: Crisp' }));
+        expect(scroll).toHaveBeenCalledTimes(place - 1);
+        expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' });
+        const row = scroll.mock.contexts.at(-1);
+        expect(row).toHaveTextContent('Crisp');
+        expect([...row.parentElement.children].indexOf(row)).toBe(place - 1);
+      }
+      // Another change to the list leaves it where the member scrolled it.
+      pick(screen.getByLabelText('Sort within group'), 'vintage');
+      expect(scroll).toHaveBeenCalledTimes(2);
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
+  });
+
   test('the button is named after the order it goes back to', async () => {
     await open(listOf({ autoGrouping: { levels: [ref('Shelf'), ref('Organic')] } }));
     expect(screen.getByRole('button', { name: /^A–Z: / })).toHaveTextContent('A–Z');

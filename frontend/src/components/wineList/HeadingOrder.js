@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ownFieldHeadings } from '../../utils/wineListSections';
 import {
@@ -33,6 +33,12 @@ function FieldHeadings({ fieldKey, headings, placed, onMove, onReset }) {
   const [moved, setMoved] = useState(null);
   const movable = headings.filter((h) => h.value != null);
   const movedTo = movable.findIndex((h) => h.value === moved);
+  // The list scrolls: a heading moved past its edge takes the focused button
+  // with it, so the row is brought back into view.
+  const movedRow = useRef(null);
+  useEffect(() => {
+    if (movedTo !== -1) movedRow.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [moved, movedTo]);
   const ownOrder = t(OWN_ORDER[fieldKey.type]);
   return (
     <div className="wle-heading-order wle-auto-options-wide" role="group" aria-labelledby={titleId} onBlur={() => setMoved(null)}>
@@ -53,7 +59,11 @@ function FieldHeadings({ fieldKey, headings, placed, onMove, onReset }) {
       </p>
       <ol className="wle-heading-order-list">
         {headings.map((h, i) => (
-          <li key={h.value == null ? 'none' : `=${h.value}`} className="wle-entry-row">
+          <li
+            key={h.value == null ? 'none' : `=${h.value}`}
+            ref={h.value != null && h.value === moved ? movedRow : undefined}
+            className="wle-entry-row"
+          >
             {/* Wines without a value always come last: their heading has no buttons. */}
             <div className="wle-reorder">
               {h.value != null && [[-1, '▲', 'wineLists.moveUp'], [1, '▼', 'wineLists.moveDown']].map(([dir, arrow, label]) => (

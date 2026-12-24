@@ -162,6 +162,7 @@
   flex-direction: row;
   flex-shrink: 0;
   width: 4.25rem;
+  min-height: 2.1rem; /* the row without buttons is as tall as the others */
 }
 
 .wle-heading-order .wle-reorder-btn {
