@@ -101,7 +101,7 @@ function WineListEditor() {
   // Load wine list and the cellar's distinct wines
   const fetchData = useCallback(async () => {
     try {
-      const [wlRes, winesRes, keys] = await Promise.all([
+      const [wlRes, winesRes, firstKeys] = await Promise.all([
         getWineList(apiFetch, listId),
         getCellarWines(apiFetch, cellarId),
         loadOwnKeys(apiFetch),
@@ -111,9 +111,11 @@ function WineListEditor() {
 
       if (!wlRes.ok) { setError(wlData.error || t('wineLists.saveFailed')); return; }
       if (!winesRes.ok) { setError(winesData.error || t('wineLists.saveFailed')); return; }
-      // Only a list that uses own fields needs them: shown without, its next
-      // edit would be saved without them.
-      if (!keys && usesOwnFields(wlData)) { setError(t('wineLists.loadFailed')); return; }
+      // Only a list that uses own fields needs them (usesOwnFields says why):
+      // it asks once more, and is not opened without them.
+      const needsKeys = !firstKeys && usesOwnFields(wlData);
+      const keys = needsKeys ? await loadOwnKeys(apiFetch) : firstKeys;
+      if (!keys && needsKeys) { setError(t('wineLists.loadFailed')); return; }
 
       // Wines already on the list but out of stock are absent from the
       // picker data — merge them in (stock 0) so their entries stay editable.

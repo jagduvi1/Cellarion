@@ -3519,7 +3519,7 @@
   "personalData": {
     "title": "Your wine data",
     "add": "+ Add",
-    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar, never published. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
+    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless you put the field on a wine list that you publish. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
     "empty": "Nothing recorded yet.",
     "bottleSection": "This bottle",
     "wineSection": "This wine (all bottles of it)",
@@ -4569,7 +4569,7 @@
         "d4": "\"Preview PDF\" shows the printable menu. Changes are saved as you go.",
         "d5": "Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. \"Unpublish\" takes it down again.",
         "d6": "From the bottle list, Select → List adds the ticked bottles to a wine list.",
-        "d7": "What you noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab)."
+        "d7": "What you noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose."
       },
       "wishlist": {
         "title": "Wishlist",
@@ -5379,6 +5379,8 @@
     "orderAZ": "A–Z",
     "orderChoices": "Order of its choices",
     "orderYesFirst": "Yes first",
+    "orderReset": "{{order}}: undo your own order of {{field}}",
+    "headingMoved": "{{heading}}: number {{place}} of {{total}}",
     "selectAll": "Select all",
     "deselectAll": "Deselect all",
     "adjustPrices": "Adjust all prices by",

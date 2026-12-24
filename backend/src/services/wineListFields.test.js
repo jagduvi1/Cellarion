@@ -13,14 +13,18 @@ const PDFDocument = require('pdfkit');
 const fixture = require('./wineListSections.fixture.json');
 const { buildSections, resolveEntry, groupingLevels, generateWineListPdf } = require('./wineListPdf');
 const { entryKey } = require('./wineListData');
-const { fieldRef } = require('../utils/wineListFields');
+const { fieldRef, valuesText } = require('../utils/wineListFields');
 
 const lineKey = (line) => entryKey({ wine: line.wine._id, vintage: line.vintage, bottleSize: line.bottleSize });
-const wineMap = new Map(fixture.lines.map((l) => [lineKey(l), { wine: l.wine, stock: l.stock, avgPrice: l.avgPrice }]));
-const ownFields = {
+const mapOf = (lines) => new Map(lines.map((l) => [lineKey(l), { wine: l.wine, stock: l.stock, avgPrice: l.avgPrice }]));
+const fieldsOf = (lines) => ({
   keys: new Map(fixture.keys.map((k) => [fieldRef(k._id), k])),
-  values: new Map(fixture.lines.filter((l) => l.fieldValues).map((l) => [lineKey(l), l.fieldValues])),
-};
+  values: new Map(lines.filter((l) => l.fieldValues).map((l) => [lineKey(l), l.fieldValues])),
+});
+const wineMap = mapOf(fixture.lines);
+const ownFields = fieldsOf(fixture.lines);
+/** The lines of a case: the shared ones, with its own added or in their place. */
+const linesOf = ({ lines = [] }) => [...fixture.lines, ...lines];
 
 const outline = (sections) => sections.map((s) => ({
   title: s.title,
@@ -33,16 +37,17 @@ const outline = (sections) => sections.map((s) => ({
 }));
 
 describe('the sections both renderers must give', () => {
-  test.each(fixture.cases.map((c) => [c.name, c]))('%s', (_name, { list, expected }) => {
-    expect(outline(buildSections(list, wineMap, ownFields))).toEqual(expected);
+  test.each(fixture.cases.map((c) => [c.name, c]))('%s', (_name, c) => {
+    expect(outline(buildSections(c.list, mapOf(linesOf(c)), fieldsOf(linesOf(c))))).toEqual(c.expected);
   });
 
   test('the order in which the values of a line arrive changes nothing', () => {
-    const reversed = new Map([...ownFields.values].map(([line, values]) => [
-      line, Object.fromEntries(Object.entries(values).map(([id, held]) => [id, [...held].reverse()])),
-    ]));
-    for (const { list, expected } of fixture.cases) {
-      expect(outline(buildSections(list, wineMap, { ...ownFields, values: reversed }))).toEqual(expected);
+    for (const c of fixture.cases) {
+      const { keys, values } = fieldsOf(linesOf(c));
+      const reversed = new Map([...values].map(([line, held]) => [
+        line, Object.fromEntries(Object.entries(held).map(([id, each]) => [id, [...each].reverse()])),
+      ]));
+      expect(outline(buildSections(c.list, mapOf(linesOf(c)), { keys, values: reversed }))).toEqual(c.expected);
     }
   });
 });
@@ -102,8 +107,9 @@ describe('numbers and texts as printed', () => {
     expect(out.trim()).toBe('23 Last tasted: Dec 24, 2026');
   });
 
-  test('a line break in a text is a space: a menu line is one line until it wraps', () => {
+  test('a line break in a text or in a unit is a space: a menu line is one line until it wraps', () => {
     expect(printed({ name: 'Note', type: 'text' }, 'Dark fruit\r\nand  smoke')).toBe('Dark fruit and smoke');
+    expect(valuesText({ name: 'Cost', type: 'integer', unit: 'kr\nper bottle' }, [{ value: 90, count: 1 }], 'en')).toBe('90 kr per bottle');
   });
 });
 
@@ -235,11 +241,14 @@ describe('the PDF', () => {
     expect(lines.find((l) => l.text === '$40').top).toBe(name.top);
   });
 
-  test('a wide text of the longest length a field holds prints whole; several of them joined end in "…" and still fit on one page', async () => {
+  test.each(['before', 'below'])('a wide text of the longest length a field holds prints whole %s the name', async (place) => {
     const wide = 'W'.repeat(500);
-    const one = await render(...redList(1, () => wide, [{ field: fieldRef(NOTE), place: 'below' }]));
-    expect(one.lines.filter((l) => /^W+$/.test(l.text)).map((l) => l.text).join('')).toBe(wide);
+    const { lines } = await render(...redList(1, () => wide, [{ field: fieldRef(NOTE), place }]));
+    expect(lines.filter((l) => /^W+$/.test(l.text)).map((l) => l.text).join('')).toBe(wide);
+  });
 
+  test('several long texts joined end in "…" and the entry still fits on one page', async () => {
+    const wide = 'W'.repeat(500);
     const fields = [{ field: fieldRef(NOTE), place: 'below' }, { field: fieldRef(NOTE), place: 'before' }];
     const many = await render(...redList(6, () => [wide, `${wide.slice(1)}X`, `${wide.slice(1)}Y`], fields));
     const entries = entriesOf(many.lines);
@@ -247,6 +256,73 @@ describe('the PDF', () => {
     expect(many.lines.filter((l) => l.text.endsWith('…'))).toHaveLength(12);
     expect(Math.max(...many.lines.map((l) => l.bottom))).toBeLessThanOrEqual(BOTTOM);
     expect(new Set(entries.map((e) => e[0].page)).size).toBe(many.pages);
+  });
+
+  const threeNotes = (textsOf) => {
+    const [list, map] = redList(6, () => 'x', []);
+    const refs = ['1', '2', '3'].map((n) => fieldRef(n.repeat(24)));
+    return [
+      { ...list, layout: { wineFields: refs.map((field) => ({ field, place: 'below' })) } },
+      map,
+      {
+        keys: new Map(refs.map((ref, n) => [ref, { name: `Note ${n}`, type: 'text' }])),
+        values: new Map([...map.keys()].map((line) => [line, Object.fromEntries(refs.map((ref, n) => [ref.slice('personal.'.length), textsOf(n).map((value) => ({ value, count: 1 }))]))])),
+      },
+    ];
+  };
+  const belowOf = (entry) => entry.slice(1).map((l) => l.text).filter((text) => !/^(Producer|\$)/.test(text));
+
+  test('three fields with a long text each all print whole', async () => {
+    const text = (n) => `${n} ${SENTENCE.repeat(5)}`.slice(0, 498);
+    const { lines } = await render(...threeNotes((n) => [text(n)]));
+    const entries = entriesOf(lines);
+    expect(entries).toHaveLength(6);
+    for (const entry of entries) expect(belowOf(entry).join(' ')).toBe([0, 1, 2].map((n) => text(n).trim()).join(' '));
+  });
+
+  test('the lines under a wine are bounded for all its fields together, and every field gets one', async () => {
+    const text = (n, v) => `${n}${v} ${SENTENCE.repeat(5)}`.slice(0, 498);
+    const { lines, pages } = await render(...threeNotes((n) => [text(n, 'a'), text(n, 'b'), text(n, 'c')]));
+    const entries = entriesOf(lines);
+    expect(entries).toHaveLength(6);
+    for (const entry of entries) {
+      const below = belowOf(entry);
+      expect(below).toHaveLength(15);
+      for (const n of [0, 1, 2]) expect(below.some((line) => line.startsWith(`${n}a `))).toBe(true);
+      expect(below.at(-1)).toMatch(/…$/);
+    }
+    expect(new Set(entries.map((e) => e[0].page)).size).toBe(pages);
+  });
+
+  test('a sign the fonts do not have prints as "?", in a text and in a heading, never as another sign', async () => {
+    const [list, map, own] = redList(2, (i) => ['★★★', '≥ 5 years'][i], [{ field: fieldRef(NOTE), place: 'below' }]);
+    const { lines } = await render({ ...list, autoGrouping: { levels: [fieldRef(NOTE)] } }, map, own);
+    const texts = lines.map((l) => l.text);
+    expect(texts.filter((text) => text === '???')).toHaveLength(2);
+    expect(texts).toEqual(expect.arrayContaining(['? 5 years', '? 5 YEARS']));
+    expect(texts.join('')).not.toMatch(/[★≥]/);
+  });
+
+  test('a render of a long list lets other work run all the way through', async () => {
+    const [list, map, own] = redList(400, () => SENTENCE.repeat(4).trim(), [{ field: fieldRef(NOTE), place: 'below' }]);
+    let turns = 0;
+    let done = false;
+    const other = () => { turns++; if (!done) setImmediate(other); };
+    const doc = generateWineListPdf(list, map, { ownFields: own });
+    setImmediate(other);
+    await doc;
+    done = true;
+    // One turn every 25 ms of rendering; without them it is one or two in all.
+    expect(turns).toBeGreaterThan(5);
+  });
+
+  test('renders run one after the other, and a failed one does not hold up the next', async () => {
+    const [list, map, own] = redList(1, () => 'x', []);
+    const order = [];
+    const failed = generateWineListPdf(list, null, { ownFields: own }).catch(() => { order.push('failed'); });
+    const next = generateWineListPdf(list, map, { ownFields: own }).then(() => { order.push('next'); });
+    await Promise.all([failed, next]);
+    expect(order).toEqual(['failed', 'next']);
   });
 
   test('headings of the longest length a field holds, over long texts, still leave no page empty', async () => {

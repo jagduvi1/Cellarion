@@ -91,7 +91,7 @@ function formatValue(key, value, lang) {
     case 'decimal': {
       // Swedish writes a minus sign the PDF's built-in fonts do not have.
       const number = numberFormatFor(lang).format(value).replace('\u2212', '-');
-      return key.unit ? `${number} ${key.unit}` : number;
+      return key.unit ? `${number} ${oneLine(key.unit)}` : number;
     }
     case 'boolean':
       return YES_NO[localeOf(lang)][value === true ? 0 : 1];

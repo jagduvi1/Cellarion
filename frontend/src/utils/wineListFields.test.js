@@ -15,6 +15,8 @@ import { fieldRef } from './wineListFields';
 const ownKeys = new Map(fixture.keys.map((k) => [fieldRef(k._id), k]));
 const byKey = (lines) => new Map(lines.map((l) => [`${l.wine._id}|${l.vintage}|${l.bottleSize}`, l]));
 const lines = byKey(fixture.lines);
+/** The lines of a case: the shared ones, with its own added or in their place. */
+const linesOf = ({ lines: own = [] }) => [...fixture.lines, ...own];
 const ref = (name) => fieldRef(fixture.keys.find((k) => k.name === name)._id);
 
 const outline = (sections) => sections.map((s) => ({
@@ -28,16 +30,16 @@ const outline = (sections) => sections.map((s) => ({
 }));
 
 describe('the sections both renderers must give', () => {
-  test.each(fixture.cases.map((c) => [c.name, c]))('%s', (_name, { list, expected }) => {
-    expect(outline(buildSections(list, lines, ownKeys))).toEqual(expected);
+  test.each(fixture.cases.map((c) => [c.name, c]))('%s', (_name, c) => {
+    expect(outline(buildSections(c.list, byKey(linesOf(c)), ownKeys))).toEqual(c.expected);
   });
 
   test('the order in which the values of a line arrive changes nothing', () => {
-    const reversed = byKey(fixture.lines.map((l) => (l.fieldValues
-      ? { ...l, fieldValues: Object.fromEntries(Object.entries(l.fieldValues).map(([id, held]) => [id, [...held].reverse()])) }
-      : l)));
-    for (const { list, expected } of fixture.cases) {
-      expect(outline(buildSections(list, reversed, ownKeys))).toEqual(expected);
+    for (const c of fixture.cases) {
+      const reversed = byKey(linesOf(c).map((l) => (l.fieldValues
+        ? { ...l, fieldValues: Object.fromEntries(Object.entries(l.fieldValues).map(([id, held]) => [id, [...held].reverse()])) }
+        : l)));
+      expect(outline(buildSections(c.list, reversed, ownKeys))).toEqual(c.expected);
     }
   });
 });

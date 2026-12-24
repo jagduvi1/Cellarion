@@ -565,7 +565,7 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
         </button>
       </div>
       <p className="pd-intro">
-        {t('personalData.intro', 'Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar, never published. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.')}
+        {t('personalData.intro', 'Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless you put the field on a wine list that you publish. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.')}
       </p>
 
       {!hasEntries && (

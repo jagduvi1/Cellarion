@@ -47,7 +47,7 @@ function countEntries(list) {
 
 // The grouping of an auto-mode list, as stored: one of the user's own fields
 // reads `personal.<key id>` and own_fields says what it is called, null when the
-// field is gone (the menu then leaves it out).
+// menu leaves it out (the field is gone, or the cellar has another owner).
 function groupingOut(grouping, keys) {
   const levels = grouping.levels?.length ? grouping.levels : groupingLevels(grouping);
   const within = grouping.withinGroup || 'country-region-name';

@@ -174,6 +174,27 @@
   white-space: nowrap;
 }
 
+/* A button of the heading order with nothing to do. */
+.wle-heading-order .wle-order-off {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.wle-heading-order .wle-reorder-btn.wle-order-off {
+  opacity: 0.25;
+}
+
+/* Read by screen readers, not shown. */
+.wle-heading-order-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 p.wle-auto-options-wide {
   margin: 0;
 }

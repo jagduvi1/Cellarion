@@ -315,13 +315,13 @@ const wineListSchema = new mongoose.Schema({
 wineListSchema.index({ user: 1, cellar: 1 });
 
 // Total-entry cap. A real restaurant menu is well under this; the cap exists
-// because the PUBLIC, unauthenticated PDF endpoint renders every entry
-// synchronously and buffers the whole document in the backend heap — without a
-// cap one account could publish a multi-thousand-entry list and DoS the whole
-// service via a few anonymous PDF requests. Enforced HERE (pre-save) so every
-// write path is covered: REST create/update/duplicate AND the MCP add_to_list
-// tool + its undo. Thrown as a ValidationError so the REST routes (→400) and
-// the MCP tool (→invalid_input) both surface it cleanly.
+// because the PUBLIC, unauthenticated PDF endpoint renders every entry in the
+// backend process, one document at a time, and buffers the whole document in
+// its heap — without a cap one account could publish a multi-thousand-entry
+// list and DoS the service via a few anonymous PDF requests. Enforced HERE
+// (pre-save) so every write path is covered: REST create/update/duplicate AND
+// the MCP add_to_list tool + its undo. Thrown as a ValidationError so the REST
+// routes (→400) and the MCP tool (→invalid_input) both surface it cleanly.
 const MAX_ENTRIES_PER_LIST = 500;
 
 /** Total entries across BOTH containers (autoGroupEntries + every section). */
@@ -344,6 +344,12 @@ function entryCapError(doc) {
 
 wineListSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
+  // The order of a field's headings goes with its level. A client that only
+  // changes the levels leaves it behind, where the editor does not show it and
+  // it would keep the field from being deleted (services/personalData).
+  const orders = this.autoGrouping?.headingOrder;
+  const kept = orders?.filter((o) => this.autoGrouping.levels?.includes(o.field));
+  if (orders && kept.length < orders.length) this.autoGrouping.headingOrder = kept;
   // groupBy, the single-level field, always mirrors the first nested level, so
   // a reader of groupBy alone (and a client that only sends groupBy) agrees.
   // It has no word for an own field: 'type' stands in.

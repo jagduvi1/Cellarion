@@ -32,6 +32,7 @@ const PersonalDataEntry = require('../models/PersonalDataEntry');
 const SavedDashboard = require('../models/SavedDashboard');
 const SavedView = require('../models/SavedView');
 const WineList = require('../models/WineList');
+const Cellar = require('../models/Cellar');
 const User = require('../models/User');
 const svc = require('./personalData');
 
@@ -588,10 +589,13 @@ describe('audit 2026-09-14 findings on the key vocabulary', () => {
     PersonalDataKey.findOne.mockResolvedValue(keyDoc());
     PersonalDataEntry.countDocuments.mockResolvedValue(0);
     WineList.find.mockReturnValue(chain(['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => ({ name }))));
+    Cellar.distinct.mockResolvedValueOnce([oid('9')]);
     const res = await svc.deleteKey(ME, KEY_ID);
     expect(res).toEqual({ ok: false, code: 'in_use', message: '"Falstaff" is used by wine lists (Spring, Summer, Autumn, …) — remove it there first' });
-    // Only the caller's own lists are asked about.
-    expect(WineList.find).toHaveBeenCalledWith(expect.objectContaining({ user: ME }));
+    // Only the caller's own lists are asked about, in cellars that are theirs
+    // and not deleted: another list cannot be opened to take the field off it.
+    expect(WineList.find).toHaveBeenCalledWith(expect.objectContaining({ user: ME, cellar: { $in: [oid('9')] } }));
+    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', { user: ME, deletedAt: null });
     expect(PersonalDataKey.deleteOne).not.toHaveBeenCalled();
   });
 

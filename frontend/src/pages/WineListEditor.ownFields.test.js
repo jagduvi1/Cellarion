@@ -70,6 +70,7 @@ const headingsOf = (name) => {
     return `${title.textContent} (${count.textContent})`;
   });
 };
+const isOff = (button) => button.getAttribute('aria-disabled') === 'true';
 const saved = async () => {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
   return api.updateWineList.mock.calls.at(-1)[2];
@@ -126,10 +127,12 @@ describe('grouping and sorting by an own field', () => {
   test('moving a heading writes the whole order, the preview follows, and A–Z clears it', async () => {
     await open(listOf({ autoGrouping: { levels: [ref('Style')] } }));
     expect(headingsOf('Style')).toEqual(['Crisp (2 wines)', 'Round (1 wine)', 'Bold (1 wine)', 'Other (3 wines)']);
-    const reset = screen.getByRole('button', { name: 'Order of its choices' });
-    expect(reset).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move up: Crisp' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move down: Bold' })).toBeDisabled();
+    const reset = () => screen.getByRole('button', { name: 'Order of its choices: undo your own order of Style' });
+    expect(reset()).toHaveTextContent('Order of its choices');
+    expect(isOff(reset())).toBe(true);
+    expect(isOff(screen.getByRole('button', { name: 'Move up: Crisp' }))).toBe(true);
+    expect(isOff(screen.getByRole('button', { name: 'Move down: Crisp' }))).toBe(false);
+    expect(isOff(screen.getByRole('button', { name: 'Move down: Bold' }))).toBe(true);
     // The heading for wines without a value stays last.
     expect(screen.queryByRole('button', { name: /: Other$/ })).not.toBeInTheDocument();
 
@@ -143,15 +146,35 @@ describe('grouping and sorting by an own field', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Bold', 'Crisp', 'Other']);
 
     await tab(/^Wines/);
-    fireEvent.click(screen.getByRole('button', { name: 'Order of its choices' }));
+    expect(isOff(reset())).toBe(false);
+    fireEvent.click(reset());
     expect(headingsOf('Style')).toEqual(['Crisp (2 wines)', 'Round (1 wine)', 'Bold (1 wine)', 'Other (3 wines)']);
     expect((await saved()).autoGrouping.headingOrder).toEqual([]);
   });
 
+  test('a button that has done its work keeps the keyboard focus, does nothing more, and the new place is said aloud', async () => {
+    await open(listOf({ autoGrouping: { levels: [ref('Style')] } }));
+    const group = within(screen.getByRole('group', { name: 'Order of the headings: Style' }));
+    expect(group.getByRole('status')).toBeEmptyDOMElement();
+    const press = (button) => { button.focus(); fireEvent.click(button); return button; };
+
+    const up = press(group.getByRole('button', { name: 'Move up: Round' }));
+    expect(group.getByRole('status')).toHaveTextContent('Round: number 1 of 3');
+    expect(isOff(up)).toBe(true);
+    expect(up).toHaveFocus();
+    fireEvent.click(up);
+    expect(headingsOf('Style')).toEqual(['Round (1 wine)', 'Crisp (2 wines)', 'Bold (1 wine)', 'Other (3 wines)']);
+
+    const reset = press(group.getByRole('button', { name: /undo your own order/ }));
+    expect(isOff(reset)).toBe(true);
+    expect(reset).toHaveFocus();
+    expect(group.getByRole('status')).toBeEmptyDOMElement();
+  });
+
   test('the button is named after the order it goes back to', async () => {
     await open(listOf({ autoGrouping: { levels: [ref('Shelf'), ref('Organic')] } }));
-    expect(screen.getByRole('button', { name: 'A–Z' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Yes first' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^A–Z: / })).toHaveTextContent('A–Z');
+    expect(screen.getByRole('button', { name: /^Yes first: / })).toHaveTextContent('Yes first');
     fireEvent.click(screen.getByRole('button', { name: 'Move down: Organic: yes' }));
     expect((await saved()).autoGrouping.headingOrder).toEqual([{ field: ref('Organic'), values: ['false', 'true'] }]);
   });
@@ -216,13 +239,36 @@ describe('your fields on each wine', () => {
   });
 });
 
-test('a list that uses own fields does not open without them: its next save would drop them', async () => {
-  api.getWineList.mockResolvedValue(res({ ...listOf({ autoGrouping: { levels: [ref('Shelf')] } }), resolvedWines: soldOut }));
-  api.getCellarWines.mockResolvedValue(res(inCellar));
-  getPersonalDataKeys.mockRejectedValue(new Error('offline'));
-  render(<WineListEditor />);
-  expect(await screen.findByText('Failed to load wine list.')).toBeInTheDocument();
-  expect(screen.queryByLabelText('Group by')).not.toBeInTheDocument();
+describe('when the fields could not be read', () => {
+  const load = (list) => {
+    api.getWineList.mockResolvedValue(res({ ...list, resolvedWines: soldOut }));
+    api.getCellarWines.mockResolvedValue(res(inCellar));
+    getPersonalDataKeys.mockReset().mockRejectedValueOnce(new Error('offline'));
+    return () => render(<WineListEditor />);
+  };
+
+  test('a list that uses them asks once more, and opens when that works', async () => {
+    const show = load(listOf({ autoGrouping: { levels: [ref('Shelf')] } }));
+    getPersonalDataKeys.mockResolvedValue(res({ keys: KEYS }));
+    show();
+    expect(await screen.findByLabelText('Group by')).toHaveValue(ref('Shelf'));
+    expect(getPersonalDataKeys).toHaveBeenCalledTimes(2);
+  });
+
+  test('it does not open without them: a change of its grouping would be saved without them', async () => {
+    const show = load(listOf({ autoGrouping: { levels: [ref('Shelf')] } }));
+    getPersonalDataKeys.mockRejectedValue(new Error('offline'));
+    show();
+    expect(await screen.findByText('Failed to load wine list.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Group by')).not.toBeInTheDocument();
+    expect(getPersonalDataKeys).toHaveBeenCalledTimes(2);
+  });
+
+  test('a list that uses none opens and does not ask again', async () => {
+    load(listOf())();
+    expect(await screen.findByLabelText('Group by')).toHaveValue('type');
+    expect(getPersonalDataKeys).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('opening and leaving a list that uses own fields saves nothing', async () => {

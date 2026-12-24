@@ -111,10 +111,10 @@ router.get('/:shareToken/pdf', async (req, res) => {
     if (!wineList) return res.status(404).json({ error: 'Wine list not found or not published' });
     if (!(await cellarIsActive(wineList))) return res.status(404).json({ error: 'Wine list not found or not published' });
 
-    // Defence-in-depth for the synchronous, heap-buffered render: the
+    // Defence-in-depth for the heap-buffered render, one at a time: the
     // write-side pre-save cap stops any NEW list exceeding
     // MAX_ENTRIES_PER_LIST, but refuse to render a pre-existing over-cap list
-    // here too rather than block the event loop / OOM the worker.
+    // here too rather than hold up every other PDF / OOM the worker.
     const totalEntries = (wineList.autoGroupEntries?.length || 0) +
       (wineList.sections || []).reduce((n, s) => n + (s.entries?.length || 0), 0);
     if (totalEntries > (WineList.MAX_ENTRIES_PER_LIST || 500)) {

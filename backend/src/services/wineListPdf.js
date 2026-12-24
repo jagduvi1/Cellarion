@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { entryKey } = require('./wineListData');
 const { localizedName } = require('../utils/localizedName');
+const { pdfText } = require('../utils/pdfText');
 const { NO_OWN_FIELDS, isFieldRef, isHeadingKey, shownFields, fieldGroups, compareByField } = require('../utils/wineListFields');
 
 // Page dimensions (points, 72pt = 1 inch)
@@ -128,7 +129,9 @@ function sortInForce(withinGroup, ownKeys) {
 
 // A wine missing the field of a nested level falls back up the geography —
 // but never to the heading it already sits under ("Italy › Italy"): that
-// goes to "Other", which sorts last.
+// goes to "Other", which sorts last. `parentKey` is the nearest built-in
+// heading above: a value of an own field that happens to read like a region
+// is not that region.
 function groupKeyOf(wine, level, parentKey) {
   // Mirrors frontend/src/utils/wineListSections.js: Other = a drink that is
   // not wine; a wine of unknown colour is its own group.
@@ -317,7 +320,7 @@ function buildAutoSections(wineList, wineMap, ownFields) {
         wines: [],
       };
       out.push(section);
-      walk(group.wines, depth + 1, level + 1, section, group.key);
+      walk(group.wines, depth + 1, level + 1, section, isFieldRef(levels[depth]) ? parentKey : group.key);
     }
   };
   walk(wines, 0, 0, null, null);
@@ -356,6 +359,24 @@ function formatTypeTitle(type, lang = 'en') {
   return titles[type] || type.charAt(0).toUpperCase() + type.slice(1);
 }
 
+// The longest a render works before it lets other requests run. The public PDF
+// needs no sign-in, and 500 wines with long texts are seconds of work.
+const RENDER_SLICE_MS = 25;
+
+/** Await it often: it gives way once `RENDER_SLICE_MS` have passed since it last did. */
+function slices() {
+  let since = Date.now();
+  return async () => {
+    if (Date.now() - since < RENDER_SLICE_MS) return;
+    await new Promise((resolve) => { setImmediate(resolve); });
+    since = Date.now();
+  };
+}
+
+// Renders wait for each other: started together they would take turns, and all
+// of them hold their pages in memory until the last is done.
+let rendering = Promise.resolve();
+
 /**
  * Generate a wine list PDF and return a readable stream.
  *
@@ -364,7 +385,14 @@ function formatTypeTitle(type, lang = 'en') {
  * @param {Object} [opts] - Optional: { publicUrl } for QR code, { ownFields } as buildSections
  * @returns {Promise<PDFDocument>} - A PDFKit document (readable stream)
  */
-async function generateWineListPdf(wineList, wineMap, opts = {}) {
+function generateWineListPdf(wineList, wineMap, opts = {}) {
+  const render = rendering.then(() => renderWineListPdf(wineList, wineMap, opts));
+  const done = () => undefined; // a failed render is its caller's; the next one starts
+  rendering = render.then(done, done);
+  return render;
+}
+
+async function renderWineListPdf(wineList, wineMap, opts) {
   const layout = wineList.layout || {};
   const branding = wineList.branding || {};
   const lang = wineList.language || 'en';
@@ -419,13 +447,19 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
   // first entry gets the room of an entry with two lines, or its own height
   // when the owner's fields make it taller.
   const FIRST_ENTRY_HEIGHT = 26;
-  const headingTitle = (section, continued) => (continued ? `${section.title} (${continuedLabel})` : section.title);
+  /** A heading as printed. On a list with own fields it may be any text its owner wrote. */
+  const headingTitle = (section, continued) => {
+    let title = String(section.title);
+    if (continued) title += ` (${continuedLabel})`;
+    if (!section.level) title = title.toUpperCase();
+    return ownFields.keys.size ? pdfText(title) : title;
+  };
   const headingHeight = (section, { continued = false } = {}) => {
     const level = section.level || 0;
-    const title = String(headingTitle(section, continued));
+    const title = headingTitle(section, continued);
     if (level === 0) {
       doc.font(fontBold).fontSize(13);
-      return doc.heightOfString(title.toUpperCase(), { width: contentWidth }) + 30;
+      return doc.heightOfString(title, { width: contentWidth }) + 30;
     }
     if (level === 1) {
       doc.font(fontBold).fontSize(10.5);
@@ -444,7 +478,7 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
     if (level === 0) {
       doc.moveDown(first ? 0.5 : 1.2);
       doc.font(fontBold).fontSize(13).fillColor(scheme.accent);
-      doc.text(title.toUpperCase(), margin, doc.y, { width: contentWidth });
+      doc.text(title, margin, doc.y, { width: contentWidth });
       doc.moveDown(0.2);
       doc.moveTo(margin, doc.y).lineTo(margin + contentWidth, doc.y)
         .strokeColor(scheme.line).lineWidth(0.5).stroke();
@@ -481,7 +515,9 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
   renderHeader(doc, branding, scheme, fontBold, fontItalic, contentWidth, margin, qrBuffer);
 
   // --- Sections ---
+  const giveWay = slices();
   for (let i = 0; i < sections.length; i++) {
+    await giveWay();
     const section = sections[i];
     const level = section.level || 0;
     // Ancestors only while deciding the break: a break placed between two
@@ -516,6 +552,7 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
     let lastSubHeader = null;
 
     for (const wine of section.wines) {
+      await giveWay();
       if (wine.lastBottle) anyLastBottle = true;
 
       let sub = null;
@@ -610,11 +647,13 @@ function entryName(wine) {
 
 const ENTRY_INDENT = 20;
 const PRICE_COLUMN = 100;
-// What the owner's fields may take of a page. One value of the longest text a
-// field holds fits; several long values joined are cut with "…", so that an
-// entry always fits on a page of its own.
-const MAX_BEFORE_LINES = 4;
-const MAX_BELOW_LINES = 12;
+// The most lines the owner's fields take of one entry: before the name, a text
+// of the longest length a field holds; under the wine, one such text in
+// ordinary letters for each field it can show. Several long values joined are
+// cut with "…", so that an entry always fits on a page of its own and 500 of
+// them stay affordable.
+const MAX_BEFORE_LINES = 13;
+const MAX_BELOW_LINES = 15;
 
 /**
  * Break a text without line breaks into lines of at most `width` in the
@@ -645,7 +684,7 @@ function wrapLines(doc, text, width, maxLines) {
     }
     line = word;
     used = wordWidth;
-    if (lines.length > maxLines) break;
+    if (lines.length >= maxLines) break; // `line` is one too many: cut below
   }
   if (line) lines.push(line);
   if (lines.length > maxLines) {
@@ -663,8 +702,9 @@ function wrapLines(doc, text, width, maxLines) {
  *
  * An entry without own fields has fixed positions. With them every line is
  * measured: `before` stands left of the name, or above it when it is too long
- * for that, and each text in `below` follows the producer line, wrapped.
- * `before` and `below` are lines to print: [{ text, y }].
+ * for that, and each text in `below` follows the producer line, wrapped. The
+ * texts in `below` share MAX_BELOW_LINES, at least one line each. `before` and
+ * `below` are lines to print: [{ text, y }].
  */
 function entryLayout(doc, wine, { contentWidth, fontBold, fontItalic, lang }) {
   const details = entryDetails(wine, lang);
@@ -675,7 +715,7 @@ function entryLayout(doc, wine, { contentWidth, fontBold, fontItalic, lang }) {
 
   doc.font(fontBold).fontSize(9.5);
   if (wine.fieldsBefore) {
-    const text = wine.fieldsBefore.join(' · ');
+    const text = pdfText(wine.fieldsBefore.join(' · '));
     const textWidth = doc.widthOfString(text);
     if (textWidth <= nameColumn * 0.4) {
       box.before.push({ text, y: 0 });
@@ -693,13 +733,15 @@ function entryLayout(doc, wine, { contentWidth, fontBold, fontItalic, lang }) {
   box.detailsY = y;
   if (details) y += doc.heightOfString(details, { width }) + 1;
   const lineHeight = doc.currentLineHeight(true);
-  for (const text of wine.fieldsBelow || []) {
-    for (const line of wrapLines(doc, text, width, MAX_BELOW_LINES)) {
+  const texts = wine.fieldsBelow || [];
+  texts.forEach((text, i) => {
+    const toFollow = texts.length - 1 - i;
+    for (const line of wrapLines(doc, pdfText(text), width, MAX_BELOW_LINES - box.below.length - toFollow)) {
       box.below.push({ text: line, y });
       y += lineHeight;
     }
     y += 1;
-  }
+  });
   box.height = y + 3;
   return box;
 }

@@ -633,6 +633,30 @@ async function updateKey(userId, keyId, { name, unit, enumOptions } = {}) {
 }
 
 /**
+ * The member's wine lists that would silently lose a heading, their sort or a
+ * line on every wine without the field `ref`, on a menu that may be public.
+ *
+ * Only uses the member can see and take away count, or the key could never be
+ * deleted: not the grouping stored on a list whose sections are made by hand
+ * (the editor hides it and nothing renders it), and not a list whose cellar is
+ * deleted or has another owner (it cannot be opened).
+ */
+async function wineListsUsing(userId, ref) {
+  const uses = (path) => ({ [path]: ref });
+  return WineList.find({
+    user: userId,
+    cellar: { $in: await Cellar.distinct('_id', { user: userId, deletedAt: null }) },
+    $or: [
+      uses('layout.wineFields.field'),
+      {
+        structureMode: { $ne: 'custom' },
+        $or: ['autoGrouping.levels', 'autoGrouping.withinGroup', 'autoGrouping.headingOrder.field'].map(uses),
+      },
+    ],
+  }).select('name').lean();
+}
+
+/**
  * Delete a key that holds no entries. A key with values behind it is refused
  * — delete or move the entries first, so nothing stored ever loses its
  * definition. Returns the full definition so a caller (MCP undo) can put the
@@ -653,13 +677,7 @@ async function deleteKey(userId, keyId) {
   const [boards, views, wineLists] = await Promise.all([
     SavedDashboard.find({ user: userId }).select('name query').lean(),
     SavedView.find({ user: userId }).select('name query').lean(),
-    // A wine list would silently lose a heading, its sort or a line on every
-    // wine, on a menu that may be public.
-    WineList.find({
-      user: userId,
-      $or: ['autoGrouping.levels', 'autoGrouping.withinGroup', 'autoGrouping.headingOrder.field', 'layout.wineFields.field']
-        .map((path) => ({ [path]: ref })),
-    }).select('name').lean(),
+    wineListsUsing(userId, ref),
   ]);
   const inUseBy = (where, names) => fail('in_use',
     `"${key.name}" is used by ${where} (${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}) — remove it there first`);

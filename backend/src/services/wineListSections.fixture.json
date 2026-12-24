@@ -1,5 +1,5 @@
 {
-  "about": "The sections a wine list renders to when it uses its owner's own data fields. Asserted by backend/src/services/wineListFields.test.js against services/wineListPdf (the public menu and the PDF) and by frontend/src/utils/wineListFields.test.js against utils/wineListSections (the editor's preview), so the two cannot drift apart. keys: rows of GET /api/personal-data/keys. lines: rows of GET /api/wine-lists/cellar-wines. cases: a stored list and the headings and wines it must give. Every wine is made up.",
+  "about": "The sections a wine list renders to when it uses its owner's own data fields. Asserted by backend/src/services/wineListFields.test.js against services/wineListPdf (the public menu and the PDF) and by frontend/src/utils/wineListFields.test.js against utils/wineListSections (the editor's preview), so the two cannot drift apart. keys: rows of GET /api/personal-data/keys. lines: rows of GET /api/wine-lists/cellar-wines. cases: a stored list and the headings and wines it must give; the lines of a case are added to the shared ones, in place of one with the same wine. Every wine is made up.",
   "keys": [
     {"_id": "a00000000000000000000001", "name": "Shelf", "type": "text", "unit": null, "enumOptions": null},
     {"_id": "a00000000000000000000002", "name": "Bin", "type": "integer", "unit": null, "enumOptions": null},
@@ -7,7 +7,10 @@
     {"_id": "a00000000000000000000004", "name": "Organic", "type": "boolean", "unit": null, "enumOptions": null},
     {"_id": "a00000000000000000000005", "name": "Last tasted", "type": "date", "unit": null, "enumOptions": null},
     {"_id": "a00000000000000000000006", "name": "Style", "type": "enum", "unit": null, "enumOptions": ["Crisp", "Round", "Bold"]},
-    {"_id": "a00000000000000000000007", "name": "Serve with", "type": "text", "unit": null, "enumOptions": null}
+    {"_id": "a00000000000000000000007", "name": "Serve with", "type": "text", "unit": null, "enumOptions": null},
+    {"_id": "a00000000000000000000008", "name": "Cellar temp", "type": "decimal", "unit": "°C", "enumOptions": null},
+    {"_id": "a00000000000000000000009", "name": "Area", "type": "text", "unit": null, "enumOptions": null},
+    {"_id": "a00000000000000000000010", "name": "Weight", "type": "enum", "unit": null, "enumOptions": ["Light", "Medium  to\nfull"]}
   ],
   "lines": [
     {"wine": {"_id": "b00000000000000000000001", "name": "Alder White", "producer": "Fern Hill", "type": "white", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Loire"}, "grapes": []}, "vintage": "2021", "bottleSize": "750ml", "stock": 3, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 1203, "count": 3}], "a00000000000000000000003": [{"value": 13.5, "count": 3}], "a00000000000000000000004": [{"value": true, "count": 3}], "a00000000000000000000005": [{"value": "2026-12-24", "count": 3}], "a00000000000000000000006": [{"value": "Crisp", "count": 3}], "a00000000000000000000007": [{"value": "Oysters, and anything else out of the sea", "count": 3}]}},
@@ -548,6 +551,161 @@
         {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White"}]},
         {"title": "Rosé Wines", "level": 0, "wines": [{"name": "Dogwood Rosé"}]},
         {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}]}
+      ]
+    },
+    {
+      "name": "texts A–Z as the language of the list sorts them: in Swedish Å comes after Z",
+      "lines": [
+        {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Zeta", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000001", "name": "Alder White", "producer": "Fern Hill", "type": "white", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Loire"}, "grapes": []}, "vintage": "2021", "bottleSize": "750ml", "stock": 3, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Åbo", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Alby", "count": 1}]}}
+      ],
+      "list": {
+        "structureMode": "auto",
+        "language": "sv",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Alby", "level": 0, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Zeta", "level": 0, "wines": [{"name": "Aspen Red"}]},
+        {"title": "Åbo", "level": 0, "wines": [{"name": "Alder White"}]}
+      ]
+    },
+    {
+      "name": "and in English it is an A",
+      "lines": [
+        {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Zeta", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000001", "name": "Alder White", "producer": "Fern Hill", "type": "white", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Loire"}, "grapes": []}, "vintage": "2021", "bottleSize": "750ml", "stock": 3, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Åbo", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Alby", "count": 1}]}}
+      ],
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Åbo", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Alby", "level": 0, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Zeta", "level": 0, "wines": [{"name": "Aspen Red"}]}
+      ]
+    },
+    {
+      "name": "a number keeps its sign and every digit it was entered with; 0 is a value, shown and sorted",
+      "lines": [
+        {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000002": [{"value": 2, "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000002": [{"value": 0, "count": 1}], "a00000000000000000000008": [{"value": 3.41525, "count": 1}, {"value": -2.5, "count": 1}]}}
+      ],
+      "list": {
+        "structureMode": "auto",
+        "language": "sv",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.a00000000000000000000002"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000002", "place": "before"}, {"field": "personal.a00000000000000000000008", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Röda Viner", "level": 0, "wines": [{"name": "Cedar Red", "fieldsBefore": ["0"], "fieldsBelow": ["Cellar temp: -2,5 °C, 3,41525 °C"]}, {"name": "Aspen Red", "fieldsBefore": ["2"]}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "a choice with white space in it prints on one line, as a heading and on the wine",
+      "lines": [
+        {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000010": [{"value": "Medium  to\nfull", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000010": [{"value": "Light", "count": 1}]}}
+      ],
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000010"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000010", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Light", "level": 0, "wines": [{"name": "Aspen Red", "fieldsBelow": ["Light"]}]},
+        {"title": "Medium to full", "level": 0, "wines": [{"name": "Cedar Red", "fieldsBelow": ["Medium to full"]}]}
+      ]
+    },
+    {
+      "name": "own fields on the second and the third level, each in its own order",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type", "personal.a00000000000000000000001", "personal.a00000000000000000000006"], "headingOrder": [{"field": "personal.a00000000000000000000001", "values": ["Shelf 10", "Shelf 2"]}, {"field": "personal.a00000000000000000000006", "values": ["Bold", "Round"]}]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": []},
+        {"title": "Shelf 10", "level": 1, "wines": []},
+        {"title": "Bold", "level": 2, "wines": [{"name": "Birch Red"}]},
+        {"title": "Other", "level": 2, "wines": [{"name": "Aspen Red"}]},
+        {"title": "Shelf 2", "level": 1, "wines": [{"name": "Cedar Red"}]}
+      ]
+    },
+    {
+      "name": "a region keeps its name under a value that reads the same",
+      "lines": [
+        {"wine": {"_id": "b00000000000000000000002", "name": "Birch Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2019", "bottleSize": "750ml", "stock": 4, "avgPrice": null, "fieldValues": {"a00000000000000000000009": [{"value": "Tuscany", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000009": [{"value": "Tuscany", "count": 1}]}},
+        {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000009": [{"value": "Tuscany", "count": 1}]}}
+      ],
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000009", "region"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Tuscany", "level": 0, "wines": []},
+        {"title": "Piedmont", "level": 1, "wines": [{"name": "Aspen Red"}, {"name": "Birch Red"}]},
+        {"title": "Tuscany", "level": 1, "wines": [{"name": "Cedar Red"}]}
+      ]
+    },
+    {
+      "name": "a wine without a region does not repeat the country above it, also when an own field stands between them",
+      "lines": [
+        {"wine": {"_id": "b00000000000000000000008", "name": "Gorse White", "producer": "Low Tide", "type": "white", "country": {"name": "Spain"}, "region": null, "grapes": []}, "vintage": "2022", "bottleSize": "750ml", "stock": 1, "avgPrice": null, "fieldValues": {"a00000000000000000000009": [{"value": "Coast", "count": 1}]}}
+      ],
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["country", "personal.a00000000000000000000009", "region"], "collapseSingle": false},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000008", "vintage": "2022", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Spain", "level": 0, "wines": []},
+        {"title": "Coast", "level": 1, "wines": []},
+        {"title": "Other", "level": 2, "wines": [{"name": "Gorse White"}]}
       ]
     }
   ]

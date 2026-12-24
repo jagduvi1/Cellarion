@@ -34,7 +34,7 @@ if (!URI) console.warn('services/wineListFieldValues.mongo.test.js skipped: set 
 
 const oid = () => new mongoose.Types.ObjectId();
 const [OWNER, MEMBER] = [oid(), oid()];
-const [HOME, OTHER_CELLAR] = [oid(), oid()];
+const [HOME, OTHER_CELLAR, HANDED_OVER, DELETED] = [oid(), oid(), oid(), oid()];
 const [ALDER, BIRCH, CEDAR] = [oid(), oid(), oid()];
 const K = { section: oid(), bin: oid(), abv: oid(), paidTo: oid(), membersSection: oid() };
 const ref = (keyId) => `personal.${keyId}`;
@@ -111,6 +111,9 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
     await Cellar.collection.insertMany([
       { _id: HOME, name: 'Home', user: OWNER, members: [{ user: MEMBER, role: 'editor' }], deletedAt: null },
       { _id: OTHER_CELLAR, name: 'Second', user: OWNER, members: [], deletedAt: null },
+      // Was the owner's; the other member has it now, and the owner stayed on.
+      { _id: HANDED_OVER, name: 'Third', user: MEMBER, members: [{ user: OWNER, role: 'editor' }], deletedAt: null },
+      { _id: DELETED, name: 'Fourth', user: OWNER, members: [], deletedAt: new Date() },
     ]);
     await WineDefinition.collection.insertMany([
       { _id: ALDER, name: 'Alder', producer: 'Fern Hill', type: 'red', country: italy, normalizedKey: 'alder' },
@@ -193,6 +196,23 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       expect(sorted(values.get(lineId(ALDER, '2020'))[K.bin])).toEqual([{ value: 7, count: 1 }, { value: 8, count: 1 }]);
     });
 
+    test('texts that print the same are one value: white space between words, and an accent typed on its own', async () => {
+      const wine = oid();
+      const bottles = [bottle(wine, '2018'), bottle(wine, '2018'), bottle(wine, '2018')];
+      const { insertedIds } = await PersonalDataEntry.collection.insertMany([
+        onBottle(K.section, bottles[0], 'Caf\u00e9 shelf'), onBottle(K.section, bottles[1], 'Cafe\u0301  shelf'), onBottle(K.section, bottles[2], 'Caf\u00e9\r\nshelf'),
+        onBottle(K.section, bottles[2], 'Caf\u00e9 shelf'),
+      ]);
+      await Bottle.collection.insertMany(bottles);
+      const { values } = await loadOwnFields(listUsing({ autoGroupEntries: [line(wine, '2018')] }));
+      const all = await loadAllFieldValues({ ownerId: OWNER, cellarId: HOME, lines: [line(wine, '2018')] });
+      await Promise.all([
+        Bottle.collection.deleteMany({ wineDefinition: wine }),
+        PersonalDataEntry.collection.deleteMany({ _id: { $in: Object.values(insertedIds) } }),
+      ]);
+      for (const from of [values, all]) expect(from.get(lineId(wine, '2018'))).toEqual({ [K.section]: [{ value: 'Caf\u00e9 shelf', count: 3 }] });
+    });
+
     test("another member's entry, another member's key, a drunk bottle and a bottle of another cellar never count", async () => {
       const own = await loadOwnFields(listUsing({ autoGrouping: { levels: [ref(K.section), ref(K.membersSection)] } }));
       expect([...own.keys.keys()].sort()).toEqual([ref(K.section), ref(K.bin)].sort());
@@ -205,8 +225,9 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
 
     test('the entries are asked for by their author and the keys by their owner', async () => {
       const sent = await queriesOf(() => loadOwnFields(listUsing()));
-      expect(sent.map((q) => q.op).sort()).toEqual(['bottles.find', 'personaldataentries.find', 'personaldataentries.find', 'personaldatakeys.find']);
+      expect(sent.map((q) => q.op).sort()).toEqual(['bottles.find', 'cellars.findOne', 'personaldataentries.find', 'personaldataentries.find', 'personaldatakeys.find']);
       for (const { op, filter } of sent) {
+        if (op === 'cellars.findOne') expect(String(filter.user)).toBe(String(OWNER));
         if (op === 'personaldatakeys.find') expect(String(filter.user)).toBe(String(OWNER));
         if (op === 'personaldataentries.find') expect(String(filter.author)).toBe(String(OWNER));
       }
@@ -221,16 +242,16 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       expect(await queriesOf(() => loadOwnFields(listUsing({ structureMode: 'custom', sections: [{ entries: LINES }], layout: {} })))).toEqual([]);
     });
 
-    test('one query for a list whose only field is gone', async () => {
+    test('no entry is read for a list whose only field is gone', async () => {
       const gone = listUsing({ autoGrouping: { levels: [ref(oid())] }, layout: {} });
-      expect((await queriesOf(() => loadOwnFields(gone))).map((q) => q.op)).toEqual(['personaldatakeys.find']);
+      expect((await queriesOf(() => loadOwnFields(gone))).map((q) => q.op).sort()).toEqual(['cellars.findOne', 'personaldatakeys.find']);
     });
 
     test('the same queries for 500 lines as for one, each on an index', async () => {
       const many = Array.from({ length: 494 }, (_, i) => line(oid(), String(1900 + (i % 120))));
       const few = await queriesOf(() => loadOwnFields(listUsing({ autoGroupEntries: LINES.slice(0, 1) })));
       const lots = await queriesOf(() => loadOwnFields(listUsing({ autoGroupEntries: [...LINES, ...many] })));
-      expect(lots).toHaveLength(4);
+      expect(lots).toHaveLength(5);
       expect(lots.map((q) => q.op).sort()).toEqual(few.map((q) => q.op).sort());
       for (const { op, filter } of lots) {
         const plan = JSON.stringify((await mongoose.connection.db.collection(op.split('.')[0]).find(filter).explain()).queryPlanner.winningPlan);
@@ -267,6 +288,20 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       const { shareToken } = await newList();
       const { text } = await call('GET', `/public/${shareToken}`);
       for (const hidden of ['fields', 'personal.', '1203', '13.5', 'The 2019']) expect(text).not.toContain(hidden);
+    });
+
+    test('once the cellar is someone else\'s, the owner\'s notes are off the list: they could not take them off themselves', async () => {
+      const uses = {
+        autoGrouping: { levels: [ref(K.section)], withinGroup: ref(K.bin) },
+        layout: { wineFields: [{ field: ref(K.bin), place: 'before' }, { field: ref(K.abv), place: 'below' }] },
+      };
+      const theirs = await call('GET', `/public/${(await newList(uses)).shareToken}`);
+      expect(theirs.text).toContain('1203');
+
+      const { status, body, text } = await call('GET', `/public/${(await newList({ ...uses, cellar: HANDED_OVER })).shareToken}`);
+      expect(status).toBe(200);
+      expect(body.sections.map((s) => s.title)).toEqual(['White Wines', 'Red Wines']);
+      for (const note of ['1203', '13.5', 'Every year', 'The 2019', 'fields']) expect(text).not.toContain(note);
     });
 
     test('the PDF, which works on the hydrated list, prints what the web menu shows', async () => {
@@ -358,6 +393,24 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
         await WineList.deleteOne({ _id: id });
       }
       expect(await personalData.deleteKey(OWNER, spare._id)).toMatchObject({ ok: true });
+    });
+
+    test('a use its owner cannot see or reach does not keep a field from being deleted', async () => {
+      const PersonalDataKey = require('../models/PersonalDataKey');
+      const using = (field) => ({ autoGrouping: { levels: [field], withinGroup: field, headingOrder: [{ field, values: ['A'] }] } });
+      for (const over of [{ structureMode: 'custom' }, { cellar: DELETED }, { cellar: HANDED_OVER }]) {
+        const spare = await PersonalDataKey.create({ user: OWNER, name: 'Spare', type: 'text' });
+        const { id } = await newList({ ...using(ref(spare._id)), ...over });
+        expect({ over, res: await personalData.deleteKey(OWNER, spare._id) }).toEqual({ over, res: expect.objectContaining({ ok: true }) });
+        await WineList.deleteOne({ _id: id });
+      }
+    });
+
+    test('an order of headings left behind by a client that changes only the levels is not kept', async () => {
+      const { id } = await newList({ autoGroupEntries: [], autoGrouping: { levels: [ref(K.section)], headingOrder: [{ field: ref(K.section), values: ['A'] }] } });
+      const body = { autoGrouping: { levels: ['country'], headingOrder: [{ field: ref(K.section), values: ['A'] }] } };
+      expect((await call('PUT', `/${id}`, { as: OWNER, body })).body.autoGrouping).toMatchObject({ levels: ['country'], headingOrder: [] });
+      expect((await WineList.findById(id).lean()).autoGrouping.headingOrder).toEqual([]);
     });
 
     test('get_wine_list: the levels as stored with the names of the fields, the values per entry, the headings as rendered', async () => {

@@ -52,7 +52,7 @@ describe('withLevels', () => {
     expect(withLevels({}, [SHELF, 'country']).groupBy).toBe('type');
   });
 
-  test('a field that is no level any more loses its heading order, or it could never be deleted', () => {
+  test('a field that is no level any more loses its heading order', () => {
     const grouping = { levels: [SHELF, SPARE], headingOrder: [{ field: SHELF, values: ['b'] }, { field: SPARE, values: ['c'] }] };
     expect(withLevels(grouping, ['type', SPARE]).headingOrder).toEqual([{ field: SPARE, values: ['c'] }]);
   });

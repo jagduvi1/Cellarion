@@ -184,6 +184,8 @@ function formatTypeTitle(type, lang = 'en') {
 
 // A wine missing the field of a nested level falls back up the geography —
 // but never to the heading it already sits under: that goes to "Other", last.
+// `parentKey` is the nearest built-in heading above: a value of an own field
+// that happens to read like a region is not that region.
 function groupKeyOf(wine, level, parentKey) {
   // Other = a drink that is not wine; a wine of unknown colour is its own group.
   if (level === 'type') return wine.nonWine ? 'other' : (wine.type || 'unknown');
@@ -292,7 +294,7 @@ function buildAutoSections(wineList, winesByKey, ownKeys) {
         wines: [],
       };
       out.push(section);
-      walk(group.wines, depth + 1, level + 1, section, group.key);
+      walk(group.wines, depth + 1, level + 1, section, isFieldRef(levels[depth]) ? parentKey : group.key);
     }
   };
   walk(autoWines(wineList, winesByKey, ownKeys), 0, 0, null, null);

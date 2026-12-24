@@ -8,6 +8,7 @@
  * sign-in, so what another member of a shared cellar wrote about the same
  * bottle must not be in the result to begin with.
  */
+const Cellar = require('../models/Cellar');
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const Bottle = require('../models/Bottle');
@@ -34,6 +35,13 @@ function addValue(map, target, slot, value) {
 }
 
 /**
+ * A value as the list handles it. Two texts that print the same are one value:
+ * white space between words is one space, and an accent typed on its own is
+ * part of its letter.
+ */
+const listValue = (key, value) => (key.type === 'text' ? String(value).normalize('NFC').replace(/\s+/g, ' ').trim() : value);
+
+/**
  * The values each line holds of the given keys. A line is wine + vintage +
  * bottle size; per ACTIVE bottle of it in the cellar the bottle's own entry
  * counts, else a wine entry for exactly that vintage, else a wine entry for
@@ -44,11 +52,15 @@ function addValue(map, target, slot, value) {
  * Three queries whatever the number of lines, on the {author, wineDefinition},
  * {cellar, status} and {author, bottle} indexes.
  *
+ * @param {Array<{ _id, type }>} keys
  * @returns {Promise<Map<string, Object>>} entryKey → `{ <key id>: [{ value, count }] }`,
  *   only lines that hold a value (see utils/wineListFields for the shape)
  */
-async function valuesOfLines({ ownerId, cellarId, lines, keyIds }) {
+async function valuesOfLines({ ownerId, cellarId, lines, keys }) {
   const out = new Map();
+  const keyIds = keys.map((k) => k._id);
+  const keyById = new Map(keys.map((k) => [String(k._id), k]));
+  const valueOf = (entry) => listValue(keyById.get(String(entry.key)), entry.value);
   const wineIds = [...new Set(lines.map((l) => l.wine && String(l.wine)).filter(Boolean))];
   if (!wineIds.length || !keyIds.length) return out;
 
@@ -78,10 +90,10 @@ async function valuesOfLines({ ownerId, cellarId, lines, keyIds }) {
   const EVERY_VINTAGE = '';
   const ofWine = new Map();   // "wine|vintage" → key id → values
   for (const e of wineEntries) {
-    addValue(ofWine, `${e.wineDefinition}|${e.vintage || EVERY_VINTAGE}`, String(e.key), e.value);
+    addValue(ofWine, `${e.wineDefinition}|${e.vintage || EVERY_VINTAGE}`, String(e.key), valueOf(e));
   }
   const ofBottle = new Map(); // bottle id → key id → values
-  for (const e of bottleEntries) addValue(ofBottle, String(e.bottle), String(e.key), e.value);
+  for (const e of bottleEntries) addValue(ofBottle, String(e.bottle), String(e.key), valueOf(e));
 
   for (const line of lines) {
     const id = entryKey(line);
@@ -115,20 +127,28 @@ async function valuesOfLines({ ownerId, cellarId, lines, keyIds }) {
  * reference to a key that is gone, or that is not the list owner's, is absent
  * from the result.
  *
+ * The list stays with its owner when the cellar is handed to someone else
+ * (services/cellarTransfer), but its editor opens only for the cellar's owner:
+ * they could not take their notes off a published list any more, so from then
+ * on it is rendered without them.
+ *
  * @returns {Promise<{ keys: Map<string, Object>, values: Map<string, Object> }>}
  *   reference → key definition, and entryKey → values (valuesOfLines)
  */
 async function loadOwnFields(wineList) {
   const refs = fieldRefsInUse(wineList);
   if (!refs.length) return NO_OWN_FIELDS;
-  const found = await PersonalDataKey.find({ user: wineList.user, _id: { $in: refs.map(keyIdOf) } })
-    .select('name type unit enumOptions').lean();
-  if (!found.length) return NO_OWN_FIELDS;
+  const [found, stillTheirs] = await Promise.all([
+    PersonalDataKey.find({ user: wineList.user, _id: { $in: refs.map(keyIdOf) } })
+      .select('name type unit enumOptions').lean(),
+    Cellar.exists({ _id: wineList.cellar, user: wineList.user }),
+  ]);
+  if (!found.length || !stillTheirs) return NO_OWN_FIELDS;
   const values = await valuesOfLines({
     ownerId: wineList.user,
     cellarId: wineList.cellar,
     lines: allEntries(wineList),
-    keyIds: found.map((k) => k._id),
+    keys: found,
   });
   return { keys: new Map(found.map((k) => [fieldRef(k._id), k])), values };
 }
@@ -144,8 +164,8 @@ async function loadOwnFields(wineList) {
  */
 async function loadAllFieldValues({ ownerId, cellarId, lines }) {
   if (!lines.length) return new Map();
-  const keyIds = await PersonalDataKey.find({ user: ownerId }).distinct('_id');
-  return valuesOfLines({ ownerId, cellarId, lines, keyIds });
+  const keys = await PersonalDataKey.find({ user: ownerId }).select('type').lean();
+  return valuesOfLines({ ownerId, cellarId, lines, keys });
 }
 
 module.exports = { loadOwnFields, loadAllFieldValues };

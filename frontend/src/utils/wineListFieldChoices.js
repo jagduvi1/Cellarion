@@ -25,7 +25,11 @@ export async function loadOwnKeys(apiFetch) {
   }
 }
 
-/** Does the list refer to an own field? Editing one without its fields at hand would drop them. */
+/**
+ * Does the list refer to an own field? Without `ownKeys` its selects cannot
+ * show one, and the next change of a level or of the fields on each wine would
+ * be saved without it.
+ */
 export function usesOwnFields({ autoGrouping, layout }) {
   return [
     ...(autoGrouping?.levels || []),
@@ -47,8 +51,7 @@ export function fieldChoices(ownKeys, offered, selected, taken = []) {
 
 /**
  * The grouping with other levels. A field that is no longer a level loses its
- * heading order: nothing shows that order any more, and the field could never
- * be deleted while the list still named it.
+ * heading order, as it does when the server saves the list (models/WineList).
  */
 export function withLevels(grouping, levels) {
   const [first] = levels;
