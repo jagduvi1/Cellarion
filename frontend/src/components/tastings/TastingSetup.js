@@ -7,7 +7,9 @@ import FlightEditor from './FlightEditor';
 import PaperPanel from './PaperPanel';
 import PeoplePanel from './PeoplePanel';
 import PriceSetting, { CurrencyField } from './PriceSetting';
+import SavedField from './SavedField';
 import SaveState from './SaveState';
+import { fromLocalInput, toLocalInput } from './localTime';
 import { useAuth } from '../../contexts/AuthContext';
 import useSavedField from '../../hooks/useSavedField';
 import { startTasting, updateTasting } from '../../api/tastings';
@@ -16,47 +18,6 @@ import {
   GUESS_FIELDS, GUESS_POINTS, LIMITS, METHODS, MODES, REVEAL_STEPS, SCALES,
   guessFieldText, isRanked, keyHoldersFor, keyHolderText, methodText, modeText, needsHelper as asksForHelper, revealStepText,
 } from '../../config/tastings';
-
-const pad = (n, width = 2) => String(n).padStart(width, '0');
-// A datetime-local field speaks the device's own time, without a zone, and
-// takes a year only with its four digits.
-const toLocalInput = (iso) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fromLocalInput = (value) => {
-  if (!value) return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-};
-
-/** A text field that is saved when the host leaves it (hooks/useSavedField). One that is `required` is never saved empty. */
-function SavedField({ name, label, stored, maxLength, onSave, multiline = false, required = false, placeholder }) {
-  const field = useSavedField({ name, stored: stored || '', save: onSave });
-  const leave = () => {
-    const text = field.text.trim();
-    field.leave(required && !text ? undefined : text);
-  };
-  const props = {
-    className: 'input', value: field.text, maxLength, placeholder,
-    onFocus: () => field.type(field.text), onChange: (e) => field.type(e.target.value), onBlur: leave,
-  };
-  return (
-    <>
-      <label className="tasting-field">
-        <span>{label}</span>
-        {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
-      </label>
-      {field.waiting && <SaveState state="waiting" />}
-    </>
-  );
-}
-SavedField.propTypes = {
-  name: PropTypes.string.isRequired, label: PropTypes.string.isRequired, stored: PropTypes.string,
-  maxLength: PropTypes.number, onSave: PropTypes.func.isRequired, multiline: PropTypes.bool, required: PropTypes.bool, placeholder: PropTypes.string,
-};
 
 /**
  * The date and time, saved when the host leaves the field: while a year is

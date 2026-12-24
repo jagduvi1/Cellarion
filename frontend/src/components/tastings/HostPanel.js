@@ -10,6 +10,7 @@ import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
 import CostPanel from './TastingCost';
+import WriteupCard from './WriteupCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
@@ -82,8 +83,9 @@ SteadyList.propTypes = { children: PropTypes.node };
 /**
  * The host's side of a running tasting: who has scored what (never what they
  * scored), the reveal, the key, a late bottle, the people, with a phone and
- * without, what it cost, closing, and deleting it. `paper` is what is typed in for the
- * tasters on paper (hooks/usePaperEntries).
+ * without, what it cost, closing, and deleting it; and once it is closed the
+ * write-up. `paper` is what is typed in for the tasters on paper
+ * (hooks/usePaperEntries).
  *
  * What a reveal would lock somebody out of is said before it, on the list and
  * in the question: who is not done with a glass by the server's count, and whose
@@ -95,7 +97,7 @@ SteadyList.propTypes = { children: PropTypes.node };
  * first try was lost, or it was revealed on another screen) closes its question,
  * which never becomes one about the next wine.
  */
-export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, onDeleted }) {
+export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // The reveal the host is being asked to confirm, as it was offered when they
@@ -163,7 +165,9 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 
   return (
     <section className="tasting-host">
+      {tasting.can.writeup && <WriteupCard tasting={tasting} act={act} by={by} lookAgain={lookAgain} />}
       {costFirst && cost}
+
       {tasting.can.reveal && (
         <div className="tasting-card">
           <h2>{t('tastings.reveal.title', 'Reveal')}</h2>
@@ -215,7 +219,7 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
       {tasting.can.close && (
         <div className="tasting-card">
           <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
-          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.')}</p>
+          <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays here as a record.')}</p>
           <button type="button" className="btn btn-secondary" onClick={askClosing}>{t('tastings.close.title', 'Close the tasting')}</button>
         </div>
       )}
@@ -257,6 +261,8 @@ export default function HostPanel({ tasting, act, vocabulary, paper, lookAgain, 
 HostPanel.propTypes = {
   tasting: PropTypes.object.isRequired,
   act: PropTypes.func.isRequired,
+  // Whose what they type is on this device (utils/tastingSession).
+  by: PropTypes.string,
   vocabulary: PropTypes.object,
   paper: PropTypes.object,
   lookAgain: PropTypes.func.isRequired,

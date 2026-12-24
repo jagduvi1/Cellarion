@@ -209,8 +209,31 @@ const entrySchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now },
 }, { _id: false });
 
+// What the host wrote about the evening once it was closed, and the page it is
+// published on (services/tastingWriteupOps). It belongs to the host who wrote
+// it: whatever gives the tasting another host takes it away in the same write
+// and deletes the reports on it.
+const writeupSchema = new mongoose.Schema({
+  // Plain text with its line breaks. Empty is allowed: the page then shows the results alone.
+  text: { type: String, maxlength: LIMITS.writeup, default: '' },
+  // The link of the page, there exactly while it is published. Kept as it is,
+  // like joinCode, because the host has to be shown it again.
+  token: { type: String, default: null },
+  publishedAt: { type: Date, default: null },
+  editedAt: { type: Date, default: null },
+  // When a moderator took the page down; the next publication clears it.
+  takenDownAt: { type: Date, default: null },
+}, { _id: false });
+
 const tastingSchema = new mongoose.Schema({
   host: { type: ObjectId, ref: 'User', required: true },
+  // The tasting passed to its host when the account of the one who held it was
+  // erased (services/tastingErasure): they are never named as who hosted it.
+  hostInherited: { type: Boolean, default: false },
+  // The group whose evening this is (models/TastingGroup), or null. One that
+  // points at a group that is gone reads as none everywhere, and is cleared by
+  // the daily job (services/tastingGroupRetention).
+  group: { type: ObjectId, ref: 'TastingGroup', default: null },
   name: {
     type: String,
     required: [true, 'A tasting needs a name'],
@@ -235,6 +258,9 @@ const tastingSchema = new mongoose.Schema({
   // What the tasters are asked to guess about each glass, with the points of
   // each. Empty: a tasting that only scores.
   guessFields: { type: [guessFieldSchema], default: [] },
+  // The key the form it was started from sent along (services/tastingOps.
+  // createTasting): the same start sent again finds this tasting.
+  requestKey: { type: String, maxlength: 64 },
   // The currency the wines' prices are in, for a price guess and for value.
   currency: { type: String, trim: true, maxlength: 3, default: null },
   // Whether the results tell everyone in the tasting what each wine cost. The
@@ -280,6 +306,10 @@ const tastingSchema = new mongoose.Schema({
       message: `A tasting holds at most ${LIMITS.tasters} tasters`,
     },
   },
+  // The members of its group the host has taken out of it: they cannot take a
+  // seat through the group again (services/tastingGroupSeat), only by an
+  // invitation or a link of the host's. Empty again when the tasting closes.
+  keptOut: { type: [{ type: ObjectId, ref: 'User' }], default: [] },
   entries: { type: [entrySchema], default: [] },
   // Something has been entered for a glass: set by every write that adds an
   // entry (services/tastingEntryOps, tastingRanking), and it stays when the
@@ -292,12 +322,22 @@ const tastingSchema = new mongoose.Schema({
   // that leaves with an erased account must not make another wine the best.
   // Which glass it was, never what it cost. Null where there was none to name.
   bestValue: { type: String, maxlength: 3, default: null },
+  // Only a closed tasting with a wine in it ever has one, so a page never tells of a wine that is hidden.
+  writeup: { type: writeupSchema, default: undefined },
 }, { timestamps: true });
 
 tastingSchema.index({ host: 1, updatedAt: -1 });
 tastingSchema.index({ 'tasters.user': 1, updatedAt: -1 });
-tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $type: 'string' } } });
-tastingSchema.index({ 'tasters.guestKeyHash': 1 }, { partialFilterExpression: { 'tasters.guestKeyHash': { $type: 'string' } } });
+// A group's evenings, newest first. Most tastings have no group and are not in
+// it. "After the first id there can be" is every id, and "after the empty text"
+// below every text: a filter by $type says the same, but MongoDB does not use
+// such an index to look one of them up.
+tastingSchema.index({ group: 1, createdAt: -1 }, { partialFilterExpression: { group: { $gt: new mongoose.Types.ObjectId('0'.repeat(24)) } } });
+tastingSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression: { joinCode: { $gt: '' } } });
+// The page of a write-up is looked up by its link. "After the empty text", as for the join code.
+tastingSchema.index({ 'writeup.token': 1 }, { unique: true, partialFilterExpression: { 'writeup.token': { $gt: '' } } });
+// One tasting for each start a member sent, however often it was sent.
+tastingSchema.index({ host: 1, requestKey: 1 }, { unique: true, partialFilterExpression: { requestKey: { $gt: '' } } });
 tastingSchema.index({ 'wines.wineDefinition': 1 });
 // Erasing an account clears who added which wine (services/tastingErasure).
 tastingSchema.index({ 'wines.addedBy': 1 });

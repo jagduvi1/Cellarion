@@ -123,7 +123,8 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // The results are what everyone came for: when they are in, show them.
   const status = tasting?.status;
   useEffect(() => { if (status === 'revealed' || status === 'closed') setTab('results'); }, [status]);
-  // Nothing is changed in a closed tasting but what it cost: what another form still kept has nowhere to go.
+  // Nothing is changed in a closed tasting but what it cost, and its write-up, which keeps its own draft
+  // (hooks/useWriteupDraft): what another form still kept has nowhere to go.
   const discardForms = forms.discard;
   useEffect(() => { if (status === 'closed') discardForms({ except: COST_FORM }); }, [status, discardForms]);
 
@@ -184,7 +185,8 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // own entries too, and then the tasting is asked for, not waited for.
   const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
-    // Also a closed tasting, which nothing else asks about: who shares its cost is settled there, and people still leave it.
+    // Also a closed tasting, which nothing else asks about: people still leave it, who shares its cost is settled there, and
+    // its host may have changed the write-up on another device.
     if (key === 'host') lookAgain();
     if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
@@ -229,6 +231,10 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
           {tasting.date && <span>{formatDateTime(tasting.date)}</span>}
           {tasting.place && <span>{tasting.place}</span>}
           {!isHost && tasting.host.name && <span>{t('tastings.hostedBy', { name: tasting.host.name, defaultValue: 'Hosted by {{name}}' })}</span>}
+          {/* Whose evening it is; its page opens for who is in the group, or invited to it. */}
+          {tasting.group && (tasting.group.id
+            ? <Link to={`/tastings/groups/${tasting.group.id}`} className="tasting-breaks">{tasting.group.name}</Link>
+            : <span className="tasting-breaks">{tasting.group.name}</span>)}
         </p>
       </header>
 
@@ -301,7 +307,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 )}
               </>
             )}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} by={by} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
           </div>
         </>
       )}

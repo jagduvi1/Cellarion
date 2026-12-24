@@ -144,6 +144,10 @@
         "title": "Someone left your tasting",
         "message": "{{who}} left \"{{tasting}}\".",
         "messageGuest": "{{who}} left \"{{tasting}}\". The seat went to a guest, who gets no notification: let them know."
+      },
+      "groupInvitation": {
+        "title": "Tasting group invitation",
+        "message": "{{who}} invites you to the tasting group \"{{group}}\"."
       }
     }
   }

@@ -24,7 +24,8 @@ const rows = (count) => Array.from({ length: count }, (_, i) => row(i + 1));
 const list = (tastings) => answer({ tastings, truncated: false });
 const renderPage = () => render(<MemoryRouter><Tastings /></MemoryRouter>);
 const field = () => screen.queryByRole('searchbox', { name: 'Search by name, place or wine' });
-const asked = () => auth.apiFetch.mock.calls.map(([url]) => url);
+// What was asked of the tastings; the member's groups are asked for beside them.
+const asked = () => auth.apiFetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/tastings'));
 const pause = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(400); }); };
 
 beforeEach(() => {
@@ -44,6 +45,13 @@ test('a member with six tastings is given no search field, one with seven is', a
   renderPage();
   expect(await screen.findByText('Evening 7')).toBeTruthy();
   expect(field()).toBeTruthy();
+});
+
+test('a tasting whose write-up has a page is marked, the others are not', async () => {
+  auth.apiFetch = vi.fn(async () => list([row(1, { published: true }), row(2)]));
+  renderPage();
+  expect((await screen.findByText('Evening 1')).textContent).toBe('Evening 1 Published');
+  expect(screen.getByText('Evening 2').textContent).toBe('Evening 2');
 });
 
 test('what is typed is sent once, after a pause, and the field stays while fewer are listed', async () => {
@@ -156,6 +164,21 @@ describe('a list that could not be fetched', () => {
   });
 });
 
+test('an invitation that can no longer be accepted is said to be so, and leaves the list', async () => {
+  let there = [row(1, { state: 'invited', status: 'running' })];
+  auth.apiFetch = vi.fn(async (url, options) => {
+    if (options?.method !== 'POST') return url === '/api/tasting-groups' ? answer({ groups: [], truncated: false }) : list(there);
+    // The last wine was revealed while the page was open.
+    there = [];
+    return answer({ error: 'The tasting is not running.', code: 'tasting_not_running' }, 409);
+  });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText('Evening 1')).toBeNull());
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
 test('a member without a tasting is told so', async () => {
   auth.apiFetch = vi.fn(async () => list([]));
   renderPage();
@@ -178,4 +201,57 @@ test('an invitation to a full tasting offers the waiting list, and a tasting the
   expect(waiting.querySelector('.tasting-status').textContent).toBe('Waiting list');
   expect(waiting.querySelector('button')).toBeNull();
   expect((await rowOf('Evening 4')).querySelector('.tasting-status').textContent).toBe('Planned');
+});
+
+describe('the groups', () => {
+  const group = (n, over = {}) => ({ id: `g${n}`, name: `Group ${n}`, owner: { name: 'Hanna' }, state: 'joined', members: 8, tastings: 12, last: '2026-03-14T18:00:00Z', ...over });
+  const withGroups = (tastings, groups) => { auth.apiFetch = vi.fn(async (url) => (url === '/api/tasting-groups' ? groups() : list(tastings))); };
+  const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+
+  test('stand between what is coming up and the past, each a link to its page; an invitation says so and is answered there', async () => {
+    withGroups([row(1), row(2, { status: 'planned' })], () => answer({ groups: [group(1, { state: 'invited', members: 4, tastings: 2, last: null }), group(2)], truncated: false }));
+    renderPage();
+    await screen.findByText('Group 2');
+    expect(headings()).toEqual(['Coming up', 'Groups', 'Past']);
+    const asking = screen.getByText('Group 1').closest('li');
+    expect(asking.textContent).toBe('Group 14 members · 2 tastingsInvited');
+    expect(asking.querySelector('a').getAttribute('href')).toBe('/tastings/groups/g1');
+    expect(asking.querySelector('button')).toBeNull();
+    expect(screen.getByText('Group 2').closest('li').textContent).toMatch(/^Group 28 members · 12 tastings · .*2026/);
+  });
+
+  test('a member who has a group and no tasting is not told there is nothing here', async () => {
+    withGroups([], () => answer({ groups: [group(1)], truncated: false }));
+    renderPage();
+    expect(await screen.findByText('Group 1')).toBeTruthy();
+    expect(screen.queryByText('No tastings yet.')).toBeNull();
+  });
+
+  test('that could not be fetched are left out, and the tastings are there all the same', async () => {
+    for (const failing of [() => Promise.reject(new TypeError('Failed to fetch')), () => answer({ error: 'x' }, 500)]) {
+      withGroups([row(1)], failing);
+      const { unmount } = renderPage();
+      expect(await screen.findByText('Evening 1')).toBeTruthy();
+      expect(screen.queryByText('Groups')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      unmount();
+      withGroups([], failing);
+      const empty = renderPage();
+      expect(await screen.findByText('No tastings yet.')).toBeTruthy();
+      empty.unmount();
+    }
+  });
+
+  test('step aside for a search, and are back when it is cleared', async () => {
+    auth.apiFetch = vi.fn(async (url) => (url === '/api/tasting-groups' ? answer({ groups: [group(1)] }) : list(url.includes('?q=') ? [row(3)] : rows(7))));
+    renderPage();
+    await screen.findByText('Group 1');
+    fireEvent.change(field(), { target: { value: 'barolo' } });
+    await pause();
+    await waitFor(() => expect(screen.queryByText('Evening 7')).toBeNull());
+    expect(screen.queryByText('Group 1')).toBeNull();
+    fireEvent.change(field(), { target: { value: '' } });
+    await pause();
+    expect(await screen.findByText('Group 1')).toBeTruthy();
+  });
 });

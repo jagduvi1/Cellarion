@@ -211,22 +211,22 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect([cost, tasters.length]).toEqual([{ total: 1000, gone: 3 }, 2]);
     });
 
-    test('somebody who comes after the results is not in it until the host ticks them, and coming and leaving again adds nothing', async () => {
+    test('somebody the host adds after the results is not in it until the host ticks them, and coming and going again adds nothing', async () => {
+      const { runTastingRetention } = require('./tastingRetentionJob');
       const { id } = await evening();
       await note(id, { total: 1000 });
-      await api('POST', `/${id}/invitations`, HOST, { userIds: [String(CARL), String(OUTSIDER)] });
       await results(id);
-      for (const user of [CARL, OUTSIDER]) expect((await api('POST', `/${id}/respond`, user, { accept: true })).body.tasting.cost).toBeNull();
-      await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Pelle'] });
+      // Nobody comes in by themselves any more; people on paper the host adds until the tasting is closed.
+      await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Olle', 'Pelle'] });
       expect(await splitOf(id)).toEqual([5, 200, 0]);
-      expect(await people(id)).toMatchObject({ Carl: [false, false], Olle: [false, false], Pelle: [false, false] });
-      await note(id, { people: [{ id: await idOf(id, 'Carl'), inSplit: true }] });
-      expect((await viewOf(id, CARL)).cost).toMatchObject({ heads: 6, share: 167 });
-      await api('DELETE', `/${id}/me`, OUTSIDER);
+      expect(await people(id)).toMatchObject({ Olle: [false, false], Pelle: [false, false] });
+      await note(id, { people: [{ id: await idOf(id, 'Pelle'), inSplit: true }] });
       expect(await splitOf(id)).toEqual([6, 167, 0]);
-      // Whom the host had ticked leaves a share like the others.
-      await api('DELETE', `/${id}/me`, CARL);
-      expect(await splitOf(id)).toEqual([6, 167, 1]);
+      // All four guests go. Whom the host had ticked leaves a share like the two who were there, and the other one none.
+      await close(id);
+      await runTastingRetention({ now: Date.now() + (GUEST_RETENTION_DAYS + 1) * DAY });
+      expect((await stored(id)).tasters).toHaveLength(3);
+      expect(await splitOf(id)).toEqual([6, 167, 3]);
     });
 
     test('whom the host takes out of the tasting takes their share away', async () => {

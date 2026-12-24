@@ -124,6 +124,76 @@
   padding: 0 0.25rem 0.75rem;
 }
 
+/* A tasting of a group its reader was not at: a line, and no link. */
+.tastings-index-link--plain:hover {
+  background: none;
+}
+
+/* ── A group ──────────────────────────────────────────────────────────── */
+
+/* The wine that won an evening, under its row. */
+.tasting-won {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0 0.25rem 0.75rem;
+}
+
+.tastings-index .tasting-won li {
+  flex-wrap: nowrap;
+  border-bottom: 0;
+}
+
+.tasting-won-wine {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A score, or "Average rank 1.8": beside the wine, never pushing it off the line. */
+.tasting-won-figure {
+  flex: none;
+  max-width: 7rem;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Under a wine the evening it was poured on, under a name how many they took part in. */
+.tasting-best-from {
+  display: block;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-person-count {
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.tasting-pages {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* What to type before the group is deleted: its name, which may be one long word. */
+.tasting-group .confirm-modal__label {
+  overflow-wrap: anywhere;
+}
+
+/* A thumb's size for what is decided about a member. */
+.tasting-group .tasting-icon-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.tasting-group .tasting-link-btn {
+  min-height: 2.75rem;
+}
+
 /* ── One tasting: head ────────────────────────────────────────────────── */
 
 .tasting-head h1,
@@ -892,6 +962,81 @@
   font: var(--text-meta);
   color: var(--color-text-muted);
   text-align: center;
+}
+
+/* ── The write-up: its page, and the card its host writes it in ───────── */
+
+.tasting-writeup-name {
+  margin: 0 0 0.35rem;
+  font: var(--text-h1);
+  overflow-wrap: anywhere;
+}
+
+/* A line break the host typed is a line; a blank line has made a paragraph. */
+.tasting-writeup-text {
+  margin: 0 0 1rem;
+  font: var(--text-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tasting-writeup-field {
+  width: 100%;
+  resize: vertical;
+}
+
+/* The rule about people, and how much of the text there is room for. */
+.tasting-writeup-under {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.tasting-writeup-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-writeup-caption {
+  margin: 1.25rem 0 0.35rem;
+  font: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* The page as it is, in a frame of its own: a long one is scrolled inside it. */
+.tasting-writeup-preview {
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.tasting-writeup-link > a {
+  display: block;
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.tasting-writeup-foot {
+  margin: 2rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--color-border);
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.tasting-writeup-foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.tasting-join-brand a {
+  color: inherit;
+  text-decoration: none;
 }
 
 /* ── The result as a picture ──────────────────────────────────────────── */

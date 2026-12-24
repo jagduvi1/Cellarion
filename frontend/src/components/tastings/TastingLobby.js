@@ -40,9 +40,10 @@ InLine.propTypes = { tasting: PropTypes.object.isRequired, guest: PropTypes.bool
 
 /**
  * Before the tasting starts, for everyone but the host, and for whoever has no
- * seat at any stage: an invitation to answer, or a place in the line for a seat,
- * then what to expect and, for somebody seated, who is coming. The page updates
- * by itself when the host starts, and when a seat is theirs. It says before anyone writes that a score and a note
+ * seat at any stage: an invitation to answer (as long as a yes would let them in:
+ * not once every wine is revealed), or a place in the line for a seat, then what
+ * to expect and, for somebody seated, who is coming. The page updates by itself
+ * when the host starts, and when a seat is theirs. It says before anyone writes that a score and a note
  * are shown to the whole table at the reveal. Where each taster brings a
  * bottle an invitation says so, and once it is accepted this is where they say
  * which.
@@ -59,7 +60,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
 
   return (
     <div className="tasting-lobby">
-      {invited && (
+      {tasting.can.respond && (
         <div className="tasting-ask">
           <p className="tasting-ask-title">{t('tastings.lobby.invited', { host: tasting.host.name, defaultValue: '{{host}} invites you to this tasting.' })}</p>
           {counted && <p className="tasting-ask-text">{seatsTakenText(t, tasting)}</p>}

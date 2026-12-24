@@ -31,18 +31,12 @@ const { withoutTasters } = require('./tastingBringers');
 const { peopleIn, offerIn, noPlaceRefusal, takePlace, fillSeats } = require('./tastingSeats');
 const { sharesStay } = require('./tastingCost');
 const {
-  REFUSE, invalid, refuse, asMember, asGuest, hashGuestKey, mintGuestKey,
-  tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, linkAdmits, JOIN_CODE, displayNames,
+  REFUSE, DEMO_REFUSAL, SAID_YES, invalid, asMember, asGuest, hashGuestKey, mintGuestKey,
+  tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, pastJoining, linkAdmits, JOIN_CODE, displayNames,
 } = require('./tastingShared');
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const audit = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
-
-// A demo account is thrown away within hours, and what it holds with it. It
-// may host a tasting of its own, join one by its link and score there; it
-// invites nobody, opens no link of its own, and takes over no guest's seat:
-// that seat's scores would be thrown away with the account.
-const DEMO_REFUSAL = () => refuse(403, { error: 'This action is not available in the demo. Create a free account to use it.' });
 
 // 22 characters, the shape services/tastingShared JOIN_CODE reads.
 const mintJoinCode = () => crypto.randomBytes(16).toString('base64url');
@@ -76,12 +70,15 @@ const roomForGuests = (tasting, n) => ({
 });
 // The Mongo clause for "this one can be the helper still": seated, or invited and to answer.
 const canHelp = (tasterId) => ({ $elemMatch: { _id: tasterId, state: { $nin: ['declined', 'waiting'] } } });
-const SAID_YES = ['joined', 'waiting'];
+/** The answer to a yes from somebody who had said it before: seated or waiting, they stay where they are. */
+const saidYes = (tasting, me) => ({ tasting, waiting: me.state === 'waiting', already: true });
 
 /**
- * Invite members by id. Each gets a notification and can accept or decline;
+ * Invite members by id, while the tasting is planned or running: after that
+ * nobody could accept. Each gets a notification and can accept or decline;
  * until they accept they see what the tasting is, not who else is coming, and
  * hold no seat: more can be invited than there are seats.
+ * One the host has taken out before is let in again by it (models/Tasting keptOut).
  * A member already in it, or one who declined, is skipped with the reason,
  * and so are those past what is left of the host's invitations for the day
  * (LIMITS.invitesPerDay, reason invites_spent); with none left it is refused.
@@ -98,7 +95,7 @@ async function inviteMembers({ req, via }, id, userIds) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   const { tasting } = loaded;
-  if (tasting.status === 'closed') return REFUSE.closed();
+  if (!LINK_STAGES.includes(tasting.status)) return pastJoining(tasting);
 
   const wanted = [...new Set(userIds.map((u) => u.toLowerCase()))];
   const existing = new Map(tasting.tasters.filter((t) => t.user).map((t) => [String(t.user), t]));
@@ -124,8 +121,12 @@ async function inviteMembers({ req, via }, id, userIds) {
   try {
     if (fits) {
       updated = await Tasting.findOneAndUpdate(
-        { _id: tasting._id, status: { $ne: 'closed' }, 'tasters.user': { $nin: fresh.map(oid) }, ...roomFor(fresh.length) },
-        { $push: { tasters: { $each: fresh.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })) } }, $inc: { version: 1 } },
+        { _id: tasting._id, status: { $in: LINK_STAGES }, 'tasters.user': { $nin: fresh.map(oid) }, ...roomFor(fresh.length) },
+        {
+          $push: { tasters: { $each: fresh.map((user) => ({ user, role: 'taster', state: 'invited', invitedAt: now })) } },
+          $pull: { keptOut: { $in: fresh.map(oid) } },
+          $inc: { version: 1 },
+        },
         { new: true },
       ).lean();
     }
@@ -158,46 +159,50 @@ async function memberIdsByUsername(usernames) {
 }
 
 /**
- * Accept or decline an invitation. A yes where every seat is taken is a place
- * on the waiting list. Declining takes the member out of the tasting; the host
- * can share the link if they change their mind.
+ * Accept or decline an invitation. Accepting is possible while the tasting is
+ * planned or running, like joining by a link: once every wine is revealed a
+ * newcomer would read what the whole table entered. A yes where every seat is
+ * taken is a place on the waiting list. Declining takes the member out of the
+ * tasting; the host can share the link if they change their mind.
  * REST POST /api/tastings/:id/respond and MCP respond_to_tasting.
  * → { tasting, waiting } | { declined: true } | { error }, with `already: true`
  * where the member had said yes before
  */
 async function respondToInvitation({ req, via }, id, accept) {
   if (typeof accept !== 'boolean') return invalid('accept must be true or false');
-  const loaded = await loadFor(asMember(req.user.id), id);
-  if (loaded.error) return loaded;
-  const { tasting, me } = loaded;
-  // A no from a member who has said yes is a screen that is behind: leaving is its own action.
-  if (me.state !== 'invited') return accept ? saidYes(tasting, me) : REFUSE.alreadyIn();
-  if (accept) return acceptInvitation({ req, via }, tasting, me);
+  const read = async () => {
+    const loaded = await loadFor(asMember(req.user.id), id);
+    if (loaded.error) return loaded;
+    // A no from a member who has said yes is a screen that is behind: leaving is its own action.
+    if (loaded.me.state !== 'invited') return accept ? saidYes(loaded.tasting, loaded.me) : REFUSE.alreadyIn();
+    if (accept && !LINK_STAGES.includes(loaded.tasting.status)) return pastJoining(loaded.tasting);
+    return loaded;
+  };
+  const found = await read();
+  if (found.error || found.already) return found;
+  const { tasting, me } = found;
+  // The guard of either write said no: read once more and say which part of it.
+  // A second tap that found the first one's yes is answered like it.
+  const whyNot = async () => {
+    const again = await read();
+    if (again.error || again.already) return again;
+    return accept ? noPlaceRefusal(again.tasting) : REFUSE.changed();
+  };
+  if (accept) {
+    // The stage too: a reveal that lands in between must not let them in behind it.
+    const place = await takePlace(tasting, me, { clauses: [{ status: { $in: LINK_STAGES } }] });
+    if (!place) return whyNot();
+    audit(req, 'tasting.accept', place.tasting, auditDetail(via, { waiting: place.waiting }));
+    return place.gone ? REFUSE.changed() : place;
+  }
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, state: 'invited' } } },
     { $set: { 'tasters.$.state': 'declined' }, $inc: { version: 1 } },
     { new: true },
   ).lean();
-  if (!updated) return REFUSE.changed();
+  if (!updated) return whyNot();
   audit(req, 'tasting.decline', updated, auditDetail(via));
   return { declined: true };
-}
-
-/** The answer to a yes from somebody who had said it before: seated or waiting, they stay where they are. */
-const saidYes = (tasting, me) => ({ tasting, waiting: me.state === 'waiting', already: true });
-
-async function acceptInvitation({ req, via }, tasting, me) {
-  if (tasting.status === 'closed') return REFUSE.closed();
-  const place = await takePlace(tasting, me, { clauses: [{ status: { $ne: 'closed' } }] });
-  if (!place) {
-    // The guard said no: read once more and say which part of it. A second tap
-    // finds the first one's yes, and is answered like it.
-    const again = await loadFor(asMember(req.user.id), String(tasting._id));
-    if (again.error) return again;
-    return SAID_YES.includes(again.me.state) ? saidYes(again.tasting, again.me) : noPlaceRefusal(again.tasting);
-  }
-  audit(req, 'tasting.accept', place.tasting, auditDetail(via, { waiting: place.waiting }));
-  return place.gone ? REFUSE.changed() : place;
 }
 
 /**
@@ -247,9 +252,10 @@ async function setHelper({ req, via }, id, tasterId) {
 // taster (services/tastingErasure), and nobody would be left to run it.
 // Out of a closed tasting nobody goes before the group's figures are frozen:
 // counted without them they would be another result than the table saw.
-// Where they go by themselves (`leaving`) their share of the evening's cost
-// stays as a count once the results are out (services/tastingCost.sharesStay),
-// in the same write: whom the host takes out takes it along.
+// Where they go by themselves their share of the evening's cost stays as a count
+// once the results are out (services/tastingCost.sharesStay). Whom the host
+// takes out (`byHost`) takes it along, and is remembered as somebody the host
+// does not want back (keptOutWith). Either is noted in the same write.
 // What went is read off the tasting as the write found it: somebody who waited
 // may have been given a seat since they were read, and that one is free now.
 // → { tasting, row, detail }, or null where the write found no such row
@@ -257,12 +263,12 @@ async function setHelper({ req, via }, id, tasterId) {
 //   row       theirs, as it went
 //   detail    for the activity log: whose row, whether it held a seat, and how
 //             many bottles went with it
-async function pullTaster(tasting, tasterId, { leaving = false } = {}) {
+async function pullTaster(tasting, tasterId, { byHost = false } = {}) {
   await freezeResults(tasting);
   const them = { $eq: ['$$row._id', tasterId] };
   const before = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
-    [...(leaving ? sharesStay(them) : []), ...withoutTasters(them)],
+    [...(byHost ? [{ $set: { keptOut: keptOutWith(them) } }] : sharesStay(them)), ...withoutTasters(them)],
   ).lean();
   if (!before) return null;
   const row = rowById(before.tasters, String(tasterId));
@@ -271,11 +277,22 @@ async function pullTaster(tasting, tasterId, { leaving = false } = {}) {
   return { tasting: before, row, detail: { taster: String(row._id), guest: !row.user, seat: row.state === 'joined', wines } };
 }
 
+// The accounts the host has taken out, with this one. Noted only where being in
+// the group would let them sit down again (services/tastingGroupSeat): the
+// tasting has one, and still takes people in. The write decides, as it lands.
+function keptOutWith(them) {
+  const before = { $ifNull: ['$keptOut', []] };
+  const theirs = { $filter: { input: { $map: { input: { $filter: { input: '$tasters', as: 'row', cond: them } }, as: 'row', in: '$$row.user' } }, as: 'user', cond: { $gt: ['$$user', null] } } };
+  const couldComeBack = { $and: [{ $in: ['$status', LINK_STAGES] }, { $gt: ['$group', null] }] };
+  return { $cond: [couldComeBack, { $setUnion: [before, theirs] }, before] };
+}
+
 /**
  * The host takes someone out of the tasting, with their scores and notes, and
  * before the start with a bottle they were going to bring; or somebody off the
  * waiting list. The seat they had goes to the first in line, and their share of
- * the evening's cost to nobody.
+ * the evening's cost to nobody. A member of the tasting's group cannot take a
+ * seat through the group after that; the host can invite them again.
  * Not a member who declined: their row is what keeps them from being invited
  * a second time, and they can still come in by the link.
  * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
@@ -293,7 +310,7 @@ async function removeTaster({ req, via }, id, tasterId) {
   const found = await read();
   if (found.error) return found;
   const { tasting, target } = found;
-  const gone = await pullTaster(tasting, target._id);
+  const gone = await pullTaster(tasting, target._id, { byHost: true });
   if (!gone) {
     // The guard said no: read once more and say which part of it.
     const again = await read();
@@ -327,7 +344,7 @@ async function leaveTasting({ req, via }, who, id) {
   const found = await read();
   if (found.error) return found;
   const { tasting, me } = found;
-  const gone = await pullTaster(tasting, me._id, { leaving: true });
+  const gone = await pullTaster(tasting, me._id);
   if (!gone) {
     // The guard said no: they are gone already, or the tasting is theirs to host now.
     const again = await read();
@@ -597,4 +614,6 @@ module.exports = {
   setJoinLink, peekJoinLink, joinAsMember, joinAsGuest, claimGuestSeat,
   // How the guests are counted and named, for services/tastingPaperOps.
   roomForGuests, guestNameOf, freeGuestName,
+  // The room there is, and the answer to a yes said before, for services/tastingGroupSeat.
+  roomFor, saidYes,
 };

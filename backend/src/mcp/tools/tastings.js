@@ -33,7 +33,7 @@ const {
   trailed, UNCHANGED, answerCount,
   createdInWords, changedInWords, broughtInWords, enteredInWords, rankedInWords, answeredInWords,
 } = require('../tastingTrail');
-const { asMember, wineLine, joinUrlOf, joinCodeIn } = require('../../services/tastingShared');
+const { asMember, wineLine, joinUrlOf, joinCodeIn, writeupUrlOf } = require('../../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../../services/tastingView');
 const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
@@ -49,6 +49,8 @@ const { saveEntry, saveNotes, answerDrunk } = require('../../services/tastingEnt
 const { saveRanking } = require('../../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../../services/tastingBringOps');
 const { setCost } = require('../../services/tastingCostOps');
+const { setTastingGroup } = require('../../services/tastingGroupOps');
+const { takeGroupSeat } = require('../../services/tastingGroupSeat');
 const { RESTORE_WINDOW_MS } = require('../../services/bottleOps');
 const {
   MODES, KEY_HOLDERS, SCALES, METHODS, isRanked, REVEAL_STEPS, GUESS_FIELDS, GUESS_POINTS, LIMITS, GUEST_RETENTION_DAYS,
@@ -126,10 +128,10 @@ const factsFrom = (args) => {
 // who has scored, who brought a wine or who leads the guessing); the wines'
 // names; a wine's answer, which its host or its bringer can type; and the
 // tasters' notes and guesses (in paper_entries the ones a host typed in from
-// somebody's sheet).
+// somebody's sheet); and the host's write-up, whose page has the wines' names.
 const OTHERS_IN_TASTING = writtenByOthers(
-  'name', 'place', 'theme', 'host', 'tasters.name', 'flight.wine', 'flight.answer', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
-  'glasses.brought_by', 'glasses.paper_entries', 'lineup.wine', 'my_wines.wine', 'my_wines.answer', 'cost.people.name',
+  'name', 'place', 'theme', 'host', 'group.name', 'tasters.name', 'flight.wine', 'flight.answer', 'flight.brought_by', 'glasses.wine', 'glasses.scored_by',
+  'glasses.brought_by', 'glasses.paper_entries', 'lineup.wine', 'my_wines.wine', 'my_wines.answer', 'cost.people.name', 'writeup.text', 'writeup.page',
 );
 const OTHERS_IN_RESULTS = writtenByOthers(
   'name', 'wines.wine', 'wines.answer', 'wines.brought_by', 'wines.scores.taster', 'wines.scores.note', 'wines.scores.guess', 'guess_leaderboard.taster',
@@ -184,6 +186,22 @@ function costOut(view, nameOf) {
   };
 }
 
+// The write-up of a closed tasting (services/tastingWriteup): the link and the text, and for its host the page as it is, or would be, public.
+function writeupShown({ published, token, publishedAt, text, editedAt, takenDown, page }) {
+  const link = { published, url: published ? writeupUrlOf(token) : null, published_at: publishedAt, text };
+  if (!page) return link;
+  return {
+    ...link, edited_at: editedAt, taken_down: takenDown,
+    page: {
+      ...page,
+      wines: page.wines.map((row) => ({
+        letter: row.letter, ...(row.flight ? { flight: row.flight } : {}), rank: row.rank, wine: wineText(row), vintage: row.vintage || null, wine_id: row.wineId,
+        average: row.average, scores_counted: row.count, most_divisive: row.mostDivisive,
+      })),
+    },
+  };
+}
+
 /** The tasting as the caller may see it (services/tastingView), in the tools' own names. */
 function tastingOut(view) {
   const nameOf = new Map(view.tasters.map((t) => [String(t.id), t.name]));
@@ -210,6 +228,8 @@ function tastingOut(view) {
     // How many people taste, null for no limit; and, for the host, how many wait for a seat.
     seats: { limit: view.seats ?? null, taken: view.counts.tasters, ...(view.counts.waiting !== undefined ? { waiting: view.counts.waiting } : {}) },
     host: view.host.name,
+    // The tasting group whose evening it is; its id only for who may open the group.
+    ...(view.group ? { group: { ...(view.group.id ? { group_id: view.group.id } : {}), name: view.group.name } } : {}),
     me: {
       role: view.me.role, state: view.me.state, scale: view.me.scale, holds_key: view.me.holdsKey,
       // Their place in the line, while they wait; and what a yes to the invitation gets them.
@@ -275,6 +295,7 @@ function tastingOut(view) {
     ...(view.card ? { relabel_card: view.card } : {}),
     ...(view.cost ? { cost: costOut(view, nameOf) } : {}),
     ...(view.join ? { join_link: { open: view.join.open, url: view.join.open ? joinUrlOf(view.join.code) : null } } : {}),
+    ...(view.writeup ? { writeup: writeupShown(view.writeup) } : {}),
     ask_save_notes: view.prompts.notes,
     guests_deleted_at: view.guestsDeletedAt,
   };
@@ -299,7 +320,7 @@ const settingsShape = {
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
     .describe(`What the tasters guess about each glass, the host among them, each field with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
   currency: z.string().length(3).nullable().optional().describe('The currency the prices are in (EUR, SEK …): a price the user sets is stored in it, and a price is guessed and judged in it. null clears it, or gives the user\'s own back while the prices are shown or the evening has a cost, which is in it too. Where the price is guessed it has to be set before the start and cannot change after it. A wine\'s price on record in another currency, as a bottle bought in one has it, counts as no answer until the host sets the price (update_tasting → answers), or whoever brought the wine does (bring_wine → answers)'),
-  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what the user\'s own bottle was bought for, or the price the user set (update_tasting → answers); of a wine another taster brought only the price that taster said (bring_wine → answers), never what their bottle cost. It is off until the USER asks for it, and until then a price is read by the host, and of a wine another taster brought by that taster alone. A tasting that has no currency yet takes the user\'s own with it (currency chooses another). Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
+  show_prices: z.boolean().optional().describe('true shows everyone in the tasting, guests included, what each wine cost once it is revealed: what the user\'s own bottle was bought for, or the price the user set (update_tasting → answers); of a wine another taster brought only the price that taster said (bring_wine → answers), never what their bottle cost. It is off until the USER asks for it (one made from another tasting the user hosted has what that one had: tell the user when it is on), and while it is off a price is read by the host, and of a wine another taster brought by that taster alone. A tasting that has no currency yet takes the user\'s own with it (currency chooses another). Can change until the tasting is closed; where the price is guessed it is told at the reveal anyway'),
   reveal_step: z.enum(REVEAL_STEPS).optional().describe('How much the host means to reveal at a time: wine, flight or end. It tells the tasters what to expect. Not wine where the wines are ranked'),
   seats: z.number().int().min(1).max(LIMITS.tasters).nullable().optional().describe('How many people taste, the host included; null = no limit. When every seat is taken a yes becomes a place on the waiting list; until something is entered for a glass, a seat that comes free passes to the first in line by itself, after that the host gives it (update_tasting → seat_taster_ids). Can change until the tasting is closed: fewer takes nobody\'s seat away, more (or null) seats the first in line, and nobody goes back to the line, so while people wait that needs confirm:true'),
 };
@@ -339,8 +360,9 @@ registerTool({
   title: 'List tastings',
   description:
     'The user\'s tastings: the ones they host and the ones they are in or invited to (not the ones they declined), running first, then planned, '
-    + 'then revealed, then closed. Each with its status (planned, running, revealed, closed), mode, the user\'s role and whether an invitation '
-    + `still waits for an answer (state invited) or the user waits for a seat (state waiting, with their waiting_place in the line). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out. `
+    + 'then revealed, then closed. Each with its status (planned, running, revealed, closed), mode, the user\'s role, whether an invitation '
+    + 'still waits for an answer (state invited) or the user waits for a seat (state waiting, with their waiting_place in the line) and, where its host\'s write-up has a page, '
+    + `published (get_tasting → writeup). At most ${LIMITS.listed}, the most recently changed; the summary says when older ones were left out. `
     + 'query keeps the ones whose name or place holds that text, or that hold a wine whose producer, name and vintage, written in that order, do. '
     + 'Only wines the user may know to be in a tasting are searched (as get_tasting names them to the user): no result for a wine does not mean '
     + 'that a blind tasting of theirs is without it.',
@@ -357,6 +379,7 @@ registerTool({
     return ok(`${tastings.length} tasting(s)${searched ? ' found' : ''}${truncated ? ` — ${older}` : ''}`, tastings.map((t) => ({
       tasting_id: t.id, name: t.name, date: t.date, place: t.place || null, status: t.status, mode: t.mode,
       host: t.host.name, role: t.role, state: t.state, ...(t.waitingPlace ? { waiting_place: t.waitingPlace } : {}), wines: t.wines, tasters: t.tasters,
+      ...(t.published ? { published: true } : {}),
     })), writtenByOthers('name', 'place', 'host'));
   },
 });
@@ -386,8 +409,10 @@ registerTool({
     + 'The host also gets join_link and, on a hidden glass, scored_by (who is done with it: who scored it or guessed at it, or where method is rank who ranked it, a guess alone not being enough; never what they entered) '
     + 'and paper_entries: what the host typed in for the tasters on paper (tasters → paper: true, people without a phone), theirs alone. '
     + 'relabel_card (the helper of a split double_blind tasting, from the start until it is closed) says which letter goes on each numbered bag. '
+    + 'group, where there is one, is the tasting group whose evening this is, with its group_id only where the user is in that group or invited to it (get_tasting_group). '
     + '`allowed` lists what the user may do now; ask_save_notes and, on a glass, ask_mark_drunk are the two questions to put to the user after the '
-    + 'evening (save_tasting_notes). An invitation not yet accepted shows what the tasting is and its host, not who else is coming; '
+    + 'evening (save_tasting_notes). writeup, in a closed tasting, is the host\'s text about it (publish_tasting_writeup): for the host with the page as it is, or would be, '
+    + 'public; for the others only once it is published, with its url, which anyone who has it can open. An invitation not yet accepted shows what the tasting is and its host, not who else is coming; '
     + 'me.offer says what a yes gets: seat, waiting (every seat is taken, or people wait for the free one: a place on the waiting list) or none. '
     + 'seats: limit (null = none) and taken, for everyone; how many wait, and which tasters do (state waiting, in the order of waiting_place), is told to '
     + 'the host alone, and from_waiting_list marks who has their seat from the line: a guest gets no notification, so the host tells them. A user who '
@@ -496,11 +521,18 @@ registerTool({
 });
 
 const create = trailed('create_tasting', createdInWords, async (args, ctx, done) => {
-  const res = await createTasting(op(ctx), { ...settingsFrom(args), ...(args.wines?.length ? { wines: winesFrom(args.wines) } : {}) });
+  const res = await createTasting(op(ctx), {
+    ...settingsFrom(args),
+    ...(args.wines?.length ? { wines: winesFrom(args.wines) } : {}),
+    ...(args.group_id ? { group: args.group_id } : {}),
+    ...(args.copy_from_tasting_id ? { copyFrom: args.copy_from_tasting_id } : {}),
+  });
   if (res.error) return failFrom(res.error);
   // Before it is read back: where that fails, the retry has to find this one.
   done.tasting_id = res.tasting._id;
-  return sendTasting(ctx, (v) => `Created "${v.name}" with ${v.counts.wines} wine(s)`, res, { skipped: res.skipped });
+  done.invited = res.invited;
+  const told = res.invited === undefined ? '' : `; ${res.invited} member(s) of the group invited`;
+  return sendTasting(ctx, (v) => `Created "${v.name}" with ${v.counts.wines} wine(s)${told}`, res, { skipped: res.skipped, ...(res.invited === undefined ? {} : { invited: res.invited }) });
 });
 
 /**
@@ -529,13 +561,20 @@ registerTool({
     + 'wine the user cannot see, and a bottle named twice, comes back in skipped with its place in wines. It starts planned: nobody scores until '
     + 'update_tasting start:true (with confirm:true) deals the letters. Tell the user what you set up before inviting anyone: how it is judged '
     + '(method, scale), what the tasters know (mode), who brings the wines, what is guessed, and whether the prices are shown. '
+    + 'group_id makes it the next evening of a tasting group the user is in (list_tasting_groups): every other member is invited at once, each with a notification, so get the '
+    + 'date, the place and the user\'s yes to inviting them first. It then runs like the group\'s newest tasting (mode, key_holder, bring, method, scale, own_scale, '
+    + 'reveal_step, guess_fields, currency) wherever this call says nothing else, and without a name it is called after the group. '
+    + `A group can be invited to ${LIMITS.groupSendsPerDay} tastings a day. copy_from_tasting_id takes those settings from another tasting instead; alone it invites nobody. Wines, date, place, `
+    + 'theme and seats are never copied, and show_prices only from a tasting the user hosted themselves, since it tells what the host\'s own bottles cost: tell the user how it will run. '
     + `A member hosts at most ${LIMITS.openPerHost} tastings that are not closed, and ${LIMITS.perHost} in all.`,
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
     ...settingsShape,
-    name: z.string().min(1).max(LIMITS.name),
+    name: z.string().min(1).max(LIMITS.name).optional().describe('Needed, except with group_id: then it is called after the group ("Tuesday Club 13", get_tasting_group → next_name) when left out'),
+    group_id: objectId.optional().describe('From list_tasting_groups, a group the user has joined: this is its next evening, and its members are invited at once'),
+    copy_from_tasting_id: objectId.optional().describe('A tasting whose settings it takes over, to hold one like it again: one the user hosts, or with group_id one of that group. With group_id and without this, the group\'s newest'),
     wines: z.array(WINE_INPUT).max(LIMITS.wines).optional(),
     idempotency_key: z.string().max(100).optional().describe('Retry-safe key: a retry with the same key creates no second tasting and answers with the first one as it is now (skipped comes with the first answer only)'),
   },
@@ -552,7 +591,7 @@ registerTool({
     'Everything the host changes on a tasting, any combination in one call, applied in this order: settings; remove wines; add wines '
     + '(the other way round only where the last hidden wine of a running tasting is taken out); the '
     + 'wines\' answers; a new flight order; invite members by username; add tasters on paper; remove tasters; give seats; choose the helper; the join link; the cost; '
-    + 'start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
+    + 'the group; start; close; delete. A step that fails stops the call, and its message lists what was applied before it. '
     + 'applied in the answer says what each step did: unchanged, or an empty list of settings or of cost, where it was so already. '
     + 'Settings: the name, date, place, theme, reveal step, show_prices and seats can change until the tasting is closed; the mode, the key holder, '
     + 'bring, the method (scored or ranked), the scales, what is guessed, the flight order, the helper and, where the price is guessed, the '
@@ -563,19 +602,22 @@ registerTool({
     + 'add_wines and the old one in remove_wine_entry_ids: the last hidden one then stays where the new one could not be added. A wine added while it runs gets the next letter, and in a semi_blind tasting everyone sees one '
     + 'wine and one glass more at the same moment, and so knows which is which: tell the user before you add one there; '
     + 'where the wines are ranked it cannot join a flight that is revealed (give it a flight that is still hidden, or a new one). '
-    + 'People: join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
+    + 'People: members are invited while the tasting is planned or running, since nobody can come once every wine is revealed. join_link "open" gives a link (join_link.url) for the USER to pass on — members join with '
     + 'it, people without an account join as guests with a name, and it lets people in only while the tasting is planned or running; never post '
     + 'the link anywhere yourself. add_paper_tasters seats people without a phone by name: they get no screen, the host types in what they '
     + 'wrote (score_wine and rank_wines, for_taster_id), and in everything else they are guests; they bring no bottle of their own, and sit down '
     + 'at once, also where every seat is taken. '
+    + 'A member who was removed from a tasting of a tasting group cannot take a seat in it as a member of the group again, but can be invited again. '
     + 'cost is the host\'s note of what the evening cost, at every stage and also after it is closed: total in the tasting\'s currency (null clears it; pass currency the '
     + 'first time when the tasting has none), per person in_split and paid, and drop_left_shares to take out the shares of people who are no longer in the '
     + 'tasting. It is split evenly between the people in_split, and a taster sees their own share only once every wine is revealed. Cellarion moves no money: never '
     + 'offer to collect, request, send or link a payment; mark someone paid only on the user\'s word; never tell another taster who has or has not '
     + 'paid; in a tasting with wines still hidden never state the cost where a taster could read it before the reveal. '
+    + 'group_id puts the tasting in a tasting group the user is in, at whatever stage it is: the group\'s members then see it in the group\'s history '
+    + 'and can take a seat in it while it is planned or running, and nobody is invited by it. null takes it out. '
     + 'start:true deals each wine one letter and lets the tasters score or rank (a double_blind tasting needs its helper to have joined first, unless '
     + 'bring is on, and one that asks for the price needs its currency). close:true '
-    + `ends it for good (every wine is revealed, the figures are frozen, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
+    + `ends it for good (every wine is revealed, the figures are frozen, the invitations nobody accepted are deleted, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
     + 'removes it with everything in it. '
     + 'These cannot be undone and need confirm:true, sent only after the user said yes to exactly '
     + 'that: start (it fixes the mode, the key holder, bring, the method, the scales, what is guessed and the currency of a price guess, and deals the '
@@ -598,7 +640,7 @@ registerTool({
       .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change (null, or [] for grapes, clears one); a price sent is stored in the tasting\'s currency, so set that first where it has none (in this call or before it), or the price is not counted; until that wine is revealed (a price that is not guessed: until the tasting is closed). Not for a wine somebody else brought: only they can say what it is'),
     order: z.array(z.object({ wine_entry_id: objectId, flight: z.number().int().min(1).max(LIMITS.flights).optional() })).max(LIMITS.wines).optional()
       .describe('Before the start: every wine of the flight once, in pouring order (the order the bags are numbered in), each with its flight. Where each taster brings a bottle and the mode is not open, the flights of the others\' bottles say how many of them go in each: the start deals which, so that no glass is anybody\'s by its flight'),
-    invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),
+    invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings and tasting groups (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),
     add_paper_tasters: z.array(z.string().min(1).max(LIMITS.guestName)).max(LIMITS.guests).optional().describe('Names of people at the table without a phone, until the tasting is closed: all of them are added or none. A name another guest has gets a number. None of them can be the helper. Their taster_id, for score_wine, is in the answer\'s tasters (paper: true)'),
     remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Not the host, and not a member who declined: that row stays. A seat that comes free goes to the first on the waiting list, until something is entered for a glass'),
     seat_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values with state waiting (get_tasting → tasters): gives each a seat while the tasting is planned or running, first in line or not; not bound by seats. It needs confirm:true: ask the user first, by name'),
@@ -611,6 +653,7 @@ registerTool({
         .describe('Only people with a seat (state joined). in_split says whether they share the cost: by itself everyone does who had a seat before the results were out. paid:true needs a total and somebody in_split'),
       drop_left_shares: z.literal(true).optional().describe('Takes out the shares of people who are no longer in the tasting (get_tasting → cost → left_shares): needs confirm:true'),
     }).optional().describe('The host\'s note of what the evening cost; only what is sent changes'),
+    group_id: objectId.nullable().optional().describe('From list_tasting_groups, a group the user has joined: the tasting is one of its evenings. null takes it out of its group'),
     start: z.boolean().optional().describe('Needs confirm:true'),
     close: z.boolean().optional().describe('Needs confirm:true'),
     delete: z.boolean().optional().describe('Needs confirm:true'),
@@ -772,6 +815,10 @@ registerTool({
       const failed = await step('cost', res, (r) => r.changed);
       if (failed) return failed;
     }
+    if (args.group_id !== undefined) {
+      const failed = await step('group', await setTastingGroup(op(ctx), id, args.group_id), (r) => (r.already ? UNCHANGED : args.group_id ? 'set' : 'cleared'));
+      if (failed) return failed;
+    }
     if (args.start) {
       const failed = await step('started', await startTasting(op(ctx), id), () => true);
       if (failed) return failed;
@@ -786,7 +833,7 @@ registerTool({
       done.deleted = true;
       return ok('Tasting deleted', { tasting_id: id, ...done });
     }
-    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove or to seat, a helper, join_link, cost, start, close or delete.');
+    if (!Object.keys(done).length) return fail('invalid_input', 'Nothing to change: pass a setting, wines, answers, an order, usernames, names of tasters on paper, tasters to remove or to seat, a helper, join_link, cost, group_id, start, close or delete.');
     // Every step answered with the tasting except an invitation that named nobody known.
     const result = last ? { tasting: last } : await getView(who(ctx), id);
     if (result.error) return failAfter(result.error);
@@ -1001,20 +1048,20 @@ registerTool({
   name: 'respond_to_tasting',
   title: 'Answer a tasting invitation, join or leave',
   description:
-    'The user\'s own place in a tasting: accept or decline an invitation (tasting_id + action), leave a tasting they are in (action leave; the '
-    + 'host cannot leave), or join one by a join link someone gave them (join_code: the whole link or just the code at its end; no invitation '
-    + 'is needed). decline and leave need confirm:true, sent only after the user said yes to exactly that, and nothing is answered without '
+    'The user\'s own place in a tasting: accept or decline an invitation (tasting_id + action; accept while the tasting is planned or running), leave a tasting they are in (action leave; the '
+    + 'host cannot leave), join one by a join link someone gave them (join_code: the whole link or just the code at its end; no invitation '
+    + 'is needed), or take a seat in a planned or running tasting of a tasting group they are in (tasting_id + action join; get_tasting_group → history → can_join). decline and leave need confirm:true, sent only after the user said yes to exactly that, and nothing is answered without '
     + 'it: leaving deletes the user\'s scores, notes and guesses in that tasting for good (and before the start takes the bottle they were '
     + 'bringing out of the flight), and a member who declined is not invited a second '
-    + 'time (the way back in is the tasting\'s join link, while the tasting is planned or running). '
+    + 'time (the way back in, while the tasting is planned or running, is its join link, or for a member of its group action join, unless the host took them out). An invitation that was not accepted is deleted when the tasting closes. '
     + 'When every seat is taken (get_tasting → me.offer waiting) accept and join_code put the user on the waiting list: say so, with their place '
     + '(me.waiting_place). They are notified when a seat is theirs. leave gives a seat or a place in the line up; coming back starts at its end.',
   scope: 'write',
   feature: FEATURE,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   inputSchema: {
-    tasting_id: objectId.optional().describe('From list_tastings; with action'),
-    action: z.enum(['accept', 'decline', 'leave']).optional(),
+    tasting_id: objectId.optional().describe('From list_tastings, or for join from get_tasting_group → history; with action'),
+    action: z.enum(['accept', 'decline', 'leave', 'join']).optional().describe('join = the user\'s own seat in a tasting of a group they are in, with or without an invitation'),
     join_code: z.string().min(1).max(JOIN_LINK_MAX).optional().describe('A join link as it was given (…/tastings/join/<code>), or just its code; instead of tasting_id + action'),
     confirm: z.boolean().optional().describe('Needed for decline and leave: true only after the user said yes to exactly that'),
   },
@@ -1028,7 +1075,13 @@ registerTool({
       if (!res.already) done.answered = answeredYes('joined by its link', res);
       return sendTasting(ctx, joined(res), res);
     }
-    if (!args.tasting_id || !args.action) return fail('invalid_input', 'Pass tasting_id with action (accept, decline or leave), or join_code.');
+    if (!args.tasting_id || !args.action) return fail('invalid_input', 'Pass tasting_id with action (accept, decline, leave or join), or join_code.');
+    if (args.action === 'join') {
+      const res = await takeGroupSeat(op(ctx), args.tasting_id);
+      if (res.error) return failFrom(res.error);
+      if (!res.already) done.answered = 'joined as a member of its group';
+      return sendTasting(ctx, joined(res), res);
+    }
     if (args.action !== 'accept' && args.confirm !== true) {
       return fail('invalid_input', `${args.action} cannot be undone from here and needs confirm:true: ask the user first, then send the call again with it. Nothing was changed.`);
     }
@@ -1113,3 +1166,6 @@ registerTool({
     return ok(marked ? `Answered — a bottle marked as drunk comes back with restore_bottle within ${RESTORE_WINDOW_DAYS} days` : 'Answered', data);
   }),
 });
+
+// How the tasting tools word a refusal, and answer with a tasting, for the tools beside them (mcp/tools/tastingGroups, tastingWriteup).
+module.exports = { codeFor, failFrom, failedAfter, listed, op, sendTasting };

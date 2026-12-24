@@ -142,4 +142,15 @@ const tallyFor = (tasting, wines) => (isRanked(tasting)
   ? tallyRanks(wines, tasting.entries)
   : tallyWines(wines, tasting.entries, tasting.scale));
 
-module.exports = { round2, scoreOn, statsFor, rank, tallyWines, tallyRanks, tallyFor };
+/**
+ * A wine's figures (a value of tallyFor's Map) for a page that people read who
+ * were not at the table: a group's (services/tastingView closedRecordOf) or a
+ * write-up's (services/tastingWriteup pageOf). The average of one taster is that
+ * taster's own score, so a wine only one of them judged comes without it, and
+ * where the wines are ranked without its place too, which is the rank they gave it.
+ */
+const withoutALoneJudge = (tasting, figures) => (figures.count > 1
+  ? figures
+  : { ...figures, average: null, ...(isRanked(tasting) ? { rank: null } : {}) });
+
+module.exports = { round2, scoreOn, statsFor, rank, tallyWines, tallyRanks, tallyFor, withoutALoneJudge };

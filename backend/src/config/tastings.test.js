@@ -1,4 +1,5 @@
-const { letterAt, MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, LIMITS, RATE } = require('./tastings');
+const { letterAt, MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, LIMITS, GROUP, COPIED_SETTINGS, RATE } = require('./tastings');
+const Tasting = require('../models/Tasting');
 const { MAX_PAIRINGS } = require('../services/journalOps');
 
 describe('letterAt', () => {
@@ -41,6 +42,19 @@ describe('limits', () => {
     // services/tastingEntryOps.saveNotes writes "<score>/<scale> — <note>" into a pairing's 500 characters.
     expect('100/100 — '.length + LIMITS.note).toBeLessThanOrEqual(500);
     expect(LIMITS.wines).toBeLessThanOrEqual(2 * MAX_PAIRINGS);
+  });
+});
+
+describe('groups', () => {
+  test('the whole of the largest group fits at a table, with room for guests beside it, and one day\'s invitations fill it', () => {
+    expect(LIMITS.groupMembers).toBeLessThanOrEqual(LIMITS.tasters * 2 / 3);
+    expect(LIMITS.invitesPerDay).toBeGreaterThanOrEqual(LIMITS.groupMembers - 1);
+    expect(GROUP.statTastings).toBeLessThanOrEqual(GROUP.maxTastings);
+  });
+
+  test('a tasting takes over how another one runs: settings it has, and never what the evening was, when, where or with whom', () => {
+    for (const key of COPIED_SETTINGS) expect([key, Boolean(Tasting.schema.path(key))]).toEqual([key, true]);
+    for (const key of ['name', 'date', 'place', 'theme', 'host', 'group', 'wines', 'tasters', 'entries', 'joinCode', 'joinOpen', 'status']) expect(COPIED_SETTINGS).not.toContain(key);
   });
 });
 

@@ -12,7 +12,7 @@ jest.mock('../models/Cellar', () => ({}));
 jest.mock('../models/Tasting', () => ({}));
 jest.mock('../models/User', () => ({}));
 
-const { buildView, holdsKey } = require('./tastingView');
+const { buildView, holdsKey, closedRecordOf } = require('./tastingView');
 const { toNormalized } = require('../utils/ratingUtils');
 
 const HOST = 'aaaaaaaaaaaaaaaaaaaaaaa1';
@@ -594,6 +594,15 @@ describe('who sees whom', () => {
     expect(leaks(view)).toEqual([]);
   });
 
+  test('an invitation can be answered, and one sent, while the tasting is planned or running: after that nobody would be let in', () => {
+    const at = (status) => {
+      const t = tasting({ status });
+      t.tasters[2].state = 'invited';
+      return [viewFor(t, T_BEN).can.respond, viewFor(t, T_HOST).can.invite];
+    };
+    expect(['planned', 'running', 'revealed', 'closed'].map(at)).toEqual([[true, true], [true, true], [false, false], [false, false]]);
+  });
+
   test('a taster sees the others who joined, not the ones only invited', () => {
     const t = tasting();
     t.tasters[2].state = 'invited';
@@ -654,5 +663,36 @@ describe('the join link on the host\'s screen', () => {
     // Shut by the host, or never opened.
     expect(joinAt('running', { joinOpen: false })).toEqual({ open: false, code: 'JOINCODEJOINCODEJOINCO' });
     expect(joinAt('planned', { joinCode: undefined })).toEqual({ open: false, code: null });
+  });
+});
+
+describe('a tasting of a group', () => {
+  const GROUP_ID = '999999999999999999999901';
+  const inGroup = (state) => ({ _id: GROUP_ID, name: 'Tuesday Club', members: [{ user: HOST, state: 'joined' }, { user: ANNA, state }] });
+  const groupFor = (tasterId, group) => {
+    const t = tasting();
+    return buildView(t, t.tasters.find((row) => row._id === tasterId), { ...ctx(), group });
+  };
+
+  test('everyone in it reads what the group is called; the id that opens its page only who has a row in the group', () => {
+    for (const state of ['joined', 'invited', 'declined']) expect(groupFor(T_ANNA, inGroup(state)).group).toEqual({ id: GROUP_ID, name: 'Tuesday Club' });
+    for (const outsider of [T_BEN, T_GUEST]) {
+      expect(groupFor(outsider, inGroup('joined')).group).toEqual({ name: 'Tuesday Club' });
+      expect(JSON.stringify(groupFor(outsider, inGroup('joined')))).not.toContain(GROUP_ID);
+    }
+    expect(leaks(groupFor(T_ANNA, inGroup('joined')))).toEqual([]);
+  });
+
+  test('the host is offered to make a group of its people while it has none, and nobody else ever is', () => {
+    expect(groupFor(T_HOST, null)).toMatchObject({ group: null, can: { makeGroup: true, setGroup: true } });
+    expect(groupFor(T_HOST, inGroup('joined')).can).toMatchObject({ makeGroup: false, setGroup: true });
+    expect(groupFor(T_ANNA, null).can).toMatchObject({ makeGroup: false, setGroup: false });
+  });
+
+  test('a tasting that is not closed gives the page of its group nothing, whatever is revealed of it', () => {
+    const revealed = tasting().wines.map((wine) => ({ ...wine, revealedAt: new Date() }));
+    for (const status of ['planned', 'running', 'revealed']) expect(closedRecordOf(tasting({ status, wines: revealed }))).toBeNull();
+    expect(closedRecordOf(null)).toBeNull();
+    expect(closedRecordOf(tasting({ status: 'closed', wines: revealed }))).toMatchObject({ winners: [], scored: [], guessers: [] });
   });
 });

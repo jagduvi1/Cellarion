@@ -86,16 +86,16 @@ describe('what a yes gets', () => {
     expect(offers(tasting(null, [host(), ...some(LIMITS.tasters - 2, 'invited'), ...some(5, 'declined')]))).toEqual(['seat', 'seat']);
   });
 
-  test('nothing to wait for once the results are out, and nothing at all once it is closed', () => {
-    expect(offerIn(tasting(1, [host()], { status: 'revealed' }))).toBe('none');
-    expect(offerIn(tasting(2, [host()], { status: 'revealed' }))).toBe('seat');
-    expect(offerIn(tasting(null, [host()], { status: 'closed' }))).toBe('none');
+  test('nothing once the results are out or the tasting is closed: no line, and no seat either, not even a free one', () => {
+    for (const status of ['revealed', 'closed']) {
+      for (const seats of [1, 2, null]) expect([status, seats, ...offers(tasting(seats, [host()], { status }))]).toEqual([status, seats, 'none', 'none']);
+    }
   });
 
-  test('a yes that found no place is told why: closed, full, or that the tasting has moved', () => {
+  test('a yes that found no place is told why: closed, the results are out, full, or that the tasting has moved', () => {
     const code = (...args) => noPlaceRefusal(...args).error.code;
     expect(code(tasting(1, [host()], { status: 'closed' }))).toBe('tasting_closed');
-    expect(code(tasting(1, [host()], { status: 'revealed' }))).toBe('tasting_full');
+    expect(code(tasting(2, [host()], { status: 'revealed' }))).toBe('tasting_not_running');
     expect(code(tasting(1, [host(), ...some(LIMITS.waiting, 'waiting')]), { newcomer: true })).toBe('tasting_full');
     expect(code(tasting(1, [host()]))).toBe('tasting_changed');
   });

@@ -1048,7 +1048,12 @@
     "successResolved": "Report marked as resolved.",
     "successDismissed": "Report dismissed.",
     "successDeleted": "Content deleted. The report was removed with it.",
-    "successBanned": "User banned from discussions."
+    "successBanned": "User banned from discussions.",
+    "typeWriteup": "Tasting write-up",
+    "takeDown": "Take down",
+    "takeDownConfirm": "Take this write-up down? Its link stops working at once. The host keeps the text, is told a moderator took it down, and has to change it before publishing again.",
+    "successTakenDown": "Taken down. Its open reports are marked resolved.",
+    "editedSince": "The text was changed after this report."
   },
   "reactions": {
     "addReaction": "Add reaction",
@@ -7497,7 +7502,7 @@
     "close": {
       "confirm": "Every wine is then revealed and the results are final. This cannot be undone.",
       "guests": "The guests' names and what they entered are deleted on {{date}}. The group's results stay.",
-      "help": "Closing ends it for good: every wine is revealed, nothing more can be entered, and it stays here as a record.",
+      "help": "Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays here as a record.",
       "title": "Close the tasting",
       "yes": "Close it"
     },
@@ -7535,6 +7540,26 @@
       "up": "Move up"
     },
     "gone": "This tasting is not here any more, or you are no longer in it.",
+    "groups": {
+      "best": "Best wines",
+      "delete": "Delete this group",
+      "deleteConfirm": "The group is deleted for every member. Its tastings stay, each with its own people and results.",
+      "fromTasting": "Make a group of these people",
+      "fromTastingHelp": "Everyone who has joined with an account gets an invitation. Guests are not included.",
+      "invited": "{{name}} invites you to this group. Its members are invited to its tastings and see its history: who took part, the winning wines and each member's points in the guessing game.",
+      "leave": "Leave this group",
+      "leaveConfirm": "You are no longer invited to its tastings and no longer see its history. The tastings you were in stay in your list.",
+      "makeOrganiser": "Make organiser",
+      "makeOrganiserConfirm": "{{name}} takes over the group and decides who is in it. You stay as a member.",
+      "memberCount_one": "{{count}} member",
+      "memberCount_other": "{{count}} members",
+      "newHelp": "Every member is invited, and the tasting starts with the settings of the group's last one.",
+      "organiser": "Organiser",
+      "removeConfirm": "{{name}} is taken out of the group. The tastings they were in are not changed.",
+      "tastingCount_one": "{{count}} tasting",
+      "tastingCount_other": "{{count}} tastings",
+      "title": "Groups"
+    },
     "guess": {
       "answer": "The answer",
       "appellation": "Appellation",
@@ -7823,7 +7848,17 @@
     "tasterCount_other": "{{count}} tasters",
     "title": "Tastings",
     "wineCount_one": "{{count}} wine",
-    "wineCount_other": "{{count}} wines"
+    "wineCount_other": "{{count}} wines",
+    "writeup": {
+      "about": "A page for people who were not there: the tasting's name and date, the wines with the group's result, and the host's text. No taster's name, score or note is on it. Anyone who has the link can read it.",
+      "gone": "This page is not available. Its host may have taken it down.",
+      "people": "Name a person in your text only if they said yes.",
+      "placeholder": "How the evening went, what stood out, what surprised you",
+      "publishedOn": "Published on {{date}}. What you save shows on the page at once.",
+      "takenDown": "A moderator took this page down. Change your text to publish it again, or write to support if you think this was a mistake.",
+      "title": "Write-up",
+      "unpublishConfirm": "The link stops working at once. Your text stays here, and publishing again makes a new link."
+    }
   },
   "addOns": {
     "rights": {

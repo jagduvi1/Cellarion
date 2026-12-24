@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFeature } from '../../utils/featureFlags';
 import { createTasting, getTastings, respondToTasting } from '../../api/tastings';
+import { getTastingGroups } from '../../api/tastingGroups';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
-import { formatDateTime } from '../../utils/appLocale';
+import { formatDate, formatDateTime } from '../../utils/appLocale';
 import { LIMITS, joinWaitingText, modeText, statusText } from '../../config/tastings';
 import LoadError from '../../components/LoadError';
 import './Tastings.css';
@@ -16,11 +18,44 @@ const AT_A_GLANCE = 6;
 const SEARCH_AFTER_MS = 350;
 
 /**
+ * The groups among the lists. An invitation is answered on the group's page,
+ * which says what it means to be in it, so there is no button here.
+ */
+function MyGroups({ title, rows }) {
+  const { t } = useTranslation();
+  return (
+    <section className="tastings-group">
+      <h2>{title}</h2>
+      <ul className="tastings-index">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Link to={`/tastings/groups/${row.id}`} className="tastings-index-link">
+              <span className="tastings-index-name">{row.name}</span>
+              <span className="tastings-index-meta">
+                {[
+                  t('tastings.groups.memberCount', { count: row.members, defaultValue: '{{count}} members' }),
+                  t('tastings.groups.tastingCount', { count: row.tastings, defaultValue: '{{count}} tastings' }),
+                  row.last ? formatDate(row.last) : null,
+                ].filter(Boolean).join(' · ')}
+              </span>
+              {row.state === 'invited' && <span className="tasting-status">{t('tastings.people.invited', 'Invited')}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+MyGroups.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array.isRequired };
+
+/**
  * Tastings: the ones the member hosts and the ones they are in or invited
  * to. The page lists them by stage and starts a new one; a tasting itself is
  * pages/tastings/Tasting. A member with more than a few finds one again by
  * its name, its place or a wine in it: the server searches, since only it may
- * decide which wines this member knows of.
+ * decide which wines this member knows of. Between the evenings to come and the
+ * past ones stand the groups they are in or invited to, each a link to its page
+ * (pages/tastings/TastingGroup).
  *
  * The `tastings` flag decides who is offered "New tasting" (and the menu
  * entry). A member who was invited sees their tastings here either way.
@@ -40,12 +75,20 @@ export default function Tastings() {
   // the page stays there.
   const [listError, setListError] = useState('');
   const [closedHere, setClosedHere] = useState(false);
+  // The groups the member is in or invited to; null until they are known. Where
+  // they could not be fetched there are none, and nothing is said of that.
+  const [circles, setCircles] = useState(null);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;
+    // A search is through the tastings, so the groups are asked for with the whole list only.
+    if (!query) {
+      getTastingGroups(apiFetch).then((res) => (res.ok ? res.json() : null)).catch(() => null)
+        .then((body) => { if (mine === seq.current) setCircles((now) => body?.groups || now || []); });
+    }
     try {
       const res = await getTastings(apiFetch, { q: query });
       const body = await res.json().catch(() => null);
@@ -104,7 +147,8 @@ export default function Tastings() {
     setError('');
     try {
       const res = await respondToTasting(apiFetch, id, accept);
-      if (!res.ok) { setError(messageForResponse(res, await res.json().catch(() => null), null, t)); return; }
+      // A no may mean that the list is behind: the tasting went on without them, or is gone.
+      if (!res.ok) { setError(messageForResponse(res, await res.json().catch(() => null), null, t)); load(); return; }
       if (accept) navigate(`/tastings/${id}`);
       else load();
     } catch (err) {
@@ -119,6 +163,7 @@ export default function Tastings() {
     { key: 'invited', title: t('tastings.list.invitations', 'Invitations'), rows: list.filter((row) => row.state === 'invited') },
     { key: 'running', title: t('tastings.list.now', 'Under way'), rows: list.filter((row) => row.state !== 'invited' && row.status === 'running') },
     { key: 'planned', title: t('tastings.list.planned', 'Coming up'), rows: list.filter((row) => row.state !== 'invited' && row.status === 'planned') },
+    { key: 'circles', title: t('tastings.groups.title', 'Groups'), rows: shown && !shown.query ? circles || [] : [] },
     { key: 'past', title: t('tastings.list.past', 'Past'), rows: list.filter((row) => row.state !== 'invited' && (row.status === 'revealed' || row.status === 'closed')) },
   ].filter((group) => group.rows.length);
 
@@ -170,19 +215,23 @@ export default function Tastings() {
 
       {listError && <LoadError message={listError} onRetry={loadAgain} />}
 
-      {shown === null ? (
+      {shown === null || (groups.length === 0 && circles === null && !shown.query) ? (
         !listError && <p className="loading">{t('common.loading', 'Loading…')}</p>
       ) : groups.length === 0 ? (
         // A list that could not be fetched is not an empty one: the error above says it all.
         !listError && <p className="empty-state">{shown.query ? t('tastings.list.noMatch', 'No tasting found.') : t('tastings.list.none', 'No tastings yet.')}</p>
-      ) : groups.map((group) => (
+      ) : groups.map((group) => (group.key === 'circles' ? <MyGroups key={group.key} title={group.title} rows={group.rows} /> : (
         <section key={group.key} className="tastings-group">
           <h2>{group.title}</h2>
           <ul className="tastings-index">
             {group.rows.map((row) => (
               <li key={row.id}>
                 <Link to={`/tastings/${row.id}`} className="tastings-index-link">
-                  <span className="tastings-index-name">{row.name}</span>
+                  <span className="tastings-index-name">
+                    {row.name}
+                    {/* The host's write-up of it has a page. */}
+                    {row.published && <> <span className="tasting-tag">{t('wineLists.published', 'Published')}</span></>}
+                  </span>
                   <span className="tastings-index-meta">
                     {[
                       row.date ? formatDateTime(row.date) : null,
@@ -206,7 +255,7 @@ export default function Tastings() {
             ))}
           </ul>
         </section>
-      ))}
+      )))}
     </div>
   );
 }

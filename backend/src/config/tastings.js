@@ -93,10 +93,13 @@ const LIMITS = Object.freeze({
   listed: 600,
   // What is read of the text a member searches their tastings for.
   search: 100,
-  // Members one host may invite in any 24 hours, over all their tastings:
-  // enough to fill the largest table once. Each invitation is a notification
-  // carrying the host's own words, so it has a budget, taken before the
-  // invitation is written (services/tastingInviteBudget); the join link has none.
+  // Members one host may invite in any 24 hours, over all their tastings and
+  // the groups they organise: enough to fill the largest table once. Each
+  // invitation is a notification carrying the host's own words, so it has a
+  // budget, taken before the invitation is written
+  // (services/tastingInviteBudget); the join link has none, and neither has a
+  // tasting started from a group, whose members said yes to being invited:
+  // that is counted by the group (groupSendsPerDay).
   invitesPerDay: 60,
   name: 120,
   place: 120,
@@ -110,7 +113,62 @@ const LIMITS = Object.freeze({
   guessGrapes: 3,
   // What an evening may have cost, in whatever currency.
   cost: 9999999,
+  // A group of members who taste together again and again (models/TastingGroup).
+  // Its rows are everyone in it, invited to it, or who said no: with the
+  // largest group at the table a third of the seats is left for guests.
+  groupName: 80,
+  groupMembers: 40,
+  // Groups one member may organise.
+  groupsPerOwner: 20,
+  // Tastings started from one group in a day (UTC). Each one invites every
+  // member, and a tasting deleted again makes room for the next one under
+  // openPerHost, so without this one member could notify the others without end.
+  groupSendsPerDay: 6,
+  // The host's text about a closed tasting (services/tastingWriteupOps): two
+  // sentences on each wine of a long flight are about 3,000 characters.
+  writeup: 4000,
+  // Reports on one write-up that wait for a moderator. More of them say nothing
+  // new, and anybody who holds the link can send one.
+  writeupReports: 20,
 });
+
+// An invitation to a group that nobody answered, or that was declined, is kept
+// this many days: long enough that somebody who said no is not asked again at
+// once (services/tastingGroupRetention). As long is kept that a member has left
+// or was taken out, so the organiser is not offered them again.
+const GROUP_INVITE_RETENTION_DAYS = 90;
+
+// What the page of a group reads and shows (services/tastingGroupView).
+const GROUP = Object.freeze({
+  // Groups one answer lists, the most recently changed.
+  listed: 100,
+  // Tastings on one page of its history.
+  historyPage: 30,
+  historyPageMax: 60,
+  // The newest tastings of a group its page knows of, and of these the closed
+  // ones whose figures the tables are made of.
+  maxTastings: 600,
+  statTastings: 120,
+  // Winners named beside one evening where the first place is shared; where the
+  // wines were ranked in several flights, as many of each.
+  winners: 3,
+  // The best wines, and how many must have scored one: two people who agree make no best wine of a group.
+  bestWines: 10,
+  bestMinScores: 3,
+  // People from the group's tastings the organiser is offered to invite.
+  candidates: 20,
+  // Of the members who have left, the last ones that are remembered.
+  former: 200,
+});
+
+// How a tasting runs: what one that is started from a group, or held again,
+// takes over from the one before it (services/tastingGroupOps.seedFrom). Never
+// what it was about, when, where, which wines, or who; and showPrices only from
+// a tasting of the same host, since it tells the table what the host's own
+// bottles cost.
+const COPIED_SETTINGS = Object.freeze([
+  'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'currency', 'showPrices',
+]);
 
 // A guest is a person without an account: only their row (models/Tasting) and
 // their entries, deleted this many days after the tasting closed.
@@ -126,6 +184,13 @@ const AUTO_CLOSE_IDLE_DAYS = 45;
 // A seat given up sooner than this after it was taken is no news to the host:
 // somebody tapped, and tapped back.
 const SEAT_NOTICE_AFTER_MS = 10 * 60 * 1000;
+
+// A report on a write-up is deleted this many days after a moderator has dealt
+// with it (services/tastingWriteupReports): a reader without an account has no
+// way of their own to have it erased.
+const WRITEUP_REPORT_RETENTION_DAYS = 90;
+// What one address may report. Whoever reads a write-up may have no account, so nobody else can be counted.
+const WRITEUP_REPORTS = Object.freeze({ windowMs: 24 * 60 * 60 * 1000, perAddress: 5 });
 
 // Requests a person may send in 15 minutes. A table shares one address, so
 // these count each member and each guest, never the address; the address has
@@ -162,6 +227,8 @@ const RATE = Object.freeze({
   paperWritesPerHost: PAPER_WRITES_PER_HOST,
   perAddress: LIMITS.tasters * (POLLS_PER_WINDOW + WRITES_PER_PERSON) + PAPER_WRITES_PER_HOST,
   joinsPerAddress: LIMITS.tasters * 2 * 2,
+  // The page of a published write-up, read by whoever has its link.
+  writeupReadsPerAddress: 120,
 });
 
 /** The letter of the glass at `index` (0 → A, 25 → Z, 26 → AA). */
@@ -174,9 +241,11 @@ function letterAt(index) {
   } while (n >= 0);
   return out;
 }
+/** Glasses, or whatever else has a letter, in the order the letters are dealt: A before B, Z before AA. */
+const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
-  SEAT_NOTICE_AFTER_MS, RATE, letterAt,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
+  SEAT_NOTICE_AFTER_MS, WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt, byLetter,
 };

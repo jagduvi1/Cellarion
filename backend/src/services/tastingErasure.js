@@ -15,12 +15,16 @@
  * without what their bottles cost, or is deleted when no
  * other member is in it (its guests' entries with it). Where that member was
  * the helper, who holds the key of a double-blind tasting, it goes on as a
- * blind one, whose host holds it. The figures frozen on a
- * closed tasting are the group's, not a person's, and stay as they are; one
- * whose close was cut short before that gets them first. The same goes for the
- * share of the cost somebody carried in another host's tasting: it stays as a
- * count (services/tastingCost). What an erased host had noted of the cost, and
- * of who had paid them, is theirs and goes: whoever gets the tasting starts anew.
+ * blind one, whose host holds it. Its new host is marked as having inherited it
+ * (hostInherited), so that no page credits them with an evening they did not
+ * host (services/tastingGroupView). The figures frozen on a closed tasting are
+ * the group's, not a person's, and stay as they are; one whose close was cut
+ * short before that gets them first. The same goes for the share of the cost
+ * somebody carried in another host's tasting: it stays as a count
+ * (services/tastingCost). What an erased host had noted of the cost, and of who
+ * had paid them, is theirs and goes: whoever gets the tasting starts anew. So
+ * does what they wrote about the evening: it goes in the write that hands the
+ * tasting over, its page with it, and so do the reports on it.
  *
  * Export: the tastings the member was in, as their own screen shows them
  * (services/tastingView), with their OWN scores, notes and guesses only. It
@@ -29,6 +33,7 @@
  */
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
+const { logAudit, logger } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
 const { freezeResults } = require('./tastingOps');
@@ -36,6 +41,8 @@ const { withoutTasters } = require('./tastingBringers');
 const { fillSeats } = require('./tastingSeats');
 const { sharesStay, COST_FORGOTTEN } = require('./tastingCost');
 const { notifyDropout } = require('./tastingNotify');
+const { isPublished } = require('./tastingWriteup');
+const { forgetWriteupReports } = require('./tastingWriteupReports');
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -56,7 +63,7 @@ const forgetWhatTheyBrought = (uid) => ({
 async function passOnOrDelete(tastingId, uid) {
   // As many rounds as a tasting has seats: each miss means somebody moved.
   for (let round = 0; round <= LIMITS.tasters; round++) {
-    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt keyHolder tasters').lean();
+    const tasting = await Tasting.findOne({ _id: tastingId, host: uid }).select('startedAt keyHolder tasters status writeup.token').lean();
     if (!tasting) return null;
     const heir = (tasting.tasters || [])
       .filter((t) => t.user && !sameId(t.user, uid) && t.state === 'joined')
@@ -77,12 +84,19 @@ async function passOnOrDelete(tastingId, uid) {
     const handed = await Tasting.updateOne(
       { _id: tastingId, host: uid, tasters: { $elemMatch: { _id: heir._id, user: heir.user, role: heir.role, state: 'joined' } } },
       {
-        $set: { ...$set, ...COST_FORGOTTEN, host: heir.user, place: '', 'tasters.$[heir].role': 'host', ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}) },
+        $set: {
+          ...$set, ...COST_FORGOTTEN, host: heir.user, hostInherited: true, place: '', 'tasters.$[heir].role': 'host',
+          ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}),
+        },
+        $unset: { writeup: '' },
         $inc: { version: 1 },
       },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
     );
-    if (handed.matchedCount) return 'handedOver';
+    if (handed.matchedCount) {
+      if (isPublished(tasting)) logAudit(null, 'tasting.writeup.unpublish', { type: 'tasting', id: tasting._id }, { via: 'erasure' });
+      return 'handedOver';
+    }
   }
   return null;
 }
@@ -105,8 +119,17 @@ async function eraseMemberFromTastings(userId) {
 
   const hosted = await Tasting.find({ host: uid }).select('_id').lean();
   for (const { _id } of hosted) {
+    // Before it goes to its next host, whose own write-up they would come to
+    // stand beside: where this fails the tasting is still found here next time.
+    await forgetWriteupReports([_id]);
     const outcome = await passOnOrDelete(_id, uid);
     if (outcome) counts[outcome]++;
+    // And what a reader sent until the page was gone.
+    try {
+      await forgetWriteupReports([_id]);
+    } catch (err) {
+      logger.warn({ err, tasting: String(_id) }, 'a host was erased, and a report on their write-up may be left');
+    }
   }
 
   // Their row and their entries, wherever they still sit, and their hold on
@@ -122,6 +145,9 @@ async function eraseMemberFromTastings(userId) {
     const { seated } = await fillSeats(_id);
     if (!sameId(before.host, uid)) notifyDropout(before, seat, seated, { erased: true });
   }
+
+  // And that a host took them out of a tasting, which only one that is not closed holds.
+  await Tasting.updateMany({ status: { $ne: 'closed' }, keptOut: uid }, { $pull: { keptOut: uid } }, { timestamps: false });
 
   // Wines they put in a flight that is somebody else's stay; what only they knew of them does not.
   const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
@@ -163,13 +189,17 @@ function factsOut(facts, lineup) {
  * screen has them, the wines they brought and their own entries. What the view
  * holds of other people (the tasters, who brought which wine, their scores,
  * notes, guesses and points, the group's figures) is left out, and so is every
- * id. A member who declined gets the invitation and nothing of the evening.
+ * id. A host gets what they wrote about the evening, without the link it is
+ * published by: that is a key, not data to carry away. A member who declined gets
+ * the invitation and nothing of the evening, and one its host took out that this
+ * is remembered (models/Tasting keptOut).
  * → a plain object
  */
 function tastingExportRow(tasting, userId) {
   const me = (tasting.tasters || []).find((t) => t.user && sameId(t.user, userId));
   if (!me || me.state === 'declined') {
-    return { name: tasting.name, date: tasting.date, state: me ? me.state : null, invitedAt: me ? me.invitedAt : null };
+    const takenOut = !me && (tasting.keptOut || []).some((user) => sameId(user, userId));
+    return { name: tasting.name, date: tasting.date, state: me ? me.state : takenOut ? 'removed' : null, invitedAt: me ? me.invitedAt : null };
   }
   const view = buildView(tasting, me, exportContext());
   // The rows a "which wine" guess can name, by the key the guess carries.
@@ -177,6 +207,7 @@ function tastingExportRow(tasting, userId) {
   // A row of the line-up: how many glasses there are of the wine, where it is more than one, and the ones that are revealed.
   const poured = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
   const glasses = view.glasses || [];
+  const { text, published, publishedAt, editedAt, takenDown } = view.writeup || {};
   return {
     name: view.name,
     date: view.date,
@@ -195,6 +226,8 @@ function tastingExportRow(tasting, userId) {
     seats: view.seats,
     status: view.status,
     hostedByMe: me.role === 'host',
+    // It came to this member when the account of the one who hosted it was erased.
+    ...(me.role === 'host' ? { hostInherited: Boolean(tasting.hostInherited) } : {}),
     role: me.role,
     state: me.state,
     myScale: view.me.scale,
@@ -247,6 +280,7 @@ function tastingExportRow(tasting, userId) {
           inSplit: view.cost.mine.inSplit, paid: view.cost.mine.paid,
         }
       : null,
+    ...(me.role === 'host' && view.writeup ? { writeup: { text, published, publishedAt, editedAt, takenDown } } : {}),
     startedAt: view.startedAt,
     revealedAt: view.revealedAt,
     closedAt: view.closedAt,

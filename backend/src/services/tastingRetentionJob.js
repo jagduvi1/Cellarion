@@ -27,6 +27,10 @@
  * left (services/tastingStats). A guest's share of what the evening cost stays
  * as a count too, so that nobody's own changes a month later; whether it was
  * paid goes with the guest (services/tastingCost).
+ *
+ * The same pass deletes the old invitations to tasting groups, and that
+ * somebody left one (services/tastingGroupRetention), and the reports on
+ * write-ups that were dealt with long enough ago (services/tastingWriteupReports).
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
@@ -35,6 +39,8 @@ const { withoutTasters } = require('./tastingBringers');
 const { sharesStay } = require('./tastingCost');
 const { fillSeats, lineIsDue } = require('./tastingSeats');
 const { notifyGuestSeated } = require('./tastingNotify');
+const { runGroupRetention } = require('./tastingGroupRetention');
+const { deleteHandledWriteupReports } = require('./tastingWriteupReports');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,15 +136,28 @@ async function deleteOldGuests(now) {
   return { tastings, guests };
 }
 
-/** The whole daily pass. → { seated, closed, tastings, guests } */
+/** Delete the old reports on write-ups. Where that fails, what the pass has done stands. → how many */
+async function deleteOldReports(now) {
+  try {
+    return await deleteHandledWriteupReports(now);
+  } catch (err) {
+    logger.warn({ err }, 'deleting the old reports on write-ups failed');
+    return 0;
+  }
+}
+
+/** The whole daily pass. → { seated, closed, tastings, guests, groupInvitations, groupsForgetting, groupPointers, writeupReports } */
 async function runTastingRetention({ now = Date.now() } = {}) {
   const seated = await settleWaitingLists();
   const closed = await closeLeftOpen(now);
   const { tastings, guests } = await deleteOldGuests(now);
-  if (closed || guests) {
-    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s)`);
+  const groups = await runGroupRetention(now);
+  const writeupReports = await deleteOldReports(now);
+  if (closed || guests || groups.groupInvitations || groups.groupPointers || writeupReports) {
+    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s); `
+      + `deleted ${groups.groupInvitations} old group invitation(s); took ${groups.groupPointers} tasting(s) out of groups that are gone; deleted ${writeupReports} old report(s) on write-ups`);
   }
-  return { seated, closed, tastings, guests };
+  return { seated, closed, tastings, guests, ...groups, writeupReports };
 }
 
 module.exports = { runTastingRetention };

@@ -108,7 +108,7 @@ describe('update_tasting cost', () => {
       total: 2940, currency: 'SEK', people: [{ id: ANNA, inSplit: undefined, paid: true }, { id: GUS, inSplit: false, paid: undefined }], gone: undefined,
     }, {});
     expect(res.data.applied).toMatchObject({ cost: ['total', 'paid', 'split'], started: true });
-    expect(tool('update_tasting').description).toMatch(/the join link; the cost; start; close; delete/);
+    expect(tool('update_tasting').description).toMatch(/the join link; the cost; the group; start; close; delete/);
   });
 
   test('a null clears the total, and what was so already is said as an empty list', async () => {

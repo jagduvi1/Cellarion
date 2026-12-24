@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireModeratorOrAdmin } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, personLimiters, searchLimiter } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
@@ -21,6 +21,9 @@ const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
+const { setTastingGroup } = require('../services/tastingGroupOps');
+const { takeGroupSeat } = require('../services/tastingGroupSeat');
+const { setWriteup, takeDownWriteup } = require('../services/tastingWriteupOps');
 
 // Tastings, for members: /api/tastings. Each route is a thin wrapper over the
 // tasting services, which the MCP tools share; guests without an account use
@@ -58,6 +61,9 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
 // POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, seats?, wines? }
+// With group (one the member is in) it is that group's next evening: its members are invited, and it runs like the
+// group's last one; copyFrom names another tasting to take the settings from. With requestKey the same start sent
+// again is answered with the first tasting. → { tasting, skipped, invited?, already? }
 router.post('/', handle((req) => createTasting(ctx(req), req.body || {}), 201));
 
 // POST /api/tastings/join { code } — a member joins by link → { tasting, waiting }: waiting where every seat was taken.
@@ -153,6 +159,12 @@ router.get('/:id/join-qr', asyncHandler(async (req, res) => {
   return res.json({ url, dataUrl });
 }));
 
+// PUT /api/tastings/:id/group { group: id | null } — the host puts the tasting in a group they are in, or takes it out.
+router.put('/:id/group', handle((req) => setTastingGroup(ctx(req), req.params.id, req.body?.group)));
+
+// POST /api/tastings/:id/seat — a member of the tasting's group takes a seat in it.
+router.post('/:id/seat', handle((req) => takeGroupSeat(ctx(req), req.params.id)));
+
 // POST /api/tastings/:id/claim { guestKey } — a guest who signed in takes their seat along.
 router.post('/:id/claim', handle((req) => claimGuestSeat(ctx(req), req.params.id, req.body?.guestKey)));
 
@@ -164,6 +176,15 @@ router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, 
 
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
+
+// PUT /api/tastings/:id/writeup { text?, published?, shown? } → { tasting, changed }
+// The host's text about a closed tasting and its page, which routes/tastingWriteups.js serves. `shown` is what the
+// host's screen had: { published }, the page there or not, and { editedAt }, of the text that is replaced.
+router.put('/:id/writeup', handle((req) => setWriteup(ctx(req), req.params.id, req.body || {})));
+
+// POST /api/tastings/:id/writeup/takedown { shown? } → { takenDown, reports } — a moderator, who need not be in the
+// tasting, takes a reported page down. `shown` is { editedAt }, of the text as the moderator read it.
+router.post('/:id/writeup/takedown', requireModeratorOrAdmin, handle((req) => takeDownWriteup(ctx(req), req.params.id, req.body || {})));
 
 // PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.

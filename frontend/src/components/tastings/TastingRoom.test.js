@@ -156,20 +156,20 @@ describe('each taster brings a bottle', () => {
     expect(await screen.findByRole('heading', { name: 'Your bottle' })).toBeTruthy();
     expect(screen.getByLabelText('wine search')).toBeTruthy();
     first.unmount();
-    view = { ...view, me: { ...view.me, state: 'invited' }, can: { ...view.can, bring: false } };
+    view = { ...view, me: { ...view.me, state: 'invited' }, can: { ...view.can, bring: false, respond: true } };
     renderRoom();
     expect(await screen.findByText('Hanna invites you to this tasting.')).toBeTruthy();
     expect(screen.queryByText('Your bottle')).toBeNull();
   });
 
   test('an invitation says that there is a bottle to bring, and one to a tasting where there is none does not', async () => {
-    const invited = { ...tastingView().me, state: 'invited' };
-    view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, me: invited });
+    const invited = { me: { ...tastingView().me, state: 'invited' }, can: { ...tastingView().can, score: false, respond: true } };
+    view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, ...invited });
     const first = renderRoom();
     await screen.findByText('Hanna invites you to this tasting.');
     expect(screen.getByText('Each taster brings a bottle')).toBeTruthy();
     first.unmount();
-    view = tastingView({ status: 'planned', glasses: null, me: invited });
+    view = tastingView({ status: 'planned', glasses: null, ...invited });
     renderRoom();
     await screen.findByText('Hanna invites you to this tasting.');
     expect(screen.queryByText('Each taster brings a bottle')).toBeNull();
@@ -442,7 +442,10 @@ describe('the host', () => {
     for (const status of ['running', 'closed']) {
       view = hostView(status === 'running' ? {} : { status, can: { ...hostView().can, edit: false, addWines: false, invite: false, reveal: false, close: false, score: false } });
       const shown = renderRoom();
-      fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+      const hosts = await screen.findByRole('tab', { name: 'Host' });
+      // A closed tasting opens on its results, just after it is drawn: that has to be over before the host turns to their side.
+      await act(async () => {});
+      fireEvent.click(hosts);
       fireEvent.click(screen.getByRole('button', { name: 'Delete this tasting' }));
       expect(screen.getByText('The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.')).toBeTruthy();
       expect(onGone).not.toHaveBeenCalled();
@@ -772,6 +775,20 @@ describe('what a taster is told', () => {
     expect(await screen.findByText(/Your score and note for a wine are shown to everyone in the tasting when the host reveals it/)).toBeTruthy();
   });
 
+  test('one who never answered is not asked to join once every wine is revealed: nobody would let them in', async () => {
+    const invited = { ...tastingView().me, state: 'invited' };
+    view = tastingView({ status: 'running', glasses: null, me: invited, can: { ...tastingView().can, score: false, respond: true } });
+    const { unmount } = renderRoom();
+    expect(await screen.findByRole('button', { name: 'Join' })).toBeTruthy();
+    unmount();
+    view = { ...view, status: 'revealed', can: { ...view.can, respond: false } };
+    renderRoom();
+    expect(await screen.findByText(/^A blind tasting/)).toBeTruthy();
+    for (const name of ['Join', 'Decline']) expect(screen.queryByRole('button', { name })).toBeNull();
+    // Nor told who was there.
+    expect(screen.queryByRole('heading', { name: 'People' })).toBeNull();
+  });
+
   test('at the table, by the note, every taster is told the same: whoever came in without passing the lobby too', async () => {
     renderRoom();
     await screen.findByText('Wine C');
@@ -847,9 +864,22 @@ describe('what the page offers to print', () => {
   });
 
   test('somebody who is only invited gets none: they are not in the tasting yet', async () => {
-    view = planned({ me: { ...tastingView().me, state: 'invited' } });
+    view = planned({ me: { ...tastingView().me, state: 'invited' }, can: { ...tastingView().can, score: false, respond: true } });
     renderRoom();
     await screen.findByText('Hanna invites you to this tasting.');
     expect(sheets()).toBeNull();
+  });
+});
+
+describe('a tasting of a group', () => {
+  test('says whose evening it is, with a way to the group for who is in it, and only the name for a guest', async () => {
+    view = tastingView({ group: { id: 'g1', name: 'Tuesday Club' } });
+    const { unmount } = renderRoom();
+    expect((await screen.findByRole('link', { name: 'Tuesday Club' })).getAttribute('href')).toBe('/tastings/groups/g1');
+    unmount();
+    view = tastingView({ group: { name: 'Tuesday Club' } });
+    renderRoom();
+    expect(await screen.findByText('Tuesday Club')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Tuesday Club' })).toBeNull();
   });
 });

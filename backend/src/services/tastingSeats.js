@@ -19,7 +19,8 @@
  *   - who waits has no role, no entry, no bottle and no key
  * There can be more people seated than seats by the host's own hand: a limit
  * lowered below the number at the table, a seat given (seatTaster), a taster
- * added on paper.
+ * added on paper. And a member of the tasting's group who takes a seat through
+ * the group sits down past the limit and past the line (services/tastingGroupSeat).
  *
  * The line and the seats are one array of one document, so "is a seat free"
  * and "take it" are one guarded update. Every filter is an $and list of whole
@@ -29,10 +30,9 @@ const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { notifySeated, notifyGuestSeated } = require('./tastingNotify');
 const { LIMITS } = require('../config/tastings');
-const { REFUSE, invalid, loadForHost, rowById, auditDetail } = require('./tastingShared');
+const { REFUSE, invalid, loadForHost, rowById, auditDetail, LINK_STAGES, pastJoining } = require('./tastingShared');
 
-const OPEN_STAGES = Object.freeze(['planned', 'running']);
-const isOpen = (tasting) => OPEN_STAGES.includes(tasting.status);
+const isOpen = (tasting) => LINK_STAGES.includes(tasting.status);
 const sameId = (a, b) => String(a) === String(b);
 
 // ── What a tasting in hand says ─────────────────────────────────────────────
@@ -61,14 +61,15 @@ const seatOpenIn = (tasting) => !hasLimit(tasting) || (seatFreeIn(tasting) && !w
 
 /**
  * What a yes gets now: 'seat', 'waiting' (a place at the end of the line) or
- * 'none'. A `newcomer` holds only the join link: they need room among the
- * people of the tasting, and a line that is not full for the link
- * (LIMITS.waiting). For the view, the join page and the refusals.
+ * 'none', as it always is once every wine is revealed. A `newcomer` holds only
+ * the join link: they need room among the people of the tasting, and a line that
+ * is not full for the link (LIMITS.waiting). For the view, the join page and the
+ * refusals.
  */
 function offerIn(tasting, { newcomer = false } = {}) {
-  if (tasting.status === 'closed' || (newcomer && peopleIn(tasting) >= LIMITS.tasters)) return 'none';
+  if (!isOpen(tasting) || (newcomer && peopleIn(tasting) >= LIMITS.tasters)) return 'none';
   if (seatOpenIn(tasting)) return 'seat';
-  return isOpen(tasting) && !(newcomer && waitingIn(tasting).length >= LIMITS.waiting) ? 'waiting' : 'none';
+  return newcomer && waitingIn(tasting).length >= LIMITS.waiting ? 'none' : 'waiting';
 }
 
 /** Do these seats let more people in than those: a higher number, or no limit where there was one? */
@@ -87,7 +88,7 @@ function seatedBy(tasting, seats) {
 
 /** Why a yes got neither a seat nor a place in the line, read off the tasting as it is after the write missed. */
 function noPlaceRefusal(tasting, { newcomer = false } = {}) {
-  if (tasting.status === 'closed') return REFUSE.closed();
+  if (!isOpen(tasting)) return pastJoining(tasting);
   return offerIn(tasting, { newcomer }) === 'none' ? REFUSE.full() : REFUSE.changed();
 }
 
@@ -95,7 +96,7 @@ function noPlaceRefusal(tasting, { newcomer = false } = {}) {
 // Made anew for each query, since Mongoose casts what it is given in place.
 
 const countOf = (state) => ({ $size: { $filter: { input: { $ifNull: ['$tasters', []] }, as: 'row', cond: { $eq: ['$$row.state', state] } } } });
-const stillOpen = () => ({ status: { $in: [...OPEN_STAGES] } });
+const stillOpen = () => ({ status: { $in: [...LINK_STAGES] } });
 const noLimit = () => ({ seats: null });
 const hasRoom = () => ({ $expr: { $lt: [countOf('joined'), '$seats'] } });
 const somebodyWaits = () => ({ tasters: { $elemMatch: { state: 'waiting' } } });

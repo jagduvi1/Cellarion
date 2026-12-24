@@ -20,6 +20,13 @@ jest.mock('../services/tastingEntryOps', () => ({ saveEntry: jest.fn(), saveNote
 jest.mock('../services/tastingRanking', () => ({ saveRanking: jest.fn() }));
 jest.mock('../services/tastingBringOps', () => ({ bringWines: jest.fn(), takeWineBack: jest.fn(), setMyWineAnswer: jest.fn() }));
 jest.mock('../services/tastingCostOps', () => ({ setCost: jest.fn() }));
+jest.mock('../services/tastingGroupOps', () => ({
+  createGroup: jest.fn(), renameGroup: jest.fn(), deleteGroup: jest.fn(), inviteToGroup: jest.fn(), respondToGroupInvitation: jest.fn(), removeGroupMember: jest.fn(),
+  leaveGroup: jest.fn(), handOverGroup: jest.fn(), removeTastingFromGroup: jest.fn(), setTastingGroup: jest.fn(),
+}));
+jest.mock('../services/tastingGroupSeat', () => ({ takeGroupSeat: jest.fn() }));
+jest.mock('../services/tastingWriteupOps', () => ({ setWriteup: jest.fn() }));
+jest.mock('../services/tastingGroupView', () => ({ getGroupView: jest.fn(), viewOfGroup: jest.fn(), listGroups: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 
 const { logAction, replay } = require('./actionLedger');
@@ -31,9 +38,15 @@ const entries = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const bringing = require('../services/tastingBringOps');
 const { setCost } = require('../services/tastingCostOps');
+const groups = require('../services/tastingGroupOps');
+const { takeGroupSeat } = require('../services/tastingGroupSeat');
+const { setWriteup } = require('../services/tastingWriteupOps');
+const { viewOfGroup } = require('../services/tastingGroupView');
 const views = require('../services/tastingView');
 const featureFlags = require('../config/featureFlags');
 require('./tools/tastings');
+require('./tools/tastingGroups');
+require('./tools/tastingWriteup');
 const { allTools } = require('./registry');
 const { REFUSE } = require('../services/tastingShared');
 const { reversibleActionsFor } = require('./revert');
@@ -46,6 +59,9 @@ const W1 = 'aaaaaaaaaaaaaaaaaaaaaaa1';
 const OLGA = 'bbbbbbbbbbbbbbbbbbbbbbb2';
 const call = (name, args = {}) => allTools().find((t) => t.name === name).handler({ tasting_id: T, ...args }, CTX);
 const tasting = { tasting: { _id: T, wines: [{}, {}] } };
+const G = 'fedcba9876543210fedcba98';
+const callGroup = (name, args = {}) => allTools().find((t) => t.name === name).handler({ group_id: G, ...args }, CTX);
+const group = { group: { _id: G } };
 
 const view = (extra = {}) => ({
   id: T, name: 'Friday flight', date: null, place: 'Storgatan 5', theme: '', mode: 'blind', keyHolder: 'host', scale: '100', ownScale: false,
@@ -53,6 +69,7 @@ const view = (extra = {}) => ({
   me: { tasterId: 'bbbbbbbbbbbbbbbbbbbbbbb1', role: 'host', state: 'joined', guest: false, name: 'Hanna', scale: '100', holdsKey: true },
   can: { edit: true }, bring: true, myWines: [], counts: { wines: 2, flights: 1, tasters: 2, revealed: 0 },
   tasters: [{ id: OLGA, name: 'Olga Paper', role: 'taster', state: 'joined', guest: true, me: false, paper: true }],
+  writeup: { text: 'Olga liked the Syrah', published: true, token: 'L'.repeat(22), publishedAt: null, editedAt: null, takenDown: false, page: { name: 'Friday flight', text: '', wines: [] } },
   flight: null, glasses: null, card: null, join: null, prompts: { notes: false, notesSaved: false }, guestsDeletedAt: null,
   ...extra,
 });
@@ -66,11 +83,16 @@ beforeEach(() => {
   replay.mockResolvedValue(null);
   views.getView.mockResolvedValue({ view: view() });
   views.viewOf.mockResolvedValue(view());
+  viewOfGroup.mockResolvedValue({ id: G, name: 'Tuesday Club', owner: { name: 'Hanna' }, counts: { members: 2, tastings: 1 }, me: { memberId: OLGA, state: 'invited' }, can: { respond: true } });
 });
 
 const DID = [
   ['create_tasting', { tasting_id: undefined, name: 'Friday flight' }, () => ops.createTasting.mockResolvedValue({ ...tasting, skipped: [] }),
     'Tasting "Friday flight": created'],
+  ['create_tasting', { tasting_id: undefined, group_id: G }, () => ops.createTasting.mockResolvedValue({ ...tasting, skipped: [], invited: 6 }),
+    'Tasting "Friday flight": created, 6 member(s) of its group invited'],
+  ['update_tasting', { group_id: G }, () => groups.setTastingGroup.mockResolvedValue(tasting), 'Tasting "Friday flight": put in a group'],
+  ['update_tasting', { group_id: null }, () => groups.setTastingGroup.mockResolvedValue(tasting), 'Tasting "Friday flight": taken out of its group'],
   ['update_tasting', { place: 'Storgatan 5', show_prices: true, add_wines: [{ name: 'Secret Syrah' }], start: true, confirm: true }, () => {
     ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['place', 'showPrices'] });
     ops.addWines.mockResolvedValue({ ...tasting, added: 1, skipped: [] });
@@ -112,10 +134,15 @@ const DID = [
   ['respond_to_tasting', { action: 'leave', confirm: true }, () => people.leaveTasting.mockResolvedValue({ left: true }), 'Tasting: left'],
   ['respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) }, () => people.joinAsMember.mockResolvedValue(tasting), 'Tasting "Friday flight": joined by its link'],
   ['respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) }, () => people.joinAsMember.mockResolvedValue({ ...tasting, waiting: true }), 'Tasting "Friday flight": joined by its link, on the waiting list'],
+  ['respond_to_tasting', { action: 'join' }, () => takeGroupSeat.mockResolvedValue(tasting), 'Tasting "Friday flight": joined as a member of its group'],
   ['save_tasting_notes', { save: true, bottles: [{ letter: 'A', drunk: true }, { letter: 'B', drunk: false }] }, () => {
     entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: ['j1'], bottlesRated: 2 });
     entries.answerDrunk.mockImplementation(async (...[, , , drunk]) => ({ drunk, bottleId: W1 }));
   }, 'Tasting: your notes saved to your journal, 2 of your bottles rated, 1 of your bottles marked as drunk, 1 of your bottles not marked as drunk, as you answered'],
+  ['publish_tasting_writeup', { text: 'Olga liked the Syrah' }, () => setWriteup.mockResolvedValue({ ...tasting, changed: ['text'] }), 'Tasting "Friday flight": write-up saved'],
+  ['publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true, confirm: true }, () => setWriteup.mockResolvedValue({ ...tasting, changed: ['text', 'published'] }),
+    'Tasting "Friday flight": write-up saved, write-up published'],
+  ['publish_tasting_writeup', { publish: false }, () => setWriteup.mockResolvedValue({ ...tasting, changed: ['published'] }), 'Tasting "Friday flight": write-up taken down'],
 ];
 
 test.each(DID)('%s %j leaves one row that says what was done', async (name, args, arrange, summary) => {
@@ -126,13 +153,61 @@ test.each(DID)('%s %j leaves one row that says what was done', async (name, args
   expect(ctx).toBe(CTX);
   expect(row).toMatchObject({ tool: name, action: 'tasting', detail: { tastingId: T } });
   expect(row.result).toEqual({ summary, data: { tasting_id: T } });
-  // Not a name, a note, a score, an order, a wine or the place: only that there was one.
-  expect(JSON.stringify(row)).not.toMatch(/Olga|anna|nobody|tar and roses|\b91\b|Syrah|Storgatan|"D", ?"C"/);
+  // Not a name, a note, a score, an order, a wine, the place or a word of a write-up or its link: only that there was one.
+  expect(JSON.stringify(row)).not.toMatch(/Olga|anna|nobody|tar and roses|\b91\b|Syrah|Storgatan|"D", ?"C"|liked|LLLL/);
 });
 
-test('every tool that writes is in the list above', () => {
+// The same for the groups: a row there names the group by its id, and what it is called.
+const DID_IN_A_GROUP = [
+  ['save_tasting_group', { group_id: undefined, from_tasting_id: T, invite_usernames: ['anna', 'nobody'] }, () => {
+    groups.createGroup.mockResolvedValue({ ...group, invited: 2, skipped: [] });
+    people.memberIdsByUsername.mockResolvedValue({ ids: ['u2'], unknown: ['nobody'], usernames: { u2: 'anna' } });
+    groups.inviteToGroup.mockResolvedValue({ ...group, invited: 1, skipped: [] });
+  }, 'Tasting group "Tuesday Club": created, 3 member(s) invited'],
+  ['save_tasting_group', { name: 'Tuesday Club', remove_member_ids: [OLGA, W1], remove_tasting_ids: [T], make_organiser_member_id: W1, confirm: true }, () => {
+    for (const fn of [groups.renameGroup, groups.removeGroupMember, groups.removeTastingFromGroup, groups.handOverGroup]) fn.mockResolvedValue(group);
+  }, 'Tasting group "Tuesday Club": renamed, 2 member(s) removed, 1 tasting(s) taken out, handed to another member'],
+  ['save_tasting_group', { delete: true, confirm: true }, () => groups.deleteGroup.mockResolvedValue({ deleted: true }), 'Tasting group: deleted'],
+  ['respond_to_tasting_group', { action: 'accept' }, () => groups.respondToGroupInvitation.mockResolvedValue(group), 'Tasting group "Tuesday Club": invitation accepted'],
+  ['respond_to_tasting_group', { action: 'decline' }, () => groups.respondToGroupInvitation.mockResolvedValue({ declined: true }), 'Tasting group: invitation declined'],
+  ['respond_to_tasting_group', { action: 'leave', confirm: true }, () => groups.leaveGroup.mockResolvedValue({ left: true }), 'Tasting group: left'],
+];
+
+test.each(DID_IN_A_GROUP)('%s %j leaves one row about the group that says what was done', async (name, args, arrange, summary) => {
+  arrange();
+  expect((await callGroup(name, args)).isError).toBeUndefined();
+  expect(read()).toEqual([summary]);
+  const [, row] = logAction.mock.calls[0];
+  expect(row).toMatchObject({ tool: name, action: 'tasting', detail: { groupId: G } });
+  expect(row.result).toEqual({ summary, data: { group_id: G } });
+  // Nobody is named, by name or by id.
+  expect(JSON.stringify(row)).not.toMatch(new RegExp(`Hanna|anna|nobody|${OLGA}|${W1}|${T}`));
+});
+
+test('a group that was so already, or an answer given before, leaves no row; what was applied before a later step was refused does', async () => {
+  groups.renameGroup.mockResolvedValue({ ...group, already: true });
+  groups.inviteToGroup.mockResolvedValue({ ...group, invited: 0, skipped: [{ id: 'u2', reason: 'already_in' }] });
+  people.memberIdsByUsername.mockResolvedValue({ ids: [], unknown: [], usernames: {} });
+  groups.handOverGroup.mockResolvedValue({ ...group, already: true });
+  await callGroup('save_tasting_group', { name: 'Tuesday Club', invite_user_ids: [OLGA], make_organiser_member_id: W1, confirm: true });
+  groups.respondToGroupInvitation.mockResolvedValue({ ...group, already: true });
+  await callGroup('respond_to_tasting_group', { action: 'accept' });
+  groups.setTastingGroup.mockResolvedValue({ ...tasting, already: true });
+  await call('update_tasting', { group_id: G });
+  takeGroupSeat.mockResolvedValue({ ...tasting, already: true });
+  await call('respond_to_tasting', { action: 'join' });
+  expect(read()).toEqual([]);
+
+  groups.createGroup.mockResolvedValue({ ...group, invited: 0, skipped: [] });
+  groups.inviteToGroup.mockResolvedValue(REFUSE.groupFull());
+  expect((await callGroup('save_tasting_group', { group_id: undefined, name: 'Tuesday Club', invite_user_ids: [OLGA] })).isError).toBe(true);
+  expect(read()).toEqual(['Tasting group: created']);
+  expect(logAction.mock.calls[0][1].detail.groupId).toBe(G);
+});
+
+test('every tool that writes is in one of the lists above', () => {
   const writes = allTools().filter((t) => t.feature === 'tastings' && !t.annotations.readOnlyHint).map((t) => t.name);
-  expect([...new Set(DID.map(([name]) => name))].sort()).toEqual(writes.sort());
+  expect([...new Set([...DID, ...DID_IN_A_GROUP].map(([name]) => name))].sort()).toEqual(writes.sort());
 });
 
 test('a call that was refused leaves nothing, and neither does an answer that had been given before', async () => {
@@ -154,6 +229,9 @@ test('a call that was refused leaves nothing, and neither does an answer that ha
   await call('respond_to_tasting', { action: 'accept' });
   setCost.mockResolvedValue({ ...tasting, changed: [] });
   await call('update_tasting', { cost: { people: [{ taster_id: OLGA, paid: true }] } });
+  setWriteup.mockResolvedValue({ ...tasting, changed: [] });
+  await call('publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true, confirm: true });
+  expect((await call('publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true })).isError).toBe(true);
   expect(read()).toEqual([]);
 });
 

@@ -15,7 +15,7 @@
  * hidden any more: what is said here compares wines by their letters.
  */
 const { toNormalized } = require('../utils/ratingUtils');
-const { isRanked, showsPrices } = require('../config/tastings');
+const { isRanked, showsPrices, byLetter } = require('../config/tastings');
 const { round2, scoreOn, tallyFor } = require('./tastingTally');
 const { sameCurrency } = require('./tastingGuess');
 
@@ -23,8 +23,6 @@ const { sameCurrency } = require('./tastingGuess');
 const JUDGES_FOR_A_CLEAR_WINNER = 3;
 // Two people who agree about two or three wines may do so by chance.
 const WINES_TO_COMPARE_PALATES = 4;
-
-const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
 /** Who judged what: Map(taster id → Map(wine id → their entry)), of the entries with a score, or a rank where the wines are ranked. */
 function judgementsOf(tasting) {

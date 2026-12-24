@@ -717,15 +717,16 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       expect(await seatedNames(id)).toEqual(['Hanna Host']);
     });
 
-    test('an invitation still open when the results are out is a seat where one is free, and no line', async () => {
+    test('an invitation still open when the results are out gets no place in the line, and no seat, not even a free one', async () => {
       const id = await newTasting({ mode: 'open', seats: 1 });
       await invite(id, ANNA, BEN);
       await api('POST', `/${id}/start`, HOST);
       await api('POST', `/${id}/reveal`, HOST, { all: true });
-      expect((await viewOf(id, ANNA)).me.offer).toBe('none');
-      expect(await sayYes(id, ANNA)).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
-      await setSeats(id, 2);
-      expect((await sayYes(id, ANNA)).body).toMatchObject({ waiting: false, tasting: { me: { state: 'joined' } } });
+      for (const seats of [1, 2, null]) {
+        await setSeats(id, seats);
+        expect(await sayYes(id, ANNA)).toMatchObject({ status: 409, body: { code: 'tasting_not_running' } });
+        expect((await viewOf(id, ANNA)).me).toMatchObject({ state: 'invited', offer: 'none' });
+      }
     });
 
     test('taking out the last hidden wine reveals the tasting, and empties the line with it', async () => {
