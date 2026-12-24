@@ -7700,7 +7700,7 @@
     "paper": {
       "add": "Add",
       "cell": "{{name}}, wine {{letter}}",
-      "help": "Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.",
+      "help": "Tell them first that you write down their name and what they say. Add them by name, print a scoring sheet for each, and type in what they wrote before you reveal the wine. Tap a name for the rest of their sheet. They count as guests: their names and what they wrote are deleted 30 days after the tasting closes.",
       "open": "Not complete yet: {{names}}. A flight is saved once each wine in it has its own place, 1 for the best.",
       "title": "People without a phone"
     },

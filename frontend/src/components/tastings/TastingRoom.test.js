@@ -784,7 +784,10 @@ describe('what a taster is told', () => {
     unmount();
     view = { ...view, status: 'revealed', can: { ...view.can, respond: false } };
     renderRoom();
-    expect(await screen.findByText(/^A blind tasting/)).toBeTruthy();
+    // They read why, and not how the wines will be scored under a heading that says the results are in.
+    expect(await screen.findByText('The tasting is not running.')).toBeTruthy();
+    expect(screen.getByText('Results are in')).toBeTruthy();
+    for (const said of [/^A blind tasting/, /^Scored on/, /^\d+ wines$/]) expect(screen.queryByText(said)).toBeNull();
     for (const name of ['Join', 'Decline']) expect(screen.queryByRole('button', { name })).toBeNull();
     // Nor told who was there.
     expect(screen.queryByRole('heading', { name: 'People' })).toBeNull();

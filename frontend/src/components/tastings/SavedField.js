@@ -1,11 +1,14 @@
 import PropTypes from 'prop-types';
 import SaveState from './SaveState';
+import { leaveOnEnter } from './leaveOnEnter';
 import useSavedField from '../../hooks/useSavedField';
+import useWhenGone from '../../hooks/useWhenGone';
 
 /**
  * A text field that is saved when the one filling it in leaves it
- * (hooks/useSavedField): in a tasting's setup, and the name of a group. One that
- * is `required` is never saved empty.
+ * (hooks/useSavedField), by Enter too where it has one line, and when it goes off
+ * the screen: in a tasting's setup, and the name of a group. One that is
+ * `required` is never saved empty.
  */
 export default function SavedField({ name, label, stored, maxLength, onSave, multiline = false, required = false, placeholder }) {
   const field = useSavedField({ name, stored: stored || '', save: onSave });
@@ -13,6 +16,7 @@ export default function SavedField({ name, label, stored, maxLength, onSave, mul
     const text = field.text.trim();
     field.leave(required && !text ? undefined : text);
   };
+  useWhenGone(leave);
   const props = {
     className: 'input', value: field.text, maxLength, placeholder,
     onFocus: () => field.type(field.text), onChange: (e) => field.type(e.target.value), onBlur: leave,
@@ -21,7 +25,7 @@ export default function SavedField({ name, label, stored, maxLength, onSave, mul
     <>
       <label className="tasting-field">
         <span>{label}</span>
-        {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
+        {multiline ? <textarea rows={2} {...props} /> : <input type="text" onKeyDown={leaveOnEnter} {...props} />}
       </label>
       {field.waiting && <SaveState state="waiting" />}
     </>

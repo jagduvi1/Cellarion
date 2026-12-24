@@ -5,7 +5,8 @@ import { memberSession } from '../../utils/tastingSession';
 
 // What the page says of a lost connection, "what you enter is kept on this
 // phone and sent when it is back", is true of the forms too: what a bottle
-// cost or a wine is, and the evening's name, place and date.
+// cost or a wine is, and the evening's name, place and date. Nor is a form lost
+// where the page takes it away with somebody still typing in it.
 
 vi.mock('react-i18next', async () => {
   const { englishT: t } = await import('./__fixtures__/tasting');
@@ -307,5 +308,69 @@ describe('the bill of a closed evening, kept without a connection', () => {
     await reconnect();
     expect(sent).toEqual([['/cost', { total: 300, shown: { totals: [null, 290], currencies: ['SEK'] } }]]);
     expect([amount().value, screen.queryByRole('alert')]).toEqual(['300', null]);
+  });
+});
+
+describe('what is still being typed when the stage turns on another device', () => {
+  const type = (field, value) => { act(() => { field.focus(); }); fireEvent.change(field, { target: { value } }); };
+  const turn = async (status, more) => { view = { ...view, ...more, status, version: view.version + 1 }; await tick(6100); };
+  const hidden = tastingView().glasses.map((g) => ({ letter: g.letter, flight: 1, revealed: false, wine: null, my: null, scoredBy: [] }));
+  const cost = { total: null, heads: 3, share: null, gone: 0, mine: { inSplit: true, paid: false }, people: [] };
+
+  test('an amount in the cost field is saved, though the results take the place of the card it stood in', async () => {
+    view = plannedHostView({ status: 'running', currency: 'SEK', glasses: hidden, cost, can: { ...plannedHostView().can, cost: true, start: false } });
+    await openPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+    await tick(0);
+    type(screen.getByLabelText('Cost of the evening', { selector: 'input' }), '2940');
+    await turn('revealed', { glasses: [] });
+    expect(screen.getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe('true');
+    expect(sent).toEqual([['/cost', { total: 2940, shown: { totals: [null], currencies: ['SEK'] } }]]);
+    // One they only stood in, or typed back to what it was, is nothing they said.
+    fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+    await tick(0);
+    type(screen.getByLabelText('Cost of the evening', { selector: 'input' }), '');
+    await turn('closed');
+    expect(sent).toHaveLength(1);
+  });
+
+  test('so is what the evening is called, though the setup is over', async () => {
+    view = plannedHostView();
+    await openPage();
+    type(screen.getAllByLabelText('Name')[0], 'Barolo night');
+    await turn('running', { glasses: hidden, can: { ...plannedHostView().can, start: false } });
+    expect(sent).toEqual([['', { name: 'Barolo night' }]]);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Barolo night');
+  });
+});
+
+describe('what the page says of a lost connection once the evening is over', () => {
+  const banner = () => document.querySelector('.tasting-banner').textContent;
+  const writeup = { text: '', published: false, token: null, publishedAt: null, editedAt: null, takenDown: false, page: { name: 'Friday flight', date: null, mode: 'blind', method: 'score', scale: '100', text: '', wines: [] } };
+  const cost = { total: null, heads: 3, share: null, gone: 0, mine: { inSplit: true, paid: false }, people: [] };
+  const over = (status, more) => plannedHostView({ status, currency: 'SEK', glasses: [], can: { cost: true, delete: true, ...more.can }, cost, ...more });
+  const lose = async () => {
+    await openPage();
+    online = false;
+    fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+    await tick(0);
+  };
+
+  test('in a closed tasting it promises to send nothing: a write-up goes out when its host presses the button, and by no connection', async () => {
+    view = over('closed', { can: { writeup: true, publish: true }, writeup });
+    await lose();
+    fireEvent.change(screen.getByRole('textbox', { name: /^How the evening went/ }), { target: { value: 'What an evening' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); await vi.advanceTimersByTimeAsync(0); });
+    expect(banner()).toMatch(/could not be reached/);
+    expect(screen.queryByText(/sent when it is back/)).toBeNull();
+    await reconnect();
+    await tick(20000);
+    expect(auth.apiFetch.mock.calls.filter(([, options = {}]) => options.method === 'PUT')).toHaveLength(1);
+  });
+
+  test('with the results in, what a host still enters is sent when it is back, and that is said', async () => {
+    view = over('revealed', {});
+    await lose();
+    expect(banner()).toMatch(/kept on this phone and sent when it is back/);
   });
 });

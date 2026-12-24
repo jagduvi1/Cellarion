@@ -159,7 +159,7 @@ export default function TastingResults({ tasting, answers }) {
           </div>
         </div>
       )}
-      {saved && saved.saved && (
+      {saved && saved.saved && (saved.already || saved.journalEntries.length > 0) && (
         <p className="alert alert-success" role="status">
           {t('tastings.ask.notesSaved', 'Saved to your journal.')} <Link to="/journal">{t('tastings.ask.openJournal', 'Open the journal')}</Link>
         </p>

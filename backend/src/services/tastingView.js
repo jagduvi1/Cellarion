@@ -102,6 +102,7 @@ const { isBringerOf, isHostsOwn } = require('./tastingBringers');
 const { textMatcher, winesNamedIn } = require('./tastingSearch');
 const { rowKeyOf } = require('./tastingLineup');
 const { seatedIn, waitingIn, placeOf, offerIn } = require('./tastingSeats');
+const { isSaved } = require('./tastingSaved');
 const { costFor } = require('./tastingCost');
 const { PAGE_FIELDS, isPublished, publishedWith, pageOf, writeupOut, writeupCan } = require('./tastingWriteup');
 const { namesFor } = require('./tastingNames');
@@ -538,8 +539,8 @@ function buildView(tasting, me, ctx) {
     // Open as long as it lets people in: not once every wine is revealed.
     join: isHost ? { open: linkAdmits(tasting), code: tasting.joinCode || null } : null,
     prompts: {
-      // "Save your notes to your cellar?" — a member, once, when the results are out.
-      notes: Boolean(me.user && joined && resultsOut && !me.notesAnsweredAt && myEntries.length),
+      // "Save your notes to your cellar?" — a member, once, when the results are out, and a yes would save something.
+      notes: Boolean(me.user && joined && resultsOut && !me.notesAnsweredAt && wines.some((w) => isSaved(myEntries.find((e) => sameId(e.wine, w._id)), w))),
       notesSaved: Boolean(me.notesSaved),
     },
     // When the guests' names and entries are deleted: so the host and the

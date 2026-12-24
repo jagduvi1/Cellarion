@@ -5,10 +5,12 @@ import { X } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import SaveState from './SaveState';
+import { leaveOnEnter } from './leaveOnEnter';
 import { directText, money, paidText, splitText } from './TastingCostShare';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
 import { useUnsentForm } from '../../hooks/useUnsentForms';
+import useWhenGone from '../../hooks/useWhenGone';
 import { setTastingCost } from '../../api/tastings';
 import { LIMITS, asksForPrice } from '../../config/tastings';
 
@@ -34,10 +36,15 @@ function sumOfPrices(tasting, currency) {
   return Math.round(own.reduce((sum, row) => sum + row.answer.price, 0) * 100) / 100;
 }
 
-/** A field that is saved when the host leaves it or presses Enter: `onSave(text, found)`, with what they found in it. What they left as it was is nothing they said. */
+/**
+ * A field that is saved when the host leaves it or presses Enter, and when the results take its place with them still in
+ * it: `onSave(text, found)`, with what they found in it. What they left as it was is nothing they said.
+ */
 function CostField({ value, onSave, className = '', ...input }) {
   const [typing, setTyping] = useState(null);
   const found = useRef(null);
+  const save = () => { if (typing !== null && typing !== found.current) onSave(typing, found.current); };
+  useWhenGone(save);
   return (
     <input
       {...input}
@@ -47,11 +54,8 @@ function CostField({ value, onSave, className = '', ...input }) {
       value={typing ?? value}
       onFocus={() => { found.current = value; setTyping(value); }}
       onChange={(e) => setTyping(e.target.value)}
-      onBlur={() => {
-        if (typing !== null && typing !== found.current) onSave(typing, found.current);
-        setTyping(null);
-      }}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      onBlur={() => { save(); setTyping(null); }}
+      onKeyDown={leaveOnEnter}
     />
   );
 }

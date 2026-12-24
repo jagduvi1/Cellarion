@@ -42,6 +42,48 @@ test('the date is saved when the host leaves the field, not at every key', () =>
   expect(saved[0]).toEqual({ date: new Date('2027-11-20T19:00').toISOString() });
 });
 
+describe('a field with one line in it', () => {
+  // The first field called that: the others are a wine's.
+  const name = () => screen.getAllByLabelText('Name')[0];
+  const enter = (field, options) => fireEvent.keyDown(field, { key: 'Enter', ...options });
+  const type = (field, value) => { act(() => { field.focus(); }); fireEvent.change(field, { target: { value } }); };
+
+  test('is saved by Enter, like by leaving it; in the theme, which has lines, Enter begins another one', () => {
+    renderSetup(plannedHostView({ showPrices: true, currency: 'SEK', guessFields: [{ field: 'grape', points: 10 }] }));
+    type(name(), 'Barolo night');
+    // The Enter that takes a word an input method offers is not one that ends the field.
+    enter(name(), { isComposing: true });
+    expect(saved).toEqual([]);
+    for (const [field, text, settings] of [
+      [name(), 'Barolo night', { name: 'Barolo night' }],
+      [screen.getByLabelText('Where'), 'At home', { place: 'At home' }],
+      [screen.getByLabelText('Prices are in'), 'eur', { currency: 'EUR' }],
+      [screen.getByLabelText('Points for Grape'), '15', { guessFields: [{ field: 'grape', points: 15 }] }],
+    ]) {
+      type(field, text);
+      saved = [];
+      enter(field);
+      expect(saved).toEqual([settings]);
+    }
+    saved = [];
+    type(screen.getByLabelText('Theme'), 'Nebbiolo');
+    enter(screen.getByLabelText('Theme'));
+    expect(saved).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByLabelText('Theme'));
+  });
+
+  test('is saved too when the page is put away with somebody still in it, and only where they typed something', async () => {
+    const first = renderSetup(plannedHostView({ name: 'Friday flight' }));
+    act(() => { name().focus(); });
+    first.unmount();
+    expect(saved).toEqual([]);
+    const second = renderSetup(plannedHostView({ name: 'Friday flight' }));
+    type(name(), 'Barolo night');
+    await act(async () => { second.unmount(); });
+    expect(saved).toEqual([{ name: 'Barolo night' }]);
+  });
+});
+
 test('a date left as it was is not saved again', () => {
   renderSetup(plannedHostView({ date: '2026-11-20T18:00:00.000Z' }));
   act(() => { when().focus(); });

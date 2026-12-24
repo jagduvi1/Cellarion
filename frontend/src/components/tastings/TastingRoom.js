@@ -29,6 +29,9 @@ import { forgetUnsent } from '../../utils/tastingStore';
 import { asksForFlavours, isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
 
+// What the server answers where the tasting, or what group it is in, is not what this page shows any more.
+const MOVED_ON = ['tasting_changed', 'tasting_group_changed'];
+
 /**
  * One tasting, for one person, at whatever stage it is in: setting up (the
  * host), waiting or answering an invitation (everyone else), at the table,
@@ -84,7 +87,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
         const unsettled = res.status === 401 || res.status === 429 || res.status >= 500;
         if (!(kept && unsettled)) setNotice(messageForResponse(res, body, null, t));
         putBack();
-        if (!held && body && body.code === 'tasting_changed') reload();
+        if (!held && body && MOVED_ON.includes(body.code)) reload();
         return unsettled ? false : null;
       }
       if (body && body.tasting) apply(body.tasting);
@@ -241,8 +244,9 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
 
       {offline && (
         <p className="tasting-banner" role="status">
-          {/* Before the start it is mostly choices and bottles, and those are not kept: they are made again. */}
-          <Icon icon={CloudOff} size="sm" /> {atTable
+          {/* Before the start it is mostly choices and bottles, and those are not kept: they are made again. Once the
+              tasting is closed a write-up is kept, and sent by its button alone; the bill says for itself that it waits. */}
+          <Icon icon={CloudOff} size="sm" /> {atTable && status !== 'closed'
             ? t('tastings.offline', 'No connection. What you enter is kept on this phone and sent when it is back.')
             : t('errors.network', 'Cellarion could not be reached. Check your connection and try again.')}
         </p>

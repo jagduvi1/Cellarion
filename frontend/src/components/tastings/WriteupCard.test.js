@@ -226,6 +226,54 @@ describe('what is typed', () => {
     expect(sent.at(-1)).toEqual({ text: 'What an evening!', shown: { published: false, editedAt: WRITTEN } });
   });
 
+  test.each([
+    ['ends with a line break', 'A lovely evening.\nThe Barolo won.\n', 'A lovely evening.\nThe Barolo won.'],
+    ['has a letter on either side of a "<"', 'By score A<B', 'By score A < B'],
+  ])('leaves no question where the server took it, the answer was lost, and the text %s', async (_, typed, stored) => {
+    await openCard({ ...DRAFT, text: 'Before', editedAt: WRITTEN });
+    type(typed);
+    refuse = () => { view = closed({ ...DRAFT, text: stored, editedAt: LATER }, { version: 6 }); throw new TypeError('Failed to fetch'); };
+    await press('Save');
+    refuse = null;
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Host' })); });
+    expect(screen.queryByText(CHANGED)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep mine' })).toBeNull();
+    expect(countUnsent()).toBe(0);
+    // Nothing is left to save, and what is typed now is typed over the text the server has.
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    type('Another text');
+    await press('Save');
+    expect(sent.at(-1)).toEqual({ text: 'Another text', shown: { published: false, editedAt: LATER } });
+  });
+
+  test('stays as it is typed where the server would keep it as it was, and is no text of its own that another one has to be chosen over', async () => {
+    await openCard({ ...DRAFT, text: 'What an evening', editedAt: WRITTEN });
+    // On the way to the next word.
+    type('What an evening ');
+    expect(field().value).toBe('What an evening ');
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(countUnsent()).toBe(0);
+    view = closed({ ...DRAFT, text: 'From the laptop', editedAt: LATER }, { version: 9 });
+    await press('Publish');
+    await waitFor(() => expect(field().value).toBe('From the laptop'));
+    expect(screen.queryByRole('button', { name: 'Keep mine' })).toBeNull();
+  });
+
+  test('on the way to the next word when a save is answered keeps the space before it', async () => {
+    await openCard(DRAFT);
+    const slow = deferred();
+    refuse = () => slow.promise;
+    type('One');
+    await press('Save');
+    type('One ');
+    refuse = null;
+    await act(async () => { view = closed({ ...DRAFT, text: 'One', editedAt: WRITTEN }, { version: 6 }); slow.resolve(answer({ tasting: view })); });
+    expect(field().value).toBe('One ');
+    type('One two');
+    expect(readUnsent('u1', 'tasting1', 'writeup')).toEqual({ text: { text: 'One two', over: WRITTEN } });
+  });
+
   test('leaves this device at sign-out, also when a page that is still open is typed in after it', async () => {
     await openCard(DRAFT);
     type('My words');

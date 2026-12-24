@@ -643,6 +643,22 @@ describe('after the evening', () => {
     expect(viewFor(answered, T_ANNA).prompts.notes).toBe(false);
   });
 
+  test('nobody is asked to save notes where a yes would save nothing: a guess alone, or a faulty bottle nothing was written of', () => {
+    const asked = (entry, wine = {}) => {
+      const t = done();
+      Object.assign(t.wines[0], wine);
+      t.entries = [{ taster: T_ANNA, wine: WINE_IDS[0], score: null, scale: '100', normalized: null, note: '', guess: null, grid: null, flavours: [], updatedAt: new Date(), ...entry }];
+      return viewFor(t, T_ANNA).prompts.notes;
+    };
+    const guess = { country: 'Italy', grapes: [] };
+    expect(asked({ guess })).toBe(false);
+    for (const [what, entry] of Object.entries({ score: { score: 88 }, rank: { rank: 1 }, note: { note: 'tar' }, grid: { grid: { acidity: 4 } }, flavours: { flavours: [{ name: 'plum' }] } })) {
+      expect([what, asked({ guess, ...entry })]).toEqual([what, true]);
+      // Of a faulty bottle the note alone goes home (services/tastingFaulty).
+      expect([what, asked({ guess, ...entry }, { faulty: true })]).toEqual([what, what === 'note']);
+    }
+  });
+
   test('a closed tasting with guests says when they are deleted: 30 days after it closed', () => {
     expect(viewFor(done(), T_HOST).guestsDeletedAt.toISOString()).toBe('2027-02-09T20:00:00.000Z');
     const membersOnly = done();

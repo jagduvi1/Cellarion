@@ -1509,7 +1509,8 @@
   min-width: 0;
 }
 
-/* One line for each person, a thumb high: a long name gives way to the button beside it. */
+/* A row for each person, a thumb high at least. The name stands there whole, on more lines where it has to: the host
+   ticks who has paid by it, and two may begin alike. */
 .tasting-cost-person {
   display: flex;
   align-items: center;
@@ -1523,12 +1524,11 @@
   min-width: 0;
   min-height: 2.75rem;
   margin: 0;
+  padding: 0.35rem 0;
 }
 
 .tasting-cost-person .tasting-switch span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .tasting-cost-person .tasting-tag,

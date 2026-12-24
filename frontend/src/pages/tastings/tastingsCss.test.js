@@ -54,6 +54,12 @@ test('a name somebody typed without a space breaks at the edge, in a dialog and 
   for (const selector of ['.tasting-breaks', '.tasting-confirm-line', '.tasting-group .confirm-modal__label']) expect(rule(selector)['overflow-wrap']).toBe('anywhere');
 });
 
+test('who has paid is ticked by the whole name: two people whose names begin alike are told apart on a phone', () => {
+  const name = rule('.tasting-cost-person .tasting-switch span');
+  expect(name['overflow-wrap']).toBe('anywhere');
+  for (const cut of ['white-space', 'text-overflow', 'overflow']) expect([cut, name[cut]]).toEqual([cut, undefined]);
+});
+
 test('a word of forty letters breaks in the list under the field too, where it is offered as it was typed', () => {
   expect(rule('.tasting-pick-found li')['overflow-wrap']).toBe('anywhere');
 });

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keepUnsent, readUnsent } from '../utils/tastingStore';
 import { onSignOut } from '../utils/signedOut';
+import { isSameText } from '../utils/plainText';
 
 const KEPT_AS = 'writeup';
 const FIELD = 'text';
@@ -24,12 +25,16 @@ const readKept = (by, id) => {
  * too. Where another one is there by now the draft is `behind`, and the host says
  * which of the two it is to be before anything is sent.
  *
+ * What the server would write down as the text it has (utils/plainText) is that
+ * text, and nothing to keep or to choose between: an empty line at the end, or
+ * the space before the next word. The field shows it as it was typed all the same.
+ *
  * `by` is whose it is on this device (utils/tastingSession), `stored` the text
  * the server has and `editedAt` when that was last changed, or null.
  * → { text, over, changed, behind, type(text), sent(text, editedAt), keepMine(), takeStored() }
  *   text        what the field shows: what was typed, else the stored text
  *   over        the text it replaces, as `editedAt`
- *   changed     is it another text than the stored one?
+ *   changed     would the server have another text than the stored one by it?
  *   behind      and typed over another one than that?
  *   sent        the server took this text, changed at `editedAt`: the field follows the stored one
  *               again, unless somebody typed on meanwhile, which is then typed over this one
@@ -38,27 +43,30 @@ const readKept = (by, id) => {
  */
 export default function useWriteupDraft({ by, id, stored, editedAt }) {
   const version = editedAt || null;
-  // { text, over }; undefined while nothing is typed that the server does not have.
+  // { text, over }; undefined while the field shows the stored text.
   const [typed, setTyped] = useState(() => readKept(by, id));
   const latest = useRef(typed);
-  const show = (next) => { latest.current = next; setTyped(next); };
+  const show = useCallback((next) => { latest.current = next; setTyped(next); }, []);
   // Signed out, in this tab or another one: a page still open keeps nothing here any more.
   const signedOut = useRef(false);
-  useEffect(() => onSignOut(() => { signedOut.current = true; latest.current = undefined; setTyped(undefined); }), []);
-  // The server has it after all: the answer to an earlier save was lost, or it was written on another device too.
-  const isThere = typed !== undefined && typed.text === stored;
-  useEffect(() => {
-    if (!isThere) return;
-    latest.current = undefined;
-    setTyped(undefined);
-    if (readKept(by, id)?.text === stored) keepUnsent(by, id, KEPT_AS, FIELD, undefined);
-  }, [isThere, by, id, stored]);
+  useEffect(() => onSignOut(() => { signedOut.current = true; show(undefined); }), [show]);
+  // The server has it: the answer to an earlier save was lost, or it was written on another device too, or no more than
+  // a space was typed. It goes from the phone, and what is typed on from here is typed over the stored text.
+  const isThere = typed !== undefined && isSameText(typed.text, stored);
+  useLayoutEffect(() => {
+    if (!isThere || !latest.current) return undefined;
+    const kept = readKept(by, id);
+    if (kept && isSameText(kept.text, stored)) keepUnsent(by, id, KEPT_AS, FIELD, undefined);
+    show({ text: latest.current.text, over: version });
+    // Another text is stored by then: the field follows that one, unless somebody has typed on meanwhile.
+    return () => { if (latest.current && isSameText(latest.current.text, stored)) show(undefined); };
+  }, [isThere, by, id, stored, version, show]);
   const keep = (next) => {
     if (signedOut.current) return;
     show(next);
-    keepUnsent(by, id, KEPT_AS, FIELD, next);
+    keepUnsent(by, id, KEPT_AS, FIELD, next && !isSameText(next.text, stored) ? next : undefined);
   };
-  const changed = typed !== undefined && typed.text !== stored;
+  const changed = typed !== undefined && !isThere;
   return {
     text: typed ? typed.text : stored,
     over: typed ? typed.over : version,

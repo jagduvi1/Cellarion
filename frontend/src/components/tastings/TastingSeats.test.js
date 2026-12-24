@@ -58,6 +58,17 @@ describe('the host', () => {
     expect(sent()[1]).toEqual(['PATCH', '/api/tastings/tasting1', { seats: null, shown: { seated: [] } }]);
   });
 
+  test('Enter saves the number like leaving the field, and one still in it when the page is put away is saved then', async () => {
+    const { unmount } = render(<PeoplePanel tasting={host()} act={act_} />);
+    seatsField().focus();
+    fireEvent.change(seatsField(), { target: { value: '12' } });
+    await act(async () => { fireEvent.keyDown(seatsField(), { key: 'Enter' }); });
+    expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats: 12, shown: { seated: [] } }]]);
+    type('14');
+    await act(async () => { unmount(); });
+    expect(sent()[1]).toEqual(['PATCH', '/api/tastings/tasting1', { seats: 14, shown: { seated: [] } }]);
+  });
+
   test('a number there cannot be gives way to the one there was, and is not sent', async () => {
     render(<PeoplePanel tasting={host({ seats: 12 })} act={act_} />);
     for (const wrong of ['0', '61', 'ab', '-3']) {
@@ -129,6 +140,23 @@ describe('the host', () => {
       await leaveWith('3');
       expect(question()).toBeNull();
       expect(sent().map(([, , body]) => body)).toEqual([{ seats: 2, shown: { seated: [] } }, { seats: 3, shown: { seated: [] } }]);
+    });
+
+    test('is not asked, nor the number saved, where the page is put away with it still in the field: nobody said yes to it', async () => {
+      const { unmount } = render(<PeoplePanel tasting={line()} act={act_} />);
+      type('4');
+      await act(async () => { unmount(); });
+      expect(auth.apiFetch).not.toHaveBeenCalled();
+    });
+
+    test('a number whose question finds nobody left in the line is saved: it seats nobody any more', async () => {
+      const { rerender } = render(<PeoplePanel tasting={line()} act={act_} />);
+      await leaveWith('8');
+      expect(question()).toBeTruthy();
+      // Both have left the line in that moment.
+      await act(async () => { rerender(<PeoplePanel tasting={line({ tasters: line().tasters.filter((one) => one.state !== 'waiting') })} act={act_} />); });
+      expect(question()).toBeNull();
+      expect(sent()).toEqual([['PATCH', '/api/tastings/tasting1', { seats: 8, shown: { seated: [] } }]]);
     });
 
     test('a question about people who have a seat by now, or are gone, closes by itself and saves nothing', async () => {

@@ -10,6 +10,7 @@ import PeoplePanel from './PeoplePanel';
 import PriceSetting, { CurrencyField } from './PriceSetting';
 import SavedField from './SavedField';
 import SaveState from './SaveState';
+import { leaveOnEnter } from './leaveOnEnter';
 import { fromLocalInput, toLocalInput } from './localTime';
 import { useAuth } from '../../contexts/AuthContext';
 import useSavedField from '../../hooks/useSavedField';
@@ -121,6 +122,7 @@ function GuessSetup({ tasting, act, save, currency }) {
                   defaultValue={on.get(field)}
                   key={on.get(field)}
                   onBlur={(e) => setPoints(field, e.target.value)}
+                  onKeyDown={leaveOnEnter}
                   aria-label={t('tastings.guess.pointsFor', { field: guessFieldText(t, field), defaultValue: 'Points for {{field}}' })}
                 />
                 <span>{t('tastings.guess.points', 'points')}</span>

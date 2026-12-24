@@ -140,6 +140,18 @@ describeWithMongo('what a taster writes (real MongoDB)', () => {
       expect(entries[1].pairings[0]).toMatchObject({ wineName: 'Wine 21', notes: '90/100' });
     });
 
+    test('a member who only guessed is not asked, and a yes of theirs all the same writes nothing', async () => {
+      const id = await newTasting({ mode: 'blind', guessFields: [{ field: 'vintage', points: 10 }] });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      expect((await api('PUT', `/${id}/entries/A`, ANNA, { guess: { vintage: '2016' } })).status).toBe(200);
+      await api('POST', `/${id}/reveal`, HOST, { all: true });
+      const before = await JournalEntry.countDocuments({ user: ANNA });
+      expect((await api('GET', `/${id}`, ANNA)).body.tasting.prompts).toEqual({ notes: false, notesSaved: false });
+      expect((await api('POST', `/${id}/notes`, ANNA, { save: true })).body).toEqual({ saved: true, journalEntries: [], bottlesRated: 0 });
+      expect(await JournalEntry.countDocuments({ user: ANNA })).toBe(before);
+    });
+
     test('when the journal cannot be written, the question is asked again', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', `/${id}/start`, HOST);

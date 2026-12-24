@@ -116,6 +116,28 @@ test('where every seat is taken the link says that a yes is a place in the line,
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1'));
 });
 
+test('where a yes would get nothing, not even a place in the line, a visitor reads so and is not asked for their name', async () => {
+  const none = async (url, options = {}) => (options.method === 'POST'
+    ? answer({ error: 'This tasting is full.', code: 'tasting_full' }, 409)
+    : answer({ invite: { ...INVITE.invite, offer: 'none' } }));
+  fetchMock.mockImplementation(none);
+  const asGuest = renderPage();
+  expect(await screen.findByText('This tasting is full.')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+  // They may hold an invitation with their account, which counts among the people already.
+  expect(screen.getByRole('link', { name: 'Sign in to join with it' })).toBeTruthy();
+  asGuest.unmount();
+
+  auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(none) };
+  renderPage();
+  expect(await screen.findByText('This tasting is full.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Join the tasting' }));
+  // The refusal says the same: it is said once.
+  expect((await screen.findByRole('alert')).textContent).toBe('This tasting is full.');
+  expect(screen.getAllByText('This tasting is full.')).toHaveLength(1);
+});
+
 test('a signed-in member joins with their account, and no guest is made', async () => {
   auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' } })) };
   renderPage();

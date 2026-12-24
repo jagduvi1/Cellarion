@@ -33,6 +33,7 @@ const { readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut } = require('./
 const { flavoursOf, parseFlavours, withUnseen, sameFlavours, fitWords } = require('./tastingFlavours');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
+const { isSaved } = require('./tastingSaved');
 const { soundPlaces } = require('./tastingTally');
 const {
   REFUSE, invalid, seatRefusal, asMember, loadFor, rowById, changesIn, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
@@ -374,13 +375,14 @@ function journalLine(said, entry) {
  * themselves and that belongs to them, never somebody else's, whatever they
  * may do in its cellar. A rank is no rating and goes onto no bottle. Of a wine
  * whose bottle was faulty (services/tastingFaulty) only the note goes along: a
- * score, a grid or a flavour of what was in that glass is none of the wine. No
- * writes nothing.
+ * score, a grid or a flavour of what was in that glass is none of the wine, and
+ * without a note there is no line for it (services/tastingSaved). No writes
+ * nothing.
  * Either way the question is not asked again.
  * REST POST /api/tastings/:id/notes and MCP save_tasting_notes.
  * → { saved, journalEntries: [ids], bottlesRated } | { error }, with
  * `already: true` where the question had been answered. A yes from a member who
- * wrote nothing down makes no journal entry.
+ * gave nothing that is saved, a guess for one, makes no journal entry.
  */
 async function saveNotes({ req, via }, id, save) {
   if (typeof save !== 'boolean') return invalid('save must be true or false');
@@ -408,7 +410,7 @@ async function saveNotes({ req, via }, id, save) {
   // From the tasting as the answer found it: the host may have marked a glass as faulty since it was read.
   const scored = claimed.wines
     .map((wine) => ({ wine, entry: entryOf(claimed, me, wine) }))
-    .filter(({ entry }) => entry && (entry.score !== null || entry.note || hasRank(entry) || !isEmptyGrid(entry.grid) || flavoursOf(entry).length > 0));
+    .filter(({ wine, entry }) => isSaved(entry, wine));
   const journalEntries = [];
   let bottlesRated = 0;
   try {

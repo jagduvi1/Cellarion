@@ -44,7 +44,7 @@ InLine.propTypes = { tasting: PropTypes.object.isRequired, guest: PropTypes.bool
 /**
  * Before the tasting starts, for everyone but the host, and for whoever has no
  * seat at any stage: an invitation to answer (as long as a yes would let them in:
- * not once every wine is revealed), or a place in the line for a seat, then what
+ * once every wine is revealed it says that instead), or a place in the line for a seat, then what
  * to expect and, for somebody seated, who is coming. The page updates by itself
  * when the host starts, and when a seat is theirs. It says before anyone writes
  * that a score and a note are shown to the whole table at the reveal, and with a
@@ -62,6 +62,11 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
   const others = tasting.tasters.filter((taster) => !taster.me && taster.state === 'joined');
   const gridded = gridFieldsOf(tasting).length > 0;
   const flavoured = asksForFlavours(tasting);
+
+  // An invitation that has run out: how the evening would go is nothing to them any more.
+  if (tasting.me.state === 'invited' && !tasting.can.respond) {
+    return <p className="empty-state">{t('errors.codes.tasting_not_running', 'The tasting is not running.')}</p>;
+  }
 
   return (
     <div className="tasting-lobby">

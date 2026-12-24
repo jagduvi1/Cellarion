@@ -161,6 +161,8 @@ test('the descriptions and the instructions say who may do it and for whom', () 
   expect(rank.inputSchema.for_taster_id.description).toMatch(/Host only, for a taster on paper only/);
   expect(tool('update_tasting').description).toMatch(/add_paper_tasters/);
   expect(tool('update_tasting').inputSchema.add_paper_tasters.description).toMatch(/the host types in what they wrote \(score_wine and rank_wines, for_taster_id\)/);
+  // Nobody else tells somebody without a screen that their name is kept: the host does, before it is.
+  expect(tool('update_tasting').inputSchema.add_paper_tasters.description).toMatch(/The user should tell them first that their name and what they say are written down/);
   expect(instructionsNow()).toMatch(/add_paper_tasters/);
   expect(instructionsNow()).toMatch(/for_taster_id the host enters what a taster on paper .* and for nobody else/);
 });

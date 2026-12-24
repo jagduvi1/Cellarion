@@ -5,9 +5,11 @@ import { X } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import SaveState from './SaveState';
+import { leaveOnEnter } from './leaveOnEnter';
 import { useAuth } from '../../contexts/AuthContext';
 import useOneChange from '../../hooks/useOneChange';
 import useSavedField from '../../hooks/useSavedField';
+import useWhenGone from '../../hooks/useWhenGone';
 import { giveTastingSeat, updateTasting } from '../../api/tastings';
 import { LIMITS, seatsTakenText } from '../../config/tastings';
 
@@ -30,15 +32,18 @@ const numberIn = (text) => (text ? Number(text) : null);
 /**
  * How many people taste, for the host to say as long as people come: a
  * number, or an empty field for as many as come. Saved when they leave the
- * field and kept in it until that has got through (hooks/useSavedField);
- * anything but a number of seats there can be gives way to the one there was.
+ * field, by Enter too, and kept in it until that has got through
+ * (hooks/useSavedField); anything but a number of seats there can be gives way
+ * to the one there was.
  *
  * A field is empty for a moment on the way to another number, and is left when
  * the host only looks at another app. Where what is in it then would seat
  * people who wait, who are told so and are not put back in the line, it asks
  * first, by name, and for the tasting as it is now (`lookAgain`). Whom the host
  * said yes to goes along: the server seats nobody else by it, also when it gets
- * there late.
+ * there late. Where nobody is left to ask about, the number seats nobody any more
+ * and is saved, unless the seats themselves are another number by then, set on
+ * another screen. Where the page is put away with it, nobody said yes.
  */
 export function SeatsSetting({ tasting, act, lookAgain }) {
   const { t } = useTranslation();
@@ -51,29 +56,31 @@ export function SeatsSetting({ tasting, act, lookAgain }) {
       return act(updateTasting(apiFetch, tasting.id, { seats, shown }), again ? undefined : { seats }, { kept: true });
     },
   });
-  // The text the host is being asked about, else null, and whom it seats as the tasting is now.
+  // What the host is being asked about, { text, seats: the limit there was when it was asked }, else null, and whom it
+  // seats as the tasting is now.
   const [asking, setAsking] = useState(null);
-  const seated = asking === null ? [] : seatedBy(tasting, numberIn(asking));
+  const seated = asking ? seatedBy(tasting, numberIn(asking.text)) : [];
   const answer = (text) => {
     setAsking(null);
     field.leave(text, { seated: seated.map((taster) => taster.id) });
   };
-  const leave = () => {
+  const leave = ({ ask = true } = {}) => {
     const typed = field.text.trim();
     const seats = /^\d+$/.test(typed) ? Number(typed) : 0;
     const text = !typed || (seats >= 1 && seats <= LIMITS.tasters) ? String(seats || '') : undefined;
     if (text === undefined || !field.isNew(text) || !seatedBy(tasting, numberIn(text)).length) {
       field.leave(text, { seated: [] });
-      return;
+    } else if (ask) {
+      setAsking({ text, seats: tasting.seats });
+      if (lookAgain) lookAgain();
     }
-    setAsking(text);
-    if (lookAgain) lookAgain();
   };
-  // Nobody is left to ask about: they have a seat by now, or are gone. The number stays as the tasting has it.
+  useWhenGone(() => leave({ ask: false }));
+  // Nobody is left to ask about: they have a seat by now, or are gone.
   const settled = asking !== null && !seated.length;
-  const giveUp = useRef(null);
-  giveUp.current = () => answer();
-  useEffect(() => { if (settled) giveUp.current(); }, [settled]);
+  const settle = useRef(null);
+  settle.current = () => answer(asking.seats === tasting.seats ? asking.text : undefined);
+  useEffect(() => { if (settled) settle.current(); }, [settled]);
   return (
     <div className="tasting-seats">
       <label className="tasting-field">
@@ -86,7 +93,8 @@ export function SeatsSetting({ tasting, act, lookAgain }) {
           value={field.text}
           onFocus={() => field.type(field.text)}
           onChange={(e) => field.type(e.target.value)}
-          onBlur={leave}
+          onBlur={() => leave()}
+          onKeyDown={leaveOnEnter}
           autoComplete="off"
         />
       </label>
@@ -99,7 +107,7 @@ export function SeatsSetting({ tasting, act, lookAgain }) {
           message={<span className="tasting-confirm-line">{seated.map((taster) => nameOf(t, taster)).join(', ')}</span>}
           confirmLabel={t('tastings.seats.give', 'Give a seat')}
           confirmClass="btn btn-primary btn-small"
-          onConfirm={() => answer(asking)}
+          onConfirm={() => answer(asking.text)}
           onCancel={() => answer()}
         />
       )}

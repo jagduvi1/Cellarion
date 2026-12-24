@@ -337,6 +337,16 @@ describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
       expect([(await bottle('A')).rating ?? null, (await bottle('B')).rating]).toEqual([null, 90]);
     });
 
+    test('a faulty bottle that was given a score and no words is no line in the journal, and with nothing else to save nobody is asked', async () => {
+      const both = await homeward({ enter: async (id) => {
+        await api('PUT', `/${id}/entries/A`, HOST, { score: 55 });
+        await api('PUT', `/${id}/entries/B`, HOST, { score: 90 });
+      } });
+      expect(await save(both.id)).toEqual({ rated: 1, lines: [['Brovia — Barolo Cannubi', '2019', '90/100']] });
+      const alone = await homeward({ enter: (id) => api('PUT', `/${id}/entries/A`, HOST, { score: 55 }) });
+      expect((await api('GET', `/${alone.id}`, HOST)).body.tasting.prompts.notes).toBe(false);
+    });
+
     test('marked as drunk it goes with its note and without a rating, so it is no low rating of the bottles like it that are left', async () => {
       const { id, stored: bottle } = await homeward();
       for (const letter of ['A', 'B']) expect((await drink(id, letter)).body.drunk).toBe(true);

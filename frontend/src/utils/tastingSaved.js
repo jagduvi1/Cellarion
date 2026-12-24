@@ -3,7 +3,8 @@ import { flavoursText, isRanked } from '../config/tastings';
 // What the two questions after the evening say a yes does, from what this person
 // entered in this tasting: the server saves that and nothing else (backend
 // services/tastingEntryOps saveNotes and answerDrunk). Of a wine whose bottle was
-// faulty that is their note alone.
+// faulty that is their note alone. Who gave nothing that would be saved is not
+// asked (backend services/tastingSaved).
 
 const onlyTheNote = (t) => t('tastings.ask.faulty', 'For a faulty bottle only your note is saved.');
 
