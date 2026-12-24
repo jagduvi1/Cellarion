@@ -32,6 +32,7 @@ const { normalizeString, normalizeAppellation, normalizeAppellationKey, normaliz
 const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');
 const { plainText } = require('../utils/plainText');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
+const { round2 } = require('./tastingTally');
 
 const fail = (message) => ({ error: message });
 const text = (raw, what) => {
@@ -217,12 +218,25 @@ function parseGuessFields(raw) {
 
 const sameNamed = (a, b) => Boolean(a && b && (a.id && b.id ? String(a.id) === String(b.id) : normalizeString(a.name) === normalizeString(b.name)));
 const yearOf = (vintage) => (/^\d{4}$/.test(String(vintage || '')) ? Number(vintage) : null);
-const sameProducer = (a, b) => {
-  const [x, y] = [normalizeProducerKey(a) || normalizeString(a), normalizeProducerKey(b) || normalizeString(b)];
-  return Boolean(x && y && x === y);
-};
+// Every screen at a table asks for the points of every guess again each time the
+// tasting moves, and a table names the same few dozen producers and appellations:
+// what a text comes to is remembered, by the text alone, and the one remembered
+// longest goes when there are too many.
+const REMEMBERED = 5000;
+function remembering(keyOf) {
+  const known = new Map();
+  return (text) => {
+    if (known.has(text)) return known.get(text);
+    const key = keyOf(text);
+    if (known.size >= REMEMBERED) known.delete(known.keys().next().value);
+    known.set(text, key);
+    return key;
+  };
+}
+const producerKey = remembering((producer) => normalizeProducerKey(producer) || normalizeString(producer));
 // The registry's own canonical form: "Barolo DOCG" and "Barolo" are one appellation.
-const appellationKey = (appellation) => normalizeAppellationKey(normalizeAppellation(appellation));
+const appellationKey = remembering((appellation) => normalizeAppellationKey(normalizeAppellation(appellation)));
+const sameProducer = (a, b) => Boolean(producerKey(a) && producerKey(a) === producerKey(b));
 const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
 
 /**
@@ -277,8 +291,6 @@ function shareOf(field, wine, guess, currency, row = [wine]) {
       return null;
   }
 }
-
-const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
  * What one guess earns on one wine of a tasting whose prices are in

@@ -21,6 +21,8 @@ export default function GridCompare({ tasting, glass }) {
   const levels = levelsOf(gridFieldsOf(tasting));
   if (!levels.length || !glass.levels) return null;
   const { reference } = glass;
+  // Nobody placed it, and there is no profile either: there is nothing to look at.
+  if (!reference && !levels.some((field) => glass.levels[field].answers)) return null;
   const sources = sourcesOf(reference?.levels);
   const mixed = sources.length > 1;
   const you = t('tastings.results.you', 'You');

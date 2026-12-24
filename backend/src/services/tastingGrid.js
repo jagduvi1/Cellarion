@@ -21,9 +21,9 @@
 const { plainText } = require('../utils/plainText');
 const { AXES, LEVEL_AXES, levelField, isLevel, levelFitsWord } = require('../config/profileLevels');
 const { GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES } = require('../config/tastings');
+const { round2 } = require('./tastingTally');
 
 const fail = (message) => ({ error: message });
-const round2 = (n) => Math.round(n * 100) / 100;
 const isObject = (raw) => Boolean(raw) && typeof raw === 'object' && !Array.isArray(raw);
 
 /** Of these grid fields, the levels: the ones that are counted and compared. */

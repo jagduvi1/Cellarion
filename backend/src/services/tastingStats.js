@@ -32,10 +32,10 @@ const WINES_TO_COMPARE_PALATES = 4;
  * Who judged what: Map(taster id → Map(wine id → their entry)), of the entries
  * for a wine whose bottle was sound that have a score or, where the wines are
  * ranked, a rank: there each with its place among the sound wines of its flight
- * (tastingTally soundPlaces) as its `rank`.
+ * (tastingTally soundPlaces, `places` from a caller that has it) as its `rank`.
  */
-function judgementsOf(tasting) {
-  const placeOf = isRanked(tasting) ? soundPlaces(tasting) : null;
+function judgementsOf(tasting, places) {
+  const placeOf = isRanked(tasting) ? places || soundPlaces(tasting) : null;
   const faulty = new Set((tasting.wines || []).filter((wine) => wine.faulty).map((wine) => String(wine._id)));
   const byTaster = new Map();
   for (const e of tasting.entries || []) {
@@ -132,14 +132,21 @@ function valueAsClosed(tasting, wines, tally) {
   return rows && rows[0].letter === tasting.bestValue ? rows : null;
 }
 
-/** How far apart two tasters judged the wines they both judged: the mean of the differences, on the tasting's scale or in ranks. */
-function between(tasting, mine, theirs) {
-  const valueIn = (e) => (isRanked(tasting) ? e.rank : scoreOn(e, tasting.scale));
-  const apart = [];
-  for (const [wine, entry] of mine) {
-    if (theirs.has(wine)) apart.push(Math.abs(valueIn(entry) - valueIn(theirs.get(wine))));
+/**
+ * How far apart two tasters judged the wines they both judged: the mean of the
+ * differences. Each is { judged: the places of their wines in the flight, at:
+ * what each of these got, by that place }, on the tasting's scale or in ranks.
+ */
+function between(mine, theirs) {
+  let sum = 0;
+  let wines = 0;
+  for (const place of mine.judged) {
+    const other = theirs.at[place];
+    if (other === undefined) continue;
+    sum += Math.abs(mine.at[place] - other);
+    wines++;
   }
-  return { difference: round2(apart.reduce((sum, d) => sum + d, 0) / (apart.length || 1)), wines: apart.length };
+  return { difference: round2(sum / (wines || 1)), wines };
 }
 
 /**
@@ -154,8 +161,17 @@ function between(tasting, mine, theirs) {
  */
 function palatesOf(tasting, judgements, meId) {
   const tasters = (tasting.tasters || []).map((t) => String(t._id)).filter((id) => judgements.has(id));
-  const pairs = tasters.flatMap((a, i) => tasters.slice(i + 1)
-    .map((b) => ({ a, b, ...between(tasting, judgements.get(a), judgements.get(b)) })))
+  // Laid out by wine first: at a full table everybody is compared with everybody over the whole flight.
+  const placeOf = new Map((tasting.wines || []).map((wine, i) => [String(wine._id), i]));
+  const given = new Map(tasters.map((id) => {
+    const at = new Array(placeOf.size).fill(undefined);
+    const judged = [...judgements.get(id)].filter(([wine]) => placeOf.has(wine)).map(([wine, entry]) => {
+      at[placeOf.get(wine)] = isRanked(tasting) ? entry.rank : scoreOn(entry, tasting.scale);
+      return placeOf.get(wine);
+    });
+    return [id, { judged, at }];
+  }));
+  const pairs = tasters.flatMap((a, i) => tasters.slice(i + 1).map((b) => ({ a, b, ...between(given.get(a), given.get(b)) })))
     .filter((pair) => pair.wines >= WINES_TO_COMPARE_PALATES);
   if (!pairs.length) return null;
 
@@ -199,20 +215,22 @@ function bestValue(tasting) {
 
 /**
  * The three of them for a tasting whose wines are all revealed, as the taster
- * `meId` reads them. Read by services/tastingView (REST GET /api/tastings/:id
- * and /api/tasting-guest/:id, MCP tasting_results).
+ * `meId` reads them. `places` is what soundPlaces made of a tasting that is
+ * ranked, where the caller has it. Read by services/tastingView (REST GET
+ * /api/tastings/:id and /api/tasting-guest/:id, MCP tasting_results).
  * → { winner, value, palates }, each null where there is nothing to say
  */
-function tastingStats(tasting, meId) {
+function tastingStats(tasting, meId, places) {
   const wines = comparable(tasting);
   // Frozen figures come with their votes. The entries that are left are not
   // the ones the figures were made of, so they are not counted in their place.
   const frozen = wines.length > 0 && wines.every((wine) => wine.result);
-  const tally = tallyFor(tasting, wines);
+  const tally = tallyFor(tasting, wines, places);
+  const judgements = judgementsOf(tasting, places);
   return {
-    winner: frozen ? tasting.headToHead || null : headToHead(tasting),
+    winner: frozen ? tasting.headToHead || null : winnerOf(tasting, wines, tally, judgements),
     value: frozen ? valueAsClosed(tasting, wines, tally) : valueOf(tasting, wines, tally),
-    palates: palatesOf(tasting, judgementsOf(tasting), meId),
+    palates: palatesOf(tasting, judgements, meId),
   };
 }
 

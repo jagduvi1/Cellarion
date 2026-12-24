@@ -32,11 +32,11 @@ const { toNormalized } = require('../utils/ratingUtils');
 const { parsePagination } = require('../utils/pagination');
 const { closedRecords, registryOf, calledIn } = require('./tastingView');
 const { seatedIn, offerTo } = require('./tastingSeats');
+const { round2 } = require('./tastingTally');
 const { loadGroupFor, memberIn, hasJoined, seatOpenTo, displayNames, nextTastingName, heldOn, LINK_STAGES, SAID_YES } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sameId = (a, b) => String(a) === String(b);
-const round2 = (n) => Math.round(n * 100) / 100;
 const joinedIn = (group) => group.members.filter((row) => row.state === 'joined');
 const sortDay = (tasting) => new Date(heldOn(tasting) || tasting.createdAt).getTime();
 const seatOf = (tasting, userId) => (tasting.tasters || []).find((taster) => taster.user && sameId(taster.user, userId)) || null;

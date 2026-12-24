@@ -92,7 +92,7 @@ describe('before the first glass', () => {
       return said;
     };
     expect(print(flavoured())).toEqual([['A', 'Flavours:', 'B', 'Flavours:', 'C', 'Flavours:'], true]);
-    expect(print(flavoured({ gridFields: ['nose'] }))[0].slice(0, 2)).toEqual(['A', 'Aroma / Nose:Flavours:']);
+    expect(print(flavoured({ gridFields: ['nose'] }))[0].slice(0, 2)).toEqual(['AAroma / Nose:Flavours:', '']);
     expect(print(rankedView({ flavourMode: 'free' }))[1]).toBe(true);
     expect(print(tastingView())[0]).toEqual(['A', 'B', 'C']);
   });
@@ -325,9 +325,4 @@ describe('the results', () => {
     expect(document.body.textContent).not.toMatch(/Flavours/);
   });
 
-  test('the question before saving to the journal names the flavours, which go along with the notes', () => {
-    const answers = { notes: vi.fn(), bottle: vi.fn() };
-    render(<MemoryRouter><TastingResults tasting={flavoured({ prompts: { notes: true, notesSaved: false } })} answers={answers} /></MemoryRouter>);
-    expect(screen.getByText('Save your notes to your cellar?').parentElement.textContent).toMatch(/notes, with the flavours and the tasting grid if you filled them in, go into your journal/);
-  });
 });

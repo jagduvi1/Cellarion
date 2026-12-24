@@ -226,11 +226,13 @@ describe('where it stands', () => {
   const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
   const panel = (tasting) => <HostPanel tasting={tasting} act={act} vocabulary={null} lookAgain={lookAgain} onDeleted={() => {}} />;
 
-  test('first on the host\'s side once the results are in, and below the people while the tasting runs', () => {
+  test('first on the host\'s side once the results are in, and while the tasting runs below what the evening needs, just before the closing', () => {
     const { rerender } = render(panel(hosted()));
     expect(headings()[0]).toBe('Cost of the evening');
     rerender(panel(hosted({ status: 'running' })));
-    expect(headings().indexOf('Cost of the evening')).toBe(headings().indexOf('People') + 1);
+    expect(headings().indexOf('Cost of the evening')).toBeGreaterThan(headings().indexOf('People'));
+    expect(headings().at(-1)).toBe('Close the tasting');
+    expect(headings().at(-2)).toBe('Cost of the evening');
     // A server that says nothing of a cost leaves no empty card.
     rerender(panel(hosted({ cost: undefined, can: plannedHostView().can })));
     expect(headings()).not.toContain('Cost of the evening');

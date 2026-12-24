@@ -267,6 +267,9 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
     expect(seen.carla.writeup).toBeNull();
     expect((await everybody()).carla.writeup).toMatchObject({ token: writeup.token, text: open.text });
 
+    // The group's page reads only a part of each evening, and makes of it what the whole of it says.
+    const { closedRecords, closedRecordOf } = require('./tastingView');
+    expect(text((await closedRecords(group, [id])).get(id))).toBe(text(closedRecordOf(await stored(id))));
     pages = await theGroup();
     for (const [name, view] of Object.entries(pages)) {
       expect([name, evening(view).winners.map((row) => row.wine.name), view.members.map((row) => [row.name.split(' ')[0], row.tastings]).slice(0, 4).sort()])

@@ -30,8 +30,8 @@ registerTool({
   title: 'Write up a tasting, and publish it',
   description:
     'Host only, for a CLOSED tasting: the host\'s own text about the evening, and the page it is published on. text saves the text (plain text with line '
-    + 'breaks, no markup; null clears it) and by itself publishes nothing. The text it replaces is not kept, so read that one first and send its edited_at. publish:true makes a page anyone who has its link can read: the tasting\'s name and day, the wines with the '
-    + 'group\'s result (one from a faulty bottle last, said to be so and without a figure), and the text — it adds no taster\'s name, score or note. It needs the text sent along, exactly as the user read it (null for a page without one), and '
+    + 'breaks, no markup; null clears it) and by itself publishes nothing. The text it replaces is not kept, so read that one first (get_tasting → writeup) and send its edited_at. publish:true makes a page anyone who has its link can read: the tasting\'s name and day, the wines with the '
+    + 'group\'s result (one from a faulty bottle last, said to be so and without a figure), and the text: it adds no taster\'s name, score or note. It needs the text sent along, exactly as the user read it (null for a page without one), and '
     + 'confirm:true after the user has read the text and writeup.page (get_tasting: the page as it will be public) and said yes. Write what the USER asked for; name no other '
     + 'person in the text unless the user says that person agreed. Give writeup.url to the user to pass on and post it nowhere yourself. While the page is published a '
     + 'saved text shows on it at once, so that needs confirm:true too. publish:false takes the page down at once and keeps the text; publishing again makes a new link, and the old one stays '

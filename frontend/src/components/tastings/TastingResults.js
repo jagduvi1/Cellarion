@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Fragment, Suspense, lazy, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,16 +6,17 @@ import { SCALE_META, convertRating } from '../../utils/ratingUtils';
 import { formatDay, formatNumber } from '../../utils/appLocale';
 import { importOptional } from '../../utils/chunkReload';
 import { placesGiven } from '../../utils/tastingRanking';
+import { drunkPromise, notesPromise } from '../../utils/tastingSaved';
 import { scoreText } from './ScoreInput';
 import CompareCard from './CompareCard';
-import FlavourLines, { FlavourGlance } from './FlavourLines';
+import FlavourLines, { FlavourGlance, tellsFlavours } from './FlavourLines';
 import GridCompare from './GridCompare';
 import GridSummary from './GridSummary';
 import TastingStats from './TastingStats';
 import TastingCostShare from './TastingCostShare';
 import { factsLine } from './WineFacts';
 import WriteupLink from './WriteupLink';
-import { averageRankText, faultyText, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine, writeupAboutText } from '../../config/tastings';
+import { averageRankText, faultyText, glassOrder, isRanked, lineupOf, onlyShowsPrices, placeText, wineLine, writeupAboutText } from '../../config/tastings';
 
 // The picture to share needs html-to-image, which nobody at the table should
 // have to fetch: its code comes with the finished results. Nobody has asked for
@@ -119,6 +120,16 @@ export default function TastingResults({ tasting, answers }) {
   const guessers = (tasting.leaderboard || []).filter((row) => row.of > 0)
     .map((row, _, all) => ({ ...row, place: 1 + all.filter((other) => other.points > row.points).length }));
   const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
+  // What one taster gave a wine beside their score, which stands by their name: by the parts of glassOrder.
+  const given = (g, s) => ({
+    grid: <GridSummary grid={s.grid} />,
+    flavours: s.flavours?.length > 0 && <span className="tasting-ranked-flavours">{s.flavours.map((word) => word.name).join(', ')}</span>,
+    // A guess at a faulty wine is there to read; there was nothing to earn.
+    guess: s.points && (!g.faulty || said(s.guess)) && (
+      <span className="tasting-ranked-guess">{[!g.faulty && points(s.points), said(s.guess)].filter(Boolean).join(': ')}</span>
+    ),
+    note: s.note && <span className="tasting-ranked-note">{s.note}</span>,
+  });
 
   const answer = async (key, call) => {
     setBusy(key);
@@ -132,11 +143,7 @@ export default function TastingResults({ tasting, answers }) {
       {answers && tasting.prompts.notes && (
         <div className="tasting-ask">
           <p className="tasting-ask-title">{t('tastings.ask.notesTitle', 'Save your notes to your cellar?')}</p>
-          <p className="tasting-ask-text">
-            {ranking
-              ? t('tastings.ask.notesRanked', 'Your ranks and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry. Nothing is saved unless you say so.')
-              : t('tastings.ask.notesText', 'Your scores and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.')}
-          </p>
+          <p className="tasting-ask-text">{notesPromise(t, tasting)}</p>
           <div className="tasting-ask-actions">
             <button
               type="button"
@@ -254,29 +261,23 @@ export default function TastingResults({ tasting, answers }) {
                   <p className="tasting-ranked-answer">{answerText(g) || t('tastings.guess.noAnswer', 'No answer on record')}</p>
                 )}
                 <GridCompare tasting={tasting} glass={g} />
-                <details className="tasting-ranked-all">
-                  <summary>{ranking ? t('tastings.results.everyoneRanked', 'Everyone\'s ranks and notes') : t('tastings.results.everyone', 'Everyone\'s scores and notes')}</summary>
-                  <FlavourLines flavours={g.flavours} />
-                  <ul>
-                    {(g.scores || []).map((s, i) => (
-                      <li key={`${s.taster}-${i}`}>
-                        <span className="tasting-ranked-who">{nameOf.get(String(s.taster)) || someone}</span>
-                        <span className="tasting-ranked-score">
-                          {valueOf(s) === null ? '–' : ranking ? placeText(t, s.rank, placesGiven(glasses, g.flight, s.taster)) : `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}`}
-                        </span>
-                        {s.note && <span className="tasting-ranked-note">{s.note}</span>}
-                        {s.flavours?.length > 0 && <span className="tasting-ranked-flavours">{s.flavours.map((word) => word.name).join(', ')}</span>}
-                        <GridSummary grid={s.grid} />
-                        {/* A guess at a faulty wine is there to read; there was nothing to earn. */}
-                        {s.points && (!g.faulty || said(s.guess)) && (
-                          <span className="tasting-ranked-guess">
-                            {[!g.faulty && points(s.points), said(s.guess)].filter(Boolean).join(': ')}
+                {(g.scores?.length > 0 || tellsFlavours(g.flavours)) && (
+                  <details className="tasting-ranked-all">
+                    <summary>{ranking ? t('tastings.results.everyoneRanked', 'Everyone\'s ranks and notes') : t('tastings.results.everyone', 'Everyone\'s scores and notes')}</summary>
+                    <FlavourLines flavours={g.flavours} />
+                    <ul>
+                      {(g.scores || []).map((s, i) => (
+                        <li key={`${s.taster}-${i}`}>
+                          <span className="tasting-ranked-who">{nameOf.get(String(s.taster)) || someone}</span>
+                          <span className="tasting-ranked-score">
+                            {valueOf(s) === null ? '–' : ranking ? placeText(t, s.rank, placesGiven(glasses, g.flight, s.taster)) : `${scoreText(s.score, s.scale)}${SCALE_META[s.scale]?.suffix || ''}`}
                           </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                          {glassOrder(tasting).map((part) => <Fragment key={part}>{given(g, s)[part]}</Fragment>)}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             );
           })}
@@ -288,7 +289,7 @@ export default function TastingResults({ tasting, answers }) {
       {answers && askDrunk.length > 0 && (
         <div className="tasting-ask">
           <p className="tasting-ask-title">{t('tastings.ask.drunkTitle', 'Mark your bottles as drunk?')}</p>
-          <p className="tasting-ask-text">{t('tastings.ask.drunkText', 'Yes moves a bottle to your history on the day of the tasting, with your score and note where you gave them. No leaves it in your cellar.')}</p>
+          <p className="tasting-ask-text">{drunkPromise(t, tasting, askDrunk)}</p>
           <ul className="tasting-ask-rows">
             {askDrunk.map((g) => (
               <li key={g.letter}>

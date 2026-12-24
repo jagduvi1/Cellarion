@@ -105,8 +105,8 @@ describe('reading a group', () => {
   test('list_tasting_groups: each with the user\'s state in it', async () => {
     groupViews.listGroups.mockResolvedValue({ groups: [{ id: G, name: 'Tuesday Club', owner: { name: 'Hanna' }, state: 'invited', members: 4, tastings: 2, last: null }], truncated: false });
     const res = await call('list_tasting_groups');
-    expect(res.data).toEqual([{ group_id: G, name: 'Tuesday Club', owner: 'Hanna', state: 'invited', members: 4, tastings: 2, last_tasting: null }]);
-    expect(res.written_by_others).toEqual(['name', 'owner']);
+    expect(res.data).toEqual([{ group_id: G, name: 'Tuesday Club', organiser: 'Hanna', state: 'invited', members: 4, tastings: 2, last_tasting: null }]);
+    expect(res.written_by_others).toEqual(['name', 'organiser']);
   });
 
   test('get_tasting_group: the page in the tools\' own names, a rank never as a score, and its history page by page', async () => {
@@ -114,8 +114,8 @@ describe('reading a group', () => {
     expect(groupViews.getGroupView).toHaveBeenCalledWith('u1', G, { page: 1 });
     expect(res.page).toEqual({ page: 1, pages: 2 });
     expect(res.data).toMatchObject({
-      group_id: G, name: 'Tuesday Club', owner: 'Hanna', me: { member_id: M_HANNA, state: 'joined' }, allowed: ['startTasting', 'rename', 'invite'], next_name: 'Tuesday Club 3',
-      members: [{ member_id: M_HANNA, name: 'Hanna', state: 'joined', owner: true, me: true, tastings: 2, hosted: 2 }, { member_id: M_BEN, name: 'Ben', state: 'invited' }],
+      group_id: G, name: 'Tuesday Club', organiser: 'Hanna', me: { member_id: M_HANNA, state: 'joined' }, allowed: ['startTasting', 'rename', 'invite'], next_name: 'Tuesday Club 3',
+      members: [{ member_id: M_HANNA, name: 'Hanna', state: 'joined', organiser: true, me: true, tastings: 2, hosted: 2 }, { member_id: M_BEN, name: 'Ben', state: 'invited' }],
       can_be_invited: [{ user_id: U_OLLE, name: 'Olle' }],
       best_wines: [{ wine: 'Brovia — Barolo', vintage: '2016', average: 92.5, scale: '100', scores_counted: 4, tasting: 'Barolo night' }],
       guess_record: [{ member_id: M_HANNA, name: 'Hanna', me: true, points: 30, of: 40, tastings: 1 }],
@@ -130,7 +130,7 @@ describe('reading a group', () => {
   test('somebody who has not accepted is told what the page tells them, and a group that is not theirs is not found', async () => {
     groupViews.getGroupView.mockResolvedValueOnce({ view: { id: G, name: 'Tuesday Club', owner: { name: 'Hanna' }, counts: { members: 2, tastings: 2 }, me: { memberId: M_BEN, state: 'invited' }, can: { respond: true, decline: true } } });
     const res = await call('get_tasting_group', { group_id: G });
-    expect(res.data).toEqual({ group_id: G, name: 'Tuesday Club', owner: 'Hanna', me: { member_id: M_BEN, state: 'invited' }, allowed: ['respond', 'decline'], counts: { members: 2, tastings: 2 } });
+    expect(res.data).toEqual({ group_id: G, name: 'Tuesday Club', organiser: 'Hanna', me: { member_id: M_BEN, state: 'invited' }, allowed: ['respond', 'decline'], counts: { members: 2, tastings: 2 } });
     expect(res).not.toHaveProperty('page');
     groupViews.getGroupView.mockResolvedValueOnce(REFUSE.groupNotFound());
     expect((await call('get_tasting_group', { group_id: G })).error.code).toBe('not_found');

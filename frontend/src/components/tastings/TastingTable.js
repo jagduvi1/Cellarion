@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
@@ -13,7 +13,7 @@ import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
 import { ownFlavours, tableFlavours } from '../../utils/tastingFlavours';
-import { LIMITS, SCALES, asksForFlavours, entryDone, faultyText, flavoursText, gridFieldsOf, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, asksForFlavours, entryDone, faultyText, flavoursText, glassOrder, gridFieldsOf, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -30,14 +30,10 @@ const SWIPE_PX = 60;
  * semi-blind tasting the list of the wines is below that, for everyone who
  * matches the glasses to it: not for a host who holds the key.
  *
- * Where the tasting has a grid it comes first, then the guess, and the score
- * and the note after them: what a taster finds in the glass, and then what they
- * conclude. With `drill` on it is one field at a time (DrillSteps). That
- * everyone is shown what is entered is then said before the first field: by the
+ * The fields of a glass stand in the order of config/tastings glassOrder. With
+ * `drill` on it is one field at a time (DrillSteps). Where the tasting has a grid,
+ * that everyone is shown what is entered is said before the first field: by the
  * note it would come after most of it is written.
- *
- * Where the tasters name flavours they stand between the score and the note;
- * beside a grid they are, like it, what is found in the glass, and follow it.
  *
  * The glass on screen is followed by its letter, and everything typed for it
  * belongs to it: the fields start afresh with each glass, and one still
@@ -182,6 +178,14 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
       <WineFacts fields={asked} value={entry.guess} onChange={onGuess} vocabulary={vocabulary} lineup={lineupOf(tasting)} currency={tasting.currency} />
     </fieldset>
   );
+  const parts = {
+    grid: <GridInput fields={gridFields} value={entry.grid} onChange={onGrid} onLeave={() => entries.flush()} />,
+    flavours: tagging,
+    guess: guessing,
+    // Under a grid what they think of the wine is set off from what they found in it.
+    score: gridded ? <div className="tasting-grid-verdict">{scoring}</div> : scoring,
+    note: noting,
+  };
 
   return (
     <section className="tasting-table" ref={table} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -220,13 +224,13 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
               <dd>{ranking ? glass.my?.rank ?? '–' : glass.my && glass.my.score !== null ? scoreText(glass.my.score, glass.my.scale) : '–'}</dd>
             </div>
           </dl>
-          {glass.my && glass.my.note && <p className="tasting-glass-mynote">{glass.my.note}</p>}
           {flavoured && glass.my?.flavours?.length > 0 && (
             <p className="tasting-flavours-mine">
               <span className="tasting-sr">{flavoursText(t)}: </span>
               {glass.my.flavours.map((word) => <span key={word.name} className="tasting-tag tasting-tag--quiet tasting-flavour">{word.name}</span>)}
             </p>
           )}
+          {glass.my && glass.my.note && <p className="tasting-glass-mynote">{glass.my.note}</p>}
           <button type="button" className="btn btn-secondary" onClick={onShowResults}>{t('tastings.table.seeResults', 'See the results')}</button>
         </div>
       ) : canScore ? (
@@ -251,16 +255,7 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
               {!ranking && scoring}
               {noting}
             </DrillSteps>
-          ) : gridded ? (
-            <>
-              <GridInput fields={gridFields} value={entry.grid} onChange={onGrid} onLeave={() => entries.flush()} />
-              {tagging}
-              {guessing}
-              <div className="tasting-grid-verdict">{scoring}{noting}</div>
-            </>
-          ) : (
-            <>{scoring}{tagging}{noting}{guessing}</>
-          )}
+          ) : glassOrder(tasting).map((part) => <Fragment key={part}>{parts[part]}</Fragment>)}
           <SaveState state={state} empty={ranking || drilling ? null : t('tastings.table.hint', 'Drag, tap − and +, or type a score.')} />
         </div>
       ) : (

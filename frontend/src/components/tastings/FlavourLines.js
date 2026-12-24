@@ -40,16 +40,20 @@ export function FlavourGlance({ flavours }) {
 }
 FlavourGlance.propTypes = { flavours: PropTypes.object };
 
+/** Is there anything to tell of a wine's flavours? Not where somebody else alone named any: their words stand by their score. */
+export const tellsFlavours = (flavours) => Boolean(flavours && (flavours.tasters > 1 || flavours.mine.length || flavours.profile));
+
 /**
  * The flavours of one revealed wine: the group's, the words at least two chose;
  * the reader's own; and, for a member, those of the wine's tasting profile, said
  * to be what they are, words a model wrote or a curator checked, with how many
- * at the table came near each. `flavours` is what the server made of them
- * (backend services/tastingFlavours flavoursOut), null where nobody named any.
+ * at the table came near each. Without any of the three there is no block.
+ * `flavours` is what the server made of them (backend services/tastingFlavours
+ * flavoursOut), null where nobody named any.
  */
 export default function FlavourLines({ flavours }) {
   const { t } = useTranslation();
-  if (!flavours) return null;
+  if (!tellsFlavours(flavours)) return null;
   const { tasters, group, mine, profile } = flavours;
   // One taster is no group.
   const together = tasters > 1;

@@ -28,7 +28,7 @@ function seatedBy(tasting, seats) {
 const numberIn = (text) => (text ? Number(text) : null);
 
 /**
- * How many people taste, for the host to say until the tasting is closed: a
+ * How many people taste, for the host to say as long as people come: a
  * number, or an empty field for as many as come. Saved when they leave the
  * field and kept in it until that has got through (hooks/useSavedField);
  * anything but a number of seats there can be gives way to the one there was.

@@ -1,7 +1,7 @@
 /**
  * What Tastings.css promises where no component test can see it: what lies on
- * the paper beside a scoring sheet, and that a field being typed in is in
- * view. Read from the stylesheet, as styles/preWrapWordBreak.test.js does.
+ * the paper beside a scoring sheet, that a field being typed in is in view, and
+ * that the picture of a result is the same size on every phone. Read from the stylesheet, as styles/preWrapWordBreak.test.js does.
  */
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -21,6 +21,8 @@ function rule(selector, source = css) {
     return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()];
   }));
 }
+// Every rule of it: { selector, body }.
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
 const rem = (length) => { expect(length).toMatch(/^[\d.]+rem$/); return parseFloat(length); };
 
 describe('on paper', () => {
@@ -71,4 +73,29 @@ test('a score moved to backwards is not left behind the names, which stay in vie
   const cell = rule('.tasting-paper td');
   const names = rem(name['max-width']) + rem(cell.padding) + rem(name['padding-right']);
   expect(rem(rule('.tasting-paper-scroll')['scroll-padding-left'] || '0rem')).toBeGreaterThanOrEqual(names - 0.25);
+});
+
+describe('the picture of a result (.tasting-share-card)', () => {
+  // The box around the card and the button beside it belong to the page.
+  const onTheCard = rules.filter(({ selector }) => /\.tasting-share-(?!outside)/.test(selector));
+  const card = rules.find(({ selector }) => selector === '.tasting-share-card').body;
+  const declared = (name) => (card.match(new RegExp(`${name}\\s*:\\s*([^;]+);`)) || [])[1];
+
+  test('keeps its text the same size whatever size of text the reader\'s browser is set to', () => {
+    const roles = new Set(onTheCard.flatMap(({ body }) => body.match(/--text-[\w-]+/g) || []));
+    expect(roles.size).toBeGreaterThan(3);
+    for (const role of roles) {
+      // Said again on the card: a role taken from the page holds the page's sizes, which grow.
+      const size = (declared(role) || '').match(/var\((--font-size-\d+)\)/);
+      expect([role, size && declared(size[1])]).toEqual([role, expect.stringMatching(/^\d+px$/)]);
+    }
+    for (const { selector, body } of onTheCard) expect([selector, body.match(/[\d.]r?em\b/)]).toEqual([selector, null]);
+    // A line is never lower than the font of the box it stands in, which without this is the page's.
+    expect(card).toMatch(/(^|;)\s*font: var\(--text-/);
+  });
+});
+
+test('the search field stands clear of what is under it', () => {
+  const { body } = rules.find(({ selector }) => selector === '.tastings-search');
+  expect(body).toMatch(/margin(-bottom)?:/);
 });

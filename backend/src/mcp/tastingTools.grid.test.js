@@ -87,12 +87,12 @@ test('the input takes whole steps from 1 to 5, lines of the length the app has, 
   const update = z.object(tool('update_tasting').inputSchema);
   const sets = (more) => update.safeParse({ tasting_id: T, ...more }).success;
   expect([sets({ grid_fields: [...GRID_FIELDS] }), sets({ grid_fields: [] }), sets({ grid_fields: ['quality'] })]).toEqual([true, true, false]);
-  expect([{ acidity: 5, body: null }, { nose: 'x' }, { acidity: 0 }].map((structure) => sets({ answers: [{ wine_entry_id: W1, structure }] }))).toEqual([true, false, false]);
+  expect([{ acidity: 5, body: null }, { nose: 'x' }, { acidity: 0 }].map((steps) => sets({ answers: [{ wine_entry_id: W1, tasting_profile: steps }] }))).toEqual([true, false, false]);
 });
 
 test('the host sets a wine\'s reference through update_tasting', async () => {
   setWineAnswer.mockResolvedValue({ tasting: { _id: T }, saved: ['structure'], cleared: [] });
-  const res = parse(await tool('update_tasting').handler({ tasting_id: T, answers: [{ wine_entry_id: W1, structure: { acidity: 5, alcohol: null } }] }, CTX));
+  const res = parse(await tool('update_tasting').handler({ tasting_id: T, answers: [{ wine_entry_id: W1, tasting_profile: { acidity: 5, alcohol: null } }] }, CTX));
   expect(setWineAnswer).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, T, W1, { structure: { acidity: 5, alcohol: null } });
   expect(res.data.applied).toEqual({ answers_set: 1 });
 });
@@ -146,10 +146,9 @@ test('an assistant is told that a level is the user\'s to say, what the steps ar
   // Whose each step is, level by level: one the host set does not vouch for the ones a model wrote.
   for (const name of ['get_tasting', 'tasting_results']) expect(tool(name).description).toMatch(/source on each level says where it is from: ai \(the wine's registry profile, AI-generated and not verified\), curator \(the same, checked by a curator\) or host \(set by the host for this tasting\)/);
   // And who is done, where the score comes last.
-  expect(tool('get_tasting').description).toMatch(/scored_by \(who is done with it: who scored it or, where there is no grid, guessed at it, [^)]*nor a grid: with one on the score is entered last, so whoever has only filled it in or guessed is still at it/);
+  expect(tool('get_tasting').description).toMatch(/scored_by \(who is done with it: [^)]*without a grid whoever guessed at a wine that is scored is done too, while a grid, flavours or a note alone never count/);
   expect(tool('save_tasting_notes').description).toMatch(/their score, note, flavours and grid/);
-  expect(instructionsNow()).toMatch(/score_wine takes the user's own assessment of the glass as grid/);
-  expect(instructionsNow()).toMatch(/with drill on the fields are asked one at a time/);
+  expect(instructionsNow()).toMatch(/the steps and lines of the tasting grid \(grid_fields; with drill on ask one field at a time, in their order, then the flavours, then the guess, then the score\)/);
 });
 
 test('the tasting descriptions and the instructions name no other organisation or its framework', () => {

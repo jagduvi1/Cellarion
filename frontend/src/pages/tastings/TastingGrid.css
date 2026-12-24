@@ -424,8 +424,8 @@
 /* ── On paper ─────────────────────────────────────────────────────────── */
 
 @media print {
-  /* A second row under each glass, across the whole sheet: with every field
-     asked there is no room for a column for each. It stays with its glass. */
+  /* A row of its own for each glass, across the whole sheet: with every field
+     asked there is no room for a column for each. The other row stays with it. */
   .tasting-print-sheet .tasting-print-row--grid {
     break-after: avoid;
   }

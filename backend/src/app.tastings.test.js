@@ -72,6 +72,15 @@ test('nor are a guest\'s', async () => {
   expect([...statuses]).toEqual([401]);
 });
 
+test('what they read goes out compressed: with every wine revealed a tasting is ten times as long written out as it is sent', async () => {
+  for (const path of [`/api/tastings/${TASTING}`, `/api/tasting-guest/${TASTING}`]) {
+    const res = await fetch(`${base}${path}`);
+    await res.text();
+    // Said of every answer that may be compressed, however short this one is.
+    expect([path, res.headers.get('vary')]).toEqual([path, expect.stringContaining('Accept-Encoding')]);
+  }
+});
+
 test('the app\'s limit still holds for the routes beside them', async () => {
   const statuses = [];
   for (let i = 0; i < 31; i++) statuses.push(await send('GET', '/api/cellars'));

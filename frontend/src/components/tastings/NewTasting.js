@@ -6,25 +6,26 @@ import { newKey } from '../../utils/randomKey';
 import { LIMITS } from '../../config/tastings';
 
 /**
- * "New tasting" on the page of a group: what the next evening is called (the
- * group's name and the next number, until somebody types another), when and
- * where. Everything else is as it was the last time, and the host's to change
- * in its setup, where they land. It invites everybody at once, so it says so.
+ * "New tasting", on the overview (pages/tastings/Tastings) and on the page of a
+ * group (TastingGroup): what the evening is called, when and where. How it runs
+ * is said in its setup, where whoever starts it lands. `suggested` is the name
+ * that stands there until somebody types another: a group's next evening has one.
+ * `help` says what else happens with the tap.
  *
  * `onStart({ name, date, place, requestKey })` resolves once it is settled; on a
  * no the form stays as it was filled in. The key is the form's own: a start that
- * was sent and never heard of again is, at the next tap, the same one, and
- * nobody is invited twice.
+ * was sent and never heard of again is, at the next tap, the same one, so there is
+ * one tasting and nobody is invited twice.
  */
-export default function NextTasting({ nextName, onStart }) {
+export default function NewTasting({ suggested = '', help = null, onStart }) {
   const { t } = useTranslation();
-  // null until somebody types: then the field follows the group.
+  // null until somebody types: then the field follows what is suggested.
   const [typed, setTyped] = useState(null);
   const [when, setWhen] = useState('');
   const [place, setPlace] = useState('');
   const [starting, setStarting] = useState(false);
   const [requestKey] = useState(newKey);
-  const name = typed ?? nextName;
+  const name = typed ?? suggested;
 
   const start = async (e) => {
     e.preventDefault();
@@ -38,8 +39,8 @@ export default function NextTasting({ nextName, onStart }) {
     <form className="tasting-card" onSubmit={start}>
       <h2>{t('tastings.list.create', 'New tasting')}</h2>
       <label className="tasting-field">
-        <span>{t('tastings.setup.name', 'Name')}</span>
-        <input className="input" type="text" value={name} maxLength={LIMITS.name} onChange={(e) => setTyped(e.target.value)} />
+        <span>{t('tastings.list.newName', 'Name of a new tasting')}</span>
+        <input className="input" type="text" value={name} maxLength={LIMITS.name} placeholder={t('tastings.list.namePlaceholder', 'e.g. Barolo night')} onChange={(e) => setTyped(e.target.value)} />
       </label>
       <label className="tasting-field">
         <span>{t('tastings.setup.when', 'When')}</span>
@@ -50,8 +51,8 @@ export default function NextTasting({ nextName, onStart }) {
         <input className="input" type="text" value={place} maxLength={LIMITS.place} onChange={(e) => setPlace(e.target.value)} />
       </label>
       <button type="submit" className="btn btn-primary tasting-wide-btn" disabled={!name.trim() || starting}>{t('tastings.list.create', 'New tasting')}</button>
-      <p className="help-text">{t('tastings.groups.newHelp', 'Every member is invited, and the tasting starts with the settings of the group\'s last one.')}</p>
+      {help && <p className="help-text">{help}</p>}
     </form>
   );
 }
-NextTasting.propTypes = { nextName: PropTypes.string.isRequired, onStart: PropTypes.func.isRequired };
+NewTasting.propTypes = { suggested: PropTypes.string, help: PropTypes.string, onStart: PropTypes.func.isRequired };

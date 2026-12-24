@@ -136,10 +136,18 @@ function soundPlaces({ wines, entries }) {
     const key = orderOf(entry, wine);
     faulty.set(key, [...(faulty.get(key) || []), entry.rank]);
   }
+  const placeOf = (entry) => {
+    if (!hasRank(entry)) return null;
+    const wine = wineOf.get(String(entry.wine));
+    if (!wine || wine.faulty) return null;
+    // Most flights have no faulty bottle, and then a place is the rank that was given.
+    return faulty.size ? entry.rank - (faulty.get(orderOf(entry, wine)) || []).filter((rank) => rank < entry.rank).length : entry.rank;
+  };
+  // Every reader asks for the same places again: each is worked out once.
+  const places = new Map();
   return (entry) => {
-    const wine = entry && wineOf.get(String(entry.wine));
-    if (!wine || wine.faulty || !hasRank(entry)) return null;
-    return entry.rank - (faulty.get(orderOf(entry, wine)) || []).filter((rank) => rank < entry.rank).length;
+    if (!places.has(entry)) places.set(entry, placeOf(entry));
+    return places.get(entry);
   };
 }
 
@@ -168,7 +176,7 @@ const RANKS = 'rank';
  */
 function tallyRanks(wines, entries, placeOf = soundPlaces({ wines, entries })) {
   const list = wines || [];
-  const ranks = (entries || []).map((e) => ({ wine: e.wine, score: placeOf(e), scale: RANKS }));
+  const ranks = (entries || []).map((e) => ({ wine: String(e.wine), score: placeOf(e), scale: RANKS }));
   const out = new Map();
   for (const flight of new Set(list.map((w) => w.flight))) {
     const inFlight = list.filter((w) => w.flight === flight);
@@ -184,9 +192,13 @@ function tallyRanks(wines, entries, placeOf = soundPlaces({ wines, entries })) {
   return out;
 }
 
-/** The tally of the given wines of a tasting, by scores or by ranks as the tasting is judged. → the Map of tallyWines */
-const tallyFor = (tasting, wines) => (isRanked(tasting)
-  ? tallyRanks(wines, tasting.entries, soundPlaces(tasting))
+/**
+ * The tally of the given wines of a tasting, by scores or by ranks as the
+ * tasting is judged. `placeOf` is soundPlaces(tasting), from a caller that has
+ * it. → the Map of tallyWines
+ */
+const tallyFor = (tasting, wines, placeOf) => (isRanked(tasting)
+  ? tallyRanks(wines, tasting.entries, placeOf || soundPlaces(tasting))
   : tallyWines(wines, tasting.entries, tasting.scale));
 
 /**

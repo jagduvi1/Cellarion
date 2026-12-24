@@ -134,7 +134,7 @@ const DID = [
     'Tasting: wine C, flavours cleared for a taster on paper'],
   ['update_tasting', { flavour_mode: 'free' }, () => ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['flavourMode'] }),
     'Tasting "Friday flight": settings changed (flavourMode)'],
-  ['update_tasting', { grid_fields: ['acidity'], drill: true, answers: [{ wine_entry_id: W1, structure: { acidity: 5 } }] }, () => {
+  ['update_tasting', { grid_fields: ['acidity'], drill: true, answers: [{ wine_entry_id: W1, tasting_profile: { acidity: 5 } }] }, () => {
     ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['gridFields', 'drill'] });
     ops.setWineAnswer.mockResolvedValue({ ...tasting, saved: ['structure'], cleared: [] });
   }, 'Tasting "Friday flight": settings changed (gridFields, drill), answers set for 1 wine(s)'],

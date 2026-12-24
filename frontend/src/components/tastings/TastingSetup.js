@@ -146,8 +146,10 @@ GuessSetup.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.fu
  *
  * How it runs is one form, in the order a host decides it: how the wines are
  * judged, what the tasters know, who brings (and bags) the bottles, what is
- * guessed, what the tasters assess (GridSetup) and whether they name the flavours,
- * whether the prices are told, and how the reveal goes. A choice that another one rules out is not shown.
+ * guessed, whether the prices are told, what the tasters assess and whether one
+ * field at a time (GridSetup), whether they name the flavours, and how the reveal
+ * goes. A choice that another one rules out is not shown: where the price is
+ * guessed the reveal tells it, and the one place to say its currency is there.
  *
  * Who has no phone is added here too, by name, so their sheets are printed and
  * on the table before the start. `paper` is what is typed in off those sheets
@@ -269,12 +271,12 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
           </fieldset>
         )}
         <GuessSetup tasting={tasting} act={act} save={save} currency={user?.preferences?.currency} />
+        <PriceSetting tasting={tasting} act={act} />
         <GridSetup tasting={tasting} save={save} />
         <label className="tasting-switch">
           <input type="checkbox" checked={asksForFlavours(tasting)} onChange={(e) => save({ flavourMode: e.target.checked ? 'free' : 'off' })} />
           <span>{flavoursAskedText(t)}</span>
         </label>
-        <PriceSetting tasting={tasting} act={act} />
         <Choice
           legend={t('tastings.setup.reveal', 'When you reveal')}
           value={tasting.revealStep}
@@ -315,8 +317,8 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
           title={t('tastings.setup.start', 'Start the tasting')}
           message={startExplained()}
           warning={tasting.guessFields.some((f) => f.field === 'price')
-            ? t('tastings.setup.startWarningPrice', 'The mode, how the wines are judged and the currency of the prices cannot change after this.')
-            : t('tastings.setup.startWarning', 'The mode and how the wines are judged cannot change after this.')}
+            ? t('tastings.setup.startWarningPrice', 'The mode, how the wines are judged, what the tasters are asked and the currency of the prices cannot change after this.')
+            : t('tastings.setup.startWarning', 'The mode, how the wines are judged and what the tasters are asked cannot change after this.')}
           confirmLabel={t('tastings.setup.startYes', 'Start')}
           confirmClass="btn btn-primary btn-small"
           onConfirm={async () => { await act(startTasting(apiFetch, tasting.id)); setStarting(false); }}

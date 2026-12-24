@@ -99,11 +99,11 @@ describe('how it runs is one form', () => {
   const asked = () => [...screen.getByText('How it runs').closest('.tasting-card').querySelectorAll('legend, .tasting-switch')]
     .filter((el) => el.tagName === 'LEGEND' || !el.closest('fieldset')).map((el) => el.textContent);
 
-  test('in the order a host decides it: how it is judged, what the tasters know, who brings, what is guessed and assessed, the prices, the reveal', () => {
+  test('in the order a host decides it: how it is judged, what the tasters know, who brings, what is guessed, the prices, the grid, the flavours, the reveal', () => {
     renderSetup(plannedHostView({ mode: 'double_blind', keyHolder: 'helper' }));
     expect(asked()).toEqual([
       'How it is judged', 'Scale', 'Each taster may score on the scale they are used to', 'What the tasters know', 'Each taster brings a bottle', 'Who bags the bottles',
-      'What the tasters guess', 'Tasting grid', 'The tasters name the flavours of each wine', 'Show the wines\' prices with the results', 'When you reveal',
+      'What the tasters guess', 'Show the wines\' prices with the results', 'Tasting grid', 'The tasters name the flavours of each wine', 'When you reveal',
     ]);
   });
 

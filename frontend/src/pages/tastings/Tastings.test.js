@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { answer, deferred } from '../../components/tastings/__fixtures__/tasting';
 
@@ -212,7 +212,7 @@ describe('the groups', () => {
     withGroups([row(1), row(2, { status: 'planned' })], () => answer({ groups: [group(1, { state: 'invited', members: 4, tastings: 2, last: null }), group(2)], truncated: false }));
     renderPage();
     await screen.findByText('Group 2');
-    expect(headings()).toEqual(['Coming up', 'Groups', 'Past']);
+    expect(headings()).toEqual(['New tasting', 'Coming up', 'Groups', 'Past']);
     const asking = screen.getByText('Group 1').closest('li');
     expect(asking.textContent).toBe('Group 14 members · 2 tastingsInvited');
     expect(asking.querySelector('a').getAttribute('href')).toBe('/tastings/groups/g1');
@@ -253,5 +253,37 @@ describe('the groups', () => {
     fireEvent.change(field(), { target: { value: '' } });
     await pause();
     expect(await screen.findByText('Group 1')).toBeTruthy();
+  });
+});
+
+describe('a new tasting is started here in the form a group\'s next evening has', () => {
+  const form = async () => (await screen.findByRole('button', { name: 'New tasting' })).closest('form');
+  const sent = () => auth.apiFetch.mock.calls.filter(([, options]) => options?.method === 'POST').map(([url, options]) => [url, JSON.parse(options.body)]);
+
+  test('with its name, when and where, and it waits for a name', async () => {
+    auth.apiFetch = vi.fn(async (url, options) => (options?.method === 'POST' ? answer({ tasting: { id: 't9' } }, 201) : list([])));
+    renderPage();
+    const fields = within(await form());
+    expect(fields.getByRole('button', { name: 'New tasting' }).disabled).toBe(true);
+    fireEvent.change(fields.getByLabelText('Name of a new tasting'), { target: { value: ' Barolo night ' } });
+    fireEvent.change(fields.getByLabelText('When'), { target: { value: '2027-02-06T19:00' } });
+    fireEvent.change(fields.getByLabelText('Where'), { target: { value: 'At mine' } });
+    fireEvent.submit(await form());
+    await waitFor(() => expect(sent()).toEqual([['/api/tastings', {
+      name: 'Barolo night', date: new Date('2027-02-06T19:00').toISOString(), place: 'At mine', requestKey: expect.stringMatching(/^[0-9a-f]{32}$/),
+    }]]));
+  });
+
+  test('a start that was never answered is sent again as the same one, so there is one tasting, and what was typed stays', async () => {
+    auth.apiFetch = vi.fn(async (url, options) => { if (options?.method === 'POST') throw new TypeError('Failed to fetch'); return list([]); });
+    renderPage();
+    const name = within(await form()).getByLabelText('Name of a new tasting');
+    fireEvent.change(name, { target: { value: 'Barolo night' } });
+    fireEvent.submit(await form());
+    await screen.findByRole('alert');
+    expect(name.value).toBe('Barolo night');
+    fireEvent.submit(await form());
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]).toEqual(sent()[0]);
   });
 });

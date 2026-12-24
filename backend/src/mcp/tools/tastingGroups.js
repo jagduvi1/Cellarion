@@ -33,7 +33,7 @@ const FEATURE = 'tastings';
 // What a group is called, what its evenings are, the wines' names, and the names
 // its members go by: other people's words, the organiser's own ones aside.
 const OTHERS_IN_GROUP = writtenByOthers(
-  'name', 'next_name', 'owner', 'members.name', 'can_be_invited.name', 'history.name', 'history.host', 'history.winners.wine',
+  'name', 'next_name', 'organiser', 'members.name', 'can_be_invited.name', 'history.name', 'history.host', 'history.winners.wine',
   'best_wines.wine', 'best_wines.tasting', 'guess_record.name',
 );
 
@@ -48,7 +48,7 @@ function groupOut(view) {
   const about = {
     group_id: view.id,
     name: view.name,
-    owner: view.owner.name,
+    organiser: view.owner.name,
     me: { member_id: view.me.memberId, state: view.me.state },
     // What the caller may do now.
     allowed: Object.entries(view.can).filter(([, yes]) => yes).map(([name]) => name),
@@ -59,7 +59,7 @@ function groupOut(view) {
     ...about,
     next_name: view.nextName,
     members: view.members.map((row) => ({
-      member_id: row.id, name: row.name, state: row.state, owner: row.owner, me: row.me,
+      member_id: row.id, name: row.name, state: row.state, organiser: row.owner, me: row.me,
       ...(row.state === 'joined' ? { tastings: row.tastings, hosted: row.hosted } : {}),
     })),
     ...(view.candidates ? { can_be_invited: view.candidates.map((one) => ({ user_id: one.userId, name: one.name })) } : {}),
@@ -82,7 +82,7 @@ registerTool({
   title: 'List tasting groups',
   description:
     'The tasting groups the user is in, and the ones they are invited to and have not answered (state invited, first): members who taste together again and again. '
-    + 'Each with who organises it (owner), how many members have joined, how many tastings it has had and the day of the newest (last_tasting, not told of an '
+    + 'Each with who organises it (organiser), how many members have joined, how many tastings it has had and the day of the newest (last_tasting, not told of an '
     + `invitation). At most ${GROUP.listed}, the most recently changed.`,
   scope: 'read',
   feature: FEATURE,
@@ -91,8 +91,8 @@ registerTool({
   handler: async (args, ctx) => {
     const { groups, truncated } = await listGroups(ctx.user.id);
     return ok(`${groups.length} tasting group(s)${truncated ? ' — the most recently changed; others are not listed' : ''}`, groups.map((group) => ({
-      group_id: group.id, name: group.name, owner: group.owner.name, state: group.state, members: group.members, tastings: group.tastings, last_tasting: group.last,
-    })), writtenByOthers('name', 'owner'));
+      group_id: group.id, name: group.name, organiser: group.owner.name, state: group.state, members: group.members, tastings: group.tastings, last_tasting: group.last,
+    })), writtenByOthers('name', 'organiser'));
   },
 });
 
@@ -100,16 +100,17 @@ registerTool({
   name: 'get_tasting_group',
   title: 'Show a tasting group',
   description:
-    'One tasting group as the user may see it. For a member who has joined: the members with how many of the group\'s tastings each took part in and hosted '
-    + '(closed ones), and history, the group\'s tastings, newest first and a page at a time (page), with day, status, mode, host (null where the host is no '
+    'One tasting group as the user may see it. For a member who has joined: the members with how many of the group\'s closed tastings each took part in and hosted, '
+    + 'and history, the group\'s tastings, newest first and a page at a time (page), with day, status, mode, host (null where the host is no '
     + 'longer in the group) and, for a closed one, its winners: the wines in first place, more than one where a place is shared (at most ' + GROUP.winners + ') or where the wines were ranked in several '
     + 'flights (flight: as many of each). average is the group\'s average on that tasting\'s scale; where the wines were ranked it is average_rank, lower is better, and it cannot be compared with a '
-    + 'score; null where one taster alone judged the wine. my_state says whether the user has a seat in a tasting (joined), waits for one (waiting) or has an invitation they can still accept (get_tasting opens only those), can_join whether they may come in now '
+    + 'score; null where one taster alone judged the wine. A tasting that is not closed says nothing of its wines here: that is the tasting working. '
+    + 'my_state says whether the user has a seat in a tasting (joined), waits for one (waiting) or has an invitation they can still accept (get_tasting opens only those), can_join whether they may come in now '
     + `(respond_to_tasting action join): while the tasting is planned or running, unless its host took them out or is not in the group any more, or it is full. offer says what that gets them: seat, or waiting (a place on the waiting list). `
     + `How anybody else stands is not told here. best_wines: the wines the group scored highest in its ${GROUP.statTastings} newest closed tastings, each on its own scale and scored by at least ${GROUP.bestMinScores}; `
-    + 'wines that were ranked are not in it, and one from a faulty bottle is neither a winner nor among them. guess_record: each member\'s points in the guessing game out of what there was to earn (of) in those they entered anything in. '
-    + 'next_name is what the next tasting is called unless its host says otherwise. A tasting that is not closed says nothing of its wines here: that is the tasting '
-    + 'working. The organiser also gets who is invited and who said no (state), and can_be_invited: members the organiser sat at a tasting of the group with in the last ' + GROUP_INVITE_RETENTION_DAYS + ' days, who are not in it and have not left it. '
+    + 'wines that were ranked are not in it, and one from a faulty bottle is neither a winner nor among them. guess_record: each member\'s points in the guessing out of what there was to earn (of) in the tastings they entered anything in. '
+    + 'next_name is what the next tasting is called unless its host says otherwise. '
+    + 'The organiser also gets who is invited and who said no (state), and can_be_invited: members the organiser sat at a tasting of the group with in the last ' + GROUP_INVITE_RETENTION_DAYS + ' days, who are not in it and have not left it. '
     + 'A user who has not accepted gets the name, the organiser and two counts. Nobody\'s own scores or notes are here, nor where a tasting was held.',
   scope: 'read',
   feature: FEATURE,

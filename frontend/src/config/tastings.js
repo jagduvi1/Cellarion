@@ -65,6 +65,17 @@ export const FLAVOUR_MODES = ['off', 'free'];
 export const asksForFlavours = (tasting) => (tasting.flavourMode || 'off') !== 'off';
 
 /**
+ * What a taster gives a glass, part by part, in the order they give it: the same
+ * at the table (TastingTable, DrillSteps), on the sheet the host types in from
+ * (PaperSheet), on a printed one with a grid (TastingPrint) and where the results
+ * tell what somebody gave (TastingResults). With a grid they say first what they
+ * find in the glass, then what they guess, and what they think of it last.
+ */
+export const glassOrder = (tasting) => (gridFieldsOf(tasting).length
+  ? ['grid', 'flavours', 'guess', 'score', 'note']
+  : ['score', 'flavours', 'note', 'guess']);
+
+/**
  * Has a taster nothing left to do at this glass, for the dots and for the
  * glass the table opens on? Once it has its score, or its place where the wines
  * are ranked: what is entered last, after a grid and the guess that goes with

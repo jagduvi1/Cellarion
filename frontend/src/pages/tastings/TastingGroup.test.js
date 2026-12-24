@@ -118,7 +118,7 @@ describe('a member', () => {
   test('starts the next evening: the name the group gives it, when and where', async () => {
     renderPage();
     const form = (await screen.findByRole('button', { name: 'New tasting' })).closest('form');
-    expect(within(form).getByLabelText('Name').value).toBe('Tuesday Club 2');
+    expect(within(form).getByLabelText('Name of a new tasting').value).toBe('Tuesday Club 2');
     expect(within(form).getByText(/^Every member is invited/)).toBeTruthy();
     fireEvent.change(within(form).getByLabelText('When'), { target: { value: '2027-02-06T19:00' } });
     fireEvent.change(within(form).getByLabelText('Where'), { target: { value: ' At mine ' } });
@@ -155,10 +155,10 @@ describe('a member', () => {
     auth.apiFetch = vi.fn(async (url, options) => (options?.method === 'POST' ? answer({ error: 'This group has been invited to 6 tastings today. Try again tomorrow.', code: 'tasting_group_sends' }, 429) : answer({ group: now })));
     const { unmount } = renderPage();
     const form = (await screen.findByRole('button', { name: 'New tasting' })).closest('form');
-    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Barolo night' } });
+    fireEvent.change(within(form).getByLabelText('Name of a new tasting'), { target: { value: 'Barolo night' } });
     fireEvent.submit(form);
     expect((await screen.findByRole('alert')).textContent).toMatch(/6 tastings today/);
-    expect(within(form).getByLabelText('Name').value).toBe('Barolo night');
+    expect(within(form).getByLabelText('Name of a new tasting').value).toBe('Barolo night');
     expect(at()).toBe('/tastings/groups/g1');
     unmount();
 

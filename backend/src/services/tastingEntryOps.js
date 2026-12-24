@@ -350,6 +350,9 @@ function rankText(tasting, me, wine, entry) {
   return `${place}/${ranked.length}`;
 }
 
+/** The day an evening is written down under in a member's journal and on their bottles: its date, or the day it started where it was held before that, as neither takes a day that has not come. */
+const dayTasted = ({ date, startedAt }) => new Date(date && new Date(date) <= new Date() ? date : startedAt || Date.now()).toISOString();
+
 /**
  * What a journal line says of a wine: the score or the rank, the note, and
  * behind them its flavours, as many as the line has room for. The note is never
@@ -417,11 +420,10 @@ async function saveNotes({ req, via }, id, save) {
       notes: wine.faulty ? entry.note : journalLine([scoreText(entry) || rankText(claimed, me, wine, entry), entry.note], entry),
       grid: wine.faulty ? null : entry.grid ?? null,
     }));
-    const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     const parts = Math.ceil(pairings.length / MAX_PAIRINGS);
     for (let part = 0; part < parts; part++) {
       const made = await createJournalEntry(req.user.id, {
-        date: new Date(when).toISOString(),
+        date: dayTasted(tasting),
         title: parts > 1 ? `${tasting.name} (${part + 1}/${parts})` : tasting.name,
         occasion: 'tasting',
         visibility: 'private',
@@ -517,13 +519,12 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
     const entry = entryOf(tasting, me, wine);
     // As the answer found it, not as it was read.
     const { faulty } = wineByLetter(claimed, letter);
-    const when = tasting.date && new Date(tasting.date) <= new Date() ? tasting.date : (tasting.startedAt || new Date());
     // Nothing was marked: let the question be asked again.
     const askAgain = () => Tasting.updateOne({ _id: tasting._id, 'wines._id': wine._id }, { $set: { 'wines.$.drunkAnsweredAt': null } });
     try {
       const result = await consumeBottle(bottle, {
         reason: 'drank',
-        consumedAt: new Date(when).toISOString(),
+        consumedAt: dayTasted(tasting),
         ...(entry && entry.score !== null && !faulty ? { rating: entry.score, ratingScale: entry.scale } : {}),
         ...(entry && entry.note ? { note: entry.note } : {}),
       }, req);

@@ -205,11 +205,31 @@ function resultOut(figures, mine) {
   };
 }
 
+// Each wine's own entries, sorted out once: a view asks for them glass by glass, and a long evening has thousands. → (wine) => [entry]
+function entriesByWine(entries) {
+  const of = new Map();
+  for (const entry of entries) {
+    const id = String(entry.wine);
+    if (of.has(id)) of.get(id).push(entry);
+    else of.set(id, [entry]);
+  }
+  return (wine) => of.get(String(wine._id)) || [];
+}
+
 /**
  * How a guess at a wine of this tasting is judged: (wine, guess) → what it
- * earns (services/tastingGuess). `rowOf` as for guessOut.
+ * earns (services/tastingGuess), worked out once though the glass and the table
+ * of the guessers both ask. `rowOf` as for guessOut.
  */
-const judgeOf = (tasting, rowOf) => (wine, guess) => scoreGuess(tasting.guessFields, wine, guess, tasting.currency, rowOf.get(String(wine._id)));
+function judgeOf(tasting, rowOf) {
+  const judged = new Map();
+  return (wine, guess) => {
+    if (!judged.has(wine)) judged.set(wine, new Map());
+    const known = judged.get(wine);
+    if (!known.has(guess)) known.set(guess, scoreGuess(tasting.guessFields, wine, guess, tasting.currency, rowOf.get(String(wine._id))));
+    return known.get(guess);
+  };
+}
 
 /**
  * The guessing game's table: each taster's points over the revealed wines, out
@@ -219,7 +239,7 @@ const judgeOf = (tasting, rowOf) => (wine, guess) => scoreGuess(tasting.guessFie
  * row would tell the table that they did.
  * → [{ taster, points, of }], the most points first
  */
-function guessTable(tasting, pointsFor) {
+function guessTable(tasting, pointsFor, entriesOf = entriesByWine(tasting.entries || [])) {
   const entries = tasting.entries || [];
   const revealedWines = (tasting.wines || []).filter((w) => w.revealedAt);
   const total = Math.round(revealedWines.reduce((sum, wine) => sum + pointsFor(wine, null).of, 0) * 100) / 100;
@@ -229,7 +249,7 @@ function guessTable(tasting, pointsFor) {
     if (revealedIds.has(String(e.wine)) && !rows.has(String(e.taster))) rows.set(String(e.taster), { taster: e.taster, points: 0, of: total });
   }
   for (const wine of revealedWines) {
-    for (const e of entries.filter((entry) => sameId(entry.wine, wine._id))) {
+    for (const e of entriesOf(wine)) {
       const row = rows.get(String(e.taster));
       row.points = Math.round((row.points + pointsFor(wine, e.guess).points) * 100) / 100;
     }
@@ -265,6 +285,7 @@ function buildView(tasting, me, ctx) {
   const key = joined && holdsKey(tasting, me);
   const wines = tasting.wines || [];
   const entries = tasting.entries || [];
+  const entriesOf = entriesByWine(entries);
   const brought = (wine) => joined && isBringerOf(tasting, wine, me);
   const faultyOut = (wine) => (wine.faulty ? { faulty: true } : {});
   const mayKnow = (wine) => tasting.mode === 'open' || Boolean(wine.revealedAt) || closed || (started && key) || brought(wine);
@@ -278,7 +299,7 @@ function buildView(tasting, me, ctx) {
   const rowOf = rowsByWine(tasting.mode === 'semi_blind' ? wines : []);
   const pointsFor = judgeOf(tasting, rowOf);
   const ranking = isRanked(tasting);
-  const soundPlaceOf = ranking ? soundPlaces(tasting) : null;
+  const soundPlaceOf = ranking ? soundPlaces(tasting) : undefined;
   const rankOut = (entry, revealed = false) => (ranking ? { rank: revealed ? soundPlaceOf(entry) : entry.rank ?? null } : {});
   // Nothing of a grid is said where there is none, nor of levels where only words are asked for.
   const gridFields = tasting.gridFields || [];
@@ -385,9 +406,9 @@ function buildView(tasting, me, ctx) {
   let glasses = null;
   if (started && joined) {
     const revealedWines = wines.filter((w) => w.revealedAt);
-    const tally = tallyFor(tasting, revealedWines);
+    const tally = tallyFor(tasting, revealedWines, soundPlaceOf);
     glasses = wines.filter((w) => w.letter).map((wine) => {
-      const forWine = entries.filter((e) => sameId(e.wine, wine._id));
+      const forWine = entriesOf(wine);
       const mine = forWine.find((e) => sameId(e.taster, me._id)) || null;
       const revealed = Boolean(wine.revealedAt);
       const glass = {
@@ -443,7 +464,7 @@ function buildView(tasting, me, ctx) {
       .sort((a, b) => a.bag - b.bag);
   }
 
-  const leaderboard = guessing && started && joined ? guessTable(tasting, pointsFor) : null;
+  const leaderboard = guessing && started && joined ? guessTable(tasting, pointsFor, entriesOf) : null;
 
   // How the asker's own steps lie to the others' and to the references, over
   // the revealed wines: worked out here and stored nowhere. A faulty bottle's
@@ -548,7 +569,7 @@ function buildView(tasting, me, ctx) {
     glasses,
     myWines,
     leaderboard,
-    stats: glasses && nothingHidden ? tastingStats(tasting, me._id) : null,
+    stats: glasses && nothingHidden ? tastingStats(tasting, me._id, soundPlaceOf) : null,
     // The host's text about a closed tasting and its page (services/tastingWriteup).
     writeup: writeupOut(tasting, me, (wine) => calledIn({ is: wine }, ctx.wines)),
     calibration,
@@ -804,6 +825,16 @@ function closedRecordOf(tasting) {
   };
 }
 
+// What a closed record is made of, and nothing beside it: the notes, the grids and the flavours of an evening are most of what
+// it weighs, and a page reads up to GROUP.statTastings of them.
+const RECORD_FIELDS = [
+  'name date startedAt status mode method scale currency guessFields tasters._id tasters.user tasters.state',
+  ...['_id', 'letter', 'flight', 'faulty', 'pick', 'revealedAt', 'wineDefinition', 'label'].map((field) => `wines.${field}`),
+  ...['country', 'region', 'appellation', 'grapes', 'producer', 'vintage', 'price', 'currency'].map((field) => `wines.answer.${field}`),
+  ...['average', 'count', 'spread', 'low', 'high', 'rank'].map((field) => `wines.result.${field}`),
+  ...['taster', 'wine', 'score', 'scale', 'normalized', 'rank', 'guess'].map((field) => `entries.${field}`),
+].join(' ');
+
 /**
  * The records of these tastings of a group, by id. The filter asks for closed
  * ones itself. Read one after the other, since a tasting is large and only the
@@ -814,7 +845,7 @@ async function closedRecords(groupId, ids) {
   const records = new Map();
   if (!ids.length) return records;
   const found = Tasting.find({ _id: { $in: ids }, group: groupId, status: 'closed' })
-    .select('name date startedAt status mode method scale currency guessFields wines tasters._id tasters.user tasters.state entries')
+    .select(RECORD_FIELDS)
     .lean().cursor({ batchSize: 5 });
   for await (const tasting of found) records.set(String(tasting._id), closedRecordOf(tasting));
   return records;

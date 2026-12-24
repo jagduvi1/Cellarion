@@ -7,7 +7,7 @@ import Icon from '../../components/Icon';
 import ActionNotice from '../../components/ActionNotice';
 import ConfirmModal from '../../components/ConfirmModal';
 import LoadError from '../../components/LoadError';
-import NextTasting from '../../components/tastings/NextTasting';
+import NewTasting from '../../components/tastings/NewTasting';
 import SavedField from '../../components/tastings/SavedField';
 import GroupPeople from '../../components/tastings/GroupPeople';
 import { BestGuessers, BestWines, GroupTastings } from '../../components/tastings/GroupHistory';
@@ -206,7 +206,13 @@ function GroupPage({ id }) {
 
         {joined && (
           <>
-            {group.can.startTasting && canHost && <NextTasting nextName={group.nextName} onStart={start} />}
+            {group.can.startTasting && canHost && (
+              <NewTasting
+                suggested={group.nextName}
+                help={t('tastings.groups.newHelp', 'Every member is invited, and the tasting starts with the settings of the group\'s last one.')}
+                onStart={start}
+              />
+            )}
             <GroupTastings history={group.history} onJoin={join} onPage={setPage} />
             <BestWines best={group.best} />
             <BestGuessers guessers={group.guessers} />

@@ -57,9 +57,9 @@ export default function GridSetup({ tasting, save }) {
 GridSetup.propTypes = { tasting: PropTypes.object.isRequired, save: PropTypes.func.isRequired };
 
 /**
- * The grid of a tasting that has started, for its host: which fields there are,
- * which can no longer change, and the switch that takes every screen through
- * them one at a time or shows them all at once, until the tasting is closed.
+ * The grid of a tasting that runs, for its host: which fields there are, which
+ * can no longer change, and the switch that takes every screen through them one
+ * at a time or shows them all at once.
  */
 export function GridCard({ tasting, act }) {
   const { t } = useTranslation();
@@ -69,7 +69,7 @@ export function GridCard({ tasting, act }) {
     <div className="tasting-card">
       <h2>{t('tastings.grid.title', 'Tasting grid')}</h2>
       <GridFields tasting={tasting} />
-      {tasting.can.edit && <DrillSwitch tasting={tasting} save={(settings) => act(updateTasting(apiFetch, tasting.id, settings), settings)} />}
+      <DrillSwitch tasting={tasting} save={(settings) => act(updateTasting(apiFetch, tasting.id, settings), settings)} />
     </div>
   );
 }

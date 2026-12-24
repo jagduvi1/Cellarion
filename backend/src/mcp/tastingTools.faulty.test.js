@@ -140,7 +140,7 @@ test('the descriptions and the instructions say what the mark does, that the lis
   expect(description).toMatch(/on the user's own word/);
   expect(tool('tasting_results').description).toMatch(/faulty: true is a wine whose bottle.*never that the wine did badly/);
   expect(tool('get_tasting').description).toMatch(/faulty: true on a glass.*says nothing about which wine it is/);
-  expect(instructionsNow()).toMatch(/faulty is marked by its letter with update_tasting faulty_letters/);
+  expect(instructionsNow()).toMatch(/faulty is marked by its letter with update_tasting faulty_letters, on the host's word: .*a faulty bottle, not a bad wine/);
 });
 
 test('where the wines are ranked an assistant is told that an order still has to place a faulty glass, and that the places of the others are counted without it', () => {

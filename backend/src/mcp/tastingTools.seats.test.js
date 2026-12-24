@@ -137,7 +137,7 @@ describe('seat_taster_ids', () => {
     const failed = await update({ seats: 1, seat_taster_ids: [LEA], confirm: true });
     expect(failed.error).toMatchObject({ code: 'conflict', message: expect.stringMatching(/already applied: \{"settings":\["seats"\]\}/) });
     for (const words of [tool('update_tasting').description, tool('update_tasting').inputSchema.confirm.description, instructionsNow()]) expect(words).toContain('seat_taster_ids');
-    expect(instructionsNow()).toMatch(/Seating people who wait, one by one or by raising seats, needs confirm:true/);
+    expect(instructionsNow()).toMatch(/needs confirm:true after the user said yes to exactly that, [^.]*seating people who wait, one by one \(seat_taster_ids\) or by raising seats, since nobody is put back on the waiting list/);
     expect(z.object(tool('update_tasting').inputSchema).safeParse({ tasting_id: T, seat_taster_ids: ['Lea'] }).success).toBe(false);
   });
 });

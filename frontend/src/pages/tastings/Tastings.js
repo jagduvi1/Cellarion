@@ -10,6 +10,7 @@ import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDate, formatDateTime } from '../../utils/appLocale';
 import { LIMITS, joinWaitingText, modeText, statusText } from '../../config/tastings';
 import LoadError from '../../components/LoadError';
+import NewTasting from '../../components/tastings/NewTasting';
 import './Tastings.css';
 
 // A list this long is read at a glance; a longer one gets a search field.
@@ -78,8 +79,6 @@ export default function Tastings() {
   // The groups the member is in or invited to; null until they are known. Where
   // they could not be fetched there are none, and nothing is said of that.
   const [circles, setCircles] = useState(null);
-  const [name, setName] = useState('');
-  const [creating, setCreating] = useState(false);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -127,19 +126,15 @@ export default function Tastings() {
     else setQuery(typed);
   };
 
-  const create = async (e) => {
-    e.preventDefault();
-    if (!name.trim() || creating) return;
-    setCreating(true);
+  const start = async (evening) => {
     setError('');
     try {
-      const res = await createTasting(apiFetch, { name: name.trim() });
+      const res = await createTasting(apiFetch, evening);
       const body = await res.json().catch(() => null);
-      if (!res.ok) { setError(messageForResponse(res, body, null, t)); setCreating(false); return; }
-      navigate(`/tastings/${body.tasting.id}`);
+      if (res.ok) navigate(`/tastings/${body.tasting.id}`);
+      else setError(messageForResponse(res, body, null, t));
     } catch (err) {
       setError(friendlyError(err, t));
-      setCreating(false);
     }
   };
 
@@ -180,23 +175,7 @@ export default function Tastings() {
 
       {error && <p className="alert alert-error" role="alert">{error}</p>}
 
-      {canHost && (
-        <form className="tastings-new" onSubmit={create}>
-          <label>
-            <span>{t('tastings.list.newName', 'Name of a new tasting')}</span>
-            <input
-              className="input"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={LIMITS.name}
-              placeholder={t('tastings.list.namePlaceholder', 'e.g. Barolo night')}
-              disabled={creating}
-            />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={!name.trim() || creating}>{t('tastings.list.create', 'New tasting')}</button>
-        </form>
-      )}
+      {canHost && <NewTasting onStart={start} />}
 
       {(many || search) && (
         <form className="tastings-search" role="search" onSubmit={searchNow}>

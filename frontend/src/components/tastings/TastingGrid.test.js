@@ -225,9 +225,13 @@ describe('people without a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Print scoring sheets' }));
     const rows = [...document.querySelectorAll('.tasting-print-sheet tbody tr')];
     expect(rows).toHaveLength(6);
-    expect(rows[1].textContent).toBe('Aroma / Nose:Acidity: low 12345 highBody: light 12345 full');
-    // Across the whole sheet: the letter, the score, what is guessed and the notes.
-    expect(rows[1].firstChild.colSpan).toBe(document.querySelector('.tasting-print-sheet thead tr').children.length);
+    const [letter, boxes] = rows[0].children;
+    expect([letter.textContent, letter.rowSpan]).toEqual(['A', 2]);
+    expect(boxes.textContent).toBe('Aroma / Nose:Acidity: low 12345 highBody: light 12345 full');
+    // Across the whole sheet beside the letter, and under it a field for what is guessed, the score and the notes.
+    const heads = [...document.querySelector('.tasting-print-sheet thead tr').children].map((head) => head.textContent);
+    expect(heads).toEqual(['', 'Vintage', 'Score (50–100)', 'Notes']);
+    expect([boxes.colSpan, rows[1].children.length]).toEqual([heads.length - 1, heads.length - 1]);
     page.unmount();
     render(<TastingPrint tasting={tastingView()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Print scoring sheets' }));
@@ -285,15 +289,6 @@ describe('the results', () => {
     expect(strips.map((strip) => [...strip.querySelectorAll('.tasting-tag')].map((tag) => tag.textContent))).toEqual([['AI-generated'], ['Host']]);
     // What the picture shows is said to whoever does not see it.
     expect(strips.map((strip) => strip.getAttribute('aria-label').split('. ').at(-1))).toEqual(['Tasting profile, AI-generated: 4 medium+ – 5 high', 'Tasting profile, Host: 3 medium']);
-  });
-
-  test('the question before saving to the journal names the grid, which goes along with the scores or the ranks and the notes', () => {
-    const answers = { notes: vi.fn(), bottle: vi.fn() };
-    for (const [asking, words] of [[tastingView, 'scores'], [rankedView, 'ranks']]) {
-      const page = render(<MemoryRouter><TastingResults tasting={asking({ gridFields: FIELDS, prompts: { notes: true, notesSaved: false } })} answers={answers} /></MemoryRouter>);
-      expect(screen.getByText('Save your notes to your cellar?').parentElement.textContent).toContain(`Your ${words} and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry`);
-      page.unmount();
-    }
   });
 
   test('each taster\'s own words and steps stand with their note', () => {

@@ -91,8 +91,8 @@ JoinLink.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func
  * Who is in the tasting, for the host: how many seats there are, the join link,
  * inviting a member, the list with each person's state, and whoever waits for a
  * seat in a list of their own (TastingSeats). In a double-blind tasting the list is
- * also where the helper is chosen, before the start. The join link and the
- * invitations are offered while the tasting is planned or running: once every
+ * also where the helper is chosen, before the start. The seats, the join link and
+ * the invitations are offered while the tasting is planned or running: once every
  * wine is revealed the server lets nobody in. Below the lists, also after the
  * evening, a group can be made of the people in it. `lookAgain` asks for the
  * tasting as it is now, before a question about something that is not taken back.
@@ -106,7 +106,7 @@ export default function PeoplePanel({ tasting, act, lookAgain }) {
 
   return (
     <div className="tasting-people">
-      {tasting.can.edit && <SeatsSetting tasting={tasting} act={act} lookAgain={lookAgain} />}
+      {tasting.can.invite && <SeatsSetting tasting={tasting} act={act} lookAgain={lookAgain} />}
       {tasting.can.invite && <JoinLink tasting={tasting} act={act} />}
       {tasting.can.invite && (
         <InviteMember

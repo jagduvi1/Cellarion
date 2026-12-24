@@ -446,6 +446,7 @@ describe('the host', () => {
       // A closed tasting opens on its results, just after it is drawn: that has to be over before the host turns to their side.
       await act(async () => {});
       fireEvent.click(hosts);
+      expect([status, hosts.getAttribute('aria-selected')]).toEqual([status, 'true']);
       fireEvent.click(screen.getByRole('button', { name: 'Delete this tasting' }));
       expect(screen.getByText('The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.')).toBeTruthy();
       expect(onGone).not.toHaveBeenCalled();
