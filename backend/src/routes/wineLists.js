@@ -17,6 +17,7 @@ const { generateWineListPdf } = require('../services/wineListPdf');
 const { stripImageMetadata } = require('../services/imageSanitizer');
 const { loadWineMap, loadCellarWines, entryKey, allEntries } = require('../services/wineListData');
 const { loadOwnFields, loadAllFieldValues } = require('../services/wineListFieldValues');
+const { showsAnothersCellar } = require('../services/wineListHandover');
 const { LOGO_DIR, ensureLogoDir, deleteLogoFile, copyLogoFile } = require('../services/wineListLogos');
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -131,6 +132,26 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/wine-lists/former-owner?cellar=:cellarId — the published lists on
+// the caller's cellar that somebody else wrote: whoever handed the cellar over
+// keeps their lists (services/cellarTransfer), so this is where the owner finds
+// the ones to take offline. A draft is the writer's own and is never named.
+const MAX_FORMER_OWNER_LISTS = 100;
+router.get('/former-owner', requireAuth, asyncHandler(async (req, res) => {
+  const { cellar: cellarId } = req.query;
+  if (!isValidId(cellarId)) return res.status(400).json({ error: 'Valid cellar ID is required' });
+
+  const cellar = await requireCellarOwner(req.user.id, cellarId);
+  if (!cellar) return res.status(403).json({ error: 'Not authorized' });
+
+  const lists = await WineList.find({ cellar: cellar._id, user: { $ne: cellar.user }, isPublished: true })
+    .select('name shareToken updatedAt')
+    .sort({ updatedAt: -1 })
+    .limit(MAX_FORMER_OWNER_LISTS)
+    .lean();
+  res.json(lists);
+}));
+
 // GET /api/wine-lists/cellar-wines?cellar=:cellarId — distinct wines in the
 // cellar (active bottles grouped by wine + vintage + size, with stock and
 // average purchase price) for the editor's picker. A row the owner's own data
@@ -220,6 +241,7 @@ router.put('/:id', requireAuth, requireNonDemo, async (req, res) => {
     if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
     const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
     if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+    if (await showsAnothersCellar(wineList)) return res.status(403).json({ error: 'Not authorized' });
 
     // Allowed update fields
     const fields = [
@@ -290,6 +312,7 @@ router.post('/:id/add-bottles', requireAuth, async (req, res) => {
 
     const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
     if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+    if (await showsAnothersCellar(wineList)) return res.status(403).json({ error: 'Not authorized' });
 
     // Target container, resolved exactly as the MCP tool does.
     let container;
@@ -423,47 +446,48 @@ router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, asyn
   res.status(201).json(copy);
 }));
 
-// POST /api/wine-lists/:id/publish — generate token and publish
-router.post('/:id/publish', requireAuth, requireNonDemo, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+// POST /api/wine-lists/:id/publish — generate token and publish. Only while
+// the writer owns the list's cellar: a published list shows its present stock.
+router.post('/:id/publish', requireAuth, requireNonDemo, asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
+  if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
 
-    if (!wineList.shareToken) {
-      wineList.shareToken = crypto.randomBytes(32).toString('hex');
-      wineList.shareTokenCreatedAt = new Date();
-    }
-    wineList.isPublished = true;
-    await wineList.save();
+  const cellar = await requireCellarOwner(req.user.id, wineList.cellar);
+  if (!cellar) return res.status(403).json({ error: 'Not authorized' });
 
-    logAudit(req, 'winelist.publish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
-
-    res.json({ shareToken: wineList.shareToken, isPublished: true });
-  } catch (error) {
-    console.error('Publish wine list error:', error);
-    res.status(500).json({ error: 'Failed to publish wine list' });
+  if (!wineList.shareToken) {
+    wineList.shareToken = crypto.randomBytes(32).toString('hex');
+    wineList.shareTokenCreatedAt = new Date();
   }
-});
+  wineList.isPublished = true;
+  await wineList.save();
 
-// POST /api/wine-lists/:id/unpublish — disable public URL
-router.post('/:id/unpublish', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+  logAudit(req, 'winelist.publish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
 
-    wineList.isPublished = false;
-    await wineList.save();
+  res.json({ shareToken: wineList.shareToken, isPublished: true });
+}));
 
-    logAudit(req, 'winelist.unpublish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
-
-    res.json({ isPublished: false });
-  } catch (error) {
-    console.error('Unpublish wine list error:', error);
-    res.status(500).json({ error: 'Failed to unpublish wine list' });
+// POST /api/wine-lists/:id/unpublish — disable public URL. The list's writer
+// may always; so may the owner of its cellar, whose wines it shows, when the
+// cellar came to them with somebody else's list on it.
+router.post('/:id/unpublish', requireAuth, asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const wineList = await WineList.findById(req.params.id);
+  const isWriter = !!wineList && String(wineList.user) === String(req.user.id);
+  if (!wineList || !(isWriter || await requireCellarOwner(req.user.id, wineList.cellar))) {
+    return res.status(404).json({ error: 'Wine list not found' });
   }
-});
+
+  wineList.isPublished = false;
+  await wineList.save();
+
+  logAudit(req, 'winelist.unpublish',
+    { type: 'winelist', id: wineList._id, cellarId: wineList.cellar },
+    isWriter ? {} : { by: 'cellar_owner' });
+
+  res.json({ isPublished: false });
+}));
 
 // GET /api/wine-lists/:id/preview-pdf — generate PDF preview (authenticated)
 router.get('/:id/preview-pdf', requireAuth, async (req, res) => {

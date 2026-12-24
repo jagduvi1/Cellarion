@@ -11,6 +11,7 @@ const { CONSUMED_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const Rack = require('../models/Rack');
 const { logAudit } = require('../services/audit');
 const { consumeBottle, restoreBottle, RESTORE_WINDOW_MS } = require('../services/bottleOps');
+const { showsAnothersCellar, MSG_SHOWS_ANOTHERS_CELLAR } = require('../services/wineListHandover');
 const { logAction } = require('./actionLedger');
 const { resolveBottleAccess } = require('./toolUtil');
 
@@ -393,6 +394,9 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       entry = entries.find(matches) || entry;
     }
     if (!entry) return fail('conflict', 'That wine-list entry no longer exists; nothing was changed.');
+    // Undoing an add only takes a wine off the list; a restored price can be
+    // "none", which shows what the cellar paid.
+    if (await showsAnothersCellar(list)) return fail('conflict', MSG_SHOWS_ANOTHERS_CELLAR);
     const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
     if (!claimed) return fail('conflict', 'That action is already being undone by another request.');
     const prev = row.prev || {};

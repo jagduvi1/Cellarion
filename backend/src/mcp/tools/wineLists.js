@@ -29,6 +29,7 @@ const { suggestGlassPrice } = require('../../utils/glassPrice');
 const { loadWineMap, entryKey, ownerWineFilter } = require('../../services/wineListData');
 const { buildSections, groupingLevels } = require('../../services/wineListPdf');
 const { loadOwnFields } = require('../../services/wineListFieldValues');
+const { showsAnothersCellar, MSG_SHOWS_ANOTHERS_CELLAR } = require('../../services/wineListHandover');
 const { isFieldRef, keyIdOf, valuesText } = require('../../utils/wineListFields');
 
 // The active entry container for writes; [{ section, entries }] for reads.
@@ -263,6 +264,7 @@ registerTool({
         .then((filter) => WineDefinition.findOne(filter).select('+sweetnessStyle').populate(['country', 'region', { path: 'labelSweetness', select: 'name band scale regulated -_id' }, { path: 'sweetnessStyle.term', select: 'name band scale regulated' }])),
     ]);
     if (!list) return fail('not_found', 'No such wine list. Use list_wine_lists for valid ids.');
+    if (await showsAnothersCellar(list)) return fail('conflict', MSG_SHOWS_ANOTHERS_CELLAR);
     if (!wine) return fail('not_found', 'No such registry wine. Find the wine_id via search_registry or a bottle\'s wine.');
 
     // Trim to match the schema (trim: true) BEFORE we save and record the
@@ -387,6 +389,7 @@ registerTool({
 
     const list = await WineList.findOne({ _id: args.list_id, user: ctx.user.id });
     if (!list) return fail('not_found', 'No such wine list. Use list_wine_lists for valid ids.');
+    if (await showsAnothersCellar(list)) return fail('conflict', MSG_SHOWS_ANOTHERS_CELLAR);
 
     const hits = findEntries(list, args.wine_id, {
       ...(args.vintage !== undefined ? { vintage: args.vintage.trim() } : {}),
