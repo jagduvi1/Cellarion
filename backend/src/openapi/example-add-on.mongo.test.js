@@ -60,6 +60,8 @@ describeWithMongo('the example add-on of the guide (real MongoDB)', () => {
   let program; let site; let printed = '';
   // What passed on the way to /token, and whether its next answer gets lost.
   let tokenRequests = 0; let loseNextAnswer = false;
+  // While set, the first call for the member is answered only when a call comes in after a renewal.
+  let late = null;
   const shown = []; // every page the add-on answered with
 
   const listen = (what, ...where) => new Promise((resolve) => { what.listen(...where, () => resolve(what.address().port)); });
@@ -144,6 +146,13 @@ describeWithMongo('the example add-on of the guide (real MongoDB)', () => {
         // The work is done, and the answer never arrives.
         if (loseNextAnswer) res.end = () => req.socket.destroy();
         loseNextAnswer = false;
+      } else if (late) {
+        if (tokenRequests) late.release();
+        else if (!late.held) {
+          late.held = true;
+          const end = res.end.bind(res);
+          res.end = (...answer) => { late.renewed.then(() => end(...answer)); };
+        }
       }
       app(req, res);
     });
@@ -243,6 +252,19 @@ describeWithMongo('the example add-on of the guide (real MongoDB)', () => {
     loseNextAnswer = true;
     expect((await browser.visit('/')).html).toContain('Hello alice');
     expect([tokenRequests, loseNextAnswer]).toEqual([3, false]);
+  });
+
+  test('a page that hears late that its key is over uses the new keys another page got', async () => {
+    const browser = await connected('alice');
+    await runOut('alice');
+    tokenRequests = 0;
+    late = {};
+    late.renewed = new Promise((resolve) => { late.release = resolve; });
+    const pages = await Promise.all([1, 2].map(() => browser.visit('/')));
+    expect(late.held).toBe(true);
+    late = null;
+    expect(pages.map(({ status, html }) => [status, html.includes('Hello alice')])).toEqual(Array(2).fill([200, true]));
+    expect(tokenRequests).toBe(1);
   });
 
   test('a new key that is refused too is not renewed over and over', async () => {
