@@ -29,12 +29,15 @@ function ensureBackupExpiry(backups = backupCollection()) {
 /**
  * Erasure: removes the copies of one member's lists, so a deleted account
  * leaves none behind inside the expiry window (or on an install whose copies
- * predate the expiry). Called by the WineList entry of the user-data registry
+ * predate the expiry): those that name the member, and those of the cellars
+ * they own (`cellarIds`), which name an earlier owner when the cellar was handed
+ * over. Called by the WineList entry of the user-data registry
  * (services/userData/accountAndCellar.js). The copies are raw documents, so
- * the id is cast here. Returns the driver's delete result.
+ * the ids are cast here. Returns the driver's delete result.
  */
-function deleteBackupsOfUser(userId, backups = backupCollection()) {
-  return backups.deleteMany({ user: new mongoose.Types.ObjectId(String(userId)) });
+function deleteBackupsOfUser(userId, cellarIds = [], backups = backupCollection()) {
+  const oid = (id) => new mongoose.Types.ObjectId(String(id));
+  return backups.deleteMany({ $or: [{ user: oid(userId) }, { cellar: { $in: cellarIds.map(oid) } }] });
 }
 
 module.exports = { BACKUP_COLLECTION, BACKUP_TTL_DAYS, backupCollection, ensureBackupExpiry, deleteBackupsOfUser };

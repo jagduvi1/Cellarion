@@ -375,13 +375,20 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     return ok(envelope.summary, envelope.data);
   }
 
-  // Wine-list curation — entry add/pricing on the caller's own list. The list
-  // is re-loaded user-scoped; the entry is located by the wine+vintage+size
-  // key recorded in detail (entries have no _id).
+  // Wine-list curation — entry add/pricing, undone by the one who made it for as
+  // long as they can edit the list's cellar. The entry is located by the
+  // wine+vintage+size key recorded in detail (entries have no _id).
   if (row.action === 'winelist_add' || row.action === 'winelist_price') {
     const WineList = require('../models/WineList');
+    const { wineListAccess } = require('../services/wineListAccess');
     const d = row.detail || {};
-    const list = await WineList.findOne({ _id: d.listId, user: ctx.user.id });
+    const access = await wineListAccess(ctx.user.id, d.listId, 'editor');
+    // A list that was deleted is one thing, a list out of the user's reach another:
+    // that one still has the change, and the undo works again if access comes back.
+    if (!access?.allowed && await WineList.exists({ _id: d.listId })) {
+      return fail('conflict', 'The cellar of that wine list is not one you can edit now; nothing was changed.');
+    }
+    const list = access?.wineList ?? null;
 
     const matches = (e) => String(e.wine) === String(d.wineId)
       && (e.vintage || 'NV') === (d.vintage || 'NV')
@@ -409,6 +416,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
           throw err;
         }
       }
+      if (removed) logAudit(ctx.req, 'winelist.entry.update', { type: 'winelist', id: list._id, cellarId: list.cellar }, { wine: String(d.wineId), removed: true, via: 'undo' });
       const envelope = {
         summary: `Undid add to "${d.listName || 'wine list'}"${removed ? ' — entry removed' : ' — entry was already gone'}`,
         data: { undone: 'add_to_list', list_id: d.listId, entry_removed: removed },
@@ -438,6 +446,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       if (err?.name === 'VersionError') return fail('conflict', 'The list changed mid-undo — retry.');
       throw err;
     }
+    logAudit(ctx.req, 'winelist.entry.update', { type: 'winelist', id: list._id, cellarId: list.cellar }, { wine: String(d.wineId), via: 'undo' });
     const envelope = {
       summary: `Undid pricing change on "${d.listName || 'wine list'}" — previous prices restored`,
       data: { undone: 'update_list_pricing', list_id: d.listId, restored: prev },

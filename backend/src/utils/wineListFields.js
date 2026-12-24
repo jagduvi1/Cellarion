@@ -1,5 +1,5 @@
 /**
- * The list owner's own data fields on a wine list: which reference is a
+ * The members' own data fields on a wine list: which reference is a
  * field, which field may be a heading, how several values of one line are
  * ordered, and how a value is printed. Pure rules, no database: the values
  * come from services/wineListFieldValues, the sections are built in
@@ -11,7 +11,7 @@
  *
  * A field is referred to as `personal.<key id>`, the form saved analytics
  * uses. A KEY is the definition ({ name, type, unit, enumOptions }); `keys`
- * is a Map from reference to key, holding only keys the list owner has. The
+ * is a Map from reference to key, holding only keys the list may use. The
  * VALUES of a line are `{ <key id>: [{ value, count }] }`: each distinct value
  * once, with the number of the line's bottles that hold it (0 when the line
  * has no bottle in the cellar). Their order in the array means nothing.
@@ -58,7 +58,7 @@ const NO_OWN_FIELDS = Object.freeze({ keys: new Map(), values: new Map() });
 
 const oneLine = (text) => String(text).replace(/\s+/g, ' ').trim();
 /**
- * A text its owner wrote, as a list compares it: two that print the same are
+ * A text a member wrote, as a list compares it: two that print the same are
  * equal. White space between words is one space, and an accent typed on its
  * own is part of its letter.
  */
@@ -122,7 +122,7 @@ function valuesText(key, values, lang) {
 }
 
 /**
- * The owner's own texts on one wine, as printed: the fields the list shows
+ * The members' own texts on one wine, as printed: the fields the list shows
  * (layout.wineFields) and, last under the wine and without a label, `note`:
  * the note on its bottles, given only when the list shows notes.
  * `{ fieldsBefore: [String], fieldsBelow: [String] }`, each present only when
@@ -146,7 +146,7 @@ function shownFields(wineFields, keys, values, lang, note) {
   };
 }
 
-/** Heading order: the values the owner placed, as placed, then the field's own order. `order` holds String(value). */
+/** Heading order: the values that were placed, as placed, then the field's own order. `order` holds String(value). */
 function compareHeadings(key, order, lang) {
   const placed = [...(order || [])];
   const rank = (v) => { const i = placed.indexOf(String(v)); return i === -1 ? placed.length : i; };
@@ -163,7 +163,7 @@ function compareHeadings(key, order, lang) {
  * @param {Array<{ fieldValues }>} wines
  * @param {string} ref    the level, `personal.<id>`
  * @param {Object} key    its definition
- * @param {string[]} order  the owner's own order (autoGrouping.headingOrder), String(value)
+ * @param {string[]} order  the list's own order (autoGrouping.headingOrder), String(value)
  */
 function fieldGroups(wines, ref, key, order, lang, otherTitle) {
   const byHeading = compareHeadings(key, order, lang);
@@ -187,7 +187,7 @@ function fieldGroups(wines, ref, key, order, lang, otherTitle) {
     const at = headings.findIndex((h) => h.title === otherTitle);
     const other = at === -1 ? { key: otherTitle, title: otherTitle, wines: [] } : headings[at];
     other.wines.push(...without);
-    // Where the owner placed it, when they did; else at the end.
+    // Where it was placed, when it was; else at the end.
     if (at === -1) headings.push(other);
     else if (!(order || []).includes(other.key)) headings.push(...headings.splice(at, 1));
   }

@@ -1,9 +1,10 @@
 const mongoose = require('mongoose');
 const { isFieldRef } = require('../utils/wineListFields');
 
-// The list owner's own data fields appear here as `personal.<key id>`
+// The members' own data fields appear here as `personal.<key id>`
 // (utils/wineListFields). Only the form is checked: a reference to a key that
-// is gone, or that is not the owner's, is left out when the list is rendered.
+// is gone, or whose owner has no access to the cellar, is left out when the
+// list is rendered.
 const FIELD_REF_MESSAGE = 'Not a reference to a data field';
 const distinctFields = (max) => (v) => !v || (v.length <= max && new Set(v.map((x) => x.field)).size === v.length);
 const LEVELS = ['type', 'country', 'region', 'appellation'];
@@ -73,7 +74,7 @@ const sectionSchema = new mongoose.Schema({
   }
 }, { _id: false });
 
-// The owner's own order of the headings one of their fields gives. Values are
+// An order of its own for the headings one own field gives. Values are
 // kept as text (a yes/no as "true" and "false"); a value the list does not
 // have is skipped, one that is not named here comes after those that are.
 const headingOrderSchema = new mongoose.Schema({
@@ -85,7 +86,7 @@ const headingOrderSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
-// One of the owner's fields shown on every wine that has a value for it.
+// An own field shown on every wine that has a value for it.
 const wineFieldSchema = new mongoose.Schema({
   field: { type: String, required: true, validate: { validator: isFieldRef, message: FIELD_REF_MESSAGE } },
   place: { type: String, enum: ['before', 'below'], default: 'below' },
@@ -98,6 +99,9 @@ const wineListSchema = new mongoose.Schema({
     required: [true, 'Cellar is required'],
     index: true
   },
+  // The cellar's owner, as on a bottle and a rack, whoever made the list; it
+  // moves with the cellar (services/cellarTransfer). Who may open or change the
+  // list is asked of the cellar (services/wineListAccess), never of this.
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -155,7 +159,7 @@ const wineListSchema = new mongoose.Schema({
     // Nested headings, outermost first — the classic menu order is
     // ['type', 'country', 'region']. Empty means "just groupBy". At most
     // three levels (a menu reads naturally at three), each field at most
-    // once. A level may also be one of the owner's own fields.
+    // once. A level may also be an own field.
     levels: {
       type: [{
         type: String,
@@ -268,17 +272,17 @@ const wineListSchema = new mongoose.Schema({
     markLastBottle: { type: Boolean, default: false },
     // Show how many bottles of each wine the cellar holds, read live like the
     // last-bottle mark. Off by default: the shared menu needs no login, so a
-    // count reaches guests only when the owner chooses to show it.
+    // count reaches guests only when somebody chooses to show it.
     showStock: { type: Boolean, default: false },
-    // Print the notes on the owner's bottles, one under each wine. Off by
+    // Print the notes on the cellar's bottles, one under each wine. Off by
     // default: a published list needs no login, so a text written for the
-    // cellar reaches guests only when the owner chooses it.
+    // cellar reaches guests only when somebody chooses it.
     showNotes: { type: Boolean, default: false },
     // PDF: every top-level section (a wine type, in auto mode) starts on a
     // fresh page.
     newPageEachSection: { type: Boolean, default: false },
-    // The owner's own fields printed on each wine, before its name or on a
-    // line under it. What is chosen here is public with the list.
+    // Own fields printed on each wine, before its name or on a line under it.
+    // What is chosen here is public with the list.
     wineFields: {
       type: [wineFieldSchema],
       default: [],
@@ -314,6 +318,12 @@ const wineListSchema = new mongoose.Schema({
     default: Date.now
   }
 }, { optimisticConcurrency: true });
+
+// `__v` is the version of what a save writes: the wines, their prices, headings
+// and looks. Every writer of those moves it, so that an editor which states the
+// version it read (PUT /api/wine-lists/:id, expectVersion) cannot write over
+// somebody else's change. Publishing, the link and the logo have routes of their
+// own, are never part of a save, and leave it alone.
 
 // Indexes — user-only queries are served by the compound index prefix
 wineListSchema.index({ user: 1, cellar: 1 });

@@ -10,7 +10,8 @@
 jest.mock('../models/Bottle', () => ({ exists: jest.fn().mockResolvedValue(true) }));
 jest.mock('../models/McpActionLog', () => ({ findOne: jest.fn(), findOneAndUpdate: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../services/embeddingJob', () => ({ reembedActiveVintages: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('../models/WineList', () => ({ findOne: jest.fn() }));
+jest.mock('../models/WineList', () => ({ exists: jest.fn() }));
+jest.mock('../services/wineListAccess', () => ({ wineListAccess: jest.fn() }));
 jest.mock('../config/constants', () => ({ CONSUMED_STATUSES: ['drank', 'gifted', 'sold', 'other'], ORDERED_STATUS: 'ordered' }));
 jest.mock('../models/Rack', () => ({ exists: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
@@ -411,7 +412,7 @@ describe('revertLedgerRow dispatch', () => {
 });
 
 describe('winelist undo (grand-audit M1 — un-claim on failure)', () => {
-  const WineList = require('../models/WineList');
+  const { wineListAccess } = require('../services/wineListAccess');
   const oid = (c) => c.repeat(24);
   const LIST = oid('1');
   const WINE = oid('e');
@@ -426,7 +427,7 @@ describe('winelist undo (grand-audit M1 — un-claim on failure)', () => {
 
   test('winelist_add undo pulls the active-container entry and claims the row', async () => {
     const list = listWith(entry());
-    WineList.findOne.mockResolvedValue(list);
+    wineListAccess.mockResolvedValue({ wineList: list, role: 'owner', allowed: true });
     const res = await revertLedgerRow(addRow(), ctx(), H);
     expect(res.ok).toBe(true);
     expect(res.data.entry_removed).toBe(true);
@@ -437,7 +438,7 @@ describe('winelist undo (grand-audit M1 — un-claim on failure)', () => {
   test('a VersionError on save UN-CLAIMS the row so the undo can be retried', async () => {
     const err = new Error('conflict'); err.name = 'VersionError';
     const list = listWith(entry(), jest.fn().mockRejectedValue(err));
-    WineList.findOne.mockResolvedValue(list);
+    wineListAccess.mockResolvedValue({ wineList: list, role: 'owner', allowed: true });
     const res = await revertLedgerRow(addRow(), ctx(), H);
     expect(res).toMatchObject({ ok: false, code: 'conflict' });
     // The claim (reversed:true) must be released so a retry finds the row.

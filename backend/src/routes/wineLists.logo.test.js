@@ -3,8 +3,8 @@
  *
  * A logo file is only ever found through the list that points at it
  * (branding.logoUrl), so a stored file no list points at would stay on the
- * disk for good. Pinned: the caller's own list is resolved BEFORE the upload
- * is stored, every failure after that removes the file again, a replaced logo
+ * disk for good. Pinned: the caller's access to the list is asked BEFORE the
+ * upload is stored, every failure after that removes the file again, a replaced logo
  * goes, and the routes that write a logo file are capped per member.
  *
  * Real router, real requireAuth (HS256 test tokens), real multer writing into
@@ -26,18 +26,18 @@ const mockSaveCopy = jest.fn();
 jest.mock('../models/WineList', () => {
   // `new WineList(doc)` is what the duplicate route saves.
   const WineList = jest.fn(function WineList(doc) { Object.assign(this, doc, { _id: 'copy-id', save: mockSaveCopy }); });
-  WineList.findOne = jest.fn();
-  WineList.find = jest.fn();
+  WineList.findOneAndUpdate = jest.fn();
   return WineList;
 });
-jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
+jest.mock('../models/Cellar', () => ({}));
+jest.mock('../services/wineListAccess', () => ({ wineListAccess: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/wineListPdf', () => ({ generateWineListPdf: jest.fn() }));
 jest.mock('../services/imageSanitizer', () => ({ stripImageMetadata: jest.fn() }));
 jest.mock('../services/wineListData', () => ({
-  loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: jest.fn(), allEntries: jest.fn(),
+  loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: jest.fn(), allEntries: jest.fn(), listableWineFilter: jest.fn(),
 }));
 jest.mock('../config/rateLimits', () => ({ get: () => ({ imageUploadBurst: mockBurst }) }));
 // The folder is a temp one; deleting and copying act on it for real, so the
@@ -61,6 +61,7 @@ jest.mock('../services/wineListLogos', () => {
 });
 
 const WineList = require('../models/WineList');
+const { wineListAccess } = require('../services/wineListAccess');
 const { logAudit } = require('../services/audit');
 const { stripImageMetadata } = require('../services/imageSanitizer');
 const { deleteLogoFile } = require('../services/wineListLogos');
@@ -110,29 +111,36 @@ function post(urlPath, { user = USER, file = PNG } = {}) {
   });
 }
 
-const ownList = (over = {}) => ({
-  _id: LIST, user: USER, cellar: CELLAR, branding: {},
-  save: jest.fn(async function save() { return this; }),
-  ...over,
+const OWNER = '64b000000000000000000009';
+/** The caller's access to the list: an editor's, or none. */
+const given = (list) => wineListAccess.mockResolvedValue(list && {
+  wineList: { ...list, toObject: () => list }, cellar: { _id: CELLAR, user: OWNER }, role: 'editor', allowed: true,
 });
+/** What the write of the logo finds: the list as it was, null when it is gone, or an error. */
+const stored = (previous) => WineList.findOneAndUpdate.mockReturnValue({
+  select: () => ({ lean: async () => { if (previous instanceof Error) throw previous; return previous; } }),
+});
+const list = (over = {}) => ({ _id: LIST, user: OWNER, cellar: CELLAR, branding: {}, ...over });
 
 beforeEach(() => {
   jest.clearAllMocks();
   for (const name of storedFiles()) fs.unlinkSync(path.join(mockLogoDir, name));
   stripImageMetadata.mockResolvedValue(undefined);
   mockBurst.max = 1000;
+  given(list());
+  stored(list());
 });
 
 afterAll(() => fs.rmSync(mockLogoDir, { recursive: true, force: true }));
 
 describe('POST /api/wine-lists/:id/logo', () => {
-  test('an upload for a list that is not the caller\'s is refused and stores no file', async () => {
-    WineList.findOne.mockResolvedValue(null);
+  test('an upload for a list the caller has no access to, or may only look at, is refused and stores no file', async () => {
+    given(null);
+    expect((await post(`/api/wine-lists/${LIST}/logo`)).status).toBe(404);
+    expect(wineListAccess).toHaveBeenCalledWith(USER, LIST, 'editor');
 
-    const { status } = await post(`/api/wine-lists/${LIST}/logo`);
-
-    expect(status).toBe(404);
-    expect(WineList.findOne).toHaveBeenCalledWith({ _id: LIST, user: USER });
+    wineListAccess.mockResolvedValue({ wineList: list(), cellar: {}, role: 'viewer', allowed: false });
+    expect((await post(`/api/wine-lists/${LIST}/logo`)).status).toBe(403);
     expect(storedFiles()).toEqual([]);
   });
 
@@ -140,25 +148,22 @@ describe('POST /api/wine-lists/:id/logo', () => {
     const { status } = await post('/api/wine-lists/not-an-id/logo');
 
     expect(status).toBe(400);
-    expect(WineList.findOne).not.toHaveBeenCalled();
+    expect(wineListAccess).not.toHaveBeenCalled();
     expect(storedFiles()).toEqual([]);
   });
 
   test('a logo that cannot be processed is removed again', async () => {
-    const list = ownList();
-    WineList.findOne.mockResolvedValue(list);
     stripImageMetadata.mockRejectedValue(new Error('unsupported image format'));
 
     const { status } = await post(`/api/wine-lists/${LIST}/logo`);
 
     expect(status).toBe(400);
-    expect(list.save).not.toHaveBeenCalled();
+    expect(WineList.findOneAndUpdate).not.toHaveBeenCalled();
     expect(storedFiles()).toEqual([]);
   });
 
-  test('a logo whose list could not be saved is removed again', async () => {
-    const list = ownList({ save: jest.fn().mockRejectedValue(new Error('write failed')) });
-    WineList.findOne.mockResolvedValue(list);
+  test('a logo that could not be put on its list is removed again', async () => {
+    stored(new Error('write failed'));
 
     const { status } = await post(`/api/wine-lists/${LIST}/logo`);
 
@@ -166,50 +171,34 @@ describe('POST /api/wine-lists/:id/logo', () => {
     expect(storedFiles()).toEqual([]);
   });
 
-  test('a list the editor saved while the logo uploaded answers "changed meanwhile", and the file is removed again', async () => {
-    const changed = Object.assign(new Error('No matching document found'), { name: 'VersionError' });
-    WineList.findOne.mockResolvedValue(ownList({ save: jest.fn().mockRejectedValue(changed) }));
+  test('a list that was deleted while the logo uploaded answers 404, and the file is removed again', async () => {
+    stored(null);
 
-    const { status, body } = await post(`/api/wine-lists/${LIST}/logo`);
+    const { status } = await post(`/api/wine-lists/${LIST}/logo`);
 
-    expect(status).toBe(409);
-    expect(body.error).toMatch(/modified by another request/);
-    expect(storedFiles()).toEqual([]);
-  });
-
-  test('a list that is no longer valid answers 400, and the file is removed again', async () => {
-    const invalid = Object.assign(new Error('Validation failed'), { name: 'ValidationError' });
-    WineList.findOne.mockResolvedValue(ownList({ save: jest.fn().mockRejectedValue(invalid) }));
-
-    const { status, body } = await post(`/api/wine-lists/${LIST}/logo`);
-
-    expect(status).toBe(400);
-    expect(body.error).toBe('Invalid wine list data');
+    expect(status).toBe(404);
     expect(storedFiles()).toEqual([]);
   });
 
   test('a request without a file changes nothing', async () => {
-    const list = ownList({ branding: { logoUrl: 'wine-list-logos/old.png' } });
-    WineList.findOne.mockResolvedValue(list);
-
     const { status } = await post(`/api/wine-lists/${LIST}/logo`, { file: null });
 
     expect(status).toBe(400);
-    expect(list.save).not.toHaveBeenCalled();
+    expect(WineList.findOneAndUpdate).not.toHaveBeenCalled();
     expect(deleteLogoFile).not.toHaveBeenCalled();
   });
 
-  test('a stored logo is the list\'s only one: the one it replaces goes', async () => {
-    fs.writeFileSync(path.join(mockLogoDir, 'old.png'), PNG);
-    const list = ownList({ branding: { logoUrl: 'wine-list-logos/old.png' } });
-    WineList.findOne.mockResolvedValue(list);
+  test('a stored logo is the list\'s only one: the one it replaces goes, as the write found it', async () => {
+    fs.writeFileSync(path.join(mockLogoDir, 'newer.png'), PNG);
+    given(list({ branding: { logoUrl: 'wine-list-logos/older.png' } }));
+    stored(list({ branding: { logoUrl: 'wine-list-logos/newer.png' } })); // another upload was quicker
 
     const { status, body } = await post(`/api/wine-lists/${LIST}/logo`);
 
     expect(status).toBe(200);
     expect(body.logoUrl).toMatch(/^wine-list-logos\/[0-9a-f-]{36}\.png$/);
-    expect(list.branding.logoUrl).toBe(body.logoUrl);
-    expect(list.save).toHaveBeenCalledTimes(1);
+    expect(WineList.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: LIST }, { $set: { 'branding.logoUrl': body.logoUrl, updatedAt: expect.any(Date) } }, { returnDocument: 'before' });
     expect(storedFiles()).toEqual([path.basename(body.logoUrl)]);
     expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'winelist.logo', { type: 'winelist', id: LIST, cellarId: CELLAR });
   });
@@ -220,16 +209,11 @@ describe('the routes that write a logo file', () => {
     mockBurst.max = 2;
     const member = '64b000000000000000000002';
     const other = '64b000000000000000000003';
-    fs.writeFileSync(path.join(mockLogoDir, 'source.png'), PNG);
-    WineList.findOne.mockImplementation(() => {
-      const found = Promise.resolve(ownList());
-      // The duplicate route reads the list with .lean(); the upload awaits the query.
-      found.lean = async () => null;
-      return found;
-    });
 
     const first = await post(`/api/wine-lists/${LIST}/logo`, { user: member });
+    given(null);
     const second = await post(`/api/wine-lists/${LIST}/duplicate`, { user: member, file: null });
+    given(list());
     const third = await post(`/api/wine-lists/${LIST}/logo`, { user: member });
     const someoneElse = await post(`/api/wine-lists/${LIST}/logo`, { user: other });
 
@@ -242,20 +226,20 @@ describe('the routes that write a logo file', () => {
 });
 
 describe('POST /api/wine-lists/:id/duplicate', () => {
-  const source = { _id: LIST, user: USER, cellar: CELLAR, name: 'Spring', branding: { logoUrl: 'wine-list-logos/source.png' } };
 
   beforeEach(() => {
     fs.writeFileSync(path.join(mockLogoDir, 'source.png'), PNG);
-    WineList.findOne.mockReturnValue({ lean: async () => source });
+    given(list({ user: USER, name: 'Spring', branding: { logoUrl: 'wine-list-logos/source.png' } }));
   });
 
-  test('the copy gets a logo file of its own', async () => {
+  test('the copy gets a logo file of its own, and is the cellar owner\'s', async () => {
     mockSaveCopy.mockResolvedValue(undefined);
 
     const { status, body } = await post(`/api/wine-lists/${LIST}/duplicate`, { file: null });
 
     expect(status).toBe(201);
     expect(body.branding.logoUrl).toBe('wine-list-logos/copy-of-source.png');
+    expect(body.user).toBe(OWNER);
     expect(storedFiles().sort()).toEqual(['copy-of-source.png', 'source.png']);
   });
 

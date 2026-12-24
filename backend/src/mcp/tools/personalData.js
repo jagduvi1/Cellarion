@@ -118,7 +118,7 @@ registerTool({
     'bottle\'s vintage (for values that drift by year, like ABV). Keys are the user\'s own vocabulary: reusing a key name keeps its stored type; a ' +
     'NEW key needs key_type (and enum_options for enum keys, optionally unit for numeric ones). The value is ' +
     'validated against the key\'s type. Entries are visible to everyone who can see the bottle, attributed to the ' +
-    'user, and public only where the user puts the key on a wine list they publish. Reversible via undo_last. Pass an idempotency_key when retrying.',
+    'user, and public only where someone who can edit the cellar puts the key on a wine list that is published. Reversible via undo_last. Pass an idempotency_key when retrying.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
@@ -339,8 +339,8 @@ registerTool({
   description:
     'Removes a key from the user\'s personal-data vocabulary (key_id as for update_personal_key). Only a key with ' +
     'ZERO entries can be deleted — delete or move its entries first (delete_personal_data), so no stored value ' +
-    'ever loses its definition — and none that a saved analytics view or a wine list uses: the user removes it there ' +
-    'in the app. Reversible via undo_last, which recreates the key under the same id.',
+    'ever loses its definition — and none that a saved analytics view, or a wine list in any cellar the user has ' +
+    'access to, uses: it has to be taken off there first, in the app. Reversible via undo_last, which recreates the key under the same id.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   inputSchema: { key_id: objectId },

@@ -12,7 +12,7 @@ exports[`the user-data registry lists its entries in this order, with these fiel
   "WineList [personal-data] user | purge, export",
   "WishlistItem [personal-data] user | purge, export",
   "RegistryReadDay [personal-data] readerKey (user:<id>) | purge, export",
-  "PersonalDataKey [personal-data] user | purge, export",
+  "PersonalDataKey [personal-data] user | prePurge, purge, export",
   "PersonalDataEntry [personal-data] author | prePurge, purge, postPurge, export",
   "SavedDashboard [personal-data] user | purge, export",
   "PickList [personal-data] user | purge, export",

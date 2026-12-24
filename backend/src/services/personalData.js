@@ -19,9 +19,9 @@
  *    authored by CURRENT members of that bottle's cellar are returned, so a
  *    departed member's wine-level entries stop being visible automatically,
  *    and nobody's wine-level data is ever browsable outside a shared bottle.
- *  - the one way out is the author's own choice: the owner of a wine list may
- *    put their own fields on it, for everyone who can open that list
- *    (services/wineListFieldValues reads nobody else's entries).
+ *  - the one way out is a wine list: whoever can edit a cellar may put the
+ *    fields of everyone who has access to it on a list of that cellar, for all
+ *    who can open the list (services/wineListFieldValues).
  */
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
@@ -633,19 +633,20 @@ async function updateKey(userId, keyId, { name, unit, enumOptions } = {}) {
 }
 
 /**
- * The member's wine lists that would silently lose a heading, their sort or a
- * line on every wine without the field `ref`, on a menu that may be public.
+ * The wine lists that would silently lose a heading, their sort or a line on
+ * every wine without the member's field `ref`, on a menu that may be public:
+ * those of every cellar the member has access to, whoever put the field there.
  *
- * Only uses the member can see and take away count, or the key could never be
- * deleted: not the grouping stored on a list whose sections are made by hand
- * (the editor hides it and nothing renders it), and not a list whose cellar is
- * deleted or has another owner (it cannot be opened).
+ * Only a use that does something counts, or the key could never be deleted: not
+ * the grouping stored on a list whose sections are made by hand (the editor
+ * hides it and nothing renders it), and not a list of a cellar that is deleted
+ * or that the member has left (no list there shows their fields).
  */
 async function wineListsUsing(userId, ref) {
   const uses = (path) => ({ [path]: ref });
+  const cellars = await Cellar.distinct('_id', { $or: [{ user: userId }, { 'members.user': userId }], deletedAt: null });
   return WineList.find({
-    user: userId,
-    cellar: { $in: await Cellar.distinct('_id', { user: userId, deletedAt: null }) },
+    cellar: { $in: cellars },
     $or: [
       uses('layout.wineFields.field'),
       {
@@ -716,6 +717,5 @@ module.exports = {
   listKeys,
   updateKey,
   deleteKey,
-  // exported for tests
   cellarMemberIds,
 };

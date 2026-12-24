@@ -25,10 +25,11 @@ router.use(publicPdfLimiter);
 
 // Wine lists survive their cellar's reversible soft-delete (restorable for
 // 30 days), but the public menu must go dark for that window — a deleted
-// cellar's list staying live would leak data the owner asked to remove.
-async function cellarIsActive(wineList) {
-  const cellar = await Cellar.findById(wineList.cellar).select('deletedAt').lean();
-  return !!cellar && !cellar.deletedAt;
+// cellar's list staying live would leak data the owner asked to remove. Its
+// members come along: their fields and wines are what the list may show.
+async function liveCellarOf(wineList) {
+  const cellar = await Cellar.findById(wineList.cellar).select('user members deletedAt').lean();
+  return cellar && !cellar.deletedAt ? cellar : null;
 }
 
 // GET /api/wine-lists/public/:shareToken — published list as JSON for the
@@ -41,13 +42,14 @@ router.get('/:shareToken', async (req, res) => {
       isPublished: true,
     }).lean();
     if (!wineList) return res.status(404).json({ error: 'Wine list not found or not published' });
-    if (!(await cellarIsActive(wineList))) return res.status(404).json({ error: 'Wine list not found or not published' });
+    const cellar = await liveCellarOf(wineList);
+    if (!cellar) return res.status(404).json({ error: 'Wine list not found or not published' });
 
     const branding = wineList.branding || {};
     const layout = wineList.layout || {};
     const hidePrices = !!layout.hidePrices;
 
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList), loadOwnFields(wineList)]);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar), loadOwnFields(wineList, cellar)]);
     const sections = buildSections(wineList, wineMap, ownFields).map(s => ({
       title: s.title,
       level: s.level || 0,
@@ -64,11 +66,11 @@ router.get('/:shareToken', async (req, res) => {
         type: w.type,
         byGlass: w.byGlass,
         lastBottle: w.lastBottle,
-        // Sent only when the owner shows counts (layout.showStock): this
+        // Sent only when the list shows counts (layout.showStock): this
         // endpoint has no auth, so a count the list does not show is absent.
         ...(w.bottleCount != null ? { bottleCount: w.bottleCount } : {}),
-        // The owner's own fields and notes the list shows, as printed texts and
-        // nothing else: no key, no raw value, nothing the owner did not choose.
+        // The own fields and notes the list shows, as printed texts and nothing
+        // else: no key, no raw value, nothing that was not chosen for the list.
         ...(w.fieldsBefore ? { fieldsBefore: w.fieldsBefore } : {}),
         ...(w.fieldsBelow ? { fieldsBelow: w.fieldsBelow } : {}),
         // A list that hides its prices never sends them: this endpoint has
@@ -109,7 +111,8 @@ router.get('/:shareToken/pdf', async (req, res) => {
       isPublished: true,
     });
     if (!wineList) return res.status(404).json({ error: 'Wine list not found or not published' });
-    if (!(await cellarIsActive(wineList))) return res.status(404).json({ error: 'Wine list not found or not published' });
+    const cellar = await liveCellarOf(wineList);
+    if (!cellar) return res.status(404).json({ error: 'Wine list not found or not published' });
 
     // Defence-in-depth for the heap-buffered render, one at a time: the
     // write-side pre-save cap stops any NEW list exceeding
@@ -121,7 +124,7 @@ router.get('/:shareToken/pdf', async (req, res) => {
       return res.status(413).json({ error: 'This wine list is too large to render as a PDF.' });
     }
 
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList), loadOwnFields(wineList)]);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar), loadOwnFields(wineList, cellar)]);
 
     // QR code on the printed PDF points at the web menu, which is what a
     // phone wants — the PDF itself stays one tap away from there. /menu is a

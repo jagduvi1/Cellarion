@@ -1,6 +1,6 @@
 /**
- * Cellar ownership transfer — hand a cellar, its bottles and its racks to
- * another account, keeping the outgoing owner on as an editor.
+ * Cellar ownership transfer — hand a cellar, its bottles, its racks and its wine
+ * lists to another account, keeping the outgoing owner on as an editor.
  *
  * WHY THIS EXISTS. The workflow it unblocks: someone (a professional managing
  * client cellars, say) builds a cellar completely under their own account —
@@ -9,11 +9,12 @@
  * choice is to own your client's data for ever or to make the client do the
  * setup themselves.
  *
- * WHY IT MOVES THREE COLLECTIONS, NOT ONE
+ * WHY IT MOVES EVERYTHING IN THE CELLAR, NOT ONLY THE CELLAR
  *
- * `user` on Cellar, Bottle and Rack each independently means "whose is this",
- * and — the part that makes a half-transfer dangerous — account deletion purges
- * all three BY THAT FIELD (services/userDataRegistry). Move only the cellar and
+ * `user` on Cellar, Bottle, Rack, DeletedBottle and WineList each independently
+ * means "whose is this", and — the part that makes a half-transfer dangerous —
+ * account deletion purges bottles BY THAT FIELD (services/userDataRegistry), and
+ * the account export reads by it. Move only the cellar and
  * you leave the new owner holding bottles that are still scheduled to be
  * destroyed when the previous owner closes their account. So a transfer that
  * does not move the bottles is not a transfer; it is a time bomb.
@@ -21,7 +22,7 @@
  * WHAT DELIBERATELY DOES NOT MOVE
  *
  * Anything authored BY a person rather than owned WITH the cellar: journal
- * entries, reviews, wishlist items, wine lists, import sessions and archives
+ * entries, reviews, wishlist items, import sessions and archives
  * (they are the record of who imported what — provenance, not property),
  * uploaded-image attribution, and value snapshots. Those belong to whoever
  * wrote them and stay put.
@@ -31,7 +32,7 @@
  * Production MongoDB is standalone, so there is no multi-document transaction
  * to hide behind. The order below is the safety mechanism:
  *
- *   1. bottles   2. racks   3. the cellar itself, LAST
+ *   1. bottles   2. racks, the trash and the wine lists   3. the cellar itself, LAST
  *
  * The cellar flips last because until it does, the outgoing owner still owns
  * everything and a failed run is simply retried. Flip the cellar first and a
@@ -44,7 +45,7 @@
  * Last-step ordering is necessary but not sufficient, because the LAST step is
  * the one that can be refused: a cellar name is unique per owner, so a
  * recipient who already has a cellar of that name makes the final save
- * impossible — after the bottles and racks have moved, and in a way no re-run
+ * impossible — after everything in it has moved, and in a way no re-run
  * repairs (the bottles no longer match the old owner). So the transfer first
  * checks that the cellar can land, and still rolls the exact moved documents
  * back if the save fails anyway. A transfer either happens or leaves no trace.
@@ -54,6 +55,7 @@ const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const Rack = require('../models/Rack');
 const DeletedBottle = require('../models/DeletedBottle');
+const WineList = require('../models/WineList');
 const User = require('../models/User');
 
 /** An error the route can turn straight into a status code. */
@@ -69,7 +71,7 @@ function fail(status, message) {
  * @param {string} cellarId
  * @param {string} newOwnerId  must already be a member of the cellar
  * @param {string} actorId     must be the current owner
- * @returns {Promise<{cellar: object, bottlesMoved: number, racksMoved: number,
+ * @returns {Promise<{cellar: object, bottlesMoved: number, racksMoved: number, wineListsMoved: number,
  *                    previousOwner: string, newOwner: string}>}
  */
 async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
@@ -147,6 +149,13 @@ async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
     );
   }
 
+  // ── 2c. The wine lists, same reasoning. A published one stays published: it
+  //        is the new owner's now, and they and the editors can take it down.
+  const movedListIds = await WineList.find({ cellar: cellar._id, user: currentOwner }).distinct('_id');
+  if (movedListIds.length) {
+    await WineList.updateMany({ _id: { $in: movedListIds } }, { $set: { user: newOwner._id } });
+  }
+
   // ── 3. The cellar itself, last.
   //       The outgoing owner becomes an editor so they keep working access —
   //       the whole point of the professional workflow — and the incoming owner
@@ -180,12 +189,15 @@ async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
       movedTrashIds.length
         ? DeletedBottle.updateMany({ _id: { $in: movedTrashIds } }, { $set: { user: currentOwner, 'snapshot.bottle.user': currentOwner } })
         : null,
+      movedListIds.length
+        ? WineList.updateMany({ _id: { $in: movedListIds } }, { $set: { user: currentOwner } })
+        : null,
     ].filter(Boolean)).catch((rollbackErr) => {
       // A failed rollback is the one state worth shouting about: the bottles
       // are with the new owner and the cellar is not.
       console.error(
-        `[cellarTransfer] ROLLBACK FAILED for cellar ${cellar._id}: ${movedBottleIds.length} bottle(s) and ` +
-        `${movedRackIds.length} rack(s) may still be owned by ${newOwner._id} inside a cellar owned by ${currentOwner}`,
+        `[cellarTransfer] ROLLBACK FAILED for cellar ${cellar._id}: ${movedBottleIds.length} bottle(s), ` +
+        `${movedRackIds.length} rack(s) and ${movedListIds.length} wine list(s) may still be owned by ${newOwner._id} inside a cellar owned by ${currentOwner}`,
         rollbackErr.message,
       );
     });
@@ -199,6 +211,7 @@ async function transferCellarOwnership(cellarId, newOwnerId, actorId) {
     cellar,
     bottlesMoved: bottles.modifiedCount || 0,
     racksMoved: racks.modifiedCount || 0,
+    wineListsMoved: movedListIds.length,
     previousOwner: currentOwner,
     newOwner: String(newOwner._id),
     newOwnerName: newOwner.username,

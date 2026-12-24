@@ -249,17 +249,19 @@ async function inheritAiProfile(keeper, sources) {
 // menus and PDFs. Idempotent like the other reassigns. A list that already had
 // an entry for the keeper may end up with two entries for the same wine — the
 // owner sees both in the editor and can remove one; vanishing silently is the
-// failure mode we must avoid.
+// failure mode we must avoid. The version goes up with it, as with every other
+// change of the wines on a list: an editor that has the list open must load it
+// again, not save the wine that is gone back onto it.
 function reassignWineListEntries(sourceId, keeperId) {
   return Promise.all([
     WineList.updateMany(
       { 'autoGroupEntries.wine': sourceId },
-      { $set: { 'autoGroupEntries.$[e].wine': keeperId } },
+      { $set: { 'autoGroupEntries.$[e].wine': keeperId }, $inc: { __v: 1 } },
       { arrayFilters: [{ 'e.wine': sourceId }] }
     ),
     WineList.updateMany(
       { 'sections.entries.wine': sourceId },
-      { $set: { 'sections.$[].entries.$[e].wine': keeperId } },
+      { $set: { 'sections.$[].entries.$[e].wine': keeperId }, $inc: { __v: 1 } },
       { arrayFilters: [{ 'e.wine': sourceId }] }
     ),
   ]);

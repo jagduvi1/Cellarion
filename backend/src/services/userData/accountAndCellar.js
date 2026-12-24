@@ -29,6 +29,7 @@ const { unlinkImageFiles } = require('../imageProcessor');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 const { personalDataViewerOwners } = require('../personalData');
 const { bumpDataVersion } = require('../dataVersion');
+const { fieldRef } = require('../../utils/wineListFields');
 
 module.exports = [
   // ── The account itself ──────────────────────────────────────────────────
@@ -281,16 +282,26 @@ module.exports = [
   },
   {
     model: WineList, category: 'personal-data', userFields: ['user'],
+    // A list belongs to its cellar and goes with it, whoever made it. One that
+    // names this member on somebody else's cellar (saved while the cellar was
+    // handed over) is not theirs to take along: it gets that cellar's owner.
+    //
     // Uploaded restaurant logos are user content too — unlink them from disk
     // before the docs (and with them the only references) are deleted. The
-    // copies the entry migration kept of this member's lists go as well.
+    // copies the entry migration kept of these lists go as well.
     purge: async (ctx) => {
-      await deleteLogoFilesFor(WineList, { user: ctx.userId });
-      await deleteBackupsOfUser(ctx.userId);
-      return WineList.deleteMany({ user: ctx.userId });
+      const elsewhere = await WineList.distinct('cellar', { user: ctx.userId, cellar: { $nin: ctx.cellarIds } });
+      const others = elsewhere.length ? await Cellar.find({ _id: { $in: elsewhere } }).select('user').lean() : [];
+      for (const cellar of others) {
+        await WineList.updateMany({ cellar: cellar._id, user: ctx.userId }, { $set: { user: cellar.user } });
+      }
+      const theirs = { $or: [{ cellar: { $in: ctx.cellarIds } }, { user: ctx.userId }] };
+      await deleteLogoFilesFor(WineList, theirs);
+      await deleteBackupsOfUser(ctx.userId, ctx.cellarIds);
+      return WineList.deleteMany(theirs);
     },
     exportFragment: async (ctx) => ({
-      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ user: ctx.userId }).select('name cellar structureMode autoGrouping branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
+      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ cellar: { $in: ctx.cellarIds } }).select('name cellar structureMode autoGrouping branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
         .map(wl => ({ name: wl.name, structureMode: wl.structureMode, autoGrouping: wl.autoGrouping, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
     }),
   },
@@ -315,7 +326,20 @@ module.exports = [
   },
   {
     model: PersonalDataKey, category: 'personal-data', userFields: ['user'],
-    purge: (ctx) => PersonalDataKey.deleteMany({ user: ctx.userId }),
+    // A wine list of a cellar somebody shared with this member can hold their
+    // words as well: the order of the headings one of their fields gave
+    // (models/WineList, headingOrder). It goes with the field, and the version
+    // goes up with it, so that a list open in an editor is not saved back.
+    prePurge: async (ctx) => {
+      ctx.ownFieldRefs = (await PersonalDataKey.distinct('_id', { user: ctx.userId })).map(fieldRef);
+    },
+    purge: (ctx) => [
+      PersonalDataKey.deleteMany({ user: ctx.userId }),
+      WineList.updateMany(
+        { 'autoGrouping.headingOrder.field': { $in: ctx.ownFieldRefs } },
+        { $pull: { 'autoGrouping.headingOrder': { field: { $in: ctx.ownFieldRefs } } }, $inc: { __v: 1 } }
+      ),
+    ],
     exportFragment: async (ctx) => ({ personalDataKeys: markTrunc(ctx, 'personalDataKeys', await PersonalDataKey.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
   },
   {

@@ -1,14 +1,17 @@
 /**
  * Wine-list MCP tools (plan §3.13) — list/get/add/update + undo.
  *
- * Pins: the read/write scope split; ownership scoping on every query; the
+ * Pins: the read/write scope split; that every tool asks for the user's access
+ * to the list (the rule itself: routes/wineLists.access.mongo.test.js); the
  * custom-vs-auto container rules (section required when ambiguous, created
  * when new); duplicate-entry conflict; the suggested-glass-price rule;
  * idempotent replay; prev snapshots; and both revert branches (entry pulled
  * on winelist_add undo, prices restored on winelist_price undo).
  */
 
-jest.mock('../models/WineList', () => ({ findOne: jest.fn(), find: jest.fn(), countDocuments: jest.fn() }));
+jest.mock('../models/WineList', () => ({ find: jest.fn(), countDocuments: jest.fn(), exists: jest.fn() }));
+jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
+jest.mock('../services/wineListAccess', () => ({ wineListAccess: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn(), findOne: jest.fn() }));
 jest.mock('../models/McpActionLog', () => ({ create: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
@@ -16,10 +19,11 @@ jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 // map; the key shape is pinned here on purpose.
 jest.mock('../services/wineListData', () => ({
   entryKey: (e) => `${e.wine}|${e.vintage || 'NV'}|${e.bottleSize || '750ml'}`,
+  allEntries: jest.fn(() => []),
   loadWineMap: jest.fn(async () => new Map()),
-  // add_to_list looks the wine up through the renderer's owner rule; the
-  // filter itself is pinned in services/wineListData.pendingIdentity.test.js.
-  ownerWineFilter: jest.fn(async (ownerId, ids) => ({ _id: { $in: ids }, owner: ownerId })),
+  // add_to_list looks the wine up through the rule of what a person may list;
+  // the filter itself is pinned in services/wineListData.pendingIdentity.test.js.
+  listableWineFilter: jest.fn(async (people, ids) => ({ _id: { $in: ids }, people })),
 }));
 // revert.js and tools/write.js top-require bottleOps (which pulls the search/
 // meili chain) — mock the full surface they read at load, same as
@@ -32,6 +36,8 @@ jest.mock('../services/bottleOps', () => ({
 }));
 
 const WineList = require('../models/WineList');
+const Cellar = require('../models/Cellar');
+const { wineListAccess } = require('../services/wineListAccess');
 const WineDefinition = require('../models/WineDefinition');
 const McpActionLog = require('../models/McpActionLog');
 const { logAudit } = require('../services/audit');
@@ -69,6 +75,12 @@ const makeList = (over = {}) => ({
   ...over,
 });
 
+const HOME = { _id: oid('c'), name: 'Home', user: ME, members: [] };
+/** What the user's access to a list is, as every tool asks for it; null = no such list for them. */
+const given = (list, role = 'owner', cellar = HOME) => wineListAccess.mockResolvedValue(list && {
+  wineList: Object.assign(list, { toObject: () => list }), cellar, role, allowed: role !== 'viewer',
+});
+
 // A wine lookup: it asks for the sweetness style, then populates.
 const wineQuery = (doc) => { const q = { select: jest.fn(() => q), populate: jest.fn(() => Promise.resolve(doc)) }; return q; };
 
@@ -76,8 +88,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   McpActionLog.create.mockResolvedValue({});
   McpActionLog.findOne.mockReturnValue({ lean: () => Promise.resolve(null) });
-  // findOne through the owner rule (ownerWineFilter above): the caller's own
-  // pending rows resolve, a stranger's hidden row reads as not_found.
   WineDefinition.findOne.mockReturnValue(wineQuery({ _id: WINE, name: 'Barolo Riserva', producer: 'Rinaldi' }));
 });
 
@@ -93,24 +103,42 @@ describe('registration + scopes', () => {
 });
 
 describe('list_wine_lists / get_wine_list', () => {
-  test('lists only the caller\'s lists with per-mode entry counts', async () => {
+  test('lists the lists of every cellar the user can open, with per-mode entry counts and whether they can edit', async () => {
+    const shown = { _id: oid('d'), name: 'Shown to me', user: oid('b'), members: [{ user: ME, role: 'viewer' }] };
+    Cellar.find.mockReturnValue(chain([HOME, shown]));
     WineList.countDocuments.mockResolvedValue(2);
     WineList.find.mockReturnValue(chain([
-      { _id: LIST, name: 'Custom', structureMode: 'custom', sections: [{ entries: [{}, {}] }, { entries: [{}] }], autoGroupEntries: [{}], isPublished: true, layout: { currency: 'EUR' }, updatedAt: new Date() },
-      { _id: oid('2'), name: 'Auto', structureMode: 'auto', sections: [], autoGroupEntries: [{}, {}], isPublished: false, layout: {}, updatedAt: new Date() },
+      { _id: LIST, cellar: HOME._id, name: 'Custom', structureMode: 'custom', sections: [{ entries: [{}, {}] }, { entries: [{}] }], autoGroupEntries: [{}], isPublished: true, layout: { currency: 'EUR' }, updatedAt: new Date() },
+      { _id: oid('2'), cellar: shown._id, name: 'Auto', structureMode: 'auto', sections: [], autoGroupEntries: [{}, {}], isPublished: false, layout: {}, updatedAt: new Date() },
     ]));
-    const { data } = parse(await tool('list_wine_lists').handler({}, CTX));
-    expect(WineList.find).toHaveBeenCalledWith({ user: ME });
+    const { data, written_by_others: others } = parse(await tool('list_wine_lists').handler({}, CTX));
+    expect(WineList.find).toHaveBeenCalledWith({ cellar: { $in: [HOME._id, shown._id] } });
+    expect(data.map((l) => [l.cellar_name, l.can_edit])).toEqual([['Home', true], ['Shown to me', false]]);
+    expect(others).toEqual(['name', 'cellar_name']);
     expect(data[0].entry_count).toBe(3);  // custom mode counts sections only
     expect(data[1].entry_count).toBe(2);  // auto mode counts the flat list
     expect(data[0].is_published).toBe(true);
   });
 
-  test('get_wine_list is ownership-scoped and 404s on a foreign id', async () => {
-    WineList.findOne.mockReturnValue(chain(null));
+  test('get_wine_list asks for the user\'s access, and a list they have none to does not exist', async () => {
+    given(null);
     const res = await tool('get_wine_list').handler({ list_id: LIST }, CTX);
-    expect(WineList.findOne).toHaveBeenCalledWith({ _id: LIST, user: ME });
+    expect(wineListAccess).toHaveBeenCalledWith(ME, LIST);
     expect(parse(res).error.code).toBe('not_found');
+  });
+
+  test('get_wine_list tells two fields of one name apart by their members\' names', async () => {
+    const [mine, theirs, bin] = ['1', '2', '3'].map((c) => ({ _id: oid(c), name: 'Section', nameKey: 'section', type: 'text', user: oid(c) }));
+    Object.assign(bin, { name: 'Bin', nameKey: 'bin' });
+    const User = require('../models/User');
+    const users = jest.spyOn(User, 'find').mockReturnValue(chain([{ _id: mine.user, username: 'olivia' }, { _id: theirs.user, username: 'edwin', displayName: 'Edwin' }]));
+    const PersonalDataKey = require('../models/PersonalDataKey');
+    const keys = jest.spyOn(PersonalDataKey, 'find').mockReturnValue(chain([bin, mine, theirs]));
+    given(makeList({ autoGrouping: { levels: [mine, theirs, bin].map((k) => `personal.${k._id}`) } }));
+    const { data } = parse(await tool('get_wine_list').handler({ list_id: LIST }, CTX));
+    expect(Object.values(data.grouping.own_fields)).toEqual(['Section (olivia)', 'Section (Edwin)', 'Bin']);
+    users.mockRestore();
+    keys.mockRestore();
   });
 
   test('get_wine_list groups custom-mode entries by section, with the wine and live stock from the cellar', async () => {
@@ -118,10 +146,10 @@ describe('list_wine_lists / get_wine_list', () => {
     loadWineMap.mockResolvedValueOnce(new Map([
       [`${WINE}|2019|750ml`, { wine: { _id: WINE, name: 'Barolo', producer: 'Rinaldi', type: 'red' }, stock: 1, avgPrice: null }],
     ]));
-    WineList.findOne.mockReturnValue(chain(makeList({
+    given(makeList({
       structureMode: 'custom',
       sections: [{ title: 'Reds', entries: [{ wine: WINE, vintage: '2019', listPrice: 95, byGlass: false }] }],
-    })));
+    }));
     const { data } = parse(await tool('get_wine_list').handler({ list_id: LIST }, CTX));
     expect(data.sections).toEqual([expect.objectContaining({ section: 'Reds' })]);
     expect(data.sections[0].entries[0]).toMatchObject({
@@ -140,7 +168,7 @@ describe('list_wine_lists / get_wine_list', () => {
       [`${WINE}|2019|750ml`, { wine: { _id: WINE, name: 'Barolo', producer: 'Rinaldi', type: 'red', country: { name: 'Italy' }, region: { name: 'Piedmont' }, grapes: [] }, stock: 3, avgPrice: null }],
       [`${W2}|NV|750ml`, { wine: { _id: W2, name: 'Rioja', producer: 'Muga', type: 'red', country: { name: 'Spain' }, region: { name: 'Rioja' }, grapes: [] }, stock: 0, avgPrice: null }],
     ]));
-    WineList.findOne.mockReturnValue(chain(makeList({
+    given(makeList({
       autoGrouping: { levels: ['type', 'country', 'region'], collapseSingle: true, withinGroup: 'producer' },
       layout: { hideOutOfStock: true, hidePrices: true, markLastBottle: true, showStock: true },
       autoGroupEntries: [
@@ -148,7 +176,7 @@ describe('list_wine_lists / get_wine_list', () => {
         { wine: W2, vintage: 'NV', bottleSize: '750ml', listPrice: 30 },
         { wine: GONE, vintage: 'NV', bottleSize: '750ml' },
       ],
-    })));
+    }));
     const { data } = parse(await tool('get_wine_list').handler({ list_id: LIST }, CTX));
     // hideOutOfStock is a menu rule, not a curator one: the zero-stock Rioja is listed, with stock 0
     expect(data.sections.map((g) => g.section)).toEqual(['Red Wines › Italy', 'Red Wines › Spain', null]);
@@ -170,7 +198,7 @@ describe('list_wine_lists / get_wine_list', () => {
         [`${WINE}|2019|750ml`, { wine: { _id: WINE, name: 'Alder', type: 'red' }, stock: 2, avgPrice: null, note: 'Lovely with lamb' }],
         [`${W2}|2020|750ml`, { wine: { _id: W2, name: 'Birch', type: 'red' }, stock: 2, avgPrice: null }],
       ]));
-      WineList.findOne.mockReturnValue(chain(makeList({ structureMode: 'custom', sections: [{ title: 'Reds', entries }], layout })));
+      given(makeList({ structureMode: 'custom', sections: [{ title: 'Reds', entries }], layout }));
       return parse(await tool('get_wine_list').handler({ list_id: LIST }, CTX)).data;
     };
     const shown = await read({ showNotes: true });
@@ -185,16 +213,29 @@ describe('list_wine_lists / get_wine_list', () => {
   });
 });
 
+describe('a user who may only look at the list', () => {
+  test('can neither add to it nor change its prices', async () => {
+    const list = makeList({ autoGroupEntries: [{ wine: WINE, vintage: '2019', bottleSize: '750ml' }] });
+    given(list, 'viewer');
+    for (const name of ['add_to_list', 'update_list_pricing']) {
+      const { error } = parse(await tool(name).handler({ list_id: LIST, wine_id: WINE, list_price: 9 }, CTX));
+      expect(error).toMatchObject({ code: 'not_found', message: expect.stringContaining('can_edit') });
+      expect(wineListAccess).toHaveBeenLastCalledWith(ME, LIST, 'editor');
+    }
+    expect(list.save).not.toHaveBeenCalled();
+  });
+});
+
 describe('add_to_list', () => {
   test('unknown wine → not_found', async () => {
-    WineList.findOne.mockResolvedValue(makeList());
+    given(makeList());
     WineDefinition.findOne.mockReturnValue(wineQuery(null));
     const res = await tool('add_to_list').handler({ list_id: LIST, wine_id: WINE }, CTX);
     expect(parse(res).error.code).toBe('not_found');
   });
 
   test('duplicate wine+vintage+size → conflict pointing at update_list_pricing', async () => {
-    WineList.findOne.mockResolvedValue(makeList({
+    given(makeList({
       autoGroupEntries: [{ wine: WINE, vintage: '2019', bottleSize: '750ml' }],
     }));
     const res = await tool('add_to_list').handler({ list_id: LIST, wine_id: WINE, vintage: '2019' }, CTX);
@@ -205,7 +246,7 @@ describe('add_to_list', () => {
 
   test('auto mode appends with the SUGGESTED glass price and records the ledger row', async () => {
     const list = makeList();
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
     const res = await tool('add_to_list').handler(
       { list_id: LIST, wine_id: WINE, vintage: '2019', list_price: 100, by_glass: true, idempotency_key: 'k1' }, CTX
     );
@@ -230,7 +271,7 @@ describe('add_to_list', () => {
     const list = makeList({ structureMode: 'custom', sections: [
       { title: 'Reds', sortOrder: 0, entries: [] }, { title: 'Whites', sortOrder: 1, entries: [] },
     ] });
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
 
     const noSection = await tool('add_to_list').handler({ list_id: LIST, wine_id: WINE }, CTX);
     expect(parse(noSection).error.code).toBe('invalid_input');
@@ -250,7 +291,7 @@ describe('add_to_list', () => {
     });
     const res = await tool('add_to_list').handler({ list_id: LIST, wine_id: WINE, idempotency_key: 'k1' }, CTX);
     expect(parse(res).summary).toBe('done before');
-    expect(WineList.findOne).not.toHaveBeenCalled();
+    expect(wineListAccess).not.toHaveBeenCalled();
   });
 });
 
@@ -259,7 +300,7 @@ describe('update_list_pricing', () => {
     const empty = await tool('update_list_pricing').handler({ list_id: LIST, wine_id: WINE }, CTX);
     expect(parse(empty).error.code).toBe('invalid_input');
 
-    WineList.findOne.mockResolvedValue(makeList({
+    given(makeList({
       autoGroupEntries: [
         { wine: WINE, vintage: '2019', bottleSize: '750ml' },
         { wine: WINE, vintage: '2020', bottleSize: '750ml' },
@@ -275,7 +316,7 @@ describe('update_list_pricing', () => {
   test('applies changes, derives glass price when turned on, snapshots prev for undo', async () => {
     const entry = { wine: WINE, vintage: '2019', bottleSize: '750ml', listPrice: 80, byGlass: false };
     const list = makeList({ autoGroupEntries: [entry] });
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
 
     const res = await tool('update_list_pricing').handler({ list_id: LIST, wine_id: WINE, list_price: 100, by_glass: true }, CTX);
     const { data } = parse(res);
@@ -291,9 +332,9 @@ describe('update_list_pricing', () => {
 
 describe('audit rows', () => {
   test('add_to_list and update_list_pricing audit the list and its cellar, as the REST routes do, in a row the model can store', async () => {
-    WineList.findOne.mockResolvedValue(makeList());
+    given(makeList());
     await tool('add_to_list').handler({ list_id: LIST, wine_id: WINE, vintage: '2019', list_price: 100 }, CTX);
-    WineList.findOne.mockResolvedValue(makeList({
+    given(makeList({
       autoGroupEntries: [{ wine: WINE, vintage: '2019', bottleSize: '750ml', listPrice: 80, byGlass: false }],
     }));
     await tool('update_list_pricing').handler({ list_id: LIST, wine_id: WINE, list_price: 90 }, CTX);
@@ -324,7 +365,7 @@ describe('undo (revertLedgerRow branches)', () => {
     const list = makeList({ structureMode: 'custom', sections: [
       { title: 'Reds', entries: [{ wine: WINE, vintage: '2019', bottleSize: '750ml' }] },
     ] });
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
     McpActionLog.findOneAndUpdate.mockResolvedValue({ _id: oid('f') });
 
     const res = await revertLedgerRow(row('winelist_add'), CTX, helpers);
@@ -335,8 +376,26 @@ describe('undo (revertLedgerRow branches)', () => {
     expect(McpActionLog.findOneAndUpdate).toHaveBeenCalledWith({ _id: oid('f'), reversed: false }, expect.any(Object));
   });
 
+  test('neither undo touches a list the user can no longer edit, and it can be tried again', async () => {
+    WineList.exists.mockResolvedValue({ _id: LIST });
+    for (const access of [() => given(null), () => given(makeList(), 'viewer')]) {
+      access();
+      for (const action of ['winelist_add', 'winelist_price']) {
+        expect(await revertLedgerRow(row(action, { prev: {} }), CTX, helpers)).toMatchObject({ ok: false, code: 'conflict' });
+      }
+    }
+    expect(McpActionLog.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test('winelist_add undo of a list that was deleted resolves (already gone)', async () => {
+    given(null);
+    WineList.exists.mockResolvedValue(null);
+    McpActionLog.findOneAndUpdate.mockResolvedValue({ _id: oid('f') });
+    expect((await revertLedgerRow(row('winelist_add'), CTX, helpers)).data).toMatchObject({ entry_removed: false });
+  });
+
   test('winelist_add undo with the entry already gone still resolves (already gone)', async () => {
-    WineList.findOne.mockResolvedValue(makeList());
+    given(makeList());
     McpActionLog.findOneAndUpdate.mockResolvedValue({ _id: oid('f') });
     const res = await revertLedgerRow(row('winelist_add'), CTX, helpers);
     expect(res.ok).toBe(true);
@@ -346,7 +405,7 @@ describe('undo (revertLedgerRow branches)', () => {
   test('winelist_price undo restores the prev snapshot, conflicts when the entry is gone', async () => {
     const entry = { wine: WINE, vintage: '2019', bottleSize: '750ml', listPrice: 100, byGlass: true, glassPrice: 24 };
     const list = makeList({ autoGroupEntries: [entry] });
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
     McpActionLog.findOneAndUpdate.mockResolvedValue({ _id: oid('f') });
 
     const res = await revertLedgerRow(
@@ -358,7 +417,7 @@ describe('undo (revertLedgerRow branches)', () => {
     expect(entry.byGlass).toBe(false);
     expect(entry.glassPrice).toBeUndefined();
 
-    WineList.findOne.mockResolvedValue(makeList()); // entry gone now
+    given(makeList()); // entry gone now
     const gone = await revertLedgerRow(row('winelist_price', { prev: {} }), CTX, helpers);
     expect(gone.ok).toBe(false);
     expect(gone.code).toBe('conflict');
