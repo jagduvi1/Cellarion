@@ -673,7 +673,7 @@ describe('score_wine and reveal_tasting', () => {
   test('the descriptions say how often an invitation rings', () => {
     const { description } = tool('update_tasting').inputSchema.invite_usernames;
     expect(description).toMatch(/a notification at most once a day from the same host/);
-    expect(description).toMatch(/once a week after one they declined or left, or were taken out of/);
+    expect(description).toMatch(/once a week after one they declined, or left or were taken out of before the results were out, and did not come to after all/);
     // And that somebody else has to tell the ones who got none.
     expect(description).toMatch(/not_notified: .*tell the user to let them know/);
   });

@@ -29,7 +29,7 @@
  */
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
-const { notifySeated, notifyGuestSeated } = require('./tastingNotify');
+const { notifySeated, notifyGuestSeated, saidYesAfterAll } = require('./tastingNotify');
 const { LIMITS } = require('../config/tastings');
 const { REFUSE, invalid, loadForHost, rowById, auditDetail, LINK_STAGES, pastJoining } = require('./tastingShared');
 
@@ -207,7 +207,8 @@ async function fillSeats(tastingId, { by = 'line', req = null, via, quietFor } =
  * tasting and has not said yes, as it was read, or for a `newcomer` a new one
  * with its _id. `clauses` are what else has to hold, for either.
  * Whoever lands in the line has no role there: a helper the host had chosen
- * before they answered is a taster again.
+ * before they answered is a taster again. That a member had said no before, or
+ * was taken out, counts no more (tastingNotify.saidYesAfterAll).
  * services/tastingPeopleOps: respondToInvitation, joinAsMember, joinAsGuest; and
  * services/tastingGroupSeat.
  * → { tasting, waiting }, or null when neither write found its place; with
@@ -227,12 +228,17 @@ async function takePlace(tasting, row, { clauses = [], newcomer = false } = {}) 
   ).lean();
 
   const seated = await write([seatOpen()], { state: 'joined', joinedAt: new Date() });
-  if (seated) return { tasting: seated, waiting: false };
+  if (seated) {
+    saidYesAfterAll(seated, row.user);
+    return { tasting: seated, waiting: false };
+  }
   const lined = await write(
     [stillOpen(), { seats: { $ne: null } }, ...(newcomer ? [lineHasRoom()] : [])],
     { state: 'waiting', waitingSince: new Date(), role: 'taster' },
   );
   if (!lined) return null;
+  // Before they can be taken off the line again, which is noted then.
+  saidYesAfterAll(lined, row.user);
   // A seat may have come free between the two, or stand free since a server stopped before it was passed on.
   const { tasting: read, seated: others } = await fillSeats(tasting._id, { quietFor: row._id });
   const after = read || lined;

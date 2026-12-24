@@ -89,7 +89,7 @@ const idIn = (row) => String(row.link).split('/').pop();
 /**
  * Of these members, the ones this host's invitations do not ring now (config/
  * tastings INVITATION_RINGS): whom one of them, to whatever tasting, has rung in
- * the last day, or in the last week where nothing came of it
+ * the last day, or in the last week where one has come to nothing since
  * (invitationCameToNothing). A host can invite, take back and rename as often as
  * they like, and members cannot block one another. That a tasting is gone, or was
  * closed before they answered, is no answer of theirs.
@@ -98,7 +98,7 @@ async function rungLately(host, userIds) {
   const since = (ms) => ({ createdAt: { $gt: new Date(Date.now() - ms) } });
   const rung = await Notification.distinct('user', {
     user: { $in: userIds }, actor: host, type: 'tasting_invitation',
-    $or: [since(INVITATION_RINGS.everyMs), { ...since(INVITATION_RINGS.afterNoMs), cameToNothing: true }],
+    $or: [since(INVITATION_RINGS.everyMs), { ...since(INVITATION_RINGS.afterNoMs), 'cameToNothing.0': { $exists: true } }],
   });
   const quiet = new Set(rung.map(String));
   return userIds.filter((userId) => quiet.has(String(userId)));
@@ -126,21 +126,43 @@ function notifyInvited(tasting, userIds, { byGroup = false } = {}) {
   });
 }
 
+/** Write down in this member's bell what became of an invitation, after the row of it where that is still being written. Never rejects. */
+const noteWhatCame = (tasting, write) => inTurn(`host ${tasting.host}`, async () => {
+  try {
+    await write();
+  } catch (err) {
+    logger.warn({ err, tasting: String(tasting._id) }, 'what became of an invitation to a tasting could not be noted');
+  }
+});
+
 /**
- * Note on the invitation in this member's bell, if one rang, that nothing came of
- * it: they said no or gave their seat back before the results were out, or the
- * host took them out (services/tastingPeopleOps). The host's next ones stay quiet
- * for longer. After the row, where that is still being written. Never rejects.
+ * Nothing came of the invitation to this tasting: the member said no or gave
+ * their seat back before the results were out, or the host took them out
+ * (services/tastingPeopleOps). The host's next ones stay quiet for longer. Noted
+ * on the last invitation of this host's that rang them, whichever tasting that was
+ * to: the one that came to nothing may not have rung, and how long it stays quiet
+ * counts from the last time it did. Never rejects.
  */
 function invitationCameToNothing(tasting, userId) {
-  const { actor, link } = ofTasting(tasting);
-  return inTurn(`host ${tasting.host}`, async () => {
-    try {
-      await Notification.updateMany({ user: userId, actor, link, type: 'tasting_invitation' }, { $set: { cameToNothing: true } });
-    } catch (err) {
-      logger.warn({ err, link }, 'that an invitation to a tasting came to nothing could not be noted');
-    }
-  });
+  return noteWhatCame(tasting, () => Notification.findOneAndUpdate(
+    { user: userId, actor: tasting.host, type: 'tasting_invitation' },
+    { $addToSet: { cameToNothing: tasting._id } },
+    { sort: { createdAt: -1, _id: -1 } },
+  ));
+}
+
+/**
+ * They are in after all: a yes to this tasting, by whatever way
+ * (services/tastingSeats.takePlace, services/tastingPeopleOps.claimGuestSeat),
+ * takes away that nothing came of it, and of no other one. A guest has no bell.
+ * Never rejects.
+ */
+function saidYesAfterAll(tasting, userId) {
+  if (!userId) return Promise.resolve();
+  return noteWhatCame(tasting, () => Notification.updateMany(
+    { user: userId, actor: tasting.host, type: 'tasting_invitation', cameToNothing: tasting._id },
+    { $pull: { cameToNothing: tasting._id } },
+  ));
 }
 
 /** Tell the members who took part, other than the host, that the results are out. */
@@ -244,4 +266,4 @@ function notifyGroupInvited(group, userIds) {
   });
 }
 
-module.exports = { notifyInvited, invitationCameToNothing, notifyResults, notifySeated, notifyDropout, notifyGuestSeated, notifyGroupInvited };
+module.exports = { notifyInvited, invitationCameToNothing, saidYesAfterAll, notifyResults, notifySeated, notifyDropout, notifyGuestSeated, notifyGroupInvited };

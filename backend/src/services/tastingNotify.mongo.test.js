@@ -46,7 +46,7 @@ const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('services/tastingNotify.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('how often a tasting rings somebody (real MongoDB)', () => {
-  const { api, guestApi, HOST, ANNA, BEN, CARL, newTasting, openLink, joinGuest, settle, clearTastings } = suite;
+  const { api, guestApi, HOST, ANNA, BEN, CARL, newTasting, openLink, joinGuest, settle, beforeNextWrite, clearTastings } = suite;
   const { newGroup, newEvening } = groupHelpers(suite);
 
   let Tasting; let TastingGroup; let Notification;
@@ -171,13 +171,27 @@ describeWithMongo('how often a tasting rings somebody (real MongoDB)', () => {
       delivered();
     });
 
-    test('after a no, also to a tasting the host has deleted since, or one the host took back, the host\'s next one stays quiet for longer', async () => {
+    test('after a no, also to a tasting the host has deleted since or to an invitation that did not ring, or one the host took back, the host\'s next one stays quiet for longer', async () => {
+      const quietly = async () => {
+        const id = await newTasting({ name: 'Friday, right' });
+        expect((await send(id, ANNA)).quiet).toEqual([String(ANNA)]);
+        return id;
+      };
       const comesToNothing = [
         async (id) => api('POST', `/${id}/respond`, ANNA, { accept: false }),
         async (id) => { await api('POST', `/${id}/respond`, ANNA, { accept: false }); await api('DELETE', `/${id}`, HOST); },
         async (id) => api('DELETE', `/${id}/tasters/${(await rowOf(id, ANNA))._id}`, HOST),
         // A yes she took back before the evening.
         async (id) => { await api('POST', `/${id}/respond`, ANNA, { accept: true }); await api('DELETE', `/${id}/me`, ANNA); },
+        // One that did not ring, made anew for the one that did.
+        async (id) => { await api('DELETE', `/${id}`, HOST); await api('POST', `/${await quietly()}/respond`, ANNA, { accept: false }); },
+        async (id) => {
+          await api('DELETE', `/${id}`, HOST);
+          const again = await quietly();
+          await api('DELETE', `/${again}/tasters/${(await rowOf(again, ANNA))._id}`, HOST);
+        },
+        // And one of two evenings, where she has said yes to the one that rang.
+        async (id) => { await api('POST', `/${id}/respond`, ANNA, { accept: true }); await api('POST', `/${await quietly()}/respond`, ANNA, { accept: false }); },
       ];
       for (const [n, goes] of comesToNothing.entries()) {
         await Notification.deleteMany({});
@@ -195,6 +209,94 @@ describeWithMongo('how often a tasting rings somebody (real MongoDB)', () => {
       }
     });
 
+    test('the week after a no counts from the last time the host rang her, whichever evening that was about', async () => {
+      const first = await newTasting();
+      await invite(first, ANNA);
+      await later(INVITATION_RINGS.everyMs * 3);
+      await invite(await newTasting({ name: 'Another evening' }), ANNA);
+      expect(await rings(ANNA)).toBe(2);
+      await api('POST', `/${first}/respond`, ANNA, { accept: false });
+      await later(INVITATION_RINGS.everyMs * 5);
+      expect((await send(await newTasting(), ANNA)).quiet).toEqual([String(ANNA)]);
+      await later(INVITATION_RINGS.everyMs * 2);
+      expect('quiet' in await send(await newTasting(), ANNA)).toBe(false);
+      expect(await rings(ANNA)).toBe(3);
+    });
+
+    test('a no that became a yes is none: whichever way she came in after all, the next one rings the day after', async () => {
+      const says = (id, accept) => api('POST', `/${id}/respond`, ANNA, { accept });
+      const takenOut = async (id) => api('DELETE', `/${id}/tasters/${(await rowOf(id, ANNA))._id}`, HOST);
+      const byLink = async (id) => api('POST', '/join', ANNA, { code: await openLink(id) });
+      const cameAfterAll = {
+        'by the link, after she declined': async (id) => { await says(id, false); await byLink(id); },
+        'by the link, after the host took her out': async (id) => { await takenOut(id); await byLink(id); },
+        'by the link, after she left': async (id) => { await says(id, true); await api('DELETE', `/${id}/me`, ANNA); await byLink(id); },
+        'invited again, after the host took her out': async (id) => { await takenOut(id); await invite(id, ANNA); await says(id, true); },
+        'as a guest, who took the seat to her account': async (id) => {
+          await says(id, false);
+          const { guestKey } = await joinGuest(await openLink(id), 'Anna');
+          await api('POST', `/${id}/claim`, ANNA, { guestKey });
+        },
+        'to a place in the line, and to the seat that came free': async (id) => {
+          await says(id, false);
+          await api('PATCH', `/${id}`, HOST, { seats: 1 });
+          await byLink(id);
+          expect((await rowOf(id, ANNA)).state).toBe('waiting');
+          await api('PATCH', `/${id}`, HOST, { seats: 2 });
+        },
+      };
+      for (const [how, comes] of Object.entries(cameAfterAll)) {
+        await Notification.deleteMany({});
+        const id = await newTasting();
+        await invite(id, ANNA);
+        await comes(id);
+        await api('POST', `/${id}/start`, HOST);
+        await api('POST', `/${id}/close`, HOST);
+        expect([how, (await rowOf(id, ANNA))?.state]).toEqual([how, 'joined']);
+        await later(INVITATION_RINGS.everyMs + 1000);
+        const sent = await send(await newTasting({ name: 'The next one' }), ANNA);
+        expect([how, sent.invited, sent.quiet, await rings(ANNA)]).toEqual([how, 1, undefined, 2]);
+      }
+    });
+
+    test('a yes the host undoes in the same moment is none', async () => {
+      const id = await newTasting({ seats: 1 });
+      await invite(id, ANNA);
+      const code = await openLink(id);
+      // She has her place in the line, and is not answered yet.
+      const waylaid = beforeNextWrite('findById', async () => api('DELETE', `/${id}/tasters/${(await rowOf(id, ANNA))._id}`, HOST));
+      expect((await api('POST', '/join', ANNA, { code })).status).toBe(409);
+      expect(waylaid.used).toBe(true);
+      await later(INVITATION_RINGS.everyMs + 1000);
+      expect((await send(await newTasting(), ANNA)).quiet).toEqual([String(ANNA)]);
+    });
+
+    test('so it is through the group, and for an invitation that did not ring; a yes to one evening is none to the one she declined', async () => {
+      const post = (path, body) => api('POST', path, ANNA, body);
+      const evening = await newEvening(await newGroup());
+      await post(`/${evening}/respond`, { accept: false });
+      expect((await post(`/${evening}/seat`)).status).toBe(200);
+      await later(INVITATION_RINGS.everyMs + 1000);
+      const second = await newTasting({ name: 'Second' });
+      expect('quiet' in await send(second, ANNA)).toBe(false);
+
+      // Declined without a ring, and come to after all: nothing is left of it on the one that rang.
+      const third = await newTasting({ name: 'Third' });
+      expect((await send(third, ANNA)).quiet).toEqual([String(ANNA)]);
+      await post(`/${third}/respond`, { accept: false });
+      await post('/join', { code: await openLink(third) });
+      await later(INVITATION_RINGS.everyMs + 1000);
+      const fourth = await newTasting({ name: 'Fourth' });
+      expect('quiet' in await send(fourth, ANNA)).toBe(false);
+
+      await post(`/${fourth}/respond`, { accept: false });
+      const fifth = await newTasting({ name: 'Fifth' });
+      await send(fifth, ANNA);
+      await post(`/${fifth}/respond`, { accept: true });
+      await later(INVITATION_RINGS.everyMs + 1000);
+      expect((await send(await newTasting({ name: 'Sixth' }), ANNA)).quiet).toEqual([String(ANNA)]);
+    });
+
     test('one taken back stays quiet for longer to the very same tasting too', async () => {
       const id = await newTasting();
       await invite(id, ANNA);
@@ -204,15 +306,19 @@ describeWithMongo('how often a tasting rings somebody (real MongoDB)', () => {
       expect(await rings(ANNA)).toBe(1);
     });
 
-    test('that nothing came of it could not be noted is logged, and the no stands', async () => {
+    test('what came of it could not be noted is logged, and the no stands, as does the yes', async () => {
       const id = await newTasting();
       await invite(id, ANNA);
-      const failing = jest.spyOn(Notification, 'updateMany').mockRejectedValueOnce(new Error('the database is away'));
+      const failing = ['findOneAndUpdate', 'updateMany'].map((method) => jest.spyOn(Notification, method).mockImplementation(async () => { throw new Error('the database is away'); }));
       expect((await api('POST', `/${id}/respond`, ANNA, { accept: false })).body).toEqual({ declined: true });
       await settle();
-      failing.mockRestore();
       expect(logger.warn).toHaveBeenCalledTimes(1);
       expect((await rowOf(id, ANNA)).state).toBe('declined');
+      expect((await api('POST', '/join', ANNA, { code: await openLink(id) })).status).toBe(200);
+      await settle();
+      failing.forEach((spy) => spy.mockRestore());
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+      expect((await rowOf(id, ANNA)).state).toBe('joined');
     });
 
     test('to a group\'s next evening rings by the group\'s own limit, whose members said yes to it', async () => {

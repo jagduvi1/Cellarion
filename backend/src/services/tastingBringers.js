@@ -101,6 +101,8 @@ const EARNS_POINTS = {
 };
 // What is laid over it to take its price away.
 const WITHOUT_PRICE = { answer: { $mergeObjects: ['$$wine.answer', { price: null, currency: null }] } };
+/** The Mongo filter for a tasting that still keeps the price of a guest who has left (withoutTasters). */
+const keepsPriceOfGuestWhoLeft = () => ({ wines: { $elemMatch: { byGuest: true, broughtBy: null, 'answer.price': { $ne: null } } } });
 /** What the closing lays over a wine, '$$wine': one whose guest has left loses the price it kept until then (withoutTasters). */
 const guestLeft = { $cond: [{ $and: ['$$wine.byGuest', { $eq: [{ $ifNull: ['$$wine.broughtBy', null] }, null] }] }, WITHOUT_PRICE, {}] };
 
@@ -115,9 +117,11 @@ const guestLeft = { $cond: [{ $and: ['$$wine.byGuest', { $eq: [{ $ifNull: ['$$wi
  * earns a guess at it from then on. But where the price is guessed and the table
  * has read it, the others have been shown what their guesses earned: there it
  * stays, by nobody's name, until the closing has frozen those points and takes it
- * away (guestLeft, tastingOps.closeNow). What the wine is stays, for the others'
- * results. A member's wine is known by their account until the tasting
- * closes (countsFor), and in a closed one it goes with them.
+ * away (guestLeft, tastingOps.closeNow). For it a tasting that its host never
+ * closes is closed by the daily pass, as it is for a guest who is still in it
+ * (keepsPriceOfGuestWhoLeft, services/tastingRetentionJob). What the wine is
+ * stays, for the others' results. A member's wine is known by their account until
+ * the tasting closes (countsFor), and in a closed one it goes with them.
  *
  * `them` is a Mongo expression on a taster row, '$$row'. An aggregation
  * pipeline, because it reads the rows it rewrites: whichever stage the tasting
@@ -147,4 +151,4 @@ function withoutTasters(them) {
   }];
 }
 
-module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, tellsMore, broughtUnderLess, guestLeft, withoutTasters };
+module.exports = { isBringerOf, isHostsOwn, knownBottles, withoutBottles, countsFor, roomForTheirs, tellsMore, broughtUnderLess, keepsPriceOfGuestWhoLeft, guestLeft, withoutTasters };

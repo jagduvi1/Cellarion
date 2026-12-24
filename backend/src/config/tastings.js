@@ -232,10 +232,10 @@ const gridFieldDefs = () => Object.fromEntries(GRID_FIELDS.map((field) => [field
 const GUEST_RETENTION_DAYS = 30;
 
 // A tasting nobody closes still ends, so the guests' clock starts: this many
-// days after everything was revealed, or, for a tasting with guests in it
-// that never got that far, after the later of its last change and its date. One
-// of members only stays open, and forgets by then who never had a seat at it
-// (services/tastingRetentionJob).
+// days after everything was revealed, or, for a tasting that never got that far
+// and has guests in it, or a price that a guest who left had said, after the
+// later of its last change and its date. One of members only stays open, and
+// forgets by then who never had a seat at it (services/tastingRetentionJob).
 const AUTO_CLOSE_REVEALED_DAYS = 7;
 const AUTO_CLOSE_IDLE_DAYS = 45;
 
@@ -245,10 +245,10 @@ const AUTO_CLOSE_IDLE_DAYS = 45;
 const SEAT_NOTICE_AFTER_MS = 10 * 60 * 1000;
 
 // How often one host's invitations to tastings ring the same member, over all
-// their tastings (services/tastingNotify): not within `everyMs` of the one
-// before, nor within `afterNoMs` of one that came to nothing, by the member's no
-// or because the host took them out. The invitation itself is there to answer
-// every time, and the host is told whom it did not ring.
+// their tastings (services/tastingNotify): not within `everyMs` of the last one
+// that rang, nor within `afterNoMs` of it where one has come to nothing since, by
+// the member's no or because the host took them out. The invitation itself is
+// there to answer every time, and the host is told whom it did not ring.
 const INVITATION_RINGS = Object.freeze({ everyMs: 24 * 60 * 60 * 1000, afterNoMs: 7 * 24 * 60 * 60 * 1000 });
 
 // A report on a write-up is deleted this many days after a moderator has dealt

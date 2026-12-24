@@ -25,7 +25,7 @@ const { plainText } = require('../utils/plainText');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { freezeResults } = require('./tastingOps');
-const { notifyInvited, invitationCameToNothing, notifyDropout } = require('./tastingNotify');
+const { notifyInvited, invitationCameToNothing, saidYesAfterAll, notifyDropout } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const { withoutTasters } = require('./tastingBringers');
 const { hiddenFrom } = require('./tastingNames');
@@ -638,6 +638,7 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.guest.claim', updated, auditDetail(via, { taster: String(guest._id) }));
+  saidYesAfterAll(updated, uid);
   return { tasting: updated };
 }
 

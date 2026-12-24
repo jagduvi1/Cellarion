@@ -13,11 +13,14 @@
  *     its last change and its date, whatever stage it stopped at. Never
  *     before its date: a tasting set up well ahead stands still until the
  *     evening, and closing it would reveal its wines for good
- * A tasting of members only that was left unfinished stays as its host left it,
- * and keeps who has a seat at it. Whoever has none goes after the same 45 days:
- * an invitation nobody answered, a no, a place on the waiting list, and that the
- * host took somebody out. All of that is deleted when a tasting closes, and this
- * one may never.
+ *   - so does one that keeps what a guest who has left had said their bottle
+ *     cost: only the closing takes that away, and the points the others earned
+ *     on it are frozen then (services/tastingBringers.withoutTasters)
+ * Any other tasting of members only that was left unfinished stays as its host
+ * left it, and keeps who has a seat at it. Whoever has none goes after the same
+ * 45 days: an invitation nobody answered, a no, a place on the waiting list, and
+ * that the host took somebody out. All of that is deleted when a tasting closes,
+ * and this one may never.
  *
  * A place on the waiting list goes sooner than any of it: when the results are
  * out or the tasting closes (services/tastingOps). And because a seat is given
@@ -39,7 +42,7 @@
 const Tasting = require('../models/Tasting');
 const { logAudit, logger } = require('./audit');
 const { closeAsSystem, freezeResults } = require('./tastingOps');
-const { withoutTasters } = require('./tastingBringers');
+const { withoutTasters, keepsPriceOfGuestWhoLeft } = require('./tastingBringers');
 const { sharesStay } = require('./tastingCost');
 const { fillSeats, lineIsDue } = require('./tastingSeats');
 const { notifyGuestSeated } = require('./tastingNotify');
@@ -80,7 +83,7 @@ async function closeLeftOpen(now) {
   const isDue = {
     $or: [
       { status: 'revealed', revealedAt: { $lt: new Date(now - AUTO_CLOSE_REVEALED_DAYS * DAY_MS) } },
-      { status: { $in: ['planned', 'running', 'revealed'] }, tasters: HAS_GUEST, ...standsStill(now) },
+      { status: { $in: ['planned', 'running', 'revealed'] }, ...standsStill(now), $and: [{ $or: [{ tasters: HAS_GUEST }, keepsPriceOfGuestWhoLeft()] }] },
     ],
   };
   const due = await Tasting.find(isDue).select('_id').limit(BATCH).lean();
